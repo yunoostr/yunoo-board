@@ -1396,6 +1396,7 @@ export const automationDefinition = (input: {
           step: failed,
           stepTitle: steps.get(failed)?.title ?? "",
           tries: pause.tries,
+          reason: pause.reason,
           failure: pause.failure ?? { code: "failed" },
           ...(item === null ? {} : { about: item }),
         })

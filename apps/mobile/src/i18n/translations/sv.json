@@ -4737,6 +4737,13 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
@@ -10771,6 +10778,7 @@
     ["step"],
     "” misslyckades."
   ],
+  "c820322de5551579": "Den senaste prompten skickades, men agenten blev inte klar.",
   "967d357c6ff47f72": "Vad som startar den",
   "6cbb6051f9be3e73": ["Nästa gång ", ["when"]],
   "4449771e792b8878": "Automatiseringarna är stoppade just nu. Yunoo försöker igen av sig själv.",
@@ -10852,6 +10860,8 @@
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
   "a4e59a231ef415b5": "Har inte körts än",
+  "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
+  "0876f8935209f047": ["Prompten skickades ", ["when"], ", men agenten blev inte klar"],
   "b2626189c12d1495": ["Stoppad ", ["when"], ": ett steg misslyckades"],
   "de6c216bb395aaed": ["Stoppad ", ["when"], ": steget ”", ["step"], "” misslyckades"],
   "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
@@ -10918,6 +10928,13 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
   ],
   "48c10e738b2089e9": [
     "Körningen stoppades, men ",
@@ -11431,6 +11448,8 @@
   "00c9b268b65659e8": "Aktivera och starta dem",
   "8111d7230fc246ea": "Den kunde inte slås på",
   "23e4a9fb15cd9422": "Den kunde inte pausas",
+  "2b9a90538d03767c": "Tiden den skulle köras har passerat. Välj en kommande tid.",
+  "eb772925a2512995": "Din organisation tillåter inte den åtkomst som den här schemalagda uppgiften har.",
   "4666ca4799f8c86f": "Den kan inte köras så här än.",
   "9ba2960c87814470": "Det som följer, vilket inte är känt i förväg",
   "54ff636b4ed94347": ["Sedan fortsätter det beroende på vad ”", ["name"], "” svarar"],
@@ -11958,8 +11977,10 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "c728c3edc2017399": "Inget svar kom tillbaka: ditt val kan ha tagits emot. Du kan tryggt välja igen, bara det första mottagna valet räknas.",
   "d21029ee04664d68": "Den lades inte undan. Försök igen.",
+  "a45ce028110cf674": "Boten har stoppats",
   "d27377e3d05dde53": "Lägg undan",
   "5294a6e0cc28ce36": "Det här görs på en dator.",
+  "f17daf52bb2f774b": "De stannade av samma orsak, och var och en väntar på dig. Det här gäller den senaste.",
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Öppna arbetsflödets körning",
@@ -12014,6 +12035,7 @@
   "c9c000c7afae13bd": "Du har svarat.",
   "9bd09744be886094": ["Du har svarat: ", ["answer"]],
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
+  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
   "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
   "a831858152688f2d": "Du lade undan det här meddelandet.",
   "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
@@ -12027,6 +12049,13 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Boten i steget ”",
+    ["step"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -12044,6 +12073,28 @@
     ["item"],
     " kunde inte läsas."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade vid ett steg som misslyckades."],
+        "other": [["count"], " körningar stannade vid ett steg som misslyckades."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade: steget ”", ["step"], "” misslyckades."],
+        "other": [["count"], " körningar stannade: steget ”", ["step"], "” misslyckades."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "En körning stannade: ett steg misslyckades.",
+  "1d2fa0f0c6397fce": ["En körning stannade: steget ”", ["step"], "” misslyckades."],
   "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
   "502fd68ed19de45f": "Skrivet av en bot",
   "21c538ce28683a88": "Den här titeln kommer från ärendet",
@@ -14518,28 +14569,5 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
-  "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "Boten i steget ”",
-    ["step"],
-    "” kanske fortfarande arbetar på ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "Boten har stoppats",
-  "a172cee35d9c69a7": [
-    "Det här steget kanske fortfarande körs på ",
-    ["machine"],
-    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa arbetet där vid behov."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Körningen stoppades, men ",
-    ["machine"],
-    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa boten där vid behov."
-  ]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

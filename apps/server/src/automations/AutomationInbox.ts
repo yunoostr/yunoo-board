@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- A cause needs a deterministic digest, not random bytes.
+import * as NodeCrypto from "node:crypto";
 import {
   AUTOMATION_TRIGGER_ID,
   AutomationId,
@@ -53,6 +55,10 @@ export type InboxEntry =
       readonly tries: number;
       readonly failure: WorkflowStepFailure;
       readonly about?: AutomationTryItem;
+      /** What the runs told in one item share, with their step. Absent for one told by itself. */
+      readonly cause?: string;
+      /** How many runs were told in it, once it is put away. Counted while it is open. */
+      readonly passes?: number;
     }
   | {
       readonly kind: "approval";
@@ -270,8 +276,10 @@ export class AutomationInbox extends Context.Service<
       outcome: ApprovalOutcome,
     ) => Effect.Effect<void, AutomationStorageError>;
     /**
-     * Tells the owner of a run that stopped and waits for them: one item a run, open again. Stored
-     * with the pause, it gives what tells the readers once both are.
+     * Tells the owner of a run that stopped and waits for them, open again if it was put away. Runs
+     * that stop at one step for one cause are one item, which counts them and stands for the latest,
+     * but for those about an issue or a pull request and those a person must look into. Stored with
+     * the pause, it gives what tells the readers once both are.
      */
     readonly runFailed: (failed: {
       readonly automationId: AutomationId;
@@ -279,6 +287,8 @@ export class AutomationInbox extends Context.Service<
       readonly step: string;
       readonly stepTitle: string;
       readonly tries: number;
+      /** Why, in words: what tells apart two failures that no code does. */
+      readonly reason: string;
       readonly failure: WorkflowStepFailure;
       readonly about?: AutomationTryItem;
     }) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
@@ -598,6 +608,20 @@ export class AutomationInbox extends Context.Service<
 const itemId = (runId: string, step: string) => `${runId}:${step}`;
 /** No step's id holds a colon, so none is taken for it. */
 const failedId = (runId: string) => itemId(runId, ":failed");
+/**
+ * What two failures of a step share when they have one cause: all that is known of them but the text
+ * the step was writing. Their words count too, so one message never hides another cause, but for a
+ * service that does not answer, which may word it differently each time.
+ */
+const causeOf = ({ writes: _, ...failure }: WorkflowStepFailure, reason: string) =>
+  NodeCrypto.createHash("sha256")
+    .update(
+      JSON.stringify([
+        Object.entries(failure).toSorted(([one], [other]) => (one < other ? -1 : 1)),
+        PASSING.has(failure.code) ? null : reason,
+      ]),
+    )
+    .digest("hex");
 
 const Down = Schema.Array(Schema.Struct({ watches: Schema.String, project: Schema.String }));
 type Down = typeof Down.Type;
@@ -633,6 +657,8 @@ const Entry = Schema.Union([
     tries: Schema.Number,
     failure: WorkflowStepFailure,
     about: Schema.optionalKey(AutomationTryItem),
+    cause: Schema.optionalKey(Schema.String),
+    passes: Schema.optionalKey(Schema.Number),
   }),
   Schema.Struct({
     kind: Schema.Literal("approval"),
@@ -704,6 +730,7 @@ const Row = Schema.Struct({
   createdAt: Schema.String,
   doneAt: Schema.NullOr(Schema.String),
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
+  passes: Schema.NullOr(Schema.Number),
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 
@@ -737,6 +764,18 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
     createdAt: row.createdAt,
     doneAt: row.doneAt,
   };
+  if (row.body.kind === "runFailed") {
+    const { cause: _, passes = row.passes ?? 1, ...body } = row.body;
+    return {
+      ...base,
+      ...(row.step === AUTOMATION_TRIGGER_ID
+        ? { step: "trigger-body", onTrigger: true as const }
+        : {}),
+      ...body,
+      tries: Math.max(1, body.tries),
+      ...(passes > 1 ? { passes } : {}),
+    };
+  }
   return row.body.kind === "message"
     ? {
         ...base,
@@ -760,39 +799,30 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           automations: row.body.automations,
           ...(row.body.gone === undefined ? {} : { gone: row.body.gone }),
         }
-      : row.body.kind === "runFailed"
-        ? {
-            ...base,
-            ...(row.step === AUTOMATION_TRIGGER_ID
-              ? { step: "trigger-body", onTrigger: true as const }
-              : {}),
-            ...row.body,
-            tries: Math.max(1, row.body.tries),
-          }
-        : {
-            ...base,
-            kind: "approval",
-            question: row.body.question,
-            ...(row.body.parts === undefined
-              ? {}
-              : { asked: askedOf(row.body.parts, row.automationName) }),
-            approveLabel: row.body.approveLabel,
-            refuseLabel: row.body.refuseLabel,
-            deadline: row.body.deadline,
-            ...(row.body.onTimeout === undefined ? {} : { onTimeout: row.body.onTimeout }),
-            outcome: row.outcome,
-            ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
-            ...(row.body.about === undefined ? {} : { about: row.body.about }),
-            ...(row.body.bot === undefined ? {} : { bot: row.body.bot }),
-            ...(row.body.issues === undefined ? {} : { issues: row.body.issues }),
-            ...(row.body.mayChangeMore === undefined ? {} : { mayChangeMore: true }),
-            ...(row.body.botsAfter === undefined ? {} : { botsAfter: row.body.botsAfter }),
-            ...(row.body.workflowsAfter === undefined
-              ? {}
-              : { workflowsAfter: row.body.workflowsAfter }),
-            ...(row.body.ifApproved === undefined ? {} : { ifApproved: row.body.ifApproved }),
-            ...(row.body.ifRefused === undefined ? {} : { ifRefused: row.body.ifRefused }),
-          };
+      : {
+          ...base,
+          kind: "approval",
+          question: row.body.question,
+          ...(row.body.parts === undefined
+            ? {}
+            : { asked: askedOf(row.body.parts, row.automationName) }),
+          approveLabel: row.body.approveLabel,
+          refuseLabel: row.body.refuseLabel,
+          deadline: row.body.deadline,
+          ...(row.body.onTimeout === undefined ? {} : { onTimeout: row.body.onTimeout }),
+          outcome: row.outcome,
+          ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
+          ...(row.body.about === undefined ? {} : { about: row.body.about }),
+          ...(row.body.bot === undefined ? {} : { bot: row.body.bot }),
+          ...(row.body.issues === undefined ? {} : { issues: row.body.issues }),
+          ...(row.body.mayChangeMore === undefined ? {} : { mayChangeMore: true }),
+          ...(row.body.botsAfter === undefined ? {} : { botsAfter: row.body.botsAfter }),
+          ...(row.body.workflowsAfter === undefined
+            ? {}
+            : { workflowsAfter: row.body.workflowsAfter }),
+          ...(row.body.ifApproved === undefined ? {} : { ifApproved: row.body.ifApproved }),
+          ...(row.body.ifRefused === undefined ? {} : { ifRefused: row.body.ifRefused }),
+        };
 };
 
 /** One change an automation made, as a set holds it. */
@@ -857,10 +887,23 @@ const make = Effect.gen(function* () {
   const tell = PubSub.publish(changed, undefined);
   const secrets = yield* KnownSecrets.mask;
 
+  /**
+   * The open failures told together, one row for each item: `first` names it, as the next ones do
+   * not change it, and `last` is the one it shows. An id comes after the 24 characters of a time.
+   */
+  const together = sql`
+    SELECT substr(MIN(at), 26) AS first, substr(MAX(at), 26) AS last, COUNT(*) AS passes
+    FROM (
+      SELECT automation_id, step, json_extract(body_json, '$.cause') AS cause,
+        created_at || ' ' || item_id AS at
+      FROM automation_inbox WHERE kind = 'runFailed' AND done_at IS NULL
+    ) WHERE cause IS NOT NULL GROUP BY automation_id, step, cause
+  `;
   const select = (where: Statement.Fragment) =>
     sql`
+      WITH together AS (${together})
       SELECT
-        i.item_id AS "id",
+        COALESCE(t.first, i.item_id) AS "id",
         i.automation_id AS "automationId",
         a.name AS "automationName",
         i.run_id AS "runId",
@@ -868,10 +911,15 @@ const make = Effect.gen(function* () {
         i.body_json AS "body",
         i.created_at AS "createdAt",
         i.done_at AS "doneAt",
-        i.outcome
+        i.outcome,
+        t.passes
       FROM automation_inbox i
       JOIN automations a ON a.automation_id = i.automation_id
-      WHERE ${where}
+      LEFT JOIN together t ON t.last = i.item_id
+      WHERE ${where} AND (
+        t.last IS NOT NULL OR i.kind != 'runFailed' OR i.done_at IS NOT NULL
+        OR json_extract(i.body_json, '$.cause') IS NULL
+      )
       ORDER BY i.created_at DESC, i.item_id
       LIMIT ${LISTED}
     `.pipe(
@@ -1043,6 +1091,33 @@ const make = Effect.gen(function* () {
     `;
   });
 
+  /** Makes one row of the failures told together in each of these items, as it was told. */
+  const joinFailed = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
+    const told = yield* sql<{
+      readonly first: string;
+      readonly last: string;
+      readonly passes: number;
+    }>`
+      SELECT * FROM (${together}) WHERE passes > 1 AND first IN ${sql.in(ids)}
+    `;
+    for (const { first, last, passes } of told) {
+      yield* sql`
+        DELETE FROM automation_inbox
+        WHERE kind = 'runFailed' AND done_at IS NULL AND item_id NOT IN ${sql.in([first, last])}
+          AND (automation_id, step, json_extract(body_json, '$.cause')) = (
+            SELECT automation_id, step, json_extract(body_json, '$.cause')
+            FROM automation_inbox WHERE item_id = ${first}
+          )
+      `;
+      yield* sql`
+        UPDATE automation_inbox SET (run_id, body_json, created_at) = (
+          SELECT run_id, json_set(body_json, '$.passes', ${passes}), created_at
+          FROM automation_inbox WHERE item_id = ${last}
+        ) WHERE item_id = ${first}
+      `;
+      yield* sql`DELETE FROM automation_inbox WHERE item_id = ${last}`;
+    }
+  });
   const putAwayFailed = Effect.fnUntraced(function* (runId: string) {
     yield* sql`
       UPDATE automation_inbox SET done_at = ${yield* nowIso}
@@ -1145,9 +1220,18 @@ const make = Effect.gen(function* () {
       yield* tell;
     }),
     runFailed: Effect.fn("AutomationInbox.runFailed")(
-      function* ({ automationId, runId, step, ...rest }) {
+      function* ({ automationId, runId, step, reason, ...rest }) {
+        const mask = yield* secrets;
+        const isInDoubt = rest.failure.unsure === true && rest.failure.checkable !== true;
+        const cause = causeOf(KnownSecrets.maskedFailure(mask, rest.failure), mask.text(reason));
         const body = yield* encodeEntry(
-          maskedEntry(yield* secrets, { kind: "runFailed", ...rest }),
+          maskedEntry(mask, {
+            kind: "runFailed",
+            ...rest,
+            // An issue or a pull request is told by itself: each waits for its own answer. So is
+            // what may have gone through, as a person looks there for each run.
+            ...(rest.about === undefined && !isInDoubt ? { cause } : {}),
+          }),
         );
         const now = yield* nowIso;
         yield* sql`
@@ -1157,7 +1241,7 @@ const make = Effect.gen(function* () {
             ${failedId(runId)}, ${automationId}, ${runId}, ${step}, 'runFailed', ${body}, ${now}
           )
           ON CONFLICT (item_id) DO UPDATE SET
-            step = excluded.step, body_json = excluded.body_json,
+            run_id = excluded.run_id, step = excluded.step, body_json = excluded.body_json,
             created_at = excluded.created_at, done_at = NULL
         `;
         return Effect.asVoid(tell);
@@ -1541,7 +1625,7 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed("write")),
     ),
     item: Effect.fn("AutomationInbox.item")(function* (id) {
-      const rows = yield* select(sql`i.item_id = ${id}`);
+      const rows = yield* select(sql`COALESCE(t.first, i.item_id) = ${id}`);
       return rows[0] === undefined ? undefined : toItem(rows[0]);
     }),
     done: Effect.fn("AutomationInbox.done")(
@@ -1562,6 +1646,7 @@ const make = Effect.gen(function* () {
             `;
           }
         }
+        yield* joinFailed(ids);
         // An approval leaves the list by its answer, never by being put away.
         yield* sql`
           UPDATE automation_inbox SET done_at = ${yield* nowIso},

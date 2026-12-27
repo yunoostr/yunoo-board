@@ -342,6 +342,80 @@ it.effect("a run still at work holds the next one back, and its wait ends with L
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a time missed while Yunoo was off is told apart from how the last run went", () =>
+  Effect.gen(function* () {
+    for (const failure of [null, "Out of credit"]) {
+      yield* at(NOON);
+      const { boot } = yield* machine([KINDS.fixed]);
+      const listed = Effect.gen(function* () {
+        const id = yield* automationOf("fixed");
+        const { automations } = yield* (yield* Automations.Automations).list;
+        return automations.find((each) => each.id === id);
+      });
+      const inSettings = Effect.gen(function* () {
+        const { tasks } = yield* (yield* ScheduledTaskService.ScheduledTaskService).list();
+        return [tasks[0]?.lastRunStatus, tasks[0]?.lastRunError];
+      });
+      const isLabsOn = true;
+      const ran = yield* boot(
+        Effect.gen(function* () {
+          yield* until(listed, (found) => found?.lastRun?.status === "completed");
+          yield* until(rowOf("fixed"), (row) => row?.["last_run_status"] === "succeeded");
+          if (failure !== null) {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`
+              UPDATE automation_tasks SET last_run_status = 'failed', last_run_error = ${failure}
+            `;
+          }
+          const found = yield* listed;
+          assert.strictEqual(found?.lastRun?.status, failure === null ? "completed" : "unfinished");
+          assert.notProperty(found, "missedWhileOff");
+          return found?.lastRun;
+        }),
+        { isLabsOn },
+      );
+      // Off at noon the next day, and the day after: it comes back half an hour late.
+      for (const day of [1, 2]) {
+        yield* at(later(day * 86_400 + 1_800));
+        yield* boot(
+          Effect.gen(function* () {
+            const next = later((day + 1) * 86_400);
+            yield* until(rowOf("fixed"), (row) => row?.["next_run_at"] === next);
+            const missed = yield* listed;
+            assert.deepStrictEqual(missed?.lastRun, ran);
+            assert.isTrue(missed?.missedWhileOff);
+            // A run that stopped on a step comes first: someone has to act on it.
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`UPDATE workflow_runs SET status = 'stopped' WHERE run_id = ${ran!.runId!}`;
+            const stopped = yield* listed;
+            assert.strictEqual(stopped?.lastRun?.status, "stopped");
+            assert.notProperty(stopped, "missedWhileOff");
+            yield* sql`UPDATE workflow_runs SET status = 'completed' WHERE run_id = ${ran!.runId!}`;
+            const [status, error] = yield* inSettings;
+            assert.strictEqual(status, "failed");
+            assert.match(String(error), /^Missed a scheduled run/);
+          }),
+          { isLabsOn },
+        );
+      }
+      // Its next run ends it.
+      yield* at(later(3 * 86_400));
+      yield* boot(
+        Effect.gen(function* () {
+          const found = yield* until(
+            listed,
+            ({ lastRun } = {} as never) =>
+              lastRun?.status === "completed" && lastRun.startedAt >= later(3 * 86_400),
+          );
+          assert.notProperty(found, "missedWhileOff");
+          assert.deepStrictEqual(yield* inSettings, ["succeeded", null]);
+        }),
+        { isLabsOn },
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("from the tab, a task runs, pauses and goes as it did in the settings", () =>
   Effect.gen(function* () {
     yield* at(NOON);
@@ -368,6 +442,21 @@ it.effect("from the tab, a task runs, pauses and goes as it did in the settings"
         );
 
         const id = yield* automationOf("interval");
+        const lastRunNow = Effect.map(
+          (yield* Automations.Automations).list,
+          ({ automations }) => automations.find((each) => each.id === id)?.lastRun,
+        );
+        // Its run is over once the prompt is sent, and no step of it failed when the agent does.
+        const done = yield* until(lastRunNow, (run) => run?.status === "completed");
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          UPDATE automation_tasks SET last_run_status = 'failed', last_run_error = 'Out of credit'
+          WHERE automation_id = ${id}
+        `;
+        // Told at the task's time, which is written a moment before its run's.
+        const startedAt = String((yield* rowOf("interval"))?.["last_run_at"]);
+        const unfinished = { ...done!, startedAt, status: "unfinished", detail: "Out of credit" };
+        assert.deepStrictEqual(yield* lastRunNow, unfinished);
         yield* runs.setEnabled({ id, enabled: false });
         const paused = yield* rowOf("interval");
         assert.deepStrictEqual([paused?.["enabled"], paused?.["next_run_at"]], [0, null]);
@@ -383,8 +472,9 @@ it.effect("from the tab, a task runs, pauses and goes as it did in the settings"
           runs.setEnabled({ id: yield* automationOf("once"), enabled: true }),
         );
         assert.deepStrictEqual(
-          refused._tag === "AutomationGraphError" && refused.problems.map(({ code }) => code),
-          ["taskRefused"],
+          refused._tag === "AutomationGraphError" &&
+            refused.problems.map(({ code, detail }) => [code, detail]),
+          [["taskRefused", "past"]],
         );
         yield* runs.delete({ id });
       }),
@@ -600,5 +690,75 @@ it.effect("a call whose run stops on a step before the prompt lets the next one 
     );
     assert.match(log[0]!.error!, /paused/);
     assert.lengthOf(yield* onDisk(pausedRuns), 2);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call is done with and told as paused at once, so no cut comes in between", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([KINDS.webhook]);
+    yield* boot(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* addStep("webhook", failing, "before");
+        // Checked as a transaction ends: one that is done with its call has told of it too.
+        yield* sql`CREATE TABLE told (id TEXT PRIMARY KEY)`;
+        yield* sql`
+          CREATE TABLE done (id TEXT REFERENCES told (id) DEFERRABLE INITIALLY DEFERRED)
+        `;
+        yield* sql`
+          CREATE TRIGGER tells AFTER UPDATE ON scheduled_task_webhook_deliveries
+          WHEN NEW.outcome = 'dispatch_failed' BEGIN INSERT INTO told VALUES (NEW.delivery_id); END
+        `;
+        yield* sql`
+          CREATE TRIGGER does AFTER UPDATE ON scheduled_task_webhook_pending
+          WHEN NEW.state = 'completed' BEGIN INSERT INTO done VALUES (NEW.delivery_id); END
+        `;
+        yield* call("call-1", "one");
+        yield* isAllSent;
+        assert.lengthOf(yield* sql`SELECT id FROM done`, 1);
+      }),
+      { isLabsOn: true },
+    );
+    const { log } = yield* onDisk(callsNow);
+    assert.match(log[0]!.error!, /paused before it sent/);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a pause that could not be written down keeps its call from starting twice", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const once = {
+      ...KINDS.webhook,
+      schedule_json: JSON.stringify({
+        type: "webhook",
+        signature: null,
+        dedupe: { replayKey: "{{body.ref}}" },
+      }),
+    };
+    const { boot, onDisk } = yield* machine([once]);
+    yield* boot(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* addStep("webhook", failing, "before");
+        yield* sql`
+          CREATE TRIGGER full BEFORE UPDATE ON scheduled_task_webhook_pending
+          WHEN NEW.state = 'completed' BEGIN SELECT RAISE(ABORT, 'The disk is full'); END
+        `;
+        yield* call("call-1", "one");
+        yield* until(callsNow, ({ log }) => log[0]?.outcome === "dispatch_failed");
+        // The same call again, while its run waits for its owner.
+        const again = yield* call("call-2", "one");
+        assert.deepInclude(again, { _tag: "accepted", outcome: "duplicate" });
+        yield* sql`DROP TRIGGER full`;
+        yield* isAllSent;
+      }),
+      { isLabsOn: true },
+    );
+    assert.lengthOf(yield* onDisk(pausedRuns), 1);
+    const { log } = yield* onDisk(callsNow);
+    assert.deepInclude(log[0], { outcome: "dispatch_failed" });
+    assert.match(log[0]!.error!, /paused before it sent/);
+    assert.strictEqual((yield* onDisk(rowOf("webhook")))?.["run_count"], 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

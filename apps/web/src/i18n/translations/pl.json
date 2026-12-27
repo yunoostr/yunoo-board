@@ -508,6 +508,13 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
+  "a172cee35d9c69a7": [
+    "Ten krok może nadal działać na ",
+    ["machine"],
+    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam pracę."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " nie potwierdza zatrzymania tego kroku, więc może on tam nadal działać. Yunoo samo ponawia prośbę. Połączenie tylko do odczytu z ",
@@ -10917,6 +10924,7 @@
   "68d3abe0534e0ef9": ["Czeka na Twoją odpowiedź w sprawie ", ["item"]],
   "c7833cf9956f8ca1": "W toku…",
   "fd0784dc4d17ead9": ["W toku na ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt wysłano ", ["when"], ", ale agent nie skończył"],
   "b05482380ba48700": ["Uruchomiona ", ["when"]],
   "2b33e52d4affa351": ["Uruchomiona ", ["when"], " na ", ["item"]],
   "f188695fee2dba31": "Otwórz wątek",
@@ -11292,6 +11300,9 @@
   "46b279d9ecfd3c76": "Tajny klucz jest za krótki.",
   "4d8bc6b441713677": "Twoja organizacja nie pozwala, by usługa uruchamiała automatyzację.",
   "bd63d2b3f6206fca": "Może to mieć tylko zaplanowane zadanie.",
+  "2b9a90538d03767c": "Zaplanowany czas już minął. Wybierz przyszły.",
+  "eb772925a2512995": "Twoja organizacja nie pozwala na dostęp, jaki ma to zaplanowane zadanie.",
+  "e65d38126fed2b8f": "Tego zaplanowanego zadania nie można na razie włączyć.",
   "5ea29d7e4ac2bbc2": "Wymaga nowszej wersji Yunoo.",
   "ad5c83b638d8b5a2": "Nie można jej jeszcze tak włączyć.",
   "3c7979e65b20b1be": "Wybierz bota, który się tym zajmie.",
@@ -11429,6 +11440,7 @@
   "581c251c13798dd4": "Jeszcze nie obserwuje: nie mogła odczytać projektu. Próbuje ponownie co minutę.",
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
+  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
   "418c1721efc9c9e5": ["Działa od ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": zakończona"],
   "eab07709f5ffa2ef": [["when"], ": zatrzymana przed końcem"],
@@ -11664,6 +11676,13 @@
     "Połączenie z ",
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam bota."
   ],
   "48c10e738b2089e9": [
     "Przebieg zatrzymano, ale ",
@@ -15769,6 +15788,32 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się na kroku, który się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się na kroku, który się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się na kroku, który się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się na kroku, który się nie powiódł."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się: krok „", ["step"], "” się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się: krok „", ["step"], "” się nie powiódł."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uruchomienie zatrzymało się: krok się nie powiódł.",
+  "1d2fa0f0c6397fce": ["Uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
   "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
@@ -15781,6 +15826,7 @@
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
   "4b572219b313cbf6": ["Uruchomiona przez ", ["item"]],
+  "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",
@@ -26604,19 +26650,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "a172cee35d9c69a7": [
-    "Ten krok może nadal działać na ",
-    ["machine"],
-    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
-    ["machine"],
-    " i w razie potrzeby zatrzymaj tam pracę."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Przebieg zatrzymano, ale ",
-    ["machine"],
-    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
-    ["machine"],
-    " i w razie potrzeby zatrzymaj tam bota."
-  ]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

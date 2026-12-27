@@ -65,6 +65,8 @@ const PROMPT_ID = "prompt";
 export interface StoredTask {
   readonly automationId: AutomationId;
   readonly row: ScheduledTaskRow;
+  /** The server was off at a time it was to run, and nothing came of the task since. */
+  readonly missedWhileOff: boolean;
   /** The steps its owner added to the prompt. */
   readonly addedSteps: number;
   /** Nothing stands between its start and its prompt, such as a condition or an approval. */
@@ -209,6 +211,23 @@ const withoutSecrets = ({
   ...row
 }: ScheduledTaskRow): Mirrored => row;
 
+/** How the history of an automation has a time the server was off. */
+const MISSED = "missed";
+const WHILE_OFF = "skippedWhileOff";
+/**
+ * Whether the last thing that came of the task `t` is a time it missed: a run, a time passed over
+ * for another reason and an edit all write `updated_at`. Its status is how its last run went, so a
+ * time at which nothing ran is no part of it.
+ */
+export const missedWhileOff = (sql: SqlClient.SqlClient) => sql`
+  EXISTS (
+    SELECT 1 FROM automation_events e
+    WHERE e.automation_id = t.automation_id AND e.kind = ${MISSED}
+      AND json_extract(e.about_json, '$.code') = ${WHILE_OFF}
+      AND e.last_at >= COALESCE(t.updated_at, '')
+  )
+`;
+
 /** What a write did, for those who follow automations. */
 interface Written {
   /** The versions the engine runs changed. */
@@ -234,11 +253,13 @@ export const makeTaskStore = (input: {
     readonly enabled: number;
     readonly created_at: string;
     readonly version: number;
+    readonly missed: number;
   }
   const load = (where: Statement.Fragment) =>
     sql<Loaded>`
       SELECT t.automation_id, t.task_id, a.name, a.enabled, a.created_at,
-        a.published_version AS version, ${sql.literal(STATE.map((key) => `t.${key}`).join(", "))}
+        a.published_version AS version, ${missedWhileOff(sql)} AS missed,
+        ${sql.literal(STATE.map((key) => `t.${key}`).join(", "))}
       FROM automation_tasks t JOIN automations a ON a.automation_id = t.automation_id
       WHERE a.published_version IS NOT NULL AND ${where}
       ORDER BY a.created_at DESC, t.task_id ASC
@@ -247,11 +268,12 @@ export const makeTaskStore = (input: {
   const storedAs = (loaded: Loaded, graph: AutomationGraph): StoredTask | null => {
     const settings = settingsOf(loaded.name, graph);
     if (settings === null) return null;
-    const { automation_id, name: _name, version: _version, updated_at, ...state } = loaded;
+    const { automation_id, missed, name: _name, version: _, updated_at, ...state } = loaded;
     const prompt = promptIn(graph);
     return {
       automationId: automation_id,
       row: { ...settings, ...state, updated_at: updated_at ?? loaded.created_at },
+      missedWhileOff: missed === 1,
       addedSteps: graph.steps.length - 1,
       sendsFirst: graph.links.some(
         ({ from, to }) => from === AUTOMATION_TRIGGER_ID && to === prompt?.id,
@@ -385,7 +407,13 @@ export const makeTaskStore = (input: {
       VALUES (${id}, ${row.task_id}, ${row.created_by}, ${row.creation_source})
     `;
     yield* writeState(id, row);
-    const task: StoredTask = { automationId: id, row, addedSteps: 0, sendsFirst: true };
+    const task: StoredTask = {
+      automationId: id,
+      row,
+      missedWhileOff: false,
+      addedSteps: 0,
+      sendsFirst: true,
+    };
     yield* copy(row.task_id, task);
     return task;
   });
@@ -461,6 +489,28 @@ export const makeTaskStore = (input: {
         Effect.tap(({ written }) => (written === null ? Effect.void : input.told(written))),
         Effect.map(({ task, written }) => ({ task, isWritten: written !== null })),
       );
+
+  /** Writes in the history that the server was off at a time: one line while nothing else is said. */
+  const noteMissed = Effect.fnUntraced(function* (id: AutomationId, at: string) {
+    const again = yield* sql`
+      UPDATE automation_events SET last_at = ${at}, count = count + 1
+      WHERE kind = ${MISSED} AND json_extract(about_json, '$.code') = ${WHILE_OFF}
+        AND event_id = (
+          SELECT MAX(event_id) FROM automation_events WHERE automation_id = ${id}
+        )
+      RETURNING event_id
+    `;
+    if (again.length > 0) return;
+    yield* sql`
+      INSERT INTO automation_events (
+        automation_id, kind, reason, about_json, first_at, last_at, count
+      ) VALUES (
+        ${id}, ${MISSED},
+        'The server was asleep or off at that time, and missed times are skipped.',
+        ${`{"code":"${WHILE_OFF}"}`}, ${at}, ${at}, 1
+      )
+    `;
+  });
 
   /** Takes a task's copy away, with what was received at its address. */
   const forget = Effect.fnUntraced(function* (id: AutomationId) {
@@ -611,6 +661,7 @@ export const makeTaskStore = (input: {
     ),
     get: (taskId: string) => get(taskId),
     change,
+    noteMissed,
     remove,
     reconcile,
     mirror,

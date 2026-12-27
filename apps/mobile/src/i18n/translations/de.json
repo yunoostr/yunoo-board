@@ -4746,6 +4746,13 @@
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
   ],
+  "a172cee35d9c69a7": [
+    "Dieser Schritt läuft vielleicht noch auf ",
+    ["machine"],
+    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe die Arbeit dort bei Bedarf."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " hat nicht bestätigt, dass dieser Schritt gestoppt wurde, daher läuft er dort vielleicht noch. Yunoo fragt von selbst erneut. Eine schreibgeschützte Verknüpfung mit ",
@@ -10858,6 +10865,7 @@
     ["step"],
     "“ ist fehlgeschlagen."
   ],
+  "c820322de5551579": "Ihr letzter Prompt wurde gesendet, aber der Agent wurde nicht fertig.",
   "967d357c6ff47f72": "Was sie startet",
   "6cbb6051f9be3e73": ["Nächstes Mal ", ["when"]],
   "4449771e792b8878": "Die Automatisierungen sind zurzeit angehalten. Yunoo versucht es von selbst erneut.",
@@ -10939,6 +10947,8 @@
   "93efe2d31392f93f": "Pausiert",
   "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
   "a4e59a231ef415b5": "Noch nicht gelaufen",
+  "f8b9525ede6a6bf5": "Der letzte geplante Zeitpunkt wurde verpasst: Yunoo war aus",
+  "0876f8935209f047": ["Prompt ", ["when"], " gesendet, aber der Agent wurde nicht fertig"],
   "b2626189c12d1495": ["Angehalten ", ["when"], ": ein Schritt ist fehlgeschlagen"],
   "de6c216bb395aaed": [
     "Angehalten ",
@@ -11017,6 +11027,13 @@
     "Die Verknüpfung mit ",
     ["machine"],
     " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe den Bot dort bei Bedarf."
   ],
   "48c10e738b2089e9": [
     "Der Lauf wurde gestoppt, aber ",
@@ -11560,6 +11577,8 @@
   "00c9b268b65659e8": "Aktivieren und sie starten",
   "8111d7230fc246ea": "Sie konnte nicht eingeschaltet werden",
   "23e4a9fb15cd9422": "Sie konnte nicht pausiert werden",
+  "2b9a90538d03767c": "Der geplante Zeitpunkt ist vorbei. Wählen Sie einen künftigen.",
+  "eb772925a2512995": "Ihre Organisation erlaubt den Zugriff dieser geplanten Aufgabe nicht.",
   "4666ca4799f8c86f": "So kann sie noch nicht laufen.",
   "9ba2960c87814470": "Was danach kommt; im Voraus ist es nicht bekannt",
   "54ff636b4ed94347": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ antwortet"],
@@ -12095,8 +12114,10 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "c728c3edc2017399": "Es kam keine Antwort zurück: deine Wahl ist vielleicht angekommen. Du kannst gefahrlos noch einmal wählen, es zählt nur die erste empfangene Wahl.",
   "d21029ee04664d68": "Sie wurde nicht abgelegt. Versuch es noch einmal.",
+  "a45ce028110cf674": "Der Bot ist gestoppt",
   "d27377e3d05dde53": "Ablegen",
   "5294a6e0cc28ce36": "Das geht an einem Computer.",
+  "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
   "0f0751de08d59c6a": [
     "Ohne Antwort bis ",
     ["deadline"],
@@ -12155,6 +12176,7 @@
   "c9c000c7afae13bd": "Du hast geantwortet.",
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
+  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
@@ -12172,6 +12194,13 @@
     "“ gewählt."
   ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "Der Workflow „",
     ["workflow"],
@@ -12188,6 +12217,42 @@
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Die Beschreibung von ",
     ["item"],
     " konnte nicht gelesen werden."
+  ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Durchlauf hat bei einem fehlgeschlagenen Schritt gestoppt."],
+        "other": [["count"], " Durchläufe haben bei einem fehlgeschlagenen Schritt gestoppt."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Durchlauf hat gestoppt: Der Schritt „",
+          ["step"],
+          "“ ist fehlgeschlagen."
+        ],
+        "other": [
+          ["count"],
+          " Durchläufe haben gestoppt: Der Schritt „",
+          ["step"],
+          "“ ist fehlgeschlagen."
+        ]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Ein Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
+  "1d2fa0f0c6397fce": [
+    "Ein Durchlauf hat gestoppt: Der Schritt „",
+    ["step"],
+    "“ ist fehlgeschlagen."
   ],
   "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
   "502fd68ed19de45f": "Von einem Bot geschrieben",
@@ -14685,28 +14750,5 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
-  "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "Der Bot des Schritts „",
-    ["step"],
-    "“ arbeitet vielleicht noch auf ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "Der Bot ist gestoppt",
-  "a172cee35d9c69a7": [
-    "Dieser Schritt läuft vielleicht noch auf ",
-    ["machine"],
-    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
-    ["machine"],
-    " und stoppe die Arbeit dort bei Bedarf."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Der Lauf wurde gestoppt, aber ",
-    ["machine"],
-    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
-    ["machine"],
-    " und stoppe den Bot dort bei Bedarf."
-  ]
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

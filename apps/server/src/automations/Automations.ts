@@ -40,7 +40,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
-import { makeTaskStore, type TaskStore } from "./taskStore.ts";
+import { makeTaskStore, missedWhileOff, type TaskStore } from "./taskStore.ts";
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -140,7 +140,10 @@ export class Automations extends Context.Service<
     /** Tells `touches` of it, once stored. */
     readonly touched: Effect.Effect<void>;
     /** The scheduled tasks automations hold, whether the setting is on or not. */
-    readonly tasks: Pick<TaskStore, "all" | "due" | "nextDue" | "get" | "change" | "remove"> & {
+    readonly tasks: Pick<
+      TaskStore,
+      "all" | "due" | "nextDue" | "get" | "change" | "noteMissed" | "remove"
+    > & {
       /** Brings over what a start could not, and does nothing once all of it is. */
       readonly reconcile: Effect.Effect<void>;
     };
@@ -271,6 +274,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       taskRunAt: Schema.NullOr(Schema.String),
       taskRunStatus: Schema.NullOr(Schema.String),
       taskRunError: Schema.NullOr(Schema.String),
+      taskMissed: Schema.Number,
       runStatus: Schema.NullOr(Schema.String),
       runStartedAt: Schema.NullOr(Schema.String),
       runEndedAt: Schema.NullOr(Schema.String),
@@ -584,6 +588,7 @@ const make = Effect.gen(function* () {
           t.last_run_at AS "taskRunAt",
           t.last_run_status AS "taskRunStatus",
           t.last_run_error AS "taskRunError",
+          ${missedWhileOff(sql)} AS "taskMissed",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
@@ -671,6 +676,7 @@ const make = Effect.gen(function* () {
             taskRunAt,
             taskRunStatus,
             taskRunError,
+            taskMissed,
             scheduleNextAt,
             taskNextAt,
             ...row
@@ -707,13 +713,15 @@ const make = Effect.gen(function* () {
                 return run;
               }
               return {
-                status: taskRunStatus === "succeeded" ? "completed" : "stopped",
+                status:
+                  taskRunStatus === "succeeded" ? "completed" : isItsOwn ? "unfinished" : "stopped",
                 startedAt: taskRunAt,
                 endedAt: isItsOwn ? run.endedAt : taskRunAt,
                 detail: taskRunError === null ? null : mask.text(taskRunError),
                 ...(isItsOwn && runId !== null ? { runId } : {}),
               };
             };
+            const lastRun = lastRunOf();
             return {
               ...row,
               enabled: row.enabled === 1,
@@ -724,7 +732,14 @@ const make = Effect.gen(function* () {
                   : row.trigger === "time" || row.trigger === "interval"
                     ? scheduleNextAt
                     : null,
-              lastRun: lastRunOf(),
+              lastRun,
+              // A run that is not over, or stopped on a step, comes before a time nothing ran.
+              ...(taskMissed === 1 &&
+              row.trigger === "scheduledTask" &&
+              (lastRun === null ||
+                ["completed", "cancelled", "unfinished"].includes(lastRun.status))
+                ? { missedWhileOff: true }
+                : {}),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),

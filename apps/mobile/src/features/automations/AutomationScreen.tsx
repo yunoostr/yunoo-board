@@ -88,6 +88,13 @@ function useNotice() {
         runId: run.runId,
       };
     }
+    if (automation.enabled && run?.status === "unfinished") {
+      return {
+        tone: "warning",
+        text: gt`Its last prompt was sent, but the agent did not finish.`,
+        runId: run.runId,
+      };
+    }
     if ((automation.heldStarts ?? 0) === 0) return null;
     return automation.enabled
       ? { tone: "plain", text: releasing.full(automation) }

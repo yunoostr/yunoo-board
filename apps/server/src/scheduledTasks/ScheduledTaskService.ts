@@ -271,8 +271,10 @@ export class ScheduledTaskService extends Context.Service<
     >;
     /** Starts it as `runNow` does, and gives the run its automation has without waiting for it. */
     readonly startNow: (id: ScheduledTaskId) => Effect.Effect<string, ScheduledTaskError>;
-    /** Fails with why the task cannot be turned on, if it cannot. */
-    readonly requireCanTurnOn: (id: ScheduledTaskId) => Effect.Effect<void, ScheduledTaskError>;
+    /** Why the task cannot be turned on; null when it can. */
+    readonly turnOnRefusal: (
+      id: ScheduledTaskId,
+    ) => Effect.Effect<TurnOnRefusal | null, ScheduledTaskError>;
     readonly rotateWebhookToken: (
       input: ScheduledTaskRotateWebhookTokenInput,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
@@ -292,6 +294,7 @@ export class ScheduledTaskService extends Context.Service<
 const RUN_OUTCOME_WAIT_MS = 24 * 60 * 60 * 1_000;
 const HELD_OCCURRENCE_ERROR =
   "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
+const MISSED_ERROR = "Missed a scheduled run because the server was not running at that time.";
 const UNSUCCESSFUL_RUN_ERRORS = {
   failed: "The run failed.",
   interrupted: "The run was stopped.",
@@ -320,6 +323,14 @@ function nextRunAfterRun(
   );
 }
 
+/** Why a task cannot be turned on, in English and as data for a client to say in its language. */
+export interface TurnOnRefusal {
+  /** `policy`: its calls are not allowed. `access`: its access is not. `past`: its time is over. */
+  readonly why: "policy" | "access" | "past";
+  readonly message: string;
+}
+const PAST_ONCE = "The run time has passed. Pick a time in the future.";
+
 /** An enabled one-time task with a past time would never run, so saving it is an error. */
 function requireFutureOnce(
   task: Pick<ScheduledTask, "enabled" | "schedule">,
@@ -327,7 +338,7 @@ function requireFutureOnce(
   taskId: ScheduledTaskId,
 ) {
   return task.enabled && task.schedule.type === "once" && nextRunAt(task, now) === null
-    ? taskError("The run time has passed. Pick a time in the future.", { taskId })
+    ? taskError(PAST_ONCE, { taskId })
     : Effect.void;
 }
 
@@ -343,6 +354,10 @@ const decodeHeld = Effect.fnUntraced(function* (stored: StoredTask) {
     stored,
   } satisfies HeldTask;
 });
+
+/** The task as it is shown: a time it missed is said in place of how the run before it went. */
+const shownTask = ({ stored, task }: HeldTask): ScheduledTask =>
+  stored.missedWhileOff ? { ...task, lastRunStatus: "failed", lastRunError: MISSED_ERROR } : task;
 
 /** `row` as `task` has it, for what a person can change of it. */
 const withTask = (
@@ -468,7 +483,7 @@ export const layer = Layer.effect(
         yield* tasks.all,
         (stored) =>
           decodeHeld(stored).pipe(
-            Effect.map(({ task }) => shownBy(mask)(withPolicy(task))),
+            Effect.map((held) => shownBy(mask)(withPolicy(shownTask(held)))),
             Effect.asSome,
             // One an older version stored as this one cannot read keeps none of the others away.
             Effect.catch((cause) =>
@@ -497,7 +512,7 @@ export const layer = Layer.effect(
       const stored = yield* findStored(id);
       if (stored === undefined) return null;
       const held = yield* decodeHeld(stored);
-      return { ...held, task: withPolicy(held.task) };
+      return { ...held, task: withPolicy(shownTask(held)) };
     });
     const findTask = (id: ScheduledTaskId) =>
       Effect.map(findHeld(id), (held) => held?.task ?? null);
@@ -981,6 +996,8 @@ export const layer = Layer.effect(
                 WHERE delivery_id = ${deliveryId} AND state NOT IN ('completed', 'failed') RETURNING delivery_id`;
             if (counted.length > 0) written = yield* completion;
           }
+          // Said as its call is done with: a server cut after that never looks at it again.
+          if (isPaused) yield* markDeliveryFailed(deliveryId, CALL_PAUSED);
         }
         // A row recreated mid-run is not this run's, so report what is stored.
         return { recorded: written ? completed : current, written };
@@ -1076,7 +1093,7 @@ export const layer = Layer.effect(
               taskId: task.id,
             });
           }
-          yield* rescheduleMissedRun(active, startedAt, "previous run still going");
+          yield* passOver(held, startedAt, "previous run still going");
           return { task: active, threadId: null, dispatchFailed: false };
         }
         // A thread that stays busy would otherwise collect one copy of the
@@ -1092,13 +1109,13 @@ export const layer = Layer.effect(
             scheduledTaskThreadMode(active) === "fresh_session",
           ).pipe(Effect.orElseSucceed(() => null));
           if (occurrence !== null) {
-            yield* rescheduleMissedRun(
-              active,
+            yield* passOver(
+              held,
               startedAt,
               occurrence === "awaiting"
                 ? "previous occurrence still awaiting background work"
                 : "previous occurrence still queued",
-              occurrence === "held" ? HELD_OCCURRENCE_ERROR : undefined,
+              occurrence === "held" ? "held" : undefined,
             );
             return { task: active, threadId: null, dispatchFailed: false };
           }
@@ -1215,11 +1232,13 @@ export const layer = Layer.effect(
       );
     });
 
-    const rescheduleMissedRun = Effect.fn("ScheduledTaskService.rescheduleMissedRun")(function* (
-      task: ScheduledTask,
+    /** Leaves a time at which the task does not run, for the one after. */
+    const passOver = Effect.fn("ScheduledTaskService.passOver")(function* (
+      { stored, task }: HeldTask,
       now: DateTime.DateTime,
-      reason = "missed",
-      runError?: string,
+      reason: string,
+      /** What is said of it: the server was off, or its last prompt still waits in its thread. */
+      said?: "missed" | "held",
     ) {
       const next = nextRunAt(task, now);
       yield* Effect.logInfo("Skipping schedule task run", {
@@ -1228,27 +1247,40 @@ export const layer = Layer.effect(
         missedRunAt: task.nextRunAt,
         rescheduledTo: next,
       });
-      // `task` can be a stale batch snapshot; a run or edit since then already moved the row on.
-      const isUpdated = yield* changeRow(task.id, (row) => {
-        if (row.next_run_at !== task.nextRunAt || row.last_run_at !== task.lastRunAt) {
-          return undefined;
-        }
-        const isSameOutcome =
-          row.last_run_status === task.lastRunStatus && row.last_run_error === task.lastRunError;
-        return {
-          ...row,
-          next_run_at: next,
-          updated_at: iso(now),
-          ...(runError !== undefined && isSameOutcome
-            ? { last_run_status: "failed", last_run_error: runError }
-            : {}),
-        };
-      }).pipe(
-        Effect.mapError((cause) =>
-          taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
-        ),
-      );
-      if (isUpdated) yield* notifyChanged;
+      const seen = stored.row;
+      const { isWritten } = yield* tasks
+        .change(
+          task.id,
+          Effect.fnUntraced(function* (current) {
+            const row = current?.row;
+            // `task` can be a stale batch snapshot; a run or edit since then already moved the row on.
+            if (
+              row === undefined ||
+              row.next_run_at !== seen.next_run_at ||
+              row.last_run_at !== seen.last_run_at
+            ) {
+              return undefined;
+            }
+            if (said === "missed") yield* tasks.noteMissed(stored.automationId, iso(now));
+            const isSameOutcome =
+              row.last_run_status === seen.last_run_status &&
+              row.last_run_error === seen.last_run_error;
+            return {
+              ...row,
+              next_run_at: next,
+              updated_at: iso(now),
+              ...(said === "held" && isSameOutcome
+                ? { last_run_status: "failed", last_run_error: HELD_OCCURRENCE_ERROR }
+                : {}),
+            };
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
+          ),
+        );
+      if (isWritten) yield* notifyChanged;
     });
 
     /**
@@ -1314,39 +1346,36 @@ export const layer = Layer.effect(
         const found = yield* listDueTasks(now).pipe(
           Effect.mapError((cause) => taskError("Could not list schedule tasks.", { cause })),
         );
-        const due = found.flatMap(({ stored, task }) =>
-          task.nextRunAt === null || (putOffUntil.get(task.id) ?? 0) > nowMs
+        const due = found.flatMap((held) =>
+          held.task.nextRunAt === null || (putOffUntil.get(held.task.id) ?? 0) > nowMs
             ? []
-            : [{ task, sendsFirst: stored.sendsFirst, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
+            : [{ held, dueAt: DateTime.makeUnsafe(held.task.nextRunAt) }],
         );
         yield* Effect.forEach(
           due,
-          ({ task, dueAt, sendsFirst }) =>
-            Effect.suspend(() => {
+          ({ held, dueAt }) => {
+            const { stored, task } = held;
+            return Effect.suspend(() => {
               // A missed slot does not skip a later one the server is back in time for.
               const slot = isMissedFixedTimeRun(task.schedule, dueAt, now)
                 ? currentFixedTimeSlot(task.schedule, now)
                 : dueAt;
               return slot === null
-                ? rescheduleMissedRun(
-                    task,
-                    now,
-                    "missed",
-                    "Missed a scheduled run because the server was not running at that time.",
-                  )
+                ? passOver(held, now, "missed", "missed")
                 : startedApart(
                     runTask(task, "scheduled", undefined, slot).pipe(
                       Effect.catch((cause) =>
                         Effect.logWarning("Scheduled task run failed", { taskId: task.id, cause }),
                       ),
                     ),
-                    sendsFirst ? "1 minute" : 0,
+                    stored.sendsFirst ? "1 minute" : 0,
                   );
             }).pipe(
               Effect.catch((cause) =>
                 Effect.logWarning("Scheduled task run failed", { taskId: task.id, cause }),
               ),
-            ),
+            );
+          },
           { concurrency: 1, discard: true },
         );
       },
@@ -1757,25 +1786,24 @@ export const layer = Layer.effect(
       return { task: yield* shown((yield* findTask(id)) ?? task) };
     });
 
-    const requireCanTurnOn = Effect.fnUntraced(function* (
-      task: ScheduledTask,
-      now: DateTime.DateTime,
-    ) {
+    const refusalOf = (task: ScheduledTask, now: DateTime.DateTime): TurnOnRefusal | null => {
       if (task.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
-        return yield* taskError(webhookPolicyBlock, { taskId: task.id });
+        return { why: "policy", message: webhookPolicyBlock };
       }
       const modeDenial =
         task.threadId === null
           ? managedRuntimeModeDenial(managedPolicy.summary, task.runtimeMode)
           : undefined;
-      if (modeDenial !== undefined) return yield* taskError(modeDenial, { taskId: task.id });
-      yield* requireFutureOnce({ enabled: true, schedule: task.schedule }, now, task.id);
-    });
+      if (modeDenial !== undefined) return { why: "access", message: modeDenial };
+      return task.schedule.type === "once" && nextRunAt({ ...task, enabled: true }, now) === null
+        ? { why: "past", message: PAST_ONCE }
+        : null;
+    };
 
-    const checkTurnOn: ScheduledTaskService["Service"]["requireCanTurnOn"] = Effect.fn(
-      "ScheduledTaskService.requireCanTurnOn",
+    const turnOnRefusal: ScheduledTaskService["Service"]["turnOnRefusal"] = Effect.fn(
+      "ScheduledTaskService.turnOnRefusal",
     )(function* (id) {
-      yield* requireCanTurnOn(yield* loadTask(id), yield* localNow);
+      return refusalOf(yield* loadTask(id), yield* localNow);
     });
 
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
@@ -1784,7 +1812,8 @@ export const layer = Layer.effect(
       const existing = yield* loadTask(input.id);
       if (existing.enabled === input.enabled) return { task: yield* shown(existing) };
       const now = yield* localNow;
-      if (input.enabled) yield* requireCanTurnOn(existing, now);
+      const refusal = input.enabled ? refusalOf(existing, now) : null;
+      if (refusal !== null) return yield* taskError(refusal.message, { taskId: input.id });
       const next = nextRunAt({ enabled: input.enabled, schedule: existing.schedule }, now);
       // A task deleted between the load and this write is a visible not-found
       // error, not a false success.
@@ -2294,10 +2323,8 @@ export const layer = Layer.effect(
             const reached = yield* Ref.get(state);
             if (reached === "waits") return false;
             yield* runOutcome(dispatchFailed ? "failed" : "started");
-            if (reached === "paused") {
-              // Its owner can make that run go on: sent again, the call would start a second one.
-              yield* markDeliveryFailed(deliveryId, CALL_PAUSED);
-            } else if (dispatchFailed) {
+            // Its owner can make a paused run go on: sent again, the call would start a second one.
+            if (dispatchFailed && reached !== "paused") {
               yield* markDeliveryFailed(deliveryId, "The run failed to start.");
               yield* releaseFailedDelivery(deliveryId);
             }
@@ -2312,11 +2339,11 @@ export const layer = Layer.effect(
               Effect.as(true),
             ),
         }),
-        // Dispatch success owns the replay key even if later bookkeeping fails.
+        // A run that began owns the replay key even if later bookkeeping fails.
         Effect.catchCause((cause) =>
           Effect.gen(function* () {
             const reached = yield* Ref.get(state);
-            const started = reached === "sent";
+            const started = reached === "sent" || reached === "paused";
             yield* Effect.logWarning("Webhook dispatch failed", { taskId: task.id, cause });
             if (reached === "waits") return false;
             yield* runOutcome(started ? "started" : "failed");
@@ -2842,7 +2869,7 @@ export const layer = Layer.effect(
       moveThreadTasks,
       runNow,
       startNow,
-      requireCanTurnOn: checkTurnOn,
+      turnOnRefusal,
       rotateWebhookToken,
       listWebhookDeliveries,
       getWebhookDelivery,

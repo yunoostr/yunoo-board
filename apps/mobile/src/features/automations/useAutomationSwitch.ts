@@ -101,6 +101,14 @@ export function useAutomationSwitch(props: {
 
   const couldNot = (enabled: boolean) =>
     enabled ? gt`It could not be turned on` : gt`It could not be paused`;
+  const refusedFor = ({ problems }: AutomationGraphError) => {
+    const refusal = problems.find(({ code }) => code === "taskRefused");
+    return refusal?.detail === "past"
+      ? gt`The time it was to run has passed. Choose one to come.`
+      : refusal?.detail === "access"
+        ? gt`Your organization does not allow the access this scheduled task has.`
+        : gt`It cannot run like this yet.`;
+  };
   const failed = (
     enabled: boolean,
     result: AtomCommandResult<unknown, unknown>,
@@ -112,7 +120,7 @@ export function useAutomationSwitch(props: {
       // Sent and never answered, it may have been done: the list says so once it is read again.
       isSent && !isRefused ? automation.name : couldNot(enabled),
       isGraphError(failure)
-        ? gt`It cannot run like this yet.`
+        ? refusedFor(failure)
         : failure instanceof Error &&
             !(result._tag === "Failure" && isAtomCommandInterrupted(result))
           ? failure.message

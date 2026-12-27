@@ -494,6 +494,13 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
@@ -9915,6 +9922,7 @@
   "68d3abe0534e0ef9": ["Väntar på ditt svar om ", ["item"]],
   "c7833cf9956f8ca1": "Körs…",
   "fd0784dc4d17ead9": ["Körs på ", ["item"], "…"],
+  "0876f8935209f047": ["Prompten skickades ", ["when"], ", men agenten blev inte klar"],
   "b05482380ba48700": ["Kördes ", ["when"]],
   "2b33e52d4affa351": ["Kördes ", ["when"], " på ", ["item"]],
   "f188695fee2dba31": "Öppna tråden",
@@ -10282,6 +10290,9 @@
   "46b279d9ecfd3c76": "Den hemliga nyckeln är för kort.",
   "4d8bc6b441713677": "Din organisation tillåter inte att en tjänst startar en automatisering.",
   "bd63d2b3f6206fca": "Bara en schemalagd uppgift kan ha det här.",
+  "2b9a90538d03767c": "Tiden den skulle köras har passerat. Välj en kommande tid.",
+  "eb772925a2512995": "Din organisation tillåter inte den åtkomst som den här schemalagda uppgiften har.",
+  "e65d38126fed2b8f": "Den här schemalagda uppgiften kan inte slås på just nu.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
   "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
   "3c7979e65b20b1be": "Välj boten som gör det.",
@@ -10413,6 +10424,7 @@
   "581c251c13798dd4": "Bevakar inte än: den kunde inte läsa sitt projekt. Den försöker igen varje minut.",
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
+  "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
   "418c1721efc9c9e5": ["Körs sedan ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": klar"],
   "eab07709f5ffa2ef": [["when"], ": stoppad före slutet"],
@@ -10629,6 +10641,13 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
   ],
   "48c10e738b2089e9": [
     "Körningen stoppades, men ",
@@ -14500,6 +14519,28 @@
     ["item"],
     " kunde inte läsas."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade vid ett steg som misslyckades."],
+        "other": [["count"], " körningar stannade vid ett steg som misslyckades."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade: steget ”", ["step"], "” misslyckades."],
+        "other": [["count"], " körningar stannade: steget ”", ["step"], "” misslyckades."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "En körning stannade: ett steg misslyckades.",
+  "1d2fa0f0c6397fce": ["En körning stannade: steget ”", ["step"], "” misslyckades."],
   "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
   "502fd68ed19de45f": "Skrivet av en bot",
   "21c538ce28683a88": "Den här titeln kommer från ärendet",
@@ -14512,6 +14553,7 @@
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "f9069de91ef70184": "Svaret skickades inte",
   "4b572219b313cbf6": ["Startad av ", ["item"]],
+  "f17daf52bb2f774b": "De stannade av samma orsak, och var och en väntar på dig. Det här gäller den senaste.",
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "72e7c6715f434c10": "Visa automatiseringen",
@@ -24735,19 +24777,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "a172cee35d9c69a7": [
-    "Det här steget kanske fortfarande körs på ",
-    ["machine"],
-    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa arbetet där vid behov."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Körningen stoppades, men ",
-    ["machine"],
-    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa boten där vid behov."
-  ]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }
