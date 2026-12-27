@@ -724,6 +724,8 @@ export function CanvasView(props: {
   readonly tools: ReactNode;
   /** Opens zoomed out enough to show every step, while they can still be read. */
   readonly opensWhole?: boolean;
+  /** On a phone it has no room for the zoom, which would cover a step. */
+  readonly isSmallOnPhone?: boolean;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -772,7 +774,12 @@ export function CanvasView(props: {
           {props.children}
         </div>
       </div>
-      <div className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5">
+      <div
+        className={cn(
+          "absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5",
+          props.isSmallOnPhone === true && "max-sm:hidden",
+        )}
+      >
         {props.tools === null ? null : (
           <>
             {props.tools}

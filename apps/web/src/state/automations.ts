@@ -5,16 +5,20 @@ import {
 } from "@yunoo/client-runtime/state/automations";
 import type {
   AutomationProjectServices,
+  AutomationProposalEnd,
+  AutomationProposalList,
   AutomationProposalSummary,
   EnvironmentId,
   ExecutionEnvironmentCapabilities,
+  ScopedThreadRef,
+  ThreadId,
 } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { automationEntriesAtom } from "./inbox";
 import { environmentPresentations, environmentSummaries } from "./presentation";
-import { environmentQueryDataAtom } from "./query";
+import { environmentQueryDataAtom, useEnvironmentQuery } from "./query";
 import { serverEnvironment } from "./server";
 
 export const automationEnvironment = createAutomationEnvironmentAtoms(
@@ -80,6 +84,15 @@ const proposalsAtom = Atom.make((get) => {
     .toSorted((left, right) => right.proposal.updatedAt.localeCompare(left.proposal.updatedAt));
 }).pipe(Atom.withLabel("web-automations-proposals"));
 
+/** The servers whose bots can be asked for an automation. */
+const askableAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).filter((environmentId) => {
+    const config = configs.get(environmentId);
+    return config !== undefined && hasProposals(config);
+  });
+}).pipe(Atom.withLabel("web-automations-askable"));
+
 /** The approvals an automation waits on: the oldest, to open it, and how many there are. */
 export interface WaitingApproval {
   readonly itemId: string;
@@ -138,6 +151,50 @@ export function useAutomations() {
 /** What bots prepared for their owner to decide on, on every server that has them. */
 export function useAutomationProposals(): ReadonlyArray<EnvironmentProposal> {
   return useAtomValue(proposalsAtom);
+}
+
+/** The servers whose bots can be asked for an automation: none older than that. */
+export function useAskableEnvironments(): ReadonlyArray<EnvironmentId> {
+  return useAtomValue(askableAtom);
+}
+
+/** What was prepared in a thread, latest first: what waits for its owner, and what was decided. */
+export interface ThreadProposals {
+  readonly waiting: ReadonlyArray<AutomationProposalSummary>;
+  readonly ended: ReadonlyArray<AutomationProposalEnd>;
+}
+
+export const proposalsIn = (
+  { ended, proposals }: AutomationProposalList,
+  threadId: ThreadId,
+  /** Leaves out what was decided before this time. */
+  since = "",
+): ThreadProposals => ({
+  waiting: proposals
+    .filter((each) => each.threadId === threadId)
+    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+  ended: ended
+    .filter((each) => each.threadId === threadId && each.at >= since)
+    // Prepared again since, it waits: how it ended before is past.
+    .filter(({ id }) => !proposals.some((each) => each.id === id))
+    .toSorted((left, right) => right.at.localeCompare(left.at)),
+});
+
+const NO_PROPOSALS: ThreadProposals = { waiting: [], ended: [] };
+
+export function useThreadProposals(
+  threadRef: ScopedThreadRef | null,
+  since?: string,
+): ThreadProposals {
+  const askable = useAskableEnvironments();
+  const { data } = useEnvironmentQuery(
+    threadRef === null || !askable.includes(threadRef.environmentId)
+      ? null
+      : automationEnvironment.proposals({ environmentId: threadRef.environmentId, input: {} }),
+  );
+  return threadRef === null || data === null
+    ? NO_PROPOSALS
+    : proposalsIn(data, threadRef.threadId, since);
 }
 
 /** How many automations need their owner, which the sidebar's dot says. */

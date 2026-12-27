@@ -16,6 +16,7 @@ import { Button } from "../ui/button";
 import { AnyBot, botOf, BotThreadLink, ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { CallKey } from "./AutomationCallTrigger";
 import { SIDE_PANEL } from "./AutomationHistory";
+import type { Place } from "./automationCanvas.logic";
 import {
   type GraphChange,
   type ReviewedChange,
@@ -57,7 +58,7 @@ export function useProposalBotName(bots: StepBots, botId: AutomationProposal["bo
   return bots.list.find((each) => each.id === botId)?.name ?? gt`A bot`;
 }
 
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
+export function Section(props: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section aria-label={props.title} className="flex flex-col gap-2">
       <h3 className="text-sm font-medium text-muted-foreground">{props.title}</h3>
@@ -79,10 +80,17 @@ function Row(props: { readonly name: string; readonly children: ReactNode }) {
 }
 
 /** What a setting was and is, the words put in or taken out in colour. */
-function SettingLine({ label, change }: SettingText) {
+function SettingLine({
+  label,
+  change,
+  isPlain,
+}: SettingText & {
+  /** Nothing is compared: a value has no colour to say that it is new. */
+  readonly isPlain: boolean;
+}) {
   const gt = useGT();
   if (change === null) return gt`${{ label }}: changed, with the same words`;
-  const added = "text-success-foreground whitespace-pre-wrap";
+  const added = cn("whitespace-pre-wrap", isPlain ? "text-foreground" : "text-success-foreground");
   const removed = "text-destructive-foreground whitespace-pre-wrap";
   if (change.kind === "value") {
     const now = cn(added, change.warns && "font-medium text-warning-foreground");
@@ -124,22 +132,26 @@ const SIGNS = {
 
 /** One thing that changes; a click opens its step, when the canvas has it. */
 function ChangeRow(props: {
-  readonly kind: keyof typeof SIGNS;
+  /** Null where nothing is compared: the row tells what is, not what changes. */
+  readonly kind: keyof typeof SIGNS | null;
   readonly look: Pick<StepText, "Icon" | "logo" | "name">;
   readonly face?: ReactNode;
   readonly children?: ReactNode;
   readonly onOpen: (() => void) | null;
 }) {
   const gt = useGT();
-  const { sign, look } = SIGNS[props.kind];
   const word =
     props.kind === "added" ? gt`Added` : props.kind === "changed" ? gt`Changed` : gt`Taken out`;
   const inside = (
     <>
-      <span aria-hidden className={cn("w-3 shrink-0 text-center", look)}>
-        {sign}
-      </span>
-      <span className="sr-only">{word}</span>
+      {props.kind === null ? null : (
+        <>
+          <span aria-hidden className={cn("w-3 shrink-0 text-center", SIGNS[props.kind].look)}>
+            {SIGNS[props.kind].sign}
+          </span>
+          <span className="sr-only">{word}</span>
+        </>
+      )}
       <span
         aria-hidden
         className={cn(
@@ -177,7 +189,7 @@ function ChangeRow(props: {
 }
 
 /** What changes between two graphs, a row for each step. */
-function Changes(props: {
+export function Changes(props: {
   readonly changes: ReadonlyArray<GraphChange>;
   readonly before: AutomationGraph;
   readonly after: AutomationGraph;
@@ -185,10 +197,14 @@ function Changes(props: {
   readonly bots: StepBots;
   /** The steps of the canvas, which a row opens. */
   readonly shown: AutomationGraph;
-  readonly onSelect: (id: string) => void;
+  /** Null where there is no canvas to open them on. */
+  readonly onSelect: ((id: string) => void) | null;
+  /** `after` is told whole, as nothing was there before: no row says it was added. */
+  readonly isWhole?: boolean;
 }) {
   const gt = useGT();
-  const { before, after, bots, services, shown } = props;
+  const { before, after, bots, onSelect, services, shown } = props;
+  const opens = (id: string) => (onSelect === null ? null : () => onSelect(id));
   const known = services === undefined ? {} : { services };
   const was = useStepText(known, before, bots);
   const is = useStepText(known, after, bots);
@@ -197,13 +213,19 @@ function Changes(props: {
   const lines = (type: string, settings: ReadonlyArray<SettingChange>) =>
     settings.map((setting) => (
       <span key={setting.name} className="block text-muted-foreground">
-        <SettingLine {...settingText(type, setting)} />
+        <SettingLine {...settingText(type, setting)} isPlain={props.isWhole === true} />
       </span>
     ));
   const nameOf = (id: string) => {
     const step = after.steps.find((each) => each.id === id);
     return step === undefined ? is.trigger(after.trigger).name : is.step(step).name;
   };
+  const alsoAfter = ({ branch, from }: Place) =>
+    branch === undefined
+      ? gt`Also runs after “${{ name: nameOf(from) }}”`
+      : branch === "yes"
+        ? gt`Also runs after a “Yes” to “${{ name: nameOf(from) }}”`
+        : gt`Also runs after a “No” to “${{ name: nameOf(from) }}”`;
   return (
     <ul className={ROWS}>
       {props.changes.map((change) => {
@@ -218,7 +240,7 @@ function Changes(props: {
             return (
               <ChangeRow
                 key={`${change.kind}:${step.id}`}
-                kind={change.kind}
+                kind={props.isWhole === true ? null : change.kind}
                 look={text}
                 {...(bot === undefined
                   ? {}
@@ -229,7 +251,7 @@ function Changes(props: {
                     })}
                 onOpen={
                   change.kind !== "removed" && shown.steps.some((each) => each.id === step.id)
-                    ? () => props.onSelect(step.id)
+                    ? opens(step.id)
                     : null
                 }
               >
@@ -240,6 +262,13 @@ function Changes(props: {
                 )}
                 {/* The rules of a condition say what its card sums up. */}
                 {change.kind === "added" ? lines(step.type, change.unseen) : null}
+                {change.kind !== "added"
+                  ? null
+                  : change.alsoAfter?.map((place) => (
+                      <span key={`${place.from}:${place.branch ?? ""}`} className="block">
+                        {alsoAfter(place)}
+                      </span>
+                    ))}
               </ChangeRow>
             );
           }
@@ -248,15 +277,17 @@ function Changes(props: {
             return (
               <ChangeRow
                 key="start"
-                kind="changed"
+                kind={props.isWhole === true ? null : "changed"}
                 look={text}
-                onOpen={() => props.onSelect(AUTOMATION_TRIGGER_ID)}
+                onOpen={opens(AUTOMATION_TRIGGER_ID)}
               >
                 {change.isOther ? (
                   <span className="block text-muted-foreground">
-                    {before.trigger === null
-                      ? gt`What starts it`
-                      : gt`What starts it, in place of “${{ name: was.trigger(before.trigger).name }}”`}
+                    {props.isWhole === true
+                      ? text.line
+                      : before.trigger === null
+                        ? gt`What starts it`
+                        : gt`What starts it, in place of “${{ name: was.trigger(before.trigger).name }}”`}
                   </span>
                 ) : null}
                 {lines(change.start?.type ?? "", change.settings)}
@@ -269,7 +300,7 @@ function Changes(props: {
             return (
               <ChangeRow
                 key={`path:${place.from}:${place.branch ?? ""}`}
-                kind="changed"
+                kind={props.isWhole === true ? null : "changed"}
                 look={plain(
                   GitBranchIcon,
                   place.branch === undefined
@@ -278,7 +309,7 @@ function Changes(props: {
                       ? gt`After a “Yes” to “${{ name }}”`
                       : gt`After a “No” to “${{ name }}”`,
                 )}
-                onOpen={() => props.onSelect(place.from)}
+                onOpen={opens(place.from)}
               >
                 <span className="block text-muted-foreground">
                   {to.length === 0
@@ -292,7 +323,7 @@ function Changes(props: {
             return (
               <ChangeRow
                 key={`whole:${change.setting.name}`}
-                kind="changed"
+                kind={props.isWhole === true ? null : "changed"}
                 look={plain(Settings2Icon, gt`The whole automation`)}
                 onOpen={null}
               >
@@ -330,6 +361,33 @@ const servicesOf = (
   }
   return [...used].map(([service, project]) => ({ service, project }));
 };
+
+/** What a proposal lacks to run, and the accounts it goes through. */
+export function useProposalNeeds(
+  environmentId: EnvironmentId,
+  proposal: AutomationProposal,
+  services: Services,
+) {
+  const problemText = useProblemText();
+  const used = servicesOf(
+    proposal.graph,
+    useServicesAt(environmentId, services),
+    useProjectAt(environmentId),
+  );
+  const connections = useServiceConnections(environmentId, used);
+  return {
+    accounts: used
+      .map((each, index) => ({ ...each, connection: connections[index] ?? "checking" }))
+      // A change says only what is missing: the rest was there before it.
+      .filter(({ connection }) => proposal.isNew || connection === "disconnected"),
+    /** Each said once. */
+    problems: [
+      ...new Map(
+        proposal.problems.map((problem) => [`${problem.step}:${problemText(problem)}`, problem]),
+      ).values(),
+    ],
+  };
+}
 
 export interface ReviewPanelProps {
   readonly environmentId: EnvironmentId;
@@ -370,22 +428,8 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
   const tryText = useTryText(stepName);
   const trySaid = useTrySaid();
   const silentText = useSilentText();
-  const used = servicesOf(
-    graph,
-    useServicesAt(environmentId, services),
-    useProjectAt(environmentId),
-  );
-  const connections = useServiceConnections(environmentId, used);
-  const needs = used
-    .map((each, index) => ({ ...each, connection: connections[index] ?? "checking" }))
-    // A change says only what is missing: the rest was there before it.
-    .filter(({ connection }) => proposal.isNew || connection === "disconnected");
+  const { accounts: needs, problems } = useProposalNeeds(environmentId, proposal, services);
   const thread = proposal.threadId === null ? null : { environmentId, threadId: proposal.threadId };
-  const problems = [
-    ...new Map(
-      proposal.problems.map((problem) => [`${problem.step}:${problemText(problem)}`, problem]),
-    ).values(),
-  ];
   const needsKey = automation !== null && problems.some(({ code }) => code === "missingKey");
   const unseen = proposal.isNew ? unseenSettings(graph, ownRightsIn(bots)) : [];
   const silent = lastTry === null ? null : silentText(lastTry.result);
@@ -513,7 +557,7 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
             <Changes
               {...rows}
               changes={unseen}
-              before={{ trigger: graph.trigger, steps: [], links: [] }}
+              before={{ trigger: null, steps: [], links: [] }}
               after={graph}
             />
           </Section>
