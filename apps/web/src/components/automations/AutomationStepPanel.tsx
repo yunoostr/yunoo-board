@@ -1207,6 +1207,12 @@ export function useProblemText() {
         return gt`Your organization does not allow a service to start an automation.`;
       case "notATask":
         return gt`Only a scheduled task can have this.`;
+      case "taskRefused":
+        return problem.detail === "past"
+          ? gt`The time it was to run has passed. Choose one to come.`
+          : problem.detail === "access"
+            ? gt`Your organization does not allow the access this scheduled task has.`
+            : gt`This scheduled task cannot be turned on for now.`;
       case "unsupported":
         return gt`It needs a newer version of Yunoo.`;
       default:

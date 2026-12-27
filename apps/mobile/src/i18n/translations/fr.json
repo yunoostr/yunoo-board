@@ -4784,6 +4784,13 @@
     ["machine"],
     " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
   ],
+  "a172cee35d9c69a7": [
+    "Cette étape tourne peut-être encore sur ",
+    ["machine"],
+    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le travail si besoin."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " n’a pas confirmé l’arrêt de cette étape : elle y tourne peut-être encore. Yunoo redemande tout seul. Un lien en lecture seule vers ",
@@ -10880,6 +10887,7 @@
     ["step"],
     " » a échoué."
   ],
+  "c820322de5551579": "Son dernier prompt a été envoyé, mais l'agent n'a pas terminé.",
   "967d357c6ff47f72": "Ce qui la lance",
   "6cbb6051f9be3e73": ["Prochaine fois ", ["when"]],
   "4449771e792b8878": "Les automatisations sont arrêtées pour l'instant. Yunoo réessaie tout seul.",
@@ -10961,6 +10969,8 @@
   "93efe2d31392f93f": "En pause",
   "f0448589a20f31cc": ["En pause depuis ", ["when"]],
   "a4e59a231ef415b5": "Pas encore lancée",
+  "f8b9525ede6a6bf5": "La dernière fois prévue a été manquée : Yunoo était éteint",
+  "0876f8935209f047": ["Prompt envoyé ", ["when"], ", mais l'agent n'a pas terminé"],
   "b2626189c12d1495": ["Arrêtée ", ["when"], " : une étape a échoué"],
   "de6c216bb395aaed": ["Arrêtée ", ["when"], " : l'étape « ", ["step"], " » a échoué"],
   "8bd1c56b4e098eec": ["Attend votre accord : ", ["question"]],
@@ -11027,6 +11037,13 @@
     "Le lien vers ",
     ["machine"],
     " a été refait avant de savoir si le bot avait démarré, et Yunoo ne peut pas le vérifier : le bot y travaille peut-être déjà."
+  ],
+  "22bcc71c34dd3ae7": [
+    "L’exécution a été arrêtée, mais ",
+    ["machine"],
+    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le bot si besoin."
   ],
   "48c10e738b2089e9": [
     "L’exécution a été arrêtée, mais ",
@@ -11564,6 +11581,8 @@
   "00c9b268b65659e8": "Activer et les lancer",
   "8111d7230fc246ea": "Elle n'a pas pu être activée",
   "23e4a9fb15cd9422": "Elle n'a pas pu être mise en pause",
+  "2b9a90538d03767c": "L'heure prévue est passée. Choisissez-en une à venir.",
+  "eb772925a2512995": "Votre organisation n’autorise pas l’accès de cette tâche planifiée.",
   "4666ca4799f8c86f": "Elle ne peut pas encore tourner ainsi.",
   "9ba2960c87814470": "La suite, qu'on ne connaît pas d'avance",
   "54ff636b4ed94347": ["Puis la suite, selon ce que « ", ["name"], " » répond"],
@@ -12097,8 +12116,10 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "c728c3edc2017399": "Aucune réponse n'est revenue : votre choix a peut-être été reçu. Vous pouvez choisir à nouveau sans risque, seul le premier choix reçu compte.",
   "d21029ee04664d68": "Elle n'a pas été rangée. Réessayez.",
+  "a45ce028110cf674": "Le bot s’est arrêté",
   "d27377e3d05dde53": "Ranger",
   "5294a6e0cc28ce36": "Cela se fait sur un ordinateur.",
+  "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "7063ce72c6b4e142": [["machine"], " est hors ligne."],
   "3bea54733b4283d6": "Ouvrir l'exécution du workflow",
@@ -12157,6 +12178,7 @@
   "c9c000c7afae13bd": "Vous avez répondu.",
   "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
+  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
   "5a82e9a79fe278f7": "Ce message est rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
@@ -12174,6 +12196,13 @@
     " »."
   ],
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
+  "a0860bb5ceacad51": ["Un bot travaille peut-être encore sur ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Le bot de l’étape « ",
+    ["step"],
+    " » travaille peut-être encore sur ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "Le workflow « ",
     ["workflow"],
@@ -12191,6 +12220,30 @@
     ["item"],
     " n'a pas pu être lue."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée à une étape qui a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Une exécution s'est arrêtée : une étape a échoué.",
+  "1d2fa0f0c6397fce": ["Une exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
   "d51b02cd94876e40": "Ce titre a été écrit par un bot",
   "502fd68ed19de45f": "Écrit par un bot",
   "21c538ce28683a88": "Ce titre vient du ticket",
@@ -14678,29 +14731,6 @@
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
   "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
-  "a0860bb5ceacad51": ["Un bot travaille peut-être encore sur ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "Le bot de l’étape « ",
-    ["step"],
-    " » travaille peut-être encore sur ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "Le bot s’est arrêté",
-  "a172cee35d9c69a7": [
-    "Cette étape tourne peut-être encore sur ",
-    ["machine"],
-    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
-    ["machine"],
-    ", et arrêtez-y le travail si besoin."
-  ],
-  "22bcc71c34dd3ae7": [
-    "L’exécution a été arrêtée, mais ",
-    ["machine"],
-    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
-    ["machine"],
-    ", et arrêtez-y le bot si besoin."
-  ],
   "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
   "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
   "e57ee016b72b18aa": [

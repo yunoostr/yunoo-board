@@ -889,15 +889,24 @@ it("applies a change to a paused automation without turning it on, and says so",
   expect(asked()).toEqual(["apply-proposal"]);
 });
 
-it("refused for a reason, says it and keeps the proposal", async () => {
+it.each<[Omit<AutomationProblem, "step" | "message">, string]>([
+  [{ code: "mergeNeedsApproval" }, "A merge needs your approval before it, on every path."],
+  [
+    { code: "taskRefused", detail: "past" },
+    "The time it was to run has passed. Choose one to come.",
+  ],
+  [
+    { code: "taskRefused", detail: "access" },
+    "Your organization does not allow the access this scheduled task has.",
+  ],
+  [{ code: "taskRefused" }, "This scheduled task cannot be turned on for now."],
+])("refused for a reason, says it and keeps the proposal: %o", async (why, said) => {
   await using _start = await freshStart();
-  const problem: AutomationProblem = { code: "mergeNeedsApproval", step: "tell", message: "" };
+  const problem: AutomationProblem = { ...why, step: "tell", message: "In English" };
   await using screen = await open(change());
   server.fails.set("apply-proposal", new AutomationGraphError({ problems: [problem] }));
   await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
-  await expect
-    .element(screen.getByText("A merge needs your approval before it, on every path."))
-    .toBeVisible();
+  await expect.element(screen.getByText(said)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
 });
 

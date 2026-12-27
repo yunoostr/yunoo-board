@@ -281,6 +281,10 @@ function AutomationState(props: {
   );
 }
 
+/** Its last run is one its owner has to look at. */
+const isWrong = (run: AutomationSummary["lastRun"] | null) =>
+  run?.status === "stopped" || run?.status === "unfinished";
+
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
 function useAutomationLine() {
   const gt = useGT();
@@ -372,8 +376,11 @@ function useAutomationLine() {
       return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
     const run = automation.lastRun ?? null;
-    if (automation.enabled && (automation.heldStarts ?? 0) > 0 && run?.status !== "stopped") {
+    if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong(run)) {
       return releasing.line(automation);
+    }
+    if (automation.missedWhileOff === true) {
+      return warning(gt`The last planned time was missed: Yunoo was off`);
     }
     if (run !== null) {
       const at = when.past(run.startedAt);
@@ -386,6 +393,10 @@ function useAutomationLine() {
           return gt`${{ when: opening(at) }}: finished`;
         case "cancelled":
           return gt`${{ when: opening(at) }}: stopped before the end`;
+        case "unfinished":
+          return warning(
+            gt`Prompt sent ${{ when: when.pastDay(run.startedAt) }}, but the agent did not finish`,
+          );
         case "stopped": {
           // Never the service's own words: they are in the run, a click away.
           const day = when.pastDay(run.endedAt ?? run.startedAt);

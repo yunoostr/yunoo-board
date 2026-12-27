@@ -4765,6 +4765,13 @@
     ["machine"],
     " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
   ],
+  "a172cee35d9c69a7": [
+    "Esta etapa talvez ainda esteja em execução em ",
+    ["machine"],
+    ", que nunca informou se a última mensagem da etapa chegou. O Yunoo não a interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o trabalho lá, se necessário."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " não confirmou que esta etapa parou, então ela talvez ainda esteja em execução lá. O Yunoo pede de novo sozinho. Um vínculo somente leitura com ",
@@ -10840,6 +10847,7 @@
   "a1ed4b487744fd78": "Esta automação não pode iniciar. Mude as etapas e publique-a antes de ativá-la.",
   "2f826dc9c0e3b153": "Está ativa, mas a última execução parou: uma etapa falhou.",
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
+  "c820322de5551579": "O último prompt foi enviado, mas o agente não terminou.",
   "967d357c6ff47f72": "O que a inicia",
   "6cbb6051f9be3e73": ["Próxima vez ", ["when"]],
   "4449771e792b8878": "As automações estão paradas por enquanto. O Yunoo tenta de novo sozinho.",
@@ -10921,6 +10929,8 @@
   "93efe2d31392f93f": "Pausada",
   "f0448589a20f31cc": ["Pausada desde ", ["when"]],
   "a4e59a231ef415b5": "Ainda não foi executada",
+  "f8b9525ede6a6bf5": "O último horário previsto foi perdido: o Yunoo estava desligado",
+  "0876f8935209f047": ["Prompt enviado ", ["when"], ", mas o agente não terminou"],
   "b2626189c12d1495": ["Parou ", ["when"], ": uma etapa falhou"],
   "de6c216bb395aaed": ["Parou ", ["when"], ": a etapa “", ["step"], "” falhou"],
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
@@ -10984,6 +10994,13 @@
     "O vínculo com ",
     ["machine"],
     " foi refeito antes de se saber se o bot começou, e o Yunoo não consegue descobrir: o bot talvez já esteja trabalhando lá."
+  ],
+  "22bcc71c34dd3ae7": [
+    "A execução foi interrompida, mas ",
+    ["machine"],
+    " nunca informou se o bot recebeu a última mensagem, então ele talvez ainda esteja trabalhando lá. O Yunoo não o interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o bot lá, se necessário."
   ],
   "48c10e738b2089e9": [
     "A execução foi interrompida, mas ",
@@ -11520,6 +11537,8 @@
   "00c9b268b65659e8": "Ativar e iniciá-los",
   "8111d7230fc246ea": "Não foi possível ativá-la",
   "23e4a9fb15cd9422": "Não foi possível pausá-la",
+  "2b9a90538d03767c": "O horário previsto já passou. Escolha um futuro.",
+  "eb772925a2512995": "A sua organização não permite o acesso que esta tarefa agendada tem.",
   "4666ca4799f8c86f": "Ainda não pode rodar assim.",
   "9ba2960c87814470": "O que vem em seguida, que não se sabe de antemão",
   "54ff636b4ed94347": ["Depois o que vem a seguir, conforme a resposta de “", ["name"], "”"],
@@ -12064,8 +12083,10 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "c728c3edc2017399": "Nenhuma resposta voltou: sua escolha pode ter sido recebida. Você pode escolher de novo sem risco, só conta a primeira escolha recebida.",
   "d21029ee04664d68": "Não foi arquivada. Tente de novo.",
+  "a45ce028110cf674": "O bot parou",
   "d27377e3d05dde53": "Arquivar",
   "5294a6e0cc28ce36": "Isto é feito em um computador.",
+  "f17daf52bb2f774b": "Elas pararam pelo mesmo motivo, e cada uma espera por você. Esta mensagem mostra a última.",
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Abrir a execução do workflow",
@@ -12120,6 +12141,7 @@
   "c9c000c7afae13bd": "Você respondeu.",
   "9bd09744be886094": ["Você respondeu: ", ["answer"]],
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
+  "dfaeab20c8c7069c": "O bot parou, ou você disse que parou.",
   "5a82e9a79fe278f7": "Esta mensagem está arquivada.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
@@ -12133,6 +12155,13 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "a0860bb5ceacad51": ["Um bot talvez ainda esteja trabalhando em ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "O bot da etapa “",
+    ["step"],
+    "” talvez ainda esteja trabalhando em ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "O workflow “",
     ["workflow"],
@@ -12150,6 +12179,30 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução parou em uma etapa que falhou."],
+        "many": [["count"], " execuções pararam em uma etapa que falhou."],
+        "other": [["count"], " execuções pararam em uma etapa que falhou."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução parou: a etapa “", ["step"], "” falhou."],
+        "many": [["count"], " execuções pararam: a etapa “", ["step"], "” falhou."],
+        "other": [["count"], " execuções pararam: a etapa “", ["step"], "” falhou."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uma execução parou: uma etapa falhou.",
+  "1d2fa0f0c6397fce": ["Uma execução parou: a etapa “", ["step"], "” falhou."],
   "d51b02cd94876e40": "Este título foi escrito por um bot",
   "502fd68ed19de45f": "Escrito por um bot",
   "21c538ce28683a88": "Este título vem da issue",
@@ -14637,29 +14690,6 @@
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "dfaeab20c8c7069c": "O bot parou, ou você disse que parou.",
-  "a0860bb5ceacad51": ["Um bot talvez ainda esteja trabalhando em ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "O bot da etapa “",
-    ["step"],
-    "” talvez ainda esteja trabalhando em ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "O bot parou",
-  "a172cee35d9c69a7": [
-    "Esta etapa talvez ainda esteja em execução em ",
-    ["machine"],
-    ", que nunca informou se a última mensagem da etapa chegou. O Yunoo não a interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
-    ["machine"],
-    " e pare o trabalho lá, se necessário."
-  ],
-  "22bcc71c34dd3ae7": [
-    "A execução foi interrompida, mas ",
-    ["machine"],
-    " nunca informou se o bot recebeu a última mensagem, então ele talvez ainda esteja trabalhando lá. O Yunoo não o interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
-    ["machine"],
-    " e pare o bot lá, se necessário."
-  ],
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
   "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
   "e57ee016b72b18aa": [
