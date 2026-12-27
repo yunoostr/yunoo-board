@@ -416,12 +416,23 @@ const LOST_ACCOUNT_RETRY_AT_MOST = Duration.minutes(5);
 /** How late the clock of a service that does not give its time is taken to be, at most. */
 const CLOCK_LATE_AT_MOST_MS = 60_000;
 /**
+ * The same, for where the new issues of a source that answers begin: an issue moved in with an
+ * older date starts nothing. Wider, as only one that recent could start by mistake. Known limit:
+ * with this computer's clock further ahead than this, those created within the gap start nothing.
+ */
+const MOVED_IN_CLOCK_LATE_AT_MOST_MS = 5 * 60_000;
+/**
  * A source is forgotten once this many reads in a row found the project without it: about an hour
  * of reads. Reads and not time, so an hour asleep or without an answer never forgets one.
  */
 const ABSENT_READS_KEPT = 60;
 
-/** Where a source that has not answered yet starts: at `since`, told in its service's time. */
+/**
+ * Where a source that has not answered yet starts: at `since`, told in its service's time.
+ * Known limit: a service whose answers give a wrong time, while its items have the right one, starts
+ * too early or too late by as much. Nothing tells it from this computer's clock being wrong, which
+ * is more common and which this makes up for.
+ */
 const startingAt = (
   since: string,
   clockAhead: number | undefined,
@@ -549,6 +560,18 @@ interface Watched {
 }
 
 type Item = Issue | PullRequest;
+
+const inUtc = (date: string) =>
+  Option.match(DateTime.make(date), { onNone: () => date, onSome: DateTime.formatIso });
+/**
+ * An item with its dates in UTC, written one way: marks compare them as text, and a GitLab, for one,
+ * gives them in its own time zone. Every item a source gives goes through here.
+ */
+const datedInUtc = <A extends Item>(item: A): A => ({
+  ...item,
+  createdAt: inUtc(item.createdAt),
+  updatedAt: inUtc(item.updatedAt),
+});
 
 /** What one read has of a source. */
 interface SourceRead extends Pick<ForgeSource<Item>, "key" | "name" | "clockAhead"> {
@@ -2008,7 +2031,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     oldestIn: (source: ForgeSource<Item>) => string | undefined,
   ) {
     const reads = new Map<string, SourceRead>();
-    const dated = watched.kind === "changes" ? updatedAt : createdAt;
+    const dated = datedOf(watched.kind);
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 1; page <= PAGES_AT_MOST; page++) {
       const query = { project: watched.project, state: "all", limit: PAGE_SIZE } as const;
@@ -2033,9 +2056,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (reads.has(source.key) && source.state !== "read") read.state = "half";
         reads.set(source.key, read);
         if (source.state !== "read") continue;
-        read.items.push(...source.entries);
+        const entries = source.entries.map(datedInUtc);
+        read.items.push(...entries);
         const oldest = oldestIn(source);
-        if (oldest === undefined || source.entries.some((item) => dated(item) < oldest)) continue;
+        if (oldest === undefined || entries.some((item) => dated(item) < oldest)) continue;
         const further = Object.entries(source.cursors ?? {});
         if (further.length === 0) {
           // By creation a repository gives one page: full of new pull requests, it may hide more.
@@ -2101,6 +2125,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   type Dated = (item: Item) => string;
   const createdAt: Dated = (item) => item.createdAt;
   const updatedAt: Dated = (item) => item.updatedAt;
+  const datedOf = (kind: Watched["kind"]) => (kind === "changes" ? updatedAt : createdAt);
 
   /** Where a first read leaves an automation: after everything there. */
   const markerOf = (items: ReadonlyArray<Item>, dated: Dated): AutomationInbox.WatchMarker => {
@@ -2110,12 +2135,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /**
    * Where a source read for the first time starts: after all it has, and not before now where it
-   * says its time, so an old item moved in later starts nothing.
+   * says its time, so an old item moved in later starts nothing. Where it does not, new issues
+   * start from a little before now; a pull request keeps its repository, and a change is dated by
+   * when it is made.
    */
-  const firstMarker = (read: SourceRead, dated: Dated, readAt: string) => {
-    const last = markerOf(read.items, dated);
-    if (read.clockAhead === undefined) return last;
-    const now = startingAt(readAt, read.clockAhead);
+  const firstMarker = (read: SourceRead, kind: Watched["kind"], readAt: string) => {
+    const last = markerOf(read.items, datedOf(kind));
+    if (read.clockAhead === undefined && kind !== "issues") return last;
+    const now = startingAt(readAt, read.clockAhead ?? -MOVED_IN_CLOCK_LATE_AT_MOST_MS);
     return last.at >= now.at ? last : now;
   };
 
@@ -2230,7 +2257,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     { id, version }: Automations.RunnableVersion,
     watch: AutomationInbox.Watch | undefined,
     reads: ReadonlyArray<SourceRead>,
-    dated: Dated,
+    kind: Watched["kind"],
     readAt: string,
     matchingIn?: (
       starts: ReadonlyMap<string, AutomationInbox.WatchMarker>,
@@ -2251,7 +2278,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (shared) {
         starts.set(read.key, { ...known, ...watch.start, placed: true });
       } else if (isAnswered(read)) {
-        const marker = startOf(watch, read) ?? firstMarker(read, dated, readAt);
+        const marker = startOf(watch, read) ?? firstMarker(read, kind, readAt);
         beginning.set(read.key, marker);
         starts.set(read.key, {
           ...known,
@@ -2613,7 +2640,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         : new Set<string>();
     for (const version of watched.versions) {
       const trigger = version.graph.trigger;
-      const marks = yield* placed(version, watches.get(version.id), reads, createdAt, readAt);
+      const marks = yield* placed(version, watches.get(version.id), reads, watched.kind, readAt);
       if (marks === null) continue;
       yield* notedSources(version, watched.project, marks, reads, readAt);
       const missed = countRead(marks, reads, createdAt);
@@ -2681,7 +2708,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         found.set(source.key, there);
         // A tracker that ignored the filter must not have every issue taken as matching.
         there.issues.push(
-          ...source.entries.filter((issue) => matchesTarget(trigger, issue, names)),
+          ...source.entries.filter((issue) => matchesTarget(trigger, issue, names)).map(datedInUtc),
         );
         if (source.state !== "read" || (source.cursors !== undefined && page === PAGES_AT_MOST)) {
           there.complete = false;
@@ -2813,7 +2840,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* inbox.targetFound(version.id);
       const marks = isFull
         ? marked
-        : yield* placed(version, watch, reads, updatedAt, readAt, (starts) =>
+        : yield* placed(version, watch, reads, watched.kind, readAt, (starts) =>
             Effect.gen(function* () {
               const found = yield* startingSet(watched.project, trigger, names);
               let unsure = false;
