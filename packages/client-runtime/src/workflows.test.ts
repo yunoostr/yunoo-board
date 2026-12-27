@@ -401,6 +401,15 @@ describe("workflowPauseNote", () => {
     expect(text({ code: "failed", unsure: true })).toContain("Look in the service before");
   });
 
+  it("sends to the machine where the agent may already be at work", () => {
+    expect(workflowPauseNote({ code: "maybeStarted", name: "Mac", unsure: true })).toMatchObject({
+      outcome: "The agent may already be at work on Mac.",
+      text: expect.stringMatching(/^Look on Mac before you resume/),
+      isDoubt: true,
+      choices: null,
+    });
+  });
+
   it("offers to take a step as done only when nothing can tell and nothing needs it", () => {
     const lost = { code: "unavailable", service: "github", unsure: true };
     const choicesOf = (failure: Parameters<typeof workflowPauseNote>[0]) =>

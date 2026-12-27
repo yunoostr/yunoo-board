@@ -53,6 +53,7 @@ import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_Workflow
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
+import AgentStepSentMigration from "../persistence/Migrations/167_AgentStepSent.ts";
 import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -1104,6 +1105,7 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowRunResultPreviewsMigration),
       Effect.andThen(AutomationRunsMigration),
       Effect.andThen(AutomationHistoryMigration),
+      Effect.andThen(AgentStepSentMigration),
     ),
     database,
   );
@@ -2377,6 +2379,44 @@ it.effect("stops a cancelled workflow's agent when its linked environment return
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "an agent that may be at work elsewhere waits for a person, whatever its step takes",
+  () =>
+    Effect.gen(function* () {
+      let isKnown = false;
+      const { boot, agents } = yield* harness(undefined, ({ service }) => ({
+        ...service,
+        start: (input) =>
+          isKnown
+            ? service.start(input)
+            : Effect.fail(new WorkflowAgentError({ reason: "look there", maybeStartedOn: "Box" })),
+      }));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // Its step gives the job to a second agent when the first one fails.
+          const { runId } = yield* workflows.start(
+            "fallback",
+            { project: "p1" },
+            { idempotencyKey: "maybe" },
+          );
+          const paused = yield* workflows.waitFor(runId, status("paused"));
+          assert.equal(paused.detail, "first: look there");
+          const { steps } = yield* workflows.get(runId);
+          assert.deepStrictEqual(
+            steps.map(({ name, failure }) => [name, failure]),
+            [["first", { code: "maybeStarted", name: "Box", unsure: true }]],
+          );
+          isKnown = true;
+          yield* workflows.resume(runId);
+          yield* agents.started(runId, "first/1");
+          yield* agents.end(runId, "first/1", { output: { head: "abc" } });
+          assert.equal((yield* workflows.waitFor(runId, status("completed"))).result, "abc");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("cancelling a run stops its agent, and a turn a person stopped is not tried again", () =>

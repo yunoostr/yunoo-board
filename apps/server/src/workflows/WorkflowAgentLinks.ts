@@ -13,6 +13,7 @@ import {
   normalizeProjectPathForComparison,
 } from "@yunoo/shared/path";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -25,6 +26,7 @@ import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import {
   type AgentResult,
+  type AgentSent,
   type AgentTurn,
   isProjectPath,
   launchOnContinue,
@@ -49,6 +51,19 @@ const isFinal = (error: OrchestratorMcpFailure) =>
   error.code === "run_not_found" ||
   error.code === "invalid_request";
 
+const isGone = (error: OrchestratorMcpFailure) =>
+  error.code === "thread_not_found" || error.code === "run_not_found";
+
+/** A machine that refused a stop is asked again after this, or as soon as its link is made again. */
+const REFUSED_STOP_AGAIN_MS = Duration.toMillis(Duration.hours(1));
+
+/** Whether what was `sent` can be found over `link`: the machine knows both as one requester. */
+const isSameRequester = (sent: AgentSent, link: PeerMcpClient.UsedLink) =>
+  sent.isGuessed === true
+    ? link.linkedAt <= sent.linkedAt
+    : link.linkedAt === sent.linkedAt ||
+      (sent.requesterId !== null && link.requesterId === sent.requesterId);
+
 // The other machine asleep or a dropped route is worth a few more tries before the run pauses.
 const retried = {
   schedule: Schedule.exponential("2 seconds"),
@@ -67,6 +82,7 @@ export const make = Effect.gen(function* () {
     tool: string,
     success: S,
     args: Record<string, unknown>,
+    onSending?: (link: PeerMcpClient.UsedLink) => Effect.Effect<void, OrchestratorMcpFailure>,
   ) =>
     peers.call({
       environmentId: environment as EnvironmentId,
@@ -74,11 +90,18 @@ export const make = Effect.gen(function* () {
       arguments: args,
       limits: LIMITS,
       workflowEngine: true,
+      ...(onSending === undefined ? {} : { onSending }),
       success,
     });
 
   const refused = (environment: string, tool: string, error: OrchestratorMcpFailure) =>
     `Environment ${environment} refused ${tool}: ${error.message}`;
+
+  const linkOf = (environment: string) =>
+    links.get(environment as EnvironmentId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
 
   /** The machine's name while it does not answer; undefined when it does, or its link is gone. */
   const away = (environment: string) =>
@@ -87,22 +110,19 @@ export const make = Effect.gen(function* () {
       Effect.catch((error) =>
         error.reason !== "unreachable"
           ? Effect.undefined
-          : links.get(environment as EnvironmentId).pipe(
-              Effect.map((link) => (Option.isSome(link) ? link.value.label : environment)),
-              Effect.orElseSucceed(() => environment),
-            ),
+          : Effect.map(linkOf(environment), (link) => link?.label ?? environment),
       ),
     );
 
-  const call = <S extends Schema.Decoder<unknown>>(
+  /** A machine that is off: a few more tries, tries until it is back, or none. */
+  type WhenOff = "retry" | "outlast" | "leave";
+  const insisted = <A>(
     environment: string,
     tool: string,
-    success: S,
-    args: Record<string, unknown>,
-    /** A machine that is off: a few more tries, tries until it is back, or none. */
-    whenOff: "retry" | "outlast" | "leave" = "retry",
+    whenOff: WhenOff,
+    request: Effect.Effect<A, OrchestratorMcpFailure>,
   ) =>
-    callPeer(environment, tool, success, args).pipe(
+    request.pipe(
       Effect.retry({
         ...retried,
         while: (error) =>
@@ -121,6 +141,90 @@ export const make = Effect.gen(function* () {
         (error) => new WorkflowAgentError({ reason: refused(environment, tool, error) }),
       ),
     );
+  const call = <S extends Schema.Decoder<unknown>>(
+    environment: string,
+    tool: string,
+    success: S,
+    args: Record<string, unknown>,
+    whenOff: WhenOff = "retry",
+  ) => insisted(environment, tool, whenOff, callPeer(environment, tool, success, args));
+
+  /**
+   * As `call`, for what starts a turn. Each try is noted before it leaves. Over another link, on
+   * which the machine does not know this environment again, the same request would start a second
+   * turn: it is not sent. A start that a person allowed all the same goes under a request of its
+   * own, but one the machine can find by now is asked for again instead.
+   */
+  const startCall = <S extends Schema.Decoder<unknown>>(
+    input: Parameters<Service["start"]>[0],
+    environment: string,
+    requestId: string,
+    tool: string,
+    success: S,
+    args: Record<string, unknown>,
+    whenOff: WhenOff,
+  ) => {
+    let maybeStartedOn: string | undefined;
+    let asked = requestId;
+    const request: Effect.Effect<S["Type"], OrchestratorMcpFailure> = Effect.suspend(() => {
+      let isFirst = false;
+      let isFound = false;
+      const onSending = Effect.fnUntraced(function* (link: PeerMcpClient.UsedLink) {
+        const { sent } = input;
+        if (sent === undefined) return;
+        const sending: AgentSent = {
+          request: asked,
+          thread: input.thread ?? null,
+          environment,
+          machine: link.label,
+          linkedAt: link.linkedAt,
+          requesterId: link.requesterId,
+        };
+        const earlier = yield* sent.note(sending);
+        isFirst = earlier === undefined;
+        if (earlier === undefined) return;
+        const isKnown = isSameRequester(earlier, link);
+        if (earlier.request === asked) {
+          if (isKnown) return;
+          maybeStartedOn = earlier.machine;
+        } else if (isKnown) {
+          asked = earlier.request;
+          isFound = true;
+        } else {
+          yield* sent.note(sending, true);
+          isFirst = true;
+          return;
+        }
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "An earlier try may have started it.",
+        });
+      });
+      const sending = { ...args, clientRequestId: asked };
+      return callPeer(environment, tool, success, sending, onSending).pipe(
+        Effect.tapError((error) =>
+          // Turned down the first time it was sent, it runs nowhere. Nor does one that is gone.
+          (isFirst && isFinal(error)) || isGone(error)
+            ? (input.sent?.forget(asked) ?? Effect.void)
+            : Effect.void,
+        ),
+        Effect.catchIf(
+          () => isFound,
+          () => request,
+        ),
+      );
+    });
+    return insisted(environment, tool, whenOff, request).pipe(
+      Effect.mapError((error) =>
+        maybeStartedOn === undefined
+          ? error
+          : new WorkflowAgentError({
+              reason: `The agent may already be at work on ${maybeStartedOn}: its link was made again before it answered, and it does not know this Yunoo as the one that asked. Look there before you start it again.`,
+              maybeStartedOn,
+            }),
+      ),
+    );
+  };
 
   const listed = Effect.fn("WorkflowAgentLinks.listed")(function* (
     environment: string,
@@ -247,8 +351,10 @@ export const make = Effect.gen(function* () {
       input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema };
     if (input.thread !== undefined) {
       if (input.launch !== undefined) return yield* launchOnContinue;
-      const sent = yield* call(
+      const sent = yield* startCall(
+        input,
         environment,
+        requestId,
         "yunoo_thread_send",
         OrchestratorMcpThreadSendResult,
         {
@@ -256,7 +362,6 @@ export const make = Effect.gen(function* () {
           message: input.prompt,
           mode: "queue",
           ...outputSchema,
-          clientRequestId: requestId,
         },
         whenOff,
       );
@@ -279,8 +384,10 @@ export const make = Effect.gen(function* () {
         reason: `No project is registered at ${input.project} on that machine.`,
       });
     }
-    const launched = yield* call(
+    const launched = yield* startCall(
+      input,
       environment,
+      requestId,
       "yunoo_thread_launch",
       ProjectToolkit.tools.yunoo_thread_launch.successSchema,
       {
@@ -299,7 +406,6 @@ export const make = Effect.gen(function* () {
           : { workspaceStrategy: input.launch.workspace }),
         message: input.prompt,
         ...outputSchema,
-        clientRequestId: requestId,
         // The thread there says which run it is a step of, and where that run lives.
         workflowRun: { environmentId: here, ...input.origin },
       },
@@ -341,10 +447,12 @@ export const make = Effect.gen(function* () {
     }
     return yield* begin(...args).pipe(
       Effect.map((turn): AgentTurn => ({ ...turn, bot })),
-      Effect.catch((error) =>
-        Effect.flatMap(away(environment), (machine) =>
-          machine === undefined ? Effect.fail(error) : Effect.succeed(off(machine, requestId)),
-        ),
+      Effect.catchIf(
+        (error) => error.maybeStartedOn === undefined,
+        (error) =>
+          Effect.flatMap(away(environment), (machine) =>
+            machine === undefined ? Effect.fail(error) : Effect.succeed(off(machine, requestId)),
+          ),
       ),
     );
   });
@@ -485,36 +593,78 @@ export const make = Effect.gen(function* () {
     }
   });
 
-  const interrupt = (
+  /** Stops a machine refused, by turn, so a run cancelled long ago does not ask it all the time. */
+  const refusedStops = new Map<
+    string,
+    {
+      readonly linkedAt: number | undefined;
+      readonly at: number;
+      readonly error: WorkflowAgentError;
+    }
+  >();
+  const interrupt = Effect.fn("WorkflowAgentLinks.interrupt")(function* (
     threadId: string,
     environment: string,
     runId?: string,
     options?: Parameters<Service["interrupt"]>[1],
-  ) => {
+    sent?: AgentSent,
+  ): Effect.fn.Return<"stopped" | "ended", WorkflowAgentError> {
     const tool = "yunoo_thread_interrupt";
-    const request = callPeer(environment, tool, OrchestratorMcpThreadInterruptResult, {
-      ...(threadId === "" && runId !== undefined
-        ? // A start whose answer never came: only its request names the thread it may have made.
-          { threadId: runId, launchRequestId: runId, stop: true }
-        : { threadId, ...(runId === undefined ? {} : { runId }) }),
-      reason: "Its workflow run was cancelled",
-    });
-    return (options?.once ? request : request.pipe(Effect.retry(retried))).pipe(
-      Effect.map((stopped): "stopped" | "ended" =>
-        stopped.status === "interrupt_requested" ? "stopped" : "ended",
-      ),
-      Effect.catch((error) =>
-        error.code === "thread_not_found" || error.code === "run_not_found"
-          ? Effect.succeed("ended" as const)
-          : Effect.fail(
-              new WorkflowAgentError({
-                reason: refused(environment, tool, error),
-                final: isFinal(error),
-              }),
-            ),
-      ),
+    const isByRequest = threadId === "" && runId !== undefined;
+    const turn = `${environment} ${threadId} ${runId ?? ""}`;
+    const link = yield* linkOf(environment);
+    const linkedAt = link === undefined ? undefined : DateTime.toEpochMillis(link.linkedAt);
+    const now = yield* Clock.currentTimeMillis;
+    const before = refusedStops.get(turn);
+    if (
+      options?.once === true &&
+      before !== undefined &&
+      before.linkedAt === linkedAt &&
+      now - before.at < REFUSED_STOP_AGAIN_MS
+    ) {
+      return yield* before.error;
+    }
+    let used: PeerMcpClient.UsedLink | undefined;
+    const request = callPeer(
+      environment,
+      tool,
+      OrchestratorMcpThreadInterruptResult,
+      {
+        ...(isByRequest
+          ? // A start whose answer never came: only its request names the thread it may have made.
+            { threadId: runId, launchRequestId: runId, stop: true }
+          : { threadId, ...(runId === undefined ? {} : { runId }) }),
+        reason: "Its workflow run was cancelled",
+      },
+      (over) => Effect.sync(() => void (used = over)),
     );
-  };
+    const asked = yield* (options?.once ? request : request.pipe(Effect.retry(retried))).pipe(
+      Effect.result,
+    );
+    if (Result.isSuccess(asked)) {
+      refusedStops.delete(turn);
+      return asked.success.status === "interrupt_requested" ? "stopped" : "ended";
+    }
+    const { failure } = asked;
+    // Named by its request, a thread is looked for among those of whoever asks: another requester
+    // is told there is none while it works.
+    const isBlind =
+      isByRequest && sent !== undefined && (used === undefined || !isSameRequester(sent, used));
+    const isMissing = isGone(failure);
+    if (isMissing && !isBlind) {
+      refusedStops.delete(turn);
+      return "ended";
+    }
+    const error = new WorkflowAgentError({
+      reason: isMissing
+        ? `Environment ${environment} does not know this Yunoo as the one that started the agent.`
+        : refused(environment, tool, failure),
+      final: isFinal(failure),
+      machine: sent?.machine || link?.label || environment,
+    });
+    if (isFinal(failure)) refusedStops.set(turn, { linkedAt, at: now, error });
+    return yield* error;
+  });
 
   return { start, asked, result, interrupt };
 });

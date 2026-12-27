@@ -103,6 +103,10 @@ export function useFailureText() {
         return gt`to check in ${{ service }} before resuming`;
       case "unsupported":
         return gt`needs a newer version of Yunoo`;
+      case "maybeStarted":
+        return gt`the bot may already be at work on ${{ machine: name }}`;
+      case "mayStillWork":
+        return gt`the bot may still be at work on ${{ machine: name }}`;
       default:
         return null;
     }
@@ -143,6 +147,10 @@ export function useFailureText() {
         return gt`The step was tried again, and nothing more was written.`;
       case "unsupported":
         return gt`This step comes from a newer version of Yunoo.`;
+      case "maybeStarted":
+        return gt`The link to ${{ machine: name }} was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there.`;
+      case "mayStillWork":
+        return gt`The run was stopped, but ${{ machine: name }} has not confirmed that the bot stopped, so it may still be at work there. Yunoo asks again by itself. A read-only link to ${{ machine: name }} cannot stop it: make the link again with more access, or stop the bot there.`;
       default:
         return null;
     }

@@ -240,6 +240,7 @@ export function InboxPage() {
     shown.item.kind !== "failure" &&
     shown.item.pausedWorkflow === undefined &&
     shown.item.waitsFor === undefined &&
+    shown.item.mayStillWork === undefined &&
     shown.item.doneAt === null
       ? shown
       : null;
@@ -250,8 +251,8 @@ export function InboxPage() {
   useEffect(() => {
     if (messageEnvironment === null || messageId === null) return;
     // A message read is put away on leaving it, so it stops counting; an approval waits for its
-    // answer, and a run that stopped, a service that is down, a workflow that is paused or a
-    // machine that is off for what the owner does about it.
+    // answer, and a run that stopped, a service that is down, a workflow that is paused, a
+    // machine that is off or a bot that may still be at work for what the owner does about it.
     const key = environmentKey(messageEnvironment, messageId);
     readMessage.current = key;
     return () => {

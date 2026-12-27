@@ -4739,6 +4739,13 @@
     " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben. Beim Fortsetzen wird dasselbe noch einmal angefragt."
   ],
   "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
+  "857948805979d810": "der andere Rechner",
+  "40a7097aff8fcd1b": ["Der Agent arbeitet vielleicht schon auf ", ["machine"], "."],
+  "dc15a2c4a40bd723": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt, und stoppe den Agenten dort, falls er arbeitet: Beim Fortsetzen kann ein zweiter starten."
+  ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [
@@ -10771,6 +10778,8 @@
   "af5d13ca738809c4": [["service"], " hat den Schritt abgelehnt"],
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
+  "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
+  "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
     " hat den Schritt abgelehnt: Das Konto ist nicht mehr verbunden."
@@ -10803,6 +10812,18 @@
   "c6e6f211b77e274d": "Nach der Genehmigung kamen neue Commits: Es wurde nichts gemergt.",
   "917faaa780c0f56d": "Der Schritt wurde erneut versucht, und es wurde nichts weiter geschrieben.",
   "3dec8ff0a7b1181a": "Dieser Schritt stammt aus einer neueren Version von Yunoo.",
+  "b582aee5e4a31520": [
+    "Die Verknüpfung mit ",
+    ["machine"],
+    " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
+  ],
+  "48c10e738b2089e9": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nicht bestätigt, dass der Bot gestoppt ist. Er arbeitet dort vielleicht noch. Yunoo fragt von selbst erneut nach. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe neu mit mehr Zugriff oder stoppe den Bot dort."
+  ],
   "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
   "209a7a145ff494ea": "die Beschreibung konnte nicht gelesen werden",
   "c1ca49535570474c": "Der Schritt konnte nicht abgeschlossen werden.",

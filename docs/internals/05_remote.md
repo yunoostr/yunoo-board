@@ -84,7 +84,25 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   - A refused proof, or a target without the `linkRequester` capability, leaves the link as it was
     before keys: a new link is a new requester. So does a clock more than five minutes off.
   - A lost or damaged key is replaced and the links go on. What older links started is then no
-    longer found over a new one.
+    longer found over a new one. A key that cannot be read may be intact: it stays, and the engine
+    sends nothing until it can, so the run pauses if that lasts.
+- **A step the target may still run is said, not guessed.** What cannot be found over a link has two
+  cases, in [`WorkflowAgentLinks`](../../apps/server/src/workflows/WorkflowAgentLinks.ts):
+  - **Start.** Each start is noted in `workflow_steps.sent_json` before it leaves, with its link and
+    the name the target gave this environment. Without an answer, it is sent again only over the same
+    link, or one with the same name. Otherwise the run pauses (`maybeStarted`), also for a step that
+    handles its own failures: resuming starts a second agent, which is a person's call. If the target
+    knows the name again by then, the first start is asked for instead.
+  - **Stop.** A target that is off, refuses, or does not know who asks has not confirmed the stop. The
+    step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
+    an automation. A target that does not answer is asked again every 30 seconds; one that refused,
+    every hour or as soon as the link is made again. It ends once the target confirms, or the owner
+    says that the bot has stopped.
+  - Known limit: a read-only link stops nothing, not even the engine's own steps. A new link with more
+    access that proves the same key finds and stops them.
+  - Known limit: a link refused at first keeps the name its first work was started under, also once
+    it proves the key. A later link still stops that work by its thread, but a start without an answer
+    is then not found: it pauses.
   - Known limit: a copied Yunoo folder carries the key, as it carries the link tokens. Both copies
     are the same environment to the machines they link to.
 - **Clients read linked threads as standard thread streams.**

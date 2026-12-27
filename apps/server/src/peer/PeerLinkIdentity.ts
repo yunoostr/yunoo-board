@@ -17,11 +17,9 @@ const keyIn = (stored: Uint8Array) => {
 };
 
 /**
- * This environment's own key, which tells the ones it links to that a new link is still it. Made
- * once and never sent. Kept as text, because the log mask looks for the text of each secret.
- *
- * One that is lost or damaged is replaced: links go on, and only what an older link started there
- * is no longer known as this environment's.
+ * This environment's own key: it tells the ones it links to that a new link is still it. Kept as
+ * text, because the log mask looks for the text of each secret. One that is gone or damaged is
+ * replaced. One that cannot be read may be intact: it stays, and who asks for it fails.
  */
 export const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
@@ -31,18 +29,16 @@ export const make = Effect.gen(function* () {
 
   const load = Effect.gen(function* () {
     while (held === undefined) {
-      const stored = yield* secrets.get(KEY_NAME).pipe(
-        // A passing failure must not cost the key; one that lasts must not cost the links.
-        Effect.retry({ times: 3, schedule: Schedule.spaced("200 millis") }),
-        Effect.map(Option.getOrUndefined),
-        Effect.orElseSucceed(() => null),
-      );
-      const found = stored == null ? null : keyIn(stored);
+      const stored = yield* secrets
+        .get(KEY_NAME)
+        .pipe(
+          Effect.retry({ times: 3, schedule: Schedule.spaced("200 millis") }),
+          Effect.map(Option.getOrUndefined),
+        );
+      const found = stored === undefined ? null : keyIn(stored);
       if (found !== null) return (held = found);
       if (stored !== undefined) {
-        yield* Effect.logWarning(
-          "This environment's link key could not be read, so it gets a new one.",
-        );
+        yield* Effect.logWarning("This environment's link key is damaged, so it gets a new one.");
       }
       const bytes = yield* random.randomBytes(32).pipe(Effect.orDie);
       const made = dpopKeyFrom(bytes);

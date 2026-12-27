@@ -4730,6 +4730,13 @@
     " avvisade steget, och ingenting skrevs. När körningen återupptas görs samma begäran igen."
   ],
   "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
+  "857948805979d810": "den andra datorn",
+  "40a7097aff8fcd1b": ["Agenten kanske redan arbetar på ", ["machine"], "."],
+  "dc15a2c4a40bd723": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar, och stoppa agenten där om den arbetar: att återuppta kan starta en till."
+  ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
   "7595b3c16551e06c": [
@@ -10687,6 +10694,8 @@
   "af5d13ca738809c4": [["service"], " avvisade steget"],
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
+  "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
+  "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
     "Verktyget som Yunoo behöver för ",
@@ -10716,6 +10725,18 @@
   "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
   "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
   "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
+  "b582aee5e4a31520": [
+    "Länken till ",
+    ["machine"],
+    " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "48c10e738b2089e9": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " har inte bekräftat att boten stoppades, så den kanske fortfarande arbetar där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa den: gör om länken med mer åtkomst eller stoppa boten där."
+  ],
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "209a7a145ff494ea": "beskrivningen kunde inte läsas",
   "c1ca49535570474c": "Steget kunde inte slutföras.",

@@ -293,7 +293,10 @@ it.effect("sends no workflow call while the peer cannot tell whether the address
       // Linking goes on without the proof, which the first call asks for again.
       yield* linkTo(a.links, peer);
       for (let tries = 0; tries < 4; tries++) {
-        expect((yield* Effect.flip(a.asEngine)).code).toBe("orchestration_error");
+        // It answers, so it is not said to be off.
+        expect(yield* Effect.flip(a.asEngine)).toEqual(
+          PeerMcpClient.transportFailure.keyNotChecked,
+        );
       }
       expect(calls).toEqual([]);
 
@@ -304,6 +307,47 @@ it.effect("sends no workflow call while the peer cannot tell whether the address
       expect(calls).toEqual([first.namespace]);
     }),
   ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
+);
+
+it.effect("keeps a key that cannot be read, and sends no workflow call meanwhile", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const calls: Array<string> = [];
+      const b = yield* serveBox(box, calls);
+      const a = yield* makeLinking("laptop");
+      yield* linkTo(a.links, b);
+      const before = yield* a.asEngine;
+      calls.length = 0;
+
+      const disk = { fails: true };
+      const written: Array<string> = [];
+      const restarted = yield* makeLinking("laptop", {
+        ...a,
+        secrets: {
+          ...a.secrets,
+          get: (name) =>
+            disk.fails && name === "peer-link-identity"
+              ? Effect.fail(
+                  new ServerSecretStore.SecretStoreReadError({ resource: name, cause: "busy" }),
+                )
+              : a.secrets.get(name),
+          set: (name, value) => {
+            written.push(name);
+            return a.secrets.set(name, value);
+          },
+        },
+      });
+      const hurried = <A, E>(effect: Effect.Effect<A, E>) =>
+        effect.pipe(Effect.raceFirst(Effect.forever(TestClock.adjust("200 millis"))));
+      yield* hurried(linkTo(restarted.links, b));
+      expect((yield* hurried(Effect.flip(restarted.asEngine))).code).toBe("orchestration_error");
+      expect(calls).toEqual([]);
+      expect(written).not.toContain("peer-link-identity");
+
+      disk.fails = false;
+      expect((yield* restarted.asEngine).namespace).toBe(before.namespace);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect("goes on without a key where the peer has no Tailscale command", () =>
@@ -378,6 +422,31 @@ it.effect("takes a proof once, for its own live link only", () =>
       expect(yield* b.requesters.bind(expiring.sessionId, key.thumbprint)).toBeNull();
     }),
   ).pipe(Effect.provide([NodeHttpServer.layerTest, NodeCrypto.layer])),
+);
+
+it.effect("lets a new link stop what one worked at under its own name before its proof", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveBox();
+      const key = makeDpopKey();
+      const [first, second, third] = yield* Effect.all([
+        linkSession(b),
+        linkSession(b),
+        linkSession(b),
+      ]);
+      const name = yield* b.requesters.bind(first.sessionId, key.thumbprint);
+      // Refused at first, the second one starts work under its own name, then proves the key.
+      const own = yield* b.requesters.of(second.sessionId);
+      expect(own.requesterId).not.toBe(name);
+      expect(yield* b.requesters.bind(second.sessionId, key.thumbprint)).toBe(own.requesterId);
+      expect(yield* b.requesters.bind(third.sessionId, key.thumbprint)).toBe(name);
+      const all = new Set([first.sessionId, second.sessionId, third.sessionId]);
+      for (const session of [first, second, third]) {
+        const { provenSessions } = yield* b.requesters.of(session.sessionId);
+        expect(new Set(provenSessions)).toEqual(all);
+      }
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect("ties a link to one key and a key to one requester when proofs come together", () =>
@@ -461,7 +530,7 @@ it.effect(
           ),
         ),
       );
-      expect(logged.join()).toContain("link key could not be read");
+      expect(logged.join()).toContain("link key is damaged");
       expect(logged.filter((line) => line.includes("did not take this one's key"))).toHaveLength(1);
       for (const text of texts) expect(logged.join()).not.toContain(text);
     }),

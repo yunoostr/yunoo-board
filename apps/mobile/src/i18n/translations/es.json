@@ -4765,6 +4765,13 @@
     " rechazó este paso y no se escribió nada. Al reanudar, se vuelve a pedir lo mismo."
   ],
   "fa179709162326ca": [["service"], " responde: «", ["reason"], "»"],
+  "857948805979d810": "la otra máquina",
+  "40a7097aff8fcd1b": ["Puede que el agente ya esté trabajando en ", ["machine"], "."],
+  "dc15a2c4a40bd723": [
+    "Mira en ",
+    ["machine"],
+    " antes de reanudar y detén allí al agente si está trabajando: al reanudar puede iniciarse un segundo."
+  ],
   "911942606f91a955": "el servicio",
   "c1d271399b06019d": [["service"], " no dijo si este paso se completó."],
   "7595b3c16551e06c": [
@@ -10770,6 +10777,8 @@
   "af5d13ca738809c4": [["service"], " rechazó el paso"],
   "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
+  "55fdee55f7d2bcac": ["puede que el bot ya esté trabajando en ", ["machine"]],
+  "87f29839b965cde7": ["puede que el bot siga trabajando en ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
   "089b55530c9397e7": [
     "La herramienta que Yunoo necesita para ",
@@ -10799,6 +10808,18 @@
   "c6e6f211b77e274d": "Llegaron nuevos commits después de la aprobación: no se fusionó nada.",
   "917faaa780c0f56d": "El paso se intentó de nuevo y no se escribió nada más.",
   "3dec8ff0a7b1181a": "Este paso viene de una versión más reciente de Yunoo.",
+  "b582aee5e4a31520": [
+    "El enlace con ",
+    ["machine"],
+    " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "48c10e738b2089e9": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " no ha confirmado que el bot se detuviera, así que puede que siga trabajando allí. Yunoo vuelve a preguntar por sí solo. Un enlace de solo lectura con ",
+    ["machine"],
+    " no puede detenerlo: rehaz el enlace con más acceso o detén el bot allí."
+  ],
   "b162f6aadb93cc58": "un paso no pudo terminar",
   "209a7a145ff494ea": "no se pudo leer su descripción",
   "c1ca49535570474c": "El paso no pudo terminar.",

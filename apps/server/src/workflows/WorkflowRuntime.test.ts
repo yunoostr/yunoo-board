@@ -36,6 +36,7 @@ import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_Workflow
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
+import AgentStepSentMigration from "../persistence/Migrations/167_AgentStepSent.ts";
 import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -95,6 +96,7 @@ const setup = Effect.fn("setup")(function* (
       Effect.andThen(WorkflowRunResultPreviewsMigration),
       Effect.andThen(AutomationRunsMigration),
       Effect.andThen(AutomationHistoryMigration),
+      Effect.andThen(AgentStepSentMigration),
     ),
     database,
   );

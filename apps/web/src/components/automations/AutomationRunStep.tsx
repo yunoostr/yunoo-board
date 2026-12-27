@@ -155,6 +155,8 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "newCommits",
   "unverified",
   "unsupported",
+  "maybeStarted",
+  "mayStillWork",
 ]);
 
 const HERE = { correctsHere: true };

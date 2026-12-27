@@ -4688,6 +4688,13 @@
     " refused this step, and nothing was written. Resuming asks for the same thing again."
   ],
   "fa179709162326ca": [["service"], " says: “", ["reason"], "”"],
+  "857948805979d810": "the other machine",
+  "40a7097aff8fcd1b": ["The agent may already be at work on ", ["machine"], "."],
+  "dc15a2c4a40bd723": [
+    "Look on ",
+    ["machine"],
+    " before you resume, and stop the agent there if it is at work: resuming can start a second one."
+  ],
   "911942606f91a955": "the service",
   "c1d271399b06019d": [["service"], " did not say whether this went through."],
   "7595b3c16551e06c": [
@@ -10601,6 +10608,8 @@
   "af5d13ca738809c4": [["service"], " refused the step"],
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
+  "55fdee55f7d2bcac": ["the bot may already be at work on ", ["machine"]],
+  "87f29839b965cde7": ["the bot may still be at work on ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
     "The tool Yunoo reads ",
@@ -10630,6 +10639,18 @@
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
   "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "b582aee5e4a31520": [
+    "The link to ",
+    ["machine"],
+    " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
+  ],
+  "48c10e738b2089e9": [
+    "The run was stopped, but ",
+    ["machine"],
+    " has not confirmed that the bot stopped, so it may still be at work there. Yunoo asks again by itself. A read-only link to ",
+    ["machine"],
+    " cannot stop it: make the link again with more access, or stop the bot there."
+  ],
   "b162f6aadb93cc58": "a step could not finish",
   "209a7a145ff494ea": "its description could not be read",
   "c1ca49535570474c": "The step could not finish.",

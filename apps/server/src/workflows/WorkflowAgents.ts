@@ -15,7 +15,14 @@ import type { IssueAddress } from "./WorkflowForge.ts";
 
 export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()(
   "WorkflowAgentError",
-  { reason: Schema.String, final: Schema.optional(Schema.Boolean) },
+  {
+    reason: Schema.String,
+    final: Schema.optional(Schema.Boolean),
+    /** The linked machine that did not confirm a stop. */
+    machine: Schema.optional(Schema.String),
+    /** The linked machine an earlier try of this start may have reached: it was not sent again. */
+    maybeStartedOn: Schema.optional(Schema.String),
+  },
 ) {
   override get message(): string {
     return this.reason;
@@ -37,6 +44,26 @@ export interface AgentLaunch {
   readonly interactionMode?: ProviderInteractionMode | undefined;
 }
 
+/** A start sent to a linked machine, noted before it leaves: its answer may never come. */
+export const AgentSent = Schema.Struct({
+  /** The id the machine knows the start by. */
+  request: Schema.String,
+  /** The thread it continues; null for one that makes its own. */
+  thread: Schema.NullOr(Schema.String),
+  environment: Schema.String,
+  /** The machine's name. */
+  machine: Schema.String,
+  /** The link it left over, by when that was made. */
+  linkedAt: Schema.String,
+  /** Who the machine knew this environment as; null when it knew no key of it. */
+  requesterId: Schema.NullOr(Schema.String),
+  /** Its turn is known. */
+  answered: Schema.optional(Schema.Boolean),
+  /** Made up for a start from before these were noted: `linkedAt` is when its run started. */
+  isGuessed: Schema.optional(Schema.Boolean),
+});
+export type AgentSent = typeof AgentSent.Type;
+
 export const AgentTurn = Schema.Struct({
   threadId: Schema.String,
   turnId: Schema.String,
@@ -53,6 +80,8 @@ export const AgentTurn = Schema.Struct({
   away: Schema.optional(Schema.String),
   /** Why no turn was started, for a step that takes that as an answer. The ids are then empty. */
   failed: Schema.optional(Schema.String),
+  /** With `failed`: the machine on which the agent may be at work all the same. */
+  maybeStartedOn: Schema.optional(Schema.String),
 });
 export type AgentTurn = typeof AgentTurn.Type;
 
@@ -109,6 +138,21 @@ export class WorkflowAgents extends Context.Service<
        * `launch.runtimeMode` can only narrow them. With `thread`, that thread's bot.
        */
       readonly bot?: string | undefined;
+      /** Remembers what is sent to a linked machine, past a restart of this server. */
+      readonly sent?:
+        | {
+            /**
+             * Notes a start about to leave. Gives back an earlier one that has no answer yet, of
+             * this request or another, and then notes nothing unless it goes `instead` of it.
+             */
+            readonly note: (
+              sent: AgentSent,
+              instead?: boolean,
+            ) => Effect.Effect<AgentSent | undefined>;
+            /** The machine turned the start down: it did nothing there. */
+            readonly forget: (request: string) => Effect.Effect<void>;
+          }
+        | undefined;
     }) => Effect.Effect<AgentTurn, WorkflowAgentError>;
     /**
      * The apps and skills a bot's thread used, counted from what happened in it, and those of
@@ -159,6 +203,8 @@ export class WorkflowAgents extends Context.Service<
         readonly environment?: string | undefined;
         /** The step's own turn. With it, a turn of someone else's on the same thread is left alone. */
         readonly turnId?: string | undefined;
+        /** How its last start left for a linked machine. */
+        readonly sent?: AgentSent | undefined;
       },
       options?: { readonly once?: boolean },
     ) => Effect.Effect<"stopped" | "ended", WorkflowAgentError>;

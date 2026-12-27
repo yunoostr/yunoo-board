@@ -938,6 +938,18 @@ export function workflowPauseNote(
       choices: null,
     };
   }
+  if (failure?.code === "maybeStarted") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    return {
+      outcome: resolve(msg`The agent may already be at work on ${{ machine }}.`),
+      text: resolve(
+        msg`Look on ${{ machine }} before you resume, and stop the agent there if it is at work: resuming can start a second one.`,
+      ),
+      said: null,
+      isDoubt: true,
+      choices: null,
+    };
+  }
   if (failure?.unsure !== true) {
     return elsewhere === null
       ? null
