@@ -129,14 +129,29 @@ export const fakeTracker = () => {
     return Effect.fail(new WorkflowForgeError({ reason: "The server stopped." }));
   });
 
+  /** Where what left the project is now, by the address it had: that one still finds it. */
+  const gone = new Map<string, string>();
+  const nowAt = (address: IssueAddress | PullRequestAddress) =>
+    gone.get(urlOf(address)) ?? urlOf(address);
+  const isOwn = (url: string) => ![...gone.values()].includes(url);
+  /** Moves an issue or a pull request to an address that is not the project's. */
+  const moveAway = (from: string, to: string) => {
+    gone.set(from, to);
+    for (const held of [issues, pullRequests]) {
+      for (const [index, item] of held.entries()) {
+        if (item.url === from) Object.assign(held, { [index]: { ...item, url: to } });
+      }
+    }
+  };
+
   const issueAt = (address: IssueAddress) =>
-    issues.find((issue) => issue.url === urlOf(address) || issue.key === urlOf(address));
+    issues.find((issue) => issue.url === nowAt(address) || issue.key === urlOf(address));
   // By its address, only in the project's own repositories, as the real one looks.
   const pullRequestAt = (address: PullRequestAddress) =>
     pullRequests.find(
       (pullRequest) =>
         (!("project" in address) || pullRequest.projectId === address.project) &&
-        (pullRequest.url === urlOf(address) || String(pullRequest.number) === urlOf(address)),
+        (pullRequest.url === nowAt(address) || String(pullRequest.number) === urlOf(address)),
     );
   const missing = (what: string) => new WorkflowForgeError({ reason: `No ${what} here.` });
 
@@ -376,7 +391,8 @@ export const fakeTracker = () => {
       labelNames: () => Effect.sync(() => can.labels),
       servicesOf: () => Effect.succeed({ issues: "linear", pullRequests: "github" }),
       allServices: Effect.succeed({ "project-1": { issues: "linear", pullRequests: "github" } }),
-      owns: (address) => Effect.succeed(address.url.startsWith("https://linear.app/atelier/")),
+      owns: ({ url }) =>
+        Effect.succeed(url.startsWith("https://linear.app/atelier/") && isOwn(url)),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
@@ -496,6 +512,7 @@ export const fakeTracker = () => {
               )
             : Effect.succeed(pullRequestDetailOf(pullRequest));
         }),
+      owns: ({ url }) => Effect.succeed(isOwn(url)),
       comments: (address) =>
         Effect.sync(() => ({
           comments: pullRequestComments.get(pullRequestAt(address)?.url ?? "") ?? [],
@@ -563,6 +580,7 @@ export const fakeTracker = () => {
     failsPastFirst,
     repositories,
     unlinked,
+    moveAway,
     service,
   };
 };

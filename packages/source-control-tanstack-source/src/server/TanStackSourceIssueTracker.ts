@@ -133,41 +133,41 @@ export const make = Effect.gen(function* () {
       ? Effect.map(base(operation, input), (path) => `${path}/issues/${input.key}`)
       : Effect.fail(failure(operation, "TanStack Source issue keys are numbers."));
 
+  const toTrackerError = (operation: string) => (error: TanStackSourceApi.TanStackSourceApiError) =>
+    new IssueTrackerError({
+      tracker: KIND,
+      operation,
+      // A refused write is the request's, not a reason to switch the tracker off.
+      reason: error.reason === "forbidden" ? "failed" : error.reason,
+      detail: error.detail,
+      ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
+      cause: error,
+    });
+
   const send = (
     operation: string,
     input: Pick<IssueScopeTarget, "host">,
     request: Omit<TanStackSourceApi.TanStackSourceApiRequest, "operation" | "host">,
   ) =>
-    api.request({ ...request, host: input.host, operation }).pipe(
-      Effect.mapError(
-        (error) =>
-          new IssueTrackerError({
-            tracker: KIND,
-            operation,
-            // A refused write is the request's, not a reason to switch the tracker off.
-            reason: error.reason === "forbidden" ? "failed" : error.reason,
-            detail: error.detail,
-            ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
-            cause: error,
-          }),
-      ),
-    );
+    api
+      .request({ ...request, host: input.host, operation })
+      .pipe(Effect.mapError(toTrackerError(operation)));
+
+  const decode =
+    <S extends Schema.Codec<unknown, unknown, never, never>>(operation: string, schema: S) =>
+    (raw: string) =>
+      Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
+        Effect.mapError((cause) =>
+          failure(operation, "TanStack Source returned an unreadable response.", cause),
+        ),
+      );
 
   const read = <S extends Schema.Codec<unknown, unknown, never, never>>(
     operation: string,
     input: Pick<IssueScopeTarget, "host">,
     request: Omit<TanStackSourceApi.TanStackSourceApiRequest, "operation" | "host">,
     schema: S,
-  ) =>
-    send(operation, input, request).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
-          Effect.mapError((cause) =>
-            failure(operation, "TanStack Source returned an unreadable response.", cause),
-          ),
-        ),
-      ),
-    );
+  ) => send(operation, input, request).pipe(Effect.flatMap(decode(operation, schema)));
 
   const toSummary = (
     issue: IssueRow,
@@ -224,12 +224,20 @@ export const make = Effect.gen(function* () {
     return { comments, events };
   };
 
+  /** An issue with the place it was found, which is another one than asked once it has moved. */
   const readDetail = Effect.fn("TanStackSourceIssueTracker.readDetail")(function* (
     operation: string,
     input: IssueScopeTarget & { readonly key: string },
   ) {
     const path = yield* issuePath(operation, input);
-    return yield* read(operation, input, { path }, IssueDetail);
+    const reply = yield* api
+      .response({ path, host: input.host, operation })
+      .pipe(Effect.mapError(toTrackerError(operation)));
+    const scope = Hosts.repositoryAnswering(reply.url, "issues");
+    if (scope === null)
+      return yield* failure(operation, "TanStack Source did not say where this issue is now.");
+    const detail = yield* decode(operation, IssueDetail)(reply.text);
+    return { detail, found: { ...input, scope, key: String(detail.number) } };
   });
 
   const tracker: IssueTrackerApi = {
@@ -280,7 +288,7 @@ export const make = Effect.gen(function* () {
     }),
 
     getIssue: Effect.fn("TanStackSourceIssueTracker.getIssue")(function* (input) {
-      const [detail, viewer] = yield* Effect.all(
+      const [{ detail, found }, viewer] = yield* Effect.all(
         [
           readDetail("getIssue", input),
           tracker.getViewer(input).pipe(Effect.orElseSucceed(() => null)),
@@ -289,10 +297,10 @@ export const make = Effect.gen(function* () {
       );
       if (detail.kind === "pull")
         return yield* failure("getIssue", `#${input.key} is a pull request, not an issue.`);
-      const { comments, events } = toConversation(detail, input);
+      const { comments, events } = toConversation(detail, found);
       const latest = detail.timeline.reduce((newest, entry) => Math.max(newest, entry.at), 0);
       return {
-        ...toSummary(detail, input, latest),
+        ...toSummary(detail, found, latest),
         commentCount: detail.comments ?? comments.length,
         body: detail.body ?? "",
         viewer,
@@ -308,10 +316,10 @@ export const make = Effect.gen(function* () {
         commentsCursor: detail.next,
         events,
         linkedPullRequests: (detail.fixedBy ?? []).map((pull) => ({
-          repository: input.scope,
+          repository: found.scope,
           number: pull.number,
           title: pull.title.trim() || `#${pull.number}`,
-          url: Json.pullUrl(input.host, input.scope, pull.number),
+          url: Json.pullUrl(found.host, found.scope, pull.number),
           state: pullState(pull.state),
           isDraft: false,
           closesIssue: true,

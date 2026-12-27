@@ -26,6 +26,19 @@ export function tanStackSourceRepositoryPath(path: string): string | null {
     : null;
 }
 
+const ITEM_PATH = /^\/api\/v1\/repos\/([^/]+\/[^/]+)\/(issues|pulls)\/[1-9]\d*\/?$/u;
+
+/**
+ * The repository whose issue or pull request an API answer came from. Source redirects a moved one
+ * to its new repository, and only the address it answered from tells. Null when that names none.
+ */
+export function repositoryAnswering(url: string, kind: "issues" | "pulls"): string | null {
+  const [, repository, found] = ITEM_PATH.exec(URL.parse(url)?.pathname ?? "") ?? [];
+  return repository === undefined || found !== kind
+    ? null
+    : tanStackSourceRepositoryPath(repository);
+}
+
 /** Source serves git over HTTPS only, at `https://<host>/@<owner>/<repo>.git`, with or without the `@`. */
 export function parseTanStackSourceRemote(
   url: string,

@@ -66,6 +66,7 @@ import {
   Issue,
   type PullRequest,
   readingOnly,
+  readingOwn,
   WorkflowForge,
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
@@ -3710,7 +3711,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const tried = yield* tryGraph(graph, chosen, items, answered, unanswered, waiting);
       return { tried, found, chosen };
     },
-    Effect.provideService(WorkflowForge, reading),
     Effect.catchTags({ WorkflowForgeError: unread }),
   );
 
@@ -3730,7 +3730,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           last?.fired ?? null,
           answered,
           input.id,
-        );
+        ).pipe(Effect.provideService(WorkflowForge, reading));
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
         const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
         // Of the call as it is stored: what is withheld of it can change while it stays the same.
@@ -3754,7 +3754,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     tryForBot: Effect.fn("AutomationRuns.tryForBot")(function* (input) {
       yield* requireOn;
-      const { tried } = yield* tryOn(input, null, {}, null);
+      // The bot writes the addresses its steps read: only those of the project each step names.
+      const { tried } = yield* tryOn(input, null, {}, null).pipe(
+        Effect.provideService(WorkflowForge, readingOwn(reading)),
+      );
       return maskedTry(yield* secrets, tried);
     }),
 

@@ -376,6 +376,23 @@ export const AUTOMATION_ISSUE_ACTIONS = AUTOMATION_ISSUE_ACTION.known;
 export type AutomationPullRequestAction = (typeof AUTOMATION_PULL_REQUEST_ACTION.known)[number];
 export const AUTOMATION_PULL_REQUEST_ACTIONS = AUTOMATION_PULL_REQUEST_ACTION.known;
 export type AutomationTriggerType = keyof typeof KNOWN_TRIGGERS;
+/** The values this version knows for each setting that is a choice, for what explains the format. */
+export const AUTOMATION_CHOICES = {
+  match: AUTOMATION_MATCH.known,
+  operator: AUTOMATION_RULE_OPERATOR.known,
+  unit: AUTOMATION_DURATION_UNIT.known,
+  onTimeout: AUTOMATION_ON_TIMEOUT.known,
+  issueAction: AUTOMATION_ISSUE_ACTION.known,
+  priority: AUTOMATION_PRIORITY.known,
+  pullRequestAction: AUTOMATION_PULL_REQUEST_ACTION.known,
+  mergeMethod: AUTOMATION_MERGE_METHOD.known,
+  answerKind: AUTOMATION_ANSWER_KIND.known,
+  runtimeMode: AUTOMATION_RUNTIME_MODE.known,
+  issueChange: AUTOMATION_ISSUE_CHANGE.known,
+  ifMissed: AUTOMATION_IF_MISSED.known,
+  signatureEncoding: AUTOMATION_SIGNATURE_ENCODING.known,
+  whileRunning: AUTOMATION_WHILE_RUNNING.known,
+} as const;
 
 const UNSUPPORTED = "unsupported" as const;
 

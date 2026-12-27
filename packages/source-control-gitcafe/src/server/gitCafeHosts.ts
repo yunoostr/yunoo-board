@@ -41,3 +41,14 @@ export function parseGitCafeRemote(
   }
   return null;
 }
+
+const ITEM_PATH = /^\/api\/repos\/([^/]+\/[^/]+)\/(issues|pulls)\/[1-9]\d*\/?$/u;
+
+/**
+ * The repository whose issue or pull request an API answer came from. GitCafe redirects one whose
+ * place changed, and only the address it answered from tells. Null when that names none.
+ */
+export function repositoryAnswering(url: string, kind: "issues" | "pulls"): string | null {
+  const [, repository, found] = ITEM_PATH.exec(URL.parse(url)?.pathname ?? "") ?? [];
+  return repository === undefined || found !== kind ? null : gitCafeRepositoryPath(repository);
+}
