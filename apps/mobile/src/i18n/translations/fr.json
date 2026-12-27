@@ -10024,6 +10024,8 @@
   "e16a5f04ad34bea6": "Modifier la tâche planifiée",
   "fc4d22d805be5987": "Compte",
   "62a91d7d9601d676": "Composants d’interface",
+  "78807d2cfb173b59": "Automatisations",
+  "5d10a3131a8d5949": "Automatisation",
   "2fbd421139ce3c29": "Revenir en arrière",
   "515074fe681f38bb": "Retour à l’accueil",
   "ca91bde751481f6e": "Route introuvable",
@@ -10686,6 +10688,592 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
+  "b743e5dd20ee0dc0": "Terminée",
+  "456b8387dd2ccfed": "Échec",
+  "7f9082282b6178fe": "Avertissement",
+  "9408a96bae574366": "L'historique n'a pas pu être lu.",
+  "5c3b903582b26a75": "Les plus anciennes n'ont pas pu être lues.",
+  "8f7e0c7b509557d1": "Une partie de ce qui s'est passé ici n'a pas pu être lue.",
+  "6c9de16c15be7c81": "Cette automatisation a été supprimée.",
+  "51adff9446f772ae": "Voir les plus anciennes",
+  "b1e8f96532981e3d": [
+    "Parmi les départs qui n'ont pas eu lieu, seuls les ",
+    ["count"],
+    " derniers sont gardés."
+  ],
+  "1634284963571239": "Historique",
+  "525d322b7d640dc7": "Elle ne s'est pas encore lancée. À chaque fois, elle s'affichera ici avec ce qu'elle a fait.",
+  "d2c89b16f1170cdf": "Ce serveur est plus ancien que cette app. Ses automatisations continuent, mais elles ne peuvent pas s'afficher ici.",
+  "c79932c3d6dad2a4": "Ce serveur est plus ancien que cette app. Ses automatisations ne peuvent pas s'afficher ici.",
+  "75d6b173d608f4d0": "Voir comment faire",
+  "0e8605f1fda7f3b2": "Les automatisations sont désactivées.",
+  "e0ba31a8b02bd1a8": "Activer",
+  "62ed7ca106c0375b": "Les automatisations n'ont pas pu être lues.",
+  "c0efb210bead69e1": "Lecture des automatisations…",
+  "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
+  "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
+  "be44a94543902b37": [
+    "Elle est active, mais sa dernière exécution s'est arrêtée : l'étape « ",
+    ["step"],
+    " » a échoué."
+  ],
+  "967d357c6ff47f72": "Ce qui la lance",
+  "60157f05686757d0": "Elle n'est plus lisible",
+  "d17b51ca25e76d95": "Ce qui la lance n'a pas pu être lu.",
+  "6cbb6051f9be3e73": ["Prochaine fois ", ["when"]],
+  "7ba5dab93031dad2": [["machine"], " est hors ligne. Ses éléments peuvent ne plus être à jour."],
+  "4449771e792b8878": "Les automatisations sont arrêtées pour l'instant. Yunoo réessaie tout seul.",
+  "b49fd118a0456f5d": "Voir l'exécution",
+  "8c1222ca4222afc7": "Cette automatisation n'est pas ici",
+  "1233ab3a16c68f1f": "Elle a été supprimée, ou elle est sur un environnement auquel cette app n'est pas connectée.",
+  "71d7be15521c37d8": "Ne peut pas démarrer",
+  "0f5b427987aa98b9": "Brouillon",
+  "bdd70951eef90656": "Active",
+  "38d62935b96ee5f0": "En pause",
+  "5553b5f728353cef": ["Voir l'exécution de ", ["automation"]],
+  "2012ced357d8c997": "Aucune automatisation ne correspond.",
+  "d23d1416da4684c1": "Rien ne tourne encore. Créez une automatisation sur un ordinateur, elle s'affichera ici.",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active"],
+        "other": [["count"], " actives"]
+      }
+    ]
+  ],
+  "292c39a895104191": "Connectez un environnement pour voir ses automatisations.",
+  "a69c03101cfa0656": "Toutes",
+  "d8a0a7fd37718444": "Actives",
+  "ff9744622d869d5a": "En pause",
+  "7fc107b7cd837e7b": "Ne voit pas ce qu'elle surveille : son compte n'est pas connecté",
+  "7b20edcf86001346": [["service"], " n'est pas connecté"],
+  "7b67d054b8fb9da9": "Ne voit pas ce qu'elle surveille : un outil n'est pas installé",
+  "019484f65693f3d2": ["L'outil pour ", ["service"], " n'est pas installé"],
+  "d78269d366176513": "Ne voit pas ce qu'elle surveille pour l'instant : le service ne répond pas",
+  "21f88aa0b1bdfea0": "Ne voit pas ce qu'elle surveille pour l'instant : le service demande d'attendre",
+  "e53ff4b8e487b23f": "L'état qu'elle surveille n'existe plus",
+  "d6c0e1bd92ba4b8d": "Le libellé qu'elle surveille n'existe plus",
+  "4efcb94a1c360925": "Ne voit pas ce qu'elle surveille",
+  "b5259d81113f81e0": "Publiez-la de nouveau pour la remettre en marche",
+  "0cee1ccd8a4e4953": "Modifiez ses étapes, puis publiez-la pour la remettre en marche",
+  "581c251c13798dd4": "Ne surveille pas encore : elle n'a pas pu lire son projet. Elle réessaie chaque minute.",
+  "52f9ff85c7afbaa8": "Pas encore publiée",
+  "93efe2d31392f93f": "En pause",
+  "f0448589a20f31cc": ["En pause depuis ", ["when"]],
+  "a4e59a231ef415b5": "Pas encore lancée",
+  "418c1721efc9c9e5": ["En cours depuis ", ["when"]],
+  "97df44dab3fd5a35": [["when"], " : terminée"],
+  "eab07709f5ffa2ef": [["when"], " : arrêtée avant la fin"],
+  "b2626189c12d1495": ["Arrêtée ", ["when"], " : une étape a échoué"],
+  "de6c216bb395aaed": ["Arrêtée ", ["when"], " : l'étape « ", ["step"], " » a échoué"],
+  "41859eab166b6f39": "dans un état que cette version de Yunoo ne connaît pas",
+  "e5c53813e256fccc": "aujourd'hui",
+  "94462360aca2f916": "hier",
+  "4a748b93515e6632": ["aujourd'hui à ", ["time"]],
+  "c93553a31cf568c7": ["hier à ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " à ", ["time"]],
+  "c4ffc10db2241eb9": [["service"], " à reconnecter"],
+  "f5b664189cf5860b": ["l'outil pour ", ["service"], " n'est pas installé"],
+  "74f065be0e5153c2": [["service"], " ne répond pas"],
+  "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
+  "40fc7281be218f43": "aucune app connectée au projet",
+  "4e5d11053839eb30": "le projet n'existe plus",
+  "a0587e617106b132": "le ticket ou la pull request n'existe plus",
+  "0fb02f578def3218": ["l'état « ", ["state"], " » n'existe plus"],
+  "1644b974a74f0209": ["le workflow « ", ["workflow"], " » est introuvable"],
+  "524a3cd508fb343b": [["service"], " ne laisse ce compte que lire"],
+  "73656ccc30e12da8": ["« ", ["text"], " » n'est pas un nombre"],
+  "027c6bb9809e0a84": "fusion non approuvée",
+  "be21580d435dfaba": "nouveaux commits depuis l'accord",
+  "af5d13ca738809c4": [["service"], " a refusé l'étape"],
+  "202b350fb6d6f55c": ["à vérifier dans ", ["service"], " avant de reprendre"],
+  "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
+  "b3e4e57da36818d9": [["service"], " a refusé l'étape : son compte n'est plus connecté."],
+  "089b55530c9397e7": [
+    "L'outil dont Yunoo a besoin pour ",
+    ["service"],
+    " n'est pas installé sur cet ordinateur."
+  ],
+  "49659c12cef790e4": [["service"], " n'a pas répondu."],
+  "a32a0227bc5e882f": [["service"], " a reçu trop de demandes et demande d'attendre."],
+  "7e759d098cf2d583": "Le projet de cette étape n'a aucune app connectée pour ses tickets ou ses pull requests.",
+  "617d0f07f5d4ff3e": "Le projet de cette étape n'est plus dans Yunoo.",
+  "16f853de956b832f": "Le ticket ou la pull request est introuvable : supprimé, ou le compte ne peut plus le voir.",
+  "a360560945df531e": [
+    "L'étape passe le ticket en « ",
+    ["state"],
+    " », et ",
+    ["service"],
+    " n'a plus cet état."
+  ],
+  "6ff4369b68fdbf8b": [
+    "L'étape lance le workflow « ",
+    ["workflow"],
+    " », et il n'est pas sur cet ordinateur."
+  ],
+  "e60c364bb5229858": ["Le compte ", ["service"], " peut y lire, pas y écrire."],
+  "34ed92a25c1d1ebe": ["L'étape compare des nombres, et « ", ["text"], " » n'en est pas un."],
+  "4d2b4f3dff0d6620": "Aucun accord avant cette étape n'a montré quel commit fusionner : rien n'a été fusionné.",
+  "c6e6f211b77e274d": "De nouveaux commits sont arrivés après l'accord : rien n'a été fusionné.",
+  "917faaa780c0f56d": "L'étape a été retentée, et rien de plus n'a été écrit.",
+  "3dec8ff0a7b1181a": "Cette étape vient d'une version plus récente de Yunoo.",
+  "b162f6aadb93cc58": "une étape n'a pas pu finir",
+  "209a7a145ff494ea": "sa description n'a pas pu être lue",
+  "c1ca49535570474c": "L'étape n'a pas pu finir.",
+  "fa161198d5d91652": "La description de ce qui a lancé l'exécution n'a pas pu être lue.",
+  "cec540657daaef97": ["La description de ", ["item"], " n'a pas pu être lue."],
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "message envoyé",
+        "other": [["count"], " messages envoyés"]
+      }
+    ]
+  ],
+  "98234891661ceed3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "prompt envoyé",
+        "other": [["count"], " prompts envoyés"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "workflow exécuté",
+        "other": [["count"], " workflows exécutés"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "commentaire marqué comme déjà posté",
+        "other": [["count"], " commentaires marqués comme déjà postés"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "commentaire posté",
+        "other": [["count"], " commentaires postés"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "ticket créé",
+        "other": [["count"], " tickets créés"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "état changé",
+  "ed1e91854f51f203": ["passé en ", ["state"]],
+  "371e27ce1822cfad": "priorité mise à Urgente",
+  "3b554ab3d09d2902": "priorité mise à Élevée",
+  "8c4744b18bad99b8": "priorité mise à Moyenne",
+  "2784c966644accf4": "priorité mise à Faible",
+  "91cfc912c6524714": "priorité retirée",
+  "7c5809e1cc920dee": "priorité changée",
+  "90496d8a34284b13": "libellés changés",
+  "3cb6a17902e56c0d": "personne assignée",
+  "7694774f30bd06d2": "fusionnée",
+  "a68d54eac964fad2": [["result"], " (après une correction)"],
+  "207d3770a3e6e292": "pas lancée, elle a été mise en pause avant",
+  "0c0f7d6ebb1ecbaf": "ignoré, ne correspond plus à ce qui la lance",
+  "3f978d4b156da42c": "terminée, rien à écrire",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "un bot a travaillé",
+        "other": "des bots ont travaillé"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " a travaillé"],
+  "bc89262b027859b2": "en cours…",
+  "7a21a9d834c0c058": "attend votre réponse",
+  "c4e29c2e9cb5becc": "un bot travaille",
+  "e5edc6e20534ba24": "attend son tour",
+  "51d072c6f7316423": "attend avant de continuer",
+  "4ec6ceda1d2dd6f9": "arrêtée avant la fin",
+  "5b48d414b9fa23be": [["problem"], ", réessaie ", ["when"]],
+  "1d940046a255ddc9": [["item"], " : ", ["result"]],
+  "347b078ab81da55d": "le projet",
+  "b13c5303c7477c5b": "ignoré, une exécution était encore en cours",
+  "64292ad79bfaa6d5": ["ignoré, ", ["count"], " exécutions attendaient déjà"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "le départ gardé pendant la pause a été abandonné",
+        "other": ["les ", ["count"], " départs gardés pendant la pause ont été abandonnés"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignoré, plus en ", ["state"]],
+  "885cfc6369d5027b": ["ignoré, n'a plus le libellé ", ["label"]],
+  "e9469d554dcbd66d": ["ignoré, pas ouvert par ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignoré, plus dans l'équipe ", ["team"]],
+  "26bdf82b119a691c": ["ignoré, plus assigné à ", ["person"]],
+  "4189ee4e1669e5b6": "une exécution en attente n'a pas pu être arrêtée, elle peut encore démarrer",
+  "0f4c5cc657e7547e": ["mise en pause par ", ["bot"]],
+  "d1662f802f09036b": [
+    "mise en pause toute seule : elle s'est lancée ",
+    ["count"],
+    " fois en une heure"
+  ],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autre départ est arrivé pendant qu'elle rattrapait son retard"
+        ],
+        "other": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autres départs sont arrivés pendant qu'elle rattrapait son retard"
+        ]
+      }
+    ]
+  ],
+  "f979daeed7c999f2": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure"
+  ],
+  "c1522632c311caf5": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure. Les plus actives : ",
+    ["automations"]
+  ],
+  "51a79cd943da43c5": "pas lancée, Yunoo était éteint à ce moment-là",
+  "a568f6c960c97825": "pas lancée, Yunoo a été éteint plus de douze heures",
+  "a9dcf87775524a46": [
+    "trop de changements d'un coup dans ",
+    ["project"],
+    ", seuls les ",
+    ["count"],
+    " derniers ont été lus"
+  ],
+  "db8da7f38d5e950a": "pas lancée, elle a échoué pendant une heure",
+  "526f7d8229febde6": "pas encore lancée, elle échoue depuis une heure : elle le sera dès que possible",
+  "322c6b92db96bad5": "abandonnée, la version qu'elle attendait n'était plus lisible",
+  "74e5ec583e518cb4": "ce qui est arrivé pendant que l'automatisation était illisible ne lance rien",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " a trop de libellés pour vérifier que « ",
+    ["label"],
+    " » existe encore"
+  ],
+  "522e9e6851b87d1a": "ignoré, créé par une automatisation",
+  "d7b4e30a267122f7": "ignoré, ce changement vient d'une automatisation",
+  "bf213356b48032f3": [
+    "certains anciens tickets de ",
+    ["project"],
+    " y étaient peut-être déjà, ceux-là ne lancent rien pour l'instant"
+  ],
+  "479a791da6472ce3": [
+    ["project"],
+    " n'a pas encore pu être lu, ce qui est créé d'ici là la lancera plus tard"
+  ],
+  "e26bed9a34f43223": [["service"], " n'a pas répondu pour ", ["project"]],
+  "9bc47c371866b504": [
+    "le dépôt ",
+    ["repository"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'il contient démarrera à son retour"
+  ],
+  "70d7ceeb24f933e9": [
+    "le projet Jira ",
+    ["jiraProject"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'il contient démarrera à son retour"
+  ],
+  "1962c13c40d7200d": [
+    "l'équipe ",
+    ["team"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'elle contient démarrera à son retour"
+  ],
+  "5f67e067ffa8947f": [
+    "le dépôt ",
+    ["repository"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. S'il revient, l'automatisation repart de ce moment"
+  ],
+  "18b7874884eaf3b7": [
+    "le projet Jira ",
+    ["jiraProject"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. S'il revient, l'automatisation repart de ce moment"
+  ],
+  "63872411c7503d85": [
+    "l'équipe ",
+    ["team"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. Si elle revient, l'automatisation repart de ce moment"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " n'est pas connecté pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " ne sont pas connectés pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " n'est pas connecté pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " ne sont pas connectés pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " est introuvable pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " sont introuvables pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " est introuvable pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " sont introuvables pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "rien ne peut démarrer cette automatisation : ni ",
+    ["first"],
+    " ni ",
+    ["second"],
+    " ne peut être lu pour ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "rien ne peut démarrer cette automatisation : impossible de lire ",
+    ["sources"],
+    " pour ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["le dépôt ", ["repository"], " répond de nouveau pour ", ["project"]],
+  "2834177aa234bcc2": ["le projet Jira ", ["jiraProject"], " répond de nouveau pour ", ["project"]],
+  "abb69e091f6eb732": ["l'équipe ", ["team"], " répond de nouveau pour ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " peut de nouveau être lu"],
+  "b3c5588e814a0982": [["service"], " répond de nouveau pour ", ["project"]],
+  "9c568d78127faf6b": [["service"], " n'était pas connecté, ", ["project"], " n'a pas été lu"],
+  "f7a364331c8f2092": [
+    "l'outil pour ",
+    ["service"],
+    " n'était pas installé, ",
+    ["project"],
+    " n'a pas été lu"
+  ],
+  "fb5ee4e04655693f": [["service"], " a demandé d'attendre, ", ["project"], " n'a pas été lu"],
+  "102d10b6ff5a5ed4": [["project"], " n'a aucune app connectée"],
+  "48560f12e066a594": "son projet est introuvable",
+  "00e51da6c85eeb2a": "appel refusé, trop sont arrivés d'un coup",
+  "2ad0814846884156": "appel refusé, sa signature est fausse",
+  "04e266066a888e92": "appel refusé, l'automatisation était en pause",
+  "b4741376acbaa2d7": "appel reçu, mais l'exécution n'a pas pu commencer",
+  "da600724d396fe18": "ignoré, le même appel est revenu",
+  "9e84128fe4cc17dd": "pas gardé, trop de départs attendaient déjà",
+  "a5156427dc123b15": "son adresse a été fermée à Internet : elle ne vérifie plus la signature des appels",
+  "c689a57327001084": "son adresse a été fermée à Internet : elle ne démarre plus sur un appel",
+  "42263298bbe1b53d": "son adresse a été fermée à Internet : Yunoo n’a pas pu savoir si vous l’aviez ouverte ici, par exemple parce que ses données ont été copiées ou restaurées. Rouvrez-la si vous en avez besoin",
+  "cba7cfced7a91c18": "aucune exécution lancée, pour une raison que cette version de Yunoo ne connaît pas",
+  "025929798267d83d": [["line"], " (", ["count"], " fois)"],
+  "9e1628fd93520797": "[masqué]",
+  "053eb728262a0585": [["first"], " et ", ["last"]],
+  "c5980282a646a427": ["ce matin à ", ["time"]],
+  "fb2f1444dcfe5793": ["cet après-midi à ", ["time"]],
+  "7469ad6f8bd85920": ["ce soir à ", ["time"]],
+  "a9b96db6e04c65f1": ["le ", ["date"]],
+  "268dae0b09025f0b": ["demain à ", ["time"]],
+  "4379c75c7454a452": [["count"], " exécutions attendent leur tour, c'est le maximum."],
+  "fcd46f3ceeff4934": [["count"], " exécutions sont bloquées par une erreur, c'est le maximum."],
+  "aed2b9bef990155b": [["count"], " exécutions attendent, c'est le maximum."],
+  "7263b5b7e63a0ed4": "La suite sera lue quand l'une d'elles ira au bout, ou quand vous en arrêterez une.",
+  "c46799492288f943": "La suite sera lue quand il y aura de la place.",
+  "b72618e405ee806e": ["vers ", ["time"]],
+  "fd563acb52d107e0": ["demain vers ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend."],
+        "other": [["count"], " départs attendent."]
+      }
+    ]
+  ],
+  "eb8b82134827531e": [["count"], " départs attendent, c'est le maximum."],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend, fin prévue ", ["when"]],
+        "other": [["count"], " départs attendent, fin prévue ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ils partent peu à peu, ", ["count"], " par heure au plus."],
+  "18d96754a7ddf1f6": [
+    "Vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure, le maximum permis : celle-ci attend qu’une place se libère."
+  ],
+  "c08e8bd8e6c0e58a": ["Fin prévue ", ["when"], "."],
+  "7ae05af8e6978cb6": "Elle est en pause.",
+  "b9f033b9ebe47354": [
+    "Trop de départs en une heure : elle s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
+  "3932dfbcfee2be38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Trop de départs en une heure : elle s'est mise en pause. ",
+          ["count"],
+          " départ attend."
+        ],
+        "other": [
+          "Trop de départs en une heure : elle s'est mise en pause. ",
+          ["count"],
+          " départs attendent."
+        ]
+      }
+    ]
+  ],
+  "eb08ecdb00b8a2eb": ["Chaque jour à ", ["time"]],
+  "86d9a1a2f5d2a841": ["Chaque ", ["days"], " à ", ["time"]],
+  "5df26e869fb5ef1c": "Un déclencheur d'une version plus récente",
+  "0e94786fa51c0839": "Mettez cette app à jour pour le lire",
+  "ae575fb5f7f199e2": "À l'heure de sa machine",
+  "2b216db27a077978": ["Une fois, ", ["time"]],
+  "84c0f29ab1454da3": "Une seule fois",
+  "f796a498fdc97ef0": "Encore et encore",
+  "3999555e1ce0fb23": "Quand un service l’appelle",
+  "66cf6a3ace4b27d5": "Une adresse à appeler",
+  "b72e8f72cbb9e9b3": "Départ",
+  "048e76a0c75fd865": "Pas encore choisi",
+  "3595619162f4901e": "Quand je la lance",
+  "b7393f44d676a156": "À la main",
+  "8d0e95300db259ca": ["Heure de ", ["zone"]],
+  "fa45d164b1f9ecb1": "Un nouveau ticket",
+  "88438dd5743c2272": ["Un ticket reçoit le libellé ", ["to"]],
+  "a762c6fc3f581171": ["Un ticket est assigné à ", ["to"]],
+  "d4ce8e99a844aa3d": ["Un ticket passe en ", ["to"]],
+  "2b2b73878d08c151": "Un ticket change",
+  "d4622d749de501c6": "Une nouvelle pull request",
+  "00c9b268b65659e8": "Activer et les lancer",
+  "661f34bd9c1edd2a": "Activer sans les lancer",
+  "8111d7230fc246ea": "Elle n'a pas pu être activée",
+  "23e4a9fb15cd9422": "Elle n'a pas pu être mise en pause",
+  "4666ca4799f8c86f": "Elle ne peut pas encore tourner ainsi.",
   "25a5f752be33f3ec": [
     [
       "count",
@@ -11162,8 +11750,6 @@
   "1e9eea1676b6a948": [["machine"], " est hors ligne. Réessayez quand elle répond."],
   "d7fd5405856262ab": "Boîte de réception",
   "fdadfcfa3810f5b1": ["Non lu, ", ["ticket"], " : ", ["text"]],
-  "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
-  "7ba5dab93031dad2": [["machine"], " est hors ligne. Ses éléments peuvent ne plus être à jour."],
   "5fa918e13bdbb817": "Fait",
   "66963f6aaf3a478f": "Aucune décision prise pour l’instant.",
   "2123dddf2aee48a0": "Rien en attente sur les machines joignables.",
@@ -11247,17 +11833,6 @@
   "d80ba0b64baf79e6": "Rétrécir le volet",
   "8451b629b604f32b": [["width"], " points de large"],
   "47fdecb0b3a1d5c5": [["count"], "+"],
-  "b97b184f2abb71e2": "Automatisations",
-  "1b860f77fd99f982": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active"],
-        "other": [["count"], " actives"]
-      }
-    ]
-  ],
   "87528c382f69afd7": "Archives",
   "a8183b4c369bcec9": [["connected"], " sur ", ["linked"]],
   "1c6faaa57a854e32": ["version ", ["version"]],
@@ -11749,7 +12324,6 @@
   "a5f0bcfda41e0b8c": "Reprendre la lecture",
   "ee5965c6551e270b": "Aller au passage lu",
   "da71f3e542e592d1": "Préparation de la lecture",
-  "93efe2d31392f93f": "En pause",
   "1651b2b4470b3502": "Lecture à voix haute",
   "49c5e715b09877f2": ["Vitesse de lecture : ", ["speed"], "×"],
   "60170ec8d73e9796": "Vitesse de lecture",
@@ -12718,7 +13292,6 @@
   "234faf7d865dd9e7": "Impossible de rechercher dans les messages des fils",
   "de4527462589ccca": ["Aucun fil dans ", ["project"]],
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
-  "5d10a3131a8d5949": "Automatisation",
   "4fb2612d7b539d95": "Impossible de reprendre la file d’attente",
   "88fd7892a67d9bac": "Ouvre ce message dans la zone de saisie pour le modifier",
   "b5e9dcc6e500bf20": ["Envoyer maintenant le message en file d’attente ", ["number"]],

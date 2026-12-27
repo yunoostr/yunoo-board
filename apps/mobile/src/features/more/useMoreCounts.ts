@@ -114,7 +114,7 @@ const activeTasksFamily = Atom.family((key: string) => {
 });
 
 /** Tasks switched on across the connected environments; null until each has answered. */
-export function useActiveAutomationCount(): number | null {
+export function useActiveScheduledTaskCount(): number | null {
   const environments = useWorkspaceEnvironments();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const ids = environments
