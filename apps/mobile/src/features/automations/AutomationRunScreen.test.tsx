@@ -27,6 +27,8 @@ const { server, stubs } = vi.hoisted(() => ({
     detail: null as WorkflowRunDetail | null,
     toFix: null as AutomationStepToFix | null,
     failure: null as Error | null,
+    /** The approvals the automation waits on. */
+    approvals: [] as ReadonlyArray<object>,
     /** What the server does with what it is sent. */
     does: {} as Record<string, () => Reply | Promise<Reply>>,
     sent: [] as Array<{ readonly what: string; readonly input: object }>,
@@ -80,6 +82,9 @@ vi.mock("../../state/server", () => ({
     resumeWorkflowRun: { name: "resume", permissionAtom: () => "may" },
     cancelWorkflowRun: { name: "stop", permissionAtom: () => "may" },
   },
+}));
+vi.mock("../../state/automation-inbox", () => ({
+  useWaitingApprovals: () => server.approvals,
 }));
 vi.mock("../../state/automations", () => ({
   automationEnvironment: {
@@ -295,6 +300,7 @@ beforeEach(() => {
     detail: unsure,
     toFix: null,
     failure: null,
+    approvals: [],
     does: {},
   });
   server.sent.length = 0;
@@ -423,6 +429,30 @@ describe("a step that can be corrected", () => {
       expect.any(String),
     );
     expect(server.refresh).toHaveBeenCalled();
+  });
+});
+
+it("leads from the approval it waits for to the request of this run, not of another", async () => {
+  const ask = { id: "ask", title: "", type: "approval", question: [{ text: "Move it?" }] } as const;
+  server.source = {
+    ...source,
+    graph: { ...source.graph, steps: [ask], links: [{ from: "trigger", to: "ask" }] },
+  };
+  server.detail = {
+    run: run({ status: "waiting", detail: "asks ask", pauses: 0 }),
+    references: [],
+    steps: [step("ask", { status: "running", endedAt: null })],
+  };
+  server.approvals = [{ id: "other", runId: "run-0", step: "ask" }];
+  using screen = mount();
+  expect(screen.page.textContent).toContain("Move it?");
+  expect(screen.button("Reply")).toBeUndefined();
+  server.approvals = [...server.approvals, { id: "this", runId: "run-1", step: "ask" }];
+  screen.render();
+  await screen.tap("Reply");
+  expect(server.navigate).toHaveBeenCalledWith("InboxItem", {
+    environmentId: "mac",
+    itemId: "this",
   });
 });
 

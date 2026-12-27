@@ -25,6 +25,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { automationEnvironment, useEnvironmentAutomations } from "../../state/automations";
+import { useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkflowThreadOpener } from "../workflows/WorkflowStepCard";
 import { StepMark, type StepTone, usePalette } from "../workflows/WorkflowTimeline";
@@ -244,6 +245,9 @@ function StepNews(
     ran.state === "waiting" && step.type === "approval"
       ? written(step.question, props.results)
       : "";
+  const request = useWaitingApprovals(environmentId, props.automationId).find(
+    (item) => item.runId === detail.run.runId && item.step === step.id,
+  );
   const isOver = ran.state === "done" || ran.state === "cut" || ran.state === "failed";
   if (step.type === "bot" && ran.state === "done") {
     return <BotSaid bots={props.bots} step={step} detail={detail} open={open} />;
@@ -251,6 +255,7 @@ function StepNews(
   if (
     waiting.length === 0 &&
     asks === "" &&
+    request === undefined &&
     (open === null || (isOver && step.type !== "prompt"))
   ) {
     return null;
@@ -263,6 +268,13 @@ function StepNews(
           {withheld(line.text)}
         </Text>
       ))}
+      {request === undefined || ran.state !== "waiting" ? null : (
+        <Button
+          size="compact"
+          label={gt`Reply`}
+          onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: request.id })}
+        />
+      )}
       {open === null ? null : (
         <Button
           size="compact"

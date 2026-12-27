@@ -20,11 +20,12 @@ import {
   isPausedAutomation,
   useAutomations,
 } from "../../state/automations";
+import { useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
 import { AutomationIcon } from "./AutomationIcon";
-import { useAutomationLine } from "./automationLine";
+import { useApprovalLine, useAutomationLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
 
@@ -81,7 +82,11 @@ function AutomationRow(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const { automation, environmentId } = props;
-  const line = useAutomationLine()(automation);
+  const approvals = useWaitingApprovals(environmentId, automation.id);
+  const [oldest] = approvals;
+  const lineOf = useAutomationLine();
+  const approvalLine = useApprovalLine();
+  const line = oldest === undefined ? lineOf(automation) : approvalLine(oldest);
   const state = useAutomationState()(automation);
   const runId = automation.lastRun?.status === "stopped" ? automation.lastRun.runId : undefined;
   return (
@@ -115,7 +120,16 @@ function AutomationRow(props: {
         </View>
       </Pressable>
       {/* Beside the row, not in it: a screen reader does not reach a button inside a button. */}
-      {automation.enabled && automation.cannotStart === "publish" ? (
+      {oldest !== undefined ? (
+        <View className="pb-3 pl-14 pr-5">
+          <Button
+            size="compact"
+            label={approvals.length === 1 ? gt`Reply` : gt`Reply (${{ count: approvals.length }})`}
+            accessibilityLabel={gt`Reply to ${{ automation: automation.name }}`}
+            onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: oldest.id })}
+          />
+        </View>
+      ) : automation.enabled && automation.cannotStart === "publish" ? (
         <View className="pb-3 pl-14 pr-5">
           <AutomationPublishAgain
             environmentId={environmentId}

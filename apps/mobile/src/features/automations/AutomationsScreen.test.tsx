@@ -25,6 +25,8 @@ const { Children, server } = vi.hoisted(() => ({
     history: null as AutomationHistoryResult | null,
     detail: null as Automation | null,
     mayWrite: true,
+    /** What each automation waits on, by its id, the oldest first. */
+    approvals: {} as Record<string, ReadonlyArray<object>>,
     sent: [] as Array<{ what: string; input: unknown }>,
     answers: {} as Record<string, () => Answer | Promise<Answer>>,
     navigate: vi.fn(),
@@ -132,6 +134,9 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: { updateSettings: { name: "settings", permissionAtom: () => "may" } },
+}));
+vi.mock("../../state/automation-inbox", () => ({
+  useWaitingApprovals: (_: string, id: string) => server.approvals[id] ?? [],
 }));
 vi.mock("../../state/automations", () => ({
   readAutomationList: { name: "list" },
@@ -251,7 +256,13 @@ const tap = async (element: HTMLElement, times = 1) =>
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-  Object.assign(server, { machines: [], history: null, detail: null, mayWrite: true });
+  Object.assign(server, {
+    machines: [],
+    history: null,
+    detail: null,
+    mayWrite: true,
+    approvals: {},
+  });
   server.sent.length = 0;
   server.answers = {};
   server.navigate.mockClear();
@@ -292,6 +303,25 @@ describe("the list", () => {
       environmentId: "mac",
       automationId: "a-2",
       runId: "run-2",
+    });
+  });
+
+  it("says what it waits for before how it went, and opens the oldest request", async () => {
+    const asks = (id: string, title: string) => ({
+      id,
+      kind: "approval",
+      asked: { title, titleFrom: "bot", body: [] },
+    });
+    server.approvals = { "a-1": [asks("old", "Close VEL-48?"), asks("new", "Close VEL-55?")] };
+    server.machines = [listed([automation({ cannotStart: "publish" })])];
+    using screen = list();
+    expect(screen.page.textContent).toContain(
+      "Waits for your approval, in a bot's words: Close VEL-48?",
+    );
+    await tap(screen.button("Reply (2)"));
+    expect(server.navigate).toHaveBeenCalledWith("InboxItem", {
+      environmentId: "mac",
+      itemId: "old",
     });
   });
 

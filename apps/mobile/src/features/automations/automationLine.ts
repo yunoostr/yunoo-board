@@ -1,10 +1,11 @@
-import type { AutomationSummary } from "@yunoo/contracts";
+import type { AutomationInboxItem, AutomationSummary } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 
 import { isPausedAutomation } from "../../state/automations";
+import { askedIn } from "../inbox/questionBlocks";
 import { serviceName } from "./AutomationIcon";
 import { useOpening } from "./automationRunText";
-import { useQueueFullText, useReleasingText, useWhen } from "./automationText";
+import { useQueueFullText, useReleasingText, useWhen, useWithheldText } from "./automationText";
 
 /** A line about an automation; `warning` when its owner has something to act on. */
 export interface AutomationLine {
@@ -127,6 +128,28 @@ export function useAutomationLine() {
         return (automation.nextRunAt ?? null) === null
           ? plain(opening(gt`in a state this version of Yunoo does not know`))
           : next(automation);
+    }
+  };
+}
+
+/** The line of an automation that waits for an approval, with who wrote the question. */
+export function useApprovalLine() {
+  const gt = useGT();
+  const withheld = useWithheldText();
+  return (approval: Extract<AutomationInboxItem, { readonly kind: "approval" }>) => {
+    const { title, titleFrom } = askedIn(approval);
+    const question = withheld(title);
+    switch (titleFrom) {
+      case undefined:
+        return plain(gt`Waits for your approval: ${{ question }}`);
+      case "bot":
+        return plain(gt`Waits for your approval, in a bot's words: ${{ question }}`);
+      case "issue":
+        return plain(gt`Waits for your approval, in the issue's words: ${{ question }}`);
+      case "pullRequest":
+        return plain(gt`Waits for your approval, in the pull request's words: ${{ question }}`);
+      default:
+        return plain(gt`Waits for your approval, in words the automation read: ${{ question }}`);
     }
   };
 }

@@ -13,13 +13,12 @@ import {
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { Option } from "effect";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../components/ui/AppBar";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -27,6 +26,7 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { useAutomationInbox, useAutomationItem } from "../../state/automation-inbox";
 import { inboxEnvironment, useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -34,8 +34,10 @@ import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
+import { AutomationRequest } from "./AutomationRequest";
 import { InboxBotExchange } from "./InboxBotExchange";
 import { InboxDecision } from "./InboxDecision";
+import { InboxLinkRow } from "./InboxLinkRow";
 import { InboxFaces } from "./InboxRow";
 import { formatInboxTime } from "./inbox-time";
 import { inboxTicketLine } from "./inbox-ticket";
@@ -130,28 +132,13 @@ export function InboxReport(props: {
   );
 }
 
-function LinkRow(props: { readonly label: string; readonly onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={props.onPress}
-      className="min-h-12 flex-row items-center justify-between gap-3 active:opacity-60"
-    >
-      <Text textRole="body" numberOfLines={1} className="min-w-0 flex-1 text-foreground-muted">
-        {props.label}
-      </Text>
-      <SymbolView name="chevron.right" size={14} tintColorClassName="accent-chevron" />
-    </Pressable>
-  );
-}
-
 function OpenChatRow(props: { readonly environmentId: EnvironmentId; readonly item: InboxItem }) {
   const { environmentId, item } = props;
   const gt = useGT();
   const openThread = useOpenThread();
   const botName = useInboxBotName(environmentId)(item.botId);
   return (
-    <LinkRow
+    <InboxLinkRow
       label={botName === null ? gt`Open the chat` : gt`Open ${{ bot: botName }}'s chat`}
       onPress={() => openThread({ environmentId, threadId: item.threadId })}
     />
@@ -245,6 +232,11 @@ function InboxItemRoute(props: {
   const navigation = useNavigation();
   const { loaded, offlineEnvironmentIds } = useInbox();
   const entry = useInboxItem(environmentId, itemId);
+  const automations = useAutomationInbox();
+  const request = useAutomationItem(environmentId, itemId);
+  // One that left the list while on screen stays there as it was, with nothing left to choose.
+  const [lastRequest, setLastRequest] = useState(request);
+  if (request !== null && request !== lastRequest) setLastRequest(request);
   const markRead = useAtomCommand(inboxEnvironment.markRead, { reportFailure: false });
   const marked = useRef<string | null>(null);
   const unread = entry !== null && entry.item.readAt === null && entry.item.doneAt === null;
@@ -255,7 +247,7 @@ function InboxItemRoute(props: {
     void markRead({ environmentId, input: { ids: [itemId], read: true } });
   }, [unread, itemId, environmentId, markRead]);
   const missing = missingInboxItemView({
-    loaded,
+    loaded: loaded && automations.loaded,
     offline: offlineEnvironmentIds.includes(environmentId),
   });
 
@@ -267,6 +259,12 @@ function InboxItemRoute(props: {
       />
       {entry !== null ? (
         <InboxItemPage environmentId={environmentId} item={entry.item} />
+      ) : lastRequest !== null ? (
+        <AutomationRequest
+          environmentId={environmentId}
+          item={request ?? lastRequest}
+          hasLeft={request === null}
+        />
       ) : missing === "offline" ? (
         <MachineOffline environmentId={environmentId} />
       ) : missing === "gone" ? (
