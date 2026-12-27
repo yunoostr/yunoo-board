@@ -155,12 +155,12 @@ export const keepsInternetOut = Effect.fnUntraced(function* <E, R>(
   return door.turnsAway(request) ? HttpServerResponse.empty({ status: 404 }) : yield* answer;
 });
 
-export interface DoorOptions {
+interface DoorOptions {
   /** What starts the guard, before the command it is to run. */
   readonly guard: ReadonlyArray<string>;
 }
 
-export const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
+const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   const sql = yield* SqlClient.SqlClient;
   const hooks = yield* AutomationHooks.AutomationHooks;
   const automations = yield* Automations.Automations;
