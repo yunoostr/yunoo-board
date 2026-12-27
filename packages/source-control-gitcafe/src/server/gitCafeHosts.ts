@@ -52,3 +52,11 @@ export function repositoryAnswering(url: string, kind: "issues" | "pulls"): stri
   const [, repository, found] = ITEM_PATH.exec(URL.parse(url)?.pathname ?? "") ?? [];
   return repository === undefined || found !== kind ? null : gitCafeRepositoryPath(repository);
 }
+
+const REPOSITORY_PATH = /^\/api\/repos\/([^/]+\/[^/]+)(?:\/|$)/u;
+
+/** The repository an API answer came from, its new name once renamed, or null when it names none. */
+export function repositoryAt(url: string): string | null {
+  const [, repository] = REPOSITORY_PATH.exec(URL.parse(url)?.pathname ?? "") ?? [];
+  return repository === undefined ? null : gitCafeRepositoryPath(repository);
+}

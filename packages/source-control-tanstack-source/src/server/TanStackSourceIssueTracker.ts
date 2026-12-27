@@ -261,6 +261,7 @@ export const make = Effect.gen(function* () {
       if (input.involvement === "authored") query.set("author", "@me");
       if (input.involvement === "mentioned") query.set("mention", "@me");
       const viewer = input.involvement === "all" ? null : input.viewer.toLowerCase();
+      let scope = input.scope;
       const listing = yield* Listing.readMerged({
         states: input.state === "all" ? ["open", "closed"] : [input.state],
         cursor: input.cursor,
@@ -270,7 +271,22 @@ export const make = Effect.gen(function* () {
           const params = new URLSearchParams(query);
           params.set("state", state);
           if (page !== null) params.set("cursor", page);
-          return read("listIssues", input, { path: `${path}/issues?${params}` }, IssueRows);
+          return api
+            .response({
+              path: `${path}/issues?${params}`,
+              host: input.host,
+              operation: "listIssues",
+            })
+            .pipe(
+              Effect.mapError(toTrackerError("listIssues")),
+              Effect.tap(({ url }) =>
+                Effect.sync(() => {
+                  // A renamed repository answers from its new name, as its issues do when read.
+                  scope = Hosts.repositoryAt(url) ?? scope;
+                }),
+              ),
+              Effect.flatMap(({ text }) => decode("listIssues", IssueRows)(text)),
+            );
         },
         keep: (issue) =>
           (issue.moderation === undefined || issue.moderation === "visible") &&
@@ -282,9 +298,18 @@ export const make = Effect.gen(function* () {
             )),
       });
       return {
-        items: listing.items.map((issue) => toSummary(issue, input)),
+        items: listing.items.map((issue) => toSummary(issue, { ...input, scope })),
         nextCursor: listing.next,
       };
+    }),
+
+    currentScope: Effect.fn("TanStackSourceIssueTracker.currentScope")(function* (input) {
+      yield* base("currentScope", input);
+      return yield* TanStackSourceApi.currentRepository(api, {
+        host: input.host,
+        operation: "currentScope",
+        repository: input.scope,
+      }).pipe(Effect.mapError(toTrackerError("currentScope")));
     }),
 
     getIssue: Effect.fn("TanStackSourceIssueTracker.getIssue")(function* (input) {
@@ -340,20 +365,22 @@ export const make = Effect.gen(function* () {
 
     create: Effect.fn("TanStackSourceIssueTracker.create")(function* (input) {
       const path = yield* base("create", input);
-      const created = yield* read(
-        "create",
-        input,
-        {
+      const reply = yield* api
+        .response({
           method: "POST",
+          host: input.host,
+          operation: "create",
           path: `${path}/issues`,
           body: {
             title: input.title,
             ...(input.body.trim() === "" ? {} : { body: input.body }),
           },
-        },
-        Created,
-      );
+        })
+        .pipe(Effect.mapError(toTrackerError("create")));
+      const created = yield* decode("create", Created)(reply.text);
       const key = String(created.number);
+      // The address a listing gives it, which tells an automation what it filed itself.
+      const scope = Hosts.repositoryAt(reply.url) ?? input.scope;
       // Source takes labels and assignees on their own routes.
       if (input.labels.length > 0)
         yield* send("create", input, {
@@ -367,7 +394,7 @@ export const make = Effect.gen(function* () {
           path: `${path}/issues/${key}/assignees`,
           body: { assignees: input.assignees },
         });
-      return { key, displayKey: `#${key}`, url: issueUrl(input.host, input.scope, key) };
+      return { key, displayKey: `#${key}`, url: issueUrl(input.host, scope, key) };
     }),
 
     comment: Effect.fn("TanStackSourceIssueTracker.comment")(function* (input) {

@@ -954,6 +954,28 @@ const make = Effect.gen(function* () {
     );
   };
 
+  /**
+   * The candidate whose repository has this name since its host renamed it. A host that does not
+   * answer fails the link: taken for another repository, it would be refused for good.
+   */
+  const renamedOwn = Effect.fn("IssueService.renamedOwn")(function* (
+    scope: string,
+    candidates: ReadonlyArray<SupportedProject>,
+  ) {
+    for (const project of candidates) {
+      if (project.api.currentScope === undefined) continue;
+      const current = yield* project.api
+        .currentScope({
+          cwd: project.project.workspaceRoot,
+          host: project.host,
+          scope: project.scope,
+        })
+        .pipe(Effect.mapError(toIssueError("resolveUrl")));
+      if (current?.toLowerCase() === scope) return project;
+    }
+    return undefined;
+  });
+
   const resolveUrl: IssueService["Service"]["resolveUrl"] = Effect.fn("IssueService.resolveUrl")(
     function* (url, preferredProjectId) {
       const recognized = sourceControlDefinitions.parseIssueUrl(url);
@@ -981,8 +1003,12 @@ const make = Effect.gen(function* () {
       const preferFirst = (projects: ReadonlyArray<SupportedProject>) =>
         projects.find((project) => project.project.id === preferredProjectId) ?? projects[0];
       const scope = link.scope.toLowerCase();
-      const serve = (candidates: ReadonlyArray<SupportedProject>) => {
+      const serve = (
+        candidates: ReadonlyArray<SupportedProject>,
+        renamed?: SupportedProject | undefined,
+      ) => {
         const own =
+          renamed ??
           preferFirst(candidates.filter((project) => project.scope.toLowerCase() === scope)) ??
           preferFirst(
             candidates.filter(
@@ -1007,7 +1033,13 @@ const make = Effect.gen(function* () {
         return { lender, served, resolved };
       };
       if (standalone === null) {
-        const found = serve(onTracker);
+        const preferred = onTracker.filter((project) => project.project.id === preferredProjectId);
+        const isNamed = preferred.some((project) =>
+          [scope, gitHost?.link.scopeAlias].includes(project.scope.toLowerCase()),
+        );
+        // Asked before another project that has the new name is taken for the issue's own.
+        const renamed = isNamed ? undefined : yield* renamedOwn(scope, preferred);
+        const found = serve(onTracker, renamed);
         if (found === null) {
           return yield* new IssueOperationError({
             operation: "resolveUrl",

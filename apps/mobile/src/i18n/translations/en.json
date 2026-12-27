@@ -10791,7 +10791,7 @@
   "2d749c6c8e11cbad": [["service"], " asks to wait"],
   "40fc7281be218f43": "no app connected to the project",
   "4e5d11053839eb30": "the project no longer exists",
-  "a0587e617106b132": "the issue or the pull request no longer exists",
+  "eab6f4cffa02b820": "the issue or the pull request was not found",
   "0fb02f578def3218": ["the state “", ["state"], "” no longer exists"],
   "1644b974a74f0209": ["the workflow “", ["workflow"], "” was not found"],
   "524a3cd508fb343b": [["service"], " lets this account read only"],

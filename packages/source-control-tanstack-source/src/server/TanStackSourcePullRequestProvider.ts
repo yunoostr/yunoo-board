@@ -351,6 +351,17 @@ export const make = Effect.gen(function* () {
     servesHost: (host) => Hosts.tanStackSourceHost(host) !== null,
     getViewer: (input) => viewerOf(input.host ?? definition.publicHost ?? ""),
 
+    currentRepository: Effect.fn("TanStackSourcePullRequestProvider.currentRepository")(
+      function* (input) {
+        yield* repositoryPath("currentRepository", input);
+        return yield* TanStackSourceApi.currentRepository(api, {
+          host: input.host,
+          operation: "currentRepository",
+          repository: input.repository,
+        }).pipe(Effect.mapError(toProviderError("currentRepository")));
+      },
+    ),
+
     listChangeRequests: Effect.fn("TanStackSourcePullRequestProvider.listChangeRequests")(
       function* (input) {
         const base = yield* repositoryPath("listChangeRequests", input);

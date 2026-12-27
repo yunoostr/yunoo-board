@@ -36,6 +36,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { makeStorageHealth, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
+import { answers, clientOf, hostedForge, HOSTS } from "../workflows/testing/hostedForge.ts";
 import { type Issue, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -58,20 +59,21 @@ const missing = new WorkflowForgeError({
   reason: "Could not read the issue",
   cause: new IssueOperationError({ operation: "read", reason: "not-found", detail: "no" }),
 });
-const refusal = new WorkflowForgeError({
-  reason: "Could not comment on the issue",
-  cause: new IssueOperationError({
-    operation: "comment",
-    detail: "no",
-    cause: new IssueTrackerError({
-      tracker: IssueTrackerKind.make("linear"),
-      operation: "createComment",
-      reason: "failed",
-      detail: "no",
-      refusal: "The text is not valid.",
+const failed = (said: { readonly detail: string; readonly refusal?: string }) =>
+  new WorkflowForgeError({
+    reason: "The tracker failed",
+    cause: new IssueOperationError({
+      operation: "comment",
+      detail: said.detail,
+      cause: new IssueTrackerError({
+        tracker: IssueTrackerKind.make("linear"),
+        operation: "comment",
+        reason: "failed",
+        ...said,
+      }),
     }),
-  }),
-});
+  });
+const refusal = failed({ detail: "no", refusal: "The text is not valid." });
 
 /** A tracker that turns some texts down and has lost some issues, as the services do. */
 const tracked = () => {
@@ -79,6 +81,8 @@ const tracked = () => {
   const gone = new Set<string>();
   /** Where the issues that changed project are now, by the address they had. */
   const moved = new Map<string, string>();
+  /** What every read fails with. */
+  const down = { with: null as WorkflowForgeError | null };
   /** Refuses the comments that hold this. */
   const refuses = { text: null as string | null, tried: 0 };
   /** Done as a comment is sent, once it is there, and as one that was refused is to be kept. */
@@ -99,6 +103,7 @@ const tracked = () => {
           Effect.tap((detail) => noteReference(issueReference(detail, detail))),
           Effect.map((detail) => ({ ...detail, url: moved.get(detail.url) ?? detail.url })),
           Effect.mapError(() => missing),
+          Effect.andThen((detail) => (down.with === null ? Effect.succeed(detail) : down.with)),
         ),
       comment: (address, body) =>
         Effect.gen(function* () {
@@ -113,7 +118,7 @@ const tracked = () => {
   });
   const comments = () =>
     [...tracker.issueComments].flatMap(([url, all]) => all.map(({ body }) => ({ url, body })));
-  return { ...tracker, gone, moved, refuses, around, comments, service };
+  return { ...tracker, gone, moved, down, refuses, around, comments, service };
 };
 type Tracked = ReturnType<typeof tracked>;
 
@@ -375,6 +380,73 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
     }),
   );
 });
+
+it.effect("a service that fails as an issue is chosen is not taken for a missing issue", () => {
+  const tracker = tracked();
+  tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+  const { url } = other("7");
+  tracker.issues.push(other("7"));
+  return withAutomation(
+    graphOf(ask("Une question")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+      tracker.down.with = failed({ detail: "HTTP 503" });
+      assert.deepStrictEqual(yield* fixes.item({ ...pause, url }), {
+        item: null,
+        problem: "unread",
+      });
+    }),
+  );
+});
+
+it.effect.each(HOSTS)(
+  "a step takes an issue of its repository, renamed since at its host: $kind",
+  (host) => {
+    const tracker = tracked();
+    tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+    const renamed = answers(host, (below) =>
+      below === "/issues/9" ? "/repos/private/vault/issues/3" : `/repos/me/renamed${below}`,
+    );
+    const addressOf = (key: number) => `https://${host.host}${host.address.issues}${key}`;
+    return Effect.gen(function* () {
+      const { forge } = yield* hostedForge(host, clientOf(renamed));
+      const [listed] = yield* forge.issues.list({ project: "project-1", state: "open" });
+      // Its comment goes to the fake tracker: GitCafe takes none.
+      tracker.issues.push({ ...other("8"), url: listed!.url });
+      const { owns } = forge.issues;
+      const { issues } = tracker.service;
+      const read: typeof issues.read = (address, options) =>
+        "url" in address && address.url.includes(host.host)
+          ? forge.issues.read(address, options)
+          : issues.read(address, options);
+      const service = WorkflowForge.of({ ...tracker.service, issues: { ...issues, owns, read } });
+      yield* automated(
+        graphOf(ask("Une question")),
+        { ...tracker, service },
+        Effect.fnUntraced(function* (id) {
+          const fixes = yield* AutomationFix.AutomationFix;
+          const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+          // What the listing shows, and the address from before the rename, are the same issue.
+          for (const url of [listed!.url, addressOf(8)]) {
+            assert.deepInclude((yield* fixes.item({ ...pause, url })).item, { url: listed!.url });
+          }
+          assert.deepStrictEqual(yield* fixes.item({ ...pause, url: addressOf(9) }), {
+            item: null,
+            problem: "otherProject",
+          });
+          const values = { item: listed!.url };
+          assert.deepStrictEqual(yield* fixes.fixStep({ ...pause, step: "ask", values }), {
+            problems: [],
+          });
+          yield* over(pause.runId);
+          assert.deepStrictEqual(tracker.comments(), [{ url: listed!.url, body: "Une question" }]);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+  },
+);
 
 it.effect.each([
   { gone: "issue", step: ask("Une question"), code: "missingItem" },

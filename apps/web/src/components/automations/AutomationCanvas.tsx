@@ -584,7 +584,7 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
         <Line className="h-6" ran={ran} />
         <span
           className={cn(
-            "rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground",
+            "max-w-[300px] rounded-md border border-dashed px-2 py-1 text-center text-xs wrap-anywhere text-muted-foreground",
             ran === "none" && "opacity-50",
           )}
         >
@@ -717,10 +717,48 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 /** The smallest zoom a canvas opens at: its cards are still read. */
 const READABLE = 0.75;
-/** The space left on each side of steps wider than the view, in pixels. */
+/** The width of a card, as `cardLook` gives it. */
+const CARD = 300;
+/** The most space left on each side of steps wider than the view, in pixels. */
 const AROUND = 64;
-/** The scroll that puts the trigger, the middle of the steps, in the middle of the view. */
-const middleOf = (box: HTMLElement) => Math.round((box.scrollWidth - box.clientWidth) / 2);
+/** The least space between a step kept in view and the edge of the view, in pixels. */
+const EDGE = 16;
+/** The same at the bottom, where the zoom is. */
+const ABOVE_ZOOM = 72;
+/** The width the steps take, whatever the view they are in and the space beside them. */
+const widthOf = (steps: HTMLElement) =>
+  Math.max(0, ...Array.from(steps.children, (each) => (each as HTMLElement).offsetWidth));
+
+/** What is looked at along one axis: this point of the steps, this far into the view. */
+interface ViewPlace {
+  /** From the trigger's middle sideways, from the top down, in pixels at 100 %. */
+  readonly point: number;
+  /** 0 at the start of the view, 1 at its end. */
+  readonly at: number;
+}
+/** What a list of cards covers, in pixels from the start of what `box` scrolls. */
+const spanOf = (cards: ReadonlyArray<Element>, box: HTMLElement) => {
+  const view = box.getBoundingClientRect();
+  const rects = cards.map((card) => card.getBoundingClientRect());
+  const [x, y] = [box.scrollLeft - view.left, box.scrollTop - view.top];
+  return {
+    x: [
+      Math.min(...rects.map((each) => each.left)) + x,
+      Math.max(...rects.map((each) => each.right)) + x,
+    ],
+    y: [
+      Math.min(...rects.map((each) => each.top)) + y,
+      Math.max(...rects.map((each) => each.bottom)) + y,
+    ],
+  } as const;
+};
+/** The scroll nearest to `scroll` that shows all of a span, when the view has room for it. */
+const showing = (scroll: number, from: number, to: number, view: number) =>
+  to - from > view ? scroll : Math.min(from, Math.max(to - view, scroll));
+
+/** Where it opens: on the trigger. */
+const MIDDLE: ViewPlace = { point: 0, at: 0.5 };
+const TOP: ViewPlace = { point: 0, at: 0 };
 
 /** The dotted surface the steps are drawn on, with its zoom. */
 export function CanvasView(props: {
@@ -738,45 +776,109 @@ export function CanvasView(props: {
   const canvas = props.canvas ?? own;
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
-  /** The space now on each side of the steps: none while they fit, or it would scroll for nothing. */
-  const beside = useRef(0);
-  /** The `middleOf` last applied, and how far from it the person moved the view. */
-  const middle = useRef(0);
-  const moved = useRef(0);
-  /** The width of the steps without the space beside them; the view's when they are narrower. */
-  const stepsWidth = (inner: HTMLElement) => inner.scrollWidth - 2 * beside.current;
-  /** The trigger stays where it is on screen when the steps or the window get wider. */
-  const holdMiddle = useEffectEvent(() => {
+  /**
+   * The place looked at: the step last chosen, or where the person scrolled since, with the cards
+   * seen whole there. It alone says where the view goes when the zoom, the window, a panel or the
+   * steps change its size: to that place, those cards still whole while there is room for them.
+   */
+  const looked = useRef<{ x: ViewPlace; y: ViewPlace; whole: ReadonlyArray<Element> }>({
+    x: MIDDLE,
+    y: TOP,
+    whole: [],
+  });
+  /** The sizes the view last went to `looked` for, and the scroll it then had. */
+  const held = useRef({ sizes: "", steps: 0, fits: true, left: 0, top: 0 });
+  const sizesOf = (box: HTMLElement, inner: HTMLElement) =>
+    [box.clientWidth, box.clientHeight, inner.offsetWidth, inner.offsetHeight, zoom].join(" ");
+  const holdPlace = useEffectEvent(() => {
     const box = canvas.current;
     const inner = content.current;
     if (box === null || inner === null) return;
+    const steps = widthOf(inner);
     // A pixel of play: both widths are rounded.
-    beside.current = stepsWidth(inner) > box.clientWidth / zoom + 1 ? AROUND : 0;
-    inner.style.paddingInline = `${beside.current}px`;
-    const next = middleOf(box);
+    const fits = steps <= box.clientWidth / zoom + 1;
+    // Beside steps that fit there is no space, or it would scroll for nothing; beside others, no
+    // more than what centres the last card on that side: a narrow view then has it whole.
+    const beside = Math.max(0, Math.min(AROUND, (box.clientWidth - CARD * zoom) / 2));
+    inner.style.paddingInline = fits ? "0" : `${beside / zoom}px`;
+    const sizes = sizesOf(box, inner);
     // Not moved again for nothing: a step that just took the focus may have scrolled into view.
-    if (next === middle.current) return;
-    middle.current = next;
-    box.scrollTo({ left: next + moved.current });
+    if (sizes === held.current.sizes) return;
+    // Steps that fit are looked at whole: others added to them, or taken out, keep the middle.
+    if (steps !== held.current.steps && (fits || held.current.fits)) {
+      looked.current = { ...looked.current, x: MIDDLE, whole: [] };
+    }
+    const { x, y } = looked.current;
+    const whole = looked.current.whole.filter((card) => card.isConnected);
+    let left = box.scrollWidth / 2 + x.point * zoom - x.at * box.clientWidth;
+    let top = y.point * zoom - y.at * box.clientHeight;
+    if (whole.length > 0) {
+      const span = spanOf(whole, box);
+      left = showing(left, span.x[0] - EDGE, span.x[1] + EDGE, box.clientWidth);
+      top = showing(top, span.y[0] - EDGE, span.y[1] + ABOVE_ZOOM, box.clientHeight);
+    }
+    // Already there, a scroll going on is not cut short.
+    if (Math.abs(left - box.scrollLeft) >= 1 || Math.abs(top - box.scrollTop) >= 1) {
+      box.scrollTo({ left, top });
+    }
+    held.current = { sizes, steps, fits, left: box.scrollLeft, top: box.scrollTop };
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the scroll follows the size of the steps, known once they are drawn
-  useLayoutEffect(() => holdMiddle());
+  useLayoutEffect(() => holdPlace());
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the scroll follows the size of the window and of the panels beside it
   useLayoutEffect(() => {
     if (canvas.current === null || content.current === null) return;
-    return observeResize([canvas.current, content.current], () => holdMiddle());
+    return observeResize([canvas.current, content.current], () => holdPlace());
   }, [canvas]);
+  /**
+   * Looks at something `start` pixels into the view: at the point as far into it as it is into the
+   * view. What was in sight whole stays so in a view of any size with room for it.
+   */
+  const lookAt = (axis: "x" | "y", start: number, size: number, box: HTMLElement) => {
+    const [view, scroll, origin] =
+      axis === "x"
+        ? [box.clientWidth, box.scrollLeft, box.scrollWidth / 2]
+        : [box.clientHeight, box.scrollTop, 0];
+    const at = Math.min(1, Math.max(0, start / (view - size || 1)));
+    looked.current[axis] = { at, point: (scroll + start + at * size - origin) / zoom };
+  };
+  const onScroll = (box: HTMLElement) => {
+    const inner = content.current;
+    // While the size changes, the browser scrolls by itself: nobody moved the view.
+    if (inner === null || sizesOf(box, inner) !== held.current.sizes) return;
+    const { scrollLeft: left, scrollTop: top } = box;
+    if (left === held.current.left && top === held.current.top) return;
+    if (left !== held.current.left) lookAt("x", -left, box.scrollWidth, box);
+    if (top !== held.current.top) lookAt("y", -top, box.scrollHeight, box);
+    held.current = { ...held.current, left, top };
+    looked.current.whole = [...inner.querySelectorAll("[data-step]")].filter((card) => {
+      const { x, y } = spanOf([card], box);
+      return (
+        x[0] >= left &&
+        x[1] <= left + box.clientWidth &&
+        y[0] >= top &&
+        y[1] <= top + box.clientHeight
+      );
+    });
+  };
+  const onChoose = (target: Element) => {
+    const box = canvas.current;
+    const step = target.closest("[data-step]");
+    if (box === null || step === null) return;
+    const view = box.getBoundingClientRect();
+    const card = step.getBoundingClientRect();
+    lookAt("x", card.left - view.left, card.width, box);
+    lookAt("y", card.top - view.top, card.height, box);
+    looked.current.whole = [step];
+  };
   const fit = (smallest: number) => {
     const box = canvas.current;
     const inner = content.current;
     if (box === null || inner === null) return;
-    // Counts only what sticks out on the right, so that the zoom is the one it always was.
-    const room = box.clientWidth / zoom;
-    const width = Math.max(room, (room + stepsWidth(inner)) / 2);
     const scale = Math.min(
       1,
-      box.clientWidth / (width / zoom),
-      box.clientHeight / (inner.scrollHeight / zoom),
+      (box.offsetWidth - 2 * EDGE) / widthOf(inner),
+      box.offsetHeight / inner.offsetHeight,
     );
     setZoom(Math.max(smallest, Math.floor(scale * 100) / 100));
   };
@@ -796,10 +898,10 @@ export function CanvasView(props: {
         ref={canvas}
         aria-label={gt`The automation's steps`}
         role="region"
-        className="absolute inset-0 overflow-auto"
-        onScroll={({ currentTarget: box }) => {
-          // While the size changes, the browser scrolls by itself: nobody moved the view.
-          if (middleOf(box) === middle.current) moved.current = box.scrollLeft - middle.current;
+        className="absolute inset-0 isolate overflow-auto"
+        onScroll={({ currentTarget }) => onScroll(currentTarget)}
+        onClickCapture={({ target }) => {
+          if (target instanceof Element) onChoose(target);
         }}
         style={{
           backgroundImage: "radial-gradient(var(--color-border) 1px, transparent 1px)",
