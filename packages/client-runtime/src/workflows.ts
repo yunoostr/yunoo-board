@@ -8,6 +8,7 @@ import {
   WorkflowMovedOnError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
+  WorkflowRequestError,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowRunDetail,
@@ -1123,6 +1124,19 @@ export const workflowNotDoneText = (
           ),
         )
       : null;
+
+export const isWorkflowRequestError = Schema.is(WorkflowRequestError);
+
+/** Said of an answer the server did not take, once its question `title` takes no other. */
+export const workflowAnswerNotTakenText = (
+  { title, isAnswered }: { readonly title: string; readonly isAnswered: boolean },
+  resolve: M = mFallback,
+): string =>
+  resolve(
+    isAnswered
+      ? msg`Another answer to “${{ title }}” was already taken, so yours was not.`
+      : msg`The question “${{ title }}” is closed now, and your answer was not taken.`,
+  );
 
 /** Said in place of a pause whose steps are not read yet, beside a button that reads them. */
 export const workflowPauseUnreadText = (resolve: M = mFallback): string =>

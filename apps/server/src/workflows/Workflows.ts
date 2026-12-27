@@ -71,6 +71,10 @@ export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()
   }
 }
 
+/** Why an answer is refused when its question took another one. */
+export const ANSWERED_ALREADY =
+  "This question already has another answer, so this one was not taken.";
+
 /** A hook that has started as many runs as it may for now. */
 export class WorkflowHookBusyError extends Schema.TaggedError<WorkflowHookBusyError>()(
   "WorkflowHookBusyError",
@@ -81,13 +85,16 @@ export class WorkflowHookBusyError extends Schema.TaggedError<WorkflowHookBusyEr
   }
 }
 
-/** The server stops, and nothing of the delivery is stored: sent again, it is a first one. */
+/**
+ * The server stops, or its engine went away under a delivery, and no run of it is known to be
+ * stored: it is to be sent again.
+ */
 export class WorkflowsStoppingError extends Schema.TaggedError<WorkflowsStoppingError>()(
   "WorkflowsStoppingError",
   {},
 ) {
   override get message(): string {
-    return "The server is stopping. Try again in a moment.";
+    return "Workflows are stopping or starting again. Try again in a moment.";
   }
 }
 
@@ -136,11 +143,16 @@ export class Workflows extends Context.Service<
         readonly answeredBy?: string | undefined;
         /** The client session that sent it, where one did. A name is shared; this is not. */
         readonly answeredBySession?: string | undefined;
+        /**
+         * Refuses the signal instead of keeping it when nothing is left to take it: its question
+         * is closed, or its run is over or unknown. The answer a question has is a retry of it.
+         */
+        readonly refusesLate?: boolean | undefined;
       },
     ) => Effect.Effect<"delivered" | "buffered" | "already_delivered", WorkflowInputError>;
     /**
-     * Answer the question a run asks a person. One answer per time it is asked: a second, a
-     * double click, wakes nothing and is not kept for later.
+     * Answer the question a run asks a person. One answer per time it is asked: the same one
+     * again, a double click, changes nothing, and any other is refused. None is kept for later.
      */
     readonly answer: (
       runId: string,

@@ -1692,7 +1692,9 @@ it.effect(
             { concurrency: "unbounded" },
           );
           const after = yield* DateTime.now;
-          yield* workflows.answer(runId, "merge", { choice: "Leave" });
+          // Another answer is not taken, and whoever gave it is told so.
+          const other = yield* Effect.flip(workflows.answer(runId, "merge", { choice: "Leave" }));
+          assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
           assert.isUndefined(yield* kept!.mailNext([{ runId, wait: "merge" }]));
 
           const land = yield* agents.started(runId, "land/0");
@@ -4773,4 +4775,200 @@ it.effect(
         database,
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const napping = workflow(
+  "napping",
+  { version: 1, payload: Schema.Struct({}), returns: Schema.String },
+  Effect.fn(function* () {
+    yield* sleep("nap", "2 hours");
+    return "up";
+  }),
+);
+
+it.effect("a sleep keeps the time it ends at through restarts", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    const minutes = Effect.map(DateTime.now, (at) => DateTime.toEpochMillis(at) / 60_000);
+    const from = yield* minutes;
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("napping", {}, { idempotencyKey: "a" });
+        yield* workflows.waitFor(runId, status("waiting"));
+        yield* Effect.sleep("30 minutes");
+        return runId;
+      }),
+      [napping],
+    );
+    yield* TestClock.adjust("15 minutes");
+    yield* boot(Effect.sleep("5 minutes"), [napping]);
+    yield* TestClock.adjust("15 minutes");
+    const slept = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.waitFor(runId, status("completed"));
+        return (yield* minutes) - from;
+      }),
+      [napping],
+    );
+    assert.isAtLeast(slept, 120);
+    assert.isAtMost(slept, 121);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Asks one question, then goes on once "go" comes, so its run is not over as it is answered. */
+const asking = workflow(
+  "asking",
+  { version: 1, payload: Schema.Struct({}), returns: Schema.String },
+  Effect.fn(function* () {
+    const said = yield* ask("ok", {
+      title: "Go?",
+      choices: ["Yes", "No", { value: "Because", requireReason: true }],
+      timeout: "1 day",
+    });
+    yield* wait("go", { returns: Schema.Null });
+    return Option.isNone(said) ? "nobody" : said.value.choice;
+  }),
+);
+const asked = Effect.gen(function* () {
+  const workflows = yield* Workflows.Workflows;
+  const { runId } = yield* workflows.start("asking", {}, { idempotencyKey: "a" });
+  yield* workflows.waitFor(runId, (run) => run.detail === "ok");
+  return runId;
+});
+/** Each way to answer: from an inbox or the run's page, and with the tool of bots and the CLI. */
+const answering = {
+  "a screen": (runId: string, value: Schema.Json, _id: string) =>
+    Effect.flatMap(Workflows.Workflows, (workflows) => workflows.answer(runId, "ok", value)),
+  "the tool": (runId: string, value: Schema.Json, id: string) =>
+    Effect.flatMap(Workflows.Workflows, (workflows) =>
+      Effect.asVoid(workflows.signal({ runId, wait: "ok" }, value, { id, refusesLate: true })),
+    ),
+};
+
+it.effect.each(["a screen", "the tool"] as const)(
+  "an answer from %s right after a restart is taken, again too, and another is refused",
+  (from) =>
+    Effect.gen(function* () {
+      const { boot } = yield* harness();
+      const answer = answering[from];
+      const runId = yield* boot(asked, [asking]);
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const refused = Effect.fnUntraced(function* (id: string) {
+            // The same answer, sent again by a screen that lost its connection, changes nothing.
+            yield* answer(runId, { choice: "Yes" }, `same-${id}`);
+            const other = yield* Effect.flip(answer(runId, { choice: "No" }, `other-${id}`));
+            assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
+            const more = { choice: "Yes", reason: "It is ready." };
+            const reasoned = yield* Effect.flip(answer(runId, more, `more-${id}`));
+            assert.strictEqual(reasoned.problem, Workflows.ANSWERED_ALREADY);
+          });
+          yield* answer(runId, { choice: "Yes" }, "first");
+          yield* refused("at once");
+          yield* workflows.waitFor(runId, (run) => run.detail === "go");
+          yield* refused("later");
+          yield* workflows.signal({ runId, wait: "go" }, null, { id: "go" });
+          assert.strictEqual((yield* workflows.waitFor(runId, status("completed"))).result, "Yes");
+          yield* refused("once over");
+        }),
+        [asking],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["a screen", "the tool"] as const)(
+  "of two answers given at once from %s, one is taken and the other is refused",
+  (from) =>
+    Effect.gen(function* () {
+      const { boot } = yield* harness();
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const runId = yield* asked;
+          const choices = ["Yes", "No"];
+          const told = yield* Effect.forEach(
+            choices,
+            (choice) => Effect.result(answering[from](runId, { choice }, choice)),
+            { concurrency: "unbounded" },
+          );
+          const taken = choices.filter((_, at) => told[at]?._tag === "Success");
+          assert.lengthOf(taken, 1);
+          const refusals = told.flatMap((each) =>
+            each._tag === "Failure" ? [each.failure.problem] : [],
+          );
+          assert.deepStrictEqual(refusals, [Workflows.ANSWERED_ALREADY]);
+          yield* workflows.signal({ runId, wait: "go" }, null, { id: "go" });
+          assert.strictEqual(
+            (yield* workflows.waitFor(runId, status("completed"))).result,
+            taken[0],
+          );
+        }),
+        [asking],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["a screen", "the tool"] as const)(
+  "an answer from %s to a question that is closed or unknown is refused",
+  (from) =>
+    Effect.gen(function* () {
+      const { boot } = yield* harness();
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const answer = answering[from];
+          const refusal = (runId: string, id: string) =>
+            Effect.map(Effect.flip(answer(runId, { choice: "Yes" }, id)), (error) => error.problem);
+          assert.include(yield* refusal("nowhere", "a"), "There is no run nowhere");
+          const runId = yield* asked;
+          yield* workflows.withdraw(runId, "ok", { by: "a person" });
+          assert.include(yield* refusal(runId, "b"), "closed");
+          yield* workflows.waitFor(runId, (run) => run.detail === "go");
+          assert.include(yield* refusal(runId, "c"), "closed");
+          yield* workflows.cancel(runId);
+          assert.include(yield* refusal(runId, "d"), "closed");
+        }),
+        [asking],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a long answer sent again is the same one, though only its start is kept", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* asked;
+        const long = (reason: string) => ({ choice: "Because", reason: reason.repeat(9_000) });
+        yield* workflows.answer(runId, "ok", long("a"));
+        yield* workflows.waitFor(runId, (run) => run.detail === "go");
+        yield* workflows.answer(runId, "ok", long("a"));
+        const other = yield* Effect.flip(workflows.answer(runId, "ok", long("b")));
+        assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
+      }),
+      [asking],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the tool's signal for a wait that has not opened yet is still kept for it", () =>
+  Effect.gen(function* () {
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* asked;
+        const kept = workflows.signal({ runId, wait: "go" }, null, { id: "go", refusesLate: true });
+        assert.strictEqual(yield* kept, "buffered");
+        yield* workflows.answer(runId, "ok", { choice: "Yes" });
+        assert.strictEqual((yield* workflows.waitFor(runId, status("completed"))).result, "Yes");
+        assert.strictEqual(yield* kept, "already_delivered");
+      }),
+      [asking],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

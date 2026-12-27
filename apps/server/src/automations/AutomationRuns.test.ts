@@ -106,7 +106,12 @@ const setup = Effect.fnUntraced(function* (
     until: Infinity,
   };
   /** The question of every run, as the engine has it, and the answers it took. */
-  const asked: { at: "soon" | "open" | "stopped" | "retired"; answers: Array<string> } = {
+  const asked: {
+    at: "soon" | "open" | "stopped" | "retired";
+    answers: Array<string>;
+    /** Why the engine takes no answer. */
+    refusal?: string;
+  } = {
     at: "open",
     answers: [],
   };
@@ -210,7 +215,10 @@ const setup = Effect.fnUntraced(function* (
                     ? [{ runId, name: "ok", request: {}, askedAt: heldRun.startedAt, thread: null }]
                     : [],
               }),
-        answer: (_runId, name) => Effect.sync(() => void asked.answers.push(name)),
+        answer: (_runId, name) =>
+          asked.refusal === undefined
+            ? Effect.sync(() => void asked.answers.push(name))
+            : Effect.fail(new Workflows.WorkflowInputError({ problem: asked.refusal })),
         cancelQueued: (runId) =>
           Effect.sync(() => {
             cancelled.push(runId);
@@ -2335,6 +2343,14 @@ describe("an issue that changes", () => {
         yield* TestClock.adjust("1 second");
         assert.strictEqual(errorOf(yield* Fiber.join(held)), "taken");
         assert.deepStrictEqual(asked.answers, ["ok"]);
+        // Another screen answered between the look and the answer: said as when it is seen first.
+        const messageOf = Effect.map(answer, (result) =>
+          result._tag === "Failure" ? result.failure.message : "taken",
+        );
+        asked.refusal = Workflows.ANSWERED_ALREADY;
+        assert.include(yield* messageOf, "It is kept");
+        asked.refusal = "This question is closed, so the answer was not taken.";
+        assert.include(yield* messageOf, "Answer in a moment");
         // Taken, and its run cannot go on yet: it is not to be given again.
         const sql = yield* SqlClient.SqlClient;
         yield* sql`
