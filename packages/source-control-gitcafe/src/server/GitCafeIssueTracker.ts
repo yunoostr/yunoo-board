@@ -106,14 +106,15 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
         ...(cause === undefined ? {} : { cause }),
       });
 
-    const read = Effect.fn("GitCafeIssueTracker.read")(function* <
+    /** What `path` holds, with the address it was found at. */
+    const readFound = Effect.fn("GitCafeIssueTracker.read")(function* <
       S extends Schema.Codec<unknown, unknown, never, never>,
     >(
       operation: string,
       target: { readonly host: string; readonly scope?: string },
       path: string,
       schema: S,
-    ): Effect.fn.Return<S["Type"], IssueTrackerError> {
+    ): Effect.fn.Return<{ readonly value: S["Type"]; readonly url: string }, IssueTrackerError> {
       // The token goes to this host, so only GitCafe's own hosts and repository paths are read.
       if (
         !GitCafeHosts.isGitCafeHost(target.host) ||
@@ -122,15 +123,24 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
       ) {
         return yield* failure(operation, "failed", "This is not a GitCafe repository.");
       }
-      const raw = yield* api
-        .request({ host: target.host, operation, path })
+      const { text, url } = yield* api
+        .response({ host: target.host, operation, path })
         .pipe(Effect.mapError((error) => failure(operation, error.reason, error.detail, error)));
-      return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
+      const value = yield* Schema.decodeEffect(Schema.fromJsonString(schema))(text).pipe(
         Effect.mapError((cause) =>
           failure(operation, "failed", "GitCafe returned an unreadable response.", cause),
         ),
       );
+      return { value, url };
     });
+
+    const read = <S extends Schema.Codec<unknown, unknown, never, never>>(
+      operation: string,
+      target: { readonly host: string; readonly scope?: string },
+      path: string,
+      schema: S,
+    ): Effect.Effect<S["Type"], IssueTrackerError> =>
+      readFound(operation, target, path, schema).pipe(Effect.map(({ value }) => value));
 
     const issuePath = (target: IssueScopeTarget & { readonly key: string }) =>
       `/repos/${target.scope}/issues/${target.key}`;
@@ -268,12 +278,23 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
           return yield* failure("getIssue", "not-found", "GitCafe could not find the issue.");
         }
         // A token that may read issues but not comments still shows the issue.
-        const [issue, comments] = yield* Effect.all(
-          [read("getIssue", input, issuePath(input), Issue), Effect.option(allComments(input))],
+        const [{ value: issue, url }, comments] = yield* Effect.all(
+          [
+            readFound("getIssue", input, issuePath(input), Issue),
+            Effect.option(allComments(input)),
+          ],
           { concurrency: 2 },
         );
+        // A moved issue answers from its new repository.
+        const scope = GitCafeHosts.repositoryAnswering(url, "issues");
+        if (scope === null)
+          return yield* failure(
+            "getIssue",
+            "failed",
+            "GitCafe did not say where this issue is now.",
+          );
         return {
-          ...toSummary(issue, input),
+          ...toSummary(issue, { ...input, scope }),
           commentCount: Option.match(comments, { onNone: () => 0, onSome: (all) => all.length }),
           body: issue.description ?? "",
           viewer: null,

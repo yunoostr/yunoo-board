@@ -23,7 +23,14 @@ function withApi(routes: Readonly<Record<string, unknown>>) {
   const api = TanStackSourceApi.TanStackSourceApi.of({
     request,
     response: (input) =>
-      request(input).pipe(Effect.map((text) => ({ status: 200, headers: {}, text }))),
+      request(input).pipe(
+        Effect.map((text) => ({
+          status: 200,
+          headers: {},
+          text,
+          url: `https://${input.host}/api/v1${input.path}`,
+        })),
+      ),
   });
   return {
     paths,

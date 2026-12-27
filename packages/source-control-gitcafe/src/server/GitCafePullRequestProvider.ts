@@ -273,47 +273,61 @@ export const make = Effect.gen(function* () {
           ),
         );
 
+  const toProviderError = (operation: string) => (error: GitCafeApi.GitCafeApiError) =>
+    new PullRequestProviderError({
+      provider: SourceControlProviderKind.make("gitcafe"),
+      operation,
+      reason: error.reason,
+      detail: error.detail,
+      cause: error,
+    });
+
   const send = (
     operation: string,
     input: Pick<ProviderRepositoryRef, "host">,
     request: Omit<GitCafeApi.GitCafeApiRequest, "operation" | "host">,
   ) =>
-    api.request({ ...request, host: input.host, operation }).pipe(
-      Effect.mapError(
-        (error) =>
-          new PullRequestProviderError({
-            provider: SourceControlProviderKind.make("gitcafe"),
-            operation,
-            reason: error.reason,
-            detail: error.detail,
-            cause: error,
-          }),
-      ),
-    );
+    api
+      .request({ ...request, host: input.host, operation })
+      .pipe(Effect.mapError(toProviderError(operation)));
+
+  const decode =
+    <S extends Schema.Codec<unknown, unknown, never, never>>(operation: string, schema: S) =>
+    (raw: string) =>
+      Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
+        Effect.mapError((cause) =>
+          failure(operation, "GitCafe returned an unreadable response.", cause),
+        ),
+      );
 
   const read = <S extends Schema.Codec<unknown, unknown, never, never>>(
     operation: string,
     input: Pick<ProviderRepositoryRef, "host">,
     request: Omit<GitCafeApi.GitCafeApiRequest, "operation" | "host">,
     schema: S,
-  ) =>
-    send(operation, input, request).pipe(
-      Effect.flatMap((raw) =>
-        Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
-          Effect.mapError((cause) =>
-            failure(operation, "GitCafe returned an unreadable response.", cause),
-          ),
-        ),
-      ),
-    );
+  ) => send(operation, input, request).pipe(Effect.flatMap(decode(operation, schema)));
 
   const pullPath = (operation: string, input: PullRef) =>
     repositoryPath(operation, input).pipe(Effect.map((base) => `${base}/pulls/${input.number}`));
 
+  /** A pull request with the repository it was found in, another one than asked once it has moved. */
+  const readFoundPull = Effect.fn("GitCafePullRequestProvider.readFoundPull")(function* (
+    operation: string,
+    input: PullRef,
+  ) {
+    const path = yield* pullPath(operation, input);
+    const reply = yield* api
+      .response({ path, host: input.host, operation })
+      .pipe(Effect.mapError(toProviderError(operation)));
+    const repository = GitCafeHosts.repositoryAnswering(reply.url, "pulls");
+    if (repository === null)
+      return yield* failure(operation, "GitCafe did not say where this pull request is now.");
+    const pull = yield* decode(operation, Json.GitCafePullDetail)(reply.text);
+    return { pull, found: { ...input, repository } };
+  });
+
   const readPull = (operation: string, input: PullRef) =>
-    pullPath(operation, input).pipe(
-      Effect.flatMap((path) => read(operation, input, { path }, Json.GitCafePullDetail)),
-    );
+    readFoundPull(operation, input).pipe(Effect.map(({ pull }) => pull));
 
   const readDiffSource = Effect.fn("GitCafePullRequestProvider.readDiffSource")(function* (
     input: ProviderRepositoryRef,
@@ -956,12 +970,15 @@ export const make = Effect.gen(function* () {
       },
     ),
     getChangeRequestPreview: (input) =>
-      readPull("getChangeRequestPreview", input).pipe(
-        Effect.map((pull) => ({ ...Json.toChangeRequest(pull, input), ...settledMerge(pull) })),
+      readFoundPull("getChangeRequestPreview", input).pipe(
+        Effect.map(({ pull, found }) => ({
+          ...Json.toChangeRequest(pull, found),
+          ...settledMerge(pull),
+        })),
       ),
     getChangeRequestSummary: Effect.fn("GitCafePullRequestProvider.getChangeRequestSummary")(
       function* (input) {
-        const pull = yield* readPull("getChangeRequestSummary", input);
+        const { pull, found } = yield* readFoundPull("getChangeRequestSummary", input);
         const changes =
           pull.headOid === null
             ? null
@@ -971,7 +988,7 @@ export const make = Effect.gen(function* () {
           additions: _additions,
           deletions: _deletions,
           ...summary
-        } = Json.toChangeRequest(pull, input);
+        } = Json.toChangeRequest(pull, found);
         return {
           ...summary,
           ...(changes === null ? {} : changes),
@@ -982,7 +999,7 @@ export const make = Effect.gen(function* () {
       },
     ),
     getChangeRequest: Effect.fn("GitCafePullRequestProvider.getChangeRequest")(function* (input) {
-      const pull = yield* readPull("getChangeRequest", input);
+      const { pull, found } = yield* readFoundPull("getChangeRequest", input);
       const path = yield* pullPath("getChangeRequest", input);
       const base = yield* repositoryPath("getChangeRequest", input);
       // A single pull request read carries neither its reviewers nor its labels.
@@ -1028,7 +1045,7 @@ export const make = Effect.gen(function* () {
       const permissions = Json.toViewerPermissions(pull);
       const merging = status.merge.reasons?.some((reason) => MERGE_IN_FLIGHT.has(reason)) ?? false;
       return {
-        ...Json.toChangeRequest(listed, input),
+        ...Json.toChangeRequest(listed, found),
         autoMergeEnabled: merging,
         headSha: pull.headOid,
         body: pull.description ?? "",

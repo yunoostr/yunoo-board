@@ -3,6 +3,18 @@ import { assert, describe, it } from "@effect/vitest";
 import * as GitCafeHosts from "./gitCafeHosts.ts";
 
 describe("gitCafeHosts", () => {
+  it.each([
+    ["repos/team/project/pulls/3", "team/project"],
+    ["repos/team/project/issues/3", null],
+    ["repos/team/project/pulls/3/stack", null],
+    ["repositories/12/pulls/3", null],
+  ])("reads whose pull request %s is as %s", (path, repository) => {
+    assert.strictEqual(
+      GitCafeHosts.repositoryAnswering(`https://git.cafe/api/${path}`, "pulls"),
+      repository,
+    );
+  });
+
   it("knows exactly the production and staging hosts", () => {
     assert.deepStrictEqual([...GitCafeHosts.GITCAFE_HOSTS], ["git.cafe", "staging.git.cafe"]);
     assert.isTrue(GitCafeHosts.isGitCafeHost("Git.Cafe"));

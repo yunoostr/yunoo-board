@@ -46,10 +46,20 @@ export interface GitCafeApiRequest {
   readonly body?: unknown;
 }
 
+export interface GitCafeApiResponse {
+  readonly text: string;
+  /** Where the answer came from, which a redirect can make another place than the one asked. */
+  readonly url: string;
+}
+
 export class GitCafeApi extends Context.Service<
   GitCafeApi,
   {
     readonly request: (input: GitCafeApiRequest) => Effect.Effect<string, GitCafeApiError>;
+    /** `request` with where the answer came from. */
+    readonly response: (
+      input: GitCafeApiRequest,
+    ) => Effect.Effect<GitCafeApiResponse, GitCafeApiError>;
   }
 >()("@yunoo/source-control-gitcafe/server/GitCafeApi") {}
 
@@ -114,7 +124,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const credentials = yield* GitCafeCredentials.GitCafeCredentials;
 
-  const request = Effect.fn("GitCafeApi.request")(function* (input: GitCafeApiRequest) {
+  const response = Effect.fn("GitCafeApi.request")(function* (input: GitCafeApiRequest) {
     const fail = (
       fields: Pick<GitCafeApiError, "status" | "reason" | "detail"> & { cause?: unknown },
     ) =>
@@ -181,16 +191,16 @@ export const make = Effect.gen(function* () {
     // A renumbered pull request (provisional number replaced by the synced GitHub one)
     // answers with a redirect; follow it only within this host's API.
     let url = `${origin}/api${input.path}`;
-    let response = yield* send(url);
+    let reply = yield* send(url);
     for (let hop = 0; hop < MAX_REDIRECTS; hop++) {
-      const next = redirectTarget(method, origin, url, response);
+      const next = redirectTarget(method, origin, url, reply);
       if (next === null) break;
       url = next;
-      response = yield* send(url);
+      reply = yield* send(url);
     }
-    const { status, text } = response;
+    const { status, text } = reply;
     yield* Effect.annotateCurrentSpan({ "http.response.status_code": status });
-    if (status >= 200 && status < 300) return text;
+    if (status >= 200 && status < 300) return { text, url };
     // The source may hold a newer token than the one that was refused.
     if (status === 401) yield* credentials.invalidate(host);
     const problem = Option.getOrUndefined(decodeProblem(text));
@@ -202,7 +212,12 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  return GitCafeApi.of({ request });
+  return GitCafeApi.of({
+    response,
+    request: Effect.fn("GitCafeApi.requestText")(function* (input) {
+      return (yield* response(input)).text;
+    }),
+  });
 });
 
 export const layer = Layer.effect(GitCafeApi, make);

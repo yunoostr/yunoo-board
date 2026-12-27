@@ -145,10 +145,27 @@ export const make = Effect.gen(function* () {
   const pullPath = (operation: string, input: PullRef) =>
     repositoryPath(operation, input).pipe(Effect.map((base) => `${base}/pulls/${input.number}`));
 
+  /** A pull request with the repository it was found in, another one than asked once it has moved. */
+  const readFoundPull = Effect.fn("TanStackSourcePullRequestProvider.readFoundPull")(function* (
+    operation: string,
+    input: PullRef,
+  ) {
+    const path = yield* pullPath(operation, input);
+    const reply = yield* api
+      .response({ path, host: input.host, operation })
+      .pipe(Effect.mapError(toProviderError(operation)));
+    const repository = Hosts.repositoryAnswering(reply.url, "pulls");
+    if (repository === null)
+      return yield* failure(
+        operation,
+        "TanStack Source did not say where this pull request is now.",
+      );
+    const pull = yield* decode(operation, Json.SourcePullDetail)(reply.text);
+    return { pull, found: { ...input, repository } };
+  });
+
   const readPull = (operation: string, input: PullRef) =>
-    pullPath(operation, input).pipe(
-      Effect.flatMap((path) => read(operation, input, { path }, Json.SourcePullDetail)),
-    );
+    readFoundPull(operation, input).pipe(Effect.map(({ pull }) => pull));
 
   const viewers = yield* Cache.makeWith(
     (host: string) =>
@@ -376,12 +393,12 @@ export const make = Effect.gen(function* () {
         // List rows name no base, which the list shows, so each delivered row is read in full.
         const details = yield* Effect.forEach(
           listing.items,
-          (pull) => readPull("listChangeRequests", { ...input, number: pull.number }),
+          (pull) => readFoundPull("listChangeRequests", { ...input, number: pull.number }),
           { concurrency: 8 },
         );
         return {
           ...(listing.next === null ? {} : { resumeAfter: listing.next }),
-          items: details.map((pull) => toSummary(pull, input)),
+          items: details.map(({ pull, found }) => toSummary(pull, found)),
           truncated: listing.next !== null,
           continues: listing.next !== null,
         };
@@ -390,11 +407,11 @@ export const make = Effect.gen(function* () {
 
     getChangeRequestSummary: Effect.fn("TanStackSourcePullRequestProvider.getChangeRequestSummary")(
       function* (input) {
-        const pull = yield* readPull("getChangeRequestSummary", input);
+        const { pull, found } = yield* readFoundPull("getChangeRequestSummary", input);
         const { checks } = yield* readChecks("getChangeRequestSummary", input, pull.headSha).pipe(
           Effect.orElseSucceed(() => ({ checks: [] })),
         );
-        const { additions: _additions, deletions: _deletions, ...summary } = toSummary(pull, input);
+        const { additions: _additions, deletions: _deletions, ...summary } = toSummary(pull, found);
         const checksState = Json.checksStateOf(checks);
         return {
           ...summary,
@@ -407,7 +424,7 @@ export const make = Effect.gen(function* () {
     getChangeRequest: Effect.fn("TanStackSourcePullRequestProvider.getChangeRequest")(
       function* (input) {
         const operation = "getChangeRequest";
-        const pull = yield* readPull(operation, input);
+        const { pull, found } = yield* readFoundPull(operation, input);
         const path = yield* pullPath(operation, input);
         const [{ checks, merge: mergeChecks }, files, viewer, stack] = yield* Effect.all(
           [
@@ -426,7 +443,7 @@ export const make = Effect.gen(function* () {
         const checksState = Json.checksStateOf(checks);
         const index = stack?.members.findIndex((member) => member.number === pull.number) ?? -1;
         const detail: ProviderChangeRequestDetail = {
-          ...toSummary(pull, input),
+          ...toSummary(pull, found),
           ...(stack !== null && stack.members.length > 1 && index >= 0
             ? {
                 stack: {
