@@ -23,6 +23,7 @@ import { TestClock } from "effect/testing";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
+import marksInUtc from "../persistence/Migrations/162_AutomationMarksInUtc.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -4836,6 +4837,53 @@ describe("each source read on its own", () => {
   );
 
   it.effect.each([
+    { has: "nothing", there: [] },
+    { has: "only older ones", there: ["2026-01-01T00:00:00.000Z"] },
+  ])(
+    "a repository that does not say its time, with $has, starts nothing on an old issue moved in",
+    ({ there }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const github = (key: string, createdAt: string) =>
+            tracker.issues.push(issueOf({ key, createdAt, tracker: "github" }));
+          yield* at("2026-12-23T09:00:00.000Z");
+          there.forEach((createdAt) => github("0", createdAt));
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          github("1", "2026-06-01T00:00:00.000Z");
+          github("2", "2026-12-23T09:02:00.000Z");
+          yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(started), [2]);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect.each([-4 * 60_000, 0, 4 * 60_000])(
+    "a repository that does not say its time starts on an issue created just after (clock at %i)",
+    (skew) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T09:00:00.000Z");
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 0);
+          tracker.issues.push(
+            issueOf({
+              key: "1",
+              createdAt: tracked("2026-12-23T09:00:05.000Z", skew),
+              tracker: "github",
+            }),
+          );
+          yield* sweepFor("2026-12-23T09:01:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(started), [1]);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect.each([
     { trigger: opened("project-1"), expected: [2] },
     { trigger: changedTo("Triage"), expected: [2] },
   ])("read by none when turned on, starts on what is created from then", (each) =>
@@ -4949,6 +4997,105 @@ describe("each source read on its own", () => {
         assert.deepStrictEqual(startedOn(started), expected);
       }).pipe(Effect.provide(layer));
     }),
+  );
+});
+
+describe.each([-8, 9])("a service that gives its dates in its own time zone (%i h)", (offset) => {
+  const from = (time: string) => `2026-12-23T${time}:00.000Z`;
+  /** The same moment, as that service writes it. */
+  const local = (iso: string) => {
+    const there = DateTime.formatIso(DateTime.makeUnsafe(Date.parse(iso) + offset * 3_600_000));
+    return `${there.slice(0, -1)}${offset < 0 ? "-" : "+"}0${Math.abs(offset)}:00`;
+  };
+  const issue = (key: string, createdAt: string, updatedAt = createdAt, state = "Triage") =>
+    issueOf({
+      key,
+      createdAt: local(createdAt),
+      updatedAt: local(updatedAt),
+      state,
+      tracker: "github",
+    });
+  const old = "2026-06-01T00:00:00.000Z";
+
+  it.effect.each([
+    { has: "nothing", there: [] },
+    { has: "older ones", there: [old, from("16:30")] },
+  ])("starts on what is created once it is on, and not on an old one moved in ($has)", (each) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("17:00"));
+        each.there.forEach((createdAt, index) =>
+          tracker.issues.push(issue(`9${index}`, createdAt)),
+        );
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("17:00"), 1);
+        tracker.issues.push(issue("1", old), issue("2", from("16:45")), issue("3", from("17:02")));
+        yield* sweepFor(from("17:03"), 1);
+        tracker.issues.push(issue("4", from("19:00")));
+        yield* sweepFor(from("19:01"), 1);
+        assert.deepStrictEqual(startedOn(started), [3, 4]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("down when turned on, starts what came since, and nothing it had", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("17:00"));
+        tracker.muted.add("github");
+        tracker.issues.push(issue("1", from("16:30")));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("17:00"), 1);
+        tracker.issues.push(issue("2", from("17:02")));
+        yield* sweepFor(from("17:03"), 1);
+        tracker.muted.clear();
+        yield* sweepFor(from("17:10"), 1);
+        tracker.issues.push(issue("3", from("19:00")));
+        yield* sweepFor(from("19:01"), 1);
+        assert.deepStrictEqual(startedOn(started), [2, 3]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([opened("project-1"), changedTo("Triage")])(
+    "a mark kept in it before the update loses nothing, and starts nothing twice (%o)",
+    (trigger) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const sql = yield* SqlClient.SqlClient;
+          yield* at(from("17:00"));
+          tracker.issues.push(issue("0", old, old, "Backlog"));
+          yield* automationWith(trigger);
+          yield* sweepFor(from("17:00"), 1);
+          tracker.issues.push(issue("1", from("17:02")), issue("2", from("17:04")));
+          yield* sweepFor(from("17:05"), 1);
+          assert.deepStrictEqual(startedOn(started), [1, 2]);
+          // As the version before kept it, cut between two pages after looking at the second.
+          const [first, second] = tracker.issues.slice(1).map(({ url }) => url);
+          yield* sql`
+            UPDATE automation_watch_sources SET marker_at = ${local(from("17:02"))},
+              marker_ids_json = ${JSON.stringify([first])},
+              looked_json = ${JSON.stringify([`${second}@${local(from("17:04"))}`])},
+              known_at = ${local(from("17:00"))}
+            WHERE source = 'github.com acme/web'
+          `;
+          // So that its mark alone keeps a changed issue from starting it again.
+          yield* sql`DELETE FROM automation_matching`;
+          yield* marksInUtc;
+          tracker.issues.push(issue("3", from("17:06")));
+          yield* sweepFor(from("17:07"), 1);
+          assert.deepStrictEqual(startedOn(started), [1, 2, 3]);
+          tracker.issues.push(issue("4", from("19:00")));
+          yield* sweepFor(from("19:01"), 1);
+          assert.deepStrictEqual(startedOn(started), [1, 2, 3, 4]);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 });
 
@@ -5354,6 +5501,27 @@ describe("a change an automation made while another waits", () => {
     host: "github.com",
     scope: "acme/web",
   };
+
+  it.effect("starts nothing on it a day after the one read that did not find its team", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("900", old, old, "Backlog"), moved("901", old, old, "Backlog"));
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        yield* automationMoves(tracker, 0, "2026-12-23T09:02:00.000Z");
+        tracker.issues[1] = moved("901", old, "2026-12-23T09:02:00.000Z");
+        // GitHub, there too, is read past it.
+        tracker.unlinked.add("linear.app vel");
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 0);
+        tracker.unlinked.clear();
+        yield* sweepFor(hours(26), 1);
+        assert.deepStrictEqual(startedOn(started), [901]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
 
   it.effect("starts nothing on it when the project was read while it was being written", () =>
     Effect.gen(function* () {
