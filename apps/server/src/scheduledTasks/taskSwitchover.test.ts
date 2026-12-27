@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ThreadId } from "@yunoo/contracts";
+import { type AutomationGraph, ThreadId } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -12,8 +12,16 @@ import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
-import type * as Automations from "../automations/Automations.ts";
-import { OLD_TASK, type OldTask, oldRows, oldTask } from "../automations/testing/oldTasks.ts";
+import * as AutomationRuns from "../automations/AutomationRuns.ts";
+import * as Automations from "../automations/Automations.ts";
+import {
+  OLD_TASK,
+  type OldTask,
+  oldChange,
+  oldRows,
+  oldTask,
+} from "../automations/testing/oldTasks.ts";
+import { triedRun } from "../automations/testing/launch.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
@@ -79,6 +87,7 @@ const layerThreads = (atSend: AtSend) =>
 type Services =
   | ScheduledTaskService.ScheduledTaskService
   | Automations.Automations
+  | AutomationRuns.AutomationRuns
   | SqlClient.SqlClient
   | Scope.Scope;
 
@@ -136,6 +145,7 @@ const machine = Effect.fnUntraced(function* (tasks: ReadonlyArray<OldTask>) {
 const until = <A, E, R>(read: Effect.Effect<A, E, R>, ready: (value: A) => boolean) =>
   read.pipe(Effect.repeat({ until: ready }));
 
+const EVERY_MINUTE = JSON.stringify({ type: "interval", everyMs: 60_000 });
 const TOKEN = "address-of-the-call";
 /** One of each kind, due while the server that knew nothing of automations was down. */
 const KINDS = {
@@ -162,7 +172,7 @@ const KINDS = {
   webhook: {
     ...OLD_TASK,
     task_id: "webhook",
-    prompt: "Regarde {{ref}}",
+    prompt: "Regarde {{body.ref}}",
     schedule_json: JSON.stringify({ type: "webhook", signature: null }),
     webhook_token: TOKEN,
     thread_id: "thread:kept",
@@ -192,12 +202,13 @@ const rowOf = (id: string) =>
 it.effect("brought over, each kind starts at its time, in its thread, with Labs off", () =>
   Effect.gen(function* () {
     yield* at(NOON);
-    const { boot, onDisk } = yield* machine(Object.values(KINDS));
+    const everyMinute = { ...KINDS.interval, schedule_json: EVERY_MINUTE };
+    const { boot, onDisk } = yield* machine([...Object.values(KINDS).slice(1), everyMinute]);
     yield* boot(
       Effect.gen(function* () {
         yield* call("call-1");
         yield* until(sentNow, (sent) => sent.length === 4);
-        // An hour later, the interval goes on in the thread it opened.
+        // A minute later, the interval goes on in the thread it opened.
         yield* until(sentNow, (sent) => sent.length === 5);
       }),
     );
@@ -211,10 +222,11 @@ it.effect("brought over, each kind starts at its time, in its thread, with Labs 
       ["thread:kept"],
     );
     assert.lengthOf(of("once"), 1);
-    assert.deepStrictEqual(
-      of("webhook").map(({ text, thread }) => [text, thread]),
-      [["Regarde main", "thread:kept"]],
-    );
+    const [called, ...again] = of("webhook");
+    assert.lengthOf(again, 0);
+    assert.strictEqual(called?.thread, "thread:kept");
+    // What came from outside is marked so, as the earlier Yunoo did.
+    assert.match(called!.text, /^Regarde <webhook-data-(\w+)>main<\/webhook-data-\1>\n/);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -254,4 +266,171 @@ it.effect.each(
       assert.strictEqual(sent[0]?.command, key);
       assert.strictEqual((yield* onDisk(rowOf(kind)))?.["run_count"], 1);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("back from an earlier Yunoo that ran it, a task sends nothing of its own cut run", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, cutPower, onDisk } = yield* machine([KINDS.interval]);
+    const cut = yield* Deferred.make<void>();
+    yield* boot(Deferred.await(cut).pipe(Effect.andThen(cutPower)), {
+      atSend: () => Deferred.succeed(cut, undefined).pipe(Effect.andThen(Effect.never)),
+    });
+    // That one lets go of the run it finds cut, sends at the next time, and notes it.
+    const [ranAt, next] = [later(3_600), later(7_200)];
+    yield* onDisk(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO test_sent VALUES ('by-the-earlier', 'thread:its', 'Fais le rapport')`;
+        yield* oldChange("interval", {
+          last_run_at: ranAt,
+          last_run_status: "succeeded",
+          next_run_at: next,
+          thread_id: "thread:its",
+          run_count: 2,
+        });
+      }),
+    );
+    yield* at(later(3_660));
+    yield* boot(
+      until(DateTime.now, (now) => DateTime.formatIso(now) > later(7_100)).pipe(
+        Effect.andThen(sentNow),
+        Effect.tap((sent) => Effect.sync(() => assert.lengthOf(sent, 1))),
+        Effect.andThen(until(sentNow, (sent) => sent.length === 2)),
+      ),
+    );
+    const [, own] = yield* onDisk(sentNow);
+    assert.strictEqual(own?.thread, "thread:its");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Gives the automation of a task `step` after its prompt, as its owner does in the tab. */
+const addStep = Effect.fnUntraced(function* (
+  taskId: string,
+  step: AutomationGraph["steps"][number],
+) {
+  const automations = yield* Automations.Automations;
+  const id = yield* automationOf(taskId);
+  const { draft, publishedVersion } = yield* automations.get({ id });
+  const saved = yield* automations.updateDraft({
+    id,
+    revision: draft.revision,
+    graph: {
+      ...draft.graph,
+      steps: [...draft.graph.steps, step],
+      links: [...draft.graph.links, { from: "prompt", to: step.id }],
+    },
+  });
+  yield* automations.publish({ id, baseVersion: publishedVersion, revision: saved.draft.revision });
+});
+const automationOf = (taskId: string) =>
+  Effect.flatMap(Automations.Automations, ({ tasks }) => tasks.get(taskId)).pipe(
+    Effect.map((task) => task!.automationId),
+  );
+const wait = {
+  id: "rest",
+  title: "",
+  type: "wait",
+  duration: { amount: 5, unit: "minutes" },
+} as const;
+
+it.effect("a run still at work holds the next one back, and its wait ends with Labs off", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([{ ...KINDS.interval, schedule_json: EVERY_MINUTE }]);
+    const other = yield* boot(
+      Effect.gen(function* () {
+        // Published as the server starts: the engine takes it in all the same.
+        yield* addStep("interval", wait);
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { id } = yield* automations.create({
+          name: "Pause",
+          graph: {
+            trigger: { type: "manual" },
+            steps: [wait],
+            links: [{ from: "trigger", to: "rest" }],
+          },
+        });
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        yield* runs.setEnabled({ id, enabled: true });
+        return yield* runs.runNow(yield* triedRun({ id }), "test");
+      }),
+      { isLabsOn: true },
+    );
+    yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(1_500)));
+    const all = yield* onDisk(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql<{ readonly id: string; readonly from: string; readonly to: string | null }>`
+          SELECT run_id AS id, started_at AS "from", ended_at AS "to" FROM workflow_runs
+          ORDER BY started_at
+        `,
+      ),
+    );
+    // Automations are off: only the tasks go on.
+    assert.isNull(all.find(({ id }) => id === other.runId)?.to);
+    const ofTask = all.filter(({ id }) => id !== other.runId);
+    assert.isAtLeast(ofTask.length, 3);
+    for (const [index, { from }] of ofTask.slice(1).entries()) {
+      assert.isAtMost(Date.parse(ofTask[index]!.to!), Date.parse(from));
+    }
+    assert.lengthOf(yield* onDisk(sentNow), ofTask.length);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("from the tab, a task runs, pauses and goes as it did in the settings", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const over = { ...KINDS.once, enabled: 0, next_run_at: null };
+    const { boot, onDisk } = yield* machine([
+      { ...KINDS.interval, next_run_at: later(3_600) },
+      over,
+      KINDS.webhook,
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const run = Effect.fnUntraced(function* (taskId: string) {
+          return yield* runs.runNow(yield* triedRun({ id: yield* automationOf(taskId) }), "test");
+        });
+        yield* run("interval");
+        yield* until(rowOf("interval"), (row) => row?.["last_run_status"] === "succeeded");
+        const [sent] = yield* sentNow;
+        assert.match(sent!.command, /^scheduled-task:interval:\d+:manual$/);
+        assert.strictEqual((yield* rowOf("interval"))?.["run_count"], 1);
+        assert.strictEqual(
+          (yield* Effect.flip(run("webhook"))).message,
+          "Webhook tasks run when their URL receives a request.",
+        );
+
+        const id = yield* automationOf("interval");
+        yield* runs.setEnabled({ id, enabled: false });
+        const paused = yield* rowOf("interval");
+        assert.deepStrictEqual([paused?.["enabled"], paused?.["next_run_at"]], [0, null]);
+        yield* runs.setEnabled({ id, enabled: true });
+        const resumed = yield* rowOf("interval");
+        assert.strictEqual(resumed?.["enabled"], 1);
+        assert.isAbove(
+          Date.parse(String(resumed?.["next_run_at"])),
+          DateTime.toEpochMillis(yield* DateTime.now),
+        );
+        // Its time is over: turned on, it would never start.
+        const refused = yield* Effect.flip(
+          runs.setEnabled({ id: yield* automationOf("once"), enabled: true }),
+        );
+        assert.deepStrictEqual(
+          refused._tag === "AutomationGraphError" && refused.problems.map(({ code }) => code),
+          ["taskRefused"],
+        );
+        yield* runs.delete({ id });
+      }),
+      { isLabsOn: true },
+    );
+    assert.isUndefined(yield* onDisk(rowOf("interval")));
+    // Nothing brings it back at the next start.
+    yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(7_200)));
+    assert.isUndefined(yield* onDisk(rowOf("interval")));
+    assert.lengthOf(yield* onDisk(sentNow), 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

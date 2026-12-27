@@ -1553,8 +1553,10 @@ export const layer = Layer.effectContext(
           )
         : Effect.succeed([]);
     // Read at each turn, so the engine starts with what is on then.
-    const runtime = Effect.suspend(() =>
-      make(
+    const runtime = Effect.gen(function* () {
+      // Before the engine reads them: one published while it starts would wait for the next change.
+      const changes = yield* automations.subscribeChanges;
+      return yield* make(
         Effect.map(
           Effect.promise((): Promise<typeof WorkflowEngine> => import("./WorkflowEngine.ts")),
           (engine) => (definitions) =>
@@ -1575,10 +1577,10 @@ export const layer = Layer.effectContext(
           files: mode.files,
           definitions: automationDefinitions,
           owns: (workflow) => workflow.startsWith(Automations.AUTOMATION_PREFIX),
-          changes: automations.changes,
+          changes,
         },
-      ),
-    );
+      );
+    });
     const gated = yield* gate(
       runtime,
       where,
@@ -1619,7 +1621,10 @@ export const layer = Layer.effectContext(
     }).pipe(turns.withPermits(1), Effect.withSpan("WorkflowRuntime.turnMode"));
     yield* turn;
     // The first of `touches` comes once it is followed: what was made since `turn` is seen too.
-    yield* Stream.merge(Stream.map(changes, () => undefined), automations.touches).pipe(
+    yield* Stream.merge(
+      Stream.map(changes, () => undefined),
+      automations.touches,
+    ).pipe(
       Stream.runForEach(() => turn),
       Effect.forkScoped,
     );

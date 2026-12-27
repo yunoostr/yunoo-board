@@ -33,6 +33,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -132,8 +133,8 @@ export class Automations extends Context.Service<
       id: AutomationId,
       version: number,
     ) => Effect.Effect<Option.Option<AutomationGraph["trigger"]>, AutomationStorageError>;
-    /** Says that what `runnable` gives may have changed. */
-    readonly changes: Stream.Stream<void>;
+    /** Says that what `runnable` gives may have changed, from when it is subscribed to. */
+    readonly subscribeChanges: Effect.Effect<Stream.Stream<void>, never, Scope.Scope>;
     /** One now, then one each time an automation, or what a bot prepares for one, may have changed. */
     readonly touches: Stream.Stream<void>;
     /** Tells `touches` of it, once stored. */
@@ -1025,7 +1026,7 @@ const make = Effect.gen(function* () {
       ),
     ),
 
-    changes: Stream.fromPubSub(changed),
+    subscribeChanges: Effect.map(PubSub.subscribe(changed), Stream.fromSubscription),
     // Subscribed before the first, so a change while it is read is not missed.
     touches: Stream.unwrap(
       Effect.map(PubSub.subscribe(touches), (subscription) =>

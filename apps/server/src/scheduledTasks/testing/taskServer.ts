@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as AutomationInbox from "../../automations/AutomationInbox.ts";
+import * as AutomationRuns from "../../automations/AutomationRuns.ts";
 import * as Automations from "../../automations/Automations.ts";
 import * as AutomationTasks from "../../automations/AutomationTasks.ts";
 import * as TaskRuns from "../../automations/TaskRuns.ts";
@@ -28,7 +29,8 @@ import * as ScheduledTaskService from "../ScheduledTaskService.ts";
 
 /** `automationsEnabled` is the Labs switch: tasks run whether it is on or not. */
 export const taskServerLayer = (settings: { readonly automationsEnabled: boolean }) =>
-  ScheduledTaskService.layer.pipe(
+  AutomationRuns.layer.pipe(
+    Layer.provideMerge(ScheduledTaskService.layer),
     Layer.provideMerge(TaskRuns.layer),
     Layer.provideMerge(WorkflowRuntime.layer.pipe(Layer.provide(AutomationTasks.layer))),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
