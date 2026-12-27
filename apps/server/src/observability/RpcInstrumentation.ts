@@ -142,6 +142,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.automationsHook]: "automations",
   [WS_METHODS.automationsRotateHook]: "automations",
   [WS_METHODS.automationsSetHookKey]: "automations",
+  [WS_METHODS.automationsSetHookInternet]: "automations",
+  [WS_METHODS.automationsInternetSubscribe]: "automations",
   [WS_METHODS.automationsEvents]: "automations",
   [WS_METHODS.automationsHistory]: "automations",
   [WS_METHODS.automationsRun]: "automations",

@@ -163,6 +163,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.automationsInboxDone]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsRotateHook]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsSetHookKey]: AuthOrchestrationOperateScope,
+  // It lets anyone on the Internet reach this server: as much as giving access to it.
+  [WS_METHODS.automationsSetHookInternet]: AuthAccessWriteScope,
   [WS_METHODS.automationsKeepExample]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,

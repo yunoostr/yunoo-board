@@ -149,7 +149,15 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
         VALUES ('delivery-1', 'task-1', 'key-1', 1900000000000, '{}', '{}', '[]')`;
       yield* sql`INSERT INTO auth_sessions (session_id, subject, scopes, method, issued_at, expires_at)
         VALUES ('session-1', 'user', '[]', 'pairing', '2026-08-01', '2027-08-01')`;
-      if (toMigrationInclusive === undefined) yield* insertPeerLink(sql);
+      if (toMigrationInclusive === undefined) {
+        yield* insertPeerLink(sql);
+        yield* sql`INSERT INTO automations
+          (automation_id, name, draft_json, draft_updated_at, created_at, updated_at)
+          VALUES ('automation-1', 'Paid', '{}', '2026-08-01', '2026-08-01', '2026-08-01')`;
+        yield* sql`INSERT INTO automation_hooks
+          (automation_id, hook_id, token, is_public, allows_unsigned)
+          VALUES ('automation-1', 'auto-1', 'token-1', 1, 1)`;
+      }
     }),
   );
   return databasePath;
@@ -193,6 +201,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
             webhooks: number;
             transfers: number;
             links: number;
+            internet: number;
           }>`
             SELECT
               (SELECT COUNT(*) FROM auth_sessions) AS auth,
@@ -200,7 +209,8 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
               (SELECT COUNT(*) FROM scheduled_task_webhook_replay_keys) +
                 (SELECT COUNT(*) FROM scheduled_task_webhook_pending) AS webhooks,
               (SELECT COUNT(*) FROM orchestration_v2_projection_context_transfers) AS transfers,
-              (SELECT COUNT(*) FROM peer_environment_links) AS links`;
+              (SELECT COUNT(*) FROM peer_environment_links) AS links,
+              (SELECT SUM(is_public + allows_unsigned) FROM automation_hooks) AS internet`;
           return { threads, events, sessions, pullRequest, project, leftovers };
         }),
       );
@@ -247,6 +257,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         webhooks: 0,
         transfers: 0,
         links: 0,
+        internet: 0,
       });
     }),
   );

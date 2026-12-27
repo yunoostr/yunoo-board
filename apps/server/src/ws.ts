@@ -164,6 +164,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
+import * as PublicDoor from "./publicDoor/PublicDoor.ts";
 import * as AutomationAskBot from "./automations/AutomationAskBot.ts";
 import * as AutomationReview from "./automations/AutomationReview.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
@@ -1974,6 +1975,7 @@ export const layerWsRpc = (
       const automationReview = yield* AutomationReview.AutomationReview;
       const automationAskBot = yield* AutomationAskBot.AutomationAskBot;
       const automationHooks = yield* AutomationHooks.AutomationHooks;
+      const publicDoor = yield* PublicDoor.PublicDoor;
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
       const yunooIssues = yield* YunooIssues.YunooIssues;
@@ -3224,6 +3226,8 @@ export const layerWsRpc = (
         [WS_METHODS.automationsHook]: (input) => automationHooks.address(input),
         [WS_METHODS.automationsRotateHook]: (input) => automationHooks.rotate(input),
         [WS_METHODS.automationsSetHookKey]: (input) => automationHooks.setKey(input),
+        [WS_METHODS.automationsSetHookInternet]: (input) => publicDoor.setHook(input),
+        [WS_METHODS.automationsInternetSubscribe]: (_input) => publicDoor.changes,
         [WS_METHODS.automationsWaitForCall]: (input) => automationHooks.waitForCall(input),
         [WS_METHODS.automationsKeepExample]: (input) => automationHooks.keepExample(input),
         [WS_METHODS.automationsSubscribeProposals]: (_input) => automationReview.list,

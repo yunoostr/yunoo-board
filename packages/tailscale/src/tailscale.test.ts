@@ -16,6 +16,8 @@ import * as NetService from "@yunoo/shared/Net";
 import {
   ensureTailscaleServe,
   manageTailscaleServe,
+  parseTailscaleFunnelAccess,
+  parseTailscalePorts,
   parseTailscaleServeRootHolders,
   parseTailscaleServeRoutesTo,
   parseTailscaleStatus,
@@ -487,4 +489,105 @@ describe("tailscale", () => {
       yield* Scope.close(scope, Exit.void);
     }),
   );
+});
+
+describe("Tailscale Funnel", () => {
+  const node = (over: object, capabilities: ReadonlyArray<string>) =>
+    JSON.stringify({
+      Version: "1.106.6-t0123456789",
+      BackendState: "Running",
+      Self: {
+        DNSName: "box.tail1234.ts.net.",
+        CapMap: Object.fromEntries(capabilities.map((each) => [each, null])),
+      },
+      ...over,
+    });
+  const PORTS = "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000-10010";
+  const access = Effect.fnUntraced(function* (raw: string) {
+    const { allowsPort, ...rest } = yield* parseTailscaleFunnelAccess(raw);
+    return { ...rest, ports: [443, 8080, 8443, 10_000, 10_011].filter(allowsPort) };
+  });
+
+  it.effect("reads what the node may open to the Internet", () =>
+    Effect.gen(function* () {
+      const host = "box.tail1234.ts.net";
+      const ready = { running: true, recentEnough: true, host, ports: [443, 8443, 10_000] };
+      const all = ["https", "funnel", PORTS];
+      assert.deepStrictEqual(yield* access(node({}, all)), ready);
+      assert.deepStrictEqual(yield* access(node({}, ["funnel", PORTS])), { ...ready, host: null });
+      assert.deepStrictEqual(yield* access(node({}, ["https", PORTS])), { ...ready, ports: [] });
+      assert.deepStrictEqual(yield* access(node({}, ["https", "funnel"])), { ...ready, ports: [] });
+      assert.isFalse((yield* access(node({ BackendState: "Stopped" }, all))).running);
+      for (const [version, recentEnough] of [
+        ["1.100.0", false],
+        ["1.102.0", true],
+        ["2.0.1", true],
+        ["unknown", false],
+      ] as const) {
+        assert.strictEqual(
+          (yield* access(node({ Version: version }, all))).recentEnough,
+          recentEnough,
+        );
+      }
+    }),
+  );
+
+  const HOST = "box.tail1234.ts.net";
+  const web = (port: number, mount: string, proxy: string, isOpen = true) => ({
+    TCP: { [port]: { HTTPS: true } },
+    Web: { [`${HOST}:${port}`]: { Handlers: { [mount]: { Proxy: proxy } } } },
+    ...(isOpen ? { AllowFunnel: { [`${HOST}:${port}`]: true } } : {}),
+  });
+  const ports = (config: object | null) => parseTailscalePorts(JSON.stringify(config));
+  const hooks = { host: "127.0.0.1", port: 5000 };
+  const mine = web(8443, "/api/hooks", "http://127.0.0.1:5000/api/hooks");
+
+  it("knows every port something listens on, whatever owns it", () => {
+    assert.deepStrictEqual(ports(null)?.inUse, new Set());
+    assert.isUndefined(parseTailscalePorts("not json"));
+    assert.deepStrictEqual(
+      ports({
+        ...web(443, "/", "http://127.0.0.1:3773", false),
+        Foreground: { one: web(8443, "/", "http://127.0.0.1:1") },
+        Services: { "svc:db": { TCP: { 5432: { TCPForward: "127.0.0.1:5432" } } } },
+      })?.inUse,
+      new Set([8443, 443, 5432]),
+    );
+  });
+
+  it("tells a server the Internet reaches from one only the tailnet does", () => {
+    const yunoo = { host: "127.0.0.1", port: 3773 };
+    const serve = web(443, "/", "http://127.0.0.1:3773", false);
+    assert.isFalse(ports(serve)?.isPublic(yunoo));
+    assert.isFalse(ports({ ...serve, Foreground: { one: mine } })?.isPublic(yunoo));
+    for (const open of [
+      web(443, "/", "http://127.0.0.1:3773"),
+      web(443, "/yunoo", "http://localhost:3773"),
+      { Foreground: { one: web(10_000, "/", "3773") } },
+      {
+        TCP: { 443: { TCPForward: "127.0.0.1:3773" } },
+        AllowFunnel: { [`${HOST}:443`]: true },
+      },
+    ]) {
+      assert.isTrue(ports(open)?.isPublic(yunoo), JSON.stringify(open));
+    }
+  });
+
+  it("knows a port as open for a command only when nothing else is on it", () => {
+    const isMine = (config: object) => ports(config)?.isFunnelTo(8443, "/api/hooks", hooks);
+    assert.isTrue(isMine({ Foreground: { one: mine } }));
+    assert.isTrue(isMine({ ...web(443, "/", "3773", false), Foreground: { one: mine } }));
+    for (const other of [
+      {},
+      // Kept by Tailscale past the command, so nobody here would close it.
+      mine,
+      { ...web(8443, "/files", "http://127.0.0.1:9", false), Foreground: { one: mine } },
+      { Foreground: { one: { ...mine, AllowFunnel: {} } } },
+      { Foreground: { one: web(8443, "/", "http://127.0.0.1:5000/api/hooks") } },
+      { Foreground: { one: web(8443, "/api/hooks", "http://127.0.0.1:5001/api/hooks") } },
+      { Foreground: { one: web(10_000, "/api/hooks", "http://127.0.0.1:5000/api/hooks") } },
+    ]) {
+      assert.isFalse(isMine(other), JSON.stringify(other));
+    }
+  });
 });

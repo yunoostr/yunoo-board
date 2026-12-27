@@ -17,6 +17,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import {
   EnvironmentHttpApi,
+  type ManagedPolicyDocument,
   ScheduledTaskWebhookDeliveryId,
   ScheduledTaskError,
 } from "@yunoo/contracts";
@@ -59,6 +60,7 @@ const layerFor = (
   trigger: (
     request: WebhookTriggerRequest,
   ) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>,
+  policy?: ManagedPolicyDocument,
 ) =>
   HttpApiBuilder.layer(WebhookTestApi).pipe(
     Layer.provide(WebhookRoute.layer),
@@ -72,12 +74,12 @@ const layerFor = (
       ]),
     ),
     Layer.provide(Layer.mock(ScheduledTaskService)({ triggerWebhook: trigger })),
-    Layer.provide([hooks, ManagedPolicy.layerTest()]),
+    Layer.provide([hooks, ManagedPolicy.layerTest(policy)]),
   );
 
-const handlerFor = (trigger: Parameters<typeof layerFor>[0]) =>
+const handlerFor = (...args: Parameters<typeof layerFor>) =>
   HttpRouter.toWebHandler(
-    layerFor(trigger).pipe(
+    layerFor(...args).pipe(
       Layer.provide(
         HttpPlatform.layer.pipe(
           Layer.provideMerge(NodeServices.layer),
@@ -227,6 +229,12 @@ describe("webhook route", () => {
       expect(yield* send(known, WEBHOOK_MAX_BODY_BYTES + 1, false)).toBe(413);
       expect(yield* send("/api/hooks/wf-inbound.push/wrong", 300_000)).toBe(404);
       expect(yield* send("/api/hooks/wf-other.push/tok", 300_000, false)).toBe(404);
+      // Some services call an address with GET, which has no body at all.
+      const got = yield* client.get(`${known}?a=1`);
+      expect([got.status, workflowDeliveries.at(-1)?.request]).toMatchObject([
+        202,
+        { method: "GET", query: "a=1", body: "" },
+      ]);
       // The connections it turned away hold up none that comes after.
       expect(yield* send(known, 1)).toBe(202);
     }).pipe(
@@ -258,6 +266,27 @@ describe("webhook route", () => {
       expect(response.status).toBe(202);
       expect(received[0]?.headers).not.toHaveProperty("cookie");
       expect(received[0]?.headers["x-github-event"]).toBe("push");
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("starts nothing where an organization forbids webhooks", async () => {
+    let calls = 0;
+    const before = workflowDeliveries.length;
+    const { handler, dispose } = handlerFor(
+      () => {
+        calls += 1;
+        return Effect.succeed({ _tag: "not_found" });
+      },
+      { schemaVersion: 1, organization: "Acme", limits: { webhookTasks: false } },
+    );
+    try {
+      for (const path of ["/api/hooks/wf-inbound.push/tok", "/api/hooks/id/tok"]) {
+        const answer = await handler(post(path, "{}"));
+        expect([answer.status, await answer.json()]).toEqual([403, { error: "blocked_by_policy" }]);
+      }
+      expect([calls, workflowDeliveries.length]).toEqual([0, before]);
     } finally {
       await dispose();
     }
