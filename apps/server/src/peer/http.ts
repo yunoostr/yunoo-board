@@ -10,12 +10,14 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
-import { verifyRequestDpopProof } from "../auth/dpop.ts";
+import { checkRequestDpopProof } from "../auth/dpop.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as LinkRequesters from "../auth/LinkRequesters.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
+import * as PeerLinkAddresses from "./PeerLinkAddresses.ts";
 import { LINKED_ENVIRONMENTS_OFF } from "./PeerLinks.ts";
 
 // The response is a credential.
@@ -39,6 +41,8 @@ export const layer = HttpApiBuilder.group(
     const secrets = yield* ServerSecretStore.ServerSecretStore;
     const digest = yield* Digest.Digest;
     const settings = yield* ServerSettings.ServerSettingsService;
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+    const addresses = yield* PeerLinkAddresses.make;
 
     /** The client session a request presents, refused to a browser before its credentials are read. */
     const presented = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
@@ -115,20 +119,28 @@ export const layer = HttpApiBuilder.group(
                 : "Only a linked environment may prove a key here.",
             });
           }
-          // For this address, this session's token and one use, so one seen elsewhere is worth nothing.
-          const thumbprint = yield* verifyRequestDpopProof({
-            request,
-            expectedAccessToken: EnvironmentAuth.parseBearerToken(request)!,
+          const refused = (reason: string) =>
+            new EnvironmentHttpUnauthorizedError({ message: `The proof was refused (${reason}).` });
+          // For this session's token, this environment and one use, at an address known as its own.
+          const thumbprint = yield* Effect.gen(function* () {
+            const proof = yield* checkRequestDpopProof({
+              request,
+              expectedAccessToken: EnvironmentAuth.parseBearerToken(request)!,
+            });
+            if (proof.environmentId !== (yield* environment.getEnvironmentId)) {
+              return yield* refused("other_environment");
+            }
+            if (!(yield* addresses.isOwn(proof.url, request))) {
+              return yield* refused("unknown_address");
+            }
+            yield* proof.consume;
+            return proof.thumbprint;
           }).pipe(
             Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
             Effect.provideService(Digest.Digest, digest),
             Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, unrecorded),
             Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
-              Effect.fail(
-                new EnvironmentHttpUnauthorizedError({
-                  message: `The proof was refused (${EnvironmentAuth.serverAuthDpopFailureReason(error) ?? "invalid"}).`,
-                }),
-              ),
+              Effect.fail(refused(EnvironmentAuth.serverAuthDpopFailureReason(error) ?? "invalid")),
             ),
           );
           const requesterId = yield* requesters

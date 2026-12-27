@@ -118,7 +118,13 @@ const proveWith = (token: string, proof: string) =>
     ),
   );
 const proofFor = (peer: ServedPeer, key: ReturnType<typeof makeDpopKey>, token: string, iat = 0) =>
-  key.sign({ method: "POST", url: `${peer.url}${PEER_LINK_IDENTITY_ROUTE}`, token, iat });
+  key.sign({
+    method: "POST",
+    url: `${peer.url}${PEER_LINK_IDENTITY_ROUTE}`,
+    token,
+    iat,
+    environmentId: box.environmentId,
+  });
 
 it.effect("knows a workflow engine again over a new link, and nobody else", () =>
   Effect.scoped(

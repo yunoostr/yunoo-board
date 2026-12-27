@@ -511,6 +511,7 @@ const make = Effect.gen(function* () {
     origin: string,
     token: string,
     secretName: string,
+    environmentId: EnvironmentId,
   ) {
     const key = yield* identity.key.pipe(Effect.catch(failStorage));
     const now = yield* Clock.currentTimeMillis;
@@ -520,6 +521,7 @@ const make = Effect.gen(function* () {
       accessToken: token,
       jti: Base64Url.encode(yield* random.randomBytes(16).pipe(Effect.orDie)),
       nowEpochSeconds: Math.floor(now / 1_000),
+      environmentId,
     });
     const client = yield* clientFor(origin);
     const requesterId = yield* client.peerLink
@@ -719,7 +721,7 @@ const make = Effect.gen(function* () {
     }
     // Linked either way: a workflow's first call asks again.
     if (takesKeys) {
-      yield* identify(primary, issued.access_token, secretName).pipe(
+      yield* identify(primary, issued.access_token, secretName, peer.environmentId).pipe(
         Effect.ignore({ log: "Debug" }),
       );
     }
@@ -917,7 +919,7 @@ const make = Effect.gen(function* () {
         capabilities: peer.capabilities,
         identified:
           peer.capabilities.linkRequester === true && row.value.requester_id === null
-            ? identify(url, token, row.value.secret_name)
+            ? identify(url, token, row.value.secret_name, environmentId)
             : Effect.void,
       };
     },

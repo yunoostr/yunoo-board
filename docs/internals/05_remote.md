@@ -57,14 +57,24 @@ side lists and revokes it in Sharing & access like any other session, and owns i
 - **A key, not a name, says that a new link is the same environment.** Linking again gives a new
   session. An environment id or name is public, so neither proves anything. The linking side holds a
   P-256 key ([`PeerLinkIdentity`](../../apps/server/src/peer/PeerLinkIdentity.ts), a secret like its
-  link tokens) and proves it once per link on `/api/peer-link/identity`: a DPoP proof for that
-  address and that link's token, taken once, also after a restart. The receiving side
+  link tokens) and proves it once per link on `/api/peer-link/identity`: a DPoP proof for that link's
+  token, the environment it means to reach and the address it uses, taken once, also after a restart.
+  The receiving side
   ([`LinkRequesters`](../../apps/server/src/auth/LinkRequesters.ts)) ties a live session to one key
   for good and names the requester after the first session that proved it.
   - Only the workflow engine's calls use that name. A start sent again finds the thread it opened
     over an earlier link, and the engine may send to its own steps (`workflowRun`) and stop them,
     also when the new link has less access. Every other tool and caller stays within its link.
   - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
+  - The receiving side takes a proof only for an address it knows as its own, whatever the request's
+    headers say ([`PeerLinkAddresses`](../../apps/server/src/peer/PeerLinkAddresses.ts)): its current
+    Tailscale name or IPv6 address on the port it listens on, or an https port whose root Tailscale
+    Serve sends to its exact loopback address. It reads those from Tailscale when a proof needs them.
+  - Known limit: it does not know the address of a proxy of your own, so it refuses proofs made for
+    one, and that link works as before keys.
+  - Known limit: a local address (`localhost`, `127.0.0.1`, `::1`) says nothing about which machine
+    answers. It is taken when the connection comes from the machine itself with no sign of a relay,
+    so it rests on trust in that machine and in the tunnels that end on it.
   - A refused proof, or a target without the `linkRequester` capability, leaves the link as it was
     before keys: a new link is a new requester. So does a clock more than five minutes off.
   - A lost or damaged key is replaced and the links go on. What older links started is then no

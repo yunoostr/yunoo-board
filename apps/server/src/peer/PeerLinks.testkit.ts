@@ -11,8 +11,12 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as NetAddress from "effect/net/NetAddress";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
@@ -76,6 +80,52 @@ export const layerEnvironmentAuth = (prefix: string) =>
     Layer.fresh,
   );
 
+/** What `tailscale status --json` and `tailscale serve status --json` print. */
+interface TailscaleAnswers {
+  readonly status: string;
+  readonly serve: string;
+}
+
+/** Stands for the `tailscale` command, so that no test runs the real one. Without answers it fails. */
+export const makeTailscale = (answers?: TailscaleAnswers) => {
+  const state = {
+    answers,
+    /** How many of the next `tailscale status` fail. */
+    failures: 0,
+    /** Holds every command until it is done. */
+    held: Effect.void as Effect.Effect<void>,
+    commands: [] as Array<string>,
+  };
+  const spawner = ChildProcessSpawner.make((command) =>
+    Effect.gen(function* () {
+      const args = command._tag === "StandardCommand" ? command.args.join(" ") : "";
+      state.commands.push(args);
+      yield* state.held;
+      const failsNow = args.startsWith("status") && state.failures > 0;
+      if (failsNow) state.failures -= 1;
+      const fails = state.answers === undefined || failsNow;
+      const code = ChildProcessSpawner.ExitCode(fails ? 1 : 0);
+      const answer = args.startsWith("serve") ? state.answers?.serve : state.answers?.status;
+      return ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode: Effect.succeed(code),
+        exitStatus: Effect.succeed({ _tag: "Exited", code }),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        unref: Effect.succeed(Effect.void),
+        stdin: Sink.drain,
+        stdout: fails ? Stream.empty : Stream.make(new TextEncoder().encode(answer)),
+        stderr: Stream.empty,
+        all: Stream.empty,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+      });
+    }),
+  );
+  return { state, spawner };
+};
+type FakeTailscale = ReturnType<typeof makeTailscale>;
+
 /**
  * The environment a link points at, as it runs: its descriptor, MCP OAuth,
  * and `/mcp` with `tools` behind the real client authenticator, on a real
@@ -87,6 +137,8 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
   tools: Layer.Layer<never, E, R>,
   /** More of its HTTP routes, whose handlers get the same auth and settings. */
   routes: Layer.Layer<never, E2, R2> = Layer.empty,
+  /** Its `tailscale`, and whether it takes itself to listen on every address of its machine. */
+  machine: { readonly tailscale?: FakeTailscale; readonly everywhere?: boolean } = {},
 ) =>
   Effect.gen(function* () {
     const descriptor = yield* Ref.make(initial);
@@ -124,10 +176,27 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         }),
       { global: true },
     );
+    const server = yield* HttpServer.HttpServer;
+    const { address } = server;
+    if (address._tag === "UnixPathAddress") return yield* Effect.die("expected a TCP address");
+    const layerMachine = Layer.mergeAll(
+      Layer.succeed(
+        ChildProcessSpawner.ChildProcessSpawner,
+        (machine.tailscale ?? makeTailscale()).spawner,
+      ),
+      Layer.succeed(HttpServer.HttpServer, {
+        ...server,
+        address: machine.everywhere
+          ? NetAddress.inetAddressFromStringUnsafe(`0.0.0.0:${address.port}`)
+          : address,
+      }),
+    );
     const layerRoutes = Layer.mergeAll(
       HttpApiBuilder.layer(PeerTestApi).pipe(
         Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
-        Layer.provide(PeerHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
+        Layer.provide(
+          PeerHttp.layer.pipe(Layer.provide([PeerClientPairing.layerIssuer, layerMachine])),
+        ),
         Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
         Layer.provide(AuthHttp.layerAuthenticatedAuth),
       ),
@@ -154,8 +223,6 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     );
     // An unanswered request would hold the server open past the test.
     yield* Effect.addFinalizer(() => Deferred.succeed(wake, undefined));
-    const address = (yield* HttpServer.HttpServer).address;
-    if (address._tag === "UnixPathAddress") return yield* Effect.die("expected a TCP address");
     const url = `http://127.0.0.1:${address.port}`;
     const auth = Context.get(authContext, EnvironmentAuth.EnvironmentAuth);
     return {

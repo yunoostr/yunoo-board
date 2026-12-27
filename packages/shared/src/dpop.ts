@@ -56,6 +56,7 @@ const DpopJwtPayloadJson = Schema.fromJsonString(
     jti: Schema.String.check(Schema.isNonEmpty()),
     iat: Schema.Int,
     ath: Schema.optionalKey(Schema.String),
+    environmentId: Schema.optionalKey(Schema.String),
   }),
 );
 const decodeDpopJwtPayloadJson = Schema.decodeUnknownOption(DpopJwtPayloadJson);
@@ -66,6 +67,8 @@ export type DpopVerificationResult =
       readonly thumbprint: string;
       readonly jti: string;
       readonly iat: number;
+      /** The environment the signer says it called, for a verifier that asks for one. */
+      readonly environmentId?: string;
     }
   | {
       readonly ok: false;
@@ -199,6 +202,9 @@ export function verifyDpopProof(input: {
       thumbprint,
       jti: payload.value.jti,
       iat: payload.value.iat,
+      ...(payload.value.environmentId === undefined
+        ? {}
+        : { environmentId: payload.value.environmentId }),
     };
   } catch {
     return { ok: false, code: "invalid_proof", reason: "Invalid DPoP proof." };
@@ -225,6 +231,8 @@ export function dpopKeyFrom(bytes: Uint8Array) {
       readonly accessToken: string;
       readonly jti: string;
       readonly nowEpochSeconds: number;
+      /** The environment the signer believes it calls. */
+      readonly environmentId: string;
     }) => {
       const signed = `${encode({ typ: DPOP_TYP, alg: DPOP_ALG, jwk })}.${encode({
         htm: input.method,
@@ -232,6 +240,7 @@ export function dpopKeyFrom(bytes: Uint8Array) {
         jti: input.jti,
         iat: input.nowEpochSeconds,
         ath: computeDpopAccessTokenHash(input.accessToken),
+        environmentId: input.environmentId,
       })}`;
       const signature = p256.sign(sha256(new TextEncoder().encode(signed)), bytes, {
         prehash: false,
