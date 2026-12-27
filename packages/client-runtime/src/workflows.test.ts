@@ -401,10 +401,10 @@ describe("workflowPauseNote", () => {
     expect(text({ code: "failed", unsure: true })).toContain("Look in the service before");
   });
 
-  it("sends to the machine where the agent may already be at work", () => {
+  it("sends to the machine where the step may already be running, without saying agent or bot", () => {
     expect(workflowPauseNote({ code: "maybeStarted", name: "Mac", unsure: true })).toMatchObject({
-      outcome: "The agent may already be at work on Mac.",
-      text: expect.stringMatching(/^Look on Mac before you resume/),
+      outcome: "This step may already be running on Mac.",
+      text: "Look on Mac before you resume, and stop the work there if it is under way: resuming can start it a second time.",
       isDoubt: true,
       choices: null,
     });

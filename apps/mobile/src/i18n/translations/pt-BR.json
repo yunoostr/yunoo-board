@@ -4759,11 +4759,11 @@
   ],
   "fa179709162326ca": [["service"], " responde: “", ["reason"], "”"],
   "857948805979d810": "a outra máquina",
-  "40a7097aff8fcd1b": ["O agente talvez já esteja trabalhando em ", ["machine"], "."],
-  "dc15a2c4a40bd723": [
+  "5ebad257cb3321f7": ["Esta etapa talvez já esteja em execução em ", ["machine"], "."],
+  "3e96ac7953629753": [
     "Verifique em ",
     ["machine"],
-    " antes de retomar e pare o agente lá se ele estiver trabalhando: retomar pode iniciar um segundo."
+    " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
   ],
   "911942606f91a955": "o serviço",
   "c1d271399b06019d": [["service"], " não informou se esta etapa foi concluída."],

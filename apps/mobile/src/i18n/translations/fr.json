@@ -4778,11 +4778,11 @@
   ],
   "fa179709162326ca": [["service"], " répond : « ", ["reason"], " »"],
   "857948805979d810": "l’autre machine",
-  "40a7097aff8fcd1b": ["L’agent travaille peut-être déjà sur ", ["machine"], "."],
-  "dc15a2c4a40bd723": [
+  "5ebad257cb3321f7": ["Cette étape tourne peut-être déjà sur ", ["machine"], "."],
+  "3e96ac7953629753": [
     "Regardez sur ",
     ["machine"],
-    " avant de reprendre, et arrêtez-y l’agent s’il travaille : reprendre peut en lancer un second."
+    " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
   ],
   "911942606f91a955": "le service",
   "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],

@@ -488,11 +488,11 @@
   ],
   "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
   "857948805979d810": "den andra datorn",
-  "40a7097aff8fcd1b": ["Agenten kanske redan arbetar på ", ["machine"], "."],
-  "dc15a2c4a40bd723": [
+  "5ebad257cb3321f7": ["Det här steget kanske redan körs på ", ["machine"], "."],
+  "3e96ac7953629753": [
     "Titta på ",
     ["machine"],
-    " innan du återupptar, och stoppa agenten där om den arbetar: att återuppta kan starta en till."
+    " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],

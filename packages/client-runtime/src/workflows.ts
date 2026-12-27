@@ -941,9 +941,9 @@ export function workflowPauseNote(
   if (failure?.code === "maybeStarted") {
     const machine = failure.name ?? resolve(msg("the other machine"));
     return {
-      outcome: resolve(msg`The agent may already be at work on ${{ machine }}.`),
+      outcome: resolve(msg`This step may already be running on ${{ machine }}.`),
       text: resolve(
-        msg`Look on ${{ machine }} before you resume, and stop the agent there if it is at work: resuming can start a second one.`,
+        msg`Look on ${{ machine }} before you resume, and stop the work there if it is under way: resuming can start it a second time.`,
       ),
       said: null,
       isDoubt: true,

@@ -4740,11 +4740,11 @@
   ],
   "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
   "857948805979d810": "der andere Rechner",
-  "40a7097aff8fcd1b": ["Der Agent arbeitet vielleicht schon auf ", ["machine"], "."],
-  "dc15a2c4a40bd723": [
+  "5ebad257cb3321f7": ["Dieser Schritt läuft vielleicht schon auf ", ["machine"], "."],
+  "3e96ac7953629753": [
     "Sieh auf ",
     ["machine"],
-    " nach, bevor du fortsetzt, und stoppe den Agenten dort, falls er arbeitet: Beim Fortsetzen kann ein zweiter starten."
+    " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
   ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],

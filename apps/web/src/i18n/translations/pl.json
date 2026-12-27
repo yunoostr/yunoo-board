@@ -502,11 +502,11 @@
   ],
   "fa179709162326ca": [["service"], " odpowiada: „", ["reason"], "”"],
   "857948805979d810": "druga maszyna",
-  "40a7097aff8fcd1b": ["Agent może już pracować na ", ["machine"], "."],
-  "dc15a2c4a40bd723": [
+  "5ebad257cb3321f7": ["Ten krok może już działać na ", ["machine"], "."],
+  "3e96ac7953629753": [
     "Zanim wznowisz, sprawdź na ",
     ["machine"],
-    " i zatrzymaj tam agenta, jeśli pracuje: wznowienie może uruchomić drugiego."
+    " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
   "911942606f91a955": "usługa",
   "c1d271399b06019d": [["service"], " nie podaje, czy ten krok się powiódł."],
