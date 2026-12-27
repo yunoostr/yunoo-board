@@ -321,7 +321,7 @@ describe("Automations", () => {
       yield* automations.updateDraft({
         id: created.id,
         revision: 0,
-        graph: { ...LINEAR, trigger: { type: "interval", every: { amount: 1, unit: "hours" } } },
+        graph: { ...LINEAR, trigger: { type: "interval", everyMinutes: 60 } },
       });
       const run = (id: string, status: string, startedAt: string, detail: string | null) => sql`
         INSERT INTO workflow_runs (
@@ -341,10 +341,11 @@ describe("Automations", () => {
         VALUES ('last', 'sort/intent', 'step', 'failed', '2026-12-23T09:00:00.000Z',
           '2026-12-23T09:00:00.000Z')
       `;
-      yield* sql`
+      const planned = (next: string) => sql`
         INSERT INTO automation_schedules (automation_id, trigger_json, next_at)
-        VALUES (${created.id}, '{}', '2026-12-28T08:00:00.000Z')
+        VALUES (${created.id}, '{}', ${next})
       `;
+      yield* planned("2026-12-28T08:00:00.000Z");
       const [listed] = (yield* automations.list).automations;
       assert.strictEqual(listed?.trigger, "manual");
       assert.deepStrictEqual(listed?.steps, ["condition", "notify"]);
@@ -356,8 +357,18 @@ describe("Automations", () => {
         runId: "last",
         failedStep: "Ranger l'issue",
       });
-      assert.strictEqual(listed?.nextRunAt, "2026-12-28T08:00:00.000Z");
+      // Started by hand, it has no next time: not even the one its last trigger left.
+      assert.isNull(listed?.nextRunAt);
       assert.isNull(listed?.pausedAt);
+      // Nor does a new time show the old one's before it is planned.
+      const { draft } = yield* automations.get({ id: created.id });
+      yield* automations.publish({ id: created.id, baseVersion: 1, revision: draft.revision });
+      assert.isNull((yield* automations.list).automations[0]?.nextRunAt);
+      yield* planned("2026-12-29T08:00:00.000Z");
+      assert.strictEqual(
+        (yield* automations.list).automations[0]?.nextRunAt,
+        "2026-12-29T08:00:00.000Z",
+      );
 
       yield* automations.setEnabled({ id: created.id, enabled: false });
       const pausedAt = (yield* automations.list).automations[0]?.pausedAt;

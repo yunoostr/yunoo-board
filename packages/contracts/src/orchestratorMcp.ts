@@ -927,6 +927,10 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   blockedByPolicy: Schema.optional(Schema.String).annotate({
     description: "Present when an administrator's policy stops this task from running.",
   }),
+  addedSteps: Schema.optional(Schema.Int).annotate({
+    description:
+      "How many steps the user added around the prompt. Absent: none. With some, only the user can delete it.",
+  }),
 });
 export type OrchestratorMcpScheduledTask = typeof OrchestratorMcpScheduledTask.Type;
 

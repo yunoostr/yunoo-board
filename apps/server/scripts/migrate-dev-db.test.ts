@@ -5,8 +5,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as Automations from "../src/automations/Automations.ts";
+import { oldTask } from "../src/automations/testing/oldTasks.ts";
+import * as ServerSettings from "../src/serverSettings.ts";
 import { runMigrations } from "../src/persistence/Migrations.ts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import { dropResumableFamilies, runMigrateDevDb } from "./migrate-dev-db.ts";
@@ -259,6 +263,74 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
         links: 0,
         internet: 0,
       });
+    }),
+  );
+
+  it.effect("leaves the owner's scheduled tasks behind, with the automations that hold them", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-src-" });
+      const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-dest-" });
+      const source = yield* createFixtureSource(sourceDir);
+      const layerAutomations = Automations.layer.pipe(
+        Layer.provide(SecureRandom.layerWebCrypto),
+        Layer.provide(ServerSettings.layerTest({ automationsEnabled: true })),
+      );
+      // The owner's server: it holds their task, and has run it.
+      const own = yield* withDatabase(
+        source,
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* oldTask({ task_id: "nightly", next_run_at: "2026-08-02T03:00:00.000Z" });
+          return yield* Effect.gen(function* () {
+            const automations = yield* Automations.Automations;
+            const mine = yield* automations.create({
+              name: "Mine",
+              graph: { trigger: { type: "manual" }, steps: [], links: [] },
+            });
+            const task = yield* automations.tasks.get("nightly");
+            for (const id of [mine.id, task!.automationId]) {
+              yield* sql`
+                INSERT INTO workflow_runs (
+                  run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at,
+                  updated_at
+                ) VALUES (
+                  ${id}, ${Automations.workflowName(id)}, 1, 'tag', ${id}, 'Run', 'running',
+                  '2026-08-01', '2026-08-01'
+                )
+              `;
+              yield* sql`
+                INSERT INTO workflow_steps (run_id, name, kind, status, started_at)
+                VALUES (${id}, 'prompt', 'step', 'running', '2026-08-01')
+              `;
+            }
+            return mine.id;
+          }).pipe(Effect.provide(layerAutomations, { local: true }));
+        }),
+      );
+
+      const { databasePath } = yield* runMigrateDevDb(
+        { baseDir: destDir, source, projects: 5, threadsPerProject: 2 },
+        { sharedHome: sourceDir },
+      );
+
+      yield* withDatabase(
+        databasePath,
+        Effect.gen(function* () {
+          const automations = yield* Automations.Automations;
+          const sql = yield* SqlClient.SqlClient;
+          assert.deepStrictEqual(yield* automations.tasks.all, []);
+          assert.deepStrictEqual(
+            (yield* automations.list).automations.map(({ id }) => id).toSorted(),
+            // Beside the one every database here has.
+            [own, "automation-1"].toSorted(),
+          );
+          assert.deepStrictEqual(
+            yield* sql`SELECT run_id AS id FROM workflow_runs UNION ALL SELECT run_id FROM workflow_steps`,
+            [{ id: own }, { id: own }],
+          );
+        }).pipe(Effect.provide(layerAutomations, { local: true })),
+      );
     }),
   );
 

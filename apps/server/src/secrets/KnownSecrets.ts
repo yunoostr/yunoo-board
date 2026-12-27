@@ -225,6 +225,7 @@ const make = Effect.gen(function* () {
   const hooks = sql<{ readonly token: string | null; readonly key: string | null }>`
     SELECT token, signing_key AS "key" FROM automation_hooks
     UNION ALL SELECT token, NULL FROM workflow_hooks
+    UNION ALL SELECT webhook_token, webhook_secret FROM automation_tasks
     UNION ALL SELECT webhook_token, webhook_secret FROM scheduled_tasks
   `.pipe(
     Effect.map((rows) => {

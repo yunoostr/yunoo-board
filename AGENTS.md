@@ -14,7 +14,7 @@ Yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs an
 
 - No `any` or `unknown` types. Infer, or decode with a schema at the boundary.
 - Never `pkill -f` or kill a PID found by matching a name or path. Kill only a PID you captured at spawn.
-- Never start a server against `~/.yunoo/userdata`, open it read-write or clean it up. Copy `statev2.sqlite` in instead.
+- Never start a server against `~/.yunoo/userdata`, open it read-write or clean it up. Make a copy with `vp run migrate-dev-db`: a plain copy runs the owner's scheduled tasks a second time.
 - Never set `VITE_HTTP_URL` or `VITE_WS_URL` in dev. Vite proxies `/api`, `/ws`, `/oauth` and `/.well-known` on one origin.
 - No force-push. Update the branch only when GitHub reports a conflict or you are asked to: `gh pr update-branch <n> --rebase`, or merge `origin/main`.
 - Never change repository settings, environments or secrets, and never print a secret.

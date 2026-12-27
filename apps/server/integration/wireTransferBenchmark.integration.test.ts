@@ -1085,7 +1085,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Bots.layer,
         Layer.mock(Inbox.Inbox)({}),
         Layer.mock(PushDevices.PushDevices)({}),
-        Layer.mock(Automations.Automations)({}),
+        Layer.mock(Automations.Automations)({ tasks: {} as never }),
         Layer.mock(AutomationRuns.AutomationRuns)({}),
         Layer.mock(AutomationReview.AutomationReview)({}),
         Layer.mock(AutomationAskBot.AutomationAskBot)({}),

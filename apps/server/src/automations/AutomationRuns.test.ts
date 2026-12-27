@@ -651,12 +651,13 @@ describe("AutomationRuns", () => {
             ["notATask", "prompt"],
           ],
         );
-        yield* madeOfTask(id, { nextRunAt: "2026-12-28T08:00:00.000Z" });
+        yield* madeOfTask(id);
         yield* publish;
+        yield* at("2026-12-27T12:00:00.000Z");
         yield* runs.setEnabled({ id, enabled: true });
         yield* runs.sweep;
         const listed = (yield* automations.list).automations.find((each) => each.id === id);
-        assert.strictEqual(listed?.nextRunAt, "2026-12-28T08:00:00.000Z");
+        assert.strictEqual(listed?.nextRunAt, "2026-12-28T09:00:00.000Z");
         assert.deepStrictEqual([listed?.trigger, listed?.steps], ["scheduledTask", ["prompt"]]);
       }).pipe(Effect.provide(layer));
     }),
@@ -697,6 +698,60 @@ describe("AutomationRuns", () => {
           yield* runs.runNow(yield* triedRun({ id }), "test");
         assert.lengthOf(started, 25);
         assert.isTrue((yield* automations.find({ id })).enabled);
+        assert.deepStrictEqual(yield* events, []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("a task with a bot step leaves the other automations their room, however often", () =>
+    Effect.gen(function* () {
+      const { started, layer } = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const sort = {
+          id: "sort",
+          title: "",
+          type: "bot",
+          bot: "bot-1",
+          brief: [{ text: "Trie" }],
+        } as const;
+        const graph = taskGraph({}, { type: "interval", everyMs: 60_000 });
+        const task = yield* automations.create({
+          name: "Rapport",
+          graph: {
+            ...graph,
+            steps: [...graph.steps, sort],
+            links: [...graph.links, { from: "prompt", to: "sort" }],
+          },
+        });
+        yield* madeOfTask(task.id);
+        const other = yield* automations.create({
+          name: "Tri",
+          graph: { trigger: daily, steps: [sort], links: [{ from: "trigger", to: "sort" }] },
+        });
+        for (const { id } of [task, other]) {
+          yield* automations.publish({ id, baseVersion: null, revision: 0 });
+          yield* runs.setEnabled({ id, enabled: true });
+        }
+        yield* runs.sweep;
+        yield* at("2026-12-23T07:30:00.000Z");
+        for (let index = 0; index < 65; index++)
+          yield* runs.runNow(yield* triedRun({ id: task.id }), "test");
+        assert.lengthOf(started, 65);
+        yield* at("2026-12-23T08:00:20.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 66);
+        const { automations: all } = yield* automations.list;
+        assert.deepStrictEqual(
+          all.map(({ enabled, heldStarts }) => [enabled, heldStarts ?? 0]),
+          [
+            [true, 0],
+            [true, 0],
+          ],
+        );
         assert.deepStrictEqual(yield* events, []);
       }).pipe(Effect.provide(layer));
     }),

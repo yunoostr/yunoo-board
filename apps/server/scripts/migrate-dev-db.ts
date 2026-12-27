@@ -205,6 +205,7 @@ const RECOVERY_KINDS = Object.keys(
 
 const CLEARED_TABLES: ReadonlyArray<string> = [
   "scheduled_tasks",
+  "automation_tasks",
   "orchestration_v2_effect_outbox",
   "orchestration_v2_thread_launch_workflows",
   "orchestration_command_receipts",
@@ -267,6 +268,25 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
         }
       }
 
+      // The automations that hold a scheduled task go with it: a copy must never run the owner's
+      // tasks a second time, with their real bots, whatever its server makes of what is left.
+      const ofTasks = tables.some((table) => table.name === "automation_tasks")
+        ? yield* sql<{ name: string; column: string }>`
+            SELECT m.name, c.name AS "column"
+            FROM src.sqlite_master m, pragma_table_info(m.name, 'src') c
+            WHERE m.type = 'table' AND (
+              c.name = 'automation_id' OR (m.name LIKE 'workflow%' AND c.name = 'run_id'))`
+        : [];
+      const taskIds = "SELECT automation_id FROM src.automation_tasks";
+      const taskRuns = `SELECT run_id FROM src.workflow_runs
+        WHERE workflow IN (SELECT 'automation:' || automation_id FROM src.automation_tasks)`;
+      const notOfTasks = new Map(
+        ofTasks.map(({ column, name }) => [
+          name,
+          `(${column} IS NULL OR ${column} NOT IN (${column === "run_id" ? taskRuns : taskIds}))`,
+        ]),
+      );
+
       for (const table of tables) yield* sql.unsafe(table.sql).unprepared;
       if (filtered) {
         yield* sql`CREATE TEMP TABLE copied_threads (thread_id TEXT PRIMARY KEY)`;
@@ -287,8 +307,11 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
                 OR aggregate_kind < 'thread' OR aggregate_kind > 'thread'`
             : nullable === undefined || name === PROVIDER_SESSIONS_TABLE
               ? ""
-              : `WHERE thread_id IN (SELECT thread_id FROM copied_threads)${nullable ? " OR thread_id IS NULL" : ""}`;
-        yield* sql.unsafe(`INSERT INTO main."${name}" SELECT * FROM src."${name}" ${filter}`)
+              : `WHERE (thread_id IN (SELECT thread_id FROM copied_threads)${nullable ? " OR thread_id IS NULL" : ""})`;
+        const kept = notOfTasks.get(name);
+        const where =
+          kept === undefined ? filter : filter === "" ? `WHERE ${kept}` : `${filter} AND ${kept}`;
+        yield* sql.unsafe(`INSERT INTO main."${name}" SELECT * FROM src."${name}" ${where}`)
           .unprepared;
       }
       yield* sql`DELETE FROM main.sqlite_sequence`;
