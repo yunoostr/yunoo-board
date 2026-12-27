@@ -68,9 +68,19 @@ export const maskedValues = (mask: Mask, values: AutomationStepValues): Automati
 export const maskedItem = (mask: Mask, item: AutomationTryItem): AutomationTryItem =>
   mask.json(item);
 
+const maskedSource =
+  (mask: Mask) =>
+  ({ name, scope }: NonNullable<AutomationEventAbout["sources"]>[number]) => ({
+    name: mask.text(name),
+    ...(scope === undefined ? {} : { scope: mask.text(scope) }),
+  });
+
 export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, about: About) => ({
   ...about,
   ...(about.name === undefined ? {} : { name: mask.text(about.name) }),
+  ...(about.scope === undefined ? {} : { scope: mask.text(about.scope) }),
+  ...(about.sources === undefined ? {} : { sources: about.sources.map(maskedSource(mask)) }),
+  ...(about.others === undefined ? {} : { others: about.others.map(maskedSource(mask)) }),
   ...(about.item === undefined ? {} : { item: maskedItem(mask, about.item) }),
   ...(about.busiest === undefined
     ? {}

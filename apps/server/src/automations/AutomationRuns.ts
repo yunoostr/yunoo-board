@@ -212,6 +212,13 @@ type EventCode =
   | "unavailable"
   /** `name` answers again, or `project` as a whole can be read again. */
   | "answersAgain"
+  /** `scope` of `name` has not been in `project` for an hour: what comes there starts nothing. */
+  | "sourceGone"
+  /** Turned on, `sources` of `project` had no account or tool, or were not found; `others` do. */
+  | "partlyConnected"
+  | "partlyFound"
+  /** The same of all there is in `project`: nothing can start it. */
+  | "nothingRead"
   | "disconnected"
   | "missingTool"
   | "waiting"
@@ -574,13 +581,43 @@ const datedInUtc = <A extends Item>(item: A): A => ({
 });
 
 /** What one read has of a source. */
-interface SourceRead extends Pick<ForgeSource<Item>, "key" | "name" | "clockAhead"> {
+interface SourceRead extends Pick<ForgeSource<Item>, "key" | "name" | "clockAhead" | "isMissing"> {
   /** "half": its first pages came, and not the ones after. */
   state: ForgeSource<Item>["state"] | "half";
   readonly items: Array<Item>;
   /** False when some older ones that count were not read, and never will be. */
   complete: boolean;
 }
+/** The team, Jira project or repository a source is: only the first two hold no slash. */
+const scopeOf = (key: string) => {
+  const scope = key.slice(key.indexOf(" ") + 1);
+  return scope.includes("/") ? scope : scope.toUpperCase();
+};
+/** The name of a source no read gives anymore, as `ForgeSource` has it. */
+const nameOfGone = (key: string) =>
+  key.includes("/") ? scopeOf(key) : key.startsWith("linear.app ") ? "linear" : "jira";
+/** One source in a sentence of the history. */
+const placeOf = (name: string, scope: string) =>
+  scope.includes("/")
+    ? `The repository ${scope}`
+    : name === "jira"
+      ? `The Jira project ${scope}`
+      : `The team ${scope}`;
+type EventSource = NonNullable<AutomationEventAbout["sources"]>[number];
+/** `these` as the history names them: by their service alone when it has none left out. */
+const sourcesIn = (
+  these: ReadonlyArray<SourceRead>,
+  all: ReadonlyArray<SourceRead>,
+): ReadonlyArray<EventSource> => {
+  const isSplit = (name: string) => all.some((read) => read.name === name && !these.includes(read));
+  return these
+    .filter(({ name }, index) => isSplit(name) || these.findIndex((s) => s.name === name) === index)
+    .map(({ key, name }) => (isSplit(name) ? { name, scope: scopeOf(key) } : { name }));
+};
+const sourceList = (sources: ReadonlyArray<EventSource>) =>
+  sources
+    .map(({ name, scope }) => (scope === undefined ? name : `${name} (${scope})`))
+    .join(" and ");
 const isAnswered = (read: SourceRead) => read.state === "read" || read.state === "half";
 
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
@@ -598,6 +635,7 @@ const decodeKnown = Schema.decodeUnknownEffect(
       kind: Schema.String,
       reason: Schema.String,
       about: Schema.NullOr(AboutJson),
+      lastAt: Schema.String,
     }),
   ),
 );
@@ -608,6 +646,7 @@ const OUTAGE_CODES: ReadonlySet<string> = new Set<EventCode>([
   "missingTool",
   "waiting",
   "answersAgain",
+  "nothingRead",
 ]);
 const isOutage = (about: AutomationEventAbout | null) =>
   about !== null && OUTAGE_CODES.has(about.code);
@@ -825,6 +864,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   const secrets = yield* KnownSecrets.mask;
 
+  /**
+   * Whether `reason`, that nothing can be read, was said last of the time the automation is on now,
+   * and holds since. A pause ends an outage without a word, so a line from before it says nothing.
+   */
+  const isStillSaid = Effect.fnUntraced(function* (
+    id: AutomationId,
+    reason: string,
+    latest: Effect.Success<ReturnType<typeof decodeKnown>>,
+  ) {
+    const said = latest
+      .filter(({ kind, about }) => about?.code === "nothingRead" || kind === "recovered")
+      .toSorted((left, right) => right.lastAt.localeCompare(left.lastAt))[0];
+    if (said?.reason !== reason) return false;
+    const [watch] = yield* sql<{ readonly since: string | null }>`
+      SELECT since FROM automation_watches WHERE automation_id = ${id}
+    `;
+    return watch !== undefined && (watch.since === null || said.lastAt >= watch.since);
+  });
+
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
@@ -840,7 +898,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     yield* sql.withTransaction(
       Effect.gen(function* () {
         const latest = yield* sql`
-          SELECT event_id AS "id", kind, reason, about_json AS "about" FROM automation_events
+          SELECT event_id AS "id", kind, reason, about_json AS "about", last_at AS "lastAt"
+          FROM automation_events
           WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
           ORDER BY event_id DESC LIMIT ${isOutage(about) ? EVENTS_KEPT : 1}
         `.pipe(Effect.flatMap(decodeKnown));
@@ -849,6 +908,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const last = latest
           .slice(0, isOutage(about) && other !== -1 ? other : latest.length)
           .find((event) => event.kind === kind && event.reason === reason);
+        if (about.code === "nothingRead" && (yield* isStillSaid(id, reason, latest))) return;
         if (last !== undefined) {
           // A streak of several items is about none of them.
           const { item: _one, ...several } = about;
@@ -2052,6 +2112,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           items: [],
           complete: true,
           ...(source.clockAhead === undefined ? {} : { clockAhead: source.clockAhead }),
+          ...(source.isMissing === undefined ? {} : { isMissing: source.isMissing }),
         };
         if (reads.has(source.key) && source.state !== "read") read.state = "half";
         reads.set(source.key, read);
@@ -2248,16 +2309,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const readAtLast = new Set<AutomationId>();
 
   /**
-   * Stores where the sources that have no start yet begin, before anything starts on them: after
-   * all a new one has, at the moment it was turned on for one silent then, and for a watch from
-   * before at the mark they shared. The marks to go by; null when it no longer watches this.
-   * `matchingIn` says, for changed issues, which already match in the sources that start now.
+   * Stores where the sources that have no start yet begin: after all a new one has, when it was
+   * turned on for one silent then, at the shared mark for an older watch. Says those it cannot
+   * read. Gives the marks to go by, null when it no longer watches this. `matchingIn` says, for
+   * changed issues, which already match in the sources that start now.
    */
   const placed = Effect.fn("AutomationRuns.placed")(function* <E = never>(
     { id, version }: Automations.RunnableVersion,
     watch: AutomationInbox.Watch | undefined,
     reads: ReadonlyArray<SourceRead>,
-    kind: Watched["kind"],
+    { kind, project }: Pick<Watched, "kind" | "project">,
     readAt: string,
     matchingIn?: (
       starts: ReadonlyMap<string, AutomationInbox.WatchMarker>,
@@ -2311,15 +2372,49 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         for (const url of there?.urls ?? []) matching.push({ source, url });
       }
     }
-    if (!(yield* inbox.placeSources(id, version, watch, readAt, starts, matching))) return null;
+    const unread = reads.filter(
+      ({ key, state }) => state === "unconnected" && watch?.sources.has(key) !== true,
+    );
+    const isPlaced = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        if (!(yield* inbox.placeSources(id, version, watch, readAt, starts, matching)))
+          return false;
+        if (watch?.settled === true || unread.length === 0) return true;
+        const items = kind === "pullRequests" ? "pull requests" : "issues";
+        const others = sourcesIn(
+          reads.filter((read) => read.state !== "unconnected"),
+          reads,
+        );
+        for (const code of ["partlyConnected", "partlyFound"] as const) {
+          const isFound = code === "partlyConnected";
+          const these = unread.filter(({ isMissing }) => (isMissing !== true) === isFound);
+          if (these.length === 0) continue;
+          const sources = sourcesIn(these, reads);
+          yield* noted(
+            id,
+            "missed",
+            `${sourceList(sources)} ${isFound ? "not connected" : "not found"} for ${project}: only ${items} from ${sourceList(others)} start this automation.`,
+            {
+              code,
+              project,
+              field: kind === "pullRequests" ? "pullRequests" : "issues",
+              sources,
+              others,
+            },
+          );
+        }
+        return true;
+      }),
+    );
+    if (!isPlaced) return null;
     if (watch?.settled === false && watch.since !== null) readAtLast.add(id);
     return new Map([...(watch?.sources ?? []), ...starts]);
   });
 
   /**
    * Says once in its history that a source no longer answers, then once that it does again, and
-   * notes the ones the project no longer has. Sources of one name, such as the repositories of one
-   * tracker, are told together.
+   * says the ones the project has not had for an hour. Sources of one name, such as the teams of one
+   * tracker, are told together when all of them go or come back at once, else each by its own.
    */
   const notedSources = Effect.fn("AutomationRuns.notedSources")(function* (
     { id }: Automations.RunnableVersion,
@@ -2334,6 +2429,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       } else if (absentReads < ABSENT_READS_KEPT) {
         yield* inbox.noteSource(id, source, { absentReads: absentReads + 1 });
       } else {
+        const name = nameOfGone(source);
+        const scope = scopeOf(source);
+        yield* noted(
+          id,
+          "missed",
+          `${placeOf(name, scope)} has not been found in ${project} for about an hour. What comes there starts nothing. If it is back, the automation starts again from then.`,
+          { code: "sourceGone", project, name, scope },
+        );
         yield* inbox.forgetSource(id, source);
       }
     }
@@ -2347,26 +2450,43 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const these = watchedOnes.filter((each) => each.name === name);
       const lost = these.filter((each) => each.isDown && !each.isTold);
       const back = these.filter((each) => !each.isDown && each.isTold);
-      if (lost.length > 0 && !these.some((each) => each.isTold)) {
+      /** What to name in the line: the service, or each of them. */
+      const told = (some: typeof these): ReadonlyArray<string | undefined> =>
+        some.length === these.length
+          ? some.slice(0, 1).map(() => undefined)
+          : some.map(({ key }) => scopeOf(key));
+      for (const scope of told(lost)) {
         yield* noted(
           id,
           "missed",
-          `${name} does not answer for ${project}: what it holds starts once it is back.`,
-          { code: "unavailable", project, name },
+          `${scope === undefined ? name : placeOf(name, scope)} does not answer for ${project}: what it holds starts once it is back.`,
+          { code: "unavailable", project, name, ...(scope === undefined ? {} : { scope }) },
         );
       }
-      if (back.length > 0 && !these.some((each) => each.isDown)) {
+      for (const scope of told(back)) {
         yield* noted(
           id,
           "recovered",
-          `${name} answers again for ${project}: what it held starts now.`,
-          { code: "answersAgain", project, name },
+          `${scope === undefined ? name : placeOf(name, scope)} answers again for ${project}: what it held starts now.`,
+          { code: "answersAgain", project, name, ...(scope === undefined ? {} : { scope }) },
         );
       }
       for (const { key } of lost) yield* inbox.noteSource(id, key, { downSince: at });
       for (const { key } of back) yield* inbox.noteSource(id, key, { downSince: null });
     }
-  });
+    // With their marks, so a server stopped in between tells none twice.
+  }, sql.withTransaction);
+
+  /** Says that nothing `project` has can be read before its owner acts. */
+  const notedUnread = (id: AutomationId, project: string, unread: ReadonlyArray<string>) => {
+    const sources = unread.map((name) => ({ name }));
+    return noted(
+      id,
+      "failed",
+      `Nothing can start this automation: ${sourceList(sources)} cannot be read for ${project}.`,
+      { code: "nothingRead", project, sources },
+    );
+  };
 
   /**
    * Whether a read holds all that came after an automation's own mark: one that went on for
@@ -2640,7 +2760,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         : new Set<string>();
     for (const version of watched.versions) {
       const trigger = version.graph.trigger;
-      const marks = yield* placed(version, watches.get(version.id), reads, watched.kind, readAt);
+      const marks = yield* placed(version, watches.get(version.id), reads, watched, readAt);
       if (marks === null) continue;
       yield* notedSources(version, watched.project, marks, reads, readAt);
       const missed = countRead(marks, reads, createdAt);
@@ -2840,7 +2960,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* inbox.targetFound(version.id);
       const marks = isFull
         ? marked
-        : yield* placed(version, watch, reads, watched.kind, readAt, (starts) =>
+        : yield* placed(version, watch, reads, watched, readAt, (starts) =>
             Effect.gen(function* () {
               const found = yield* startingSet(watched.project, trigger, names);
               let unsure = false;
@@ -3020,6 +3140,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             yield* Effect.logWarning("An automation could not read its project", cause);
             if (isKnown) return;
             yield* inbox.watchFrom(id, version.version, since);
+            const error = Option.getOrUndefined(Cause.findErrorOption(cause));
+            if (error?._tag === "WorkflowForgeError" && error.unread !== undefined) {
+              return yield* notedUnread(id, group.project, error.unread);
+            }
             yield* noted(
               id,
               "missed",
@@ -3108,11 +3232,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               Effect.forEach(
                 ids,
                 (id) =>
-                  noted(id, "failed", error.reason, {
-                    code: error.trouble ?? "unavailable",
-                    project: error.project ?? group.project,
-                    ...(error.service === undefined ? {} : { name: error.service }),
-                  }),
+                  error.unread === undefined
+                    ? noted(id, "failed", error.reason, {
+                        code: error.trouble ?? "unavailable",
+                        project: error.project ?? group.project,
+                        ...(error.service === undefined ? {} : { name: error.service }),
+                      })
+                    : notedUnread(id, group.project, error.unread),
                 { discard: true },
               ),
               inbox.watchFailed({
