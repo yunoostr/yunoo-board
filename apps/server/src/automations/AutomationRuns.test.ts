@@ -5423,36 +5423,51 @@ describe("what the history says of the sources of a project", () => {
     Effect.gen(function* () {
       const linear = { tracker: IssueTrackerKind.make("linear"), host: "linear.app" };
       const projectId = ProjectId.make("project-1");
+      const held: Array<ReturnType<typeof issueOf>> = [];
+      let isConnected = false;
       const forge = forgeLayer.pipe(
         Layer.provide(
           Layer.mergeAll(
             Layer.mock(IssueService.IssueService)({
               list: () =>
-                Effect.succeed({
-                  viewers: {},
-                  trackers: [linear, { tracker: "bitbucket", host: "bitbucket.org" }].map(
-                    (each) => ({
-                      ...each,
-                      projectCount: 1,
-                      capabilities: null,
-                      configured: false,
-                      detail: null,
-                    }),
-                  ),
-                  entries: [],
-                  errors: [
-                    {
-                      ...linear,
-                      projectId,
-                      projectTitle: "Atelier",
-                      message: "Linear is not connected.",
-                      reason: "unauthenticated",
-                      scope: "VEL",
-                    },
-                  ],
-                  nextCursors: {},
-                  scopes: [{ ...linear, projectId, scope: "VEL" }],
-                } as never),
+                Effect.sync(
+                  () =>
+                    ({
+                      viewers: {},
+                      trackers: [linear, { tracker: "bitbucket", host: "bitbucket.org" }].map(
+                        (each) => ({
+                          ...each,
+                          projectCount: 1,
+                          capabilities: null,
+                          configured: false,
+                          detail: null,
+                        }),
+                      ),
+                      entries: isConnected ? held : [],
+                      errors: isConnected
+                        ? []
+                        : [
+                            {
+                              ...linear,
+                              projectId,
+                              projectTitle: "Atelier",
+                              message: "Linear is not connected.",
+                              reason: "unauthenticated",
+                              scope: "VEL",
+                            },
+                          ],
+                      nextCursors: {},
+                      // Linear gives its time with each answer.
+                      scopes: [
+                        {
+                          ...linear,
+                          projectId,
+                          scope: "VEL",
+                          ...(isConnected ? { clockAhead: 0 } : {}),
+                        },
+                      ],
+                    }) as never,
+                ),
             }),
             Layer.mock(PullRequestService.PullRequestService)({}),
             Layer.mock(ProjectService.ProjectService)({
@@ -5461,7 +5476,7 @@ describe("what the history says of the sources of a project", () => {
           ),
         ),
       );
-      const { layer } = yield* setup({ forge });
+      const { started, layer } = yield* setup({ forge });
       yield* Effect.gen(function* () {
         yield* runMigrations();
         const inbox = yield* AutomationInbox.AutomationInbox;
@@ -5477,6 +5492,15 @@ describe("what the history says of the sources of a project", () => {
           "disconnected",
           "linear",
         ]);
+        // Connected the next day: what came since it was turned on starts, as with Linear alone.
+        held.push(
+          issueOf({ key: "1", createdAt: from("08:59") }),
+          issueOf({ key: "2", createdAt: from("09:01") }),
+          issueOf({ key: "3", createdAt: from("20:00") }),
+        );
+        isConnected = true;
+        yield* sweepFor("2026-12-24T09:00:00.000Z", 60);
+        assert.deepStrictEqual(startedOn(started), [2, 3]);
       }).pipe(Effect.provide(layer));
     }),
   );
