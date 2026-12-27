@@ -81,6 +81,34 @@ through `/api/preview/tunnel` on the environment's own origin:
   on Linux, `lsof` on macOS), and a connection whose owner cannot be read is refused. On Windows
   the listeners do not check the owner.
 
+## The door to the Internet
+
+An automation's webhook address answers the owner's own devices only, until they open it to the
+Internet. [`PublicDoor`](../../apps/server/src/publicDoor/PublicDoor.ts) then runs Tailscale Funnel
+for as long as an open address can take a call:
+
+- **A server of its own.** Funnel makes a whole port public, so it never points at the server the
+  devices use. [`publicListener`](../../apps/server/src/publicDoor/publicListener.ts) listens on
+  loopback, knows only the open addresses under `/api/hooks/`, and answers the same empty 404 to
+  anything else: another path, an address that is unknown, closed, private or turned off by hand.
+  It has its own limits on connections and time, and counts calls apart from the devices'.
+- **A second lock.** While an address is open, the main server answers 404 to any request with
+  `Tailscale-Funnel-Request`, which Tailscale sets on what comes from the Internet. No address opens
+  while Tailscale already makes the main server public.
+- **Nothing permanent in Tailscale.** `tailscale funnel` runs in the foreground, and what it set goes
+  with its process. A [guard process](../../apps/server/src/publicDoor/funnelGuard.ts) ends it when
+  the server goes, `kill -9` included. If the guard is killed instead, the server ends the command
+  and opens the door again. Yunoo never runs `off` or `reset`, which could remove what others set,
+  and only ends the process it launched, known by its PID and start time.
+- **The port stays.** 8443, else 10000, never 443. Services were given the address with its port, so
+  if another app takes it later the door stays closed and says so.
+- **Unsigned calls need the owner's agreement.** It is stored beside the address, not in the graph
+  bots propose. Publishing a version that no longer checks signatures without it, or no longer
+  starts on a call, closes the address in the same transaction.
+
+Yunoo asks for Tailscale 1.102 or later: before it, a request from the Internet could keep
+`tailscaled` busy for good.
+
 ## Access and process ownership are separate
 
 - Tailscale supplies an endpoint for normal pairing; auth remains the environment's responsibility.

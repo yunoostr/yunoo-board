@@ -315,7 +315,7 @@ export const readTailscaleStatus = readTailscaleOutput("status", ["status", "--j
 /** What Tailscale Funnel needs, as this node has it. */
 export interface TailscaleFunnelAccess {
   readonly running: boolean;
-  /** The one Yunoo's Funnel relies on: a public port it opens closes with its command. */
+  /** Whether its version is one that may face the Internet: see `FUNNEL_SINCE`. */
   readonly recentEnough: boolean;
   /** The name a public address goes by: MagicDNS and HTTPS certificates give it. */
   readonly host: string | null;
