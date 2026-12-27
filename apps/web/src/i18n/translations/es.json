@@ -9574,6 +9574,8 @@
   "834eedadb9ad7fcd": "Otro servicio llama a esta dirección cuando algo ocurre en él, y la automatización se inicia.",
   "4d8d46175c42d6e8": "Este dispositivo no puede ver la dirección: puede ver las automatizaciones, no cambiarlas.",
   "dbe53bc165c60212": "No se pudo leer la dirección.",
+  "5b17caafe690dd98": "Esta es su dirección en Internet: dásela a tu servicio.",
+  "d79fda164a72c4b1": "Esta es para tus dispositivos. Su dirección en Internet aparece aquí mientras se pueda llegar a ella.",
   "c0d8a8d35995533f": "La dirección no se copió: tu navegador lo rechazó.",
   "e3a08b14007e4032": "La dirección ha cambiado. Cópiala y dásela a tu servicio.",
   "e50155092537f825": "No se pudo cambiar la dirección: la antigua sigue funcionando.",
@@ -9849,6 +9851,95 @@
   "525d322b7d640dc7": "Todavía no se ha iniciado. Cada vez que lo haga, aparecerá aquí con lo que hizo.",
   "72a60e13f5c8ce59": "Mostrar las anteriores",
   "5d6dcaba35aea90b": "Cada vez que se inició",
+  "ba7fb33240cf5cd5": [
+    "Yunoo abre la dirección con Tailscale, que ",
+    ["machine"],
+    " no tiene. Instálalo allí e inicia sesión."
+  ],
+  "342503407703390a": "Obtener Tailscale",
+  "01a33f6b1f628caf": [
+    "Tailscale está detenido o sin sesión en ",
+    ["machine"],
+    ". Inícialo allí e inicia sesión."
+  ],
+  "e363c99b1943af86": [
+    "Tailscale es demasiado antiguo en ",
+    ["machine"],
+    ". Actualízalo allí a la versión 1.102 o posterior."
+  ],
+  "e129815787b9f218": [
+    "Tailscale no tiene una dirección segura para ",
+    ["machine"],
+    ". En tu cuenta de Tailscale, activa MagicDNS y los certificados HTTPS."
+  ],
+  "6f86df401b1cadeb": "Abrir estos ajustes",
+  "078a1ce9ed1680a3": [
+    "Tu cuenta de Tailscale no permite que ",
+    ["machine"],
+    " abra una dirección a Internet. Permítelo allí: Tailscale lo llama Funnel."
+  ],
+  "c7c4799482113c88": "Cómo permitirlo",
+  "d78432e42ee05abb": [
+    "Tailscale no acepta órdenes de Yunoo en ",
+    ["machine"],
+    ". Ejecuta esto allí como administrador, con el nombre de la cuenta con la que funciona Yunoo:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "Tailscale no acepta órdenes de Yunoo en ",
+    ["machine"],
+    ". Ejecuta Yunoo allí con una cuenta de administrador."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "Tailscale ya usa los puertos 8443 y 10000 de ",
+    ["machine"],
+    " para otra cosa. Libera uno de ellos allí."
+  ],
+  "538347fea26ef030": [
+    "Otra cosa en ",
+    ["machine"],
+    " ha ocupado el puerto de esta dirección. Libéralo allí. O cierra todas las direcciones abiertas a Internet y vuelve a abrirlas: cambiarán."
+  ],
+  "6cb9e5d9969b6aba": [
+    "Todo Yunoo en ",
+    ["machine"],
+    " ya está abierto a Internet, a través de Tailscale. Cierra eso primero: aquí solo se abriría esta dirección."
+  ],
+  "aa1930ff70108136": "Lo que Yunoo ha guardado de esta automatización todavía no se inicia con una llamada. Vuelve a intentarlo en un momento.",
+  "e562f95c5c8eaf89": [["organization"], " no lo permite en ", ["machine"], "."],
+  "b5d8df7c85ac0417": "Tu organización",
+  "465d18f7ce7723be": "No se pudo abrir la dirección a Internet.",
+  "41c7b1e934c9fc40": "¿Abrir esta dirección a Internet?",
+  "863747d12f7b6db8": "Cualquier servicio en línea podrá llamarla. Sigue siendo secreta, y solo las llamadas firmadas por tu servicio inician la automatización.",
+  "7f5fcf2883e94cc9": "Cualquier servicio en línea podrá llamarla. Sigue siendo secreta, pero quien la conozca puede iniciar la automatización: sus llamadas no están firmadas.",
+  "72ed675c5f85f4df": "Solo se abre esta dirección, no el resto de Yunoo.",
+  "7e5ff3a9f251b88f": "El nombre de la máquina pasa a ser público: está en la dirección y en listas públicas de certificados.",
+  "b091368063f9ed70": "La dirección sigue abierta con los cambios que apliques después, hasta que la cierres.",
+  "40e66c62c35adf3a": "Mejor: aplica antes tus cambios. Comprueban la firma de las llamadas, y la versión activa no lo hace.",
+  "01fd9b5984ac4b89": "Mejor: comprueba la firma de las llamadas, en las opciones avanzadas, si tu servicio las firma.",
+  "7238814f92f78c17": "Acepto que llamadas sin firma inicien esta automatización",
+  "49035d9b3ea350d8": "No llegó respuesta, y la dirección no está abierta. Vuelve a intentarlo.",
+  "8032a383d2052f36": "Abrir a Internet",
+  "f5591903c47b9e5c": "¿Cerrar esta dirección a Internet?",
+  "d58f7becc3934975": "Los servicios en línea ya no podrán llamarla. Tus dispositivos sí.",
+  "2753f9e924d71656": "Cerrar a Internet",
+  "f1527ae40a1f99aa": "Solo tus dispositivos. Un servicio en línea como Stripe necesita Internet.",
+  "c87a4df0c539351b": "Abierta a Internet en cuanto la automatización esté activa. Para obtener antes la dirección que darás a tu servicio, espera una llamada arriba.",
+  "a555fffc89f52c59": "La has abierto a Internet. Por ahora no se sabe si se puede llegar a ella.",
+  "4e49fc87ce6b7727": "Abriendo a Internet…",
+  "ac178d809f15e296": "Abierta a Internet. Quien conozca la dirección puede iniciar la automatización: las llamadas no necesitan firma.",
+  "c078233cb85097b6": "Abierta a Internet. Solo las llamadas firmadas por tu servicio inician la automatización.",
+  "2d3e6c3729727408": "La has abierto a Internet, pero no se puede llegar a ella.",
+  "7e2c4199fe2dd3ee": "Yunoo vuelve a intentarlo solo cada minuto.",
+  "0a51c0468a2b30f2": "La primera vez, los servicios en línea pueden tardar diez minutos en encontrarla.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " no recibe nada mientras está en reposo o apagado. Para recibir llamadas a cualquier hora, usa una máquina que siga encendida, como un VPS."
+  ],
+  "3d08d01ccc53b325": "No se pudo cerrar: puede que siga abierta a Internet. Vuelve a intentarlo.",
+  "b4c75b9ab00de82f": "Este dispositivo no puede abrirla a Internet ni cerrarla: no puede gestionar el acceso a Yunoo.",
+  "7cb8fffa83af04d9": "Su dirección se cierra a Internet, porque las llamadas ya no están firmadas: los servicios en línea ya no podrán llamarla. Después puedes volver a abrirla.",
+  "328bb0fd1ea6360e": "Su dirección se cierra a Internet, porque una llamada ya no la inicia: los servicios en línea ya no podrán llamarla.",
+  "84055aeca58f63a8": "Su dirección está abierta a Internet, y aceptaste llamadas sin firma: quien la conozca iniciará esta nueva versión.",
   "ad12bb645ac898c8": "Nada que escribir: el texto estaba vacío",
   "0b3aa9010662430d": ["Comentario en ", ["item"], " marcado como ya publicado"],
   "8d5bf9548766c607": [["name"], " ha terminado"],
@@ -10912,6 +11003,9 @@
   "48560f12e066a594": "no se encontró su proyecto",
   "00e51da6c85eeb2a": "llamada rechazada, llegaron demasiadas a la vez",
   "2ad0814846884156": "llamada rechazada, su firma no es correcta",
+  "a5156427dc123b15": "su dirección se cerró a Internet: ya no comprueba la firma de las llamadas",
+  "c689a57327001084": "su dirección se cerró a Internet: ya no se inicia con una llamada",
+  "42263298bbe1b53d": "su dirección se cerró a Internet: Yunoo no pudo saber si la abriste aquí, por ejemplo porque sus datos se copiaron o restauraron. Vuelve a abrirla si la necesitas",
   "04e266066a888e92": "llamada rechazada, la automatización estaba desactivada",
   "b4741376acbaa2d7": "llamada recibida, pero la ejecución no pudo empezar",
   "da600724d396fe18": "ignorada, la misma llamada volvió a llegar",

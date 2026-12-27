@@ -9455,6 +9455,8 @@
   "834eedadb9ad7fcd": "Another service calls this address when something happens there, and the automation starts.",
   "4d8d46175c42d6e8": "This device cannot see the address: it can look at automations, not change them.",
   "dbe53bc165c60212": "The address could not be read.",
+  "5b17caafe690dd98": "This is its address on the Internet: give it to your service.",
+  "d79fda164a72c4b1": "This one is for your devices. Its address on the Internet shows here while it can be reached.",
   "c0d8a8d35995533f": "The address was not copied: your browser refused it.",
   "e3a08b14007e4032": "The address has changed. Copy it and give it to your service.",
   "e50155092537f825": "The address could not be changed: the old one still works.",
@@ -9717,6 +9719,95 @@
   "525d322b7d640dc7": "It has not started yet. Each time it does, it shows here with what it did.",
   "72a60e13f5c8ce59": "Show older ones",
   "5d6dcaba35aea90b": "Each time it started",
+  "ba7fb33240cf5cd5": [
+    "Yunoo opens the address with Tailscale, which ",
+    ["machine"],
+    " does not have. Install it there and sign in."
+  ],
+  "342503407703390a": "Get Tailscale",
+  "01a33f6b1f628caf": [
+    "Tailscale is stopped or signed out on ",
+    ["machine"],
+    ". Start it there and sign in."
+  ],
+  "e363c99b1943af86": [
+    "Tailscale is too old on ",
+    ["machine"],
+    ". Update it there, to version 1.102 or newer."
+  ],
+  "e129815787b9f218": [
+    "Tailscale has no secure address for ",
+    ["machine"],
+    ". In your Tailscale account, turn on MagicDNS and HTTPS certificates."
+  ],
+  "6f86df401b1cadeb": "Open these settings",
+  "078a1ce9ed1680a3": [
+    "Your Tailscale account does not let ",
+    ["machine"],
+    " open an address to the Internet. Allow it there: Tailscale calls this Funnel."
+  ],
+  "c7c4799482113c88": "How to allow it",
+  "d78432e42ee05abb": [
+    "Tailscale does not take orders from Yunoo on ",
+    ["machine"],
+    ". Run this there as an administrator, with the name of the account Yunoo runs under:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "Tailscale does not take orders from Yunoo on ",
+    ["machine"],
+    ". Run Yunoo there under an administrator's account."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "Tailscale already uses ports 8443 and 10000 of ",
+    ["machine"],
+    " for something else. Free one of them there."
+  ],
+  "538347fea26ef030": [
+    "Something else on ",
+    ["machine"],
+    " took the port of this address. Free it there. Or close every address open to the Internet, then open them again: they will change."
+  ],
+  "6cb9e5d9969b6aba": [
+    "All of Yunoo on ",
+    ["machine"],
+    " is already open to the Internet, through Tailscale. Close that first: here, only this address would be open."
+  ],
+  "aa1930ff70108136": "What Yunoo saved of this automation does not start on a call yet. Try again in a moment.",
+  "e562f95c5c8eaf89": [["organization"], " does not allow it on ", ["machine"], "."],
+  "b5d8df7c85ac0417": "Your organization",
+  "465d18f7ce7723be": "The address could not be opened to the Internet.",
+  "41c7b1e934c9fc40": "Open this address to the Internet?",
+  "863747d12f7b6db8": "Any online service will be able to call it. It stays secret, and only calls signed by your service start the automation.",
+  "7f5fcf2883e94cc9": "Any online service will be able to call it. It stays secret, but whoever learns it can start the automation: its calls are not signed.",
+  "72ed675c5f85f4df": "Only this address is opened, not the rest of Yunoo.",
+  "7e5ff3a9f251b88f": "The name of the machine becomes public: it is in the address, and in public lists of certificates.",
+  "b091368063f9ed70": "The address stays open with the changes you apply later, until you close it.",
+  "40e66c62c35adf3a": "Better: apply your changes first. They check the signature of calls, and what runs now does not.",
+  "01fd9b5984ac4b89": "Better: check the signature of calls, in the advanced options, if your service signs them.",
+  "7238814f92f78c17": "I accept that calls without a signature start this automation",
+  "49035d9b3ea350d8": "No answer came, and the address is not open. Try again.",
+  "8032a383d2052f36": "Open to the Internet",
+  "f5591903c47b9e5c": "Close this address to the Internet?",
+  "d58f7becc3934975": "Online services can no longer call it. Your devices still can.",
+  "2753f9e924d71656": "Close to the Internet",
+  "f1527ae40a1f99aa": "Your devices only. An online service such as Stripe needs the Internet.",
+  "c87a4df0c539351b": "Open to the Internet once the automation is on. To get the address to give to your service before that, wait for a call above.",
+  "a555fffc89f52c59": "You opened it to the Internet. Whether it can be reached is not known for now.",
+  "4e49fc87ce6b7727": "Opening to the Internet…",
+  "ac178d809f15e296": "Open to the Internet. Whoever knows the address can start the automation: calls need no signature.",
+  "c078233cb85097b6": "Open to the Internet. Only calls signed by your service start the automation.",
+  "2d3e6c3729727408": "You opened it to the Internet, but it cannot be reached.",
+  "7e2c4199fe2dd3ee": "Yunoo tries again by itself every minute.",
+  "0a51c0468a2b30f2": "The first time, it can take ten minutes before online services find it.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " receives nothing while it sleeps or is off. For calls at any time, use a machine that stays on, such as a VPS."
+  ],
+  "3d08d01ccc53b325": "It could not be closed: it may still be open to the Internet. Try again.",
+  "b4c75b9ab00de82f": "This device cannot open it to the Internet or close it: it may not manage access to Yunoo.",
+  "7cb8fffa83af04d9": "Its address closes to the Internet, because calls are no longer signed: online services can no longer call it. You can open it again afterwards.",
+  "328bb0fd1ea6360e": "Its address closes to the Internet, because a call no longer starts it: online services can no longer call it.",
+  "84055aeca58f63a8": "Its address is open to the Internet, and you accepted calls without a signature: whoever knows it will start this new version.",
   "ad12bb645ac898c8": "Nothing to write: its text was empty",
   "0b3aa9010662430d": ["Comment on ", ["item"], " marked as already posted"],
   "8d5bf9548766c607": [["name"], " has finished"],
@@ -10765,6 +10856,9 @@
   "48560f12e066a594": "its project was not found",
   "00e51da6c85eeb2a": "call refused, too many came at once",
   "2ad0814846884156": "call refused, its signature is wrong",
+  "a5156427dc123b15": "its address was closed to the Internet: it no longer checks the signature of calls",
+  "c689a57327001084": "its address was closed to the Internet: it no longer starts on a call",
+  "42263298bbe1b53d": "its address was closed to the Internet: Yunoo could not tell that you opened it here, for example because its data was copied or restored. Open it again if you need it",
   "04e266066a888e92": "call refused, the automation was off",
   "b4741376acbaa2d7": "call received, but the run could not start",
   "da600724d396fe18": "ignored, the same call came again",

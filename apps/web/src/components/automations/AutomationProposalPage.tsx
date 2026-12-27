@@ -42,6 +42,7 @@ import type { CardMark } from "./AutomationCanvas";
 import { Editor } from "./AutomationEditor";
 import { useLostText } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
+import { useInternetText } from "./AutomationInternet";
 import { reviewedChange } from "./automationReview.logic";
 import { openStep, ProposalCanvas, ProposalStepPanel } from "./AutomationProposalCanvas";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -162,6 +163,7 @@ function ChangeReview(
   const services = listed?.services;
   const summary = listed?.automations.find((each) => each.id === automation.id);
   const lostText = useLostText();
+  const internetText = useInternetText(environmentId);
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
   const refuse = useAtomCommand(automationEnvironment.refuseProposal, { reportFailure: false });
@@ -209,8 +211,12 @@ function ChangeReview(
           next: graph,
         })
       : null;
-    if (lost !== null) {
-      const goes = await (requestConfirmDialog(`${gt`Apply the changes?`}\n${lost}`, {
+    setBusy(true);
+    const reach = accept ? await internetText(automation, graph, true) : null;
+    setBusy(false);
+    if (lost !== null || reach !== null) {
+      const asks = [gt`Apply the changes?`, lost, reach].filter(Boolean).join("\n");
+      const goes = await (requestConfirmDialog(asks, {
         variant: "destructive",
         confirmLabel: gt`Apply the changes`,
       }) ?? Promise.resolve(false));

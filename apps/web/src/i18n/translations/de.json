@@ -9644,6 +9644,8 @@
   "834eedadb9ad7fcd": "Ein anderer Dienst ruft diese Adresse auf, wenn dort etwas passiert, und die Automatisierung startet.",
   "4d8d46175c42d6e8": "Dieses Gerät kann die Adresse nicht sehen: Es kann Automatisierungen ansehen, aber nicht ändern.",
   "dbe53bc165c60212": "Die Adresse konnte nicht gelesen werden.",
+  "5b17caafe690dd98": "Das ist ihre Adresse im Internet: Gib sie deinem Dienst.",
+  "d79fda164a72c4b1": "Diese ist für deine Geräte. Ihre Adresse im Internet erscheint hier, solange sie erreichbar ist.",
   "c0d8a8d35995533f": "Die Adresse wurde nicht kopiert: Ihr Browser hat es abgelehnt.",
   "e3a08b14007e4032": "Die Adresse wurde geändert. Kopieren Sie sie und geben Sie sie Ihrem Dienst.",
   "e50155092537f825": "Die Adresse konnte nicht geändert werden: Die alte funktioniert weiterhin.",
@@ -9934,6 +9936,95 @@
   "525d322b7d640dc7": "Sie wurde noch nicht gestartet. Jeder Start erscheint hier mit dem, was sie getan hat.",
   "72a60e13f5c8ce59": "Ältere anzeigen",
   "5d6dcaba35aea90b": "Jedes Mal, wenn sie gestartet ist",
+  "ba7fb33240cf5cd5": [
+    "Yunoo öffnet die Adresse mit Tailscale, das auf ",
+    ["machine"],
+    " fehlt. Installiere es dort und melde dich an."
+  ],
+  "342503407703390a": "Tailscale herunterladen",
+  "01a33f6b1f628caf": [
+    "Tailscale ist auf ",
+    ["machine"],
+    " gestoppt oder abgemeldet. Starte es dort und melde dich an."
+  ],
+  "e363c99b1943af86": [
+    "Tailscale ist auf ",
+    ["machine"],
+    " zu alt. Aktualisiere es dort auf Version 1.102 oder neuer."
+  ],
+  "e129815787b9f218": [
+    "Tailscale hat keine sichere Adresse für ",
+    ["machine"],
+    ". Aktiviere in deinem Tailscale-Konto MagicDNS und HTTPS-Zertifikate."
+  ],
+  "6f86df401b1cadeb": "Diese Einstellungen öffnen",
+  "078a1ce9ed1680a3": [
+    "Dein Tailscale-Konto erlaubt ",
+    ["machine"],
+    " nicht, eine Adresse zum Internet zu öffnen. Erlaube es dort: Tailscale nennt das Funnel."
+  ],
+  "c7c4799482113c88": "So erlaubst du es",
+  "d78432e42ee05abb": [
+    "Tailscale nimmt auf ",
+    ["machine"],
+    " keine Befehle von Yunoo an. Führe dies dort als Administrator aus, mit dem Namen des Kontos, unter dem Yunoo läuft:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "Tailscale nimmt auf ",
+    ["machine"],
+    " keine Befehle von Yunoo an. Führe Yunoo dort unter einem Administratorkonto aus."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "Tailscale nutzt die Ports 8443 und 10000 von ",
+    ["machine"],
+    " schon für etwas anderes. Gib dort einen davon frei."
+  ],
+  "538347fea26ef030": [
+    "Etwas anderes auf ",
+    ["machine"],
+    " hat den Port dieser Adresse belegt. Gib ihn dort frei. Oder schließe alle zum Internet geöffneten Adressen und öffne sie dann wieder: Sie ändern sich dabei."
+  ],
+  "6cb9e5d9969b6aba": [
+    "Ganz Yunoo auf ",
+    ["machine"],
+    " ist über Tailscale schon zum Internet geöffnet. Schließe das zuerst: Hier würde nur diese Adresse geöffnet."
+  ],
+  "aa1930ff70108136": "Was Yunoo von dieser Automatisierung gespeichert hat, startet noch nicht bei einem Aufruf. Versuche es gleich noch einmal.",
+  "e562f95c5c8eaf89": [["organization"], " erlaubt es auf ", ["machine"], " nicht."],
+  "b5d8df7c85ac0417": "Deine Organisation",
+  "465d18f7ce7723be": "Die Adresse konnte nicht zum Internet geöffnet werden.",
+  "41c7b1e934c9fc40": "Diese Adresse zum Internet öffnen?",
+  "863747d12f7b6db8": "Jeder Onlinedienst kann sie dann aufrufen. Sie bleibt geheim, und nur von deinem Dienst signierte Aufrufe starten die Automatisierung.",
+  "7f5fcf2883e94cc9": "Jeder Onlinedienst kann sie dann aufrufen. Sie bleibt geheim, aber wer sie erfährt, kann die Automatisierung starten: Ihre Aufrufe sind nicht signiert.",
+  "72ed675c5f85f4df": "Nur diese Adresse wird geöffnet, nicht der Rest von Yunoo.",
+  "7e5ff3a9f251b88f": "Der Name des Rechners wird öffentlich: Er steht in der Adresse und in öffentlichen Listen von Zertifikaten.",
+  "b091368063f9ed70": "Die Adresse bleibt auch mit späteren Änderungen offen, bis du sie schließt.",
+  "40e66c62c35adf3a": "Besser: Übernimm zuerst deine Änderungen. Sie prüfen die Signatur der Aufrufe, die aktive Version tut das nicht.",
+  "01fd9b5984ac4b89": "Besser: Prüfe in den erweiterten Optionen die Signatur der Aufrufe, wenn dein Dienst sie signiert.",
+  "7238814f92f78c17": "Ich akzeptiere, dass Aufrufe ohne Signatur diese Automatisierung starten",
+  "49035d9b3ea350d8": "Es kam keine Antwort, und die Adresse ist nicht offen. Versuche es noch einmal.",
+  "8032a383d2052f36": "Zum Internet öffnen",
+  "f5591903c47b9e5c": "Diese Adresse zum Internet schließen?",
+  "d58f7becc3934975": "Onlinedienste können sie dann nicht mehr aufrufen. Deine Geräte weiterhin.",
+  "2753f9e924d71656": "Zum Internet schließen",
+  "f1527ae40a1f99aa": "Nur deine Geräte. Ein Onlinedienst wie Stripe braucht das Internet.",
+  "c87a4df0c539351b": "Zum Internet geöffnet, sobald die Automatisierung aktiv ist. Um die Adresse für deinen Dienst schon vorher zu bekommen, warte oben auf einen Aufruf.",
+  "a555fffc89f52c59": "Du hast sie zum Internet geöffnet. Ob sie erreichbar ist, ist gerade nicht bekannt.",
+  "4e49fc87ce6b7727": "Wird zum Internet geöffnet…",
+  "ac178d809f15e296": "Zum Internet geöffnet. Wer die Adresse kennt, kann die Automatisierung starten: Aufrufe brauchen keine Signatur.",
+  "c078233cb85097b6": "Zum Internet geöffnet. Nur von deinem Dienst signierte Aufrufe starten die Automatisierung.",
+  "2d3e6c3729727408": "Du hast sie zum Internet geöffnet, aber sie ist nicht erreichbar.",
+  "7e2c4199fe2dd3ee": "Yunoo versucht es jede Minute von selbst erneut.",
+  "0a51c0468a2b30f2": "Beim ersten Mal kann es zehn Minuten dauern, bis Onlinedienste sie finden.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " empfängt nichts, solange der Rechner schläft oder aus ist. Für Aufrufe zu jeder Zeit nutze einen Rechner, der an bleibt, etwa einen VPS."
+  ],
+  "3d08d01ccc53b325": "Sie konnte nicht geschlossen werden: Vielleicht ist sie noch zum Internet geöffnet. Versuche es noch einmal.",
+  "b4c75b9ab00de82f": "Dieses Gerät kann sie weder zum Internet öffnen noch schließen: Es darf den Zugriff auf Yunoo nicht verwalten.",
+  "7cb8fffa83af04d9": "Ihre Adresse wird zum Internet geschlossen, weil Aufrufe nicht mehr signiert sind: Onlinedienste können sie nicht mehr aufrufen. Du kannst sie danach wieder öffnen.",
+  "328bb0fd1ea6360e": "Ihre Adresse wird zum Internet geschlossen, weil ein Aufruf sie nicht mehr startet: Onlinedienste können sie nicht mehr aufrufen.",
+  "84055aeca58f63a8": "Ihre Adresse ist zum Internet geöffnet, und du hast Aufrufe ohne Signatur akzeptiert: Wer sie kennt, startet diese neue Version.",
   "ad12bb645ac898c8": "Nichts zu schreiben: Der Text war leer",
   "0b3aa9010662430d": ["Kommentar zu ", ["item"], " als bereits veröffentlicht markiert"],
   "8d5bf9548766c607": [["name"], " ist fertig"],
@@ -11037,6 +11128,9 @@
   "48560f12e066a594": "ihr Projekt wurde nicht gefunden",
   "00e51da6c85eeb2a": "Aufruf abgelehnt, zu viele kamen auf einmal",
   "2ad0814846884156": "Aufruf abgelehnt, seine Signatur ist falsch",
+  "a5156427dc123b15": "ihre Adresse wurde zum Internet geschlossen: Sie prüft die Signatur der Aufrufe nicht mehr",
+  "c689a57327001084": "ihre Adresse wurde zum Internet geschlossen: Sie startet nicht mehr bei einem Aufruf",
+  "42263298bbe1b53d": "ihre Adresse wurde zum Internet geschlossen: Yunoo konnte nicht erkennen, dass du sie hier geöffnet hast, etwa weil seine Daten kopiert oder wiederhergestellt wurden. Öffne sie wieder, wenn du sie brauchst",
   "04e266066a888e92": "Aufruf abgelehnt, die Automatisierung war aus",
   "b4741376acbaa2d7": "Aufruf erhalten, aber der Durchlauf konnte nicht starten",
   "da600724d396fe18": "ignoriert, derselbe Aufruf kam noch einmal",

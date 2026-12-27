@@ -1,4 +1,10 @@
-import { AutomationCall, type ServerConfig } from "@yunoo/contracts";
+import {
+  AutomationCall,
+  type AutomationInternet,
+  type AutomationInternetDoor,
+  type AutomationTrigger,
+  type ServerConfig,
+} from "@yunoo/contracts";
 import { isLocalLoopbackHost } from "@yunoo/shared/hostClassification";
 import type { ConnectionTarget } from "@yunoo/client-runtime/connection";
 import * as Schema from "effect/Schema";
@@ -70,3 +76,32 @@ export const onlyItsComputerCalls = (props: {
   (props.config?.auth.policy === "loopback-browser" ||
     props.config?.auth.policy === "desktop-managed-local") &&
   props.config.directEndpoints?.length === 0;
+
+/**
+ * Where an address stands with the Internet: for the owner's devices only, open but reached only
+ * once its automation is on, or how far its opening is. `unknown` before the server says.
+ */
+export const internetStanding = (props: {
+  readonly internet: AutomationInternet;
+  /** What the server says of every open address; null while it did not, or no longer does. */
+  readonly door: AutomationInternetDoor | null;
+  /** Whether a call does something now: it starts the automation, waits, or shows on a screen. */
+  readonly takesCalls: boolean;
+}): "devices" | "off" | "unknown" | "opening" | "open" | "blocked" => {
+  const { door, internet, takesCalls } = props;
+  if (!internet.isOpen) return "devices";
+  if (!takesCalls) return "off";
+  if (door === null) return "unknown";
+  if (door.state === "blocked") return "blocked";
+  return door.state === "open" && door.origin !== undefined ? "open" : "opening";
+};
+
+/** Why the version being applied closes an address open to the Internet, as the server decides. */
+export const closesAddress = (
+  internet: AutomationInternet | undefined,
+  next: AutomationTrigger | null,
+): "noCall" | "unsigned" | null => {
+  if (internet?.isOpen !== true) return null;
+  if (next?.type !== "webhook") return "noCall";
+  return next.verifySignature === true || internet.allowsUnsigned ? null : "unsigned";
+};

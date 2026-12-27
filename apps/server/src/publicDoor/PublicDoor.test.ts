@@ -8,7 +8,7 @@ import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { AutomationId, type ManagedPolicyDocument } from "@yunoo/contracts";
+import { AutomationId, AutomationStorageError, type ManagedPolicyDocument } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -46,6 +46,9 @@ const FUNNEL = (port: number) => [
 interface Addresses {
   isOpen: boolean;
   takesCalls: boolean;
+  allowsUnsigned?: boolean;
+  /** The database does not answer. */
+  isLost?: boolean;
 }
 
 /** One machine: its Tailscale, the folders of its servers, and those a test starts on them. */
@@ -77,17 +80,25 @@ const machine = Effect.gen(function* () {
       PublicDoor.layer.pipe(
         Layer.provide(
           Layer.mock(AutomationHooks.AutomationHooks)({
-            internet: Effect.sync(() => {
+            internet: Effect.suspend(() => {
               reads++;
-              return { open: its.isOpen ? [ID] : [], takesCalls: its.takesCalls };
+              return its.isLost === true
+                ? Effect.fail(new AutomationStorageError({ operation: "read", cause: "lost" }))
+                : Effect.succeed({
+                    open: its.isOpen
+                      ? [{ id: ID, allowsUnsigned: its.allowsUnsigned === true }]
+                      : [],
+                    takesCalls: its.takesCalls,
+                  });
             }),
             internetChanges: Stream.fromPubSub(touches),
-            closeCopied: () => set({ isOpen: false, takesCalls: false }),
-            setInternet: ({ isOpen }) =>
-              Effect.as(set({ isOpen, takesCalls: isOpen }), {
+            // What is unagreed here is not signed either.
+            closeCopied: () => set({ isOpen: false, takesCalls: false, allowsUnsigned: false }),
+            setInternet: ({ isOpen, allowsUnsigned = false }) =>
+              Effect.as(set({ isOpen, takesCalls: isOpen, allowsUnsigned }), {
                 path: "/api/hooks/auto-one/secret",
                 hasKey: true,
-                internet: { isOpen, allowsUnsigned: false },
+                internet: { isOpen, allowsUnsigned },
               }),
           }),
         ),
@@ -220,7 +231,11 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
       tailscale.become({ status: READY, serve: served(8443, "http://127.0.0.1:9", false) });
       assert.strictEqual((yield* openedOnce).origin, "https://box.tail1234.ts.net:10000");
       assert.lengthOf(tailscale.running(), 0);
-      assert.deepStrictEqual(yield* readLedger, { open: [ID], servePort: 10_000, process: null });
+      assert.deepStrictEqual(yield* readLedger, {
+        open: [{ id: ID, allowsUnsigned: false }],
+        servePort: 10_000,
+        process: null,
+      });
       // 8443 is free now, but services know the address with the other.
       tailscale.become({ status: READY });
       yield* Effect.gen(function* () {
@@ -322,7 +337,7 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
           const second = yield* start({ home: copy, address: its });
           yield* second.settled;
           yield* second.becomes("closed");
-          assert.deepStrictEqual(its, { isOpen: false, takesCalls: false });
+          assert.isFalse(its.isOpen);
         }).pipe(Effect.scoped);
         assert.deepStrictEqual(tailscale.running(), [command]);
       }
@@ -337,7 +352,7 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
         const { becomes, settled } = yield* start();
         yield* settled;
         yield* becomes("closed");
-        assert.deepStrictEqual(address, { isOpen: false, takesCalls: false });
+        assert.isFalse(address.isOpen);
       }).pipe(Effect.scoped);
       yield* openedOnce;
       NodeFS.writeFileSync(ledger, "{");
@@ -359,11 +374,15 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
       NodeFS.rmSync(ledger);
       NodeFS.mkdirSync(ledger);
       yield* Effect.gen(function* () {
-        const { door } = yield* start();
+        const { door, becomes } = yield* start();
         assert.strictEqual(yield* refusal(door), "AutomationStorageError");
+        assert.isTrue(address.isOpen);
+        assert.lengthOf(tailscale.changes(), opened);
+        // Read again at last, it opens for the next address without waiting.
+        NodeFS.rmdirSync(ledger);
+        yield* door.setHook({ id: ID, isOpen: true });
+        yield* becomes("open");
       }).pipe(Effect.scoped);
-      assert.isTrue(address.isOpen);
-      assert.lengthOf(tailscale.changes(), opened);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -396,6 +415,70 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.live("opens nothing in a folder put in place of the one it was opened in", () =>
+    Effect.gen(function* () {
+      const { tailscale, address, home, directory, openedOnce, start } = yield* machine;
+      yield* openedOnce;
+      // Kept, so that its inode is not given again.
+      const data = NodePath.join(home, "userdata");
+      NodeFS.renameSync(data, NodePath.join(directory, "before"));
+      copied(NodePath.join(directory, "before"), data);
+      const { becomes, settled } = yield* start();
+      yield* settled;
+      yield* becomes("closed");
+      assert.isFalse(address.isOpen);
+      assert.lengthOf(tailscale.changes(), 1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("takes back an agreement to unsigned calls that an older backup brings", () =>
+    Effect.gen(function* () {
+      const { address, readLedger, openedOnce, start } = yield* machine;
+      const agreement = Effect.map(readLedger, ({ open }) => open);
+      yield* Effect.gen(function* () {
+        const { door, set, becomes } = yield* start();
+        yield* door.setHook({ id: ID, isOpen: true, allowsUnsigned: true });
+        yield* becomes("open");
+        assert.deepStrictEqual(yield* agreement, [{ id: ID, allowsUnsigned: true }]);
+        yield* set({ isOpen: false, takesCalls: false });
+        yield* becomes("closed");
+      }).pipe(Effect.scoped);
+      // Its calls are signed now, and the agreement is gone.
+      yield* openedOnce;
+      assert.deepStrictEqual(yield* agreement, [{ id: ID, allowsUnsigned: false }]);
+      address.allowsUnsigned = true;
+      const { becomes, settled } = yield* start();
+      yield* settled;
+      yield* becomes("closed");
+      assert.isFalse(address.isOpen);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("closes once it can read again that no address is open, though nothing else moves", () =>
+    Effect.gen(function* () {
+      const { tailscale, address, start } = yield* machine;
+      const { door, set, becomes } = yield* start();
+      yield* door.setHook({ id: ID, isOpen: true });
+      yield* becomes("open");
+      yield* set({ isOpen: false, takesCalls: false, isLost: true });
+      address.isLost = false;
+      yield* becomes("closed");
+      assert.lengthOf(tailscale.running(), 0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("does not open while all of this server is public", () =>
+    Effect.gen(function* () {
+      const { tailscale, start } = yield* machine;
+      const { set, becomes, settled, port } = yield* start();
+      yield* settled;
+      tailscale.become({ status: READY, serve: served(443, `http://127.0.0.1:${port}`, true) });
+      yield* set({ isOpen: true, takesCalls: true });
+      yield* becomes("blocked", "alreadyPublic");
+      assert.deepStrictEqual(tailscale.changes(), []);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.live("says why it stays closed once Tailscale refuses, and takes no port in use", () =>
     Effect.gen(function* () {
       const { tailscale, rewriteLedger, openedOnce, start } = yield* machine;
@@ -420,16 +503,17 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
 
   it.live("stays closed where an organization forbids webhooks", () =>
     Effect.gen(function* () {
-      const { tailscale, address, start } = yield* machine;
-      Object.assign(address, { isOpen: true, takesCalls: true });
+      const { tailscale, openedOnce, start } = yield* machine;
+      yield* openedOnce;
       const { door, becomes, settled } = yield* start({
         policy: { schemaVersion: 1, organization: "Acme", limits: { webhookTasks: false } },
       });
       const refused = yield* Effect.flip(door.setHook({ id: ID, isOpen: true }));
       assert.deepInclude(refused, { problem: "blockedByPolicy", organization: "Acme" });
       yield* settled;
-      yield* becomes("closed");
-      assert.deepStrictEqual(tailscale.changes(), []);
+      const forbidden = yield* becomes("blocked", "blockedByPolicy");
+      assert.strictEqual(forbidden.organization, "Acme");
+      assert.lengthOf(tailscale.changes(), 1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
