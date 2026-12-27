@@ -1307,6 +1307,24 @@ it("keeps every line in place as new runs come above", async () => {
   ]);
 });
 
+it("keeps the oldest line of a whole history on screen as one more joins", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const old = [line("run-9", at(24, 9)), line("run-8", at(24, 8))];
+  server.pages = { "": { entries: old, next: null } };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByRole("link")).toHaveLength(2);
+
+  const first = cutAfter(line("run-10", at(24, 10)), line("run-9", at(24, 9)));
+  server.pages = { "": first, [first.next!]: { entries: [old[1]!], next: null } };
+  nowRan(ran("completed", approved, { updatedAt: at(24, 11) }));
+  await expect.element(history.getByRole("link")).toHaveLength(3);
+  await expect
+    .element(history.getByRole("button", { name: "Show older ones" }))
+    .not.toBeInTheDocument();
+});
+
 it("says where lines are missing when half of a page cannot be read", async () => {
   await using _window = await seed();
   server.detail = ran("completed", approved);

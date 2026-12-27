@@ -352,18 +352,22 @@ export const fakeTracker = () => {
       listings.push(what);
       const meanwhile = once.listed;
       once.listed = Effect.void;
-      return failing.reads === null
-        ? meanwhile
-        : Effect.fail(
-            new WorkflowForgeError({
-              reason: failing.reads,
-              trouble: failing.trouble,
-              isLost: failing.isLost,
-              service: "linear",
-              account: "linear.app",
-              project: "atelier",
-            }),
-          );
+      const { reads } = failing;
+      return Effect.andThen(
+        meanwhile,
+        reads === null
+          ? Effect.void
+          : Effect.fail(
+              new WorkflowForgeError({
+                reason: reads,
+                trouble: failing.trouble,
+                isLost: failing.isLost,
+                service: "linear",
+                account: "linear.app",
+                project: "atelier",
+              }),
+            ),
+      );
     });
 
   const service = WorkflowForge.of({

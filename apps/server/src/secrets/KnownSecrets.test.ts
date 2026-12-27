@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AUTOMATION_LIMITS, type AutomationGraph, type AutomationValue } from "@yunoo/contracts";
+import { AUTOMATION_LIMITS, AutomationGraph, type AutomationValue } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type * as Schema from "effect/Schema";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -17,6 +17,8 @@ import * as LogMask from "../observability/LogMask.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "./KnownSecrets.ts";
+
+const isGraph = Schema.is(AutomationGraph);
 
 /** A server whose secrets folder is `write`'s to fill. */
 const withSecrets = <A, E>(
@@ -246,6 +248,44 @@ it.effect("a graph shown loses none of its text to a secret shorter than its mar
       assert.strictEqual(kept.steps[0]?.title, `${last.slice(0, -10)}${WITHHELD}`);
       const many = KnownSecrets.maskedGraph(on, graph("hunter22".repeat(25)));
       assert.strictEqual(many.steps[0]?.title, WITHHELD.repeat(20));
+    }),
+  ),
+);
+
+it.effect("a text too long for its field costs the others nothing, and shows no secret", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("key", "hunter22");
+      const { mask } = yield* KnownSecrets.KnownSecrets;
+      const on = yield* mask;
+      const graph = (...titles: ReadonlyArray<string>): AutomationGraph => ({
+        trigger: { type: "manual" },
+        steps: titles.map((title, index) => ({
+          id: `tell-${index}`,
+          title,
+          type: "notify",
+          message: [{ text: `${title} to Paul` }],
+        })),
+        links: [{ from: "trigger", to: "tell-0" }],
+      });
+      const said = "hunter22, then hunter22 for Paul";
+      const full = `hunter22${"a".repeat(AUTOMATION_LIMITS.title - 8)}`;
+      const held = graph(said, full, said, full);
+      const shown = KnownSecrets.maskedGraph(on, held);
+      const whole = `${WITHHELD}, then ${WITHHELD} for Paul`;
+      assert.deepStrictEqual(
+        shown.steps.map((step) => step.title),
+        [whole, `${WITHHELD}${full.slice(8, -2)}`, whole, `${WITHHELD}${full.slice(8, -2)}`],
+      );
+      // The message of the step has more room than its title.
+      assert.deepStrictEqual(
+        shown.steps.map((step) => (step.type === "notify" ? step.message : null)),
+        [whole, `${WITHHELD}${full.slice(8)}`, whole, `${WITHHELD}${full.slice(8)}`].map((text) => [
+          { text: `${text} to Paul` },
+        ]),
+      );
+      assert.notInclude(JSON.stringify(shown), "hunter");
+      assert.isTrue(isGraph(shown));
     }),
   ),
 );
