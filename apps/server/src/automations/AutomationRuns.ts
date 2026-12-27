@@ -185,6 +185,11 @@ type EventCode =
   /** Paused after `count` starts in an hour, its own or those of every automation here. */
   | "tooManyStarts"
   | "tooManyStartsHere"
+  /** Published, it no longer checks signatures, or no longer starts on a call. */
+  | "closedUnsigned"
+  | "closedNoCall"
+  /** It was open in a copy or an older backup of the database, where its owner did not open it. */
+  | "closedCopied"
   /** The same as `tooManyStarts`, for one with no bot that writes in an app. */
   | "tooManyWrites"
   /** Paused as `count` starts came while it made those it had kept: it may start itself. */
@@ -315,6 +320,10 @@ export class AutomationRuns extends Context.Service<
       kind: "refused" | "duplicate",
       reason: string,
       code: CallCode,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Closes addresses open to the Internet that their owner did not open on this server. */
+    readonly closeCopied: (
+      ids: ReadonlyArray<AutomationId>,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Withholds a key no longer in use from the example; the tries made on it stay good. */
     readonly forgetKey: (
@@ -960,6 +969,67 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }),
     );
   });
+
+  /**
+   * An address open to the Internet closes when the version being published takes calls nobody
+   * signs, which its owner has not agreed to, or none. A version that checks them ends an agreement.
+   */
+  const checkInternet = Effect.fn("AutomationRuns.checkInternet")(function* (
+    id: AutomationId,
+    trigger: AutomationGraph["trigger"],
+  ) {
+    const [open] = yield* sql<{ readonly allowsUnsigned: number }>`
+        SELECT allows_unsigned AS "allowsUnsigned" FROM automation_hooks
+        WHERE automation_id = ${id} AND is_public = 1
+      `;
+    if (open === undefined) return;
+    const isSigned = trigger?.type === "webhook" && trigger.verifySignature === true;
+    const staysOpen = isSigned || (trigger?.type === "webhook" && open.allowsUnsigned === 1);
+    if (isSigned || !staysOpen) {
+      yield* sql`
+          UPDATE automation_hooks SET is_public = ${staysOpen ? 1 : 0}, allows_unsigned = 0
+          WHERE automation_id = ${id}
+        `;
+    }
+    if (staysOpen) return;
+    yield* trigger?.type === "webhook"
+      ? noted(
+          id,
+          "cancelled",
+          "Its address was closed to the Internet: it no longer checks the signature of calls.",
+          { code: "closedUnsigned" },
+        )
+      : noted(
+          id,
+          "cancelled",
+          "Its address was closed to the Internet: it no longer starts on a call.",
+          { code: "closedNoCall" },
+        );
+  }, Effect.mapError(storageFailed));
+
+  const closeCopied = Effect.fn("AutomationRuns.closeCopied")(function* (
+    ids: ReadonlyArray<AutomationId>,
+  ) {
+    yield* sql.withTransaction(
+      Effect.forEach(
+        ids,
+        Effect.fnUntraced(function* (id) {
+          yield* sql`
+            UPDATE automation_hooks SET is_public = 0, allows_unsigned = 0
+            WHERE automation_id = ${id}
+          `;
+          yield* noted(
+            id,
+            "cancelled",
+            "Its address was closed to the Internet: nothing here says that you opened it on this server, as when Yunoo's data is copied or restored.",
+            { code: "closedCopied" },
+          );
+        }),
+        { discard: true },
+      ),
+    );
+    yield* automations.touched;
+  }, Effect.mapError(storageFailed));
 
   const noteCall: AutomationRuns["Service"]["noteCall"] = Effect.fn("AutomationRuns.noteCall")(
     function* (id, kind, reason, code) {
@@ -4050,6 +4120,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     noteCall,
 
+    closeCopied,
+
     forgetKey,
 
     events: Effect.fn("AutomationRuns.events")(function* (input) {
@@ -4095,6 +4167,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const published = yield* automations.publish(
         input,
         Effect.fnUntraced(function* ({ trigger }) {
+          yield* checkInternet(input.id, trigger);
           if (Option.isNone(before) || before.value !== watchedBy(trigger)) {
             yield* inbox.forgetWatch(input.id);
           } else if (
