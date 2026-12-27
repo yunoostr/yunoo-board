@@ -1580,46 +1580,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect("keeps a branch's PR with its checkout once the repository is renamed", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("yunoo-git-manager-");
-      yield* initRepo(repoDir);
-      const originDir = yield* createBareRemote();
-      yield* runGit(repoDir, ["remote", "add", "origin", originDir]);
-      yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
-      yield* runGit(repoDir, ["checkout", "-b", "feature"]);
-      yield* runGit(repoDir, ["push", "-u", "origin", "feature"]);
-      yield* configureVisibleRemoteUrlWithLocalRewrite(
-        repoDir,
-        "origin",
-        "https://git.cafe/me/app.git",
-        originDir,
-      );
-      const { manager } = yield* makeManager({
-        providerScenario: {
-          kind: "gitcafe",
-          prListOtherwise: [
-            {
-              number: 1,
-              title: "Renamed since",
-              url: "https://git.cafe/me/renamed/pulls/1",
-              askedUrl: "https://git.cafe/me/app/pulls/1",
-              baseRefName: "main",
-              headRefName: "feature",
-              isCrossRepository: false,
-              headRepositoryNameWithOwner: "me/app",
-              headRepositoryOwnerLogin: "me",
-            },
-          ],
-        },
-      });
-      expect(yield* manager.branchPullRequest({ cwd: repoDir, branch: "feature" })).toMatchObject({
-        url: "https://git.cafe/me/renamed/pulls/1",
-        repositoryKey: "git.cafe/me/app",
-      });
-    }),
-  );
-
   it.effect.each([
     { remoteUrl: "git@gitlab.com:Group/Subgroup/Fork.git", setUpstream: true },
   ] as const)(

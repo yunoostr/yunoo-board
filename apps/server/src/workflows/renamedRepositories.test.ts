@@ -1,10 +1,10 @@
 // A project whose repository was renamed at its host: its checkout still has the old name, the host
-// redirects it, and what is in it has one address everywhere.
+// redirects it, and it stays the project's own by either name.
 import { assert, it } from "@effect/vitest";
 import { SourceControlProviderKind } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 
-import { causeOf } from "../automations/stepFailures.ts";
+import { causeOf, failureOf } from "../automations/stepFailures.ts";
 import {
   answers,
   clientOf,
@@ -13,6 +13,7 @@ import {
   HOSTS,
   projectId,
 } from "./testing/hostedForge.ts";
+import * as WorkflowForge from "./WorkflowForge.ts";
 
 const CASES = HOSTS.map((host) => ({ host, name: host.kind }));
 
@@ -37,47 +38,34 @@ it.effect.each(CASES)("gives an issue one address, listed or read: $name", ({ ho
   }),
 );
 
-it.effect.each(CASES)("gives a pull request one address, listed or read: $name", ({ host }) =>
-  Effect.gen(function* () {
-    const { forge, sourceControl } = yield* hostedForge(host, clientOf(renamed(host)));
-    const url = addressOf(host, "pulls", 8);
-    const [listed] = yield* forge.pullRequests.list({ project: projectId, state: "open" });
-    assert.strictEqual(listed?.url, url);
-    const asked = `https://${host.host}${host.address.pulls}8`;
-    const address = { project: projectId, url: asked };
-    assert.strictEqual((yield* forge.pullRequests.read(address)).url, url);
-    assert.strictEqual((yield* forge.pullRequests.read({ ...address, url })).url, url);
-
-    const checkout = {
-      cwd: "/home/me/app",
-      context: {
-        provider: {
-          kind: SourceControlProviderKind.make(host.kind),
-          name: host.kind,
-          baseUrl: `https://${host.host}`,
+it.effect.each(CASES)(
+  "keeps the address the checkout knows for a branch's pull request: $name",
+  ({ host }) =>
+    Effect.gen(function* () {
+      const { sourceControl } = yield* hostedForge(host, clientOf(renamed(host)));
+      const checkout = {
+        cwd: "/home/me/app",
+        context: {
+          provider: {
+            kind: SourceControlProviderKind.make(host.kind),
+            name: host.kind,
+            baseUrl: `https://${host.host}`,
+          },
+          remoteName: "origin",
+          remoteUrl: `https://${host.host}/me/app.git`,
         },
-        remoteName: "origin",
-        remoteUrl: `https://${host.host}/me/app.git`,
-      },
-    };
-    // The checkout knows its repository by the old name, which is how its branches are matched.
-    const known = {
-      url,
-      askedUrl: asked,
-      isCrossRepository: false,
-      headRepositoryNameWithOwner: "me/app",
-    };
-    assert.deepInclude(
-      yield* sourceControl.getChangeRequest({ ...checkout, reference: "8" }),
-      known,
-    );
-    const [found] = yield* sourceControl.listChangeRequests({
-      ...checkout,
-      headSelector: "fix",
-      state: "open",
-    });
-    assert.deepInclude(found, known);
-  }),
+      };
+      // Threads were linked to it by this address, and are matched by it.
+      const url = `https://${host.host}${host.address.pulls}8`;
+      const read = yield* sourceControl.getChangeRequest({ ...checkout, reference: "8" });
+      assert.strictEqual(read.url, url);
+      const [listed] = yield* sourceControl.listChangeRequests({
+        ...checkout,
+        headSelector: "fix",
+        state: "open",
+      });
+      assert.strictEqual(listed?.url, url);
+    }),
 );
 
 it.effect.each(CASES)("knows the project's own items by either name: $name", ({ host }) =>
@@ -111,6 +99,28 @@ it.effect.each(CASES)("does not take an outage for another project: $name", ({ h
         items.owns({ project: projectId, url: addressOf(host, what, 8) }),
       );
       assert.strictEqual(causeOf(error).service, host.kind);
+    }
+  }),
+);
+
+it.effect.each(CASES)("tells a bot of the outage, not of another project: $name", ({ host }) =>
+  Effect.gen(function* () {
+    const { forge } = yield* hostedForge(
+      host,
+      clientOf((path) => (path.endsWith("/repos/me/app") ? { status: 503 } : renamed(host)(path))),
+    );
+    const { issues, pullRequests } = WorkflowForge.readingOwn(forge);
+    const at = (what: "issues" | "pulls") => ({
+      project: projectId,
+      url: `https://${host.host}${host.address[what]}8`,
+    });
+    for (const error of [
+      yield* Effect.flip(issues.read(at("issues"))),
+      yield* Effect.flip(pullRequests.read(at("pulls"))),
+    ]) {
+      const { reason, failure } = failureOf(error);
+      assert.strictEqual(failure.code, "unavailable");
+      assert.notInclude(reason, "renamed");
     }
   }),
 );

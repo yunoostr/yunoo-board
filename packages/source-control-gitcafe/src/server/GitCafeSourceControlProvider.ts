@@ -203,34 +203,21 @@ export const make = Effect.gen(function* () {
       detail,
       ...(cause === undefined ? {} : { cause }),
     });
-  const respond = (
-    operation: string,
-    cwd: string,
-    request: Omit<GitCafeApi.GitCafeApiRequest, "operation">,
-  ) =>
-    api
-      .response({ ...request, operation })
-      .pipe(Effect.mapError((cause) => error(operation, cwd, cause.detail, cause)));
-  const decode =
-    <S extends Schema.Codec<unknown, unknown, never, never>>(
-      operation: string,
-      cwd: string,
-      schema: S,
-    ) =>
-    (raw: string) =>
-      Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
-        Effect.mapError((cause) =>
-          error(operation, cwd, "GitCafe returned an unreadable response.", cause),
-        ),
-      );
   const read = <S extends Schema.Codec<unknown, unknown, never, never>>(
     operation: string,
     cwd: string,
     request: Omit<GitCafeApi.GitCafeApiRequest, "operation">,
     schema: S,
   ) =>
-    respond(operation, cwd, request).pipe(
-      Effect.flatMap(({ text }) => decode(operation, cwd, schema)(text)),
+    api.request({ ...request, operation }).pipe(
+      Effect.mapError((cause) => error(operation, cwd, cause.detail, cause)),
+      Effect.flatMap((raw) =>
+        Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
+          Effect.mapError((cause) =>
+            error(operation, cwd, "GitCafe returned an unreadable response.", cause),
+          ),
+        ),
+      ),
     );
   const resolveTarget = Effect.fn("GitCafeSourceControlProvider.resolveTarget")(function* (
     operation: string,
@@ -294,29 +281,18 @@ export const make = Effect.gen(function* () {
         input.cwd,
         "A GitCafe pull request is a number or a git.cafe pull request URL.",
       );
-    const { text, url: answeredFrom } = yield* respond("getChangeRequest", input.cwd, {
-      host: target.host,
-      path: `/repos/${target.repository}/pulls/${number}`,
-    });
-    // A renamed repository, or one the pull request moved to, answers from its own address.
-    const repository = GitCafeHosts.repositoryAnswering(answeredFrom, "pulls");
-    if (repository === null)
-      return yield* error(
-        "getChangeRequest",
-        input.cwd,
-        "GitCafe did not say where this pull request is now.",
-      );
-    const pull = yield* decode("getChangeRequest", input.cwd, PullDetail)(text);
-    const urlIn = (name: string) => `https://${target.host}/${name}/pulls/${pull.number}`;
+    const pull = yield* read(
+      "getChangeRequest",
+      input.cwd,
+      { host: target.host, path: `/repos/${target.repository}/pulls/${number}` },
+      PullDetail,
+    );
     const owner = target.repository.split("/")[0] ?? null;
     return {
       provider: SourceControlProviderKind.make("gitcafe"),
       number: pull.number,
       title: pull.title,
-      url: urlIn(repository),
-      ...(repository.toLowerCase() === target.repository.toLowerCase()
-        ? {}
-        : { askedUrl: urlIn(target.repository) }),
+      url: `https://${target.host}/${target.repository}/pulls/${pull.number}`,
       baseRefName: pull.targetBranch,
       headRefName: pull.sourceBranch,
       ...(pull.headOid ? { headSha: pull.headOid } : {}),

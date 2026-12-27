@@ -10,6 +10,7 @@ import {
   type IssueListProjectError,
   type IssueListResult,
   type IssueListState,
+  IssueOperationError,
   type IssuePriority,
   IssueRef,
   IssueUnavailableError,
@@ -500,6 +501,7 @@ export class WorkflowForge extends Context.Service<
 
 const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);
 const isIssueUnavailable = Schema.is(IssueUnavailableError);
+const isIssueOperation = Schema.is(IssueOperationError);
 
 /**
  * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
@@ -636,7 +638,7 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
   const notOwn = (reason: string) => Effect.fail(new WorkflowForgeError({ reason }));
   const otherIssue = notOwn("This issue is not in the project's own team or repository.");
   const otherPullRequest = notOwn("This pull request is not in a repository of the project.");
-  /** Whether what was read is still the project's; not known, it is not. */
+  /** Whether what was read is still the project's. An error's own words could tell where it went. */
   const isStill = (
     owns: typeof issues.owns,
     asked: { readonly project: string; readonly url: string },
@@ -644,7 +646,18 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
   ) =>
     found.url === asked.url
       ? Effect.succeed(true)
-      : owns({ project: asked.project, url: found.url }).pipe(Effect.orElseSucceed(() => false));
+      : owns({ project: asked.project, url: found.url }).pipe(
+          Effect.catch(({ cause, trouble = "unavailable" }) =>
+            isIssueOperation(cause) && cause.reason === "not-found"
+              ? Effect.succeed(false)
+              : Effect.fail(
+                  new WorkflowForgeError({
+                    reason: "Could not check that this is still in the project",
+                    trouble,
+                  }),
+                ),
+          ),
+        );
   return WorkflowForge.of({
     issues: {
       ...issues,

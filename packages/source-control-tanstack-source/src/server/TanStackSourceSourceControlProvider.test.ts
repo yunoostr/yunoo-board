@@ -36,22 +36,6 @@ const PULL = {
   changedFiles: null,
 };
 
-/** The API over `request`, answering from where `foundAt` says a path is now. */
-const apiOf = (
-  request: TanStackSourceApi.TanStackSourceApi["Service"]["request"],
-  foundAt = (path: string) => path,
-) =>
-  TanStackSourceApi.TanStackSourceApi.of({
-    request,
-    response: (input) =>
-      Effect.map(request(input), (text) => ({
-        status: 200,
-        headers: {},
-        text,
-        url: `https://${input.host}/api/v1${foundAt(input.path)}`,
-      })),
-  });
-
 function checkout(options: {
   readonly recordedOwner: string | null;
   readonly isAncestor: boolean;
@@ -59,20 +43,18 @@ function checkout(options: {
   readonly force?: boolean;
   /** The checkout's remote the request came through, when it is not the primary one. */
   readonly remote?: { readonly name: string; readonly url: string };
-  /** The name Source gives the repository now. */
-  readonly renamedTo?: string;
 }) {
   const git: Array<string> = [];
   const config = new Map<string, string>(
     options.recordedOwner === null ? [] : [[OWNER_KEY, options.recordedOwner]],
   );
-  const api = apiOf(
-    (input) =>
+  const api = TanStackSourceApi.TanStackSourceApi.of({
+    request: (input) =>
       input.path === "/repos/acme/web/pulls/42"
         ? Effect.succeed(JSON.stringify({ ...PULL, ...options.pull }))
         : Effect.die(`unexpected ${input.path}`),
-    (path) => path.replace("acme/web", options.renamedTo ?? "acme/web"),
-  );
+    response: () => Effect.die("unexpected response read"),
+  });
   const host = TestSourceControlHost.layer({
     git: {
       resolvePrimaryRemoteName: () => Effect.succeed("origin"),
@@ -227,52 +209,22 @@ describe("TanStackSourceSourceControlProvider.checkoutChangeRequest from a compa
   });
 });
 
-describe("TanStackSourceSourceControlProvider.checkoutChangeRequest after a rename", () => {
-  it.effect("keeps the checkout's own remote, and its branch for a fork's head", () => {
-    const remote = { name: "upstream", url: REMOTE };
-    const renamed = { isAncestor: true, remote, renamedTo: "acme/site" };
-    const own = checkout({ ...renamed, recordedOwner: null, pull: { headRepo: "acme/site" } });
-    const fork = checkout({ ...renamed, recordedOwner: "acme/web#42" });
-    return Effect.gen(function* () {
-      yield* own.run;
-      assert.deepStrictEqual(own.git, [
-        "fetch upstream fix-thing:fix-thing",
-        "upstream fix-thing upstream/fix-thing",
-        "switch fix-thing",
-      ]);
-      yield* fork.run;
-      assert.include(fork.git, "checkout --no-track -B pr-42 refs/remotes/upstream/pull/42 --");
-    });
-  });
-
-  it.effect("still takes a private pull request's branch from the companion", () => {
-    const { run, git } = checkout({
-      recordedOwner: null,
-      isAncestor: true,
-      pull: { headRepo: "acme/site.private" },
-      renamedTo: "acme/site",
-    });
-    return Effect.gen(function* () {
-      yield* run;
-      assert.include(git, "fetch acme fix-thing:fix-thing");
-      assert.include(git, "remote acme https://source.tanstack.com/@acme/site.private.git");
-    });
-  });
-});
-
 describe("TanStackSourceSourceControlProvider private pull requests", () => {
   it.effect("asks Source for the companion and opens the pull request as private", () => {
     const requests: Array<{ method: string; path: string; body: unknown }> = [];
-    const api = apiOf((input) => {
-      requests.push({ method: input.method ?? "GET", path: input.path, body: input.body });
-      return Effect.succeed(
-        JSON.stringify({
-          owner: "acme",
-          name: "web.private",
-          defaultBranch: null,
-          cloneUrl: "https://source.tanstack.com/@acme/web.private.git",
-        }),
-      );
+    const api = TanStackSourceApi.TanStackSourceApi.of({
+      request: (input) => {
+        requests.push({ method: input.method ?? "GET", path: input.path, body: input.body });
+        return Effect.succeed(
+          JSON.stringify({
+            owner: "acme",
+            name: "web.private",
+            defaultBranch: null,
+            cloneUrl: "https://source.tanstack.com/@acme/web.private.git",
+          }),
+        );
+      },
+      response: () => Effect.die("unexpected response read"),
     });
     const files = FileSystem.layerNoop({ readFileString: () => Effect.succeed("Body") });
     return Effect.gen(function* () {
