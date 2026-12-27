@@ -1259,6 +1259,12 @@ export const AutomationSummary = Schema.Struct({
   /** The services its issue and pull request steps act on, each once, by kind. */
   stepServices: Schema.optionalKey(Schema.Array(Schema.String)),
   lastRun: Schema.optionalKey(Schema.NullOr(AutomationLastRun)),
+  /**
+   * The server was off the last time its scheduled task was to run, and the task neither ran nor
+   * changed since. What `lastRun` says is older. Absent while a run of it is not over, or stopped
+   * on a step.
+   */
+  missedWhileOff: Schema.optionalKey(Schema.Boolean),
   /** When its time or interval starts it next, while it is on. */
   nextRunAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   /** When it was paused, while it is. */

@@ -4772,6 +4772,13 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
+  "a172cee35d9c69a7": [
+    "Puede que este paso siga ejecutándose en ",
+    ["machine"],
+    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el trabajo allí si hace falta."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " no ha confirmado que este paso se detuviera, así que puede que siga ejecutándose allí. Yunoo vuelve a pedirlo por sí solo. Un enlace de solo lectura a ",
@@ -10948,6 +10955,7 @@
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
   "a4e59a231ef415b5": "Aún no se ha ejecutado",
+  "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
   "0876f8935209f047": ["Prompt enviado ", ["when"], ", pero el agente no terminó"],
   "b2626189c12d1495": ["Detenida ", ["when"], ": un paso falló"],
   "de6c216bb395aaed": ["Detenida ", ["when"], ": el paso «", ["step"], "» falló"],
@@ -11015,6 +11023,13 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "22bcc71c34dd3ae7": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el bot allí si hace falta."
   ],
   "48c10e738b2089e9": [
     "La ejecución se detuvo, pero ",
@@ -12074,6 +12089,7 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "c728c3edc2017399": "No volvió ninguna respuesta: puede que tu elección se haya recibido. Puedes elegir otra vez sin riesgo, solo cuenta la primera elección recibida.",
   "d21029ee04664d68": "No se ha archivado. Vuelve a intentarlo.",
+  "a45ce028110cf674": "El bot se ha detenido",
   "d27377e3d05dde53": "Archivar",
   "5294a6e0cc28ce36": "Esto se hace en un ordenador.",
   "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
@@ -12135,6 +12151,7 @@
   "c9c000c7afae13bd": "Has respondido.",
   "9bd09744be886094": ["Has respondido: ", ["answer"]],
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
+  "dfaeab20c8c7069c": "El bot se ha detenido, o indicaste que lo hizo.",
   "5a82e9a79fe278f7": "Este mensaje está archivado.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
@@ -12148,6 +12165,13 @@
     "» por sí misma."
   ],
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
+  "a0860bb5ceacad51": ["Puede que un bot siga trabajando en ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» siga trabajando en ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "El flujo de trabajo «",
     ["workflow"],
@@ -14666,28 +14690,5 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "dfaeab20c8c7069c": "El bot se ha detenido, o indicaste que lo hizo.",
-  "a0860bb5ceacad51": ["Puede que un bot siga trabajando en ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "Puede que el bot del paso «",
-    ["step"],
-    "» siga trabajando en ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "El bot se ha detenido",
-  "a172cee35d9c69a7": [
-    "Puede que este paso siga ejecutándose en ",
-    ["machine"],
-    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el trabajo allí si hace falta."
-  ],
-  "22bcc71c34dd3ae7": [
-    "La ejecución se detuvo, pero ",
-    ["machine"],
-    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el bot allí si hace falta."
-  ]
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

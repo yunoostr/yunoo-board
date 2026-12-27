@@ -880,6 +880,16 @@ describe("pausing and turning back on", () => {
     expect(screen.page.textContent).not.toContain("its last run stopped");
   });
 
+  it("says that the last planned time was missed, whatever the run before it did", () => {
+    for (const status of ["completed", "unfinished"]) {
+      const lastRun = { status, startedAt: at(26, 9), endedAt: at(26, 9), detail: null };
+      server.machines = [listed([automation({ lastRun, missedWhileOff: true })])];
+      using screen = list();
+      expect(screen.page.textContent).toContain("The last planned time was missed: Yunoo was off");
+      expect(screen.page.textContent).not.toMatch(/a step failed|did not finish|: finished/);
+    }
+  });
+
   it("says that a prompt was sent and its agent did not finish, with its run", async () => {
     const lastRun = {
       status: "unfinished",

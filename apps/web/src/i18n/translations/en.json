@@ -465,6 +465,13 @@
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
   ],
+  "a172cee35d9c69a7": [
+    "This step may still be running on ",
+    ["machine"],
+    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the work there if needed."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ",
@@ -10327,6 +10334,7 @@
   "581c251c13798dd4": "Not watching yet: it could not read its project. It tries again every minute.",
   "93efe2d31392f93f": "Paused",
   "f0448589a20f31cc": ["Paused since ", ["when"]],
+  "f8b9525ede6a6bf5": "The last planned time was missed: Yunoo was off",
   "418c1721efc9c9e5": ["Running since ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": finished"],
   "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
@@ -10548,6 +10556,13 @@
     "The link to ",
     ["machine"],
     " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
+  ],
+  "22bcc71c34dd3ae7": [
+    "The run was stopped, but ",
+    ["machine"],
+    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the bot there if needed."
   ],
   "48c10e738b2089e9": [
     "The run was stopped, but ",
@@ -24587,19 +24602,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "a172cee35d9c69a7": [
-    "This step may still be running on ",
-    ["machine"],
-    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
-    ["machine"],
-    ", and stop the work there if needed."
-  ],
-  "22bcc71c34dd3ae7": [
-    "The run was stopped, but ",
-    ["machine"],
-    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
-    ["machine"],
-    ", and stop the bot there if needed."
-  ]
+  "f105ebba00bd4f07": "Could not start a review guide"
 }

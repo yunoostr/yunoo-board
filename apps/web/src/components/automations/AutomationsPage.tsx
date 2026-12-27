@@ -379,6 +379,9 @@ function useAutomationLine() {
     if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong(run)) {
       return releasing.line(automation);
     }
+    if (automation.missedWhileOff === true) {
+      return warning(gt`The last planned time was missed: Yunoo was off`);
+    }
     if (run !== null) {
       const at = when.past(run.startedAt);
       switch (run.status) {

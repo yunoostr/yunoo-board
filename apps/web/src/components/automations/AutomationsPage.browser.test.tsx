@@ -342,6 +342,33 @@ it("says that a prompt was sent and its agent did not finish, before what still 
   await expect.element(screen.getByRole("button", { name: "See" })).not.toBeInTheDocument();
 });
 
+it("says that the last planned time was missed, whatever the run before it did", async () => {
+  store.environments = [mac];
+  const missed = (id: string, status: string) => ({
+    environmentId: mac,
+    automation: automation(id, `Rapport ${id}`, {
+      missedWhileOff: true,
+      lastRun: {
+        status,
+        startedAt: "2026-12-20T09:00:00.000Z",
+        endedAt: "2026-12-20T09:00:01.000Z",
+        detail: null,
+        runId: `run-${id}`,
+      },
+    }),
+  });
+  store.entries = [missed("a1", "completed"), missed("a2", "unfinished")];
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  const line = screen.getByText("The last planned time was missed: Yunoo was off");
+  await expect.element(line.first()).toBeVisible();
+  expect(line.elements()).toHaveLength(2);
+  await expect
+    .element(screen.getByText(/a step failed|did not finish|: finished/))
+    .not.toBeInTheDocument();
+});
+
 it("says what one that is on still has to start, unless its last run failed", async () => {
   using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
   vi.setSystemTime(new Date(2026, 11, 25, 22, 0));

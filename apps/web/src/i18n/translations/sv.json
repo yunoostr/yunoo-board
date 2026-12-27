@@ -494,6 +494,13 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
@@ -10417,6 +10424,7 @@
   "581c251c13798dd4": "Bevakar inte än: den kunde inte läsa sitt projekt. Den försöker igen varje minut.",
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
+  "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
   "418c1721efc9c9e5": ["Körs sedan ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": klar"],
   "eab07709f5ffa2ef": [["when"], ": stoppad före slutet"],
@@ -10633,6 +10641,13 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
   ],
   "48c10e738b2089e9": [
     "Körningen stoppades, men ",
@@ -24762,19 +24777,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "a172cee35d9c69a7": [
-    "Det här steget kanske fortfarande körs på ",
-    ["machine"],
-    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa arbetet där vid behov."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Körningen stoppades, men ",
-    ["machine"],
-    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
-    ["machine"],
-    " och stoppa boten där vid behov."
-  ]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

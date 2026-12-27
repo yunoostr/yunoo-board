@@ -4695,6 +4695,13 @@
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
   ],
+  "a172cee35d9c69a7": [
+    "This step may still be running on ",
+    ["machine"],
+    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the work there if needed."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ",
@@ -10764,6 +10771,7 @@
   "93efe2d31392f93f": "Paused",
   "f0448589a20f31cc": ["Paused since ", ["when"]],
   "a4e59a231ef415b5": "Has not run yet",
+  "f8b9525ede6a6bf5": "The last planned time was missed: Yunoo was off",
   "0876f8935209f047": ["Prompt sent ", ["when"], ", but the agent did not finish"],
   "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
   "de6c216bb395aaed": ["Stopped ", ["when"], ": the step “", ["step"], "” failed"],
@@ -10828,6 +10836,13 @@
     "The link to ",
     ["machine"],
     " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
+  ],
+  "22bcc71c34dd3ae7": [
+    "The run was stopped, but ",
+    ["machine"],
+    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the bot there if needed."
   ],
   "48c10e738b2089e9": [
     "The run was stopped, but ",
@@ -11865,6 +11880,7 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "c728c3edc2017399": "No answer came back: what you chose may have been received. You can safely choose again, only the first choice received counts.",
   "d21029ee04664d68": "It was not put away. Try again.",
+  "a45ce028110cf674": "The bot has stopped",
   "d27377e3d05dde53": "Put away",
   "5294a6e0cc28ce36": "This is done on a computer.",
   "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
@@ -11926,6 +11942,7 @@
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
+  "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
   "5a82e9a79fe278f7": "This message is put away.",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
@@ -11939,6 +11956,13 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
+  "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "The bot of the step “",
+    ["step"],
+    "” may still be at work on ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "The workflow “",
     ["workflow"],
@@ -14445,28 +14469,5 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
-  "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
-  "07f42b7869e3f59d": [
-    "The bot of the step “",
-    ["step"],
-    "” may still be at work on ",
-    ["machine"]
-  ],
-  "a45ce028110cf674": "The bot has stopped",
-  "a172cee35d9c69a7": [
-    "This step may still be running on ",
-    ["machine"],
-    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
-    ["machine"],
-    ", and stop the work there if needed."
-  ],
-  "22bcc71c34dd3ae7": [
-    "The run was stopped, but ",
-    ["machine"],
-    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
-    ["machine"],
-    ", and stop the bot there if needed."
-  ]
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

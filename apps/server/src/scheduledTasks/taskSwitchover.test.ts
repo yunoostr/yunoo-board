@@ -342,6 +342,80 @@ it.effect("a run still at work holds the next one back, and its wait ends with L
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a time missed while Yunoo was off is told apart from how the last run went", () =>
+  Effect.gen(function* () {
+    for (const failure of [null, "Out of credit"]) {
+      yield* at(NOON);
+      const { boot } = yield* machine([KINDS.fixed]);
+      const listed = Effect.gen(function* () {
+        const id = yield* automationOf("fixed");
+        const { automations } = yield* (yield* Automations.Automations).list;
+        return automations.find((each) => each.id === id);
+      });
+      const inSettings = Effect.gen(function* () {
+        const { tasks } = yield* (yield* ScheduledTaskService.ScheduledTaskService).list();
+        return [tasks[0]?.lastRunStatus, tasks[0]?.lastRunError];
+      });
+      const isLabsOn = true;
+      const ran = yield* boot(
+        Effect.gen(function* () {
+          yield* until(listed, (found) => found?.lastRun?.status === "completed");
+          yield* until(rowOf("fixed"), (row) => row?.["last_run_status"] === "succeeded");
+          if (failure !== null) {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`
+              UPDATE automation_tasks SET last_run_status = 'failed', last_run_error = ${failure}
+            `;
+          }
+          const found = yield* listed;
+          assert.strictEqual(found?.lastRun?.status, failure === null ? "completed" : "unfinished");
+          assert.notProperty(found, "missedWhileOff");
+          return found?.lastRun;
+        }),
+        { isLabsOn },
+      );
+      // Off at noon the next day, and the day after: it comes back half an hour late.
+      for (const day of [1, 2]) {
+        yield* at(later(day * 86_400 + 1_800));
+        yield* boot(
+          Effect.gen(function* () {
+            const next = later((day + 1) * 86_400);
+            yield* until(rowOf("fixed"), (row) => row?.["next_run_at"] === next);
+            const missed = yield* listed;
+            assert.deepStrictEqual(missed?.lastRun, ran);
+            assert.isTrue(missed?.missedWhileOff);
+            // A run that stopped on a step comes first: someone has to act on it.
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`UPDATE workflow_runs SET status = 'stopped' WHERE run_id = ${ran!.runId!}`;
+            const stopped = yield* listed;
+            assert.strictEqual(stopped?.lastRun?.status, "stopped");
+            assert.notProperty(stopped, "missedWhileOff");
+            yield* sql`UPDATE workflow_runs SET status = 'completed' WHERE run_id = ${ran!.runId!}`;
+            const [status, error] = yield* inSettings;
+            assert.strictEqual(status, "failed");
+            assert.match(String(error), /^Missed a scheduled run/);
+          }),
+          { isLabsOn },
+        );
+      }
+      // Its next run ends it.
+      yield* at(later(3 * 86_400));
+      yield* boot(
+        Effect.gen(function* () {
+          const found = yield* until(
+            listed,
+            ({ lastRun } = {} as never) =>
+              lastRun?.status === "completed" && lastRun.startedAt >= later(3 * 86_400),
+          );
+          assert.notProperty(found, "missedWhileOff");
+          assert.deepStrictEqual(yield* inSettings, ["succeeded", null]);
+        }),
+        { isLabsOn },
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("from the tab, a task runs, pauses and goes as it did in the settings", () =>
   Effect.gen(function* () {
     yield* at(NOON);

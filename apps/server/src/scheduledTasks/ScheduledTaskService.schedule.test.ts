@@ -158,6 +158,15 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
         Date.parse("2026-07-01T09:03:03.000Z"),
       );
 
+      // Off at one of its times, then held at the next one: the latest is what is said.
+      yield* sql`
+        INSERT INTO automation_events (
+          automation_id, kind, reason, about_json, first_at, last_at, count
+        )
+        SELECT automation_id, 'missed', 'Off', '{"code":"skippedWhileOff"}', updated_at, updated_at, 1
+        FROM automation_tasks WHERE task_id = ${task.id}
+      `;
+      expect((yield* service.list()).tasks[0]?.lastRunError).toMatch(/^Missed a scheduled run/);
       yield* Ref.update(thread, (current) => ({
         ...current,
         runs: current.runs.map((run) =>

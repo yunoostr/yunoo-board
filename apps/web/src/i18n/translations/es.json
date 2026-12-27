@@ -499,6 +499,13 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
+  "a172cee35d9c69a7": [
+    "Puede que este paso siga ejecutándose en ",
+    ["machine"],
+    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el trabajo allí si hace falta."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " no ha confirmado que este paso se detuviera, así que puede que siga ejecutándose allí. Yunoo vuelve a pedirlo por sí solo. Un enlace de solo lectura a ",
@@ -10470,6 +10477,7 @@
   "581c251c13798dd4": "Aún no vigila: no pudo leer su proyecto. Lo intenta de nuevo cada minuto.",
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
+  "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
   "418c1721efc9c9e5": ["En curso desde ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": terminada"],
   "eab07709f5ffa2ef": [["when"], ": detenida antes del final"],
@@ -10687,6 +10695,13 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "22bcc71c34dd3ae7": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el bot allí si hace falta."
   ],
   "48c10e738b2089e9": [
     "La ejecución se detuvo, pero ",
@@ -24930,19 +24945,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "a172cee35d9c69a7": [
-    "Puede que este paso siga ejecutándose en ",
-    ["machine"],
-    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el trabajo allí si hace falta."
-  ],
-  "22bcc71c34dd3ae7": [
-    "La ejecución se detuvo, pero ",
-    ["machine"],
-    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el bot allí si hace falta."
-  ]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }
