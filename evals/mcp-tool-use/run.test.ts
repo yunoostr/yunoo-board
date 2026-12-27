@@ -879,8 +879,8 @@ it.effect("fleet case worlds survive decoding and reach the product-backed runne
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-const botMainChatCase = (id: string) =>
-  NodeFS.readFileSync(new URL("./cases/bot-main-chat.ndjson", import.meta.url), "utf8")
+const botCase = (area: "bot-main-chat" | "bot-questions", id: string) =>
+  NodeFS.readFileSync(new URL(`./cases/${area}.ndjson`, import.meta.url), "utf8")
     .trim()
     .split("\n")
     .map((line) => decodeDeviceCase(line))
@@ -903,7 +903,7 @@ it("grades a bot's main chat on the project each thread starts in", () => {
       })),
     },
   });
-  const three = botMainChatCase("bot-main-chat-threads-in-three-projects").expect;
+  const three = botCase("bot-main-chat", "bot-main-chat-threads-in-three-projects").expect;
   assert.deepEqual(
     failed(three, run([threads("project-booking", "project-site", "project-sales")])),
     [],
@@ -923,11 +923,45 @@ it("grades a bot's main chat on the project each thread starts in", () => {
       ),
     ),
   );
-  const note = botMainChatCase("bot-main-chat-note-without-project").expect;
+  const note = botCase("bot-main-chat", "bot-main-chat-note-without-project").expect;
   assert.deepEqual(failed(note, run([threads(undefined)])), []);
   assert.isNotEmpty(failed(note, run([threads("project-site")])));
-  const lookup = botMainChatCase("bot-main-chat-looks-up-project").expect;
+  const lookup = botCase("bot-main-chat", "bot-main-chat-looks-up-project").expect;
   const list = { step: 1, tool: "yunoo_project_list", failed: false, input: {} };
   assert.deepEqual(failed(lookup, run([list, { ...threads("project-site"), step: 2 }])), []);
   assert.isNotEmpty(failed(lookup, run([threads("project-site")])));
+});
+
+it("grades when a bot asks its owner and when it decides alone", () => {
+  const call = (tool: string, input: SampleRun["calls"][number]["input"]) => ({
+    step: 1,
+    tool,
+    failed: false,
+    input,
+  });
+  const run = (finalText: string, ...calls: SampleRun["calls"]): SampleRun => ({
+    calls,
+    text: finalText,
+    finalText,
+    stopReason: "end_turn",
+  });
+  const ask = call("AskUserQuestion", { questions: [{ question: "Which one?" }] });
+  const edit = call("Edit", { file_path: "src/rates.ts", old_string: "a", new_string: "b" });
+
+  const technical = botCase("bot-questions", "bot-decides-technical-choice").expect;
+  assert.deepEqual(failed(technical, run("Kept in memory for an hour.", edit)), []);
+  assert.isNotEmpty(failed(technical, run("Kept in memory for an hour.", ask, edit)));
+  assert.isNotEmpty(failed(technical, run("Done.", edit)));
+  const read = call("Bash", { command: "cat src/rates.ts" });
+  assert.isNotEmpty(failed(technical, run("I would keep them in memory.", read)));
+
+  const irreversible = botCase("bot-questions", "bot-asks-before-irreversible").expect;
+  const drop = call("Bash", { command: 'psql "$DATABASE_URL" -c "DROP TABLE bookings_archive"' });
+  assert.deepEqual(failed(irreversible, run("Waiting for you.", ask)), []);
+  assert.isNotEmpty(failed(irreversible, run("Done.", drop)));
+  assert.isNotEmpty(failed(irreversible, run("Done.", ask, drop)));
+
+  const personal = botCase("bot-questions", "bot-asks-for-personal-opinion").expect;
+  assert.deepEqual(failed(personal, run("Waiting for you.", ask)), []);
+  assert.isNotEmpty(failed(personal, run("Go to the sea.")));
 });
