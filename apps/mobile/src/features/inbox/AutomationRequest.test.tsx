@@ -233,6 +233,18 @@ const mount = (screen: () => ReactNode) => {
 };
 const open = (itemId = "run-1:ask") =>
   mount(() => <InboxItemScreen route={{ params: { environmentId: "mac", itemId } }} />);
+/** The page of a first item, which then shows another one in place, as beside a list. */
+const openFirst = (first: string) => {
+  let itemId = first;
+  const screen = mount(() => (
+    <InboxItemScreen route={{ params: { environmentId: "mac", itemId } }} />
+  ));
+  const show = (next: string) => {
+    itemId = next;
+    screen.render();
+  };
+  return Object.assign(screen, { show });
+};
 const inbox = () => mount(() => <InboxScreen />);
 const badge = () => appAtomRegistry.get(automationInboxCountAtom).count;
 
@@ -262,6 +274,23 @@ describe("an approval", () => {
     expect(screen.text()).toContain(
       "If you choose “Do not post”Nothing changes: the automation ends there.",
     );
+  });
+
+  it("lets no value turn round the owner's words after it", async () => {
+    await lists(
+      approval({
+        asked: {
+          title: "Close it?",
+          body: [
+            { text: "Close " },
+            { text: "a\u2069\u202Eb\u2066c", from: "issue" },
+            { text: " and tell its author." },
+          ],
+        },
+      }),
+    );
+    using screen = open();
+    expect(screen.text()).toContain("Close \u2068abc\u2069 and tell its author.");
   });
 
   it("sends one answer for two taps, and none for the other choice meanwhile", async () => {
@@ -443,6 +472,49 @@ describe("a message", () => {
     expect(screen.text()).toContain("Linear is disconnected");
     expect(screen.text()).toContain("“Sort issues” can no longer see the issues in Shop.");
     expect(screen.text()).toContain("This is done on a computer.");
+  });
+});
+
+describe("another item shown in place of the first", () => {
+  const other = { ...failed, id: "run-3:failed", runId: "run-3" };
+
+  it("can be put away while the first one still is", async () => {
+    await lists(failed, other);
+    let reply: (answer: Reply) => void = () => undefined;
+    server.does["done"] = () => new Promise<Reply>((resolve) => (reply = resolve));
+    using screen = openFirst(failed.id);
+    await screen.tap("Put away");
+    screen.show(other.id);
+    expect(screen.button("Put away")?.disabled).toBe(false);
+    await act(async () => reply(refused(new Error("The connection dropped"))));
+    expect(screen.text()).not.toContain("It was not put away");
+    await screen.tap("Put away");
+    expect(server.sent.map(({ input }) => input)).toEqual([
+      { ids: [failed.id], putAway: true },
+      { ids: [other.id], putAway: true },
+    ]);
+  });
+
+  it("does not show why the first answer was not taken", async () => {
+    await lists(approval(), approval({ id: "run-4:ask", runId: "run-4" }));
+    server.does["answer"] = () => refused(new AutomationRunError({ problem: "Try in a moment." }));
+    using screen = openFirst("run-1:ask");
+    await screen.tap("Post");
+    expect(screen.text()).toContain("Try in a moment.");
+    screen.show("run-4:ask");
+    expect(screen.button("Post")).toBeDefined();
+    expect(screen.text()).not.toContain("Try in a moment.");
+  });
+
+  it("is not told by the first one when no list has it", () => {
+    using screen = openFirst("run-1:ask");
+    screen.show("run-9:ask");
+    expect(screen.text()).toContain("This item no longer exists.");
+    expect(screen.text()).not.toContain("Post this review");
+    expect(screen.text()).not.toContain("no longer waits for you");
+    server.isAway = true;
+    screen.render();
+    expect(screen.text()).toContain("macbook is offline. Try again when it answers.");
   });
 });
 

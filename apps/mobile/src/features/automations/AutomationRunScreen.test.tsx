@@ -250,22 +250,21 @@ const list: AutomationListResult = {
 
 const refused = (error: Error) => AsyncResult.failure<never, Error>(Cause.fail(error));
 const mount = () => {
+  let params = { environmentId: "mac", automationId: "a-1", runId: "run-1" };
   const page = document.createElement("div");
   const root = createRoot(page);
-  const render = () =>
-    act(() =>
-      root.render(
-        <AutomationRunScreen
-          route={{ params: { environmentId: "mac", automationId: "a-1", runId: "run-1" } }}
-        />,
-      ),
-    );
+  const render = () => act(() => root.render(<AutomationRunScreen route={{ params }} />));
   render();
   const button = (label: string) =>
     [...page.querySelectorAll("button")].find((each) => each.textContent?.startsWith(label))!;
   return {
     page,
     render,
+    /** Shows a run of another machine in place of this one. */
+    showOn: (environmentId: string) => {
+      params = { ...params, environmentId };
+      render();
+    },
     button,
     tap: async (label: string, times = 1) =>
       act(async () => {
@@ -421,6 +420,15 @@ describe("a step that can be corrected", () => {
     screen.render();
     expect(screen.button("Resume at this step").disabled).toBe(true);
     expect(screen.button("Choose another state")).toBeDefined();
+  });
+
+  it("keeps no correction for the run of another machine shown in its place", async () => {
+    using screen = mount();
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    expect(screen.button("Resume at this step").disabled).toBe(false);
+    screen.showOn("vps");
+    expect(screen.button("Resume at this step").disabled).toBe(true);
   });
 
   it("says beside its field why a value is not taken, and lets it be corrected", async () => {

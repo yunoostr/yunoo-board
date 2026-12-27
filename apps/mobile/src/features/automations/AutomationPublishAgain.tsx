@@ -52,6 +52,8 @@ interface Problem {
   readonly text: string;
   /** Nothing was sent, and what is on screen is true again: it can be published from there. */
   readonly mayPublish?: boolean;
+  /** The list still has it: read again, it takes this sheet away, so only once this is closed. */
+  readonly wasDeleted?: boolean;
 }
 
 /**
@@ -84,6 +86,7 @@ export function AutomationPublishAgain(props: {
   // Taken in the handler itself: a second tap can land before the button shows it.
   const acting = useRef(false);
 
+  const deleted: Problem = { text: gt`This automation was deleted.`, wasDeleted: true };
   const notPublished = (why: string) => Dialog.alert(gt`It was not published`, why);
   const act = (work: () => Promise<void>) => {
     if (acting.current) return;
@@ -130,6 +133,7 @@ export function AutomationPublishAgain(props: {
     // Its address can be opened or closed without changing its draft nor its version.
     const again = await read({ environmentId, input: { id } });
     if (again._tag === "Failure") {
+      if (isDeleted(squashAtomCommandFailure(again))) return setProblem(deleted);
       return setProblem({
         text: gt`It was not published: ${{ problem: m(ENVIRONMENT_REQUEST_INTERRUPTED) }}`,
         mayPublish: true,
@@ -153,6 +157,7 @@ export function AutomationPublishAgain(props: {
       return props.onPublished(now, result.value);
     }
     const failure = squashAtomCommandFailure(result);
+    if (isDeleted(failure)) return setProblem(deleted);
     props.onUnsure();
     const text = !isRefusal(failure)
       ? // Sent and never answered: asked again, it first reads whether it still has to be done.
@@ -184,7 +189,10 @@ export function AutomationPublishAgain(props: {
           problem={problem}
           isBusy={isBusy}
           onPublish={() => act(() => publishAsked(asked))}
-          onClose={() => setAsked(null)}
+          onClose={() => {
+            setAsked(null);
+            if (problem?.wasDeleted === true) props.onUnsure();
+          }}
         />
       )}
     </>

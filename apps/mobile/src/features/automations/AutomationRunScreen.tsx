@@ -505,7 +505,7 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
         <AutomationsNotListed machine={machine} />
       ) : !wasDeleted && source.data !== null && steps.detail !== null ? (
         <RunBody
-          key={runId}
+          key={`${environmentId}/${automationId}/${runId}`}
           environmentId={environmentId}
           automationId={automationId}
           source={source.data}

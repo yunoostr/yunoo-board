@@ -44,8 +44,12 @@ const isRefusal = Schema.is(AutomationRpcError);
 
 type Approval = Extract<AutomationInboxItem, { readonly kind: "approval" }>;
 
-/** Set around a value, so that one whose letters run the other way does not turn the words round. */
-const isolated = (text: string) => `\u2068${text}\u2069`;
+const DIRECTION_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
+/**
+ * Set around a value, so that one whose letters run the other way does not turn the words round.
+ * Its own marks go: one could end this, and turn round the owner's words that follow.
+ */
+const isolated = (text: string) => `\u2068${text.replace(DIRECTION_CONTROLS, "")}\u2069`;
 
 /** The rest of a question. What the owner did not write is set apart and says where it is from. */
 function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {

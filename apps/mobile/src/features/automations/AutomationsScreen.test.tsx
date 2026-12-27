@@ -5,6 +5,7 @@ import {
   AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  AutomationNotFoundError,
   AutomationStorageError,
   type AutomationSummary,
   EnvironmentId,
@@ -587,6 +588,27 @@ describe("publishing again", () => {
     await tap(button("Publish")!);
     expect(sentTo("publish")).toHaveLength(1);
   });
+
+  it.each(["read", "publish"])(
+    "says it was deleted meanwhile, and offers no more to publish it: %s",
+    async (method) => {
+      using screen = one();
+      await tap(screen.button("Publish"));
+      const { button, sheet, text } = opened(screen);
+      server.answers[method] = () =>
+        AsyncResult.failure(
+          Cause.fail(new AutomationNotFoundError({ id: AutomationId.make("a-1") })),
+        );
+      await tap(button("Publish")!);
+      expect(text()).toContain("This automation was deleted.");
+      expect(button("Publish")).toBeUndefined();
+      // The list is read again once this was read: the automation leaves it, and its sheet with it.
+      expect(server.refresh).not.toHaveBeenCalled();
+      await tap(button("Close")!);
+      expect(sheet()).toBeNull();
+      expect(server.refresh).toHaveBeenCalled();
+    },
+  );
 
   it("publishes nothing when its address could not be read again", async () => {
     using screen = one();

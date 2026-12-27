@@ -42,6 +42,7 @@ import { InboxFaces } from "./InboxRow";
 import { formatInboxTime } from "./inbox-time";
 import { inboxTicketLine } from "./inbox-ticket";
 import {
+  inboxItemKey,
   type InboxItemParams,
   missingInboxItemView,
   parseInboxItemParams,
@@ -283,7 +284,11 @@ export function InboxItemScreen({ route }: StaticScreenProps<InboxItemParams>) {
   const gt = useGT();
   const navigation = useNavigation();
   const ids = parseInboxItemParams(route.params);
-  if (Option.isSome(ids)) return <InboxItemRoute {...ids.value} />;
+  if (Option.isSome(ids)) {
+    const { environmentId, itemId } = ids.value;
+    // Another item can take the place of this one in the same page: it starts afresh.
+    return <InboxItemRoute key={inboxItemKey(environmentId, itemId)} {...ids.value} />;
+  }
   return (
     <View className="flex-1 bg-screen">
       <AppBar title="" onBack={() => navigation.goBack()} />
