@@ -713,14 +713,16 @@ export const make = Effect.gen(function* () {
       Effect.andThen(PubSub.publish(changes, runId)),
       Effect.asVoid,
     );
-  /** An agent step whose turn is to be stopped once its run is cancelled. */
-  const unstopped = sql`(
-    status = 'running'
-    OR json_extract(failure_json, '$.code') IN (${MAYBE_STARTED}, ${MAY_STILL_WORK})
-  )`;
   const isUnanswered = sql`(
     sent_json IS NOT NULL AND json_extract(sent_json, '$.answered') IS NOT 1
   )`;
+  /** Cancelling its run ends the step, or its doubt; any other keeps how it ended. */
+  const isOpenStep = sql`(
+    status = 'running'
+    OR COALESCE(json_extract(failure_json, '$.code'), '') IN (${MAYBE_STARTED}, ${MAY_STILL_WORK})
+  )`;
+  /** A step to stop once its run is cancelled: a start without an answer may work, however it ended. */
+  const unstopped = sql`(${isOpenStep} OR ${isUnanswered})`;
   /** What says which turn a step is on. */
   const turnRow = sql`json_array(thread_id, environment_id, turn_id, sent_json)`;
   const waitColumns = sql`run_id, name, token, schema_json, request_json, watch_json, deadline, opened_at, woke_json`;
@@ -1685,7 +1687,11 @@ export const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const rows = yield* sql`
               UPDATE workflow_steps
-              SET status = 'failed', detail = 'cancelled', failure_json = NULL, ended_at = ${at}
+              SET status = CASE WHEN ${isOpenStep} THEN 'failed' ELSE status END,
+                detail = CASE WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
+                failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
+                ended_at = CASE WHEN ${isOpenStep} THEN ${at} ELSE ended_at END,
+                sent_json = NULL
               WHERE run_id = ${runId} AND ${unstopped} AND name != ${except}
                 AND (
                   (thread_id IS NULL AND environment_id IS NULL AND NOT ${isUnanswered}
@@ -1789,14 +1795,22 @@ export const make = Effect.gen(function* () {
               noted.environment === sent.environment &&
               noted.thread === sent.thread));
         if (isOpen && instead !== true) return noted;
+        // Sent by a version that noted only its id: kept as such, not as gone over this link.
+        const guessed: AgentSent | undefined =
+          noted === undefined && instead !== true && row?.thread_id === null && row.turn_id !== null
+            ? {
+                ...sent,
+                request: row.turn_id,
+                linkedAt: row.run_started_at,
+                requesterId: null,
+                isGuessed: true,
+              }
+            : undefined;
         yield* sql`
-          UPDATE workflow_steps SET sent_json = ${encodeSent(sent)}
+          UPDATE workflow_steps SET sent_json = ${encodeSent(guessed ?? sent)}
           WHERE run_id = ${runId} AND name = ${name}
         `;
-        // Sent by a version that noted only its id.
-        return row !== undefined && row.thread_id === null && row.turn_id === sent.request
-          ? { ...sent, linkedAt: row.run_started_at, requesterId: null, isGuessed: true }
-          : undefined;
+        return guessed;
       },
       (effect) => stored(sql.withTransaction(effect)).pipe(Effect.orDie),
     ),
@@ -1804,7 +1818,8 @@ export const make = Effect.gen(function* () {
       yield* write(
         runId,
         sql`
-          UPDATE workflow_steps SET sent_json = NULL
+          UPDATE workflow_steps
+          SET sent_json = NULL, turn_id = CASE WHEN thread_id IS NULL THEN NULL ELSE turn_id END
           WHERE run_id = ${runId} AND name = ${name}
             AND json_extract(sent_json, '$.request') = ${request}
         `,

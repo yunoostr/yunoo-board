@@ -2382,6 +2382,104 @@ it.effect("stops a cancelled workflow's agent when its linked environment return
 );
 
 it.effect(
+  "a start whose answer was lost is stopped after its step went on or gave up, once its machine is back",
+  () =>
+    Effect.gen(function* () {
+      // One step hands the job to a second agent, the other pauses its run.
+      for (const [workflow, payload, name] of [
+        ["fallback", { project: "p1" }, "first"],
+        ["fix", { project: "p1" }, "write"],
+      ] as const) {
+        let isOn = true;
+        const stops: Array<string | undefined> = [];
+        const { boot } = yield* harness(undefined, ({ service }) => ({
+          ...service,
+          start: (input) =>
+            input.origin.step !== name
+              ? service.start(input)
+              : Effect.gen(function* () {
+                  yield* input.sent!.note({
+                    request: "lost",
+                    thread: null,
+                    environment: "box",
+                    machine: "Box",
+                    linkedAt: "2026-12-20T00:00:00.000Z",
+                    requesterId: "client:1",
+                  });
+                  isOn = false;
+                  return yield* new WorkflowAgentError({ reason: "Box did not answer." });
+                }),
+          interrupt: (turn, options) =>
+            turn.environment !== "box"
+              ? service.interrupt(turn, options)
+              : isOn
+                ? Effect.sync(() => {
+                    stops.push(turn.turnId);
+                    return "stopped" as const;
+                  })
+                : Effect.fail(new WorkflowAgentError({ reason: "off", machine: "Box" })),
+        }));
+        yield* boot(
+          Effect.gen(function* () {
+            const workflows = yield* Workflows.Workflows;
+            const stepOf = (runId: string) =>
+              Effect.map(workflows.get(runId), ({ steps }) =>
+                steps.find((each) => each.name === name),
+              );
+            const { runId } = yield* workflows.start(workflow, payload, { idempotencyKey: "a" });
+            yield* workflows.waitFor(runId, (run) =>
+              name === "first" ? run.detail === "agent second" : run.status === "paused",
+            );
+            assert.isUndefined((yield* stepOf(runId))?.failure?.name);
+            yield* workflows.cancel(runId);
+            assert.deepInclude((yield* stepOf(runId))?.failure, {
+              code: "mayStillWork",
+              name: "Box",
+            });
+            isOn = true;
+            yield* Effect.sleep("2 minutes");
+            assert.deepStrictEqual(stops, ["lost"], "asked once it is back, and once");
+            assert.isUndefined((yield* stepOf(runId))?.failure);
+          }),
+        );
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a start its machine turned down is not one to stop", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness(undefined, ({ service }) => ({
+      ...service,
+      start: (input) =>
+        Effect.gen(function* () {
+          yield* input.sent!.note({
+            request: "refused",
+            thread: null,
+            environment: "box",
+            machine: "Box",
+            linkedAt: "2026-12-20T00:00:00.000Z",
+            requesterId: "client:1",
+          });
+          yield* input.sent!.forget("refused");
+          return yield* new WorkflowAgentError({ reason: "Box refused." });
+        }),
+    }));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        yield* workflows.waitFor(runId, status("paused"));
+        const before = (yield* workflows.get(runId)).steps;
+        yield* workflows.cancel(runId);
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual((yield* workflows.get(runId)).steps, before);
+        assert.lengthOf(agents.interrupted, 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
   "an agent that may be at work elsewhere waits for a person, whatever its step takes",
   () =>
     Effect.gen(function* () {

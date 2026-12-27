@@ -92,9 +92,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     the name the target gave this environment. Without an answer, it is sent again only over the same
     link, or one with the same name. Otherwise the run pauses (`maybeStarted`), also for a step that
     handles its own failures: resuming starts a second agent, which is a person's call. If the target
-    knows the name again by then, the first start is asked for instead.
-  - **Stop.** A target that is off, refuses, or does not know who asks has not confirmed the stop. The
-    step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
+    knows the name again by then, the first start is asked for instead. A start from before these
+    notes counts as gone over a link older than its run.
+  - **Stop.** Cancelling a run stops each of its starts that has no answer, also when the step has
+    failed or gone on since. A target that is off, refuses, or does not know who asks has not
+    confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
     an automation. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
     says that the bot has stopped.

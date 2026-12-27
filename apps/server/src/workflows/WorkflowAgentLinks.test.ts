@@ -389,6 +389,7 @@ it.effect("a cancellation stop asks once and distinguishes missing turns from li
       { code: "run_not_found", ended: true, final: true },
       { code: "capability_denied", ended: false, final: true },
       { code: "invalid_request", ended: false, final: true },
+      { code: "runtime_mode_escalation_denied", ended: false, final: true },
       { code: "orchestration_error", ended: false, final: false },
     ] as const;
     for (const { code, ended, final } of cases) {
@@ -503,8 +504,9 @@ it.effect("a start allowed by a person asks for the earlier one where it can be 
       { requesterId: "client:1", answers: [answer], asked: ["k"], kept: "k" },
       // Its thread is gone there, so nothing of it is left to look for.
       { requesterId: "client:1", answers: [noThread], asked: ["k"], kept: undefined },
-      // Nobody can say, and the person allowed a new one.
-      { requesterId: null, answers: [answer], asked: ["next"], kept: "next" },
+      // Nobody can say: the person hears of it first, and then may allow a new one.
+      { requesterId: null, answers: [answer], asked: [], kept: "k", isTold: undefined },
+      { requesterId: null, answers: [answer], asked: ["next"], kept: "next", isTold: true },
     ];
     for (const each of cases) {
       const there = peer({ yunoo_thread_send: each.answers });
@@ -513,12 +515,13 @@ it.effect("a start allowed by a person asks for the earlier one where it can be 
         requesterId: each.requesterId,
       });
       const { kept, sent } = notes();
-      kept.sent = earlier;
+      kept.sent = { ...earlier, ...(each.isTold === true ? { isTold: true } : {}) };
       yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
         links.start({ ...goOn, sent }, "env-b", "next", here),
       ).pipe(Effect.provide(there.layer), Effect.exit);
       assert.deepStrictEqual(requests(there), each.asked);
       assert.equal(kept.sent?.request, each.kept);
+      if (each.kept === "k" && each.asked.length === 0) assert.isTrue(kept.sent?.isTold);
     }
   }),
 );

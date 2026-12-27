@@ -47,6 +47,7 @@ const AWAY_CHECK = Duration.seconds(30);
 /** The link is gone or the thread is: asking again cannot help. */
 const isFinal = (error: OrchestratorMcpFailure) =>
   error.code === "capability_denied" ||
+  error.code === "runtime_mode_escalation_denied" ||
   error.code === "thread_not_found" ||
   error.code === "run_not_found" ||
   error.code === "invalid_request";
@@ -152,8 +153,8 @@ export const make = Effect.gen(function* () {
   /**
    * As `call`, for what starts a turn. Each try is noted before it leaves. Over another link, on
    * which the machine does not know this environment again, the same request would start a second
-   * turn: it is not sent. A start that a person allowed all the same goes under a request of its
-   * own, but one the machine can find by now is asked for again instead.
+   * turn: it is not sent, and its step says so. A person who then resumes it allows another, under
+   * a request of its own, but one the machine can find by now is asked for again instead.
    */
   const startCall = <S extends Schema.Decoder<unknown>>(
     input: Parameters<Service["start"]>[0],
@@ -183,17 +184,21 @@ export const make = Effect.gen(function* () {
         const earlier = yield* sent.note(sending);
         isFirst = earlier === undefined;
         if (earlier === undefined) return;
-        const isKnown = isSameRequester(earlier, link);
-        if (earlier.request === asked) {
-          if (isKnown) return;
-          maybeStartedOn = earlier.machine;
-        } else if (isKnown) {
+        const isSame = earlier.request === asked;
+        if (isSameRequester(earlier, link)) {
+          if (isSame) {
+            if (earlier.isGuessed === true) yield* sent.note(sending, true);
+            return;
+          }
           asked = earlier.request;
           isFound = true;
-        } else {
+        } else if (!isSame && earlier.isTold === true) {
           yield* sent.note(sending, true);
           isFirst = true;
           return;
+        } else {
+          yield* sent.note({ ...earlier, isTold: true }, true);
+          maybeStartedOn = earlier.machine;
         }
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",

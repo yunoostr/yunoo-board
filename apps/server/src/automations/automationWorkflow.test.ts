@@ -3354,6 +3354,8 @@ const linkedMac = () => {
     knowsBots: true,
     /** Goes off once the next launch has reached it, before it answers. */
     losesReply: false,
+    /** Stays on, and its answers to launches are all lost. */
+    losesReplies: false,
     finished: false,
     stopReason: undefined as string | undefined,
     /** Its link: when it was made, who the Mac takes this side for, and whether it may stop there. */
@@ -3380,6 +3382,7 @@ const linkedMac = () => {
         mac.on = false;
         return yield* off;
       }
+      if (mac.losesReplies) return yield* off;
       return { threadId, runId: "mac-run" };
     }
     if (tool === "yunoo_thread_interrupt") {
@@ -3660,7 +3663,13 @@ it.effect(
   "a bot that may be at work on a machine that knows us no more is a person's to settle",
   () =>
     Effect.gen(function* () {
-      for (const goesOn of [true, false]) {
+      // A start from before its link was noted is one more that nobody can find again.
+      for (const [goesOn, isNoted] of [
+        [true, true],
+        [false, true],
+        [true, false],
+        [false, false],
+      ]) {
         const { mac, layer } = linkedMac();
         mac.losesReply = true;
         const { boot, storage } = yield* harness(unavailable, layer);
@@ -3672,6 +3681,12 @@ it.effect(
             const inbox = yield* AutomationInbox.AutomationInbox;
             const { runId } = yield* launch({ id });
             yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+            if (!isNoted) {
+              yield* Effect.flatMap(
+                SqlClient.SqlClient,
+                (sql) => sql`UPDATE workflow_steps SET sent_json = NULL WHERE run_id = ${runId}`,
+              ).pipe(Effect.provide(storage));
+            }
             // Linked again without the key: the Mac takes this side for somebody else.
             Object.assign(mac, {
               on: true,
@@ -3723,6 +3738,33 @@ it.effect(
         );
       }
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot whose machine answers no launch is stopped with its run", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.losesReplies = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows
+          .waitFor(runId, (run) => run.status === "paused")
+          .pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        assert.isAbove(mac.launches.length, 1);
+        assert.strictEqual(mac.threads.size, 1);
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        yield* pass(2);
+        assert.lengthOf(mac.stops, 1);
+        assert.deepInclude(mac.stops[0], {
+          launchRequestId: mac.launches[0]!.clientRequestId,
+          stop: true,
+        });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a stop the bot's machine refused is said until a link that may stop it does", () =>

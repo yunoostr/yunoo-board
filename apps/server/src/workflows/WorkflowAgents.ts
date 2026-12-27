@@ -61,6 +61,8 @@ export const AgentSent = Schema.Struct({
   answered: Schema.optional(Schema.Boolean),
   /** Made up for a start from before these were noted: `linkedAt` is when its run started. */
   isGuessed: Schema.optional(Schema.Boolean),
+  /** Its step paused to say that it may be at work: resumed, another may go instead. */
+  isTold: Schema.optional(Schema.Boolean),
 });
 export type AgentSent = typeof AgentSent.Type;
 
