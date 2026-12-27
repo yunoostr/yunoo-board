@@ -834,7 +834,12 @@ it.effect("stopping at each pass for one cause, it leaves one message, about a r
           }
           return assert.fail(`Fewer than ${count} runs stopped`);
         });
+        yield* passes(1);
+        // The words name the issue: about another one, the state is gone all the same.
+        const [issue] = tracker.issues;
+        tracker.issues[0] = { ...issue!, displayKey: "VEL-99" };
         const paused = yield* passes(3);
+        assert.include(paused[0]!.detail ?? "", "VEL-99");
         const [told, ...others] = yield* failuresTold;
         assert.deepStrictEqual(others, []);
         assert.deepInclude(told, {

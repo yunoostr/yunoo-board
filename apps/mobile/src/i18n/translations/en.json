@@ -11941,6 +11941,7 @@
   ],
   "c9c000c7afae13bd": "You answered.",
   "9bd09744be886094": ["You answered: ", ["answer"]],
+  "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
   "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
   "5a82e9a79fe278f7": "This message is put away.",

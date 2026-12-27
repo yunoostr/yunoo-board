@@ -444,6 +444,11 @@ describe("a message", () => {
     expect(screen.text()).toContain("12 runs stopped: the step “Move it” failed.");
     expect(screen.text()).toContain("each one waits for you. This is about the latest.");
     // The latest went on: the message is about another one, which is alone now.
+    const doneAt = "2026-12-23T10:00:00.000Z";
+    await lists({ ...alone, passes: 2, doneAt });
+    expect(screen.text()).toContain("its runs went on or were stopped");
+    await lists({ ...alone, doneAt });
+    expect(screen.text()).toContain("its run went on or was stopped");
     await lists({ ...alone, runId: "run-1" });
     expect(screen.text()).toContain("A run stopped: the step “Move it” failed.");
     expect(screen.text()).not.toContain("the same reason");

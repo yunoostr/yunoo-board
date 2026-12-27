@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { useScheduledTaskLink } from "./TimelineUserMessageRow";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
+import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,
@@ -23,6 +24,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
 import { scheduleLabel } from "../settings/scheduledTasksSettings.logic";
+import { useAutomationOfTask } from "../../state/automations";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -95,12 +97,15 @@ export function ThreadAutomationsPanel(props: {
   const gt = useGT();
   const m = useMessages();
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const automationOf = useAutomationOfTask();
+  const toScheduledTask = useScheduledTaskLink();
 
   const boundTasks = (tasksQuery.data?.tasks ?? []).filter(
     (task) => task.threadId === props.threadId,
   );
 
   if (tasksQuery.error === null && boundTasks.length === 0) return null;
+  const isInTab = (task: ScheduledTask) => automationOf(props.environmentId, task.id) !== undefined;
 
   const reportFailure = (title: string, error: unknown) => {
     toastManager.add(
@@ -221,22 +226,21 @@ export function ThreadAutomationsPanel(props: {
                   size="icon-xs"
                   variant="ghost"
                   part="icon"
-                  aria-label={gt`Edit ${{ title: task.title }}`}
-                  onClick={() =>
-                    void navigate({
-                      to: "/settings/scheduled-tasks",
-                      search: { environmentId: props.environmentId, taskId: task.id },
-                    })
+                  aria-label={
+                    isInTab(task)
+                      ? gt`Open ${{ title: task.title }}`
+                      : gt`Edit ${{ title: task.title }}`
                   }
+                  onClick={() => void navigate(toScheduledTask(props.environmentId, task.id))}
                 >
-                  <PencilIcon className="size-3.5" />
+                  {isInTab(task) ? (
+                    <WorkflowIcon className="size-3.5" />
+                  ) : (
+                    <PencilIcon className="size-3.5" />
+                  )}
                 </ThreadDetailsControl>
               }
-              label={
-                <>
-                  <T>Edit automation</T>
-                </>
-              }
+              label={isInTab(task) ? <T>Open automation</T> : <T>Edit automation</T>}
             />
             {/* Webhook tasks need a request from their URL. */}
             {task.schedule.type === "webhook" ? null : (

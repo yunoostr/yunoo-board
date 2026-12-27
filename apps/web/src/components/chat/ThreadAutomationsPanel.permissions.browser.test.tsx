@@ -23,6 +23,10 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => {
       command === serverEnvironment.setScheduledTaskEnabled ? state.toggle : state.run) as never,
   };
 });
+vi.mock(import("../../state/automations"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAutomationOfTask: () => () => undefined,
+}));
 vi.mock(import("../../state/query"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentQuery: (() => ({ data: { tasks: [task] }, error: null })) as never,

@@ -106,6 +106,12 @@ vi.mock(import("~/state/query"), async (original) => ({
   })) as never,
 }));
 
+const held = vi.hoisted(() => ({ by: undefined as string | undefined }));
+vi.mock(import("~/state/automations"), async (original) => ({
+  ...(await original()),
+  useAutomationOfTask: () => () => held.by as never,
+}));
+
 const stubbedAsset = vi.hoisted(() => ({ url: "", failed: false }));
 vi.mock(import("~/assets/assetUrls"), async (original) => {
   const actual = await original();
@@ -1271,6 +1277,21 @@ describe("MessagesTimeline automation prompts", () => {
     );
     expect(link?.getAttribute("href")).toContain(`taskId=${TASK_ID}`);
     expect(screen.buttons(/copy/i)).not.toHaveLength(0);
+  });
+
+  it("leads to the automation that holds its task", async () => {
+    setup({ scheduledTasks: [{ id: TASK_ID, title: "Nightly triage" }] });
+    held.by = "a1";
+    onTestFinished(() => {
+      held.by = undefined;
+    });
+    await using screen = await renderTimeline([
+      message(AUTOMATION_PROMPT, { scheduledTaskId: TASK_ID }),
+    ]);
+    await click(screen.button(/^Automation/));
+    await expect
+      .element(screen.getByRole("link", { name: "Open automation" }))
+      .toHaveAttribute("href", expect.stringMatching(/^\/automations\/[^/]+\/a1$/));
   });
 });
 

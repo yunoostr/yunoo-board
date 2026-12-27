@@ -10294,9 +10294,10 @@
   "bd44654c31394963": "Chercher un fuseau horaire",
   "09fcb908c10cf55d": "Paris, Montréal, Tokyo…",
   "f2a9f9fb8133013b": "Aucun fuseau horaire ne correspond.",
+  "4c26900b7e4b9819": "C'est une tâche planifiée : elle se modifie dans Paramètres, Tâches planifiées.",
+  "b5b7b65a9b57ffc6": "Ouvrir dans Paramètres",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modèle",
-  "4c26900b7e4b9819": "C'est une tâche planifiée : elle se modifie dans Paramètres, Tâches planifiées.",
   "3595619162f4901e": "Quand je la lance",
   "39ca41c35271387c": "À une heure",
   "f796a498fdc97ef0": "Encore et encore",
@@ -10412,6 +10413,7 @@
   "2f98a75909f507f0": "Retirer ces infos",
   "e81e88b9f363a0fb": "Nom de l'étape",
   "ad68c25dac616b51": "Retirer cette étape",
+  "176e0600d7e520ef": ["Retiré avec elle : ", ["names"], "."],
   "43bf8936159fc7ae": "Ce que fait une automatisation n'en lance aucune autre.",
   "ee0d365eb4330a5f": "Cet essai n'est pas passé par cette étape.",
   "0c18dc820b81c77d": "Les étapes suivantes reprennent les réponses de la dernière exécution.",
@@ -12597,6 +12599,7 @@
   "31e1de387cb2bfdf": "Impossible d’exécuter l’automatisation",
   "78807d2cfb173b59": "Automatisations",
   "3077560fdab78024": "Gérer les tâches planifiées",
+  "8ecb601325fea12b": ["Ouvrir ", ["title"]],
   "381a989d1c911bf6": ["Modifier ", ["title"]],
   "c45431083208136c": ["Exécuter ", ["title"], " maintenant"],
   "f5c63577e3b049cb": ["Mettre ", ["title"], " en pause"],
@@ -13106,7 +13109,6 @@
   "1879b8ed43369156": "Limite d’utilisation atteinte.",
   "f6d3932712b66fe8": [["label"], ", échec de l’appel d’outil"],
   "e294915783acc627": "Échec de l’appel d’outil",
-  "8ecb601325fea12b": ["Ouvrir ", ["title"]],
   "bbe34284050132a0": "Ouvrir le fil créé",
   "8fb2556815ae2a75": "Ouvrir le fil du sous-agent",
   "d75cf9ecf4f0be12": [
@@ -14639,6 +14641,7 @@
   "d59ce8b06c9fac47": "Rien ne change : l'automatisation s'arrête là.",
   "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
   "b49fd118a0456f5d": "Voir l'exécution",
+  "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
   "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
   "5a82e9a79fe278f7": "Ce message est rangé.",
@@ -21298,6 +21301,7 @@
       "i": 1
     }
   ],
+  "ae59b0dfc4656a4a": "Ouvrir dans Automatisations",
   "f2a687289f3b3c81": "Livraisons",
   "fdf273ca647a967f": "Supprimer",
   "bb8f728be563f991": [

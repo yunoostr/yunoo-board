@@ -849,6 +849,31 @@ it("shows a scheduled task whole, and changes nothing of it", async () => {
   await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
 });
 
+it("keeps what a task sends when its condition goes, and says first what goes with it", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "scheduledTask", schedule: { type: "interval", everyMs: 3_600_000 } },
+    steps: [
+      { id: "if", title: "Only if", type: "condition", rules: [] },
+      { id: "tell", title: "Tell me", type: "notify", message: [] },
+      { id: "prompt", title: "", type: "prompt", prompt: "Write.", threadTitle: "Weekly report" },
+    ],
+    links: [
+      { from: "trigger", to: "if" },
+      { from: "if", to: "tell", branch: "yes" },
+      { from: "if", to: "prompt", branch: "no" },
+    ],
+  };
+  await using screen = await render(editor());
+  await openCard("tell");
+  await expect.element(screen.getByText(/^Taken out with it/)).not.toBeInTheDocument();
+  await openCard("if");
+  await expect.element(screen.getByText("Taken out with it: “Tell me”.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Take this step out" }));
+  await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).not.toBeInTheDocument();
+});
+
 it.each([
   [{ type: "interval", everyMs: 90_000 }, /^Every 90 seconds/],
   [{ type: "once", runAt: "2026-12-28T09:00:00.000Z" }, /^Once, December 28, 2026/],

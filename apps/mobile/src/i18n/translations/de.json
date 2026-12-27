@@ -12175,6 +12175,7 @@
   ],
   "c9c000c7afae13bd": "Du hast geantwortet.",
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
+  "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",

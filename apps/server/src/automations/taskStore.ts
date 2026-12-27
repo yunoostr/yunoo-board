@@ -337,12 +337,17 @@ export const makeTaskStore = (input: {
     }
   });
 
-  /** After its automation was turned on or off, or published: its next time, then its copy. */
+  /**
+   * After its automation was turned on or off, or published: its next time, then its copy. A time
+   * it missed is past, as after an edit in the settings.
+   */
   const settled = Effect.fnUntraced(function* (
     id: AutomationId,
     now: DateTime.DateTime,
     graph?: { readonly published: AutomationGraph; readonly before: AutomationGraph | null },
   ) {
+    const at = DateTime.formatIso(DateTime.toUtc(now));
+    yield* sql`UPDATE automation_tasks SET updated_at = ${at} WHERE automation_id = ${id}`;
     for (const loaded of yield* load(sql`t.automation_id = ${id}`)) {
       const published =
         graph === undefined ? yield* graphAt(id, loaded.version) : Option.some(graph.published);
