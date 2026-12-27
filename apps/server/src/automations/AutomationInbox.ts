@@ -1222,7 +1222,9 @@ const make = Effect.gen(function* () {
     runFailed: Effect.fn("AutomationInbox.runFailed")(
       function* ({ automationId, runId, step, reason, ...rest }) {
         const mask = yield* secrets;
-        const isInDoubt = rest.failure.unsure === true && rest.failure.checkable !== true;
+        const isInDoubt =
+          rest.failure.code === "agentMachineOff" ||
+          (rest.failure.unsure === true && rest.failure.checkable !== true);
         const cause = causeOf(KnownSecrets.maskedFailure(mask, rest.failure), mask.text(reason));
         const body = yield* encodeEntry(
           maskedEntry(mask, {

@@ -6,6 +6,7 @@ import {
   MessageId,
   type ModelSelection,
   type OrchestrationV2AppThread,
+  type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
@@ -153,6 +154,32 @@ const failed = (reason: string) => (cause: unknown) =>
   new WorkflowAgentError({
     reason: `${reason}: ${refusalOf(cause) ?? (cause instanceof Error ? cause.message : String(cause))}`,
   });
+
+/**
+ * `requests` as they hold up a thread with these `runs`: a restart leaves the question of the turn
+ * it cut open to a later answer, but once another turn has started, that one waits for nobody.
+ */
+export const requestsHolding = (
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  runs: ReadonlyArray<Pick<OrchestrationV2Run, "startedAt" | "completedAt">>,
+): ReadonlyArray<OrchestrationV2RuntimeRequest> => {
+  const started = runs
+    .flatMap(({ startedAt, completedAt }) =>
+      startedAt === null ? [] : [{ startedAt, completedAt }],
+    )
+    .toSorted((left, right) => DateTime.Order(left.startedAt, right.startedAt));
+  return requests.map((request) => {
+    if (request.status !== "pending" || request.responseCapability.type !== "message") {
+      return request;
+    }
+    const later = started.findIndex((run) =>
+      DateTime.isGreaterThan(run.startedAt, request.createdAt),
+    );
+    if (later === -1) return request;
+    const resolvedAt = started[later - 1]?.completedAt ?? started[later]!.startedAt;
+    return { ...request, status: "expired", resolvedAt };
+  });
+};
 
 /**
  * How long a thread waited for a person since `since`, two requests open together counting once,

@@ -445,6 +445,7 @@ export function Editor(props: {
   };
   const openConnections = () =>
     void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
+  const connected = useConnectedEnvironmentIds().includes(environmentId);
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -613,21 +614,31 @@ export function Editor(props: {
     setError(gt`It could not be applied.`);
   };
 
+  /** After a failed save, only the next one tells what the server has. */
+  const isInDoubt = useEffectEvent(() => unsent);
   // The draft saves itself, a moment after the last change. A save that failed waits for the
-  // next change or for its Try again: retried on its own, it would race the button.
+  // next change, for its Try again, or for the connection to come back.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that saves the draft to the server
   useEffect(() => {
     latest.current = graph;
-    if (graph === saved) return;
+    if (graph === saved && !isInDoubt()) return;
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     waiting.current = timer;
     return () => clearTimeout(timer);
   }, [graph, saved, saver]);
-  /** A save someone asks for takes the place of the one waiting, which would try it again alone. */
-  const saveNow = () => {
+  /**
+   * A save someone asks for takes the place of the one waiting, which would try it again alone.
+   * Without a graph, it sends what is on screen by then: more may have been typed since the click.
+   */
+  const saveNow = (agreed?: AutomationGraph) => {
     clearTimeout(waiting.current);
-    return saver.save(graph);
+    return saver.save(agreed ?? latest.current);
   };
+  const saveAgain = useEffectEvent(() => void saveNow());
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the connection comes back
+  useEffect(() => {
+    if (connected && isInDoubt()) saveAgain();
+  }, [connected]);
   const tellTyped = useEffectEvent((typed: boolean) => proposed?.onTyped(typed));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- its page keeps this canvas while something typed is not saved
   useEffect(() => tellTyped(isTyped), [isTyped]);
@@ -1000,7 +1011,11 @@ export function Editor(props: {
 
   /** Keeps this window's version: the next save replaces what the other one saved. */
   const keepMine = async () => {
+    // Chosen once: a second click would choose again, over a change nobody was told of.
+    if (busy) return;
+    setBusy(true);
     const fresh = await read({ environmentId, input: { id } });
+    setBusy(false);
     if (fresh._tag !== "Success") return failed(fresh);
     saver.keepMine(fresh.value.draft.revision);
     setPublished(fresh.value);
@@ -1035,7 +1050,7 @@ export function Editor(props: {
       setConflict(false);
       if ((await saveNow()) === "saved") return toItsPage();
     } else if (isGone(squashAtomCommandFailure(now))) {
-      const made = await create({ environmentId, input: { name, graph } });
+      const made = await create({ environmentId, input: { name, graph: latest.current } });
       if (made._tag === "Success") {
         // It has its own place now: closing this one must not send it again.
         deleted.current = true;
@@ -1157,8 +1172,8 @@ export function Editor(props: {
       if (!goes) return null;
     }
     setBusy(true);
-    // After the save going on, and this graph's own: what is published is what is on screen.
-    if ((await saveNow()) !== "saved") {
+    // After the save going on, and this graph's own: what is published is what was agreed to.
+    if ((await saveNow(graph)) !== "saved") {
       setBusy(false);
       return null;
     }
@@ -1368,7 +1383,6 @@ export function Editor(props: {
         ? ""
         : nameOf(openStep);
 
-  // A narrow window has no room for them in the title bar: they come under it.
   const tryActions =
     trial === null ? null : (
       <>
@@ -1399,6 +1413,59 @@ export function Editor(props: {
         </Button>
       </>
     );
+  const triedOn =
+    trial === null ? null : trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`;
+  // In the title bar; under it in a narrow window, where they would leave no room for the name.
+  const actions = tryActions ?? (
+    <>
+      {theirs ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={showHistory}
+          onClick={() => props.onHistory(!showHistory)}
+        >
+          <HistoryIcon />
+          <span className="md:max-lg:sr-only">
+            <T>History</T>
+          </span>
+        </Button>
+      )}
+      {!mayWrite ? null : (
+        <>
+          {/* Started by hand and on: started from here, as it says. */}
+          {published.enabled && published.graph?.trigger?.type === "manual" ? (
+            <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
+              {sendingForReal ? <Spinner /> : <PlayIcon />}
+              {gt`Run it`}
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={trying || graph.trigger === null}
+            onClick={() => void startTry()}
+          >
+            {trying ? <Spinner /> : <PlayIcon />}
+            <T>Try</T>
+          </Button>
+        </>
+      )}
+      {proposed === undefined || !theirs || reviewing ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setSelected(null);
+            setShowReview(true);
+          }}
+        >
+          <ProposalBot bots={bots} botId={proposed.proposal.botId} size={18} />
+          <span className="md:max-lg:sr-only">{gt`${{ name: botName }}'s draft`}</span>
+        </Button>
+      )}
+    </>
+  );
   const applyChanges = (
     <>
       <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
@@ -1454,74 +1521,23 @@ export function Editor(props: {
               </button>
             )}
           </WorkspaceBreadcrumbItem>
-          {trial === null ? null : (
+          {triedOn === null ? null : (
             <>
-              <WorkspaceBreadcrumbSeparator />
-              <WorkspaceBreadcrumbItem current className="shrink-0">
-                <WorkspaceBreadcrumbText>
-                  {trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`}
-                </WorkspaceBreadcrumbText>
+              <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
+              <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
+                <WorkspaceBreadcrumbText>{triedOn}</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </>
           )}
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
-          {trial !== null ? (
-            <div className="contents max-md:hidden">{tryActions}</div>
-          ) : theirs ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={showHistory}
-              onClick={() => props.onHistory(!showHistory)}
-            >
-              <HistoryIcon />
-              <span className="max-lg:sr-only">
-                <T>History</T>
-              </span>
-            </Button>
-          )}
-          {trial !== null || !mayWrite ? null : (
-            <>
-              {/* Started by hand and on: started from here, as it says. */}
-              {published.enabled && published.graph?.trigger?.type === "manual" ? (
-                <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
-                  {sendingForReal ? <Spinner /> : <PlayIcon />}
-                  {gt`Run it`}
-                </Button>
-              ) : null}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={trying || graph.trigger === null}
-                onClick={() => void startTry()}
-              >
-                {trying ? <Spinner /> : <PlayIcon />}
-                <span className="max-md:sr-only">
-                  <T>Try</T>
-                </span>
-              </Button>
-            </>
-          )}
+          <div className="contents max-md:hidden">{actions}</div>
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Spinner size="sm" tone="muted" />
               <T>Saving…</T>
             </span>
           ) : null}
-          {proposed === undefined || !theirs || reviewing ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSelected(null);
-                setShowReview(true);
-              }}
-            >
-              <ProposalBot bots={bots} botId={proposed.proposal.botId} size={18} />
-              <span className="max-lg:sr-only">{gt`${{ name: botName }}'s draft`}</span>
-            </Button>
-          )}
           {readOnly || trial !== null || reviewing ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict || ended} onClick={() => void apply(true)}>
               <T>Turn on</T>
@@ -1588,11 +1604,11 @@ export function Editor(props: {
           )}
         </div>
       </WorkspacePageHeader>
-      {tryActions === null && !hasChanges ? null : (
-        <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 md:hidden">
-          {tryActions ?? applyChanges}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 empty:hidden md:hidden">
+        {triedOn === null ? null : <span className="text-sm font-medium">{triedOn}</span>}
+        {actions}
+        {hasChanges ? applyChanges : null}
+      </div>
       {ended ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
@@ -1639,7 +1655,7 @@ export function Editor(props: {
           <span className="min-w-0 flex-1">
             <T>This automation was changed in another window.</T>
           </span>
-          <Button size="xs" variant="outline" onClick={() => void keepMine()}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => void keepMine()}>
             <T>Keep my version</T>
           </Button>
           <Button size="xs" variant="outline" onClick={props.onReload}>

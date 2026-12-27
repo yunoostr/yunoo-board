@@ -110,6 +110,14 @@ export function useFailureText() {
         return gt`needs a newer version of Yunoo`;
       case "maybeStarted":
         return gt`the bot may already be at work on ${{ machine: name }}`;
+      case "agentCut":
+        return gt`${{ machine: name }} restarted while the bot was at work`;
+      case "agentMachineOff":
+        return gt`${{ machine: name }} has been out of reach for days`;
+      case "agentThreadGone":
+        return gt`the bot’s thread is no longer on ${{ machine: name }}`;
+      case "agentThreadMoved":
+        return gt`the bot’s thread on ${{ machine: name }} went on without this run`;
       case "mayStillWork":
         return gt`the bot may still be at work on ${{ machine: name }}`;
       default:
@@ -154,6 +162,14 @@ export function useFailureText() {
         return gt`This step comes from a newer version of Yunoo.`;
       case "maybeStarted":
         return gt`The link to ${{ machine: name }} was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there.`;
+      case "agentCut":
+        return gt`${{ machine: name }} restarted, and the bot was cut off.`;
+      case "agentMachineOff":
+        return gt`${{ machine: name }} could not be reached for more than 7 days in all. The bot may still be at work there.`;
+      case "agentThreadGone":
+        return gt`${{ machine: name }} restarted and cut the bot off, and its thread is no longer there to go on in.`;
+      case "agentThreadMoved":
+        return gt`${{ machine: name }} restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it.`;
       case "mayStillWork":
         if (failure.notAsked === true) {
           return gt`The run was stopped, but ${{ machine: name }} never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine: name }}, and stop the bot there if needed.`;

@@ -13,6 +13,13 @@ import * as Schema from "effect/Schema";
 
 import type { IssueAddress } from "./WorkflowForge.ts";
 
+/** Why a thread on a linked machine was not continued: it is gone, or had another turn since. */
+export const CannotContinue = Schema.Struct({
+  why: Schema.Literals(["gone", "moved"]),
+  /** The machine's name. */
+  machine: Schema.String,
+});
+
 export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()(
   "WorkflowAgentError",
   {
@@ -24,6 +31,9 @@ export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()
     notAsked: Schema.optional(Schema.Boolean),
     /** The linked machine an earlier try of this start may have reached: it was not sent again. */
     maybeStartedOn: Schema.optional(Schema.String),
+    /** The linked machine that was off at the last try. */
+    away: Schema.optional(Schema.String),
+    cannotContinue: Schema.optional(CannotContinue),
   },
 ) {
   override get message(): string {
@@ -86,6 +96,8 @@ export const AgentTurn = Schema.Struct({
   failed: Schema.optional(Schema.String),
   /** With `failed`: the machine on which the agent may be at work all the same. */
   maybeStartedOn: Schema.optional(Schema.String),
+  /** With `failed`: its thread could not be continued. */
+  cannotContinue: Schema.optional(CannotContinue),
 });
 export type AgentTurn = typeof AgentTurn.Type;
 
@@ -101,6 +113,16 @@ export const AgentResult = Schema.Struct({
   output: Schema.optional(Schema.Json),
   /** What a bot on a linked machine used, as that machine counted it. */
   usage: Schema.optional(OrchestratorMcpBotUsage),
+  /** A restart of its linked machine cut the turn, and that machine did not take it up again. */
+  cut: Schema.optional(
+    Schema.Struct({
+      machine: Schema.String,
+      /** The last turn of the job: its thread is continued only while no other came after it. */
+      turnId: Schema.String,
+      /** When that was known, in epoch milliseconds. */
+      at: Schema.Number,
+    }),
+  ),
 });
 export type AgentResult = typeof AgentResult.Type;
 
@@ -133,6 +155,8 @@ export class WorkflowAgents extends Context.Service<
       readonly environment: string | undefined;
       /** Continue this thread instead of starting one. */
       readonly thread: string | undefined;
+      /** With `thread`, on a linked machine: only while this is still that thread's last turn. */
+      readonly after?: string | undefined;
       /** An issue the thread is about, which it is linked to. */
       readonly issue?: IssueAddress | undefined;
       /** How a new thread starts. Refused with `thread`, which keeps how it started. */

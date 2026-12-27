@@ -378,6 +378,26 @@ describe("a step the service may have done already", () => {
     expect(server.alert.mock.calls[0]?.[1]).toContain("This step may already be running on Mac.");
   });
 
+  it("says that a machine restarted, and warns before a step starts over", async () => {
+    const stoppedBy = (failure: { code: string; name: string; unsure?: true }) => {
+      server.detail = {
+        ...unsure,
+        steps: [step("say", { status: "failed", detail: "Made up detail", failure })],
+      };
+      return mount();
+    };
+    {
+      using screen = stoppedBy({ code: "agentCut", name: "Mac" });
+      expect(screen.page.textContent).toContain("Mac restarted, and the bot was cut off.");
+      expect(screen.page.textContent).toContain("Resuming goes on in the same thread");
+      expect(screen.page.textContent).not.toContain("Technical details");
+    }
+    using screen = stoppedBy({ code: "agentThreadGone", name: "Mac", unsure: true });
+    expect(screen.page.textContent).toContain("Look on Mac at what is already done");
+    await screen.tap("Stop here");
+    expect(server.alert.mock.calls[0]?.[1]).toContain("no longer on Mac");
+  });
+
   it("sends nothing to a machine that is away", () => {
     server.machine = { ...server.machine!, isAway: true } as EnvironmentAutomations;
     using screen = mount();

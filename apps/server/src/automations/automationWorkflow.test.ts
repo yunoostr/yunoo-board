@@ -3407,6 +3407,11 @@ const linkedMac = () => {
     /** Its turns end without the result they owe, so each is asked for it in its thread. */
     owesResult: false,
     stopReason: undefined as string | undefined,
+    /** Its restart cut the turn at work, and it did not take it up again. */
+    wasCut: false,
+    /** The last turn of its thread, and whether the thread is still there. */
+    lastTurn: "mac-run",
+    hasThread: true,
     /** Its link: when it was made, who the Mac takes this side for, and whether it may stop there. */
     linkedAt: "2026-12-20T00:00:00.000Z",
     requesterId: "client:first" as string | null,
@@ -3438,6 +3443,11 @@ const linkedMac = () => {
     }
     if (tool === "yunoo_thread_send") {
       mac.sends.push(args);
+      if (mac.wasCut) {
+        mac.wasCut = false;
+        mac.lastTurn = `${mac.lastTurn}+`;
+        return { threadId: args.threadId, runId: mac.lastTurn };
+      }
       if (mac.losesReply) mac.on = false;
       return yield* off;
     }
@@ -3456,15 +3466,23 @@ const linkedMac = () => {
       return { threadId: "t", runId: null, status: "interrupt_requested" };
     }
     if (tool === "yunoo_thread_read") {
+      if (!mac.hasThread) {
+        return yield* new OrchestratorMcpFailure({ code: "thread_not_found", message: "None." });
+      }
+      const status = mac.wasCut ? "cancelled" : mac.stopReason ? "interrupted" : "completed";
       return {
-        recentRuns: [{ runId: "mac-run", status: mac.stopReason ? "interrupted" : "completed" }],
-        items: [],
+        recentRuns: [{ runId: mac.lastTurn, status }],
+        // Asked for by its id, the notice of the restart that cut the turn.
+        items: mac.wasCut && args.itemId !== undefined ? [{ itemId: args.itemId }] : [],
         hasMore: false,
         nextPosition: null,
       };
     }
-    const standing = { threadId: "t", runId: "mac-run" };
+    const standing = { threadId: "t", runId: String(args.runId ?? mac.lastTurn) };
     const step = { waitedMs: 0, waitingMs: null };
+    if (mac.wasCut) {
+      return { ...standing, status: "cancelled", timedOut: false, workflowStep: step };
+    }
     if (!mac.finished) {
       yield* Effect.sleep(Duration.millis(Number(args.timeoutMs)));
       if (!mac.on) return yield* off;
@@ -3658,6 +3676,170 @@ it.effect("the time a bot's machine is off does not count in its step's limit", 
         yield* pass(20);
         yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.deepInclude(mac.stops[0], { threadId: "mac-thread-1", runId: "mac-run" });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a turn cut by a restart of its machine waits for a person, then goes on in its thread",
+  () =>
+    Effect.gen(function* () {
+      for (const [found, code] of [
+        ["as it was", undefined],
+        ["gone", "agentThreadGone"],
+        ["moved", "agentThreadMoved"],
+      ] as const) {
+        const { mac, layer } = linkedMac();
+        const { boot, storage } = yield* harness(unavailable, layer);
+        const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+        yield* boot(
+          Effect.gen(function* () {
+            const workflows = yield* Workflows.Workflows;
+            const { runId } = yield* launch({ id });
+            yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+            mac.wasCut = true;
+            yield* pass(2);
+            const { updatedAt } = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+            assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["agentCut", "Mac"]);
+            // Long past the times a pause resumes by itself.
+            yield* pass(120);
+            assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+            assert.lengthOf(mac.sends, 0);
+
+            if (found === "gone") mac.hasThread = false;
+            if (found === "moved") mac.lastTurn = "a person's";
+            // Two clicks on the same pause.
+            const clicks = yield* Effect.forEach(
+              [1, 2],
+              () => workflows.resume(runId, { pausedAt: updatedAt, isDoubtShown: false }),
+              { concurrency: "unbounded" },
+            );
+            assert.sameMembers(clicks, [true, false]);
+            if (code === undefined) {
+              yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+              // The two hours it stood paused are not in its hour.
+              yield* pass(40);
+              assert.lengthOf(mac.stops, 0);
+              mac.finished = true;
+              yield* pass(2);
+              yield* workflows.waitFor(runId, (run) => run.status === "completed");
+              assert.lengthOf(mac.sends, 1);
+              assert.strictEqual(mac.sends[0]?.threadId, "mac-thread-1");
+              assert.lengthOf(mac.launches, 1);
+              return;
+            }
+            // Said first: starting over may do the work twice, so only a person who read it may.
+            const again = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+            assert.deepStrictEqual((yield* studyOf(runId)).slice(2), [code, "Mac"]);
+            const start = { pausedAt: again.updatedAt };
+            const unread = yield* Effect.flip(
+              workflows.resume(runId, { ...start, isDoubtShown: false }),
+            );
+            assert.strictEqual(unread._tag, "WorkflowDoubtError");
+            assert.deepStrictEqual([mac.sends.length, mac.launches.length], [0, 1]);
+            yield* workflows.resume(runId, { ...start, isDoubtShown: true });
+            yield* pass(1);
+            assert.lengthOf(mac.launches, 2);
+          }),
+        );
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const DAY = 24 * 60 * 60_000;
+/** As if the Mac had been off for `days` more in all, and is back. */
+const wasAway = Effect.fnUntraced(function* (runId: string, days: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const counted = yield* sql`
+    INSERT INTO workflow_marks (run_id, name, count)
+    SELECT run_id, 'away-ms:study:' || json_extract(watch_json, '$.agent.startedAt'), ${days * DAY}
+    FROM workflow_waits WHERE run_id = ${runId}
+    ON CONFLICT (run_id, name) DO UPDATE SET count = count + excluded.count
+    RETURNING count
+  `;
+  assert.lengthOf(counted, 1);
+});
+
+it.effect("a machine off for a week is said, and each resume waits a whole week for it", () =>
+  Effect.gen(function* () {
+    const isAway = Effect.fnUntraced(function* (runId: string) {
+      yield* pass(3);
+      const workflows = yield* Workflows.Workflows;
+      yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+      assert.strictEqual((yield* studyOf(runId))[0], "running");
+    });
+    const isSaid = Effect.fnUntraced(function* (runId: string) {
+      yield* pass(2);
+      const workflows = yield* Workflows.Workflows;
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["agentMachineOff", "Mac"]);
+    });
+    for (const days of [0, 8, 25]) {
+      const { mac, layer } = linkedMac();
+      const { boot, storage } = yield* harness(unavailable, layer);
+      const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+          mac.on = false;
+          yield* isAway(runId);
+          yield* wasAway(runId, 7);
+          yield* isSaid(runId);
+          yield* pass(120);
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+          return runId;
+        }),
+      );
+      // The days go by between two starts of the server, as each second of them is played in one.
+      yield* TestClock.adjust(Duration.days(days));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // However long it stood paused, one click waits a week from then.
+          yield* workflows.resume(runId);
+          yield* isAway(runId);
+          yield* wasAway(runId, 6);
+          yield* isAway(runId);
+          yield* wasAway(runId, 1);
+          yield* isSaid(runId);
+          yield* workflows.resume(runId);
+          yield* isAway(runId);
+
+          mac.on = true;
+          mac.finished = true;
+          yield* pass(3);
+          yield* workflows.waitFor(runId, (run) => run.status === "completed");
+          assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
+        }),
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a turn taken up after a cut waits a whole week too, whatever came before", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* pass(1);
+        // More than a week in all, as a run that a person resumed in the meantime can count.
+        yield* wasAway(runId, 8);
+        mac.wasCut = true;
+        yield* pass(2);
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        mac.on = false;
+        yield* pass(3);
+        yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

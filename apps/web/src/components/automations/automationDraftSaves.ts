@@ -52,62 +52,95 @@ export function draftSaver(
   let saved: AutomationGraph | null = start.graph;
   let revision = start.revision;
   let conflicted = false;
-  /** What was sent without an answer in time: the server may have taken it after all. */
-  let unanswered: AutomationGraph | null = null;
-  /** A send that waits no longer than `answerWithinMs`, and counts as failed past it. */
-  const sendInTime = (graph: AutomationGraph) =>
-    answeredWithin<SaveOutcome>(
-      send(graph, revision).catch((): SaveOutcome => ({ kind: "failed" })),
-      answerWithinMs,
-      { kind: "failed" },
+  /** The last revision the server gave to a save of this window. */
+  let given = 0;
+  /** All that was sent without an answer since the last save: the server may have taken any. */
+  let unanswered: ReadonlyArray<AutomationGraph> = [];
+  /** One thing at a time for this draft, whichever editor asks for it. */
+  const inTurn = <A>(task: () => A | Promise<A>): Promise<A> => {
+    const done = afterSaves(key).then(task);
+    queues.set(
+      key,
+      done.then(() => undefined),
     );
+    return done;
+  };
+  const has = (graph: AutomationGraph, at: number) => {
+    saved = graph;
+    revision = at;
+    given = at;
+    unanswered = [];
+  };
+  /** A send that waits no longer than `answerWithinMs`, and counts as failed past it. */
+  const sendInTime = async (graph: AutomationGraph): Promise<SaveOutcome> => {
+    const answer = send(graph, revision).catch((): SaveOutcome => ({ kind: "failed" }));
+    const outcome = await answeredWithin<SaveOutcome | null>(answer, answerWithinMs, null);
+    if (outcome !== null) return outcome;
+    // Saved after all, and nothing learnt it meanwhile: what said it failed is taken back.
+    void answer.then((late) =>
+      late.kind !== "saved"
+        ? undefined
+        : inTurn(() => {
+            if (late.revision <= revision) return;
+            has(graph, late.revision);
+            on.saved(graph, late.revision);
+          }),
+    );
+    return { kind: "failed" };
+  };
+  /**
+   * Refused as a conflict with sends left unanswered: a draft that is one of them is this
+   * window's own save, and it goes on from there without a word. One that cannot be read yet
+   * says nothing of another window: the save failed, and is tried again.
+   */
+  const goOnFromMine = async (
+    graph: AutomationGraph,
+    reread: NonNullable<typeof on.reread>,
+  ): Promise<SaveOutcome> => {
+    const server = await answeredWithin(
+      reread().catch(() => null),
+      answerWithinMs,
+      null,
+    );
+    if (server === null) return { kind: "failed" };
+    if (!unanswered.some((mine) => sameGraph(server.graph, mine))) return { kind: "conflict" };
+    has(server.graph, server.revision);
+    return sameGraph(server.graph, graph) ? { kind: "saved", revision } : sendInTime(graph);
+  };
   return {
     /** Resolves once this graph is saved, or once it is known it could not be. */
-    save: (graph: AutomationGraph): Promise<"saved" | "conflict" | "failed"> => {
-      const done = afterSaves(key).then(async () => {
-        if (conflicted) return "conflict" as const;
-        if (graph === saved) return "saved" as const;
+    save: (graph: AutomationGraph): Promise<"saved" | "conflict" | "failed"> =>
+      inTurn(async () => {
+        if (conflicted) return "conflict";
+        // Nothing to send, unless a send without an answer may have replaced it on the server.
+        if (graph === saved && unanswered.length === 0) return "saved";
         let outcome = await sendInTime(graph);
-        // A conflict on a draft that is what this window sent late is its own save, answered
-        // after the delay: it goes on from there without a word.
-        const late = unanswered;
-        if (outcome.kind === "conflict" && late !== null && on.reread !== undefined) {
-          const server = await on.reread().catch(() => null);
-          if (server !== null && sameGraph(server.graph, late)) {
-            saved = late;
-            revision = server.revision;
-            outcome = sameGraph(late, graph)
-              ? { kind: "saved", revision }
-              : await sendInTime(graph);
-          }
+        if (outcome.kind === "conflict" && unanswered.length > 0 && on.reread !== undefined) {
+          outcome = await goOnFromMine(graph, on.reread);
         }
-        unanswered = outcome.kind === "failed" ? graph : null;
         if (outcome.kind === "saved") {
-          saved = graph;
-          revision = outcome.revision;
+          has(graph, outcome.revision);
           on.saved(graph, revision);
         } else if (outcome.kind === "conflict") {
           conflicted = true;
           on.conflict();
-        } else on.failed();
+        } else {
+          unanswered = [...unanswered, graph];
+          on.failed();
+        }
         return outcome.kind;
-      });
-      queues.set(
-        key,
-        done.then(() => undefined),
-      );
-      return done;
-    },
+      }),
     /** Another window changed it, as a refused Apply finds: nothing is sent until one is chosen. */
     block: () => {
       conflicted = true;
     },
     /**
      * The next save replaces what the other window saved, on the revision it is at now, even a
-     * graph this window had saved before.
+     * graph this window had saved before. A number read before this window's last save was
+     * answered is older than what it knows, and does not bring it back.
      */
     keepMine: (current: number) => {
-      revision = current;
+      revision = Math.max(current, given);
       saved = null;
       conflicted = false;
     },

@@ -183,6 +183,189 @@ describe("the saves of a draft", () => {
   });
 });
 
+/**
+ * A server whose answers get lost, in an order each test fixes: `lost` takes the save and says
+ * nothing of it, `away` never gets it, `up` answers.
+ */
+const unsteady = (key: string, start = { graph: graph("a"), revision: 3 }) => {
+  const state = { ...start };
+  const link: { is: "up" | "lost" | "away"; reads: "up" | "away" } = { is: "up", reads: "up" };
+  const sent: Array<number> = [];
+  const { events, on } = noted();
+  const take = (next: AutomationGraph, revision: number): SaveOutcome => {
+    if (revision !== state.revision) return { kind: "conflict" };
+    state.graph = next;
+    state.revision += 1;
+    return { kind: "saved", revision: state.revision };
+  };
+  const saver = draftSaver(
+    key,
+    start,
+    async (next, revision) => {
+      sent.push(revision);
+      if (link.is === "away") return { kind: "failed" };
+      const outcome = take(next, revision);
+      return link.is === "lost" ? { kind: "failed" } : outcome;
+    },
+    { ...on, reread: async () => (link.reads === "away" ? null : { ...state }) },
+  );
+  /** Another window's change, on what the server has. */
+  const theirs = (name: string) => take(graph(name), state.revision);
+  return { state, link, sent, events, saver, theirs };
+};
+
+describe("the saves of a draft whose answers get lost", () => {
+  it("knows its own save again after another one failed since", async () => {
+    const at = unsteady("lost-then-away");
+    at.link.is = "lost";
+    await at.saver.save(graph("one"));
+    at.link.is = "away";
+    await at.saver.save(graph("one two"));
+    at.link.is = "up";
+    expect(await at.saver.save(graph("one two three"))).toBe("saved");
+    expect(at.state.graph).toEqual(graph("one two three"));
+    expect(at.sent).toEqual([3, 3, 3, 4]);
+    expect(at.events).toEqual(["failed", "failed", "saved"]);
+  });
+
+  it("whose draft cannot be read again yet, says it failed, not that another window changed it", async () => {
+    const at = unsteady("read-away");
+    at.link.is = "lost";
+    await at.saver.save(graph("one"));
+    at.link.is = "up";
+    at.link.reads = "away";
+    expect(await at.saver.save(graph("one two"))).toBe("failed");
+    expect(at.state.graph).toEqual(graph("one"));
+    at.link.reads = "up";
+    expect(await at.saver.save(graph("one two"))).toBe("saved");
+    expect(at.state.graph).toEqual(graph("one two"));
+    expect(at.events).toEqual(["failed", "failed", "saved"]);
+  });
+
+  it("does not wait for good on a draft read again without an answer", async () => {
+    const { events, on } = noted();
+    const outcomes: Array<SaveOutcome> = [{ kind: "failed" }, { kind: "conflict" }];
+    const saver = draftSaver(
+      "read-silent",
+      { graph: graph("a"), revision: 1 },
+      async () => outcomes.shift() ?? { kind: "saved", revision: 2 },
+      { ...on, reread: () => new Promise(() => {}) },
+      { answerWithinMs: 20 },
+    );
+    await saver.save(graph("b"));
+    expect(await saver.save(graph("c"))).toBe("failed");
+    expect(events).toEqual(["failed", "failed"]);
+  });
+
+  it("sent again as it was, only learns that the server has it", async () => {
+    const at = unsteady("same-again");
+    at.link.is = "lost";
+    await at.saver.save(graph("one"));
+    at.link.is = "up";
+    expect(await at.saver.save(graph("one"))).toBe("saved");
+    expect(at.state.revision).toBe(4);
+    expect(at.events).toEqual(["failed", "saved"]);
+  });
+
+  it("undone to what was saved before, takes back the save whose answer was lost", async () => {
+    const at = unsteady("undone");
+    const before = graph("one");
+    await at.saver.save(before);
+    at.link.is = "lost";
+    await at.saver.save(graph("one two"));
+    at.link.is = "up";
+    expect(await at.saver.save(before)).toBe("saved");
+    expect(at.state.graph).toEqual(before);
+  });
+
+  it("still finds a conflict when another window changed it since", async () => {
+    const at = unsteady("theirs-since");
+    at.link.is = "lost";
+    await at.saver.save(graph("one"));
+    at.theirs("theirs");
+    at.link.is = "away";
+    await at.saver.save(graph("one two"));
+    at.link.is = "up";
+    expect(await at.saver.save(graph("one two three"))).toBe("conflict");
+    expect(at.state.graph).toEqual(graph("theirs"));
+    expect(at.events).toEqual(["failed", "failed", "conflict"]);
+  });
+
+  it("says what was typed is saved when the answer comes after the delay", async () => {
+    const { events, on } = noted();
+    let answer = (_outcome: SaveOutcome) => {};
+    const sent: Array<number> = [];
+    const saver = draftSaver(
+      "after-delay",
+      { graph: graph("a"), revision: 3 },
+      (_graph, revision) => {
+        sent.push(revision);
+        return new Promise<SaveOutcome>((resolve) => {
+          answer = resolve;
+        });
+      },
+      on,
+      { answerWithinMs: 20 },
+    );
+    await saver.save(graph("one"));
+    expect(events).toEqual(["failed"]);
+    answer({ kind: "saved", revision: 4 });
+    await expect.poll(() => events).toEqual(["failed", "saved"]);
+    const next = saver.save(graph("one two"));
+    await expect.poll(() => sent).toEqual([3, 4]);
+    answer({ kind: "saved", revision: 5 });
+    expect(await next).toBe("saved");
+  });
+});
+
+describe("the saves of a draft kept over another window's", () => {
+  // The number read for the choice, and the answer to a save, in both orders.
+  it.each(["read first", "answer first"])(
+    "never goes back to an older number: %s",
+    async (order) => {
+      const at = server({ graph: graph("a"), revision: 3 });
+      at.slow(true);
+      const saver = draftSaver(`kept ${order}`, { ...at.state }, at.send, noted().on);
+      const first = saver.save(graph("one"));
+      await expect.poll(() => at.sent.length).toBe(1);
+      saver.block();
+      const readBefore = at.state.revision;
+      if (order === "read first") saver.keepMine(readBefore);
+      at.answer();
+      await first;
+      if (order === "answer first") saver.keepMine(readBefore);
+      at.slow(false);
+      expect(await saver.save(graph("one two"))).toBe("saved");
+      expect(at.sent.map((each) => each.revision)).toEqual([3, 4]);
+    },
+  );
+
+  it("whose first save lost its answer, goes on from it", async () => {
+    const at = unsteady("kept-lost");
+    at.theirs("theirs");
+    expect(await at.saver.save(graph("one"))).toBe("conflict");
+    at.saver.keepMine(at.state.revision);
+    at.link.is = "lost";
+    await at.saver.save(graph("one two"));
+    at.link.is = "away";
+    await at.saver.save(graph("one two three"));
+    at.link.is = "up";
+    expect(await at.saver.save(graph("one two three four"))).toBe("saved");
+    expect(at.state.graph).toEqual(graph("one two three four"));
+    expect(at.events).toEqual(["conflict", "failed", "failed", "saved"]);
+  });
+
+  it("still finds a conflict when the other window saves between the choice and the save", async () => {
+    const at = unsteady("kept-theirs");
+    at.theirs("theirs");
+    await at.saver.save(graph("one"));
+    at.saver.keepMine(at.state.revision);
+    at.theirs("theirs, more");
+    expect(await at.saver.save(graph("one two"))).toBe("conflict");
+    expect(at.state.graph).toEqual(graph("theirs, more"));
+  });
+});
+
 describe("draftKeeper", () => {
   it("asks once for what comes together, and again only after a failure", async () => {
     const answers = ["failed", "kept"] as const;

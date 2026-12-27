@@ -2260,6 +2260,65 @@ it.effect("an agent left without an answer for a day is stopped, and says why", 
   }),
 );
 
+it.effect("a question gets its day to be answered while its machine can be reached", () =>
+  Effect.gen(function* () {
+    const hour = 60 * 60_000;
+    /** Settles a turn that asks at `asksAt`, on a machine off during `off`, all in hours. */
+    const settle = Effect.fnUntraced(function* (asksAt: number, off: readonly [number, number]) {
+      const startedAt = yield* Clock.currentTimeMillis;
+      const isOff = (now: number) =>
+        now >= startedAt + off[0] * hour && now < startedAt + off[1] * hour;
+      const stops: Array<number> = [];
+      const agents = WorkflowAgents.of({
+        start: () => Effect.die("the agent already started"),
+        uses: () => Effect.succeed({ used: [], unused: [] }),
+        asked: () =>
+          Effect.map(Clock.currentTimeMillis, (now) => {
+            const since = startedAt + asksAt * hour;
+            if (isOff(now)) return { waitedMs: 0, waitingSince: null, away: "Mac" };
+            return now < since
+              ? { waitedMs: 0, waitingSince: null }
+              : { waitedMs: now - since, waitingSince: since };
+          }),
+        result: () => Effect.never,
+        interrupt: () =>
+          Effect.map(Clock.currentTimeMillis, (now) => {
+            stops.push(Math.floor((now - startedAt) / hour));
+            return "stopped" as const;
+          }),
+      });
+      const settling = yield* settleTurn(
+        {
+          agent: {
+            step: "write",
+            turn: { threadId: "thread-1", turnId: "turn-1", environment: "mac", bot: "hugo" },
+            startedAt,
+            timeoutMs: 100 * 24 * hour,
+            owesOutput: false,
+            onFailure: "pause",
+            awayAtMostMs: 7 * 24 * hour,
+          },
+        },
+        undefined,
+        () =>
+          Effect.map(Clock.currentTimeMillis, (now) =>
+            Math.max(0, Math.min(now, startedAt + off[1] * hour) - (startedAt + off[0] * hour)),
+          ),
+      ).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+      yield* TestClock.adjust("10 days");
+      return { end: yield* Fiber.join(settling), stops };
+    });
+    // Asked at hour 1, off from 2 to 27: the day it gets ends at hour 50, not as the machine is back.
+    assert.deepStrictEqual((yield* settle(1, [2, 27])).stops, [50]);
+    // Off before the question: that time is no part of its day.
+    assert.deepStrictEqual((yield* settle(30, [2, 27])).stops, [54]);
+    // Never back: nothing is stopped, and the run says that it still waits.
+    const gone = yield* settle(1, [2, 1000]);
+    assert.deepStrictEqual(gone.stops, []);
+    assert.deepInclude(gone.end, { off: "Mac" });
+  }),
+);
+
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
