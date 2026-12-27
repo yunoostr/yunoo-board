@@ -129,7 +129,7 @@ const OF_BOT = {
 type Kind = keyof typeof KINDS;
 const kinds = Object.keys(KINDS) as ReadonlyArray<Kind>;
 
-const call = (deliveryId: string) =>
+const call = (deliveryId: string, ref = "main", group?: string) =>
   Effect.flatMap(ScheduledTaskService.ScheduledTaskService, (tasks) =>
     tasks.triggerWebhook({
       hookId: "webhook",
@@ -138,8 +138,8 @@ const call = (deliveryId: string) =>
       query: "",
       headers: { "content-type": "application/json", "x-github-delivery": deliveryId },
       path: "/",
-      body: new TextEncoder().encode('{"ref":"main"}'),
-      bodyText: '{"ref":"main"}',
+      body: new TextEncoder().encode(JSON.stringify({ ref, group })),
+      bodyText: JSON.stringify({ ref, group }),
     }),
   );
 /** What starts a task of this kind now: its time has come, or a call comes. */
@@ -260,10 +260,11 @@ it.effect("back from an earlier Yunoo that ran it, a task sends nothing of its o
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-/** Gives the automation of a task `step` after its prompt, as its owner does in the tab. */
+/** Gives the automation of a task `step`, after its prompt or before, as its owner does in the tab. */
 const addStep = Effect.fnUntraced(function* (
   taskId: string,
   step: AutomationGraph["steps"][number],
+  where: "after" | "before" = "after",
 ) {
   const automations = yield* Automations.Automations;
   const id = yield* automationOf(taskId);
@@ -274,7 +275,13 @@ const addStep = Effect.fnUntraced(function* (
     graph: {
       ...draft.graph,
       steps: [...draft.graph.steps, step],
-      links: [...draft.graph.links, { from: "prompt", to: step.id }],
+      links:
+        where === "after"
+          ? [...draft.graph.links, { from: "prompt", to: step.id }]
+          : [
+              { from: "trigger", to: step.id },
+              { from: step.id, to: "prompt" },
+            ],
     },
   });
   yield* automations.publish({ id, baseVersion: publishedVersion, revision: saved.draft.revision });
@@ -389,5 +396,209 @@ it.effect("from the tab, a task runs, pauses and goes as it did in the settings"
     yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(7_260)));
     assert.isUndefined(yield* onDisk(rowOf("interval")));
     assert.lengthOf(yield* onDisk(sentNow), 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const callsNow = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return {
+    waiting: yield* sql<{ readonly state: string; readonly task: string }>`
+      SELECT state, task_json AS task FROM scheduled_task_webhook_pending ORDER BY due_at, rowid
+    `,
+    log: yield* sql<{ readonly outcome: string; readonly error: string | null }>`
+      SELECT outcome, error FROM scheduled_task_webhook_deliveries ORDER BY received_at, rowid
+    `,
+  };
+});
+/** All that was accepted was sent, once, in the order it came, and nothing of it is kept. */
+const assertSentInOrder = Effect.fnUntraced(function* (
+  { onDisk }: Effect.Success<ReturnType<typeof machine>>,
+  refs: Array<string>,
+) {
+  const sent = yield* onDisk(sentNow);
+  assert.deepStrictEqual(
+    sent.map(({ text }) => />(\w+)<\/webhook-data/.exec(text)?.[1]),
+    refs,
+  );
+  const { log, waiting } = yield* onDisk(callsNow);
+  assert.deepStrictEqual(waiting, []);
+  assert.deepStrictEqual(
+    log,
+    refs.map(() => ({ outcome: "accepted", error: null })),
+  );
+  assert.strictEqual((yield* onDisk(rowOf("webhook")))?.["run_count"], refs.length);
+});
+const isAllSent = until(callsNow, ({ waiting }) => waiting.length === 0);
+/** Of its calls, one with no group goes at once, as the first of the test does. */
+const COALESCED = {
+  ...KINDS.webhook,
+  schedule_json: JSON.stringify({
+    type: "webhook",
+    signature: null,
+    dedupe: { coalesceKey: "{{body.group}}", coalesceWindowSeconds: 10 },
+  }),
+};
+
+it.effect.each([
+  { kind: "a call", task: KINDS.webhook },
+  { kind: "a coalesced call", task: COALESCED },
+])("$kind that comes as one a power cut stopped goes on waits for its turn", ({ task }) =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const computer = yield* machine([task]);
+    const cut = yield* Deferred.make<void>();
+    yield* computer.boot(
+      call("call-1", "one").pipe(
+        Effect.andThen(Deferred.await(cut)),
+        Effect.andThen(computer.cutPower),
+      ),
+      {
+        atSend: () => Deferred.succeed(cut, undefined).pipe(Effect.andThen(Effect.never)),
+      },
+    );
+    const sending = yield* Deferred.make<void>();
+    const called = yield* Deferred.make<void>();
+    yield* computer.boot(
+      Effect.gen(function* () {
+        yield* call("call-2", "two", "a");
+        yield* Deferred.await(sending);
+        yield* call("call-3", "three", "b");
+        // Long enough for their own time to come, grouped or not.
+        yield* Effect.sleep("1 minute");
+        yield* Deferred.succeed(called, undefined);
+        yield* isAllSent;
+      }),
+      {
+        atSend: () =>
+          Deferred.succeed(sending, undefined).pipe(Effect.andThen(Deferred.await(called))),
+      },
+    );
+    yield* assertSentInOrder(computer, ["one", "two", "three"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call that waits behind another's step is sent after a power cut, once", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const computer = yield* machine([KINDS.webhook]);
+    yield* computer.boot(
+      Effect.gen(function* () {
+        yield* addStep("webhook", wait, "before");
+        yield* call("call-1", "one");
+        yield* call("call-2", "two");
+        yield* until(callsNow, ({ waiting }) => waiting[0]?.state === "running");
+        yield* computer.cutPower;
+      }),
+      { isLabsOn: true },
+    );
+    const { waiting } = yield* computer.onDisk(callsNow);
+    assert.deepStrictEqual(
+      waiting.map(({ state }) => state),
+      ["running", "dispatching"],
+    );
+    // Kept with its data, never with the address it came by.
+    assert.notInclude(waiting[1]!.task, TOKEN);
+    yield* computer.boot(isAllSent);
+    yield* assertSentInOrder(computer, ["one", "two"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a power cut right after a call was accepted sends it once", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const computer = yield* machine([KINDS.webhook]);
+    yield* computer.boot(
+      Effect.gen(function* () {
+        const answer = yield* call("call-1", "one");
+        assert.strictEqual(answer._tag === "accepted" && answer.outcome, "accepted");
+        yield* computer.cutPower;
+      }),
+      { atSend: () => Effect.never },
+    );
+    assert.lengthOf(yield* computer.onDisk(sentNow), 0);
+    assert.strictEqual((yield* computer.onDisk(callsNow)).waiting[0]?.state, "dispatching");
+    yield* computer.boot(isAllSent);
+    yield* assertSentInOrder(computer, ["one"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("calls that come while the engine is away are sent once it is back", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const computer = yield* machine([KINDS.webhook]);
+    let refused = 0;
+    yield* computer.boot(
+      Effect.gen(function* () {
+        yield* call("call-1", "one");
+        yield* call("call-2", "two");
+        yield* until(rowOf("webhook"), (row) => row?.["last_run_status"] === "failed");
+        assert.deepStrictEqual(
+          (yield* callsNow).waiting.map(({ state }) => state),
+          ["dispatching", "dispatching"],
+        );
+        yield* isAllSent;
+      }),
+      { isEngineAway: () => refused++ < 2 },
+    );
+    yield* assertSentInOrder(computer, ["one", "two"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Waits for the owner at once: no account to read it with is connected. */
+const failing = {
+  id: "read",
+  title: "",
+  type: "issue",
+  action: "read",
+  project: OLD_TASK.project_id,
+  issue: [{ type: "text", text: "https://github.com/yunoostr/none/issues/1" }],
+} as const;
+const pausedRuns = Effect.flatMap(
+  SqlClient.SqlClient,
+  (sql) => sql`SELECT run_id FROM workflow_runs WHERE status = 'paused' AND ended_at IS NULL`,
+);
+
+it.effect("a step that fails before the prompt is told, and the next time still comes", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([
+      { ...KINDS.interval, next_run_at: later(60), schedule_json: EVERY_MINUTE },
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        yield* addStep("interval", failing, "before");
+        const failed = yield* until(rowOf("interval"), (row) => row?.["run_count"] === 1);
+        assert.strictEqual(failed?.["last_run_status"], "failed");
+        assert.match(String(failed?.["last_run_error"]), /GitHub is not connected/);
+        yield* until(rowOf("interval"), (row) => row?.["run_count"] === 2);
+      }),
+      { isLabsOn: true },
+    );
+    // Each stays there for its owner to make it go on.
+    assert.lengthOf(yield* onDisk(pausedRuns), 2);
+    assert.lengthOf(yield* onDisk(sentNow), 0);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call whose run stops on a step before the prompt lets the next one go", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([KINDS.webhook]);
+    yield* boot(
+      Effect.gen(function* () {
+        yield* addStep("webhook", failing, "before");
+        yield* call("call-1", "one");
+        yield* call("call-2", "two");
+        yield* isAllSent;
+      }),
+      { isLabsOn: true },
+    );
+    const { log } = yield* onDisk(callsNow);
+    assert.deepStrictEqual(
+      log.map(({ outcome }) => outcome),
+      ["dispatch_failed", "dispatch_failed"],
+    );
+    assert.match(log[0]!.error!, /paused/);
+    assert.lengthOf(yield* onDisk(pausedRuns), 2);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

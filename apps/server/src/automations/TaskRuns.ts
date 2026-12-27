@@ -18,6 +18,8 @@ import { promptIn } from "./taskStore.ts";
 /** A task's prompt was not sent, and why. */
 export class TaskNotSentError extends Schema.TaggedError<TaskNotSentError>()("TaskNotSentError", {
   message: Schema.String,
+  /** Its run is not over: a person can still make it go on, and send. */
+  isPaused: Schema.optionalKey(Schema.Boolean),
 }) {}
 
 /** Nothing could start the run for now. It was not started, so its time is still to come. */
@@ -38,8 +40,13 @@ export class TaskRuns extends Context.Service<
   TaskRuns,
   {
     /** Starts the run of `key`, or finds the one it has, and gives its id. */
-    readonly start: (input: TaskStart) => Effect.Effect<string, TaskCannotStartError>;
-    /** The thread the run sent the prompt to, once it did; null when it ends without sending. */
+    readonly start: (
+      input: TaskStart,
+    ) => Effect.Effect<string, TaskCannotStartError | TaskNotSentError>;
+    /**
+     * The thread the run sent the prompt to, once it did; null when it ends without sending. One
+     * that pauses on a failure only a person can help with did not send either.
+     */
     readonly sent: (
       automationId: AutomationId,
       runId: string,
@@ -130,6 +137,10 @@ const make = Effect.gen(function* () {
                 automationId,
                 cause,
               });
+              const refusal = Option.getOrUndefined(Cause.findErrorOption(cause));
+              if (refusal?._tag === "WorkflowInputError" && refusal.final === true) {
+                return yield* new TaskNotSentError({ message: refusal.message });
+              }
               return yield* new TaskCannotStartError({
                 message: "It could not start for now. Yunoo tries again by itself.",
               });
@@ -143,7 +154,11 @@ const make = Effect.gen(function* () {
       const look = promptOf(automationId, runId).pipe(Effect.orElseSucceed(() => undefined));
       const isDone = (step: Effect.Success<typeof look>) =>
         step?.status === "completed" || step?.status === "failed";
-      const ended = workflows.waitFor(runId, (run) => run.endedAt !== null);
+      const ended = workflows.waitFor(
+        runId,
+        // An approval or a wait is no pause, and one the engine tries again by itself goes on.
+        (run) => run.endedAt !== null || (run.status === "paused" && run.resumesAt === null),
+      );
       const run = yield* Effect.raceFirst(
         Effect.as(look.pipe(Effect.repeat({ schedule: LOOK_EVERY, until: isDone })), null),
         ended,
@@ -157,6 +172,7 @@ const make = Effect.gen(function* () {
       if (run === null || run.status === "completed") return null;
       return yield* new TaskNotSentError({
         message: run.detail ?? "The run stopped before it sent the prompt.",
+        ...(run.endedAt === null ? { isPaused: true } : {}),
       });
     }),
 

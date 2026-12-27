@@ -954,13 +954,13 @@ it.effect("start failures release replay keys for redelivery", () =>
         yield* Queue.take(launches);
         assert.equal((yield* sql`SELECT * FROM scheduled_task_webhook_replay_keys`).length, 0);
         assert.equal((yield* service.list()).tasks[0]!.lastRunError, "injected start failure");
-        const retry = yield* waitForSpan(
-          service.triggerWebhook(request),
-          "ScheduledTaskService.runWebhookDelivery",
-        );
+        const retry = yield* service.triggerWebhook(request);
         assert.equal(retry._tag === "accepted" && retry.outcome, "accepted");
         yield* Queue.take(launches);
-        assert.equal((yield* service.list()).tasks[0]!.lastRunStatus, "succeeded");
+        // Whoever runs the first call may take this one too.
+        yield* service
+          .list()
+          .pipe(Effect.repeat({ until: ({ tasks }) => tasks[0]!.lastRunStatus === "succeeded" }));
       }),
     { failLaunches: { remaining: 1 } },
   ),

@@ -58,13 +58,14 @@ export const taskMachine = Effect.fnUntraced(function* <E>(
       {
         atSend = () => Effect.void,
         isLabsOn = false,
-      }: { atSend?: AtSend; isLabsOn?: boolean } = {},
+        isEngineAway = () => false,
+      }: { atSend?: AtSend; isLabsOn?: boolean; isEngineAway?: () => boolean } = {},
     ) =>
       Effect.suspend(() => {
         const layerDatabase = database();
         return Effect.provide(
           Effect.scoped(use),
-          taskServerLayer({ automationsEnabled: isLabsOn }).pipe(
+          taskServerLayer({ automationsEnabled: isLabsOn }, isEngineAway).pipe(
             Layer.provideMerge(threads(atSend, layerDatabase)),
             Layer.provideMerge(layerDatabase),
           ),

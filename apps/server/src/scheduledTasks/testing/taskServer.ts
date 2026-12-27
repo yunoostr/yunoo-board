@@ -25,13 +25,45 @@ import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as WorkflowForge from "../../workflows/WorkflowForge.ts";
 import * as WorkflowRuntime from "../../workflows/WorkflowRuntime.ts";
+import * as Workflows from "../../workflows/Workflows.ts";
 import * as ScheduledTaskService from "../ScheduledTaskService.ts";
 
+/** Nothing but the owner can help with it. */
+const disconnected = Effect.fail(
+  new WorkflowForge.WorkflowForgeError({
+    reason: "GitHub is not connected.",
+    trouble: "disconnected",
+    service: "github",
+  }),
+);
+
+/** The engine as the tasks find it: away, it says so for each start it is asked. */
+const engine = (isAway: () => boolean) =>
+  Layer.effect(
+    Workflows.Workflows,
+    Effect.map(Workflows.Workflows, (live) => ({
+      ...live,
+      start: (...input: Parameters<typeof live.start>) =>
+        Effect.suspend(() =>
+          isAway()
+            ? Effect.fail(
+                new Workflows.WorkflowInputError({
+                  problem: "The workflow engine is still starting again. Try again in a moment.",
+                }),
+              )
+            : live.start(...input),
+        ),
+    })),
+  );
+
 /** `automationsEnabled` is the Labs switch: tasks run whether it is on or not. */
-export const taskServerLayer = (settings: { readonly automationsEnabled: boolean }) =>
+export const taskServerLayer = (
+  settings: { readonly automationsEnabled: boolean },
+  isEngineAway: () => boolean = () => false,
+) =>
   AutomationRuns.layer.pipe(
     Layer.provideMerge(ScheduledTaskService.layer),
-    Layer.provideMerge(TaskRuns.layer),
+    Layer.provideMerge(TaskRuns.layer.pipe(Layer.provide(engine(isEngineAway)))),
     Layer.provideMerge(WorkflowRuntime.layer.pipe(Layer.provide(AutomationTasks.layer))),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
     Layer.provideMerge(ServerSettings.layerTest({ workflowsEnabled: false, ...settings })),
@@ -39,7 +71,10 @@ export const taskServerLayer = (settings: { readonly automationsEnabled: boolean
       Layer.mergeAll(
         ManagedPolicy.layerTest(),
         Scheduler.layer,
-        Layer.succeed(WorkflowForge.WorkflowForge, WorkflowForge.unavailable),
+        Layer.succeed(WorkflowForge.WorkflowForge, {
+          ...WorkflowForge.unavailable,
+          issues: { ...WorkflowForge.unavailable.issues, read: () => disconnected },
+        }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: "/projects",
           isScratchProject: () => Effect.succeed(false),
