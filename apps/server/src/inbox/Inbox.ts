@@ -45,6 +45,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Bots from "../bots/Bots.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
@@ -782,7 +783,7 @@ const make = Effect.gen(function* () {
         projectId: item.projectId,
         commandId: CommandId.make(`inbox-merged:${key}`),
         threadId,
-        messageId: MessageId.make(`inbox-merged:${key}`),
+        messageId: MessageId.make(`${OWN_MESSAGE.merged}${key}`),
         text: `Yunoo squash-merged your pull request #${pullRequest.number} (${pullRequest.url}) at ${headSha}, alone: it passed the ready rule, its issue is labelled risk:low or risk:medium, and you may merge those alone. Say so in this thread in one line, then finish what the ticket still needs.`,
         attachments: [],
         mode: "auto",

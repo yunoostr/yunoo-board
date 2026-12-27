@@ -24,6 +24,7 @@ import * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
 
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -152,7 +153,7 @@ const make = Effect.gen(function* () {
           );
         return {
           commandId: CommandId.make(part("command", "worktree-handoff")),
-          continuationMessageId: MessageId.make(part("message", "worktree-continuation")),
+          continuationMessageId: MessageId.make(`${OWN_MESSAGE.worktreeContinuation}${uuid}`),
         };
       }),
       Effect.orDie,
