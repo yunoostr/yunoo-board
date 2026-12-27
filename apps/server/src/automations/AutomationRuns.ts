@@ -1044,7 +1044,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           yield* noted(
             id,
             "cancelled",
-            "Its address was closed to the Internet: nothing here says that you opened it on this server, as when Yunoo's data is copied or restored.",
+            "Its address was closed to the Internet: Yunoo could not tell that you opened it here, for example because its data was copied or restored. Open it again if you need it.",
             { code: "closedCopied" },
           );
         }),

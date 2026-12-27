@@ -1,0 +1,238 @@
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import {
+  AutomationId,
+  type AutomationListResult,
+  type AutomationSummary,
+  EnvironmentId,
+} from "@yunoo/contracts";
+import { useGT } from "gt-react-native";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { AppBar } from "../../components/ui/AppBar";
+import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { automationDetail, useEnvironmentAutomations } from "../../state/automations";
+import { useEnvironmentQuery } from "../../state/query";
+import { AutomationHistory } from "./AutomationHistory";
+import { AutomationIcon } from "./AutomationIcon";
+import { type AutomationLine, useAutomationLine, useTroubleLine } from "./automationLine";
+import { AutomationsNotListed } from "./AutomationNotices";
+import { useAutomationState } from "./AutomationsScreen";
+import { useHeldText, useReleasingText, useWhen } from "./automationText";
+import { useTriggerText } from "./automationTriggerText";
+import { useAutomationSwitch } from "./useAutomationSwitch";
+
+export type AutomationParams = {
+  readonly environmentId: string;
+  readonly automationId: string;
+};
+
+interface Notice extends AutomationLine {
+  /** The run it is about, to open it. */
+  readonly runId?: string | undefined;
+}
+
+/** What its owner has to know before anything else, under the switch; null when all is well. */
+function useNotice() {
+  const gt = useGT();
+  const trouble = useTroubleLine();
+  const held = useHeldText();
+  const releasing = useReleasingText();
+  return (automation: AutomationSummary): Notice | null => {
+    const wrong = trouble(automation, true);
+    if (wrong !== null) return wrong;
+    const run = automation.lastRun ?? null;
+    if (automation.enabled && run?.status === "stopped") {
+      const step = run.failedStep ?? "";
+      return {
+        tone: "warning",
+        text:
+          step === ""
+            ? gt`It is on, but its last run stopped: a step failed.`
+            : gt`It is on, but its last run stopped: the step “${{ step }}” failed.`,
+        runId: run.runId,
+      };
+    }
+    if ((automation.heldStarts ?? 0) === 0) return null;
+    return automation.enabled
+      ? { tone: "plain", text: releasing.full(automation) }
+      : { tone: "warning", text: held(automation) };
+  };
+}
+
+function Trigger(props: {
+  readonly environmentId: EnvironmentId;
+  readonly automation: AutomationSummary;
+}) {
+  const gt = useGT();
+  const { automation, environmentId } = props;
+  const detail = useEnvironmentQuery(
+    automationDetail({ environmentId, input: { id: AutomationId.make(automation.id) } }),
+  );
+  const { data } = detail;
+  const textOf = useTriggerText(environmentId, data?.services);
+  // What runs is the published one. The draft says it only while nothing is published.
+  const graph =
+    data === null ? null : data.publishedVersion === null ? data.draft.graph : data.published;
+  if (graph === null) {
+    return (
+      <ListSection title={gt`What starts it`}>
+        <ListRowLayout
+          label={
+            data !== null
+              ? gt`It can no longer be read`
+              : detail.error !== null && !detail.isPending
+                ? gt`What starts it could not be read.`
+                : "…"
+          }
+        />
+      </ListSection>
+    );
+  }
+  const { line, name, service } = textOf(graph.trigger);
+  return (
+    <ListSection title={gt`What starts it`}>
+      <ListRowLayout
+        leading={
+          <AutomationIcon
+            trigger={graph.trigger?.type ?? "manual"}
+            service={service ?? automation.triggerService}
+          />
+        }
+        label={name}
+        {...(line === "" ? {} : { description: line })}
+      />
+    </ListSection>
+  );
+}
+
+function AutomationBody(props: {
+  readonly environmentId: EnvironmentId;
+  readonly automation: AutomationSummary;
+  readonly list: AutomationListResult;
+  readonly machine: string;
+  readonly isAway: boolean;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const { environmentId, isAway, list } = props;
+  const { asked, current, mayWrite, toggle } = useAutomationSwitch(props);
+  const when = useWhen();
+  const line = useAutomationLine()(current);
+  const state = useAutomationState()(current);
+  const notice = useNotice()(current);
+  const nextRunAt = current.enabled ? (current.nextRunAt ?? null) : null;
+  const description =
+    nextRunAt !== null
+      ? gt`Next time ${{ when: when.upcoming(nextRunAt) }}`
+      : notice !== null
+        ? undefined
+        : line.text;
+  const row = { label: state, ...(description === undefined ? {} : { description }) };
+  const runId = notice?.runId;
+  return (
+    <ScreenScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+    >
+      <View className="gap-4 px-5 pb-6 pt-3">
+        {isAway ? (
+          <Text accessibilityRole="alert" textRole="footnote" className="text-foreground-muted">
+            {gt`${{ machine: props.machine }} is offline. Its items may be out of date.`}
+          </Text>
+        ) : list.stopped === true ? (
+          <Text accessibilityRole="alert" textRole="footnote" className="text-warning-foreground">
+            {gt`Automations are stopped for now. Yunoo tries again by itself.`}
+          </Text>
+        ) : null}
+        <View className="gap-2">
+          <ListSection>
+            {current.publishedVersion === null ? (
+              <ListRowLayout {...row} />
+            ) : (
+              <ListToggleRow
+                {...row}
+                // It stands where it was asked to go, and does not say it is there before it is.
+                value={asked ?? current.enabled}
+                disabled={asked !== null || isAway || !mayWrite}
+                onValueChange={(enabled) => void toggle(enabled)}
+              />
+            )}
+          </ListSection>
+          {notice === null ? null : (
+            <Text
+              textRole="footnote"
+              className={
+                notice.tone === "warning"
+                  ? "px-2 text-warning-foreground"
+                  : "px-2 text-foreground-muted"
+              }
+            >
+              {notice.text}
+            </Text>
+          )}
+          {runId === undefined ? null : (
+            <Button
+              size="compact"
+              label={gt`See the run`}
+              onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+            />
+          )}
+        </View>
+        <Trigger environmentId={environmentId} automation={current} />
+      </View>
+      <AutomationHistory
+        environmentId={environmentId}
+        automationId={AutomationId.make(current.id)}
+      />
+    </ScreenScrollView>
+  );
+}
+
+/** One automation: whether it is on, what starts it, and each time it did. */
+export function AutomationScreen({ route }: StaticScreenProps<AutomationParams>) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const environmentId = EnvironmentId.make(route.params.environmentId);
+  const machine = useEnvironmentAutomations(environmentId);
+  const automation =
+    machine?.kind === "listed"
+      ? machine.list.automations.find((each) => each.id === route.params.automationId)
+      : undefined;
+  return (
+    <View className="flex-1 bg-screen">
+      <AppBar
+        title={automation?.name ?? gt`Automation`}
+        subtitle={machine?.label ?? null}
+        onBack={() => {
+          if (navigation.canGoBack()) navigation.goBack();
+        }}
+      />
+      {machine?.kind === "listed" && automation !== undefined ? (
+        <AutomationBody
+          key={`${environmentId}/${automation.id}`}
+          environmentId={environmentId}
+          automation={automation}
+          list={machine.list}
+          machine={machine.label}
+          isAway={machine.isAway}
+        />
+      ) : machine === null || machine.kind === "listed" ? (
+        <EmptyState
+          variant="plain"
+          title={gt`This automation is not here`}
+          detail={gt`It was deleted, or it is on an environment this app is not connected to.`}
+        />
+      ) : (
+        <AutomationsNotListed machine={machine} />
+      )}
+    </View>
+  );
+}

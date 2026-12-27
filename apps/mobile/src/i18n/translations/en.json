@@ -9861,6 +9861,8 @@
   "e16a5f04ad34bea6": "Edit scheduled task",
   "fc4d22d805be5987": "Account",
   "62a91d7d9601d676": "UI components",
+  "78807d2cfb173b59": "Automations",
+  "5d10a3131a8d5949": "Automation",
   "2fbd421139ce3c29": "Go back",
   "515074fe681f38bb": "Return home",
   "ca91bde751481f6e": "Route not found",
@@ -10501,6 +10503,568 @@
   "28c0be74dd5fad3b": "Refresh archived threads",
   "ef5fd3138f95f318": "Could not load every archive",
   "26a8e439cedbce61": "Loading archive...",
+  "b743e5dd20ee0dc0": "Finished",
+  "456b8387dd2ccfed": "Failed",
+  "7f9082282b6178fe": "Warning",
+  "9408a96bae574366": "The history could not be read.",
+  "5c3b903582b26a75": "The older ones could not be read.",
+  "8f7e0c7b509557d1": "Some of what happened here could not be read.",
+  "6c9de16c15be7c81": "This automation was deleted.",
+  "51adff9446f772ae": "Show older ones",
+  "b1e8f96532981e3d": [
+    "Of the starts that did not happen, only the latest ",
+    ["count"],
+    " are kept."
+  ],
+  "1634284963571239": "History",
+  "525d322b7d640dc7": "It has not started yet. Each time it does, it shows here with what it did.",
+  "d2c89b16f1170cdf": "This server is older than this app. Its automations keep running, but they cannot be shown here.",
+  "c79932c3d6dad2a4": "This server is older than this app. Its automations cannot be shown here.",
+  "75d6b173d608f4d0": "See how",
+  "0e8605f1fda7f3b2": "Automations are off.",
+  "e0ba31a8b02bd1a8": "Turn on",
+  "62ed7ca106c0375b": "The automations could not be read.",
+  "c0efb210bead69e1": "Reading the automations…",
+  "deeb3f46ecd00700": [["machine"], " did not answer."],
+  "2f826dc9c0e3b153": "It is on, but its last run stopped: a step failed.",
+  "be44a94543902b37": ["It is on, but its last run stopped: the step “", ["step"], "” failed."],
+  "967d357c6ff47f72": "What starts it",
+  "60157f05686757d0": "It can no longer be read",
+  "d17b51ca25e76d95": "What starts it could not be read.",
+  "6cbb6051f9be3e73": ["Next time ", ["when"]],
+  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
+  "4449771e792b8878": "Automations are stopped for now. Yunoo tries again by itself.",
+  "b49fd118a0456f5d": "See the run",
+  "8c1222ca4222afc7": "This automation is not here",
+  "1233ab3a16c68f1f": "It was deleted, or it is on an environment this app is not connected to.",
+  "71d7be15521c37d8": "Cannot start",
+  "0f5b427987aa98b9": "Draft",
+  "bdd70951eef90656": "Active",
+  "38d62935b96ee5f0": "Paused",
+  "5553b5f728353cef": ["See the run of ", ["automation"]],
+  "2012ced357d8c997": "No automation matches.",
+  "d23d1416da4684c1": "Nothing runs yet. Create an automation on a computer, and it shows here.",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active"],
+        "other": [["count"], " active"]
+      }
+    ]
+  ],
+  "292c39a895104191": "Connect an environment to see its automations.",
+  "a69c03101cfa0656": "All",
+  "d8a0a7fd37718444": "Active",
+  "ff9744622d869d5a": "Paused",
+  "7fc107b7cd837e7b": "Cannot see what it watches: its account is not connected",
+  "7b20edcf86001346": [["service"], " is not connected"],
+  "7b67d054b8fb9da9": "Cannot see what it watches: a tool is not installed",
+  "019484f65693f3d2": ["The tool for ", ["service"], " is not installed"],
+  "d78269d366176513": "Cannot see what it watches for now: the service is not answering",
+  "21f88aa0b1bdfea0": "Cannot see what it watches for now: the service asks to wait",
+  "e53ff4b8e487b23f": "The state it watches no longer exists",
+  "d6c0e1bd92ba4b8d": "The label it watches no longer exists",
+  "4efcb94a1c360925": "Cannot see what it watches",
+  "b5259d81113f81e0": "Publish it again to put it back to work",
+  "0cee1ccd8a4e4953": "Change its steps, then publish it to put it back to work",
+  "581c251c13798dd4": "Not watching yet: it could not read its project. It tries again every minute.",
+  "52f9ff85c7afbaa8": "Not published yet",
+  "93efe2d31392f93f": "Paused",
+  "f0448589a20f31cc": ["Paused since ", ["when"]],
+  "a4e59a231ef415b5": "Has not run yet",
+  "418c1721efc9c9e5": ["Running since ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": finished"],
+  "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
+  "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
+  "de6c216bb395aaed": ["Stopped ", ["when"], ": the step “", ["step"], "” failed"],
+  "41859eab166b6f39": "in a state this version of Yunoo does not know",
+  "e5c53813e256fccc": "today",
+  "94462360aca2f916": "yesterday",
+  "4a748b93515e6632": ["today at ", ["time"]],
+  "c93553a31cf568c7": ["yesterday at ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " at ", ["time"]],
+  "c4ffc10db2241eb9": [["service"], " to reconnect"],
+  "f5b664189cf5860b": ["the tool for ", ["service"], " is not installed"],
+  "74f065be0e5153c2": [["service"], " is not answering"],
+  "2d749c6c8e11cbad": [["service"], " asks to wait"],
+  "40fc7281be218f43": "no app connected to the project",
+  "4e5d11053839eb30": "the project no longer exists",
+  "a0587e617106b132": "the issue or the pull request no longer exists",
+  "0fb02f578def3218": ["the state “", ["state"], "” no longer exists"],
+  "1644b974a74f0209": ["the workflow “", ["workflow"], "” was not found"],
+  "524a3cd508fb343b": [["service"], " lets this account read only"],
+  "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
+  "027c6bb9809e0a84": "merge not approved",
+  "be21580d435dfaba": "new commits since the approval",
+  "af5d13ca738809c4": [["service"], " refused the step"],
+  "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
+  "7ff6a654dbb50430": "needs a newer version of Yunoo",
+  "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
+  "089b55530c9397e7": [
+    "The tool Yunoo reads ",
+    ["service"],
+    " with is not installed on this computer."
+  ],
+  "49659c12cef790e4": [["service"], " did not answer."],
+  "a32a0227bc5e882f": [["service"], " received too many requests and asks to wait."],
+  "7e759d098cf2d583": "The project of this step has no app connected for its issues or its pull requests.",
+  "617d0f07f5d4ff3e": "The project of this step is no longer in Yunoo.",
+  "16f853de956b832f": "The issue or the pull request was not found: it was deleted, or the account can no longer see it.",
+  "a360560945df531e": [
+    "The step moves the issue to “",
+    ["state"],
+    "”, and ",
+    ["service"],
+    " no longer has this state."
+  ],
+  "6ff4369b68fdbf8b": [
+    "The step starts the workflow “",
+    ["workflow"],
+    "”, and it is not on this computer."
+  ],
+  "e60c364bb5229858": ["The ", ["service"], " account can read there, not write."],
+  "34ed92a25c1d1ebe": ["The step compares numbers, and “", ["text"], "” is not one."],
+  "4d2b4f3dff0d6620": "No approval before this step showed which commit to merge: nothing was merged.",
+  "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
+  "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
+  "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "b162f6aadb93cc58": "a step could not finish",
+  "209a7a145ff494ea": "its description could not be read",
+  "c1ca49535570474c": "The step could not finish.",
+  "fa161198d5d91652": "The description of what started the run could not be read.",
+  "cec540657daaef97": ["The description of ", ["item"], " could not be read."],
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "message sent",
+        "other": [["count"], " messages sent"]
+      }
+    ]
+  ],
+  "98234891661ceed3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "prompt sent",
+        "other": [["count"], " prompts sent"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "workflow run",
+        "other": [["count"], " workflows run"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comment marked as already posted",
+        "other": [["count"], " comments marked as already posted"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comment posted",
+        "other": [["count"], " comments posted"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "issue filed",
+        "other": [["count"], " issues filed"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "state changed",
+  "ed1e91854f51f203": ["moved to ", ["state"]],
+  "371e27ce1822cfad": "priority set to Urgent",
+  "3b554ab3d09d2902": "priority set to High",
+  "8c4744b18bad99b8": "priority set to Medium",
+  "2784c966644accf4": "priority set to Low",
+  "91cfc912c6524714": "priority taken off",
+  "7c5809e1cc920dee": "priority changed",
+  "90496d8a34284b13": "labels changed",
+  "3cb6a17902e56c0d": "assigned",
+  "7694774f30bd06d2": "merged",
+  "a68d54eac964fad2": [["result"], " (after a correction)"],
+  "207d3770a3e6e292": "not started, it was paused first",
+  "0c0f7d6ebb1ecbaf": "ignored, it no longer suits what starts it",
+  "3f978d4b156da42c": "finished, nothing to write",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "a bot worked",
+        "other": "bots worked"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " worked"],
+  "bc89262b027859b2": "running…",
+  "7a21a9d834c0c058": "waiting for your answer",
+  "c4e29c2e9cb5becc": "a bot is at work",
+  "e5edc6e20534ba24": "waiting for its turn",
+  "51d072c6f7316423": "waiting before it goes on",
+  "4ec6ceda1d2dd6f9": "stopped before the end",
+  "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "347b078ab81da55d": "the project",
+  "b13c5303c7477c5b": "ignored, a run was still going on",
+  "64292ad79bfaa6d5": ["ignored, ", ["count"], " runs were already waiting"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "the start kept during the pause was dropped",
+        "other": ["the ", ["count"], " starts kept during the pause were dropped"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignored, no longer in ", ["state"]],
+  "885cfc6369d5027b": ["ignored, no longer has the label ", ["label"]],
+  "e9469d554dcbd66d": ["ignored, not opened by ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignored, no longer in the team ", ["team"]],
+  "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
+  "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
+  "0f4c5cc657e7547e": ["paused by ", ["bot"]],
+  "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
+        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
+      }
+    ]
+  ],
+  "f979daeed7c999f2": [
+    "paused by itself: your automations with a bot started ",
+    ["count"],
+    " times in an hour"
+  ],
+  "c1522632c311caf5": [
+    "paused by itself: your automations with a bot started ",
+    ["count"],
+    " times in an hour. The most active: ",
+    ["automations"]
+  ],
+  "51a79cd943da43c5": "not started, Yunoo was off at that time",
+  "a568f6c960c97825": "not started, Yunoo was off for more than twelve hours",
+  "a9dcf87775524a46": [
+    "too many changes at once in ",
+    ["project"],
+    ", only the latest ",
+    ["count"],
+    " were read"
+  ],
+  "db8da7f38d5e950a": "not started, it failed for an hour",
+  "526f7d8229febde6": "not started yet, it has failed for an hour: it will start once it can",
+  "322c6b92db96bad5": "given up, the version it waited on could no longer be read",
+  "74e5ec583e518cb4": "what came in while the automation could not be read starts nothing",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " has too many labels to check that “",
+    ["label"],
+    "” still exists"
+  ],
+  "522e9e6851b87d1a": "ignored, an automation created it",
+  "d7b4e30a267122f7": "ignored, an automation made this change",
+  "bf213356b48032f3": [
+    "some older issues of ",
+    ["project"],
+    " may have matched already, those start nothing for now"
+  ],
+  "479a791da6472ce3": [
+    ["project"],
+    " could not be read yet, what is created meanwhile will start it later"
+  ],
+  "e26bed9a34f43223": [["service"], " did not answer for ", ["project"]],
+  "9bc47c371866b504": [
+    "the repository ",
+    ["repository"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "70d7ceeb24f933e9": [
+    "the Jira project ",
+    ["jiraProject"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "1962c13c40d7200d": [
+    "the team ",
+    ["team"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "5f67e067ffa8947f": [
+    "the repository ",
+    ["repository"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "18b7874884eaf3b7": [
+    "the Jira project ",
+    ["jiraProject"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "63872411c7503d85": [
+    "the team ",
+    ["team"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " is not connected for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " are not connected for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " is not connected for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " are not connected for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " was not found for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " were not found for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " was not found for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " were not found for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "nothing can start this automation: neither ",
+    ["first"],
+    " nor ",
+    ["second"],
+    " can be read for ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "nothing can start this automation: ",
+    ["sources"],
+    " cannot be read for ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["the repository ", ["repository"], " answers again for ", ["project"]],
+  "2834177aa234bcc2": ["the Jira project ", ["jiraProject"], " answers again for ", ["project"]],
+  "abb69e091f6eb732": ["the team ", ["team"], " answers again for ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " can be read again"],
+  "b3c5588e814a0982": [["service"], " answers again for ", ["project"]],
+  "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],
+  "f7a364331c8f2092": [
+    "the tool for ",
+    ["service"],
+    " was not installed, so ",
+    ["project"],
+    " was not read"
+  ],
+  "fb5ee4e04655693f": [["service"], " asked to wait, so ", ["project"], " was not read"],
+  "102d10b6ff5a5ed4": [["project"], " has no app connected"],
+  "48560f12e066a594": "its project was not found",
+  "00e51da6c85eeb2a": "call refused, too many came at once",
+  "2ad0814846884156": "call refused, its signature is wrong",
+  "04e266066a888e92": "call refused, the automation was off",
+  "b4741376acbaa2d7": "call received, but the run could not start",
+  "da600724d396fe18": "ignored, the same call came again",
+  "9e84128fe4cc17dd": "not kept, too many starts were already waiting",
+  "a5156427dc123b15": "its address was closed to the Internet: it no longer checks the signature of calls",
+  "c689a57327001084": "its address was closed to the Internet: it no longer starts on a call",
+  "42263298bbe1b53d": "its address was closed to the Internet: Yunoo could not tell that you opened it here, for example because its data was copied or restored. Open it again if you need it",
+  "cba7cfced7a91c18": "no run started, for a reason this version of Yunoo does not know",
+  "025929798267d83d": [["line"], " (", ["count"], " times)"],
+  "9e1628fd93520797": "[hidden]",
+  "053eb728262a0585": [["first"], ", and ", ["last"]],
+  "c5980282a646a427": ["this morning at ", ["time"]],
+  "fb2f1444dcfe5793": ["this afternoon at ", ["time"]],
+  "7469ad6f8bd85920": ["this evening at ", ["time"]],
+  "a9b96db6e04c65f1": ["on ", ["date"]],
+  "268dae0b09025f0b": ["tomorrow at ", ["time"]],
+  "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
+  "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
+  "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],
+  "7263b5b7e63a0ed4": "The rest will be read once one of them finishes, or once you stop one.",
+  "c46799492288f943": "The rest will be read once there is room.",
+  "b72618e405ee806e": ["around ", ["time"]],
+  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting."],
+        "other": [["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "eb8b82134827531e": [["count"], " starts are waiting, which is the most it keeps."],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting, done ", ["when"]],
+        "other": [["count"], " starts are waiting, all done ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "18d96754a7ddf1f6": [
+    "Your automations with a bot started ",
+    ["count"],
+    " times in the last hour, the most allowed: this one waits for room."
+  ],
+  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
+  "7ae05af8e6978cb6": "It is paused.",
+  "b9f033b9ebe47354": [
+    "Too many starts in an hour: it was paused. ",
+    ["count"],
+    " starts are waiting, which is the most it keeps. The rest will be read once there is room."
+  ],
+  "3932dfbcfee2be38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Too many starts in an hour: it was paused. ", ["count"], " start is waiting."],
+        "other": ["Too many starts in an hour: it was paused. ", ["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "eb08ecdb00b8a2eb": ["Every day at ", ["time"]],
+  "86d9a1a2f5d2a841": ["Every ", ["days"], " at ", ["time"]],
+  "5df26e869fb5ef1c": "A trigger of a newer version",
+  "0e94786fa51c0839": "Update this app to read it",
+  "ae575fb5f7f199e2": "By the clock of its machine",
+  "2b216db27a077978": ["Once, ", ["time"]],
+  "84c0f29ab1454da3": "One time only",
+  "f796a498fdc97ef0": "Over and over",
+  "3999555e1ce0fb23": "When a service calls it",
+  "66cf6a3ace4b27d5": "An address to call",
+  "b72e8f72cbb9e9b3": "Start",
+  "048e76a0c75fd865": "Not chosen yet",
+  "3595619162f4901e": "When I start it",
+  "b7393f44d676a156": "By hand",
+  "8d0e95300db259ca": [["zone"], " time"],
+  "fa45d164b1f9ecb1": "A new issue",
+  "88438dd5743c2272": ["An issue gets the label ", ["to"]],
+  "a762c6fc3f581171": ["An issue is assigned to ", ["to"]],
+  "d4ce8e99a844aa3d": ["An issue moves to ", ["to"]],
+  "2b2b73878d08c151": "An issue changes",
+  "d4622d749de501c6": "A new pull request",
+  "00c9b268b65659e8": "Turn it on and start them",
+  "661f34bd9c1edd2a": "Turn it on without them",
+  "8111d7230fc246ea": "It could not be turned on",
+  "23e4a9fb15cd9422": "It could not be paused",
+  "4666ca4799f8c86f": "It cannot run like this yet.",
   "25a5f752be33f3ec": [
     [
       "count",
@@ -10974,8 +11538,6 @@
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
   "d7fd5405856262ab": "Inbox",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
-  "deeb3f46ecd00700": [["machine"], " did not answer."],
-  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -11063,17 +11625,6 @@
   "d80ba0b64baf79e6": "Make pane narrower",
   "8451b629b604f32b": [["width"], " points wide"],
   "47fdecb0b3a1d5c5": [["count"], "+"],
-  "b97b184f2abb71e2": "Automations",
-  "1b860f77fd99f982": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active"],
-        "other": [["count"], " active"]
-      }
-    ]
-  ],
   "87528c382f69afd7": "Archives",
   "a8183b4c369bcec9": [["connected"], " of ", ["linked"]],
   "1c6faaa57a854e32": ["version ", ["version"]],
@@ -11567,7 +12118,6 @@
   "a5f0bcfda41e0b8c": "Resume reading",
   "ee5965c6551e270b": "Jump to current",
   "da71f3e542e592d1": "Preparing to read",
-  "93efe2d31392f93f": "Paused",
   "1651b2b4470b3502": "Reading aloud",
   "49c5e715b09877f2": ["Playback speed: ", ["speed"], "×"],
   "60170ec8d73e9796": "Playback speed",
@@ -12528,7 +13078,6 @@
   "234faf7d865dd9e7": "Couldn't search thread messages",
   "de4527462589ccca": ["No threads in ", ["project"]],
   "660cc8dae49b790d": "Could not send queued message",
-  "5d10a3131a8d5949": "Automation",
   "4fb2612d7b539d95": "Could not resume queue",
   "88fd7892a67d9bac": "Opens this message in the composer for editing",
   "b5e9dcc6e500bf20": ["Send now, queued message ", ["number"]],

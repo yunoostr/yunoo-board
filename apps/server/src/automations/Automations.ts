@@ -247,6 +247,8 @@ const Row = Schema.Struct({
   published: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
   updatedAt: Schema.String,
+  isPublic: Schema.NullOr(Schema.Number),
+  allowsUnsigned: Schema.NullOr(Schema.Number),
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 const decodeSummaries = Schema.decodeUnknownEffect(
@@ -362,10 +364,13 @@ const make = Effect.gen(function* () {
       a.draft_updated_at AS "draftUpdatedAt",
       v.graph_json AS "published",
       a.created_at AS "createdAt",
-      a.updated_at AS "updatedAt"
+      a.updated_at AS "updatedAt",
+      h.is_public AS "isPublic",
+      h.allows_unsigned AS "allowsUnsigned"
     FROM automations a
     LEFT JOIN automation_versions v
       ON v.automation_id = a.automation_id AND v.version = a.published_version
+    LEFT JOIN automation_hooks h ON h.automation_id = a.automation_id
     WHERE ${where}
     ORDER BY a.created_at, a.automation_id
   `;
@@ -391,6 +396,7 @@ const make = Effect.gen(function* () {
         problems: automationProblems(draft, { publishing: true }),
       },
       published,
+      internet: { isOpen: row.isPublic === 1, allowsUnsigned: row.allowsUnsigned === 1 },
     } satisfies Automation;
   }, Effect.mapError(readFailed));
 

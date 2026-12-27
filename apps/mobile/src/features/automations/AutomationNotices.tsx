@@ -1,0 +1,133 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { useGT } from "gt-react-native";
+import { useRef, useState } from "react";
+import { View } from "react-native";
+
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
+import { automationEnvironment, type EnvironmentAutomations } from "../../state/automations";
+import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+
+/** What to say of a machine whose automations cannot be shown. */
+export type UnlistedAutomations = Exclude<EnvironmentAutomations, { readonly kind: "listed" }>;
+
+function OutdatedServer(props: {
+  readonly machine: Extract<EnvironmentAutomations, { readonly kind: "outdated" }>;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { environmentId, isOn, label } = props.machine;
+  return (
+    <View className="mx-5 my-2 gap-2 rounded-2xl border border-warning-border bg-warning p-4">
+      <Text
+        accessibilityRole="header"
+        textRole="body"
+        className="font-yunoo-medium text-warning-foreground"
+      >
+        {gt`Update Yunoo on ${{ environment: label }}`}
+      </Text>
+      <Text textRole="footnote" className="text-foreground">
+        {isOn
+          ? gt`This server is older than this app. Its automations keep running, but they cannot be shown here.`
+          : gt`This server is older than this app. Its automations cannot be shown here.`}
+      </Text>
+      <Button
+        size="compact"
+        label={gt`See how`}
+        onPress={() => navigation.navigate("SettingsEnvironmentDetail", { environmentId })}
+      />
+    </View>
+  );
+}
+
+function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
+  const gt = useGT();
+  const { environmentId } = props.machine;
+  const mayTurnOn = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+  });
+  const [busy, setBusy] = useState(false);
+  // Taken in the handler itself: a second tap can land before the busy state renders.
+  const acting = useRef(false);
+  const turnOn = async () => {
+    if (acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    const result = await updateSettings({
+      environmentId,
+      input: { patch: { automationsEnabled: true } },
+    });
+    acting.current = false;
+    setBusy(false);
+    if (result._tag === "Failure") {
+      const failure = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not save settings`,
+        failure instanceof Error ? failure.message : String(failure),
+      );
+    }
+  };
+  return (
+    <View className="gap-3 px-5 py-4">
+      <Text textRole="footnote" className="text-foreground-muted">
+        {gt`Automations are off.`}
+      </Text>
+      {mayTurnOn ? (
+        <Button size="compact" label={gt`Turn on`} loading={busy} onPress={() => void turnOn()} />
+      ) : null}
+    </View>
+  );
+}
+
+function Unread(props: { readonly machine: UnlistedAutomations }) {
+  const gt = useGT();
+  const query = useEnvironmentQuery(
+    automationEnvironment.list({ environmentId: props.machine.environmentId, input: {} }),
+  );
+  return (
+    <View className="gap-3 px-5 py-4">
+      <Text accessibilityRole="alert" textRole="footnote" className="text-foreground-muted">
+        {gt`The automations could not be read.`}
+      </Text>
+      <Button
+        size="compact"
+        label={gt`Try again`}
+        loading={query.isPending}
+        onPress={query.refresh}
+      />
+    </View>
+  );
+}
+
+/** Why the automations of a machine are not on screen, with the way out when there is one. */
+export function AutomationsNotListed(props: { readonly machine: UnlistedAutomations }) {
+  const gt = useGT();
+  const { machine } = props;
+  switch (machine.kind) {
+    case "outdated":
+      return <OutdatedServer machine={machine} />;
+    case "off":
+      return <TurnedOff machine={machine} />;
+    case "failed":
+      return <Unread machine={machine} />;
+    case "loading":
+      return (
+        <View className="items-center py-8">
+          <AppActivityIndicator accessibilityLabel={gt`Reading the automations…`} />
+        </View>
+      );
+    case "unanswered":
+      return (
+        <Text textRole="footnote" className="px-5 py-4 text-foreground-muted">
+          {gt`${{ machine: machine.label }} did not answer.`}
+        </Text>
+      );
+  }
+}

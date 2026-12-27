@@ -54,6 +54,39 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   step is refused before anything is sent. While the target is off the step waits with no limit, that time
   does not count toward its own, and the same idempotency key finds a launch whose reply was lost.
   Stopping the run is asked for again until the target answers.
+- **A key, not a name, says that a new link is the same environment.** Linking again gives a new
+  session. An environment id or name is public, so neither proves anything. The linking side holds a
+  P-256 key ([`PeerLinkIdentity`](../../apps/server/src/peer/PeerLinkIdentity.ts), a secret like its
+  link tokens) and proves it once per link on `/api/peer-link/identity`: a DPoP proof for that link's
+  token, the environment it means to reach and the address it uses, taken once, also after a restart.
+  The receiving side
+  ([`LinkRequesters`](../../apps/server/src/auth/LinkRequesters.ts)) ties a live session to one key
+  for good and names the requester after the first session that proved it.
+  - Only the workflow engine's calls use that name. A start sent again finds the thread it opened
+    over an earlier link, and the engine may send to its own steps (`workflowRun`) and stop them,
+    also when the new link has less access. Every other tool and caller stays within its link.
+  - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
+  - The receiving side takes a proof only for an address it knows as its own, whatever the request's
+    headers say ([`PeerLinkAddresses`](../../apps/server/src/peer/PeerLinkAddresses.ts)): its current
+    Tailscale name or IPv6 address on the port it listens on, or an https port whose root a
+    background Tailscale Serve sends to the IP address and port it answers on locally, such as
+    `127.0.0.1:3773`. A Serve to `localhost:<port>`, which may be another program's, or one that runs
+    in the foreground is refused. It asks the `tailscale` command when a proof needs it.
+  - A Tailscale that did not answer (too slow, failing, unreadable, not up yet) is no refusal: the
+    route gives a 500, and the engine sends nothing and asks again. A refusal would give the link a
+    name of its own for good. Without the command, or the right to use it, asking again changes
+    nothing, so the proof is refused.
+  - Known limit: it does not know the address of a proxy of your own, so it refuses proofs made for
+    one, and that link works as before keys.
+  - Known limit: a local address (`localhost`, `127.0.0.1`, `::1`) says nothing about which machine
+    answers. It is taken when the connection comes from the machine itself with no sign of a relay,
+    so it rests on trust in that machine and in the tunnels that end on it.
+  - A refused proof, or a target without the `linkRequester` capability, leaves the link as it was
+    before keys: a new link is a new requester. So does a clock more than five minutes off.
+  - A lost or damaged key is replaced and the links go on. What older links started is then no
+    longer found over a new one.
+  - Known limit: a copied Yunoo folder carries the key, as it carries the link tokens. Both copies
+    are the same environment to the machines they link to.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
@@ -94,7 +127,7 @@ for as long as an open address can take a call:
   It has its own limits on connections and time, and counts calls apart from the devices'.
 - **A second lock.** While an address is open, the main server answers 404 to any request with
   `Tailscale-Funnel-Request`, which Tailscale sets on what comes from the Internet. No address opens
-  while Tailscale already makes the main server public.
+  while Tailscale already makes the main server public, and the door closes if it does so later.
 - **Nothing permanent in Tailscale.** `tailscale funnel` runs in the foreground, and what it set goes
   with its process. A [guard process](../../apps/server/src/publicDoor/funnelGuard.ts) ends it when
   the server goes, `kill -9` included. If the guard is killed instead, the server ends the command
@@ -104,14 +137,22 @@ for as long as an open address can take a call:
   `public-door.json` beside the database, which counts only in the folder where it was written
   (path, inode and creation time). Before anything opens, an address that is open in the database
   and not in there closes, with its agreement and a line in its history: the database was copied,
-  moved, or put back from an older backup. The file is written before an address opens and after it
+  moved, or put back from an older backup. The file also says whose calls need no signature: an
+  agreement that is only in the database is taken back, and its address closes unless calls are
+  signed. The file is written before an address opens and after it
   closes. A restart or an update of Yunoo closes nothing. A clone of the whole disk looks the same,
   and is not told apart.
 - **The port stays.** 8443, else 10000, never 443. Services were given the address with its port, so
   if another app takes it later the door stays closed and says so.
 - **Unsigned calls need the owner's agreement.** It is stored beside the address, not in the graph
   bots propose. Publishing a version that no longer checks signatures without it, or no longer
-  starts on a call, closes the address in the same transaction.
+  starts on a call, closes the address in the same transaction. The web app says so before, from
+  `Automation.internet`, and recalls the agreement when the owner accepts a bot's proposal.
+- **Screens follow the server.** The door's subscription carries its state and every open address
+  (`AutomationInternetDoor.addresses`): the state alone does not move when another address already
+  keeps the door open. One function, `learnAddress`, decides what a screen knows: the last thing the
+  server said, until an answer is lost or the connection is. Only the server lifts that doubt, and
+  the screen asks again on each new connection.
 
 Yunoo asks for Tailscale 1.102 or later: before it, a request from the Internet could keep
 `tailscaled` busy for good.

@@ -9522,6 +9522,8 @@
   "834eedadb9ad7fcd": "En annan tjänst anropar den här adressen när något händer där, och automatiseringen startar.",
   "4d8d46175c42d6e8": "Den här enheten kan inte se adressen: den kan visa automatiseringar men inte ändra dem.",
   "dbe53bc165c60212": "Adressen kunde inte läsas.",
+  "5b17caafe690dd98": "Det här är dess adress på internet: ge den till din tjänst.",
+  "d79fda164a72c4b1": "Den här är för dina enheter. Dess adress på internet visas här så länge den kan nås.",
   "c0d8a8d35995533f": "Adressen kopierades inte: din webbläsare nekade.",
   "e3a08b14007e4032": "Adressen har bytts. Kopiera den och ge den till din tjänst.",
   "e50155092537f825": "Adressen kunde inte bytas: den gamla fungerar fortfarande.",
@@ -9794,6 +9796,103 @@
   "525d322b7d640dc7": "Den har inte startat än. Varje gång den gör det visas det här, med vad den gjorde.",
   "72a60e13f5c8ce59": "Visa äldre",
   "5d6dcaba35aea90b": "Varje gång den startade",
+  "ba7fb33240cf5cd5": [
+    "Yunoo öppnar adressen med Tailscale, som ",
+    ["machine"],
+    " saknar. Installera det där och logga in."
+  ],
+  "342503407703390a": "Hämta Tailscale",
+  "01a33f6b1f628caf": [
+    "Tailscale är stoppat eller utloggat på ",
+    ["machine"],
+    ". Starta det där och logga in."
+  ],
+  "e363c99b1943af86": [
+    "Tailscale är för gammalt på ",
+    ["machine"],
+    ". Uppdatera det där till version 1.102 eller senare."
+  ],
+  "e129815787b9f218": [
+    "Tailscale har ingen säker adress för ",
+    ["machine"],
+    ". Slå på MagicDNS och HTTPS-certifikat i ditt Tailscale-konto."
+  ],
+  "6f86df401b1cadeb": "Öppna de här inställningarna",
+  "078a1ce9ed1680a3": [
+    "Ditt Tailscale-konto låter inte ",
+    ["machine"],
+    " öppna en adress mot internet. Tillåt det där: Tailscale kallar det Funnel."
+  ],
+  "c7c4799482113c88": "Så tillåter du det",
+  "d78432e42ee05abb": [
+    "Tailscale tar inte emot kommandon från Yunoo på ",
+    ["machine"],
+    ". Kör det här där som administratör, med namnet på kontot som Yunoo körs under:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "Tailscale tar inte emot kommandon från Yunoo på ",
+    ["machine"],
+    ". Kör Yunoo där med ett administratörskonto."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "Tailscale använder redan portarna 8443 och 10000 på ",
+    ["machine"],
+    " till något annat. Frigör en av dem där."
+  ],
+  "538347fea26ef030": [
+    "Något annat på ",
+    ["machine"],
+    " har tagit den här adressens port. Frigör den där. Eller stäng alla adresser som är öppna mot internet och öppna dem igen: de ändras då."
+  ],
+  "6cb9e5d9969b6aba": [
+    "Hela Yunoo på ",
+    ["machine"],
+    " är redan öppet mot internet, via Tailscale. Stäng det först: här skulle bara den här adressen öppnas."
+  ],
+  "aa1930ff70108136": "Det Yunoo har sparat av den här automatiseringen startar inte vid ett anrop än. Försök igen om en stund.",
+  "e562f95c5c8eaf89": [["organization"], " tillåter det inte på ", ["machine"], "."],
+  "b5d8df7c85ac0417": "Din organisation",
+  "465d18f7ce7723be": "Adressen kunde inte öppnas mot internet.",
+  "41c7b1e934c9fc40": "Öppna den här adressen mot internet?",
+  "863747d12f7b6db8": "Alla onlinetjänster kommer att kunna anropa den. Den förblir hemlig, och bara anrop som din tjänst har signerat startar automatiseringen.",
+  "7f5fcf2883e94cc9": "Alla onlinetjänster kommer att kunna anropa den. Den förblir hemlig, men den som får veta den kan starta automatiseringen: anropen är inte signerade.",
+  "72ed675c5f85f4df": "Bara den här adressen öppnas, inte resten av Yunoo.",
+  "7e5ff3a9f251b88f": "Datorns namn blir offentligt: det finns i adressen och i offentliga listor över certifikat.",
+  "b091368063f9ed70": "Adressen förblir öppen med ändringar du tillämpar senare, tills du stänger den.",
+  "40e66c62c35adf3a": "Bättre: tillämpa dina ändringar först. De kontrollerar anropens signatur, vilket den aktiva versionen inte gör.",
+  "01fd9b5984ac4b89": "Bättre: kontrollera anropens signatur, i de avancerade alternativen, om din tjänst signerar dem.",
+  "7238814f92f78c17": "Jag godkänner att anrop utan signatur startar den här automatiseringen",
+  "49035d9b3ea350d8": "Inget svar kom, och adressen är inte öppen. Försök igen.",
+  "8032a383d2052f36": "Öppna mot internet",
+  "f5591903c47b9e5c": "Stänga den här adressen mot internet?",
+  "d58f7becc3934975": "Onlinetjänster kan inte längre anropa den. Dina enheter kan det fortfarande.",
+  "2753f9e924d71656": "Stäng mot internet",
+  "032a9775bac866b1": [
+    "Ingen anslutning till ",
+    ["machine"],
+    ": det är inte känt om den här adressen är öppen mot internet."
+  ],
+  "ea6f88ffa83196a2": "Inget svar kom: den här adressen kan vara öppen mot internet.",
+  "f1527ae40a1f99aa": "Bara dina enheter. En onlinetjänst som Stripe behöver internet.",
+  "c87a4df0c539351b": "Öppen mot internet så snart automatiseringen är på. Vänta på ett anrop ovan om du vill få adressen till din tjänst före det.",
+  "f6f69003df24e8b1": "Anrop från internet kommer inte in: den här adressen tar bara emot signerade, och dina ändringar kontrollerar inte längre signaturen. Slå på kontrollen igen i de avancerade alternativen.",
+  "a555fffc89f52c59": "Du har öppnat den mot internet. Just nu går det inte att veta om den kan nås.",
+  "4e49fc87ce6b7727": "Öppnas mot internet…",
+  "ac178d809f15e296": "Öppen mot internet. Den som känner till adressen kan starta automatiseringen: anropen behöver ingen signatur.",
+  "c078233cb85097b6": "Öppen mot internet. Bara anrop som din tjänst har signerat startar automatiseringen.",
+  "2d3e6c3729727408": "Du har öppnat den mot internet, men den kan inte nås.",
+  "82bae19370780d87": "Kontrollera igen",
+  "7e2c4199fe2dd3ee": "Yunoo försöker igen av sig självt varje minut.",
+  "0a51c0468a2b30f2": "Första gången kan det ta tio minuter innan onlinetjänster hittar den.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " tar inte emot något i viloläge eller avstängd. För anrop när som helst, använd en dator som är på hela tiden, till exempel en VPS."
+  ],
+  "4b3dc75cdf6a585c": "Den kunde inte stängas: den är fortfarande öppen mot internet. Försök igen.",
+  "b4c75b9ab00de82f": "Den här enheten kan varken öppna den mot internet eller stänga den: den får inte hantera åtkomst till Yunoo.",
+  "7cb8fffa83af04d9": "Dess adress stängs mot internet, eftersom anropen inte längre är signerade: onlinetjänster kan inte längre anropa den. Du kan öppna den igen efteråt.",
+  "328bb0fd1ea6360e": "Dess adress stängs mot internet, eftersom ett anrop inte längre startar den: onlinetjänster kan inte längre anropa den.",
+  "84055aeca58f63a8": "Dess adress är öppen mot internet, och du har godkänt anrop utan signatur: den som känner till den startar den här nya versionen.",
   "ad12bb645ac898c8": "Inget att skriva: texten var tom",
   "0b3aa9010662430d": ["Kommentar på ", ["item"], " markerad som redan publicerad"],
   "8d5bf9548766c607": [["name"], " är klar"],
@@ -10850,6 +10949,9 @@
   "48560f12e066a594": "dess projekt hittades inte",
   "00e51da6c85eeb2a": "anropet nekades, för många kom på en gång",
   "2ad0814846884156": "anropet nekades, dess signatur är fel",
+  "a5156427dc123b15": "dess adress stängdes mot internet: den kontrollerar inte längre anropens signatur",
+  "c689a57327001084": "dess adress stängdes mot internet: den startar inte längre vid ett anrop",
+  "42263298bbe1b53d": "dess adress stängdes mot internet: Yunoo kunde inte avgöra att du öppnade den här, till exempel för att dess data har kopierats eller återställts. Öppna den igen om du behöver den",
   "04e266066a888e92": "anropet nekades, automatiseringen var avstängd",
   "b4741376acbaa2d7": "anropet togs emot, men körningen kunde inte starta",
   "da600724d396fe18": "ignorerades, samma anrop kom igen",
@@ -12746,7 +12848,6 @@
   "ab3eb29c2afd79f9": "Behöver svar",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
   "56a3cb02e961194c": "Inga subagenter ännu",
-  "82bae19370780d87": "Kontrollera igen",
   "16a8dea865f34121": "Målprojekt",
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "32cfc1bf9dd250a7": "Byt projektmapp",

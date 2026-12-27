@@ -1,3 +1,5 @@
+import { AutomationScreen } from "./features/automations/AutomationScreen";
+import { AutomationsScreen } from "./features/automations/AutomationsScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -221,6 +223,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
+  Automations: msg("Automations"),
+  Automation: msg("Automation"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   Connections: msg("Environments"),
   EnvironmentScope: msg("Environments"),
@@ -781,6 +785,16 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadQueue: createNativeStackScreen({
       screen: ThreadQueueSheet,
       options: sheetRoute({ detent: 0.65, androidMaxDetent: 0.95 }),
+    }),
+    Automations: createNativeStackScreen({
+      screen: AutomationsScreen,
+      linking: { path: "automations" },
+      options: pageRoute(),
+    }),
+    Automation: createNativeStackScreen({
+      screen: AutomationScreen,
+      linking: { path: "automations/:environmentId/:automationId" },
+      options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({
       screen: WorkflowRunRouteScreen,

@@ -140,6 +140,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
+import { isOwnStep } from "./linkOrigin.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import {
@@ -4334,8 +4335,14 @@ const make = Effect.gen(function* () {
       } satisfies OrchestratorMcpThreadWaitResult;
     }),
     interruptThread: Effect.fn("OrchestratorMcpService.interruptThread")(function* (scope, input) {
-      const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
+      const { parent, target, ...caller } = yield* loadScopedThread(scope, input.threadId, [
+        "runs",
+      ]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
+      // A link made again with less access still ends what its engine started with more.
+      const limits = isOwnStep(scope.client, target.thread)
+        ? ({ runtimeMode: "full-access", interactionMode: "default" } as const)
+        : caller.limits;
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       const key = yield* requestKey(input.clientRequestId);
       // A peer from before `stop` drops it when decoding, so it interrupts
@@ -4406,6 +4413,7 @@ const make = Effect.gen(function* () {
           status: interrupted === undefined ? "no_active_run" : "interrupt_requested",
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
+      const dispatchLimit = yield* DispatchModeLimit;
       const result = yield* threadManagement
         .interruptThread({
           projectId: target.thread.projectId,
@@ -4425,6 +4433,10 @@ const make = Effect.gen(function* () {
           reason: agentStopReason(input.reason),
         })
         .pipe(
+          Effect.provideService(
+            DispatchModeLimit,
+            dispatchLimit === undefined ? undefined : { ...dispatchLimit, ...limits },
+          ),
           Effect.mapError((error) =>
             isThreadManagementError(error)
               ? threadManagementFailure(error)
