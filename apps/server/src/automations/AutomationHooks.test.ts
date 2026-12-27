@@ -33,6 +33,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { layerKnownAddresses } from "../scheduledTasks/testing/knownAddresses.ts";
+import * as WebhookIntake from "../scheduledTasks/WebhookIntake.ts";
 import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -47,6 +48,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker } from "./testing/fakeTracker.ts";
 import { launch, refusedCode, triedRun } from "./testing/launch.ts";
+import { madeOfTask, taskGraph } from "./testing/scheduledTask.ts";
 
 const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
   schemaVersion: 1,
@@ -1988,6 +1990,52 @@ describe("an address open to the Internet", () => {
         assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
       }).pipe(Effect.provide(server()));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("closes when its automation starts as the scheduled task it holds", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        yield* madeOfTask(id);
+        yield* hooks.setInternet({ id, isOpen: true });
+        const { path } = yield* hooks.address({ id });
+        // On a call as well: the address of a task is another one.
+        yield* republish(id, {}, taskGraph({}, { type: "webhook", signature: null }));
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        assert.deepStrictEqual(yield* causes(id), [{ code: "closedNoCall" }]);
+        assert.strictEqual(yield* send(id, fromInternet({ path })), "not_found");
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("is never one a scheduled task had, whatever its owner agrees to", () =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const automations = yield* Automations.Automations;
+        const webhook = taskGraph({}, { type: "webhook", signature: null });
+        const { id } = yield* automations.create({ name: "Rapport", graph: webhook });
+        yield* madeOfTask(id);
+        const address = { hookId: `task-of-${id}`, token: "token-of-the-task" };
+        yield* sql`UPDATE automation_tasks SET webhook_token = ${address.token}`;
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        const refused = yield* Effect.flip(
+          hooks.setInternet({ id, isOpen: true, allowsUnsigned: true }),
+        );
+        assert.deepInclude(refused, { problem: "startsOnNoCall" });
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        yield* (yield* WebhookIntake.make("devices")).knows(address);
+        const outside = yield* WebhookIntake.make("internet");
+        assert.strictEqual(yield* Effect.flip(outside.knows(address)), "not_found");
+      }).pipe(Effect.provide(server()));
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(NodeServices.layer, PlatformNodeCrypto.layerDigest)),
+    ),
   );
 
   it.effect(

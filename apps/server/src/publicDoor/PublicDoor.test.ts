@@ -115,6 +115,7 @@ const machine = Effect.gen(function* () {
         Layer.provide(
           Layer.mock(Automations.Automations)({
             touches: Stream.make(undefined, undefined),
+            tasks: {} as never,
           }),
         ),
         Layer.provide(ServerSettings.layerTest({ automationsEnabled: true })),

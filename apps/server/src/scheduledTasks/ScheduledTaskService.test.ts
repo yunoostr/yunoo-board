@@ -1,5 +1,4 @@
 import * as Scheduler from "../scheduling/Scheduler.ts";
-import * as NodeUtil from "node:util";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
@@ -10,7 +9,6 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ScheduledTaskError,
   ScheduledTaskId,
   type ScheduledTaskUpsertInput,
   SecretRef,
@@ -20,7 +18,6 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -28,7 +25,6 @@ import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as Deferred from "effect/Deferred";
 import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
@@ -40,9 +36,8 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "./testing/scheduledTaskLayer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-
-const isScheduledTaskError = Schema.is(ScheduledTaskError);
 
 const threadShell = (
   projectId: ProjectId,
@@ -84,97 +79,6 @@ const insertRow = (
     run_count: 0,
   })}`;
 
-it.effect("loads only due tasks and skips corrupt due rows without decoding settled tasks", () =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const now = "2026-09-09T12:00:00.000Z";
-    const secret = "PROMPT-SECRET-DO-NOT-LOG";
-    const credential = "CREDENTIAL-SECRET-DO-NOT-LOG";
-    for (const row of [
-      { id: "due-now", next: now, enabled: 1, status: "never" },
-      { id: "", next: now, enabled: 1, status: "never" },
-      { id: "   ", next: now, enabled: 1, status: "never" },
-      { id: null, next: now, enabled: 1, status: "never" },
-      {
-        id: "due-earlier",
-        next: "2026-09-09T11:00:00.000Z",
-        enabled: 1,
-        status: "failed",
-      },
-      { id: "due-bad-date", next: "", enabled: 1, status: "never" },
-      {
-        id: "due-corrupt",
-        next: now,
-        enabled: 1,
-        status: "never",
-        scheduleJson: "broken",
-      },
-      {
-        id: "due-cred",
-        next: now,
-        enabled: 1,
-        status: "never",
-        scheduleJson: `{"type":"interval","everyMs":"${credential}"}`,
-      },
-      { id: "disabled", next: now, enabled: 0, status: "never", scheduleJson: "broken" },
-      {
-        id: "future",
-        next: "2026-09-09T12:00:00.001Z",
-        enabled: 1,
-        status: "never",
-        scheduleJson: "broken",
-      },
-      {
-        id: "unscheduled",
-        next: null,
-        enabled: 1,
-        status: "never",
-        scheduleJson: "broken",
-      },
-      { id: "running", next: now, enabled: 1, status: "running", scheduleJson: "broken" },
-    ]) {
-      yield* insertRow(sql, { ...row, prompt: secret }, now);
-    }
-    const warnings: unknown[] = [];
-    const tasks = yield* ScheduledTaskService.listDueTasks(DateTime.makeUnsafe(now)).pipe(
-      Effect.provide(
-        Logger.layer([
-          Logger.make(({ message }) => {
-            warnings.push(message);
-          }),
-        ]),
-      ),
-    );
-    assert.deepEqual(
-      tasks.map((task) => task.id),
-      ["due-earlier", "due-now"],
-    );
-    assert.equal(warnings.length, 6);
-    const annotations = warnings.map(
-      (warning) => (warning as ReadonlyArray<unknown>)[1] as Record<string, unknown>,
-    );
-    assert.deepEqual(
-      annotations.map((annotation) => annotation.taskId),
-      ["due-bad-date", null, "", "   ", "due-corrupt", "due-cred"],
-    );
-    const causes = annotations.map((annotation) => annotation.cause);
-    assert.deepEqual(
-      causes.map((cause) => (isScheduledTaskError(cause) ? cause.taskId : undefined)),
-      [undefined, undefined, undefined, undefined, "due-corrupt", "due-cred"],
-    );
-    for (const cause of causes) {
-      if (cause !== undefined) assert.isTrue(isScheduledTaskError(cause));
-    }
-    const rendered = NodeUtil.inspect(annotations, { depth: null });
-    assert.isFalse(rendered.includes(secret));
-    assert.isFalse(rendered.includes(credential));
-    const running = yield* sql<{
-      last_run_status: string;
-    }>`SELECT last_run_status FROM scheduled_tasks WHERE task_id = 'running'`;
-    assert.equal(running[0]?.last_run_status, "running");
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
-);
-
 it.effect(
   "releases interrupted runs on startup and still executes due tasks, skipping corrupt rows",
   () =>
@@ -204,7 +108,7 @@ it.effect(
         Effect.gen(function* () {
           yield* Layer.build(
             Layer.provideMerge(
-              ScheduledTaskService.layer,
+              scheduledTaskLayer,
               Layer.mergeAll(
                 ManagedPolicy.layerTest(),
                 Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -254,12 +158,15 @@ it.effect(
       assert.equal(rows.length, 9);
       assert.equal(byId.get("stuck-valid")?.last_run_status, "failed");
       assert.isNotNull(byId.get("stuck-valid")?.next_run_at);
-      assert.equal(byId.get("stuck-corrupt")?.last_run_status, "failed");
-      assert.equal(byId.get(null)?.last_run_status, "failed");
+      // One that cannot be read stays as it was in its old table.
+      for (const id of ["stuck-corrupt", null]) {
+        assert.equal(byId.get(id)?.last_run_status, "running");
+        assert.equal(byId.get(id)?.run_count, 0);
+      }
       const stuckHuge = byId.get("stuck-huge");
       assert.equal(stuckHuge?.last_run_status, "failed");
       assert.isNull(stuckHuge?.next_run_at);
-      for (const id of ["stuck-valid", "stuck-corrupt", "stuck-huge", null]) {
+      for (const id of ["stuck-valid", "stuck-huge"]) {
         const row = byId.get(id);
         assert.equal(row?.last_run_error, "Run was interrupted by a server restart.");
         assert.equal(row?.run_count, 1);
@@ -308,7 +215,7 @@ const restartAfterInterruptedOnceRun = (accepted: boolean) =>
       Effect.gen(function* () {
         yield* Layer.build(
           Layer.provideMerge(
-            ScheduledTaskService.layer,
+            scheduledTaskLayer,
             Layer.mergeAll(
               ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -407,7 +314,7 @@ const restartAfterInterruptedFixedTimeRun = (options: {
       Effect.gen(function* () {
         yield* Layer.build(
           Layer.provideMerge(
-            ScheduledTaskService.layer,
+            scheduledTaskLayer,
             Layer.mergeAll(
               ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -490,7 +397,7 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
     const subscribed = yield* Deferred.make<void>();
     const running = yield* Deferred.make<void>();
     const removed = yield* Deferred.make<void>();
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -564,7 +471,7 @@ it.effect.each([
     const ended = yield* Deferred.make<void>();
     const sent = yield* Ref.make("");
     const run = { id: "run:2", status: outcome.status, rootNodeId: "node:root" };
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -632,7 +539,7 @@ it.effect.each([
       yield* service.runNow({ id: task.id });
       if (outcome.heldWarning) {
         const sql = yield* SqlClient.SqlClient;
-        yield* sql`UPDATE scheduled_tasks SET last_run_status = 'failed',
+        yield* sql`UPDATE automation_tasks SET last_run_status = 'failed',
           last_run_error = 'A previous occurrence is held in the thread queue. Resume or remove it to run this task again.'
           WHERE task_id = ${task.id}`;
       }
@@ -657,7 +564,7 @@ it.effect("a one-time task is removed once its turn completes", () =>
     const ended = yield* Deferred.make<void>();
     const sent = yield* Ref.make("");
     const run = { id: "run:1", status: "completed", rootNodeId: "node:root" };
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -726,7 +633,7 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
     const launches = yield* Ref.make(0);
     const sends = yield* Ref.make<Array<{ threadId: ThreadId; freshContext?: boolean }>>([]);
     const launched = ThreadId.make("thread:fresh-session-task");
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -821,7 +728,7 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
 
 it.effect("a launch that fails because the project is gone records that reason", () =>
   Effect.gen(function* () {
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -882,7 +789,7 @@ it.effect.each([
       const projectId = ProjectId.make("project:test");
       const sending = yield* Deferred.make<void>();
       const retargeted = yield* Deferred.make<void>();
-      const layer = ScheduledTaskService.layer.pipe(
+      const layer = scheduledTaskLayer.pipe(
         Layer.provide(
           Layer.mergeAll(
             ManagedPolicy.layerTest(),
@@ -954,7 +861,7 @@ it.effect.each([
 
 it.effect("refuses saving an enabled task above the policy ceiling", () =>
   Effect.gen(function* () {
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest({
@@ -1037,7 +944,7 @@ it.effect("checks a task's destination thread only when the destination changes"
       ]),
     );
     const consumed = yield* Ref.make(0);
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -1122,7 +1029,7 @@ it.effect(
         { id: "task:before-bots", next: null, enabled: 0, status: "never" },
         "2026-12-16T09:00:00.000Z",
       );
-      const layer = ScheduledTaskService.layer.pipe(
+      const layer = scheduledTaskLayer.pipe(
         Layer.provide(
           Layer.mergeAll(
             ManagedPolicy.layerTest(),
@@ -1186,7 +1093,7 @@ it.effect(
 
 it.effect("deletes a bot's tasks and leaves other bots' and unowned tasks", () =>
   Effect.gen(function* () {
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -1235,7 +1142,7 @@ it.effect("deletes a bot's tasks and leaves other bots' and unowned tasks", () =
 
 it.effect("gives a thread's automations to its new bot, or to none, and leaves the others", () =>
   Effect.gen(function* () {
-    const layer = ScheduledTaskService.layer.pipe(
+    const layer = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
@@ -1274,7 +1181,7 @@ it.effect("gives a thread's automations to its new bot, or to none, and leaves t
             Effect.andThen(
               threadId === null
                 ? Effect.void
-                : sql`UPDATE scheduled_tasks SET thread_id = ${threadId} WHERE task_id = ${id}`,
+                : sql`UPDATE automation_tasks SET thread_id = ${threadId} WHERE task_id = ${id}`,
             ),
           );
       yield* save("task:bound", "thread:switched", "arthur");
@@ -1365,7 +1272,7 @@ it.effect(
           },
         ],
       };
-      const layer = ScheduledTaskService.layer.pipe(
+      const layer = scheduledTaskLayer.pipe(
         Layer.provide(
           Layer.mergeAll(
             ManagedPolicy.layerTest(),

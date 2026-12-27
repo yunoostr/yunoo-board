@@ -17,7 +17,7 @@ export const layerKnownAddresses = (
           const sql = yield* SqlClient.SqlClient;
           yield* sql`CREATE TABLE automation_hooks (hook_id TEXT, token TEXT)`;
           yield* sql`CREATE TABLE workflow_hooks (hook_id TEXT, token TEXT)`;
-          yield* sql`CREATE TABLE scheduled_tasks (task_id TEXT, webhook_token TEXT)`;
+          yield* sql`CREATE TABLE automation_tasks (task_id TEXT, webhook_token TEXT)`;
           for (const { hookId, token } of addresses) {
             yield* sql`INSERT INTO workflow_hooks VALUES (${hookId}, ${token})`;
           }

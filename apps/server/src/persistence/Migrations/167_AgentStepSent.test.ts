@@ -7,11 +7,11 @@ import { runMigrations } from "../Migrations.ts";
 
 const layer = it.layer(NodeSqliteClient.layer({ filename: ":memory:" }));
 
-layer("166_AgentStepSent", (it) => {
+layer("167_AgentStepSent", (it) => {
   it.effect("keeps the steps there are, with no start noted for them", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 165 });
+      yield* runMigrations({ toMigrationInclusive: 166 });
       yield* sql`
         INSERT INTO workflow_steps (
           run_id, name, kind, status, attempts, started_at, environment_id, turn_id
@@ -21,7 +21,7 @@ layer("166_AgentStepSent", (it) => {
       `;
       const steps = sql`SELECT * FROM workflow_steps`;
       const before = yield* steps;
-      yield* runMigrations({ toMigrationInclusive: 166 });
+      yield* runMigrations({ toMigrationInclusive: 167 });
       assert.deepStrictEqual(
         yield* steps,
         before.map((row) => ({ ...row, sent_json: null })),

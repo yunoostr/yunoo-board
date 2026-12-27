@@ -70,15 +70,8 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
   }
   // Coalesced requests keep a slot of their own, bounding writes without dropping accepted payloads.
   yield* claimReplayKey(task.id, replayKey, pending[0]?.delivery_id ?? deliveryId, now);
-  const requestJson = yield* encodePendingRequest({
-    method: request.method,
-    path: request.path,
-    query: request.query,
-    headers: request.headers,
-    bodyText: request.bodyText,
-  });
   if (pending.length > 0) {
-    yield* sql`UPDATE scheduled_task_webhook_pending SET request_json = ${requestJson},
+    yield* sql`UPDATE scheduled_task_webhook_pending SET request_json = ${yield* requestJsonOf(request)},
       delivery_ids_json = json_insert(delivery_ids_json, '$[#]', ${deliveryId}) WHERE delivery_id = ${pending[0]!.delivery_id}`;
     yield* replaceDeliveryRequest(pending[0]!.delivery_id);
     return logCoalesced ? ("coalesced" as const) : ("coalesced_unlogged" as const);
@@ -86,9 +79,30 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
   // Expired windows are immutable, even if the scheduler has not dispatched them yet.
   yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'dispatching'
     WHERE task_id = ${task.id} AND coalesce_key = ${coalesceKey} AND state = 'pending' AND due_at <= ${now}`;
-  yield* sql`INSERT INTO scheduled_task_webhook_pending (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json)
-    VALUES (${deliveryId}, ${task.id}, ${coalesceKey}, ${now + (dedupe.coalesceWindowSeconds ?? 120) * 1000}, ${yield* encodePendingTask(task)}, ${requestJson}, json_array(${deliveryId}))`;
+  yield* keepCall(task, request, deliveryId, {
+    state: "pending",
+    coalesceKey,
+    dueAt: now + (dedupe.coalesceWindowSeconds ?? 120) * 1000,
+  });
   return "pending" as const;
+});
+
+/** Stores a call until its run is made, so what was accepted outlives the server. */
+const keepCall = Effect.fnUntraced(function* (
+  task: ScheduledTask,
+  request: WebhookRequest,
+  deliveryId: string,
+  as: {
+    readonly state: "pending" | "dispatching";
+    readonly coalesceKey: string;
+    readonly dueAt: number;
+  },
+) {
+  const sql = yield* SqlClient.SqlClient;
+  // Its address is a secret, and no run needs it.
+  const { webhook: _address, ...kept } = task;
+  yield* sql`INSERT INTO scheduled_task_webhook_pending (delivery_id, task_id, coalesce_key, due_at, state, task_json, request_json, delivery_ids_json)
+    VALUES (${deliveryId}, ${task.id}, ${as.coalesceKey}, ${as.dueAt}, ${as.state}, ${yield* encodePendingTask(kept)}, ${yield* requestJsonOf(request)}, json_array(${deliveryId}))`;
 });
 
 export const acceptImmediateWebhookDedupe = Effect.fn(
@@ -107,6 +121,7 @@ export const acceptImmediateWebhookDedupe = Effect.fn(
   if (yield* hasReplayKey(task.id, replayKey, now)) return "duplicate" as const;
   yield* reserve;
   yield* claimReplayKey(task.id, replayKey, deliveryId, now);
+  yield* keepCall(task, request, deliveryId, { state: "dispatching", coalesceKey: "", dueAt: now });
   return "run" as const;
 });
 
@@ -123,6 +138,8 @@ const PendingRequestJson = Schema.fromJsonString(
   }),
 );
 const encodePendingRequest = Schema.encodeEffect(PendingRequestJson);
+const requestJsonOf = ({ bodyText, headers, method, path, query }: WebhookRequest) =>
+  encodePendingRequest({ method, path, query, headers, bodyText });
 export const decodePendingRequest = Schema.decodeUnknownEffect(PendingRequestJson);
 export const dedupeError = (cause: unknown) =>
   new ScheduledTaskError({ message: "Could not persist webhook dedupe state.", cause });

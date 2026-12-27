@@ -84,7 +84,7 @@ const harness = Effect.fnUntraced(function* (
   scheduled: Layer.Layer<
     AutomationTasks.AutomationTasks,
     never,
-    SqlClient.SqlClient
+    SqlClient.SqlClient | Automations.Automations | AutomationInbox.AutomationInbox
   > = Layer.succeed(AutomationTasks.AutomationTasks, noTasks),
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
