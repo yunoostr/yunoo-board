@@ -476,5 +476,9 @@ export class WorkflowDoubtError extends Schema.TaggedError<WorkflowDoubtError>()
 
 export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestError>()(
   "WorkflowRequestError",
-  { message: Schema.String },
+  {
+    message: Schema.String,
+    /** The question took another answer, so this one was not. A server from before never says so. */
+    isAnswered: Schema.optional(Schema.Boolean),
+  },
 ) {}

@@ -25,6 +25,7 @@ import {
   RunAttemptId,
   NodeId,
   ThreadId,
+  messageOrigin,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -2952,14 +2953,7 @@ export const layer: Layer.Layer<
           messageId: message.id,
           text: userText,
           attachments: providerMessage.attachments,
-          createdBy: message.createdBy,
-          creationSource: message.creationSource,
-          ...(message.scheduledTaskId === undefined
-            ? {}
-            : { scheduledTaskId: message.scheduledTaskId }),
-          ...(message.senderThreadId === undefined
-            ? {}
-            : { senderThreadId: message.senderThreadId }),
+          ...messageOrigin("prompt", message),
         },
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,

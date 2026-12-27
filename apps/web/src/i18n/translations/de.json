@@ -545,6 +545,16 @@
     " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
   ],
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
+  "1d4e445866a39eca": [
+    "Eine andere Antwort auf „",
+    ["title"],
+    "“ wurde bereits angenommen, deine daher nicht."
+  ],
+  "23eaf78cac5dfe48": [
+    "Die Frage „",
+    ["title"],
+    "“ ist jetzt geschlossen und deine Antwort wurde nicht angenommen."
+  ],
   "5981ef597085937e": "Was diesen Lauf angehalten hat, konnte noch nicht gelesen werden. Lesen Sie es, bevor Sie fortsetzen.",
   "4eb868e7a22f2530": "Der Lauf war schon weitergegangen und wurde deshalb nicht von hier fortgesetzt. So steht es jetzt um ihn.",
   "425b7fcd586082d5": "Der Lauf war schon weitergegangen und wurde deshalb nicht gestoppt. So steht es jetzt um ihn.",

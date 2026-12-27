@@ -915,6 +915,127 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+/** The hook of `beside`, called with nothing that names the delivery. */
+const calledPlainly = Effect.gen(function* () {
+  const workflows = yield* Workflows.Workflows;
+  const path = (yield* workflows.hooks)[0]?.path.split("/") ?? [];
+  return workflows.deliver({
+    hookId: decodeURIComponent(path[3] ?? ""),
+    token: path[4] ?? "",
+    request: { method: "POST", headers: {}, query: "", body: "hello" },
+  });
+});
+const startsOnCalls = (version: number) =>
+  workflow(
+    "beside",
+    { version, payload: WebhookRequest, returns: Schema.String, triggers: [webhook("in")] },
+    () =>
+      Effect.map(wait("go", { returns: Schema.String }), (said) =>
+        Option.getOrElse(said, () => "nobody"),
+      ),
+  );
+
+// A reload waits five seconds for the starts under way, then its engine goes.
+it.effect.each([
+  { title: "just after its engine went", before: "5500 millis", after: "0 millis" },
+  { title: "long after its engine went", before: "30 seconds", after: "0 millis" },
+  {
+    title: "before its engine went, which it had not reached",
+    before: "0 millis",
+    after: "30 seconds",
+  },
+] as const)("accepts a call without an id whose run is stored $title", ({ before, after }) =>
+  Effect.gen(function* () {
+    const storing = yield* Deferred.make<void>();
+    const { publish, runtime, stored } = yield* published({
+      made: startsOnCalls,
+      store: slowStore(
+        Deferred.succeed(storing, undefined).pipe(Effect.andThen(Effect.sleep(before))),
+        Effect.andThen(Effect.sleep(after), clockRuns.close),
+      ),
+    });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const deliver = yield* calledPlainly;
+      // As a request asks: nothing else interrupts it.
+      const call = yield* Effect.forkChild(Effect.uninterruptible(deliver));
+      yield* Deferred.await(storing);
+      yield* publish(2);
+      const told = yield* Fiber.await(call);
+      yield* clockRuns.open;
+      assert.isTrue(Exit.isSuccess(told), "its sender was told to send it again");
+      const { runId } = Option.getOrThrow(yield* told);
+      assert.deepStrictEqual(
+        (yield* workflows.list()).map((run) => run.runId),
+        [runId],
+      );
+      assert.deepStrictEqual(yield* stored, [1]);
+      assert.strictEqual(yield* seeThrough("called"), "completed");
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "turns away a call cut short before its run is stored, and sent again makes one run",
+  () =>
+    Effect.gen(function* () {
+      const storing = yield* Deferred.make<void>();
+      const { publish, runtime, stored } = yield* published({
+        made: startsOnCalls,
+        store: slowStore(
+          Deferred.succeed(storing, undefined).pipe(
+            Effect.andThen(Effect.sleep("30 seconds")),
+            Effect.andThen(Effect.interrupt),
+          ),
+        ),
+      });
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const deliver = yield* calledPlainly;
+        const call = yield* Effect.forkChild(Effect.uninterruptible(deliver));
+        yield* Deferred.await(storing);
+        yield* publish(2);
+        const told = yield* Effect.flip(Fiber.join(call));
+        assert.strictEqual(told._tag, "WorkflowsStoppingError");
+        assert.deepStrictEqual(yield* stored, []);
+        const { runId } = Option.getOrThrow(yield* deliver);
+        assert.deepStrictEqual(
+          (yield* workflows.list()).map((run) => run.runId),
+          [runId],
+        );
+        assert.strictEqual(yield* seeThrough("called"), "completed");
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("does not say a call is accepted when whether its run is stored cannot be read", () =>
+  Effect.gen(function* () {
+    let cut = false;
+    const store = Layer.effect(
+      WorkflowStore.WorkflowStore,
+      Effect.map(WorkflowStore.WorkflowStore, (real) => ({
+        ...real,
+        runStarted: (...input: Parameters<typeof real.runStarted>) =>
+          real
+            .runStarted(...input)
+            .pipe(
+              Effect.andThen(Effect.sync(() => (cut = true))),
+              Effect.andThen(Effect.interrupt),
+            ),
+        runByKey: (...input: Parameters<typeof real.runByKey>) =>
+          Effect.suspend(() =>
+            cut ? Effect.die(new Error("disk I/O error")) : real.runByKey(...input),
+          ),
+      })),
+    ).pipe(Layer.provide(WorkflowStore.layer));
+    const { runtime } = yield* published({ made: startsOnCalls, store });
+    yield* Effect.gen(function* () {
+      const told = yield* Effect.flip(yield* calledPlainly);
+      assert.strictEqual(told._tag, "WorkflowsStoppingError");
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("waits for a start that came during a reload when another publication follows", () =>
   Effect.gen(function* () {
     const { hold, reached, reading, release } = yield* holding;

@@ -3189,7 +3189,11 @@ export const layerWsRpc = (
                 answeredBy,
               ),
             ),
-            Effect.mapError(toWorkflowRequestError),
+            Effect.mapError((error) =>
+              error.message === Workflows.ANSWERED_ALREADY
+                ? new WorkflowRequestError({ message: error.message, isAnswered: true })
+                : toWorkflowRequestError(error),
+            ),
           ),
         [WS_METHODS.workflowsResume]: resumeWorkflow,
         [WS_METHODS.workflowsCancel]: (input) =>

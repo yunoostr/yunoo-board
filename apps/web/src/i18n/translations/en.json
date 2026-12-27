@@ -503,6 +503,12 @@
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
+  "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
+  "23eaf78cac5dfe48": [
+    "The question “",
+    ["title"],
+    "” is closed now, and your answer was not taken."
+  ],
   "5981ef597085937e": "What stopped this run could not be read yet. Read it before you resume.",
   "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",

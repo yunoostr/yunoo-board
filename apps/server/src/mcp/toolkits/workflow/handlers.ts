@@ -111,7 +111,11 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
           // answers through the CLI, a client it names after its thread.
           const answeredBy = (yield* McpInvocationContext.McpInvocationContext).client?.label;
           const delivery = yield* workflows
-            .signal(address, value, { id, ...(answeredBy === undefined ? {} : { answeredBy }) })
+            .signal(address, value, {
+              id,
+              refusesLate: true,
+              ...(answeredBy === undefined ? {} : { answeredBy }),
+            })
             .pipe(Effect.mapError(refused));
           // Older CLIs read only `delivered` and `buffered`.
           return delivery === "already_delivered"

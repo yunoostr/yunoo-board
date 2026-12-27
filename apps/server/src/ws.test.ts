@@ -4861,6 +4861,11 @@ const workflowStep: WorkflowStep = {
 /** A client for the workflow RPCs whose session holds `scopes`; `calls` records what reached the service. */
 /** A run paused on a step that may be done already, and since when: a later pause is another. */
 const doubtful = { runId: "run-in-doubt", pausedAt: "" };
+/** Questions that take no answer, by name, with why. */
+const refusedAnswers: Readonly<Record<string, string>> = {
+  answered: Workflows.ANSWERED_ALREADY,
+  closed: "This question is closed.",
+};
 const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
   calls: Array<unknown>,
@@ -4894,7 +4899,9 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
             })
           : Effect.fail(new Workflows.WorkflowRunNotFoundError({ runId })),
       answer: (runId, name, value, answeredBy) =>
-        Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
+        name in refusedAnswers
+          ? Effect.fail(new Workflows.WorkflowInputError({ problem: refusedAnswers[name]! }))
+          : Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
       // The run is at no pause any more: nothing is done for one.
       resume: (runId, at) =>
         runId === doubtful.runId && at?.isDoubtShown === false
@@ -5042,6 +5049,20 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("says apart from its words that a question took another answer", () =>
+  Effect.gen(function* () {
+    const client = yield* makeWorkflowClient([AuthOrchestrationOperateScope], []);
+    const refused = (name: string) =>
+      client[WS_METHODS.workflowsAnswer]({ runId: "run-1", name, choice: "yes" }).pipe(Effect.flip);
+    assert.deepInclude(yield* refused("answered"), {
+      _tag: "WorkflowRequestError",
+      message: Workflows.ANSWERED_ALREADY,
+      isAnswered: true,
+    });
+    assert.notProperty(yield* refused("closed"), "isAnswered");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

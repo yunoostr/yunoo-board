@@ -7,6 +7,7 @@ import {
   NodeId,
   OrchestrationV2AppThread,
   OrchestrationV2ConversationMessage,
+  OrchestrationV2MessageOriginFields,
   OrchestrationV2ExecutionNode,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderSession,
@@ -113,10 +114,7 @@ export const ProviderAdapterV2TurnMessage = Schema.Struct({
   messageId: MessageId,
   text: Schema.String,
   attachments: Schema.Array(ChatAttachment),
-  createdBy: OrchestrationV2ConversationMessage.fields.createdBy,
-  creationSource: OrchestrationV2ConversationMessage.fields.creationSource,
-  scheduledTaskId: OrchestrationV2ConversationMessage.fields.scheduledTaskId,
-  senderThreadId: OrchestrationV2ConversationMessage.fields.senderThreadId,
+  ...OrchestrationV2MessageOriginFields.prompt,
 });
 export type ProviderAdapterV2TurnMessage = typeof ProviderAdapterV2TurnMessage.Type;
 

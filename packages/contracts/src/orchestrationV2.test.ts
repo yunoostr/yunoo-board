@@ -16,6 +16,10 @@ import {
 } from "./index.ts";
 import {
   latestProviderTurnForAttempt,
+  messageOrigin,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2MessageOrigin,
+  OrchestrationV2MessageOriginFields,
   repositoryRewindCheckpoint,
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderThread,
@@ -417,6 +421,69 @@ describe("orchestration V2 contracts", () => {
   });
 });
 
+describe("messageOrigin", () => {
+  // A field added to the origin does not compile until it is here too.
+  const origin: Required<OrchestrationV2MessageOrigin> = {
+    createdBy: "agent",
+    creationSource: "mcp",
+    scheduledTaskId: ScheduledTaskId.make("task"),
+    senderThreadId: ThreadId.make("thread:sender"),
+    linkedSender: {
+      environmentId: EnvironmentId.make("laptop"),
+      threadId: ThreadId.make("thread:linked"),
+      title: "Linked",
+    },
+    fromWorkflow: true,
+    idleCompaction: "onReturn",
+    notification: {
+      source: { kind: "background_task", monitored: true },
+      outcome: "completed",
+      summary: "2 background tasks finished",
+    },
+    delegatedCompletion: {
+      parentRunId: RunId.make("run"),
+      generation: 1,
+      taskIds: [NodeId.make("task")],
+    },
+  };
+  const message: OrchestrationV2ConversationMessage = {
+    ...origin,
+    id: MessageId.make("message"),
+    threadId: ThreadId.make("thread"),
+    runId: null,
+    nodeId: null,
+    role: "user",
+    text: "Work",
+    attachments: [],
+    streaming: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  it("keeps the whole origin on a message sent again, and nothing else", () => {
+    expect(messageOrigin("message", message)).toEqual(origin);
+  });
+
+  it("keeps on an item what a screen reads of it", () => {
+    const { notification: _, delegatedCompletion: __, fromWorkflow: ___, ...onItem } = origin;
+    expect(messageOrigin("item", message)).toEqual(onItem);
+    expect(Object.keys(OrchestrationV2MessageOriginFields.message).toSorted()).toEqual(
+      Object.keys(origin).toSorted(),
+    );
+  });
+
+  it("leaves out what a message does not say", () => {
+    const typed = { ...message, createdBy: "user" as const, creationSource: "web" as const };
+    for (const key of Object.keys(origin)) {
+      if (key !== "createdBy" && key !== "creationSource") Reflect.set(typed, key, undefined);
+    }
+    expect(Object.keys(messageOrigin("message", typed)).toSorted()).toEqual([
+      "createdBy",
+      "creationSource",
+    ]);
+  });
+});
+
 describe("background work kinds from older or newer servers", () => {
   const storedNotification = (source: unknown) => ({
     id: "notification",
@@ -449,6 +516,11 @@ describe("background work kinds from older or newer servers", () => {
     ).toEqual({ kind: "background_task" });
     expect(sourceOf({ kind: "background_command" })).toEqual({ kind: "command" });
     expect(sourceOf({ kind: "monitor" })).toEqual({ kind: "monitor" });
+    expect(sourceOf({ kind: "background_task" })).toEqual({ kind: "background_task" });
+    expect(sourceOf({ kind: "background_task", monitored: true })).toEqual({
+      kind: "background_task",
+      monitored: true,
+    });
   });
 
   it("sends and stores sources that clients from before specific kinds still decode", () => {
