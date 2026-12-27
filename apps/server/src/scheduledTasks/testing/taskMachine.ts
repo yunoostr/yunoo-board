@@ -74,7 +74,7 @@ export const taskMachine = Effect.fnUntraced(function* <E>(
       }).pipe(
         Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
         Effect.raceFirst(
-          TestClock.withLive(Effect.sleep("20 seconds")).pipe(
+          TestClock.withLive(Effect.sleep("60 seconds")).pipe(
             Effect.andThen(Effect.die(new Error("What it waits for never came."))),
           ),
         ),

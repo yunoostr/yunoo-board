@@ -321,7 +321,7 @@ it.effect("a run still at work holds the next one back, and its wait ends with L
       }),
       { isLabsOn: true },
     );
-    yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(1_500)));
+    yield* boot(until(sentNow, (sent) => sent.length >= 4));
     const all = yield* onDisk(
       Effect.flatMap(
         SqlClient.SqlClient,
@@ -334,11 +334,11 @@ it.effect("a run still at work holds the next one back, and its wait ends with L
     // Automations are off: only the tasks go on.
     assert.isNull(all.find(({ id }) => id === other.runId)?.to);
     const ofTask = all.filter(({ id }) => id !== other.runId);
-    assert.isAtLeast(ofTask.length, 3);
     for (const [index, { from }] of ofTask.slice(1).entries()) {
       assert.isAtMost(Date.parse(ofTask[index]!.to!), Date.parse(from));
     }
-    assert.lengthOf(yield* onDisk(sentNow), ofTask.length);
+    // The last one may have been stopped before it sent.
+    assert.include([0, 1], ofTask.length - (yield* onDisk(sentNow)).length);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
