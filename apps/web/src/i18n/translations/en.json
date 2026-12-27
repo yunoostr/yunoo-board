@@ -9825,6 +9825,7 @@
   "68d3abe0534e0ef9": ["Waiting for your answer about ", ["item"]],
   "c7833cf9956f8ca1": "Running…",
   "fd0784dc4d17ead9": ["Running on ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt sent ", ["when"], ", but the agent did not finish"],
   "b05482380ba48700": ["Ran ", ["when"]],
   "2b33e52d4affa351": ["Ran ", ["when"], " on ", ["item"]],
   "f188695fee2dba31": "Open the thread",
@@ -10186,6 +10187,9 @@
   "46b279d9ecfd3c76": "The secret key is too short.",
   "4d8bc6b441713677": "Your organization does not allow a service to start an automation.",
   "bd63d2b3f6206fca": "Only a scheduled task can have this.",
+  "2b9a90538d03767c": "The time it was to run has passed. Choose one to come.",
+  "eb772925a2512995": "Your organization does not allow the access this scheduled task has.",
+  "e65d38126fed2b8f": "This scheduled task cannot be turned on for now.",
   "5ea29d7e4ac2bbc2": "It needs a newer version of Yunoo.",
   "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
   "3c7979e65b20b1be": "Choose the bot that does it.",
@@ -14328,6 +14332,28 @@
     ["item"],
     " could not be read."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run stopped at a step that failed."],
+        "other": [["count"], " runs stopped at a step that failed."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run stopped: the step “", ["step"], "” failed."],
+        "other": [["count"], " runs stopped: the step “", ["step"], "” failed."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "A run stopped: a step failed.",
+  "1d2fa0f0c6397fce": ["A run stopped: the step “", ["step"], "” failed."],
   "d51b02cd94876e40": "A bot wrote this title",
   "502fd68ed19de45f": "Written by a bot",
   "21c538ce28683a88": "This title comes from the issue",
@@ -14340,6 +14366,7 @@
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "f9069de91ef70184": "The answer was not sent",
   "4b572219b313cbf6": ["Started by ", ["item"]],
+  "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
   "0f0751de08d59c6a": [
     "Without an answer by ",
     ["deadline"],

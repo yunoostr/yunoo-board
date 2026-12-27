@@ -10904,6 +10904,7 @@
   "68d3abe0534e0ef9": ["Czeka na Twoją odpowiedź w sprawie ", ["item"]],
   "c7833cf9956f8ca1": "W toku…",
   "fd0784dc4d17ead9": ["W toku na ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt wysłano ", ["when"], ", ale agent nie skończył"],
   "b05482380ba48700": ["Uruchomiona ", ["when"]],
   "2b33e52d4affa351": ["Uruchomiona ", ["when"], " na ", ["item"]],
   "f188695fee2dba31": "Otwórz wątek",
@@ -11279,6 +11280,9 @@
   "46b279d9ecfd3c76": "Tajny klucz jest za krótki.",
   "4d8bc6b441713677": "Twoja organizacja nie pozwala, by usługa uruchamiała automatyzację.",
   "bd63d2b3f6206fca": "Może to mieć tylko zaplanowane zadanie.",
+  "2b9a90538d03767c": "Zaplanowany czas już minął. Wybierz przyszły.",
+  "eb772925a2512995": "Twoja organizacja nie pozwala na dostęp, jaki ma to zaplanowane zadanie.",
+  "e65d38126fed2b8f": "Tego zaplanowanego zadania nie można na razie włączyć.",
   "5ea29d7e4ac2bbc2": "Wymaga nowszej wersji Yunoo.",
   "ad5c83b638d8b5a2": "Nie można jej jeszcze tak włączyć.",
   "3c7979e65b20b1be": "Wybierz bota, który się tym zajmie.",
@@ -15739,6 +15743,32 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się na kroku, który się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się na kroku, który się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się na kroku, który się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się na kroku, który się nie powiódł."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się: krok „", ["step"], "” się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się: krok „", ["step"], "” się nie powiódł."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uruchomienie zatrzymało się: krok się nie powiódł.",
+  "1d2fa0f0c6397fce": ["Uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
   "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
@@ -15751,6 +15781,7 @@
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
   "4b572219b313cbf6": ["Uruchomiona przez ", ["item"]],
+  "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",

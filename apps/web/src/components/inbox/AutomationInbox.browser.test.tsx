@@ -1188,6 +1188,40 @@ it("leads from a failed run to the run, and says when it no longer waits", async
   await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
 });
 
+it("counts the runs one message stands for", async () => {
+  const failed = {
+    ...approval(),
+    kind: "runFailed",
+    stepTitle: "Say it",
+    tries: 1,
+    failure: { code: "disconnected", service: "linear" },
+  } as AutomationInboxItem;
+  const detail = (item: AutomationInboxItem) => (
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />
+  );
+  await using screen = await render(detail({ ...failed, passes: 12 } as AutomationInboxItem));
+  await expect
+    .element(screen.getByRole("heading", { name: "12 runs stopped: the step “Say it” failed." }))
+    .toBeVisible();
+  const others = screen.getByText(/^They stopped for the same reason, and each one waits/);
+  await expect.element(others).toBeVisible();
+  // One left: it says what a single run says, true whatever the next ones did.
+  await screen.rerender(detail(failed));
+  await expect
+    .element(screen.getByRole("heading", { name: "A run stopped: the step “Say it” failed." }))
+    .toBeVisible();
+  await expect.element(others).not.toBeInTheDocument();
+  await screen.rerender(detail({ ...failed, passes: 2, stepTitle: "" } as AutomationInboxItem));
+  await expect
+    .element(screen.getByRole("heading", { name: "2 runs stopped at a step that failed." }))
+    .toBeVisible();
+});
+
 it("leads from a paused workflow to its run, even once it is put away", async () => {
   const paused = {
     ...approval(),

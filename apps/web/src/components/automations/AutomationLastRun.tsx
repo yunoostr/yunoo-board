@@ -138,12 +138,18 @@ export function AutomationLastRun(props: {
   const failureText = useFailureText();
   // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
   const now = Date.parse(`${useNowMinute()}Z`);
+  const listed = useEnvironmentQuery(
+    automationEnvironment.list({ environmentId: props.environmentId, input: {} }),
+  ).data;
   const { detail } = props;
   if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
   const { run } = detail;
   const asking = graph.steps.find((step) => run.detail === `asks ${step.id}`);
   const asker = asking?.type === "bot" ? botOf(props.bots, asking) : undefined;
   const going = run.endedAt === null;
+  const last = listed?.automations.find((each) => each.id === props.automationId)?.lastRun;
+  // The run is over once the prompt is sent: how the agent's turn went is told with the automation.
+  const unfinished = last?.status === "unfinished" && last.runId === run.runId;
   // What started it: the subject a run declares, else the item its trigger brought.
   const started = run.subject ?? detail.references.find((each) => each.origin === "trigger");
   const on = started === undefined ? null : itemName(started);
@@ -169,7 +175,7 @@ export function AutomationLastRun(props: {
     return say.format(-Math.round(minutes / (24 * 60)), "day");
   })();
   const results = ranResults(graph, detail, source?.trigger ?? null);
-  const lines = graph.steps.flatMap((step) => {
+  const all = graph.steps.flatMap((step) => {
     const ran = detail.steps.filter((each) => ranAs(step, each.name));
     if (ran.length === 0) return [];
     const touched = touchedBy(step, detail, addressOf(step, results));
@@ -203,12 +209,15 @@ export function AutomationLastRun(props: {
           ? promptThread(result, props.environmentId)
           : null;
     const url = step.type === "bot" ? null : (commentUrl(detail, step) ?? touched?.url ?? null);
-    return [{ id: step.id, action, status, inbox, thread, url }];
+    return [{ id: step.id, type: step.type, action, status, inbox, thread, url }];
   });
+  // The first line says the prompt was sent, and opens the thread to see why it stopped there.
+  const lines = unfinished ? all.filter((line) => line.type !== "prompt") : all;
+  const unanswered = unfinished ? all.find((line) => line.type === "prompt")?.thread : undefined;
   return (
     <div role="status" className="flex flex-col gap-1.5 border-b px-6 py-2 text-sm">
       <div className="flex items-center gap-2">
-        {stuck ? (
+        {stuck || unfinished ? (
           <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
         ) : waiting ? (
           <UserCheckIcon aria-hidden className="size-4 shrink-0 text-info-foreground" />
@@ -236,10 +245,20 @@ export function AutomationLastRun(props: {
                 ? on === null
                   ? gt`Running…`
                   : gt`Running on ${{ item: on }}…`
-                : on === null
-                  ? gt`Ran ${{ when: ago }}`
-                  : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
+                : unfinished
+                  ? gt`Prompt sent ${{ when: ago }}, but the agent did not finish`
+                  : on === null
+                    ? gt`Ran ${{ when: ago }}`
+                    : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
         </span>
+        {unanswered === undefined || unanswered === null ? null : (
+          <BotThreadLink
+            thread={unanswered}
+            className="shrink-0 text-xs text-muted-foreground underline underline-offset-2"
+          >
+            {gt`Open the thread`}
+          </BotThreadLink>
+        )}
         <Link
           to="/automations/$environmentId/$automationId/runs/$runId"
           params={{

@@ -807,6 +807,53 @@ it.effect("a missing state pauses the run with its name, told once through a res
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("stopping at each pass for one cause, it leaves one message, about a run to resume", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    tracker.issues.push(issueOf({ key: "52", createdAt: "2026-12-23T08:00:00Z" }));
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    yield* automationWith({
+      trigger: { type: "interval", everyMinutes: 1 },
+      steps: [act("sort", text(issueUrl("52")), { action: "setState", state: "Closed" })],
+      links: [{ from: "trigger", to: "sort" }],
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* runs.sweep;
+        const passes = Effect.fnUntraced(function* (count: number) {
+          for (let tries = 0; tries < 40; tries++) {
+            const found = yield* workflows.list({ status: "paused" });
+            if (found.length >= count)
+              return found.toSorted((one, other) => (one.startedAt < other.startedAt ? 1 : -1));
+            yield* TestClock.adjust("30 seconds");
+            yield* runs.sweep;
+          }
+          return assert.fail(`Fewer than ${count} runs stopped`);
+        });
+        const paused = yield* passes(3);
+        const [told, ...others] = yield* failuresTold;
+        assert.deepStrictEqual(others, []);
+        assert.deepInclude(told, {
+          runId: paused[0]!.runId,
+          step: "sort",
+          passes: paused.length,
+        });
+
+        // The state is back: the run it is about goes on, and the message is about the one before.
+        tracker.can.states = null;
+        yield* workflows.resume(paused[0]!.runId);
+        yield* workflows.waitFor(paused[0]!.runId, (run) => run.endedAt !== null);
+        const [left] = (yield* failuresTold).filter(({ doneAt }) => doneAt === null);
+        assert.deepInclude(left, { id: told!.id, runId: paused[1]!.runId });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** One step on the issue a run is started by hand for. */
 // A step on the item that started the run needs a trigger that brings one of its kind.
 const onIssue = (each: AutomationGraph["steps"][number]): AutomationGraph => ({

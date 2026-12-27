@@ -1,0 +1,196 @@
+// What the owner is told of runs that stopped, on a database in memory.
+import { assert, it } from "@effect/vitest";
+import type { AutomationId, WorkflowStepFailure } from "@yunoo/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as AutomationInbox from "./AutomationInbox.ts";
+import * as Automations from "./Automations.ts";
+
+const layer = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provide(SecureRandom.layerWebCrypto),
+  Layer.provide(ServerSettings.layerTest({ automationsEnabled: true })),
+);
+
+const created = Effect.flatMap(Automations.Automations, (automations) =>
+  Effect.map(
+    automations.create({
+      name: "Chaque minute",
+      graph: { trigger: { type: "interval", everyMinutes: 1 }, steps: [], links: [] },
+    }),
+    ({ id }) => id,
+  ),
+);
+const NOT_CONNECTED: WorkflowStepFailure = { code: "disconnected", service: "github" };
+
+/** A run that stops a minute after the one before. */
+const stops = (
+  automationId: AutomationId,
+  runId: string,
+  {
+    step = "say",
+    reason = "GitHub is not connected.",
+    failure = NOT_CONNECTED,
+    about = undefined as
+      | { readonly name: string; readonly title: string; readonly url: string }
+      | undefined,
+  } = {},
+) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    yield* yield* inbox.runFailed({
+      automationId,
+      runId,
+      step,
+      stepTitle: "Commenter",
+      tries: 1,
+      reason,
+      failure,
+      ...(about === undefined ? {} : { about }),
+    });
+  });
+const goesOn = (runId: string) =>
+  Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) =>
+    Effect.flatten(inbox.runGoesOn(runId, { answer: null })),
+  );
+const putAway = (id: string) =>
+  Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) => inbox.done([id]));
+const listed = Effect.gen(function* () {
+  const inbox = yield* AutomationInbox.AutomationInbox;
+  const [list] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+  return list!.items.flatMap((item) => (item.kind === "runFailed" ? [item] : []));
+});
+/** The open messages, latest first: the run each is about and how many it stands for. */
+const open = Effect.map(listed, (items) =>
+  items
+    .filter(({ doneAt }) => doneAt === null)
+    .map(({ runId, passes = 1 }) => `${runId} x${passes}`),
+);
+
+it.effect("runs that stop at one step for one cause are one message, about the latest", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    yield* stops(id, "a1");
+    const [first] = yield* listed;
+    assert.notProperty(first, "passes");
+    yield* stops(id, "a2");
+    yield* stops(id, "a3");
+    const [told, ...others] = yield* listed;
+    assert.deepStrictEqual(others, []);
+    // Its id stays, so the message on screen is the same one as it grows.
+    assert.deepInclude(told, { id: first!.id, runId: "a3", passes: 3, doneAt: null });
+    assert.notProperty(told, "cause");
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    assert.deepStrictEqual(yield* inbox.item(told!.id), told);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("told again after a cut, a run counts once", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    yield* stops(id, "b1");
+    yield* stops(id, "b2");
+    yield* stops(id, "b2");
+    assert.deepStrictEqual(yield* open, ["b2 x2"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("another step, another cause, another automation or an issue has its own message", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    yield* stops(id, "c1");
+    yield* stops(id, "c2", { step: "close" });
+    yield* stops(id, "c3", { failure: { ...NOT_CONNECTED, service: "linear" } });
+    // No code says these apart, their words do.
+    yield* stops(id, "c4", { failure: { code: "failed" }, reason: "The project is gone." });
+    yield* stops(id, "c5", { failure: { code: "failed" }, reason: "The disk is full." });
+    const about = { name: "me/app#1", title: "Bug", url: "https://github.com/me/app/issues/1" };
+    yield* stops(id, "c6", { about });
+    yield* stops(id, "c7", { about });
+    yield* stops(yield* created, "c8");
+    const all = ["c8 x1", "c7 x1", "c6 x1", "c5 x1", "c4 x1", "c3 x1", "c2 x1", "c1 x1"];
+    assert.deepStrictEqual(yield* open, all);
+    for (const item of yield* listed) if (item.runId !== "c5") yield* putAway(item.id);
+    assert.deepStrictEqual(yield* open, ["c5 x1"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("what was being written, or how an outage is worded, makes no other cause", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    const refused = { code: "refused", service: "github", said: "Not allowed" };
+    yield* stops(id, "d1", { failure: { ...refused, writes: "It is 9:00" } });
+    yield* stops(id, "d2", { failure: { ...refused, writes: "It is 9:01" } });
+    yield* stops(id, "d3", { failure: { ...refused, said: "Too long" } });
+    const down = { code: "unavailable", service: "github" };
+    yield* stops(id, "d4", { failure: down, reason: "GitHub said 502 (request 1)." });
+    yield* stops(id, "d5", { failure: down, reason: "GitHub said 502 (request 2)." });
+    assert.deepStrictEqual(yield* open, ["d5 x2", "d3 x1", "d2 x2"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("a message stays while one of its runs still waits, whichever goes on", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    for (const run of ["e1", "e2", "e3"]) yield* stops(id, run);
+    yield* goesOn("e3");
+    assert.deepStrictEqual(yield* open, ["e2 x2"]);
+    yield* goesOn("e1");
+    assert.deepStrictEqual(yield* open, ["e2 x1"]);
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    yield* yield* inbox.closeRun("e2");
+    assert.deepStrictEqual(yield* open, []);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("put away, it leaves one line, and the next failure is told", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    for (const run of ["f1", "f2", "f3"]) yield* stops(id, run);
+    const [told] = yield* listed;
+    yield* TestClock.adjust("1 minute");
+    yield* putAway(told!.id);
+    const [line, ...others] = yield* listed;
+    assert.deepStrictEqual(others, []);
+    assert.isNotNull(line!.doneAt);
+    assert.deepStrictEqual(line, { ...told!, doneAt: line!.doneAt });
+    assert.deepStrictEqual(yield* open, []);
+
+    // One that goes on brings nothing back, one that stops again does: the first of them too.
+    yield* goesOn("f3");
+    assert.deepStrictEqual(yield* open, []);
+    yield* stops(id, "f1");
+    assert.deepStrictEqual(yield* open, ["f1 x1"]);
+    yield* stops(id, "f4");
+    assert.deepStrictEqual(yield* open, ["f4 x2"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("a message never pushes another one out of the list", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    yield* stops(id, "g0", { step: "close" });
+    yield* stops(id, "g1");
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+        INSERT INTO automation_inbox (
+          item_id, automation_id, run_id, step, kind, body_json, created_at
+        )
+        SELECT 'many-' || i || '::failed', automation_id, 'many-' || i, step, kind, body_json,
+          strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+' || i || ' seconds')
+        FROM automation_inbox, n WHERE run_id = 'g1'
+      `;
+    assert.deepStrictEqual(yield* open, ["many-500 x501", "g0 x1"]);
+    yield* putAway("g1::failed");
+    assert.deepStrictEqual(yield* open, ["g0 x1"]);
+  }).pipe(Effect.provide(layer)),
+);

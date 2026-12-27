@@ -317,6 +317,31 @@ it("says in words why one cannot see what it watches", async () => {
   await expect.element(screen.getByText("draft", { exact: true })).not.toBeInTheDocument();
 });
 
+it("says that a prompt was sent and its agent did not finish, before what still has to start", async () => {
+  store.environments = [mac];
+  const lastRun = {
+    status: "unfinished",
+    startedAt: "2026-12-20T09:00:00.000Z",
+    endedAt: "2026-12-20T09:00:01.000Z",
+    detail: "The provider's own words",
+    runId: "run-1",
+  };
+  store.entries = [
+    { environmentId: mac, automation: automation("a1", "Rapport", { heldStarts: 3, lastRun }) },
+  ];
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(screen.getByText(/^Prompt sent .+, but the agent did not finish$/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/a step failed|own words|\d starts/))
+    .not.toBeInTheDocument();
+  // Its run has nothing wrong to show: the thread does, from the automation's page.
+  await expect.element(screen.getByRole("button", { name: "See" })).not.toBeInTheDocument();
+});
+
 it("says what one that is on still has to start, unless its last run failed", async () => {
   using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
   vi.setSystemTime(new Date(2026, 11, 25, 22, 0));

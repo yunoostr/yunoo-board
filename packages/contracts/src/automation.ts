@@ -617,6 +617,7 @@ const PROBLEM_CODES = [
   "shortKey",
   "blockedByPolicy",
   "notATask",
+  "taskRefused",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -626,7 +627,11 @@ export const AutomationProblem = Schema.Struct({
   code: Schema.String,
   /** The step, or `trigger`. */
   step: Schema.String,
-  /** The setting, for `required`; the step referred to, for the reference problems. */
+  /**
+   * The setting, for `required`; the step referred to, for the reference problems. For
+   * `taskRefused`, why a scheduled task cannot be turned on: `past` when its time is over, `access`
+   * when the organization does not allow the access it has.
+   */
   detail: Schema.optionalKey(Schema.String),
   message: Schema.String,
 });
@@ -1200,7 +1205,10 @@ export const AutomationVersionNumber = PositiveInt;
 
 /** How an automation's latest run went. */
 export const AutomationLastRun = Schema.Struct({
-  /** The engine's status; "stopped" is a run that failed. Read as text: a newer one may come. */
+  /**
+   * The engine's status; "stopped" is a run that failed, and "unfinished" a scheduled task's run
+   * that sent its prompt to an agent that did not finish. Read as text: a newer one may come.
+   */
   status: Schema.String,
   startedAt: IsoDateTime,
   endedAt: Schema.NullOr(IsoDateTime),
@@ -2151,7 +2159,9 @@ export const AutomationInboxFailure = Schema.Struct({
 
 /**
  * A run that stopped on a step and waits for the owner: its tries are over, or another one cannot
- * help, as with an account that is not connected. One for a run, gone once the run goes on or ends.
+ * help, as with an account that is not connected. Gone once the run goes on or ends. Runs about no
+ * issue nor pull request that stop at one step for one cause are one item: it is about the latest of
+ * those that still wait, and goes with the last of them.
  */
 export const AutomationInboxRunFailed = Schema.Struct({
   ...AutomationInboxBase,
@@ -2165,6 +2175,8 @@ export const AutomationInboxRunFailed = Schema.Struct({
   stepTitle: Schema.String,
   /** How many times the step was tried. */
   tries: PositiveInt,
+  /** How many runs stopped like this one and were told together; absent for one. */
+  passes: Schema.optionalKey(PositiveInt),
   failure: WorkflowStepFailure,
   /** The issue or pull request that started the run. */
   about: Schema.optionalKey(AutomationTryItem),

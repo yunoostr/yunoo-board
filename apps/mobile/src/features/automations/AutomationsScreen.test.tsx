@@ -880,18 +880,50 @@ describe("pausing and turning back on", () => {
     expect(screen.page.textContent).not.toContain("its last run stopped");
   });
 
-  it("says that it cannot run like this", async () => {
+  it("says that a prompt was sent and its agent did not finish, with its run", async () => {
+    const lastRun = {
+      status: "unfinished",
+      startedAt: at(26, 9),
+      endedAt: at(26, 9),
+      detail: "The provider's own words",
+      runId: "run-1",
+    };
+    server.machines = [listed([automation({ lastRun, heldStarts: 3 })])];
+    {
+      using screen = list();
+      expect(screen.page.textContent).toMatch(/Prompt sent .+, but the agent did not finish/);
+      expect(screen.page.textContent).not.toContain("own words");
+    }
+    using screen = one();
+    expect(screen.page.textContent).toContain(
+      "Its last prompt was sent, but the agent did not finish.",
+    );
+    expect(screen.page.textContent).not.toContain("a step failed");
+    await tap(screen.button("See the run"));
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: "a-1",
+      runId: "run-1",
+    });
+  });
+
+  it.each([
+    [undefined, "It cannot run like this yet."],
+    ["past", "The time it was to run has passed. Choose one to come."],
+    ["access", "Your organization does not allow the access this scheduled task has."],
+  ])("says that it cannot run like this: %s", async (detail, said) => {
+    const problems =
+      detail === undefined
+        ? []
+        : [{ code: "taskRefused", step: "trigger", detail, message: "In English" }];
     server.machines = [listed([off()])];
     server.answers = {
       list: read(off()),
-      setEnabled: () => AsyncResult.failure(Cause.fail(new AutomationGraphError({ problems: [] }))),
+      setEnabled: () => AsyncResult.failure(Cause.fail(new AutomationGraphError({ problems }))),
     };
     using screen = one();
     await tap(screen.toggle());
-    expect(server.alert).toHaveBeenCalledWith(
-      "It could not be turned on",
-      "It cannot run like this yet.",
-    );
+    expect(server.alert).toHaveBeenCalledWith("It could not be turned on", said);
     expect(screen.toggle().textContent).toContain("Paused");
   });
 

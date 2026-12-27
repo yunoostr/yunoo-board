@@ -784,8 +784,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const turnOnProblems = Effect.fnUntraced(function* (id: AutomationId, graph: AutomationGraph) {
     const task = yield* taskIn(id, graph);
     if (task === null) return [];
-    return yield* task.service.requireCanTurnOn(task.id).pipe(
-      Effect.as([]),
+    return yield* task.service.turnOnRefusal(task.id).pipe(
+      Effect.map((refusal) => {
+        if (refusal === null) return [];
+        const { message, why } = refusal;
+        return why === "policy"
+          ? [{ code: "blockedByPolicy", step: "trigger", message }]
+          : [{ code: "taskRefused", step: "trigger", detail: why, message }];
+      }),
       Effect.catch(({ message }) =>
         Effect.succeed([{ code: "taskRefused", step: "trigger", message }]),
       ),

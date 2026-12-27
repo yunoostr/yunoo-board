@@ -100,7 +100,8 @@ export function useAutomationLine() {
     if (wrong !== null) return wrong;
     if (isPausedAutomation(automation)) return next(automation);
     const run = automation.lastRun ?? null;
-    if (automation.enabled && (automation.heldStarts ?? 0) > 0 && run?.status !== "stopped") {
+    const isWrong = run?.status === "stopped" || run?.status === "unfinished";
+    if (automation.enabled && (automation.heldStarts ?? 0) > 0 && !isWrong) {
       return plain(releasing.line(automation));
     }
     if (run === null) return next(automation);
@@ -114,6 +115,8 @@ export function useAutomationLine() {
         return plain(gt`${{ when: opening(at) }}: finished`);
       case "cancelled":
         return plain(gt`${{ when: opening(at) }}: stopped before the end`);
+      case "unfinished":
+        return warning(gt`Prompt sent ${{ when: at }}, but the agent did not finish`);
       case "stopped": {
         // Never the service's own words: they are in the run, a tap away.
         const stoppedAt = when.past(run.endedAt ?? run.startedAt);

@@ -117,9 +117,27 @@ function useItemTitle(item: AutomationInboxItem) {
       if (item.onTrigger === true && item.about !== undefined) {
         return gt`It is on, but its last run stopped: the description of ${{ item: item.about.name }} could not be read.`;
       }
+      if (item.passes !== undefined) {
+        const { passes: count, stepTitle: step } = item;
+        return step === ""
+          ? gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ count }} run stopped at a step that failed.`,
+                other: gtPart`${{ count }} runs stopped at a step that failed.`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ count }} run stopped: the step “${{ step }}” failed.`,
+                other: gtPart`${{ count }} runs stopped: the step “${{ step }}” failed.`,
+              },
+            )}`;
+      }
       return item.stepTitle === ""
-        ? gt`It is on, but its last run stopped: a step failed.`
-        : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
+        ? gt`A run stopped: a step failed.`
+        : gt`A run stopped: the step “${{ step: item.stepTitle }}” failed.`;
   }
 }
 
@@ -468,6 +486,11 @@ export function AutomationInboxDetail(props: {
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
           {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
             <p className="text-sm wrap-anywhere">{stepFailure.long(item.failure)}</p>
+          ) : null}
+          {item.kind === "runFailed" && item.passes !== undefined && !isOver ? (
+            <p className="text-sm text-muted-foreground">
+              {gt`They stopped for the same reason, and each one waits for you. This is about the latest.`}
+            </p>
           ) : null}
           {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
             <p className="text-sm text-muted-foreground">

@@ -707,7 +707,8 @@ const make = Effect.gen(function* () {
                 return run;
               }
               return {
-                status: taskRunStatus === "succeeded" ? "completed" : "stopped",
+                status:
+                  taskRunStatus === "succeeded" ? "completed" : isItsOwn ? "unfinished" : "stopped",
                 startedAt: taskRunAt,
                 endedAt: isItsOwn ? run.endedAt : taskRunAt,
                 detail: taskRunError === null ? null : mask.text(taskRunError),

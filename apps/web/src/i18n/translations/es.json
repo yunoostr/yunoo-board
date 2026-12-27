@@ -9957,6 +9957,7 @@
   "68d3abe0534e0ef9": ["Espera tu respuesta sobre ", ["item"]],
   "c7833cf9956f8ca1": "En curso…",
   "fd0784dc4d17ead9": ["En curso en ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt enviado ", ["when"], ", pero el agente no terminó"],
   "b05482380ba48700": ["Se ejecutó ", ["when"]],
   "2b33e52d4affa351": ["Se ejecutó ", ["when"], " en ", ["item"]],
   "f188695fee2dba31": "Abrir el hilo",
@@ -10322,6 +10323,9 @@
   "46b279d9ecfd3c76": "La clave secreta es demasiado corta.",
   "4d8bc6b441713677": "Tu organización no permite que un servicio inicie una automatización.",
   "bd63d2b3f6206fca": "Solo una tarea programada puede tener esto.",
+  "2b9a90538d03767c": "La hora prevista ya pasó. Elige una futura.",
+  "eb772925a2512995": "Tu organización no permite el acceso que tiene esta tarea programada.",
+  "e65d38126fed2b8f": "Esta tarea programada no se puede activar por ahora.",
   "5ea29d7e4ac2bbc2": "Necesita una versión más reciente de Yunoo.",
   "ad5c83b638d8b5a2": "Aún no se puede activar así.",
   "3c7979e65b20b1be": "Elige el bot que se encarga.",
@@ -14538,6 +14542,30 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo en un paso que falló."],
+        "many": [["count"], " ejecuciones se detuvieron en un paso que falló."],
+        "other": [["count"], " ejecuciones se detuvieron en un paso que falló."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo: falló el paso «", ["step"], "»."],
+        "many": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."],
+        "other": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Una ejecución se detuvo: falló un paso.",
+  "1d2fa0f0c6397fce": ["Una ejecución se detuvo: falló el paso «", ["step"], "»."],
   "d51b02cd94876e40": "Este título lo ha escrito un bot",
   "502fd68ed19de45f": "Escrito por un bot",
   "21c538ce28683a88": "Este título viene de la incidencia",
@@ -14550,6 +14578,7 @@
   "f1542f9c3b9e65a7": [["name"], " espera su aprobación para continuar."],
   "f9069de91ef70184": "La respuesta no se envió",
   "4b572219b313cbf6": ["Iniciada por ", ["item"]],
+  "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
   "0f0751de08d59c6a": [
     "Sin respuesta antes del ",
     ["deadline"],

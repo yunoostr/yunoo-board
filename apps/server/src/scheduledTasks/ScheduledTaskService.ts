@@ -271,8 +271,10 @@ export class ScheduledTaskService extends Context.Service<
     >;
     /** Starts it as `runNow` does, and gives the run its automation has without waiting for it. */
     readonly startNow: (id: ScheduledTaskId) => Effect.Effect<string, ScheduledTaskError>;
-    /** Fails with why the task cannot be turned on, if it cannot. */
-    readonly requireCanTurnOn: (id: ScheduledTaskId) => Effect.Effect<void, ScheduledTaskError>;
+    /** Why the task cannot be turned on; null when it can. */
+    readonly turnOnRefusal: (
+      id: ScheduledTaskId,
+    ) => Effect.Effect<TurnOnRefusal | null, ScheduledTaskError>;
     readonly rotateWebhookToken: (
       input: ScheduledTaskRotateWebhookTokenInput,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
@@ -321,13 +323,21 @@ function nextRunAfterRun(
 }
 
 /** An enabled one-time task with a past time would never run, so saving it is an error. */
+/** Why a task cannot be turned on, in English and as data for a client to say in its language. */
+export interface TurnOnRefusal {
+  /** `policy`: its calls are not allowed. `access`: its access is not. `past`: its time is over. */
+  readonly why: "policy" | "access" | "past";
+  readonly message: string;
+}
+const PAST_ONCE = "The run time has passed. Pick a time in the future.";
+
 function requireFutureOnce(
   task: Pick<ScheduledTask, "enabled" | "schedule">,
   now: DateTime.DateTime,
   taskId: ScheduledTaskId,
 ) {
   return task.enabled && task.schedule.type === "once" && nextRunAt(task, now) === null
-    ? taskError("The run time has passed. Pick a time in the future.", { taskId })
+    ? taskError(PAST_ONCE, { taskId })
     : Effect.void;
 }
 
@@ -981,6 +991,8 @@ export const layer = Layer.effect(
                 WHERE delivery_id = ${deliveryId} AND state NOT IN ('completed', 'failed') RETURNING delivery_id`;
             if (counted.length > 0) written = yield* completion;
           }
+          // Said as its call is done with: a server cut after that never looks at it again.
+          if (isPaused) yield* markDeliveryFailed(deliveryId, CALL_PAUSED);
         }
         // A row recreated mid-run is not this run's, so report what is stored.
         return { recorded: written ? completed : current, written };
@@ -1757,25 +1769,24 @@ export const layer = Layer.effect(
       return { task: yield* shown((yield* findTask(id)) ?? task) };
     });
 
-    const requireCanTurnOn = Effect.fnUntraced(function* (
-      task: ScheduledTask,
-      now: DateTime.DateTime,
-    ) {
+    const refusalOf = (task: ScheduledTask, now: DateTime.DateTime): TurnOnRefusal | null => {
       if (task.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
-        return yield* taskError(webhookPolicyBlock, { taskId: task.id });
+        return { why: "policy", message: webhookPolicyBlock };
       }
       const modeDenial =
         task.threadId === null
           ? managedRuntimeModeDenial(managedPolicy.summary, task.runtimeMode)
           : undefined;
-      if (modeDenial !== undefined) return yield* taskError(modeDenial, { taskId: task.id });
-      yield* requireFutureOnce({ enabled: true, schedule: task.schedule }, now, task.id);
-    });
+      if (modeDenial !== undefined) return { why: "access", message: modeDenial };
+      return task.schedule.type === "once" && nextRunAt({ ...task, enabled: true }, now) === null
+        ? { why: "past", message: PAST_ONCE }
+        : null;
+    };
 
-    const checkTurnOn: ScheduledTaskService["Service"]["requireCanTurnOn"] = Effect.fn(
-      "ScheduledTaskService.requireCanTurnOn",
+    const turnOnRefusal: ScheduledTaskService["Service"]["turnOnRefusal"] = Effect.fn(
+      "ScheduledTaskService.turnOnRefusal",
     )(function* (id) {
-      yield* requireCanTurnOn(yield* loadTask(id), yield* localNow);
+      return refusalOf(yield* loadTask(id), yield* localNow);
     });
 
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
@@ -1784,7 +1795,8 @@ export const layer = Layer.effect(
       const existing = yield* loadTask(input.id);
       if (existing.enabled === input.enabled) return { task: yield* shown(existing) };
       const now = yield* localNow;
-      if (input.enabled) yield* requireCanTurnOn(existing, now);
+      const refusal = input.enabled ? refusalOf(existing, now) : null;
+      if (refusal !== null) return yield* taskError(refusal.message, { taskId: input.id });
       const next = nextRunAt({ enabled: input.enabled, schedule: existing.schedule }, now);
       // A task deleted between the load and this write is a visible not-found
       // error, not a false success.
@@ -2294,10 +2306,8 @@ export const layer = Layer.effect(
             const reached = yield* Ref.get(state);
             if (reached === "waits") return false;
             yield* runOutcome(dispatchFailed ? "failed" : "started");
-            if (reached === "paused") {
-              // Its owner can make that run go on: sent again, the call would start a second one.
-              yield* markDeliveryFailed(deliveryId, CALL_PAUSED);
-            } else if (dispatchFailed) {
+            // Its owner can make a paused run go on: sent again, the call would start a second one.
+            if (dispatchFailed && reached !== "paused") {
               yield* markDeliveryFailed(deliveryId, "The run failed to start.");
               yield* releaseFailedDelivery(deliveryId);
             }
@@ -2312,11 +2322,11 @@ export const layer = Layer.effect(
               Effect.as(true),
             ),
         }),
-        // Dispatch success owns the replay key even if later bookkeeping fails.
+        // A run that began owns the replay key even if later bookkeeping fails.
         Effect.catchCause((cause) =>
           Effect.gen(function* () {
             const reached = yield* Ref.get(state);
-            const started = reached === "sent";
+            const started = reached === "sent" || reached === "paused";
             yield* Effect.logWarning("Webhook dispatch failed", { taskId: task.id, cause });
             if (reached === "waits") return false;
             yield* runOutcome(started ? "started" : "failed");
@@ -2842,7 +2852,7 @@ export const layer = Layer.effect(
       moveThreadTasks,
       runNow,
       startNow,
-      requireCanTurnOn: checkTurnOn,
+      turnOnRefusal,
       rotateWebhookToken,
       listWebhookDeliveries,
       getWebhookDelivery,
