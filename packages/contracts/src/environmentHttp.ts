@@ -87,7 +87,12 @@ import {
   EnvironmentSpeechStatus,
   EnvironmentSpeechTranscriptionResult,
 } from "./speech.ts";
-import { PeerLinkClientPairingCredential, PeerLinkClientPairingRequest } from "./peerLink.ts";
+import {
+  PEER_LINK_IDENTITY_ROUTE,
+  PeerLinkClientPairingCredential,
+  PeerLinkClientPairingRequest,
+  PeerLinkIdentity,
+} from "./peerLink.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
   OrchestrationV2ShellHttpSnapshot,
@@ -978,6 +983,15 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
     headers: OptionalBearerHeaders,
     payload: PeerLinkClientPairingRequest,
     success: PeerLinkClientPairingCredential,
+    error: [
+      EnvironmentHttpUnauthorizedError,
+      EnvironmentHttpForbiddenError,
+      EnvironmentHttpInternalServerError,
+    ],
+  }),
+  HttpApiEndpoint.post("identity", PEER_LINK_IDENTITY_ROUTE, {
+    headers: OptionalBearerHeaders,
+    success: PeerLinkIdentity,
     error: [
       EnvironmentHttpUnauthorizedError,
       EnvironmentHttpForbiddenError,

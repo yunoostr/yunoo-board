@@ -239,6 +239,15 @@ export const PeerLinkClientPairingCredential = Schema.Struct({
 });
 export type PeerLinkClientPairingCredential = typeof PeerLinkClientPairingCredential.Type;
 
+/** Where a linked environment proves, over its link, which key it holds. */
+export const PEER_LINK_IDENTITY_ROUTE = "/api/peer-link/identity";
+
+export const PeerLinkIdentity = Schema.Struct({
+  /** Names who holds the key, here and only here. The same again once the link is made again. */
+  requesterId: TrimmedNonEmptyString,
+});
+export type PeerLinkIdentity = typeof PeerLinkIdentity.Type;
+
 /**
  * The user's answer to an agent asking to link an environment. The pairing
  * code is used once to link and is never recorded; the thread learns only the

@@ -1026,6 +1026,8 @@ it.effect("admits provider and OAuth client credentials and points only clients 
         ),
         Layer.provide(
           Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+            requesterOf: (sessionId) =>
+              Effect.succeed({ requesterId: `client:${sessionId}`, provenSessions: [] }),
             authenticate: (request) =>
               Effect.succeed(
                 request.headers.authorization === `Bearer ${clientToken}` ? clientScope : undefined,
@@ -1273,6 +1275,8 @@ it.effect("gives outside clients an upload URL on the origin their request reach
         // Signs in the way an OAuth client such as a hosted ChatGPT app does.
         Layer.provide(
           Layer.succeed(McpHttpServer.McpClientAuthenticator)({
+            requesterOf: (sessionId) =>
+              Effect.succeed({ requesterId: `client:${sessionId}`, provenSessions: [] }),
             authenticate: (request) =>
               Effect.succeed(
                 request.headers.authorization === `Bearer ${token}` ? scope : undefined,
@@ -1724,6 +1728,8 @@ it.effect(
           ),
           Layer.provide(
             Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+              requesterOf: (sessionId) =>
+                Effect.succeed({ requesterId: `client:${sessionId}`, provenSessions: [] }),
               authenticate: (request) =>
                 Effect.succeed(
                   request.headers.authorization === `Bearer ${clientToken}`
@@ -1835,8 +1841,9 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
       const clients = new Map([
         ["Bearer linked", clientOf("linked", true)],
         ["Bearer outside", clientOf("outside", false)],
+        ["Bearer unread", clientOf("unread", true)],
       ]);
-      const calls: Array<boolean> = [];
+      const calls: Array<string> = [];
       const ProbeToolkit = Toolkit.make(
         Tool.make("probe", {
           description: "Reports whether a workflow engine makes the call.",
@@ -1850,7 +1857,9 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
           McpToolAccess.toLayer(ProbeToolkit, {
             probe: McpToolAccess.reads(() =>
               Effect.map(McpInvocationContext.McpInvocationContext, (scope) => {
-                calls.push(scope.client?.workflowEngine === true);
+                calls.push(
+                  `${scope.client?.workflowEngine === true} ${scope.requestNamespace} ${scope.client?.provenSessions?.join()}`,
+                );
                 return { done: true };
               }),
             ),
@@ -1864,6 +1873,12 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
         ),
         Layer.provide(
           Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+            requesterOf: (sessionId) =>
+              Effect.succeed(
+                sessionId === "unread"
+                  ? undefined
+                  : { requesterId: "client:first", provenSessions: ["first", sessionId] },
+              ),
             authenticate: (request) =>
               Effect.succeed(clients.get(request.headers.authorization ?? "")),
           }),
@@ -1882,8 +1897,9 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
               ? {}
               : { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: engine }),
           };
+          const { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: _, ...plain } = headers;
           const initialize = yield* httpClient.post("/mcp", {
-            headers,
+            headers: plain,
             body: HttpBody.text(
               `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
               "application/json",
@@ -1902,12 +1918,14 @@ it.effect("takes a call as a workflow engine's from a linked environment only", 
             ),
           });
           yield* response.text;
-          return calls.pop();
+          return calls.pop() ?? response.status;
         });
 
-      expect(yield* probe("Bearer linked", "true")).toBe(true);
-      expect(yield* probe("Bearer linked", undefined)).toBe(false);
-      expect(yield* probe("Bearer outside", "true")).toBe(false);
+      expect(yield* probe("Bearer linked", "true")).toBe("true client:first first,linked");
+      expect(yield* probe("Bearer linked", undefined)).toBe("false client:linked undefined");
+      expect(yield* probe("Bearer outside", "true")).toBe("false client:outside undefined");
+      // Under a name it does not have, it would start its step a second time.
+      expect(yield* probe("Bearer unread", "true")).toBe(503);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

@@ -127,7 +127,13 @@ export const checkRequestDpopProof = Effect.fn("dpop.checkRequestDpopProof")(fun
           ),
         );
     });
-  return { thumbprint: result.thumbprint, consume };
+  return {
+    thumbprint: result.thumbprint,
+    /** The address it was made for, which so far only the request itself says is this server's. */
+    url: url.value,
+    environmentId: result.environmentId,
+    consume,
+  };
 });
 
 export const verifyRequestDpopProof = Effect.fn("dpop.verifyRequestDpopProof")(function* (

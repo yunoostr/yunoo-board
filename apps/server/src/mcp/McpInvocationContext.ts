@@ -60,6 +60,8 @@ export interface McpClientCaller {
   readonly senderBotId?: BotId | undefined;
   /** That environment's workflow engine makes this request itself (`yunoo-workflow-engine`). */
   readonly workflowEngine?: true | undefined;
+  /** With `workflowEngine`: the link sessions, this one included, that proved the same key. */
+  readonly provenSessions?: ReadonlyArray<string> | undefined;
 }
 
 /**
