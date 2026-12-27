@@ -1063,6 +1063,7 @@ const OWN_IDS = [
   ...Object.values(OWN_MESSAGE),
   BotTask.SKILL_DRAFT_THREAD_PREFIX,
   BotTask.SKILL_TRIAL_THREAD_PREFIX,
+  BotTask.AUTOMATION_DRAFT_THREAD_PREFIX,
 ];
 it.effect.each(OWN_IDS.map((start) => ({ start })))(
   "a tool's message whose key starts as $start is not taken for one of Yunoo's",
@@ -1206,6 +1207,10 @@ const YUNOO: ReadonlyArray<{
   },
   { what: "a skill to write", write: written(BotTask.SKILL_DRAFT_THREAD_PREFIX, PERSONS) },
   { what: "a skill to try", write: written(BotTask.SKILL_TRIAL_THREAD_PREFIX, PERSONS) },
+  {
+    what: "an automation to prepare",
+    write: written(BotTask.AUTOMATION_DRAFT_THREAD_PREFIX, PERSONS),
+  },
   {
     what: "a person's answer to a question it went on without",
     during: true,

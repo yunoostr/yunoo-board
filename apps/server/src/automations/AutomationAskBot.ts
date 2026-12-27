@@ -9,6 +9,7 @@ import {
   type BotNotFoundError,
   type BotStorageError,
   CommandId,
+  MessageId,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
@@ -93,7 +94,7 @@ const make = Effect.gen(function* () {
           createdBy: "user",
           creationSource: "server",
           // The request alone: what the bot does with it is in its instructions.
-          initialMessage: { text: request, attachments: [] },
+          initialMessage: { messageId: MessageId.make(threadId), text: request, attachments: [] },
         })
         .pipe(Effect.mapError((cause) => failed(cause.message)(cause)));
       return { threadId };

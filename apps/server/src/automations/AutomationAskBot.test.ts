@@ -4,6 +4,7 @@ import {
   type BotDetails,
   BotId,
   DEFAULT_SERVER_SETTINGS,
+  MessageId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -104,7 +105,11 @@ it.effect("opens a thread of the bot on the request alone, with the bot's own ri
       runtimeMode: "approval-required",
       workspaceStrategy: { type: "existing_worktree", worktreePath: chat },
       createdBy: "user",
-      initialMessage: { text: "Sort the new issues", attachments: [] },
+      initialMessage: {
+        messageId: MessageId.make(String(thread.threadId)),
+        text: "Sort the new issues",
+        attachments: [],
+      },
     });
     assert.deepStrictEqual(
       outcome._tag === "Success" ? outcome.success.threadId : null,

@@ -11,7 +11,11 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as BotMail from "./BotMail.ts";
-import { SKILL_DRAFT_THREAD_PREFIX, SKILL_TRIAL_THREAD_PREFIX } from "./botTask.ts";
+import {
+  AUTOMATION_DRAFT_THREAD_PREFIX,
+  SKILL_DRAFT_THREAD_PREFIX,
+  SKILL_TRIAL_THREAD_PREFIX,
+} from "./botTask.ts";
 
 // More threads than any chain of bots asking bots; past it, the origin counts as lost.
 const MAX_CHAIN = 64;
@@ -81,6 +85,7 @@ const SERVER_WRITTEN_IDS = [
   ...Object.values(SERVER_WRITTEN),
   SKILL_DRAFT_THREAD_PREFIX,
   SKILL_TRIAL_THREAD_PREFIX,
+  AUTOMATION_DRAFT_THREAD_PREFIX,
 ];
 /** Notifications of the bot's own work, or of the server's. A thread they name is judged besides. */
 const OWN_NOTIFICATIONS = [
