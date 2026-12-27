@@ -1,11 +1,13 @@
 import {
+  type Automation,
   AutomationGraphError,
-  type AutomationHistoryEntry,
+  AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
   type AutomationSummary,
   EnvironmentId,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { act, type ReactNode } from "react";
@@ -20,7 +22,7 @@ const { Children, server } = vi.hoisted(() => ({
   server: {
     machines: [] as ReadonlyArray<EnvironmentAutomations>,
     history: null as AutomationHistoryResult | null,
-    detail: null as { readonly [key: string]: unknown } | null,
+    detail: null as Automation | null,
     mayWrite: true,
     sent: [] as Array<{ what: string; input: unknown }>,
     answers: {} as Record<string, () => Answer | Promise<Answer>>,
@@ -128,10 +130,10 @@ vi.mock("../../state/server", () => ({
   serverEnvironment: { updateSettings: { name: "settings", permissionAtom: () => "may" } },
 }));
 vi.mock("../../state/automations", () => ({
+  readAutomationList: { name: "list" },
   automationEnvironment: {
     list: () => "list",
     history: () => "history",
-    read: { name: "read" },
     setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
   },
   automationDetail: () => "detail",
@@ -166,6 +168,7 @@ const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 11, day, hour, minute).toISOString();
 const MAC = EnvironmentId.make("mac");
 
+/** An automation as `automations.list` gives it. */
 const automation = (over: Partial<AutomationSummary> = {}): AutomationSummary => ({
   id: AutomationId.make("a-1"),
   name: "Morning summary",
@@ -174,8 +177,29 @@ const automation = (over: Partial<AutomationSummary> = {}): AutomationSummary =>
   createdAt: at(1, 9),
   updatedAt: at(1, 9),
   trigger: "time",
+  steps: [],
   lastRun: null,
   nextRunAt: at(27, 9),
+  pausedAt: null,
+  heldStarts: 0,
+  ...over,
+});
+type Graph = Automation["draft"]["graph"];
+const DAILY: Graph = {
+  trigger: { type: "time", time: "09:00", timeZone: "Europe/Paris" },
+  steps: [],
+  links: [],
+};
+/** The same as every other method gives it: without its last run, its next time or its starts. */
+const single = (over: Partial<Automation> = {}, graph = DAILY): Automation => ({
+  id: AutomationId.make("a-1"),
+  name: "Morning summary",
+  enabled: true,
+  publishedVersion: 1,
+  createdAt: at(1, 9),
+  updatedAt: at(1, 9),
+  draft: { graph, revision: 1, updatedAt: at(1, 9), problems: [] },
+  published: graph,
   ...over,
 });
 const listed = (
@@ -189,29 +213,30 @@ const listed = (
   isAway: over.isAway ?? false,
 });
 
-const mount = (screen: ReactNode) => {
+const mount = (screen: () => ReactNode) => {
   const page = document.createElement("div");
   const root = createRoot(page);
-  const render = () => act(() => root.render(screen));
+  const render = () => act(() => root.render(screen()));
   render();
   const button = (label: string) =>
     [...page.querySelectorAll("button")].find((each) => each.textContent?.startsWith(label))!;
   return {
     page,
+    render,
     button,
     toggle: () => page.querySelector<HTMLButtonElement>("[role=switch]")!,
     [Symbol.dispose]: () => act(() => root.unmount()),
   };
 };
-const list = () => mount(<AutomationsScreen />);
+const list = () => mount(() => <AutomationsScreen />);
 const one = () =>
-  mount(
+  mount(() => (
     <AutomationScreen
       route={{
         params: { environmentId: "mac", automationId: "a-1" },
       }}
-    />,
-  );
+    />
+  ));
 const tap = async (element: HTMLElement, times = 1) =>
   act(async () => {
     for (let each = 0; each < times; each += 1) element.click();
@@ -332,27 +357,75 @@ describe("the list", () => {
 });
 
 describe("pausing and turning back on", () => {
-  const summary =
-    (over: Partial<AutomationSummary> = {}) =>
+  const now = at(26, 9, 41);
+  const read =
+    (...automations: ReadonlyArray<AutomationSummary>) =>
     () =>
-      AsyncResult.success(automation(over));
+      AsyncResult.success({ services: {}, automations });
+  const answered = (over: Partial<Automation>) => () =>
+    AsyncResult.success(single({ updatedAt: now, ...over }));
+  const off = (over: Partial<AutomationSummary> = {}) =>
+    automation({ enabled: false, nextRunAt: null, pausedAt: at(25, 18, 20), ...over });
 
-  it("pauses once for two taps", async () => {
-    server.machines = [listed([automation()])];
-    server.answers = { read: summary(), setEnabled: summary({ enabled: false, nextRunAt: null }) };
+  it("pauses once for two taps, and keeps what it knew of its last run", async () => {
+    const lastRun = { status: "completed", startedAt: at(26, 9), endedAt: at(26, 9), detail: null };
+    server.machines = [listed([automation({ lastRun })])];
+    server.answers = {
+      list: read(automation({ lastRun })),
+      setEnabled: answered({ enabled: false }),
+    };
     using screen = one();
     await tap(screen.toggle(), 2);
-    expect(server.sent.map((each) => each.what)).toEqual(["read", "setEnabled"]);
+    expect(server.sent.map((each) => each.what)).toEqual(["list", "setEnabled"]);
     expect(server.sent[1]?.input).toEqual({ id: "a-1", enabled: false });
-    expect(screen.toggle().textContent).toContain("Paused");
+    expect(screen.toggle().textContent).toBe("Paused | Paused");
     expect(server.alert).not.toHaveBeenCalled();
+  });
+
+  it("says who paused it when it was still making the starts it kept", async () => {
+    const releasing = automation({ heldStarts: 3, releasing: { perHour: 20 } });
+    server.machines = [listed([releasing])];
+    server.answers = { list: read(releasing), setEnabled: answered({ enabled: false }) };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(screen.page.textContent).toContain("It is paused. 3 starts are waiting.");
+    expect(screen.page.textContent).not.toContain("Too many starts");
+  });
+
+  it("does not say it has not run yet of one that ran, once turned on", async () => {
+    const lastRun = { status: "completed", startedAt: at(24, 9), endedAt: at(24, 9), detail: null };
+    server.machines = [listed([off({ lastRun })])];
+    server.answers = { list: read(off({ lastRun })), setEnabled: answered({ enabled: true }) };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(server.sent[1]?.input).toEqual({ id: "a-1", enabled: true });
+    expect(screen.toggle().textContent).toContain("Active");
+    expect(screen.toggle().textContent).toContain("finished");
+  });
+
+  it("shows what the server answered over a list that came meanwhile, then a newer list", async () => {
+    let answer = (_: Answer) => {};
+    server.machines = [listed([automation()])];
+    server.answers = {
+      list: read(automation()),
+      setEnabled: () => new Promise<Answer>((resolve) => (answer = resolve)),
+    };
+    using screen = one();
+    await tap(screen.toggle());
+    server.machines = [listed([automation()])];
+    screen.render();
+    await act(async () => answer(answered({ enabled: false })()));
+    expect(screen.toggle().textContent).toContain("Paused");
+    server.machines = [listed([automation({ updatedAt: at(26, 9, 42) })])];
+    screen.render();
+    expect(screen.toggle().textContent).toContain("Active");
   });
 
   it("does not say it is paused before the server answers", async () => {
     let answer = (_: Answer) => {};
     server.machines = [listed([automation()])];
     server.answers = {
-      read: summary(),
+      list: read(automation()),
       setEnabled: () => new Promise<Answer>((resolve) => (answer = resolve)),
     };
     using screen = one();
@@ -370,53 +443,78 @@ describe("pausing and turning back on", () => {
     expect(server.refresh).toHaveBeenCalled();
   });
 
-  it("says it was not done when the connection drops before anything is sent", async () => {
-    server.machines = [listed([automation()])];
-    server.answers = { read: () => AsyncResult.failure(Cause.interrupt()) };
+  it("writes nothing when it cannot read what is kept, or when it is gone", async () => {
+    server.machines = [listed([off()])];
+    server.answers = { list: () => AsyncResult.failure(Cause.interrupt()) };
     using screen = one();
     await tap(screen.toggle());
-    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
-    expect(server.alert).toHaveBeenCalledWith(
-      "It could not be paused",
+    expect(server.alert).toHaveBeenLastCalledWith(
+      "It could not be turned on",
       "The connection dropped before this finished.",
     );
+    server.answers = { list: read(automation({ id: AutomationId.make("a-2") })) };
+    await tap(screen.toggle());
+    expect(server.alert).toHaveBeenLastCalledWith(
+      "It could not be turned on",
+      "This automation was deleted.",
+    );
+    expect(server.sent.map((each) => each.what)).toEqual(["list", "list"]);
   });
 
   it("writes nothing when the computer did it already", async () => {
     server.machines = [listed([automation()])];
-    server.answers = { read: summary({ enabled: false, nextRunAt: null }) };
+    server.answers = { list: read(off({ updatedAt: now })) };
     using screen = one();
     await tap(screen.toggle());
-    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
+    expect(server.sent.map((each) => each.what)).toEqual(["list"]);
     expect(screen.toggle().textContent).toContain("Paused");
   });
 
   it("asks what becomes of the starts it kept, even those this phone did not know of", async () => {
-    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
+    server.machines = [listed([off()])];
     server.answers = {
-      read: summary({ enabled: false, heldStarts: 3, nextRunAt: null }),
-      setEnabled: summary(),
+      list: read(off({ heldStarts: 3 })),
+      setEnabled: answered({ enabled: true }),
     };
-    server.alert.mockImplementation((_title, _text, buttons) => buttons[1].onPress());
-    using screen = one();
-    await tap(screen.toggle());
+    type Choice = { readonly text: string; readonly onPress: () => void };
+    const choose = async (text: string) => {
+      server.sent.length = 0;
+      server.alert.mockClear();
+      server.alert.mockImplementation((_title, _text, buttons: ReadonlyArray<Choice>) =>
+        buttons.find((each) => each.text === text)?.onPress(),
+      );
+      using screen = one();
+      await tap(screen.toggle());
+      return server.sent.filter(({ what }) => what === "setEnabled").map((each) => each.input);
+    };
+    expect(await choose("Turn it on without them")).toEqual([
+      { id: "a-1", enabled: true, held: "drop" },
+    ]);
     expect(server.alert.mock.calls[0]?.[1]).toBe(
       "Too many starts in an hour: it was paused. 3 starts are waiting.",
     );
-    expect(server.sent[1]?.input).toEqual({ id: "a-1", enabled: true, held: "drop" });
-
-    server.sent.length = 0;
-    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
-    server.alert.mockImplementation((_title, _text, buttons) => buttons[2].onPress());
-    using again = one();
-    await tap(again.toggle());
-    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
+    // Android fills the last button: it is one of the two choices.
+    const buttons: ReadonlyArray<Choice> = server.alert.mock.calls[0]?.[2];
+    expect(buttons.map((each) => each.text)).toEqual([
+      "Cancel",
+      "Turn it on without them",
+      "Turn it on and start them",
+    ]);
+    expect(await choose("Turn it on and start them")).toEqual([
+      { id: "a-1", enabled: true, held: "start" },
+    ]);
+    expect(await choose("Cancel")).toEqual([]);
+    // Turned on from the computer while the question was up: its starts are not dropped here.
+    let reads = 0;
+    server.answers["list"] = () =>
+      read((reads += 1) === 1 ? off({ heldStarts: 3 }) : automation({ updatedAt: now }))();
+    expect(await choose("Turn it on without them")).toEqual([]);
   });
 
   it("says that it cannot run like this", async () => {
-    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
+    server.machines = [listed([off()])];
     server.answers = {
-      read: summary({ enabled: false, nextRunAt: null }),
+      list: read(off()),
       setEnabled: () => AsyncResult.failure(Cause.fail(new AutomationGraphError({ problems: [] }))),
     };
     using screen = one();
@@ -441,8 +539,10 @@ describe("pausing and turning back on", () => {
 });
 
 describe("one automation", () => {
+  // Decoded as it comes: a line the server never sends does not pass.
+  const entry = Schema.decodeUnknownSync(AutomationHistoryEntry);
   const event = (id: string, about: { readonly code: string } | undefined, reason = "In English") =>
-    ({
+    entry({
       kind: "event",
       id,
       event: {
@@ -454,9 +554,9 @@ describe("one automation", () => {
         lastAt: at(25, 9),
         ...(about === undefined ? {} : { about }),
       },
-    }) as unknown as AutomationHistoryEntry;
+    });
   const run = (over: object) =>
-    ({
+    entry({
       kind: "run",
       runId: "run-1",
       version: 1,
@@ -465,17 +565,16 @@ describe("one automation", () => {
       endedAt: at(26, 9, 1),
       resumesAt: null,
       did: [
-        { type: "issue", action: "comment", count: 1 },
-        { type: "notify", count: 1 },
+        { step: "say", type: "issue", action: "comment", count: 1 },
+        { step: "tell", type: "notify", count: 1 },
       ],
       detail: null,
       ...over,
-    }) as unknown as AutomationHistoryEntry;
+    });
 
   it("says when it runs next and what starts it", () => {
     server.machines = [listed([automation()])];
-    const graph = { trigger: { type: "time", time: "09:00", timeZone: "Europe/Paris" }, steps: [] };
-    server.detail = { ...automation(), draft: { graph }, published: graph };
+    server.detail = single();
     using screen = one();
     expect(screen.toggle().textContent).toBe("Active | Next time tomorrow at 9:00 AM");
     expect(screen.page.textContent).toContain("Every day at 9:00 AM | Paris time");
@@ -490,8 +589,10 @@ describe("one automation", () => {
         }),
       ]),
     ];
-    const graph = { trigger: { type: "unsupported", original: { type: "tide" } }, steps: [] };
-    server.detail = { ...automation(), draft: { graph }, published: graph };
+    server.detail = single(
+      {},
+      { ...DAILY, trigger: { type: "unsupported", original: { type: "tide" } } },
+    );
     using screen = one();
     expect(screen.toggle().textContent).toContain("In a state this version of Yunoo does not know");
     expect(screen.page.textContent).toContain("A trigger of a newer version");

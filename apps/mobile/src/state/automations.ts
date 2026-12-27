@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createAutomationEnvironmentAtoms } from "@yunoo/client-runtime/state/automations";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
-import { createEnvironmentRpcQueryAtomFamily } from "@yunoo/client-runtime/state/runtime";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+} from "@yunoo/client-runtime/state/runtime";
 import {
   type AutomationListResult,
   type AutomationSummary,
@@ -18,6 +21,15 @@ export const automationEnvironment = createAutomationEnvironmentAtoms(
   connectionAtomRuntime,
   serverEnvironment.workflowsLive,
 );
+
+/**
+ * The list as the server has it now, asked for just before a write. Only the list tells of the
+ * starts an automation keeps and of what keeps it from starting: reading one alone does not.
+ */
+export const readAutomationList = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "mobile-environment-command:automations:list",
+  tag: WS_METHODS.automationsList,
+});
 
 /** The automations of one machine, or why they cannot be shown. */
 export type EnvironmentAutomations = {
