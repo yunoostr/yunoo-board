@@ -35,6 +35,10 @@ const sentNow = Effect.gen(function* () {
   return yield* sql<Sent>`SELECT command, thread, text FROM test_sent ORDER BY rowid`;
 });
 
+/** What was sent for the task `id`. */
+const to = (sent: ReadonlyArray<Sent>, id: string) =>
+  sent.filter(({ command }) => command.includes(`:${id}:`));
+
 /** Takes each command once, and answers a repeat with what the first one did. */
 const layerThreads = (atSend: AtSend) =>
   Layer.unwrap(
@@ -160,13 +164,16 @@ it.effect("brought over, each kind starts at its time, in its thread, with Labs 
     yield* boot(
       Effect.gen(function* () {
         yield* call("call-1");
-        yield* until(sentNow, (sent) => sent.length === 5);
+        // Each of them, however often the interval came round meanwhile: here the clock runs fast.
+        yield* until(sentNow, (sent) =>
+          ["interval", "fixed", "once", "webhook", "of-bot"].every((id) => to(sent, id).length > 0),
+        );
         // A minute later, the interval goes on in the thread it opened.
-        yield* until(sentNow, (sent) => sent.length === 6);
+        yield* until(sentNow, (sent) => to(sent, "interval").length > 1);
       }),
     );
     const sent = yield* onDisk(sentNow);
-    const of = (id: string) => sent.filter(({ command }) => command.includes(`:${id}:`));
+    const of = (id: string) => to(sent, id);
     const [first, second] = of("interval");
     assert.strictEqual(first?.thread, `thread-of:${first?.command}`);
     assert.strictEqual(second?.thread, first?.thread);

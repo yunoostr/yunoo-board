@@ -3877,15 +3877,24 @@ it("offers no broader access than the bot of the task has", async () => {
   await expect.element(screen.getByRole("option", { name: "Full access" })).not.toBeInTheDocument();
 });
 
-it("only shows a scheduled task of a server that would not check its changes", async () => {
-  heldTask();
-  server.checksTasks = false;
-  await using screen = await render(editor());
-  await openCard("prompt");
-  await expect.element(screen.getByText(/change it in Settings/)).toBeVisible();
-  await expect.element(screen.getByText("Full access")).toBeVisible();
-  await expect.element(screen.getByRole("textbox", { name: "Prompt" })).not.toBeInTheDocument();
-});
+// One that goes on in a thread has the permissions of that thread, which this does not read.
+it.each([
+  { threadMode: "new_thread", isShown: true },
+  { threadMode: "continue", isShown: false },
+])(
+  "only shows a scheduled task of a server that would not check its changes: $threadMode",
+  async ({ isShown, threadMode }) => {
+    heldTask({ prompt: { threadMode } });
+    server.checksTasks = false;
+    await using screen = await render(editor());
+    await openCard("prompt");
+    await expect.element(screen.getByText(/change it in Settings/)).toBeVisible();
+    await expect.element(screen.getByRole("textbox", { name: "Prompt" })).not.toBeInTheDocument();
+    const access = screen.getByText("Full access");
+    if (isShown) await expect.element(access).toBeVisible();
+    else await expect.element(access).not.toBeInTheDocument();
+  },
+);
 
 it.each([
   ["past", "The time it was to run has passed. Choose one to come."],
