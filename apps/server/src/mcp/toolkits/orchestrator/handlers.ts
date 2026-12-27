@@ -206,6 +206,7 @@ const handlers = {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           return yield* service.sendToThread(scope, input);
         }),
+      "continues",
     ),
     // There the thread's parent is here, so only this side can make a follow-up a task.
     (input, environmentId, sent) =>
@@ -295,13 +296,14 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        // Named by its launch, the thread is one this same link started: the id holds its session.
+        // Named by its launch, the thread is one this same engine started: the id holds who asked.
         const threadId =
           input.launchRequestId === undefined || scope.client?.workflowEngine !== true
             ? input.threadId
             : ThreadId.make(yield* launchCommandId(scope.requestNamespace, input.launchRequestId));
         return yield* service.interruptThread(scope, { ...input, threadId });
       }),
+    "stops",
   ),
   yunoo_thread_force_stop: McpToolAccess.writesThreads(
     (input) => [input.threadId],

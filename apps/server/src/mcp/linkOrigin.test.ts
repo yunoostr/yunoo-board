@@ -544,6 +544,73 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
+  it.effect("keeps a workflow's hold on its steps over a new link, even with less access", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const workflowRun = {
+        environmentId: "environment-laptop",
+        runId: "run-1",
+        workflow: "automation:sort",
+        step: "bot",
+      };
+      /** `laptop`'s engine over a new link, once both proved the same key. */
+      const over = (sessionId: string, access: McpInvocationContext.McpClientCaller["access"]) => {
+        const scope = engineOf(clientScope(sessionId, true, access));
+        return {
+          ...scope,
+          requestNamespace: laptop.requestNamespace,
+          client: { ...scope.client!, provenSessions: ["laptop", sessionId] },
+        };
+      };
+      const relinked = over("laptop-again", "auto");
+      const lowered = over("laptop-lowered", "approval-required");
+      const step = { clientRequestId: "workflow:kept", workflowRun };
+      const threadId = yield* launch(engineOf(laptop), "A step", step);
+
+      // The same start is the same thread, and it stays the first link's.
+      assert.equal(yield* launch(relinked, "A step", step), threadId);
+      assert.equal(yield* launch(lowered, "A step", step), threadId);
+      assert.equal((yield* projections.getThreadShell(threadId))?.linkOrigin?.sessionId, "laptop");
+
+      const send = (scope: McpInvocationContext.McpInvocationScope, to = threadId) =>
+        call(scope, "yunoo_thread_send", { threadId: to, message: "Go on.", mode: "queue" });
+      const stop = (scope: McpInvocationContext.McpInvocationScope, to = threadId) =>
+        call(scope, "yunoo_thread_interrupt", { threadId: to, stop: true });
+      assert.equal((yield* send(relinked)).isError, false);
+      // Less access ends it, and gives it nothing more to do.
+      assert.equal(failureCode(yield* send(lowered)), "runtime_mode_escalation_denied");
+      for (const how of [{}, { stop: true }]) {
+        const stopped = yield* call(lowered, "yunoo_thread_interrupt", { threadId, ...how });
+        assert.equal(stopped.isError, false, JSON.stringify(stopped.content));
+      }
+
+      // Neither an agent over that link, nor another machine's engine, nor one that proved nothing.
+      const agent = clientScope("laptop-again", true, "auto");
+      for (const scope of [agent, engineOf(agent), engineOf(desk)]) {
+        assert.equal(failureCode(yield* stop(scope)), "capability_denied");
+        assert.equal(failureCode(yield* send(scope)), "capability_denied");
+      }
+      // Its other tools stay within the link, and a thread that is no step is not its own.
+      for (const [name, args] of [
+        ["yunoo_thread_update", { action: "rename", title: "Renamed" }],
+        ["yunoo_thread_force_stop", { runId: "run:any" }],
+        ["yunoo_thread_organize", { action: "archive" }],
+        ["yunoo_thread_configure", { modelSelection: { instanceId, model: "gpt-5" } }],
+        ["yunoo_thread_transfer", { action: "fork" }],
+        ["yunoo_queue", { action: "cancel", queuedRunId: "run:any" }],
+        ["yunoo_pending_request", { action: "respond", requestId: "request:any", answers: {} }],
+        ["yunoo_workflow_stop", { subagentId: "node:any" }],
+      ] as const) {
+        const refused = yield* call(relinked, name, { threadId, ...args });
+        assert.equal(failureCode(refused), "capability_denied", name);
+      }
+      const plain = yield* launch(laptop, "No step");
+      for (const refused of [yield* send(relinked, plain), yield* stop(relinked, plain)]) {
+        assert.equal(failureCode(refused), "capability_denied");
+      }
+    }),
+  );
+
   it.effect("keeps on a message that a workflow over there sent it", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

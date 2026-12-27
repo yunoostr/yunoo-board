@@ -179,6 +179,9 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** `yunoo_thread_launch` from a linked environment takes a `botId`. An older server
       refuses it as an unknown argument, which says nothing of what to do. */
   linkedBotThreads: Schema.optionalKey(Schema.Boolean),
+  /** Knows a linked environment by its key too (`PEER_LINK_IDENTITY_ROUTE`), so its workflow engine
+      keeps the threads it opened here once the link is made again. */
+  linkRequester: Schema.optionalKey(Schema.Boolean),
   /** Accepts `yunoo_thread_import`, for threads handed off here from a linked environment. */
   threadImport: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */

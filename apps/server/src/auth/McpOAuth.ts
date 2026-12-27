@@ -37,6 +37,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import * as LinkRequesters from "./LinkRequesters.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import {
   base64UrlDecodeUtf8,
@@ -617,7 +618,19 @@ export const layerMcpClientAuthenticator = Layer.effect(
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const environmentId = yield* environment.getEnvironmentId;
+    const requesters = yield* LinkRequesters.LinkRequesters;
     return McpHttpServer.McpClientAuthenticator.of({
+      requesterOf: Effect.fn("McpHttpServer.McpClientAuthenticator.requesterOf")((sessionId) =>
+        requesters
+          .of(sessionId)
+          .pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not read who a linked environment is.", { cause }).pipe(
+                Effect.as(undefined),
+              ),
+            ),
+          ),
+      ),
       authenticate: Effect.fn("McpHttpServer.McpClientAuthenticator.authenticate")(
         function (request) {
           return environmentAuth.authenticateMcpClient(request).pipe(
@@ -625,7 +638,7 @@ export const layerMcpClientAuthenticator = Layer.effect(
               Clock.currentTimeMillis.pipe(
                 Effect.map((issuedAt): McpInvocationContext.McpInvocationScope => ({
                   environmentId,
-                  requestNamespace: `client:${client.sessionId}`,
+                  requestNamespace: LinkRequesters.ownRequesterId(client.sessionId),
                   thread: undefined,
                   client: {
                     sessionId: client.sessionId,

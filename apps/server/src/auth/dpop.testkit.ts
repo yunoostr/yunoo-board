@@ -19,6 +19,8 @@ export const makeDpopKey = () => {
       readonly url: string;
       readonly token: string;
       readonly iat: number;
+      /** The environment the client believes it calls. */
+      readonly environmentId?: string;
     }) => {
       const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
       const header = encode({ typ: "dpop+jwt", alg: "ES256", jwk: publicJwk });
@@ -28,6 +30,7 @@ export const makeDpopKey = () => {
         jti: `proof-${++proofCount}`,
         iat: input.iat,
         ath: computeDpopAccessTokenHash(input.token),
+        environmentId: input.environmentId,
       });
       const signature = NodeCrypto.sign("sha256", Buffer.from(`${header}.${payload}`), {
         key: privateKey,
