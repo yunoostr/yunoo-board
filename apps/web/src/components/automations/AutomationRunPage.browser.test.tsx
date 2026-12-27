@@ -591,10 +591,13 @@ it("says a step may have written before it is resumed", async () => {
 it("says on which machine a bot may already be at work before its step is resumed", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "maybeStarted", name: "Mac", unsure: true });
-  await using _screen = await render(<RoutedRun />);
+  await using screen = await withDialog();
   await expect.element(panel().getByText(/may already be at work there/)).toBeVisible();
   await expect.element(panel().getByText(/^Look on Mac before you resume/)).toBeVisible();
   await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/already be running on Mac\./)).toBeVisible();
 });
 
 it("takes a step as done on a person's word, and says so from then on", async () => {

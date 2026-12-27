@@ -574,15 +574,17 @@ export function AutomationRunStep(props: {
               fix={fix?.send ?? null}
               isChoosing={fix?.isChoosing === true}
               lost={
-                failure?.unsure === true
-                  ? gt`${{ service }} may have done this step already, and Yunoo will not check.`
-                  : said !== ""
-                    ? on === null
-                      ? gt`The text it was going to write is not written.`
-                      : gt`What it was going to write on ${{ item: on }} is not written.`
-                    : restingBots.length > 0
-                      ? gt`The steps after it do not use what ${{ bots: names(restingBots) }} answered.`
-                      : null
+                failure?.code === "maybeStarted"
+                  ? (note?.outcome ?? null)
+                  : failure?.unsure === true
+                    ? gt`${{ service }} may have done this step already, and Yunoo will not check.`
+                    : said !== ""
+                      ? on === null
+                        ? gt`The text it was going to write is not written.`
+                        : gt`What it was going to write on ${{ item: on }} is not written.`
+                      : restingBots.length > 0
+                        ? gt`The steps after it do not use what ${{ bots: names(restingBots) }} answered.`
+                        : null
               }
               onResumed={props.onResumed}
               onMovedOn={props.onMovedOn}
