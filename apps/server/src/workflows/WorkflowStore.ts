@@ -728,6 +728,9 @@ export const make = Effect.gen(function* () {
   )`;
   /** A step to stop once its run is cancelled: a start without an answer may work, however it ended. */
   const unstopped = sql`(${isOpenStep} OR ${isUnanswered})`;
+  /** A step that changes once its run has ended moves the run: a screen reads it again on that. */
+  const endedRunMoved = (runId: string, at: string) =>
+    sql`UPDATE workflow_runs SET updated_at = ${at} WHERE run_id = ${runId} AND ended_at IS NOT NULL`;
   /** What says which turn a step is on. */
   const turnRow = sql`json_array(thread_id, environment_id, turn_id, sent_json)`;
   const waitColumns = sql`run_id, name, token, schema_json, request_json, watch_json, deadline, opened_at, woke_json`;
@@ -1709,6 +1712,7 @@ export const make = Effect.gen(function* () {
                 )
               RETURNING name
             `;
+              if (rows.length > 0) yield* endedRunMoved(runId, at);
               if (closeAgentSteps) {
                 yield* sql`
                 INSERT INTO workflow_marks (run_id, name, count)
@@ -1851,7 +1855,7 @@ export const make = Effect.gen(function* () {
           Number(notAsked),
         ]),
       );
-      const told = yield* sql<{ name: string }>`
+      const saying = sql<{ name: string }>`
         UPDATE workflow_steps
         SET status = 'failed', detail = json_extract(target.value, '$[2]'),
           failure_json = json_extract(target.value, '$[3]'), ended_at = ${at}
@@ -1862,12 +1866,17 @@ export const make = Effect.gen(function* () {
             OR COALESCE(json_extract(failure_json, '$.notAsked'), 0)
               != json_extract(target.value, '$[4]'))
         RETURNING workflow_steps.name AS name
-      `.pipe(
-        stored,
-        Effect.orDie,
-        Effect.tap((rows) => (rows.length > 0 ? PubSub.publish(changes, runId) : Effect.void)),
-        Effect.uninterruptible,
-      );
+      `;
+      const told = yield* sql
+        .withTransaction(
+          Effect.tap(saying, (rows) => (rows.length > 0 ? endedRunMoved(runId, at) : Effect.void)),
+        )
+        .pipe(
+          stored,
+          Effect.orDie,
+          Effect.tap((rows) => (rows.length > 0 ? PubSub.publish(changes, runId) : Effect.void)),
+          Effect.uninterruptible,
+        );
       return told.map((row) => row.name);
     }),
     runningThreads: Effect.fn("WorkflowStore.runningThreads")(function* (runId) {

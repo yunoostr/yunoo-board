@@ -2417,7 +2417,10 @@ it.effect(
                     stops.push(turn.turnId);
                     return "stopped" as const;
                   })
-                : Effect.fail(new WorkflowAgentError({ reason: "off", machine: "Box" })),
+                : Effect.andThen(
+                    Effect.sleep("1 second"),
+                    Effect.fail(new WorkflowAgentError({ reason: "off", machine: "Box" })),
+                  ),
         }));
         yield* boot(
           Effect.gen(function* () {
@@ -2436,10 +2439,16 @@ it.effect(
               code: "mayStillWork",
               name: "Box",
             });
+            // A screen left open on the ended run reads its steps again when the run moves.
+            const said = (yield* workflows.get(runId)).run;
+            assert.isAbove(Date.parse(said.updatedAt), Date.parse(said.endedAt ?? ""));
             isOn = true;
             yield* Effect.sleep("2 minutes");
             assert.deepStrictEqual(stops, ["lost"], "asked once it is back, and once");
             assert.isUndefined((yield* stepOf(runId))?.failure);
+            const closed = (yield* workflows.get(runId)).run;
+            assert.isAbove(Date.parse(closed.updatedAt), Date.parse(said.updatedAt));
+            assert.equal(closed.endedAt, said.endedAt);
           }),
         );
       }

@@ -31,6 +31,7 @@ import {
   workflowResumeInput,
   workflowRunShown,
   workflowRunToAct,
+  isWorkflowRunFinal,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -271,6 +272,22 @@ describe("workflowRunRefreshKey", () => {
     const after = snapshot([ended, run("busy", { updatedAt: at(7) })]);
     expect(workflowRunRefreshKey(before, "old")).toBe(workflowRunRefreshKey(after, "old"));
     expect(workflowRunRefreshKey(before, "busy")).not.toBe(workflowRunRefreshKey(after, "busy"));
+  });
+
+  it("reads an ended run the list leaves out again while one of its steps can still change", () => {
+    const list = { workflows: [], runs: [], questions: [] };
+    const isFinal = (fields: Partial<WorkflowStep>, ended: Partial<WorkflowRun> = {}) =>
+      isWorkflowRunFinal(
+        {
+          run: run("old", { endedAt: at(5), updatedAt: at(5), ...ended }),
+          steps: [step("study", "agent", at(0), at(5), fields)],
+        },
+        workflowRunRefreshKey(list, "old"),
+      );
+    expect(isFinal({ status: "failed" })).toBe(true);
+    expect(isFinal({ status: "running" })).toBe(false);
+    expect(isFinal({ status: "failed", failure: { code: "mayStillWork" } })).toBe(false);
+    expect(isFinal({}, { endedAt: null })).toBe(false);
   });
 });
 
