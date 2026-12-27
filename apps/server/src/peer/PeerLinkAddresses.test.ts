@@ -397,7 +397,7 @@ const checking = (bound: string, tailscale = makeTailscale(boxTailscale(3773))) 
     );
     return (origin: string) =>
       isOwn(new URL(origin), HttpServerRequest.fromWeb(new Request(origin))).pipe(
-        Effect.catch(() => Effect.succeed("not read" as const)),
+        Effect.orElseSucceed(() => "not read" as const),
       );
   });
 
