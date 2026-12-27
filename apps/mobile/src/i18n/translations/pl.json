@@ -4964,6 +4964,16 @@
     " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
   ],
   "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
+  "1d4e445866a39eca": [
+    "Przyjęto już inną odpowiedź na „",
+    ["title"],
+    "”, więc Twoja nie została przyjęta."
+  ],
+  "23eaf78cac5dfe48": [
+    "Pytanie „",
+    ["title"],
+    "” jest już zamknięte, a Twoja odpowiedź nie została przyjęta."
+  ],
   "5981ef597085937e": "Nie udało się jeszcze odczytać, co zatrzymało to uruchomienie. Przeczytaj to przed wznowieniem.",
   "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
   "425b7fcd586082d5": "Uruchomienie poszło już dalej, więc nie zostało zatrzymane. Oto jego obecny stan.",

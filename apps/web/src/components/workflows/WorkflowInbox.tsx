@@ -1,4 +1,3 @@
-import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -9,7 +8,9 @@ import {
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowRequestError,
   listedWorkflowRuns,
+  workflowAnswerNotTakenText,
   workflowResultLines,
   workflowRunInvolves,
   workflowRunLists,
@@ -24,10 +25,9 @@ import {
   ThreadId,
   type WorkflowRunReference,
   type WorkflowRunSubject,
-  WorkflowRequestError,
   type WorkflowStep,
 } from "@yunoo/contracts";
-import { part, plural, T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -36,6 +36,7 @@ import {
   Maximize2Icon,
   PanelsTopLeftIcon,
   WorkflowIcon,
+  XIcon,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
@@ -87,11 +88,19 @@ import {
   type WorkflowInboxRow,
 } from "./workflowInbox.logic";
 
-const isWorkflowRequestError = Schema.is(WorkflowRequestError);
-
 // Unsent reasons outlive the inbox, which unmounts while its environment reconnects.
 const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
   Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(Atom.keepAlive),
+);
+
+interface NotTaken {
+  readonly title: string;
+  /** The question took another answer; else it may still take this one while it is open. */
+  readonly isAnswered: boolean;
+}
+// Answers the server refused, by question, said until dismissed: the question closes under them.
+const workflowNotTakenAtom = Atom.family((_environmentId: EnvironmentId) =>
+  Atom.make<ReadonlyMap<string, NotTaken>>(new Map()).pipe(Atom.keepAlive),
 );
 
 const EVERY_KIND = "*";
@@ -147,6 +156,8 @@ const failureText = (result: {
   }
   return String(failure);
 };
+/** `text` as a part of a sentence that goes on. */
+const withoutFullStop = (text: string) => text.replace(/\.$/, "");
 
 type FocusArea =
   /** The list, or nothing focused: every list key. */
@@ -239,6 +250,7 @@ export function WorkflowInbox({
   readonly onOpenDefinitions: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const wide = useMediaQuery("md");
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
   const canAnswer = useAtomValue(
@@ -264,6 +276,7 @@ export function WorkflowInbox({
   const [pending, setPending] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [errors, setErrors] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [reasons, setReasons] = useAtom(workflowReasonsAtom(environmentId));
+  const [notTaken, setNotTaken] = useAtom(workflowNotTakenAtom(environmentId));
   const [armed, setArmed] = useState<{ readonly key: string; readonly choice: string } | null>(
     null,
   );
@@ -685,6 +698,7 @@ export function WorkflowInbox({
     setArmed(null);
     const picksAtAnswer = picks.current;
     setErrors((current) => setIn(current, question.key, undefined));
+    setNotTaken((current) => setIn(current, question.key, undefined));
     setPending((current) => setIn(current, question.key, choice.value));
     const result = await answer({
       environmentId,
@@ -698,7 +712,15 @@ export function WorkflowInbox({
     setPending((current) => setIn(current, question.key, undefined));
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
-      setErrors((current) => setIn(current, question.key, failureText(result)));
+      const failure = squashAtomCommandFailure(result);
+      const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
+      if (isWorkflowRequestError(failure)) {
+        const { title } = question.view;
+        setNotTaken((current) => setIn(current, question.key, { title, isAnswered }));
+      }
+      if (!isAnswered) {
+        setErrors((current) => setIn(current, question.key, withoutFullStop(failureText(result))));
+      }
       return;
     }
     // Kept as Needs you lists it, whichever scope it was answered in.
@@ -975,6 +997,31 @@ export function WorkflowInbox({
         </Button>
       </div>
     );
+  // Over every view: the question may be gone from the one it was answered in.
+  const notTakenAlerts = [...notTaken]
+    .filter(([key, { isAnswered }]) => isAnswered || (snapshot !== undefined && !openKeys.has(key)))
+    .map(([key, refused]) => (
+      <div
+        key={key}
+        role="alert"
+        className="flex shrink-0 items-center gap-3 border-b bg-destructive/4 px-4 py-2 text-sm"
+      >
+        <span className="min-w-0 flex-1 break-words text-destructive-foreground">
+          {workflowAnswerNotTakenText(refused, m)}
+        </span>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={gt`Dismiss`}
+          onClick={() => {
+            setNotTaken((current) => setIn(current, key, undefined));
+            focusList();
+          }}
+        >
+          <XIcon />
+        </Button>
+      </div>
+    ));
   // Only the server's answer says there is no such run; a dropped connection says why.
   const lookupFailed = unlisted.error !== null && !isWorkflowRequestError(unlisted.failure);
   const runProblem = namedMissing
@@ -1113,6 +1160,7 @@ export function WorkflowInbox({
   return (
     <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {problemAlert}
+      {notTakenAlerts}
       <div className="flex min-h-0 min-w-0 flex-1">
         <section
           aria-label={allRuns ? gt`Workflow runs` : gt`Questions waiting on you`}
@@ -1362,7 +1410,10 @@ export function WorkflowInbox({
               ask={ask}
               kindLabel={kindLabel(ask.kind)}
               answered={answered.get(ask.key)?.choice ?? null}
-              closedElsewhere={!openKeys.has(ask.key) && !answered.has(ask.key)}
+              closedElsewhere={
+                notTaken.get(ask.key)?.isAnswered === true ||
+                (!openKeys.has(ask.key) && !answered.has(ask.key))
+              }
               pending={pending.get(ask.key) ?? null}
               error={errors.get(ask.key) ?? null}
               armed={armed?.key === ask.key ? armed.choice : null}

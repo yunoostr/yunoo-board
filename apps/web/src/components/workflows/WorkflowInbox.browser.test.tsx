@@ -11,7 +11,7 @@ import { page as browserPage, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
-import { WorkflowInbox } from "./WorkflowInbox";
+import { WorkflowInbox, type WorkflowsScope } from "./WorkflowInbox";
 
 const environmentId = EnvironmentId.make("laptop");
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 1, 0, minute)).toISOString();
@@ -53,6 +53,8 @@ const state = vi.hoisted(() => ({
   lookupError: null as string | null,
   commands: [] as Array<unknown>,
   fail: null as string | null,
+  /** The server's own refusal of the answer. */
+  refusal: null as WorkflowRequestError | null,
   references: {} as Record<string, ReadonlyArray<unknown>>,
   // What the live subscription says once an answer lands.
   onAnswer: null as (() => void) | null,
@@ -109,9 +111,11 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
     state.commands.push(value.input);
     if (state.fail === null) state.onAnswer?.();
     const result =
-      state.fail === null
-        ? AsyncResult.success(undefined)
-        : AsyncResult.failure(Cause.fail({ problem: state.fail }));
+      state.refusal !== null
+        ? AsyncResult.failure(Cause.fail(state.refusal))
+        : state.fail === null
+          ? AsyncResult.success(undefined)
+          : AsyncResult.failure(Cause.fail({ problem: state.fail }));
     return (state.reply ?? Promise.resolve()).then(() => result);
   }) as never,
 }));
@@ -194,6 +198,7 @@ function setup() {
   state.lookupError = null;
   state.commands = [];
   state.fail = null;
+  state.refusal = null;
   state.references = {};
   state.onAnswer = null;
   state.reply = null;
@@ -253,5 +258,105 @@ describe("WorkflowInbox", () => {
       { runId: "a", name: "triage", choice: "Bug" },
       { runId: "b", name: "triage", choice: "Intended" },
     ]);
+  });
+
+  const inbox = (scope: WorkflowsScope, selectedRunId: string | null = null) => (
+    <WorkflowInbox
+      environmentId={environmentId}
+      scope={scope}
+      selectedRunId={selectedRunId}
+      runOpen={false}
+      onOpenRunDetail={vi.fn()}
+      onCloseRunDetail={vi.fn()}
+      onOpenRun={vi.fn()}
+      shownTab={null}
+      onOpenReference={vi.fn()}
+      onCloseLinked={vi.fn()}
+      onOpenThread={vi.fn()}
+      onOpenDefinitions={vi.fn()}
+    />
+  );
+  const asking = {
+    workflows: [],
+    runs: [run("a", "#1 Crash"), run("b", "#2 Slow")],
+    questions: [question("a", 1), question("b", 2)],
+  };
+  /** The other window's answer was taken: the question is gone and its run is over. */
+  const answeredElsewhere = {
+    workflows: [],
+    runs: [{ ...run("a", "#1 Crash"), status: "completed", endedAt: at(3) }, run("b", "#2 Slow")],
+    questions: [question("b", 2)],
+  };
+  const refusedFor = (message: string, isAnswered?: true) =>
+    new WorkflowRequestError({ message, ...(isAnswered ? { isAnswered } : {}) });
+  const taken = "Another answer to “a: bug or intended?” was already taken, so yours was not.";
+  const closed = "The question “a: bug or intended?” is closed now, and your answer was not taken.";
+
+  it.each([
+    { where: "Needs you", scope: "needs-you", runId: null },
+    { where: "the page of a run", scope: "all", runId: "a" },
+  ] as const)(
+    "keeps saying in $where that another answer was taken, as the question closes under it",
+    async ({ scope, runId }) => {
+      setup();
+      await using _ = await desktop();
+      state.snapshot = asking;
+      state.refusal = refusedFor("Taken.", true);
+      // The window lags: the question closes and the refusal comes at the same moment.
+      let arrive = () => {};
+      state.reply = new Promise((resolve) => {
+        arrive = resolve;
+      });
+      await using screen = await render(inbox(scope, runId));
+      await screen.getByRole("button", { name: /Intended/ }).click();
+      state.snapshot = answeredElsewhere;
+      arrive();
+      await expect.element(screen.getByRole("alert")).toHaveTextContent(taken);
+
+      // Nothing takes it away but the person.
+      await screen.rerender(inbox(scope, runId));
+      await screen.getByRole("option", { name: /#2 Slow/ }).click();
+      await expect.element(screen.getByRole("alert")).toHaveTextContent(taken);
+      expect(document.body.textContent).not.toMatch(/try again|\.\./i);
+      await screen.getByRole("button", { name: "Dismiss" }).click();
+      expect(screen.getByRole("alert").query()).toBeNull();
+    },
+  );
+
+  it("says that another answer was taken before the question is seen to close", async () => {
+    setup();
+    await using _ = await desktop();
+    state.snapshot = asking;
+    state.refusal = refusedFor("Taken.", true);
+    await using screen = await render(inbox("all"));
+    await screen.getByRole("button", { name: /Intended/ }).click();
+    await expect.element(screen.getByRole("alert")).toHaveTextContent(taken);
+    // Nothing is left to answer, though the list does not know it yet.
+    expect(screen.getByRole("button", { name: /Intended/ }).query()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/try again/i);
+    state.snapshot = answeredElsewhere;
+    await screen.rerender(inbox("all"));
+    await expect.element(screen.getByText("Run detail #1 Crash")).toBeVisible();
+    await expect.element(screen.getByRole("alert")).toHaveTextContent(taken);
+    await screen.getByRole("button", { name: "Dismiss" }).click();
+  });
+
+  it("offers another try of a refused answer only while its question is open", async () => {
+    setup();
+    await using _ = await desktop();
+    state.snapshot = asking;
+    state.refusal = refusedFor("Yunoo could not save this.");
+    await using screen = await render(inbox("all"));
+    await screen.getByRole("button", { name: /Intended/ }).click();
+    await expect
+      .element(
+        screen.getByText("Not answered: Yunoo could not save this. Nothing changed; try again."),
+      )
+      .toBeVisible();
+    expect(screen.getByRole("alert").query()).toBeNull();
+    state.snapshot = answeredElsewhere;
+    await screen.rerender(inbox("all"));
+    await expect.element(screen.getByRole("alert")).toHaveTextContent(closed);
+    await screen.getByRole("button", { name: "Dismiss" }).click();
   });
 });
