@@ -537,7 +537,7 @@ const make = Effect.gen(function* () {
           () =>
             new PeerLinkError({
               reason: "unreachable",
-              message: `${origin} stopped answering while it checked this environment's key.`,
+              message: `${origin} did not finish checking this environment's key.`,
             }),
         ),
       );

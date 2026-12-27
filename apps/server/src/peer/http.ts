@@ -130,7 +130,25 @@ export const layer = HttpApiBuilder.group(
             if (proof.environmentId !== (yield* environment.getEnvironmentId)) {
               return yield* refused("other_environment");
             }
-            if (!(yield* addresses.isOwn(proof.url, request))) {
+            const isOwn = yield* addresses.isOwn(proof.url, request).pipe(
+              Effect.catchTags({
+                // Not a refusal, which would stand for as long as the link: they ask again.
+                TailnetUnreadError: (cause) =>
+                  Effect.logWarning(
+                    "Tailscale did not give this machine's addresses, so a linked environment's key was not checked.",
+                    { cause },
+                  ).pipe(
+                    Effect.andThen(
+                      Effect.fail(
+                        new EnvironmentHttpInternalServerError({
+                          message: "This environment could not read its own addresses.",
+                        }),
+                      ),
+                    ),
+                  ),
+              }),
+            );
+            if (!isOwn) {
               return yield* refused("unknown_address");
             }
             yield* proof.consume;

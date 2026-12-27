@@ -11,6 +11,7 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { systemError } from "effect/PlatformError";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -86,12 +87,17 @@ interface TailscaleAnswers {
   readonly serve: string;
 }
 
+/** How a `tailscale` command goes wrong: it cannot start, or ends with this instead of its answer. */
+type TailscaleFailure =
+  | { readonly start: "NotFound" | "PermissionDenied" }
+  | { readonly code: number; readonly stderr?: string; readonly stdout?: string };
+
 /** Stands for the `tailscale` command, so that no test runs the real one. Without answers it fails. */
 export const makeTailscale = (answers?: TailscaleAnswers) => {
   const state = {
     answers,
-    /** How many of the next `tailscale status` fail. */
-    failures: 0,
+    /** What `status` or `serve status` does instead of answering, for as long as it is set. */
+    failing: {} as { status?: TailscaleFailure | undefined; serve?: TailscaleFailure | undefined },
     /** Holds every command until it is done. */
     held: Effect.void as Effect.Effect<void>,
     commands: [] as Array<string>,
@@ -101,11 +107,20 @@ export const makeTailscale = (answers?: TailscaleAnswers) => {
       const args = command._tag === "StandardCommand" ? command.args.join(" ") : "";
       state.commands.push(args);
       yield* state.held;
-      const failsNow = args.startsWith("status") && state.failures > 0;
-      if (failsNow) state.failures -= 1;
-      const fails = state.answers === undefined || failsNow;
-      const code = ChildProcessSpawner.ExitCode(fails ? 1 : 0);
-      const answer = args.startsWith("serve") ? state.answers?.serve : state.answers?.status;
+      const asked = args.startsWith("serve") ? "serve" : "status";
+      const failure = state.failing[asked];
+      if (failure !== undefined && "start" in failure) {
+        return yield* systemError({
+          _tag: failure.start,
+          module: "ChildProcess",
+          method: "spawn",
+          pathOrDescriptor: "tailscale",
+        });
+      }
+      const answer = state.answers?.[asked];
+      const ended = failure ?? { code: answer === undefined ? 1 : 0, stdout: answer };
+      const code = ChildProcessSpawner.ExitCode(ended.code);
+      const print = (text = "") => Stream.make(new TextEncoder().encode(text));
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(code),
@@ -114,8 +129,8 @@ export const makeTailscale = (answers?: TailscaleAnswers) => {
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
         stdin: Sink.drain,
-        stdout: fails ? Stream.empty : Stream.make(new TextEncoder().encode(answer)),
-        stderr: Stream.empty,
+        stdout: print(ended.stdout),
+        stderr: print(failure?.stderr),
         all: Stream.empty,
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,

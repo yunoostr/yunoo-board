@@ -68,8 +68,14 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
   - The receiving side takes a proof only for an address it knows as its own, whatever the request's
     headers say ([`PeerLinkAddresses`](../../apps/server/src/peer/PeerLinkAddresses.ts)): its current
-    Tailscale name or IPv6 address on the port it listens on, or an https port whose root Tailscale
-    Serve sends to its exact loopback address. It reads those from Tailscale when a proof needs them.
+    Tailscale name or IPv6 address on the port it listens on, or an https port whose root a
+    background Tailscale Serve sends to the IP address and port it answers on locally, such as
+    `127.0.0.1:3773`. A Serve to `localhost:<port>`, which may be another program's, or one that runs
+    in the foreground is refused. It asks the `tailscale` command when a proof needs it.
+  - A Tailscale that did not answer (too slow, failing, unreadable, not up yet) is no refusal: the
+    route gives a 500, and the engine sends nothing and asks again. A refusal would give the link a
+    name of its own for good. Without the command, or the right to use it, asking again changes
+    nothing, so the proof is refused.
   - Known limit: it does not know the address of a proxy of your own, so it refuses proofs made for
     one, and that link works as before keys.
   - Known limit: a local address (`localhost`, `127.0.0.1`, `::1`) says nothing about which machine

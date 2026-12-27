@@ -196,6 +196,43 @@ describe("a proof is for an address the server knows as its own", () => {
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
 
+  const failed = { code: 1, stderr: "something went wrong" };
+  const notUp = { code: 1, stderr: "failed to connect to local tailscaled: connection refused" };
+  const starting = { code: 0, stdout: JSON.stringify({ BackendState: "Starting" }) };
+  it.effect.each([
+    ["status fails", { status: failed }, 500],
+    ["Tailscale does not run yet", { status: notUp, serve: notUp }, 500],
+    ["Tailscale is starting", { status: starting }, 500],
+    ["status cannot be understood", { status: { code: 0, stdout: "{" } }, 500],
+    ["serve status fails", { serve: failed }, 500],
+    ["serve status cannot be understood", { serve: { code: 0, stdout: "{" } }, 500],
+    ["there is no command", { status: { start: "NotFound" }, serve: { start: "NotFound" } }, 401],
+    ["it may not run the command", { status: { start: "PermissionDenied" } }, 401],
+    ["the command is not allowed", { status: { code: 1, stderr: "Access denied: status" } }, 401],
+    ["serve status is not allowed", { serve: { code: 1, stderr: "Access denied: serve" } }, 401],
+  ] as const)("when %s, answers for its Serve address with what it knows", ([, failing, status]) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const served = yield* serveBox;
+        served.tailscale.state.failing = failing;
+        expect(yield* prove(served, `https://${BOX}`, throughServe)).toBe(status);
+        served.tailscale.state.failing = {};
+        expect(yield* prove(served, `https://${BOX}`, throughServe)).toBe(200);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  );
+
+  it.effect("needs no serve status for its name on the port it listens on", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const served = yield* serveBox;
+        served.tailscale.state.failing = { serve: failed };
+        expect(yield* prove(served, `http://${BOX}:${served.port}`)).toBe(200);
+        expect(served.tailscale.state.commands).toEqual(["status --json"]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  );
+
   it.effect("refuses one that names another environment, or none", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -359,7 +396,9 @@ const checking = (bound: string, tailscale = makeTailscale(boxTailscale(3773))) 
       })),
     );
     return (origin: string) =>
-      isOwn(new URL(origin), HttpServerRequest.fromWeb(new Request(origin)));
+      isOwn(new URL(origin), HttpServerRequest.fromWeb(new Request(origin))).pipe(
+        Effect.catch(() => Effect.succeed("not read" as const)),
+      );
   });
 
 describe("what the server knows of its own addresses", () => {
@@ -409,39 +448,41 @@ describe("what the server knows of its own addresses", () => {
     }).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
 
-  it.effect("tries a failed read once more, and keeps no failure", () =>
+  it.effect("keeps no failed read, and takes none for an answer", () =>
     Effect.gen(function* () {
       const tailscale = makeTailscale(boxTailscale(3773));
       const isOwn = yield* checking("0.0.0.0", tailscale);
-      tailscale.state.failures = 1;
-      expect(yield* isOwn(`https://${BOX}`)).toBe(true);
-
+      tailscale.state.failing = { status: { code: 1 } };
+      expect(yield* isOwn(`https://${BOX}`)).toBe("not read");
+      expect(yield* isOwn(`https://${OTHER}`)).toBe("not read");
+      // Nothing to read for these.
+      expect(yield* isOwn(`http://${BOX}:3774`)).toBe(false);
+      expect(yield* isOwn("https://yunoo.example.com")).toBe(false);
+      // The routes read for the first one above are old by then.
+      tailscale.state.failing = { serve: { code: 1 } };
       yield* TestClock.adjust("2 minutes");
-      tailscale.state.failures = 2;
-      expect(yield* isOwn(`https://${BOX}`)).toBe(false);
-      expect(yield* isOwn(`https://${BOX}`)).toBe(true);
-
-      yield* TestClock.adjust("2 minutes");
-      const { answers } = tailscale.state;
-      tailscale.state.answers = {
-        ...answers!,
-        status: answers!.status.replace("Running", "Stopped"),
-      };
-      expect(yield* isOwn(`https://${BOX}`)).toBe(false);
-      tailscale.state.answers = answers;
+      expect(yield* isOwn(`https://${BOX}`)).toBe("not read");
+      expect(yield* isOwn(`https://${OTHER}`)).toBe(false);
+      tailscale.state.failing = {};
       expect(yield* isOwn(`https://${BOX}`)).toBe(true);
     }).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
 
-  it.effect("does not wait long for a Tailscale that does not answer", () =>
+  it.effect("waits for a slow Tailscale, but not for one that does not answer", () =>
     Effect.gen(function* () {
       const tailscale = makeTailscale(boxTailscale(3773));
-      tailscale.state.held = Effect.never;
       const isOwn = yield* checking("0.0.0.0", tailscale);
-      const asked = yield* Effect.forkChild(isOwn(`https://${BOX}`));
-      yield* TestClock.adjust("2 seconds");
-      yield* TestClock.adjust("2 seconds");
-      expect(yield* Fiber.join(asked)).toBe(false);
+      // What `tailscale status` was measured at on Windows.
+      tailscale.state.held = Effect.sleep("2600 millis");
+      const slow = yield* Effect.forkChild(isOwn(`https://${BOX}`));
+      yield* TestClock.adjust("2600 millis");
+      expect(yield* Fiber.join(slow)).toBe(true);
+
+      yield* TestClock.adjust("2 minutes");
+      tailscale.state.held = Effect.never;
+      const silent = yield* Effect.forkChild(isOwn(`https://${BOX}`));
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* Fiber.join(silent)).toBe("not read");
       tailscale.state.held = Effect.void;
       expect(yield* isOwn(`https://${BOX}`)).toBe(true);
     }).pipe(Effect.provide(NodeHttpServer.layerTest)),

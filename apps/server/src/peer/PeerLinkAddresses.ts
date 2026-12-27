@@ -6,13 +6,20 @@ import {
   isWildcardHost,
   normalizeHostname,
 } from "@yunoo/shared/hostClassification";
-import { readTailscaleServeRoutesTo, readTailscaleStatus } from "@yunoo/tailscale";
+import {
+  readTailscaleServeRoutesTo,
+  readTailscaleStatus,
+  type TailscaleCommandError,
+  type TailscaleStatusParseError,
+} from "@yunoo/tailscale";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
+import { isPlatformError } from "effect/PlatformError";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
@@ -35,9 +42,28 @@ export const NetworkInterfaces = Context.Reference<
 const RELAY_HEADER =
   /^(?:forwarded|via|cdn-loop|(?:x-)?real-ip|(?:x-|true-|fastly-|fly-)?client-ip|x-(?:forwarded|original|envoy|cluster|proxy|appengine|azure|arr)\b.*|(?:tailscale|cf|proxy|fly)-.*)$/u;
 
-// Each try, so that the linking side still waits when the second one ends.
-const READ_TIMEOUT = Duration.seconds(2);
+// `tailscale status` was measured at up to 2.6 s on Windows, and the linking side waits 10 s.
+const READ_TIMEOUT = Duration.millis(3_500);
 const READ_KEPT = Duration.seconds(60);
+
+/** Tailscale did not say what this machine's addresses are, though it may a moment later. */
+export class TailnetUnreadError extends Schema.TaggedError<TailnetUnreadError>()(
+  "TailnetUnreadError",
+  { cause: Schema.Defect() },
+) {}
+
+type TailscaleReadError = TailscaleCommandError | TailscaleStatusParseError | TailnetUnreadError;
+
+/** Reading again gives the same until somebody changes this machine: no command, or no right to it. */
+const isLasting = (error: TailscaleReadError) => {
+  if (error._tag === "TailscaleCommandExitError") {
+    return error.stderrDiagnostic === "permission-denied";
+  }
+  if (error._tag !== "TailscaleCommandSpawnError" || !isPlatformError(error.cause)) return false;
+  const { _tag } = error.cause.reason;
+  // The last one is a search path that ends on a file, with the command nowhere before it.
+  return _tag === "NotFound" || _tag === "PermissionDenied" || _tag === "BadResource";
+};
 
 /**
  * Whether an address is this server's own, as far as the server itself can tell. The address a
@@ -50,53 +76,54 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const interfaces = yield* NetworkInterfaces;
 
-  /** This machine's Tailscale name, and the https ports whose root Tailscale Serve sends here. */
-  const readTailnet = Effect.fn("PeerLinkAddresses.readTailnet")(
-    function* (listening: NetAddress.InetAddress) {
-      const [status, routes] = yield* Effect.all(
-        [
-          readTailscaleStatus,
-          readTailscaleServeRoutesTo({
-            host: normalizeHostname(loopbackUrlHostForAddress(listening)),
-            port: listening.port,
-          }),
-        ],
-        { concurrency: 2 },
-      );
-      if (status.running === false || status.magicDnsName === null) {
-        return yield* Effect.fail("Tailscale is not up" as const);
-      }
-      const name = normalizeHostname(status.magicDnsName);
-      return {
-        name,
-        addresses: status.tailnetIpv4Addresses,
-        servedPorts: routes.flatMap((route) =>
-          route.mount === "/" &&
-          route.host !== undefined &&
-          normalizeHostname(route.host) === name &&
-          route.owner === undefined &&
-          route.ambiguous === undefined
-            ? [route.servePort]
-            : [],
+  /**
+   * One read for everybody who asks meanwhile; null where Tailscale cannot be asked at all. Only an
+   * answer is kept, so the next proof asks again. A failed read is not tried twice: who links does.
+   */
+  const keptRead = <A>(
+    read: (
+      listening: NetAddress.InetAddress,
+    ) => Effect.Effect<A, TailscaleReadError, ChildProcessSpawner.ChildProcessSpawner>,
+  ) =>
+    Cache.makeWith(
+      (listening: NetAddress.InetAddress) =>
+        read(listening).pipe(
+          Effect.catchIf(isLasting, () => Effect.succeed(null)),
+          Effect.timeout(READ_TIMEOUT),
+          Effect.mapError((cause) => new TailnetUnreadError({ cause })),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         ),
-      };
-    },
-    Effect.timeout(READ_TIMEOUT),
-    Effect.retry({ times: 1 }),
-    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      {
+        capacity: 1,
+        timeToLive: (exit) =>
+          Exit.isSuccess(exit) && exit.value !== null ? READ_KEPT : Duration.zero,
+      },
+    );
+  const machine = yield* keptRead(() =>
+    readTailscaleStatus.pipe(
+      Effect.flatMap(({ running, magicDnsName, tailnetIpv4Addresses }) =>
+        running === false || magicDnsName === null
+          ? Effect.fail(new TailnetUnreadError({ cause: "Tailscale is not up" }))
+          : Effect.succeed({
+              name: normalizeHostname(magicDnsName),
+              addresses: tailnetIpv4Addresses,
+            }),
+      ),
+    ),
   );
-  // One read for everybody who asks meanwhile. A failed one is not kept: the next proof asks again.
-  const tailnet = yield* Cache.makeWith(readTailnet, {
-    capacity: 1,
-    timeToLive: (exit) => (Exit.isSuccess(exit) ? READ_KEPT : Duration.zero),
-  });
+  const routes = yield* keptRead((listening) =>
+    readTailscaleServeRoutesTo({
+      host: normalizeHostname(loopbackUrlHostForAddress(listening)),
+      port: listening.port,
+    }),
+  );
 
   const isOwnTailnetIpv6 = (host: string) =>
     Object.values(interfaces()).some((entries) =>
       entries?.some((entry) => entry.family === "IPv6" && entry.address === host),
     );
 
-  /** Whether `signed`, the address a proof was made for, leads to this server. */
+  /** Whether `signed`, the address a proof was made for, leads to this server. Fails if unread. */
   const isOwn = Effect.fn("PeerLinkAddresses.isOwn")(function* (
     signed: URL,
     request: HttpServerRequest.HttpServerRequest,
@@ -122,18 +149,33 @@ export const make = Effect.gen(function* () {
         isOwnTailnetIpv6(host)
       );
     }
-    const known = yield* Cache.get(tailnet, address).pipe(
-      Effect.tapError((cause) =>
-        Effect.logDebug("This machine's Tailscale addresses could not be read.", { cause }),
-      ),
-      Effect.option,
+    const isServed = signed.protocol === "https:";
+    if (!isServed && port !== address.port) return false;
+    const [self, served] = yield* Effect.all(
+      [
+        Cache.get(machine, address).pipe(Effect.result),
+        isServed
+          ? Cache.get(routes, address).pipe(Effect.result)
+          : Effect.succeed(Result.succeed([])),
+      ],
+      { concurrency: 2 },
     );
-    if (Option.isNone(known) || known.value.name !== host) return false;
-    const { addresses, servedPorts } = known.value;
-    return signed.protocol === "https:"
-      ? servedPorts.includes(port)
-      : port === address.port &&
-          (isWildcardHost(bound) || addresses.includes(bound) || isOwnTailnetIpv6(bound));
+    // What one read rules out stays ruled out, whatever became of the other.
+    if (Result.isSuccess(served) && served.success === null) return false;
+    const known = yield* Effect.fromResult(self);
+    if (known === null || known.name !== host) return false;
+    if (!isServed) {
+      return isWildcardHost(bound) || known.addresses.includes(bound) || isOwnTailnetIpv6(bound);
+    }
+    return ((yield* Effect.fromResult(served)) ?? []).some(
+      (route) =>
+        route.servePort === port &&
+        route.mount === "/" &&
+        route.host !== undefined &&
+        normalizeHostname(route.host) === host &&
+        route.owner === undefined &&
+        route.ambiguous === undefined,
+    );
   });
 
   return { isOwn };

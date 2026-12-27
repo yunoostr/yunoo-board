@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { Tool, Toolkit } from "effect/ai";
-import { HttpClient, HttpServerRequest } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpServerRequest } from "effect/http";
 
 import { verifyRequestDpopProof } from "../auth/dpop.ts";
 import { makeDpopKey } from "../auth/dpop.testkit.ts";
@@ -28,10 +28,12 @@ import {
   descriptorOf,
   layerLinkingEnvironment,
   linkTo,
+  makeTailscale,
   servePeer,
   type ServedPeer,
 } from "./PeerLinks.testkit.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
+import * as PeerNameLookup from "./PeerNameLookup.ts";
 
 /** Under which name the peer takes a call, and the sessions it counts as the same requester's. */
 const Asked = Schema.Struct({ namespace: Schema.String, proven: Schema.Array(Schema.String) });
@@ -42,19 +44,55 @@ const AskedToolkit = Toolkit.make(
     dependencies: [McpInvocationContext.McpInvocationContext],
   }),
 );
-const askedHandlers = McpToolAccess.toLayer(AskedToolkit, {
-  asked: McpToolAccess.reads(() =>
-    Effect.map(McpInvocationContext.McpInvocationContext, (scope) => ({
-      namespace: scope.requestNamespace,
-      proven: scope.client?.provenSessions ?? [],
-    })),
-  ),
-});
+/** `calls` gets the name each call was taken under. */
+const askedHandlers = (calls: Array<string>) =>
+  McpToolAccess.toLayer(AskedToolkit, {
+    asked: McpToolAccess.reads(() =>
+      Effect.map(McpInvocationContext.McpInvocationContext, (scope) => {
+        calls.push(scope.requestNamespace);
+        return {
+          namespace: scope.requestNamespace,
+          proven: scope.client?.provenSessions ?? [],
+        };
+      }),
+    ),
+  });
 
 const box = descriptorOf("environment-box", "Box", { linkRequester: true });
 const olderBox = descriptorOf("environment-box", "Box");
-const serveBox = (descriptor = box) =>
-  servePeer(descriptor, McpHttpServer.toolkitRegistration(AskedToolkit, askedHandlers));
+const serveBox = (descriptor = box, calls: Array<string> = []) =>
+  servePeer(descriptor, McpHttpServer.toolkitRegistration(AskedToolkit, askedHandlers(calls)));
+
+/** Every Tailscale name in these tests is served on this machine, for linking and for tool calls. */
+const thisMachine: PeerNameLookup.PeerNameResolver = {
+  lookup: () => Promise.resolve([{ address: "127.0.0.1", family: 4 }]),
+  concurrent: 1,
+};
+const layerNames = Layer.merge(
+  Layer.succeed(PeerNameLookup.Resolver, thisMachine),
+  Layer.effect(
+    FetchHttpClient.Fetch,
+    Effect.acquireRelease(
+      Effect.sync(() => PeerNameLookup.makeFetch(PeerNameLookup.make(thisMachine, () => 0).lookup)),
+      (made) => Effect.promise(() => made.close()),
+    ).pipe(Effect.map((made) => made.fetch)),
+  ),
+);
+const serveNamedBox = Effect.gen(function* () {
+  const calls: Array<string> = [];
+  const tailscale = makeTailscale({
+    status: JSON.stringify({ BackendState: "Running", Self: { DNSName: "box.tail1234.ts.net." } }),
+    serve: "null",
+  });
+  const peer = yield* servePeer(
+    box,
+    McpHttpServer.toolkitRegistration(AskedToolkit, askedHandlers(calls)),
+    Layer.empty,
+    { tailscale, everywhere: true },
+  );
+  const url = `http://box.tail1234.ts.net:${new URL(peer.url).port}`;
+  return { peer: { ...peer, url }, calls, tailscale: tailscale.state };
+});
 
 /** Started again when given what an earlier one kept. */
 const makeLinking = (
@@ -238,6 +276,47 @@ it.effect("sends no workflow call before the peer has answered about the key", (
       expect((yield* a.asEngine).proven).toHaveLength(1);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("sends no workflow call while the peer cannot tell whether the address is its own", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { peer, calls, tailscale } = yield* serveNamedBox;
+      const a = yield* makeLinking("laptop");
+      yield* linkTo(a.links, peer);
+      const first = yield* a.asEngine;
+      expect(first.proven).toHaveLength(1);
+
+      yield* TestClock.adjust("2 minutes");
+      tailscale.failing = { status: { code: 1 } };
+      calls.length = 0;
+      // Linking goes on without the proof, which the first call asks for again.
+      yield* linkTo(a.links, peer);
+      for (let tries = 0; tries < 4; tries++) {
+        expect((yield* Effect.flip(a.asEngine)).code).toBe("orchestration_error");
+      }
+      expect(calls).toEqual([]);
+
+      tailscale.failing = {};
+      const again = yield* a.asEngine;
+      expect(again.namespace).toBe(first.namespace);
+      expect(again.proven).toHaveLength(2);
+      expect(calls).toEqual([first.namespace]);
+    }),
+  ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
+);
+
+it.effect("goes on without a key where the peer has no Tailscale command", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { peer, calls, tailscale } = yield* serveNamedBox;
+      tailscale.failing = { status: { start: "NotFound" }, serve: { start: "NotFound" } };
+      const a = yield* makeLinking("laptop");
+      yield* linkTo(a.links, peer);
+      expect((yield* a.asEngine).proven).toEqual([]);
+      expect(calls).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
 );
 
 it.effect("takes a proof once, for its own live link only", () =>
