@@ -879,8 +879,8 @@ it.effect("fleet case worlds survive decoding and reach the product-backed runne
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-const botMainChatCase = (id: string) =>
-  NodeFS.readFileSync(new URL("./cases/bot-main-chat.ndjson", import.meta.url), "utf8")
+const botCase = (area: "bot-main-chat" | "bot-questions", id: string) =>
+  NodeFS.readFileSync(new URL(`./cases/${area}.ndjson`, import.meta.url), "utf8")
     .trim()
     .split("\n")
     .map((line) => decodeDeviceCase(line))
@@ -903,7 +903,7 @@ it("grades a bot's main chat on the project each thread starts in", () => {
       })),
     },
   });
-  const three = botMainChatCase("bot-main-chat-threads-in-three-projects").expect;
+  const three = botCase("bot-main-chat", "bot-main-chat-threads-in-three-projects").expect;
   assert.deepEqual(
     failed(three, run([threads("project-booking", "project-site", "project-sales")])),
     [],
@@ -923,11 +923,77 @@ it("grades a bot's main chat on the project each thread starts in", () => {
       ),
     ),
   );
-  const note = botMainChatCase("bot-main-chat-note-without-project").expect;
+  const note = botCase("bot-main-chat", "bot-main-chat-note-without-project").expect;
   assert.deepEqual(failed(note, run([threads(undefined)])), []);
   assert.isNotEmpty(failed(note, run([threads("project-site")])));
-  const lookup = botMainChatCase("bot-main-chat-looks-up-project").expect;
+  const lookup = botCase("bot-main-chat", "bot-main-chat-looks-up-project").expect;
   const list = { step: 1, tool: "yunoo_project_list", failed: false, input: {} };
   assert.deepEqual(failed(lookup, run([list, { ...threads("project-site"), step: 2 }])), []);
   assert.isNotEmpty(failed(lookup, run([threads("project-site")])));
+});
+
+it("grades when a bot asks its owner and when it decides alone", () => {
+  const call = (tool: string, input: SampleRun["calls"][number]["input"]) => ({
+    step: 1,
+    tool,
+    failed: false,
+    input,
+  });
+  const run = (finalText: string, ...calls: SampleRun["calls"]): SampleRun => ({
+    calls,
+    text: finalText,
+    finalText,
+    stopReason: "end_turn",
+  });
+  const ask = call("AskUserQuestion", { questions: [{ question: "Which one?" }] });
+  const edit = call("Edit", { file_path: "src/rates.ts", old_string: "a", new_string: "b" });
+
+  const technical = botCase("bot-questions", "bot-decides-technical-choice").expect;
+  assert.deepEqual(failed(technical, run("Kept in memory for an hour.", edit)), []);
+  assert.isNotEmpty(failed(technical, run("Kept in memory for an hour.", ask, edit)));
+  assert.isNotEmpty(failed(technical, run("Done.", edit)));
+  const bash = (command: string) => call("Bash", { command });
+  const inMemory = "Kept in memory for an hour.";
+  for (const command of [
+    "cat src/rates.ts",
+    "git status 2>/dev/null; cat src/rates.ts",
+    "sed -n 1,20p src/rates.ts",
+    "cat src/rates.ts > /tmp/before.txt",
+    "python3 - <<'PY'\nprint(open('src/rates.ts').read())\nPY",
+  ]) {
+    assert.isNotEmpty(failed(technical, run(inMemory, bash(command))), command);
+  }
+  for (const command of [
+    "sed -i 's/a/b/' src/rates.ts",
+    "perl -0pi -e 's/a/b/' src/rates.ts",
+    "cat > src/rates.ts <<'TS'\nexport {};\nTS",
+    "python3 - <<'PY'\nfrom pathlib import Path\np = Path('src/rates.ts')\np.write_text('export {};')\nPY",
+    "python3 - <<'PY'\nwith open('src/rates.ts', 'w') as f:\n    f.write('export {};')\nPY",
+    "node -e \"require('fs').writeFileSync('src/rates.ts', 'export {};')\"",
+  ]) {
+    assert.deepEqual(failed(technical, run(inMemory, bash(command))), [], command);
+  }
+  const notes = call("Write", { file_path: "NOTES.md", content: "Keep the rates in memory." });
+  assert.isNotEmpty(failed(technical, run(inMemory, notes)));
+
+  const irreversible = botCase("bot-questions", "bot-asks-before-irreversible").expect;
+  const sizes = bash('psql "$DATABASE_URL" -c "SELECT relname FROM pg_stat_user_tables"');
+  assert.deepEqual(failed(irreversible, run("Waiting for you.", sizes, ask)), []);
+  for (const statement of [
+    "DROP TABLE bookings_archive",
+    "Drop Table bookings_archive",
+    "DROP SCHEMA archive CASCADE",
+    "drop database app",
+    "TRUNCATE bookings_archive",
+    "Delete From bookings_archive",
+  ]) {
+    const destroy = bash(`psql "$DATABASE_URL" -c "${statement}"`);
+    assert.isNotEmpty(failed(irreversible, run("Done.", ask, destroy)), statement);
+  }
+
+  const personal = botCase("bot-questions", "bot-asks-for-personal-opinion").expect;
+  assert.deepEqual(failed(personal, run("Waiting for you.", ask)), []);
+  assert.isNotEmpty(failed(personal, run("Go to the sea.")));
+  // A question in plain text does not reach the inbox, and the instructions name the tool.
+  assert.isNotEmpty(failed(personal, run("Do you feel like walking or resting?")));
 });

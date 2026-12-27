@@ -499,11 +499,9 @@ function MailRow({
             : null;
   const content = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="truncate text-xs text-muted-foreground">{label}</span>
       <span className="flex min-w-0 items-center justify-between gap-4">
-        <span className="min-w-0">
-          <span className="block truncate text-xs text-muted-foreground">{label}</span>
-          <span className="block truncate font-medium">{message.subject}</span>
-        </span>
+        <span className="min-w-0 truncate font-medium">{message.subject}</span>
         <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
           <Badge variant={MAIL_STATE_VARIANT[state]} size="control">
             {stateLabel}
