@@ -985,3 +985,26 @@ it.effect("a result and a reply cut for a person are cut through no secret", () 
     [secret],
   );
 });
+
+it.effect("gives every run in the order they came, however the database finds them", () =>
+  withStore(
+    Effect.gen(function* () {
+      const store = yield* WorkflowStore.WorkflowStore;
+      const sql = yield* SqlClient.SqlClient;
+      for (const runId of ["c", "a", "b", "d"]) yield* started(store, runId);
+      // Two came in the same moment, and one is written before those that came ahead of it.
+      yield* sql`UPDATE workflow_runs SET started_at = '2026-01-01T00:00:02.000Z'`;
+      yield* sql`UPDATE workflow_runs SET started_at = '2026-01-01T00:00:03.000Z' WHERE run_id = 'c'`;
+      const ids = Effect.map(store.everyRun("running"), (runs) => runs.map((run) => run.run_id));
+      assert.deepStrictEqual(yield* ids, ["a", "b", "d", "c"]);
+      // An index that happens to hold them in that order is not what the queue may rest on.
+      const indexes = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master
+        WHERE type = 'index' AND tbl_name = 'workflow_runs' AND sql LIKE '%(status,%'
+      `;
+      assert.isNotEmpty(indexes);
+      for (const { name } of indexes) yield* sql`DROP INDEX ${sql(name)}`;
+      assert.deepStrictEqual(yield* ids, ["a", "b", "d", "c"]);
+    }),
+  ),
+);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -27,12 +29,20 @@ import * as Workflows from "../workflows/Workflows.ts";
 class WebhookTestApi extends HttpApi.make("environment").add(EnvironmentHttpApi.groups.webhooks) {}
 
 const workflowDeliveries: Array<Parameters<Workflows.Workflows["Service"]["deliver"]>[0]> = [];
+const slowDelivery = { wait: Effect.void as Effect.Effect<void> };
 const hooks = Layer.mock(Workflows.Workflows)({
   deliver: (delivery) =>
-    Effect.sync(() => {
-      workflowDeliveries.push(delivery);
-      return delivery.token === "tok" ? Option.some({ runId: "run-1" }) : Option.none();
-    }).pipe(
+    Effect.suspend(() => (delivery.token === "slow" ? slowDelivery.wait : Effect.void)).pipe(
+      Effect.map(() => {
+        workflowDeliveries.push(delivery);
+        return ["tok", "slow"].includes(delivery.token)
+          ? Option.some({ runId: "run-1" })
+          : Option.none();
+      }),
+      Effect.filterOrFail(
+        () => delivery.token !== "stopping",
+        () => new Workflows.WorkflowsStoppingError(),
+      ),
       Effect.filterOrFail(
         () => delivery.token !== "busy",
         () => new Workflows.WorkflowHookBusyError({ hook: "push" }),
@@ -67,6 +77,25 @@ const post = (
   headers: Record<string, string> = {},
 ) => new Request(`http://env.local${path}`, { method: "POST", body, headers });
 
+/** A request that its sender, or a server that stops, can cut short. */
+const cutShort = (
+  handler: (request: Request) => Promise<Response>,
+  path: string,
+  body: string | ReadableStream<Uint8Array>,
+) => {
+  const controller = new AbortController();
+  const answer = handler(
+    new Request(`http://env.local${path}`, {
+      method: "POST",
+      body,
+      signal: controller.signal,
+      // Node's fetch needs duplex for streamed bodies.
+      duplex: "half",
+    }),
+  );
+  return { answer, abort: () => controller.abort() };
+};
+
 describe("webhook route", () => {
   it.live("a workflow's hook starts a run and never reaches the scheduled tasks", () =>
     Effect.gen(function* () {
@@ -91,6 +120,65 @@ describe("webhook route", () => {
         hookId: "wf-inbound.push",
         request: { method: "POST", query: "a=1", body: "hello", headers: { "x-delivery": "d1" } },
       });
+      yield* Effect.promise(dispose);
+    }),
+  );
+
+  it.live("a request cut short once its run is being stored still says that it started", () =>
+    Effect.gen(function* () {
+      const reached = yield* Deferred.make<void>();
+      const stored = yield* Deferred.make<void>();
+      const triggering = yield* Deferred.make<void>();
+      const { handler, dispose } = handlerFor(() =>
+        Effect.andThen(Deferred.succeed(triggering, undefined), Effect.never),
+      );
+      const cut = (path: string, body: string | ReadableStream<Uint8Array>) => {
+        const sent = cutShort(handler, path, body);
+        return Effect.map(Effect.forkChild(Effect.promise(() => sent.answer)), (answer) => ({
+          answer,
+          abort: Effect.sync(sent.abort),
+        }));
+      };
+      slowDelivery.wait = Effect.andThen(
+        Deferred.succeed(reached, undefined),
+        Deferred.await(stored),
+      );
+      const starting = yield* cut("/api/hooks/wf-inbound.push/slow", "hello");
+      yield* Deferred.await(reached);
+      yield* starting.abort;
+      yield* Deferred.succeed(stored, undefined);
+      expect((yield* Fiber.join(starting.answer)).status).toBe(202);
+
+      // One still sending its body, or starting a scheduled task, holds up nothing.
+      const before = workflowDeliveries.length;
+      const reading = yield* Deferred.make<void>();
+      const endless = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(1));
+          Deferred.doneUnsafe(reading, Effect.void);
+          return new Promise(() => {});
+        },
+      });
+      const sending = yield* cut("/api/hooks/wf-inbound.push/slow", endless);
+      yield* Deferred.await(reading);
+      yield* sending.abort;
+      expect((yield* Fiber.join(sending.answer)).status).toBeGreaterThanOrEqual(499);
+      expect(workflowDeliveries).toHaveLength(before);
+      const task = yield* cut("/api/hooks/id/tok", "{}");
+      yield* Deferred.await(triggering);
+      yield* task.abort;
+      expect((yield* Fiber.join(task.answer)).status).toBeGreaterThanOrEqual(499);
+      yield* Effect.promise(dispose);
+    }).pipe(Effect.timeout("5 seconds")),
+  );
+
+  it.live("a workflow's delivery turned away by a stop may be sent again", () =>
+    Effect.gen(function* () {
+      const { handler, dispose } = handlerFor(() => Effect.succeed({ _tag: "not_found" }));
+      const answer = yield* Effect.promise(() =>
+        handler(post("/api/hooks/wf-inbound.push/stopping", "hello")),
+      );
+      expect([answer.status, answer.headers.get("retry-after")]).toEqual([503, "60"]);
       yield* Effect.promise(dispose);
     }),
   );

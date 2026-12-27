@@ -81,6 +81,16 @@ export class WorkflowHookBusyError extends Schema.TaggedError<WorkflowHookBusyEr
   }
 }
 
+/** The server stops, and nothing of the delivery is stored: sent again, it is a first one. */
+export class WorkflowsStoppingError extends Schema.TaggedError<WorkflowsStoppingError>()(
+  "WorkflowsStoppingError",
+  {},
+) {
+  override get message(): string {
+    return "The server is stopping. Try again in a moment.";
+  }
+}
+
 export { WorkflowQuestion };
 
 export type WorkflowError =
@@ -241,7 +251,10 @@ export class Workflows extends Context.Service<
       readonly token: string;
       readonly request: WebhookRequest;
       readonly deliveryId?: string;
-    }) => Effect.Effect<Option.Option<{ readonly runId: string }>, WorkflowError>;
+    }) => Effect.Effect<
+      Option.Option<{ readonly runId: string }>,
+      WorkflowError | WorkflowsStoppingError
+    >;
     /** What workflows keep in the store under keys starting with `prefix`, for a person to see. */
     readonly stored: (
       prefix: string,
