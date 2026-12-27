@@ -394,6 +394,8 @@ it.effect("a time missed while Yunoo was off is told apart from how the last run
             const [status, error] = yield* inSettings;
             assert.strictEqual(status, "failed");
             assert.match(String(error), /^Missed a scheduled run/);
+            const service = yield* ScheduledTaskService.ScheduledTaskService;
+            assert.isTrue((yield* service.list()).tasks[0]?.missedWhileOff);
           }),
           { isLabsOn },
         );
@@ -414,6 +416,52 @@ it.effect("a time missed while Yunoo was off is told apart from how the last run
       );
     }
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["paused", "resumed", "published"] as const)(
+  "a missed time is past once the task is %s from the tab",
+  (change) =>
+    Effect.gen(function* () {
+      yield* at(later(1_800));
+      const { boot } = yield* machine([{ ...KINDS.fixed, last_run_status: "succeeded" }]);
+      yield* boot(
+        Effect.gen(function* () {
+          const shown = Effect.gen(function* () {
+            const service = yield* ScheduledTaskService.ScheduledTaskService;
+            const [task] = (yield* service.list()).tasks;
+            const { automations } = yield* (yield* Automations.Automations).list;
+            assert.strictEqual(automations[0]?.task, task?.id);
+            return {
+              tab: automations[0]?.missedWhileOff === true,
+              settings: task?.missedWhileOff === true,
+              status: task?.lastRunStatus,
+              error: task?.lastRunError,
+            };
+          });
+          const past = { tab: false, settings: false, status: "succeeded", error: null } as const;
+          yield* until(shown, ({ settings, tab }) => settings && tab);
+          yield* TestClock.adjust("1 minute");
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* automationOf("fixed");
+          if (change === "published") yield* addStep("fixed", wait);
+          else yield* runs.setEnabled({ id, enabled: false });
+          assert.deepStrictEqual(yield* shown, past);
+          if (change !== "resumed") return;
+          const sql = yield* SqlClient.SqlClient;
+          // As if it had missed another one since.
+          yield* TestClock.adjust("1 minute");
+          yield* sql`
+            UPDATE automation_events
+            SET last_at = ${DateTime.formatIso(yield* DateTime.now)} WHERE kind = 'missed'
+          `;
+          assert.isTrue((yield* shown).settings);
+          yield* TestClock.adjust("1 minute");
+          yield* runs.setEnabled({ id, enabled: true });
+          assert.deepStrictEqual(yield* shown, past);
+        }),
+        { isLabsOn: true },
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("from the tab, a task runs, pauses and goes as it did in the settings", () =>
@@ -725,7 +773,10 @@ it.effect("a call is done with and told as paused at once, so no cut comes in be
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a pause that could not be written down keeps its call from starting twice", () =>
+it.effect.each([
+  { part: "the end of its call", table: "pending", when: "NEW.state = 'completed'" },
+  { part: "why it stopped", table: "deliveries", when: "NEW.error LIKE '%paused before%'" },
+])("a pause written without $part is written again, and starts nothing twice", ({ table, when }) =>
   Effect.gen(function* () {
     yield* at(NOON);
     const once = {
@@ -742,8 +793,8 @@ it.effect("a pause that could not be written down keeps its call from starting t
         const sql = yield* SqlClient.SqlClient;
         yield* addStep("webhook", failing, "before");
         yield* sql`
-          CREATE TRIGGER full BEFORE UPDATE ON scheduled_task_webhook_pending
-          WHEN NEW.state = 'completed' BEGIN SELECT RAISE(ABORT, 'The disk is full'); END
+          CREATE TRIGGER full BEFORE UPDATE ON scheduled_task_webhook_${sql.literal(table)}
+          WHEN ${sql.literal(when)} BEGIN SELECT RAISE(ABORT, 'The disk is full'); END
         `;
         yield* call("call-1", "one");
         yield* until(callsNow, ({ log }) => log[0]?.outcome === "dispatch_failed");

@@ -10347,9 +10347,10 @@
   "bd44654c31394963": "Zeitzone suchen",
   "09fcb908c10cf55d": "Berlin, New York, Tokio…",
   "f2a9f9fb8133013b": "Keine Zeitzone passt.",
+  "4c26900b7e4b9819": "Das ist eine geplante Aufgabe: Ändern Sie sie in den Einstellungen unter „Geplante Aufgaben“.",
+  "b5b7b65a9b57ffc6": "In den Einstellungen öffnen",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
-  "4c26900b7e4b9819": "Das ist eine geplante Aufgabe: Ändern Sie sie in den Einstellungen unter „Geplante Aufgaben“.",
   "3595619162f4901e": "Wenn ich sie starte",
   "39ca41c35271387c": "Zu einer Uhrzeit",
   "f796a498fdc97ef0": "Immer wieder",
@@ -10465,6 +10466,7 @@
   "2f98a75909f507f0": "Diese Angaben entfernen",
   "e81e88b9f363a0fb": "Name des Schritts",
   "ad68c25dac616b51": "Diesen Schritt entfernen",
+  "176e0600d7e520ef": ["Wird mit entfernt: ", ["names"], "."],
   "43bf8936159fc7ae": "Was eine Automatisierung tut, startet keine andere.",
   "ee0d365eb4330a5f": "Dieser Test lief nicht durch diesen Schritt.",
   "0c18dc820b81c77d": "Die folgenden Schritte richten sich nach den Antworten der letzten Ausführung.",
@@ -12686,6 +12688,7 @@
   "31e1de387cb2bfdf": "Automatisierung konnte nicht ausgeführt werden",
   "78807d2cfb173b59": "Automatisierungen",
   "3077560fdab78024": "Geplante Aufgaben verwalten",
+  "8ecb601325fea12b": [["title"], " öffnen"],
   "381a989d1c911bf6": [["title"], " bearbeiten"],
   "c45431083208136c": [["title"], " jetzt ausführen"],
   "f5c63577e3b049cb": [["title"], " pausieren"],
@@ -13218,7 +13221,6 @@
   "1879b8ed43369156": "Nutzungslimit erreicht.",
   "f6d3932712b66fe8": [["label"], ", Tool-Aufruf fehlgeschlagen"],
   "e294915783acc627": "Tool-Aufruf fehlgeschlagen",
-  "8ecb601325fea12b": [["title"], " öffnen"],
   "bbe34284050132a0": "Erstellten Thread öffnen",
   "8fb2556815ae2a75": "Subagenten-Thread öffnen",
   "d75cf9ecf4f0be12": [
@@ -14741,6 +14743,7 @@
   "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
   "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "b49fd118a0456f5d": "Ausführung ansehen",
+  "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
@@ -21342,6 +21345,7 @@
       "i": 1
     }
   ],
+  "ae59b0dfc4656a4a": "In Automatisierungen öffnen",
   "f2a687289f3b3c81": "Zustellungen",
   "fdf273ca647a967f": "Löschen",
   "bb8f728be563f991": [

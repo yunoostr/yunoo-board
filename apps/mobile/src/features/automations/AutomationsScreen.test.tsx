@@ -712,6 +712,18 @@ describe("pausing and turning back on", () => {
     expect(screen.toggle().textContent).toContain("finished");
   });
 
+  it("no longer says that a time was missed once it is turned on", async () => {
+    const lastRun = { status: "completed", startedAt: at(24, 9), endedAt: at(24, 9), detail: null };
+    const missed = off({ lastRun, missedWhileOff: true });
+    server.machines = [listed([missed])];
+    server.answers = { list: read(missed), setEnabled: answered({ enabled: true }) };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(screen.toggle().textContent).toContain("Active");
+    expect(screen.page.textContent).toContain("finished");
+    expect(screen.page.textContent).not.toContain("was missed");
+  });
+
   it("shows what the server answered over a list that came meanwhile, then a newer list", async () => {
     let answer = (_: Answer) => {};
     server.machines = [listed([automation()])];

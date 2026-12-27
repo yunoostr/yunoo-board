@@ -499,3 +499,69 @@ it.effect(
       }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
+
+it.effect("a task deleted while it is saved comes back as a new one, that never ran", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-07-01T09:00:00.000Z"));
+    const sql = yield* SqlClient.SqlClient;
+    const duringSave = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const layerDependencies = Layer.mergeAll(
+      NodeCrypto.layer,
+      ManagedPolicy.layerTest(),
+      Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+      }),
+      // The save looks up the thread it is given: the task goes meanwhile.
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: () =>
+          Effect.flatten(Ref.get(duringSave)).pipe(
+            Effect.as({
+              projectId: "project-deleted",
+              deletedAt: null,
+              archivedAt: null,
+            } as never),
+          ),
+      }),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const input = yield* decodeUpsertInput({
+        id: "scheduled-task:deleted",
+        title: "Check",
+        prompt: "Check",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId: "project-deleted",
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      const { task } = yield* service.upsert(input);
+      yield* sql`UPDATE automation_tasks SET last_run_at = ${task.createdAt},
+        last_run_status = 'failed', last_run_error = 'Out of credit', run_count = 3`;
+      yield* TestClock.adjust("10 seconds");
+      // Kept, it says how its last run went.
+      expect((yield* service.upsert(input)).task).toMatchObject({
+        createdAt: task.createdAt,
+        lastRunError: "Out of credit",
+        runCount: 3,
+      });
+      yield* Ref.set(duringSave, service.delete({ id: task.id }).pipe(Effect.orDie));
+      const again = yield* service.upsert(
+        yield* decodeUpsertInput({ ...input, threadId: "thread:chosen", threadMode: "continue" }),
+      );
+      expect(again.task).toMatchObject({
+        createdAt: "2026-07-01T09:00:10.000Z",
+        lastRunAt: null,
+        lastRunStatus: "never",
+        lastRunError: null,
+        runCount: 0,
+      });
+    }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);

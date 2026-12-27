@@ -1396,7 +1396,8 @@ export const automationDefinition = (input: {
           step: failed,
           stepTitle: steps.get(failed)?.title ?? "",
           tries: pause.tries,
-          reason: pause.reason,
+          // It names the item, which differs from a run to the next when the state is gone for all.
+          reason: pause.failure?.code === "missingState" ? "" : pause.reason,
           failure: pause.failure ?? { code: "failed" },
           ...(item === null ? {} : { about: item }),
         })

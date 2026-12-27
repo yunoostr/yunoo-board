@@ -16,6 +16,7 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { botMailIdFromThreadMessage } from "@yunoo/contracts";
 import { resolveUserMessagePresentation } from "@yunoo/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
+import { useAutomationOfTask } from "../../state/automations";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironment, useEnvironmentMachines } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -368,6 +369,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
   const { text, scheduledTaskId } = resolveUserMessagePresentation(row.message);
+  const toScheduledTask = useScheduledTaskLink();
   const summary =
     useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ??
     text.trim().split(/\r?\n/, 1)[0] ??
@@ -423,8 +425,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
           <div className="flex shrink-0 items-center gap-2">
             {scheduledTaskId ? (
               <Link
-                to="/settings/scheduled-tasks"
-                search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
+                {...toScheduledTask(ctx.activeThreadEnvironmentId, scheduledTaskId)}
                 className="rounded-sm text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <T>Open automation</T>
@@ -454,6 +455,20 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
       ) : null}
     </div>
   );
+}
+
+/** Where a scheduled task opens: its automation, or its settings while automations are off. */
+export function useScheduledTaskLink() {
+  const automationOf = useAutomationOfTask();
+  return (environmentId: EnvironmentId, taskId: ScheduledTaskId) => {
+    const automationId = automationOf(environmentId, taskId);
+    return automationId === undefined
+      ? ({ to: "/settings/scheduled-tasks", search: { environmentId, taskId } } as const)
+      : ({
+          to: "/automations/$environmentId/$automationId",
+          params: { environmentId, automationId },
+        } as const);
+  };
 }
 
 export function useScheduledTaskTitle(
