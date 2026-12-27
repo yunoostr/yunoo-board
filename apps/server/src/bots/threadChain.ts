@@ -168,20 +168,28 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       WHERE task.subagent_id IS NULL OR task.child_thread_id IS NOT NULL
     ),
     -- What came back from a copy, unless a person's own message brought it: it counts as of the turn
-    -- it comes from and of the merge, with who asked for the merge.
+    -- it comes from and of the merge, with who asked for the merge. A turn cancelled before it
+    -- started leaves it to the next one that starts.
     merged AS (
       SELECT transfer.source_thread_id AS copy, transfer.payload_json AS payload,
         json_extract(transfer.payload_json, '$.createdAt') AS asked,
         json_extract(source.payload_json, '$.completedAt') AS ended
-      FROM since
-      JOIN orchestration_v2_projection_runs AS run ON run.run_id = since.run_id
-        AND json_extract(run.payload_json, '$.userMessageId') = since.message_id
-      JOIN orchestration_v2_projection_context_transfers AS transfer
-        ON transfer.target_thread_id = ${id} AND transfer.target_run_id = run.run_id
-          AND transfer.type = 'merge_back'
+      FROM orchestration_v2_projection_context_transfers AS transfer
+      JOIN orchestration_v2_projection_runs AS carrier ON carrier.run_id = transfer.target_run_id
+      JOIN orchestration_v2_projection_runs AS run ON run.run_id = (
+        SELECT later.run_id FROM orchestration_v2_projection_runs AS later
+        WHERE later.thread_id = ${id} AND later.ordinal >= carrier.ordinal
+          AND (later.status <> 'queued' OR later.run_id = carrier.run_id)
+          AND NOT (later.status = 'cancelled'
+            AND json_extract(later.payload_json, '$.startedAt') IS NULL)
+        ORDER BY later.ordinal LIMIT 1
+      )
+      JOIN since ON since.run_id = run.run_id
+        AND since.message_id = json_extract(run.payload_json, '$.userMessageId')
       LEFT JOIN orchestration_v2_projection_runs AS source
         ON source.run_id = json_extract(transfer.payload_json, '$.sourcePoint.runId')
-      WHERE edited OR NOT typed
+      WHERE transfer.target_thread_id = ${id} AND transfer.type = 'merge_back'
+        AND (edited OR NOT typed)
     ),
     -- What an agent answered: it counts at once in the turn that waits for it, or once a turn takes
     -- the message that carries it.
