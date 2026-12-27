@@ -41,7 +41,7 @@ import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { makeServerStop, ServerStop } from "../serverStop.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
-import { every, Tick } from "./triggers.ts";
+import { every, Tick, webhook, WebhookRequest } from "./triggers.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
 import { step, wait, workflow, type WorkflowDefinition } from "./workflow.ts";
@@ -862,6 +862,55 @@ it.effect.each([
       assert.strictEqual(reads.count, readings);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a call stored once its engine is gone, then sent again, makes one run that goes on",
+  () =>
+    Effect.gen(function* () {
+      const storing = yield* Deferred.make<void>();
+      const { publish, runtime, stored } = yield* published({
+        made: (version) =>
+          workflow(
+            "beside",
+            { version, payload: WebhookRequest, returns: Schema.String, triggers: [webhook("in")] },
+            () =>
+              Effect.map(wait("go", { returns: Schema.String }), (said) =>
+                Option.getOrElse(said, () => "nobody"),
+              ),
+          ),
+        // Far longer than a reload waits for the starts under way.
+        store: slowStore(
+          Deferred.succeed(storing, undefined).pipe(
+            Effect.andThen(Effect.sleep("30 seconds")),
+            Effect.andThen(clockRuns.close),
+          ),
+        ),
+      });
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const path = (yield* workflows.hooks)[0]?.path.split("/") ?? [];
+        const deliver = workflows.deliver({
+          hookId: decodeURIComponent(path[3] ?? ""),
+          token: path[4] ?? "",
+          request: { method: "POST", headers: { "webhook-id": "one" }, query: "", body: "hello" },
+        });
+        const call = yield* Effect.forkChild(deliver);
+        yield* Deferred.await(storing);
+        yield* publish(2);
+        // Its engine went away under it, so the sender may not hear that the run is stored.
+        yield* Fiber.await(call);
+        yield* clockRuns.open;
+        const again = Option.getOrThrow(yield* deliver);
+        const runs = yield* workflows.list();
+        assert.deepStrictEqual(
+          runs.map(({ runId }) => runId),
+          [again.runId],
+        );
+        assert.deepStrictEqual(yield* stored, [1]);
+        assert.strictEqual(yield* seeThrough("called"), "completed");
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("waits for a start that came during a reload when another publication follows", () =>

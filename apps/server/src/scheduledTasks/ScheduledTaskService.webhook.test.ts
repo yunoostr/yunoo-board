@@ -5,6 +5,7 @@ import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   type ManagedPolicyDocument,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ScheduledTaskUpsertInput,
   SecretRequestError,
 } from "@yunoo/contracts";
@@ -832,6 +833,53 @@ it.effect("a flood of calls signed wrong keeps none signed well from starting", 
       assert.equal((yield* call("another"))._tag, "rate_limited");
     }),
   ),
+);
+
+it.effect.each([true, false])(
+  "takes sixty calls a minute whose prompt is too long, beside those that start, signed: %s",
+  (isSigned) =>
+    withService(({ service, sql, launches }) =>
+      Effect.gen(function* () {
+        const secret = "secret-of-a-test-only";
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({
+            prompt: "Read {{body.text}}",
+            schedule: {
+              type: "webhook",
+              ...(isSigned
+                ? { signature: { header: "signature", encoding: "hex", prefix: "", secret } }
+                : {}),
+            },
+          }),
+        );
+        const call = (length: number) => {
+          const bodyText = JSON.stringify({ text: "x".repeat(length) });
+          const signature = NodeCrypto.createHmac("sha256", secret).update(bodyText).digest("hex");
+          return service.triggerWebhook(
+            requestFor(task, {
+              headers: { "content-type": "application/json", signature },
+              body: new TextEncoder().encode(bodyText),
+              bodyText,
+            }),
+          );
+        };
+        const tooLong = call(PROVIDER_SEND_TURN_MAX_INPUT_CHARS);
+        const answers = yield* Effect.forEach(Array.from({ length: 63 }), () => tooLong);
+        assert.deepEqual(
+          answers.map((answer) => ("outcome" in answer ? answer.outcome : answer._tag)),
+          Array.from({ length: 63 }, (_, at) => (at < 60 ? "prompt_too_long" : "rate_limited")),
+        );
+        // Past the limit, nothing more is written of them.
+        const written = sql<{ readonly changes: number }>`SELECT total_changes() AS changes`;
+        const before = yield* written;
+        assert.equal((yield* tooLong)._tag, "rate_limited");
+        assert.deepEqual(yield* written, before);
+        assert.deepInclude(yield* call(1), { _tag: "accepted", outcome: "accepted" });
+        yield* Queue.take(launches);
+        yield* TestClock.adjust("61 seconds");
+        assert.deepInclude(yield* tooLong, { outcome: "prompt_too_long" });
+      }),
+    ),
 );
 
 it.effect.each([true, false])(

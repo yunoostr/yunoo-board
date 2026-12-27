@@ -4,8 +4,12 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Stream from "effect/Stream";
 import * as Etag from "effect/http/Etag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -21,7 +25,8 @@ import {
   type WebhookTriggerRequest,
   type WebhookTriggerResult,
 } from "./ScheduledTaskService.ts";
-import { WEBHOOK_MAX_BODY_BYTES } from "./webhookRoute.ts";
+import { layerKnownAddresses } from "./testing/knownAddresses.ts";
+import { WEBHOOK_MAX_BODY_BYTES } from "./WebhookIntake.ts";
 import * as WebhookRoute from "./webhookRoute.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -50,16 +55,29 @@ const hooks = Layer.mock(Workflows.Workflows)({
     ),
 });
 
-const handlerFor = (
+const layerFor = (
   trigger: (
     request: WebhookTriggerRequest,
   ) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>,
 ) =>
+  HttpApiBuilder.layer(WebhookTestApi).pipe(
+    Layer.provide(WebhookRoute.layer),
+    Layer.provide(
+      layerKnownAddresses([
+        ...["tok", "slow", "busy", "stopping"].map((token) => ({
+          hookId: "wf-inbound.push",
+          token,
+        })),
+        { hookId: "id", token: "tok" },
+      ]),
+    ),
+    Layer.provide(Layer.mock(ScheduledTaskService)({ triggerWebhook: trigger })),
+    Layer.provide([hooks, ManagedPolicy.layerTest()]),
+  );
+
+const handlerFor = (trigger: Parameters<typeof layerFor>[0]) =>
   HttpRouter.toWebHandler(
-    HttpApiBuilder.layer(WebhookTestApi).pipe(
-      Layer.provide(WebhookRoute.layer),
-      Layer.provide(Layer.mock(ScheduledTaskService)({ triggerWebhook: trigger })),
-      Layer.provide([hooks, ManagedPolicy.layerTest()]),
+    layerFor(trigger).pipe(
       Layer.provide(
         HttpPlatform.layer.pipe(
           Layer.provideMerge(NodeServices.layer),
@@ -183,6 +201,44 @@ describe("webhook route", () => {
     }),
   );
 
+  it.effect("reads over a real connection what a known address is sent, and only that", () =>
+    Effect.gen(function* () {
+      const client = yield* HttpClient.HttpClient;
+      const send = (path: string, size: number, sized = true) => {
+        const body = new Uint8Array(size).fill(120);
+        return client
+          .execute(
+            HttpClientRequest.post(path).pipe(
+              sized
+                ? HttpClientRequest.bodyUint8Array(body)
+                : HttpClientRequest.bodyStream(Stream.make(body)),
+            ),
+          )
+          .pipe(Effect.map(({ status }) => status));
+      };
+      const known = "/api/hooks/wf-inbound.push/tok";
+      const before = workflowDeliveries.length;
+      expect(yield* send(known, 300_000)).toBe(202);
+      expect(yield* send(known, 300_000, false)).toBe(202);
+      expect(yield* send(known, 0)).toBe(202);
+      expect(workflowDeliveries.slice(before).map(({ request }) => request.body.length)).toEqual([
+        300_000, 300_000, 0,
+      ]);
+      expect(yield* send(known, WEBHOOK_MAX_BODY_BYTES + 1, false)).toBe(413);
+      expect(yield* send("/api/hooks/wf-inbound.push/wrong", 300_000)).toBe(404);
+      expect(yield* send("/api/hooks/wf-other.push/tok", 300_000, false)).toBe(404);
+      // The connections it turned away hold up none that comes after.
+      expect(yield* send(known, 1)).toBe(202);
+    }).pipe(
+      Effect.provide(
+        HttpRouter.serve(
+          layerFor(() => Effect.succeed({ _tag: "not_found" })),
+          { disableListenLog: true, disableLogger: true },
+        ).pipe(Layer.provideMerge(NodeHttpServer.layerTest)),
+      ),
+    ),
+  );
+
   it("keeps a browser's session cookie out of the request a task reads", async () => {
     const received: Array<WebhookTriggerRequest> = [];
     const { handler, dispose } = handlerFor((request) => {
@@ -216,6 +272,9 @@ describe("webhook route", () => {
     try {
       const big = new Uint8Array(WEBHOOK_MAX_BODY_BYTES + 1);
       expect((await handler(post("/api/hooks/id/tok", big))).status).toBe(413);
+      // An address nobody has reads the same whatever is sent to it.
+      const unknown = await handler(post("/api/hooks/id/wrong", big));
+      expect([unknown.status, await unknown.json()]).toEqual([404, { error: "hook_not_found" }]);
       expect((await handler(post("/api/hooks/id", "{}"))).status).toBe(404);
       expect((await handler(post("/api/hooks/id/tok/extra", "{}"))).status).toBe(404);
       expect((await handler(post("/api/hooks/%E0/tok", "{}"))).status).toBe(404);
