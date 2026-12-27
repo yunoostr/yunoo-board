@@ -65,6 +65,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, how a loop is stopped, and what comes to you.
 - [Issues](./issues.md) - Issues kept by Yunoo, and assigning one to a bot that posts a plan and waits for your go.
+- [Let an online service start an automation](./automation-calls.md) - Open one address to the Internet, what becomes public, and what closes it.
 
 ### Everyday workflow
 

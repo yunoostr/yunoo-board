@@ -9610,6 +9610,8 @@
   "834eedadb9ad7fcd": "Outro serviço chama este endereço quando algo acontece nele, e a automação começa.",
   "4d8d46175c42d6e8": "Este dispositivo não pode ver o endereço: ele pode ver as automações, não alterá-las.",
   "dbe53bc165c60212": "Não foi possível ler o endereço.",
+  "5b17caafe690dd98": "Este é o endereço dela na Internet: passe-o ao seu serviço.",
+  "d79fda164a72c4b1": "Este é para os seus dispositivos. O endereço dela na Internet aparece aqui enquanto puder ser acessado.",
   "c0d8a8d35995533f": "O endereço não foi copiado: o seu navegador recusou.",
   "e3a08b14007e4032": "O endereço mudou. Copie-o e passe ao seu serviço.",
   "e50155092537f825": "Não foi possível mudar o endereço: o antigo ainda funciona.",
@@ -9895,6 +9897,103 @@
   "525d322b7d640dc7": "Ela ainda não foi iniciada. Cada vez que isso acontecer, aparecerá aqui com o que ela fez.",
   "72a60e13f5c8ce59": "Mostrar as mais antigas",
   "5d6dcaba35aea90b": "Cada vez que ela foi iniciada",
+  "ba7fb33240cf5cd5": [
+    "O Yunoo abre o endereço com o Tailscale, que ",
+    ["machine"],
+    " não tem. Instale-o lá e entre na sua conta."
+  ],
+  "342503407703390a": "Baixar o Tailscale",
+  "01a33f6b1f628caf": [
+    "O Tailscale está parado ou desconectado em ",
+    ["machine"],
+    ". Inicie-o lá e entre na sua conta."
+  ],
+  "e363c99b1943af86": [
+    "O Tailscale é antigo demais em ",
+    ["machine"],
+    ". Atualize-o lá para a versão 1.102 ou mais recente."
+  ],
+  "e129815787b9f218": [
+    "O Tailscale não tem um endereço seguro para ",
+    ["machine"],
+    ". Na sua conta do Tailscale, ative o MagicDNS e os certificados HTTPS."
+  ],
+  "6f86df401b1cadeb": "Abrir essas configurações",
+  "078a1ce9ed1680a3": [
+    "Sua conta do Tailscale não deixa ",
+    ["machine"],
+    " abrir um endereço para a Internet. Permita isso lá: o Tailscale chama isso de Funnel."
+  ],
+  "c7c4799482113c88": "Como permitir",
+  "d78432e42ee05abb": [
+    "O Tailscale não aceita ordens do Yunoo em ",
+    ["machine"],
+    ". Execute isto lá como administrador, com o nome da conta em que o Yunoo roda:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "O Tailscale não aceita ordens do Yunoo em ",
+    ["machine"],
+    ". Execute o Yunoo lá com uma conta de administrador."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "O Tailscale já usa as portas 8443 e 10000 de ",
+    ["machine"],
+    " para outra coisa. Libere uma delas lá."
+  ],
+  "538347fea26ef030": [
+    "Outra coisa em ",
+    ["machine"],
+    " ocupou a porta deste endereço. Libere-a lá. Ou feche todos os endereços abertos para a Internet e abra-os de novo: eles vão mudar."
+  ],
+  "6cb9e5d9969b6aba": [
+    "Todo o Yunoo em ",
+    ["machine"],
+    " já está aberto para a Internet, pelo Tailscale. Feche isso primeiro: aqui, só este endereço seria aberto."
+  ],
+  "aa1930ff70108136": "O que o Yunoo salvou desta automação ainda não começa com uma chamada. Tente novamente em instantes.",
+  "e562f95c5c8eaf89": [["organization"], " não permite isso em ", ["machine"], "."],
+  "b5d8df7c85ac0417": "Sua organização",
+  "465d18f7ce7723be": "Não foi possível abrir o endereço para a Internet.",
+  "41c7b1e934c9fc40": "Abrir este endereço para a Internet?",
+  "863747d12f7b6db8": "Qualquer serviço on-line poderá chamá-lo. Ele continua secreto, e só as chamadas assinadas pelo seu serviço iniciam a automação.",
+  "7f5fcf2883e94cc9": "Qualquer serviço on-line poderá chamá-lo. Ele continua secreto, mas quem o descobrir pode iniciar a automação: as chamadas não são assinadas.",
+  "72ed675c5f85f4df": "Só este endereço é aberto, não o resto do Yunoo.",
+  "7e5ff3a9f251b88f": "O nome da máquina se torna público: ele está no endereço e em listas públicas de certificados.",
+  "b091368063f9ed70": "O endereço continua aberto com as mudanças que você aplicar depois, até você fechá-lo.",
+  "40e66c62c35adf3a": "Melhor: aplique antes as suas mudanças. Elas verificam a assinatura das chamadas, e a versão ativa não.",
+  "01fd9b5984ac4b89": "Melhor: verifique a assinatura das chamadas, nas opções avançadas, se o seu serviço as assina.",
+  "7238814f92f78c17": "Aceito que chamadas sem assinatura iniciem esta automação",
+  "49035d9b3ea350d8": "Nenhuma resposta chegou, e o endereço não está aberto. Tente novamente.",
+  "8032a383d2052f36": "Abrir para a Internet",
+  "f5591903c47b9e5c": "Fechar este endereço para a Internet?",
+  "d58f7becc3934975": "Os serviços on-line não poderão mais chamá-lo. Seus dispositivos ainda poderão.",
+  "2753f9e924d71656": "Fechar para a Internet",
+  "032a9775bac866b1": [
+    "Sem conexão com ",
+    ["machine"],
+    ": não se sabe se este endereço está aberto para a Internet."
+  ],
+  "ea6f88ffa83196a2": "Nenhuma resposta chegou: este endereço pode estar aberto para a Internet.",
+  "f1527ae40a1f99aa": "Só os seus dispositivos. Um serviço on-line como o Stripe precisa da Internet.",
+  "c87a4df0c539351b": "Aberto para a Internet assim que a automação estiver ativa. Para obter antes disso o endereço para o seu serviço, espere uma chamada acima.",
+  "f6f69003df24e8b1": "As chamadas da Internet não entram: este endereço só aceita as assinadas, e suas alterações não verificam mais a assinatura. Ative essa verificação de novo nas opções avançadas.",
+  "a555fffc89f52c59": "Você o abriu para a Internet. Por enquanto não se sabe se ele pode ser acessado.",
+  "4e49fc87ce6b7727": "Abrindo para a Internet…",
+  "ac178d809f15e296": "Aberto para a Internet. Quem conhece o endereço pode iniciar a automação: as chamadas não precisam de assinatura.",
+  "c078233cb85097b6": "Aberto para a Internet. Só as chamadas assinadas pelo seu serviço iniciam a automação.",
+  "2d3e6c3729727408": "Você o abriu para a Internet, mas ele não pode ser acessado.",
+  "82bae19370780d87": "Verificar novamente",
+  "7e2c4199fe2dd3ee": "O Yunoo tenta de novo sozinho a cada minuto.",
+  "0a51c0468a2b30f2": "Na primeira vez, os serviços on-line podem levar dez minutos para encontrá-lo.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " não recebe nada enquanto está em repouso ou desligado. Para chamadas a qualquer hora, use uma máquina que fique ligada, como um VPS."
+  ],
+  "4b3dc75cdf6a585c": "Não foi possível fechá-lo: ele ainda está aberto para a Internet. Tente novamente.",
+  "b4c75b9ab00de82f": "Este dispositivo não pode abri-lo para a Internet nem fechá-lo: ele não pode gerenciar o acesso ao Yunoo.",
+  "7cb8fffa83af04d9": "O endereço dela se fecha para a Internet, porque as chamadas não são mais assinadas: os serviços on-line não poderão mais chamá-lo. Você pode abri-lo de novo depois.",
+  "328bb0fd1ea6360e": "O endereço dela se fecha para a Internet, porque uma chamada não a inicia mais: os serviços on-line não poderão mais chamá-lo.",
+  "84055aeca58f63a8": "O endereço dela está aberto para a Internet, e você aceitou chamadas sem assinatura: quem o conhece vai iniciar esta nova versão.",
   "ad12bb645ac898c8": "Nada a escrever: o texto estava vazio",
   "0b3aa9010662430d": ["Comentário em ", ["item"], " marcado como já publicado"],
   "8d5bf9548766c607": [["name"], " terminou"],
@@ -10955,6 +11054,9 @@
   "48560f12e066a594": "o projeto dela não foi encontrado",
   "00e51da6c85eeb2a": "chamada recusada, muitas chegaram de uma vez",
   "2ad0814846884156": "chamada recusada, a assinatura está errada",
+  "a5156427dc123b15": "o endereço dela foi fechado para a Internet: ela não verifica mais a assinatura das chamadas",
+  "c689a57327001084": "o endereço dela foi fechado para a Internet: ela não começa mais com uma chamada",
+  "42263298bbe1b53d": "o endereço dela foi fechado para a Internet: o Yunoo não conseguiu saber se você o abriu aqui, por exemplo porque os dados dele foram copiados ou restaurados. Abra-o de novo se precisar",
   "04e266066a888e92": "chamada recusada, a automação estava desligada",
   "b4741376acbaa2d7": "chamada recebida, mas a execução não pôde começar",
   "da600724d396fe18": "ignorada, a mesma chamada chegou de novo",
@@ -12846,7 +12948,6 @@
   "ab3eb29c2afd79f9": "Precisa de resposta",
   "bb587c71ad619254": "Não foi possível carregar os subagentes",
   "56a3cb02e961194c": "Nenhum subagente ainda",
-  "82bae19370780d87": "Verificar novamente",
   "16a8dea865f34121": "Projeto de destino",
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "32cfc1bf9dd250a7": "Alterar pasta do projeto",

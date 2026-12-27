@@ -14,8 +14,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
 
 const DoorState = Schema.Struct({
-  /** Every address open in the database, and for a moment one about to be. */
-  open: Schema.Array(AutomationId),
+  /**
+   * Every address open in the database, and for a moment one about to be. Each with whether its
+   * owner agreed that its calls need no signature, which an older backup can bring back too.
+   */
+  open: Schema.Array(Schema.Struct({ id: AutomationId, allowsUnsigned: Schema.Boolean })),
   /** The port services were given. */
   servePort: Schema.NullOr(Schema.Int),
   /** What holds the door open, which a server that died with its guard leaves behind. */

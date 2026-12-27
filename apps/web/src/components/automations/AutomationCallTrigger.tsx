@@ -1,9 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   AUTOMATION_TRIGGER_ID,
+  AuthAccessWriteScope,
   AutomationGraphError,
   type AutomationCallWait,
   type AutomationHook,
   type AutomationId,
+  type AutomationInternet,
+  type AutomationInternetDoor,
   type AutomationTrigger,
   type EnvironmentId,
 } from "@yunoo/contracts";
@@ -19,16 +23,19 @@ import {
   PlayIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { type ReactNode, use, useEffect, useState } from "react";
+import { type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
+import { environmentCatalog } from "~/connection/catalog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useEnvironmentOutOfReach } from "~/hooks/useEnvironmentDisconnectDelay";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { useEnvironmentPresentation } from "~/state/presentation";
 import { useEnvironmentQuery } from "~/state/query";
+import { useEnvironmentScopeDenied } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { Button } from "../ui/button";
@@ -39,11 +46,16 @@ import { Switch } from "../ui/switch";
 import {
   callInfoName,
   callPaths,
+  type AddressKnown,
+  internetStanding,
+  isKnownOpen,
+  learnAddress,
   onlyItsComputerCalls,
   shownAddress,
 } from "./automationCall.logic";
 import { Missing, StillToFill } from "./automationFields";
 import { exampleOf } from "./automationInfos";
+import { WhoCanCall } from "./AutomationInternet";
 
 type CallTrigger = Extract<AutomationTrigger, { readonly type: "webhook" }>;
 type ReceivedCall = Extract<AutomationCallWait, { readonly kind: "received" }>;
@@ -60,6 +72,10 @@ export interface CalledAutomation {
   readonly mayWrite: boolean;
   /** Whether the version already applied checks signatures; null while none is started by calls. */
   readonly checksNow: boolean | null;
+  /** The version already applied: applying another can close the address to the Internet. */
+  readonly version: number | null;
+  /** Who may call it, for a device that cannot read its address; absent from an older server. */
+  readonly internet: AutomationInternet | undefined;
   /** Opens the history, where the calls that started nothing are too. */
   readonly onHistory: () => void;
   /** A key was saved: what was refused for want of one no longer is. */
@@ -219,18 +235,22 @@ function CallCard(props: {
   );
 }
 
-/** Listens for as long as it is on the screen, two minutes at most, then shows what came. */
+/** One call waited for, two minutes at most: null until this screen asks. */
+const useWait = (environmentId: EnvironmentId, id: AutomationId, listening: boolean) =>
+  useEnvironmentQuery(
+    listening ? automationEnvironment.waitForCall({ environmentId, input: { id } }) : null,
+  );
+type Wait = ReturnType<typeof useWait>;
+
+/** That it listens, then shows what came. */
 function Listening(props: {
   readonly environmentId: EnvironmentId;
   readonly called: CalledAutomation;
+  readonly wait: Wait;
   readonly onStop: () => void;
 }) {
   const gt = useGT();
-  const { environmentId, called } = props;
-  const { id } = called;
-  const wait = useEnvironmentQuery(
-    automationEnvironment.waitForCall({ environmentId, input: { id } }),
-  );
+  const { environmentId, called, wait } = props;
   const again = (
     <Button variant="outline" size="sm" className="self-start" onClick={wait.refresh}>
       <PlayIcon />
@@ -285,10 +305,12 @@ function Listening(props: {
 function TryCall(props: {
   readonly environmentId: EnvironmentId;
   readonly called: CalledAutomation;
+  readonly wait: Wait;
+  readonly listening: boolean;
+  readonly onListen: (listening: boolean) => void;
 }) {
   const gt = useGT();
-  const { called } = props;
-  const [listening, setListening] = useState(false);
+  const { called, listening } = props;
   return (
     <Section title={gt`Try it`}>
       <p className="text-sm text-muted-foreground">
@@ -304,14 +326,15 @@ function TryCall(props: {
         <Listening
           environmentId={props.environmentId}
           called={called}
-          onStop={() => setListening(false)}
+          wait={props.wait}
+          onStop={() => props.onListen(false)}
         />
       ) : (
         <Button
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => setListening(true)}
+          onClick={() => props.onListen(true)}
         >
           <PlayIcon />
           {gt`Wait for a call`}
@@ -482,15 +505,16 @@ export function CallTriggerFields(props: {
   const { id, mayWrite } = called;
   const readHook = useAtomCommand(automationEnvironment.hook, { reportFailure: false });
   const rotateHook = useAtomCommand(automationEnvironment.rotateHook, { reportFailure: false });
+  const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const [hook, setHook] = useState<AutomationHook | "reading" | "failed">("reading");
   const [changed, setChanged] = useState<"yes" | "no" | "unknown" | null>(null);
   const [changing, setChanging] = useState(false);
   const missing = use(Missing);
   const checks = trigger.verifySignature === true;
-  const known = typeof hook === "string" ? null : hook;
+  const hookRead = typeof hook === "string" ? null : hook;
   const [opened, setOpened] = useState<boolean | null>(null);
   // Publishing refused for want of a key opens the options: the field that settles it is there.
-  const open = missing.has("key") && known?.hasKey === false ? true : (opened ?? false);
+  const open = missing.has("key") && hookRead?.hasKey === false ? true : (opened ?? false);
   const baseUrl = useEnvironmentHttpBaseUrl(environmentId);
   const { presentation } = useEnvironmentPresentation(environmentId);
   const target = presentation?.entry.target;
@@ -507,20 +531,85 @@ export function CallTriggerFields(props: {
   const [copyFailed, setCopyFailed] = useState(false);
   /** The address before a change whose answer never came: the next one read says if it changed. */
   const [doubted, setDoubted] = useState<string | null>(null);
+  // Only a server that can open the address says whether it did.
+  const doorSays = useEnvironmentQuery(
+    (hookRead?.internet ?? called.internet) === undefined
+      ? null
+      : automationEnvironment.internetDoor({ environmentId, input: {} }),
+  );
+  // What the editor was loaded with is only for the first look: what is learned since replaces it.
+  const [learned, setLearned] = useState<AddressKnown>({
+    internet: called.internet,
+    list: null,
+    doubt: null,
+  });
+  const isLost = useEnvironmentOutOfReach(
+    environmentId,
+    presentation?.connection.phase ?? "connected",
+  );
+  const listed = learnAddress(id, learned, { kind: "listed", door: doorSays.data });
+  const known = isLost ? learnAddress(id, listed, { kind: "lost" }) : listed;
+  if (known !== learned) setLearned(known);
+  const learnAnswer = (
+    internet: AutomationInternet | undefined,
+    since: AutomationInternetDoor | null,
+  ) => setLearned((now) => learnAddress(id, now, { kind: "answered", internet, since }));
+  const takeHook = (next: AutomationHook, since: AutomationInternetDoor | null) => {
+    setHook(next);
+    learnAnswer(next.internet, since);
+  };
   const askHook = useStableCallback(async (before: string | null = doubted) => {
     const result = await readHook({ environmentId, input: { id } });
-    if (result._tag !== "Success") return setHook("failed");
-    setHook(result.value);
-    if (before === null) return;
-    setDoubted(null);
-    setChanged(result.value.path === before ? "no" : "yes");
+    if (result._tag !== "Success") {
+      setLearned((now) => learnAddress(id, now, { kind: "unanswered" }));
+      // What was read before still stands, unless a change of address put it in doubt.
+      setHook((now) => (typeof now === "string" ? "failed" : now));
+      return null;
+    }
+    takeHook(result.value, known.list);
+    if (before !== null) {
+      setDoubted(null);
+      setChanged(result.value.path === before ? "no" : "yes");
+    }
+    return result.value;
   });
+  /** Reads who may call it. A device that may not see the address asks for the automation. */
+  const askInternet = useStableCallback(async () => {
+    if (mayWrite) return (await askHook())?.internet ?? null;
+    const result = await read({ environmentId, input: { id } });
+    if (result._tag !== "Success") {
+      setLearned((now) => learnAddress(id, now, { kind: "unanswered" }));
+      return null;
+    }
+    learnAnswer(result.value.internet, known.list);
+    return result.value.internet ?? null;
+  });
+  const [listening, setListening] = useState(false);
+  const wait = useWait(environmentId, id, listening);
+  const mayOpen = !useEnvironmentScopeDenied(environmentId, AuthAccessWriteScope) && mayWrite;
+  const door = doorSays.error === null ? doorSays.data : null;
+  const standing = internetStanding({
+    known,
+    door,
+    showsUnsigned: called.onCall === "shows" && !checks,
+    takesCalls:
+      called.onCall !== "shows" ||
+      (listening && wait.error === null && wait.data?.kind === "waiting"),
+  });
+  // Again once another version runs, which may close it, and on each new connection.
+  const connections = useAtomValue(environmentCatalog.sessionGenerationAtom(environmentId));
+  const moment = `${called.version} ${connections}`;
+  const askedAt = useRef<string | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server for a secret no cache may keep
   useEffect(() => {
-    if (mayWrite) void askHook();
-  }, [mayWrite, askHook]);
+    if (isLost) askedAt.current = null;
+    if (isLost || askedAt.current === moment) return;
+    askedAt.current = moment;
+    void askInternet();
+  }, [askInternet, isLost, moment]);
 
-  const address = known === null || baseUrl === null ? null : new URL(known.path, baseUrl).href;
+  const base = standing === "open" ? (door?.origin ?? null) : baseUrl;
+  const address = hookRead === null || base === null ? null : new URL(hookRead.path, base).href;
   const here = onlyItsComputerCalls({
     baseUrl,
     target: target?._tag,
@@ -538,7 +627,7 @@ export function CallTriggerFields(props: {
     setChanging(true);
     const result = await rotateHook({ environmentId, input: { id } });
     if (result._tag === "Success") {
-      setHook(result.value);
+      takeHook(result.value, known.list);
       setChanged("yes");
     } else {
       setHook("reading");
@@ -593,6 +682,13 @@ export function CallTriggerFields(props: {
             </Button>
           </div>
         )}
+        {!mayWrite || !isKnownOpen(known) ? null : (
+          <p className="text-xs text-muted-foreground">
+            {standing === "open"
+              ? gt`This is its address on the Internet: give it to your service.`
+              : gt`This one is for your devices. Its address on the Internet shows here while it can be reached.`}
+          </p>
+        )}
         {copyFailed ? (
           <p role="alert" className="text-xs text-destructive-foreground">
             {gt`The address was not copied: your browser refused it.`}
@@ -608,17 +704,41 @@ export function CallTriggerFields(props: {
           </p>
         )}
       </Section>
-      {mayWrite ? <TryCall environmentId={environmentId} called={called} /> : null}
+      {mayWrite ? (
+        <TryCall
+          environmentId={environmentId}
+          called={called}
+          wait={wait}
+          listening={listening}
+          onListen={setListening}
+        />
+      ) : null}
       <Button variant="outline" size="sm" className="self-start" onClick={called.onHistory}>
         <HistoryIcon />
         {gt`See the history`}
       </Button>
       <Section title={gt`Who can call it`}>
-        <p className="text-sm text-muted-foreground">
-          {here
-            ? gt`Only ${{ machine }} itself, unless you opened it to others yourself.`
-            : gt`Any device that can reach ${{ machine }} and knows this address. An online service such as Stripe can only if ${{ machine }} is open to the Internet.`}
-        </p>
+        {known.internet === undefined || standing === null ? (
+          <p className="text-sm text-muted-foreground">
+            {here
+              ? gt`Only ${{ machine }} itself, unless you opened it to others yourself.`
+              : gt`Any device that can reach ${{ machine }} and knows this address. An online service such as Stripe can only if ${{ machine }} is open to the Internet.`}
+          </p>
+        ) : (
+          <WhoCanCall
+            environmentId={environmentId}
+            id={id}
+            machine={machine}
+            internet={known.internet}
+            standing={standing}
+            door={door}
+            isSigned={called.checksNow ?? checks}
+            signsLater={called.checksNow === false && checks}
+            mayOpen={mayOpen}
+            onHook={(next) => takeHook(next, known.list)}
+            onDoubt={askInternet}
+          />
+        )}
       </Section>
       <Collapsible open={open} onOpenChange={setOpened}>
         <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
@@ -651,13 +771,13 @@ export function CallTriggerFields(props: {
                 </p>
               )}
             </div>
-            {known === null ? null : (
+            {hookRead === null ? null : (
               <KeyField
                 environmentId={environmentId}
                 called={called}
-                hook={known}
+                hook={hookRead}
                 checks={checks}
-                onHook={setHook}
+                onHook={(next) => takeHook(next, known.list)}
               />
             )}
             <label className="flex items-center justify-between gap-3 text-sm">
@@ -673,13 +793,13 @@ export function CallTriggerFields(props: {
               <Fact label={gt`Limit`}>{gt`60 calls a minute`}</Fact>
               <Fact label={gt`Runs on`}>{gt`${{ machine }}, which has to stay on`}</Fact>
             </dl>
-            {known === null ? null : (
+            {hookRead === null ? null : (
               <Button
                 variant="outline"
                 size="sm"
                 className="self-start"
                 disabled={changing}
-                onClick={() => void change(known.path)}
+                onClick={() => void change(hookRead.path)}
               >
                 {gt`Change the address`}
               </Button>

@@ -552,6 +552,12 @@ export function useEventLine() {
         return gt`call refused, too many came at once`;
       case "badSignature":
         return gt`call refused, its signature is wrong`;
+      case "closedUnsigned":
+        return gt`its address was closed to the Internet: it no longer checks the signature of calls`;
+      case "closedNoCall":
+        return gt`its address was closed to the Internet: it no longer starts on a call`;
+      case "closedCopied":
+        return gt`its address was closed to the Internet: Yunoo could not tell that you opened it here, for example because its data was copied or restored. Open it again if you need it`;
       case "off":
         return gt`call refused, the automation was off`;
       case "couldNotStart":
