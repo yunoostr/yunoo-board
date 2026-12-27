@@ -194,6 +194,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       sourcePage: plain(trackers.pullRequests.sourcePage),
       notListingByCreation: plain(trackers.pullRequests.notListingByCreation),
       read: plain(trackers.pullRequests.read),
+      owns: plain(trackers.pullRequests.owns),
       comment: plain(trackers.pullRequests.comment),
       comments: plain(trackers.pullRequests.comments),
       label: plain(trackers.pullRequests.label),

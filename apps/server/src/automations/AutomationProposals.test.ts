@@ -15,7 +15,7 @@ import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts
 import * as AutomationProposals from "./AutomationProposals.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
-import { issueOf } from "./testing/fakeTracker.ts";
+import { issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 import { GRAPH, owned, SECRET, setUp } from "./testing/proposalServer.ts";
 
 const text = (value: string) => [{ text: value }];
@@ -838,6 +838,64 @@ it.effect("a bot's try reads only the issues of the project, where the owner's r
       assert.include(JSON.stringify(yield* runs.tryIt({ id, graph })), "Salaires");
     }),
   ),
+);
+
+const MOVED = [
+  {
+    what: "an issue moved to another team",
+    start: { type: "issueOpened", project: "project-1" },
+    step: { type: "issue", action: "read", project: "project-1" },
+    field: "issue",
+    to: "https://linear.app/atelier/issue/PRIV-3",
+    said: "not in the project's own team",
+  },
+  {
+    what: "a pull request of a repository that was transferred",
+    start: { type: "pullRequestOpened", project: "project-1" },
+    step: { type: "pullRequest", action: "read", project: "project-1" },
+    field: "pullRequest",
+    to: "https://github.com/private/vault/pull/7",
+    said: "not in a repository of the project",
+  },
+].flatMap((moved) => [
+  { ...moved, by: "as what it is tried on" },
+  { ...moved, by: "in a step" },
+]);
+
+it.effect.each(MOVED)(
+  "a bot's try does not read by its old address, $by, $what",
+  ({ start, step, field, to, said, by }) =>
+    withServer(({ tracker }) =>
+      Effect.gen(function* () {
+        const proposals = yield* AutomationProposals.AutomationProposals;
+        const createdAt = "2026-12-20T08:00:00.000Z";
+        const issue = issueOf({ key: "8", createdAt, title: "Salaires" });
+        const pullRequest = { ...pullRequestOf({ number: 7, createdAt }), title: "Salaires" };
+        tracker.issues.push(issue);
+        tracker.pullRequests.push(pullRequest);
+        const from = field === "issue" ? issue.url : pullRequest.url;
+        const { id } = yield* proposals.create(HUGO, "Lecture", [
+          { type: "setStart", start },
+          { type: "setStep", step: { id: "look", title: "", ...step, [field]: text(from) } },
+          { type: "link", link: { from: "trigger", to: "look" } },
+        ]);
+        const onItem = by === "as what it is tried on";
+        if (!onItem) {
+          yield* proposals.change(HUGO, id, [{ type: "setStart", start: { type: "manual" } }]);
+        }
+        const tried = proposals.tryIt(HUGO, id, ...(onItem ? [from] : [])).pipe(
+          Effect.map((result) => JSON.stringify(result)),
+          Effect.catch((error) => Effect.succeed(JSON.stringify([error, error.message]))),
+        );
+        // It reads it while it is the project's.
+        assert.include(yield* tried, "Salaires");
+        tracker.moveAway(from, to);
+        const shown = yield* tried;
+        assert.include(shown, said);
+        assert.notInclude(shown, "Salaires");
+        assert.notInclude(shown, to);
+      }),
+    ),
 );
 
 it.effect("tells the bots, and a project's states and labels, so many times an hour", () =>

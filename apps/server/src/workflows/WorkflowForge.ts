@@ -453,6 +453,11 @@ export class WorkflowForge extends Context.Service<
         pullRequest: PullRequestAddress,
         options?: { readonly anew?: boolean },
       ) => Effect.Effect<PullRequestDetail, WorkflowForgeError>;
+      /** Whether the pull request at an address is in one of the project's repositories. */
+      readonly owns: (pullRequest: {
+        readonly project: string;
+        readonly url: string;
+      }) => Effect.Effect<boolean, WorkflowForgeError>;
       readonly comment: (
         pullRequest: PullRequestAddress,
         body: string,
@@ -572,6 +577,7 @@ export const unavailable = WorkflowForge.of({
     sourcePage: missing("Pull requests"),
     notListingByCreation: missing("Pull requests"),
     read: missing("Pull requests"),
+    owns: missing("Pull requests"),
     comment: missing("Pull requests"),
     comments: missing("Pull requests"),
     label: missing("Pull requests"),
@@ -609,6 +615,7 @@ export const readingOnly = ({ issues, pullRequests }: WorkflowForge["Service"]) 
       sourcePage: pullRequests.sourcePage,
       notListingByCreation: pullRequests.notListingByCreation,
       read: pullRequests.read,
+      owns: pullRequests.owns,
       comments: pullRequests.comments,
       comment: heldBack,
       label: heldBack,
@@ -617,25 +624,46 @@ export const readingOnly = ({ issues, pullRequests }: WorkflowForge["Service"]) 
   });
 
 /**
- * `forge`, reading only the issues of the project they are asked for in. A project's account can
- * see other teams' issues, and whoever chooses the address is not always who may read them. A
- * pull request is held to its project's repositories already.
+ * `forge`, reading only what is of the project it is asked for in. A project's account can see other
+ * teams' issues, and whoever chooses the address is not always who may read them. What was moved
+ * keeps its old address, so where it was found is checked too, and the refusal does not tell it. In
+ * a project whose tracker no project is linked to, every issue the account sees is its own.
  */
-export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =>
-  WorkflowForge.of({
+export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) => {
+  const notOwn = (reason: string) => Effect.fail(new WorkflowForgeError({ reason }));
+  const otherIssue = notOwn("This issue is not in the project's own team or repository.");
+  const otherPullRequest = notOwn("This pull request is not in a repository of the project.");
+  /** Whether what was read is still the project's; not known, it is not. */
+  const isStill = (
+    owns: typeof issues.owns,
+    asked: { readonly project: string; readonly url: string },
+    found: { readonly url: string },
+  ) =>
+    found.url === asked.url
+      ? Effect.succeed(true)
+      : owns({ project: asked.project, url: found.url }).pipe(Effect.orElseSucceed(() => false));
+  return WorkflowForge.of({
     issues: {
       ...issues,
-      read: Effect.fn("WorkflowForge.readingOwn")(function* (issue, options) {
-        if (!("project" in issue) || !(yield* issues.owns(issue))) {
-          return yield* new WorkflowForgeError({
-            reason: "This issue is not in the project's own team or repository.",
-          });
-        }
-        return yield* issues.read(issue, options);
+      read: Effect.fn("WorkflowForge.readingOwn.issue")(function* (issue, options) {
+        if (!("project" in issue) || !(yield* issues.owns(issue))) return yield* otherIssue;
+        const found = yield* issues.read(issue, options);
+        return (yield* isStill(issues.owns, issue, found)) ? found : yield* otherIssue;
       }),
     },
-    pullRequests,
+    pullRequests: {
+      ...pullRequests,
+      // Its read refuses an address that is not in the project's repositories.
+      read: Effect.fn("WorkflowForge.readingOwn.pullRequest")(function* (pullRequest, options) {
+        if (!("project" in pullRequest)) return yield* otherPullRequest;
+        const found = yield* pullRequests.read(pullRequest, options);
+        return (yield* isStill(pullRequests.owns, pullRequest, found))
+          ? found
+          : yield* otherPullRequest;
+      }),
+    },
   });
+};
 
 export const layer = Layer.effect(
   WorkflowForge,
@@ -687,6 +715,22 @@ export const layer = Layer.effect(
       } satisfies IssueRef;
     });
 
+    /** The pull request an address names, and whether its repository is one of the project's. */
+    const repositoryOf = Effect.fn("WorkflowForge.repositoryOf")(function* (pullRequest: {
+      readonly project: string;
+      readonly url: string;
+    }) {
+      const projectId = yield* projectIdOf(pullRequest.project);
+      const parsed = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.link;
+      if (parsed === undefined) return { key: undefined, projectId, isOwn: false };
+      const key = normalizeThreadPullRequestKey(parsed);
+      // An address comes from text: the project's credentials act only on its own repositories.
+      const isOwn = yield* pullRequests
+        .ownsRepository(projectId, key.host, key.repository)
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
+      return { key, projectId, isOwn };
+    });
+
     const pullRequestRef = Effect.fn("WorkflowForge.pullRequestRef")(function* (
       pullRequest: PullRequestAddress,
     ) {
@@ -698,19 +742,13 @@ export const layer = Layer.effect(
           number: pullRequest.number,
         } satisfies PullRequestRef;
       }
-      const parsed = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.link;
-      if (parsed === undefined) {
+      const { key, projectId, isOwn } = yield* repositoryOf(pullRequest);
+      if (key === undefined) {
         return yield* new WorkflowForgeError({
           reason: `${pullRequest.url} is not a pull request address.`,
         });
       }
-      const key = normalizeThreadPullRequestKey(parsed);
-      const projectId = yield* projectIdOf(pullRequest.project);
-      // An address comes from text: the project's credentials act only on its own repositories.
-      const owned = yield* pullRequests
-        .ownsRepository(projectId, key.host, key.repository)
-        .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
-      if (!owned) {
+      if (!isOwn) {
         return yield* new WorkflowForgeError({
           reason: `${pullRequest.url} is not in a repository of the project ${pullRequest.project}.`,
         });
@@ -1136,6 +1174,7 @@ export const layer = Layer.effect(
           yield* pullRequestTouched(ref, detail);
           return detail;
         }),
+        owns: (pullRequest) => Effect.map(repositoryOf(pullRequest), ({ isOwn }) => isOwn),
         comment: Effect.fn("WorkflowForge.pullRequests.comment")(function* (pullRequest, body) {
           const ref = yield* pullRequestRef(pullRequest);
           yield* pullRequests.comment({ ...ref, body }).pipe(
