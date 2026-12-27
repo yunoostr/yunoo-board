@@ -1,0 +1,452 @@
+import {
+  type AutomationListResult,
+  AutomationNotFoundError,
+  AutomationId,
+  AutomationRunError,
+  type AutomationRunSource,
+  type AutomationStepToFix,
+  EnvironmentId,
+  WorkflowMovedOnError,
+  type WorkflowRunDetail,
+  type WorkflowStep,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import type { EnvironmentAutomations } from "../../state/automations";
+
+type Reply = AsyncResult.AsyncResult<object | null, Error>;
+const { server, stubs } = vi.hoisted(() => ({
+  stubs: () => import("./testing/nativeStubs"),
+  server: {
+    machine: null as EnvironmentAutomations | null,
+    source: null as AutomationRunSource | null,
+    detail: null as WorkflowRunDetail | null,
+    toFix: null as AutomationStepToFix | null,
+    failure: null as Error | null,
+    /** What the server does with what it is sent. */
+    does: {} as Record<string, () => Reply | Promise<Reply>>,
+    sent: [] as Array<{ readonly what: string; readonly input: object }>,
+    alert: vi.fn(),
+    refresh: vi.fn(),
+    navigate: vi.fn(),
+  },
+}));
+
+vi.mock("react-native", stubs);
+vi.mock("uniwind", stubs);
+vi.mock("react-native-safe-area-context", stubs);
+vi.mock("../../components/BotFace", stubs);
+vi.mock("../../components/ui/AppActivityIndicator", stubs);
+vi.mock("../../components/ui/AppBar", stubs);
+vi.mock("../../components/ui/AppSymbol", stubs);
+vi.mock("../../components/ui/AppText", stubs);
+vi.mock("../../components/ui/Button", stubs);
+vi.mock("../../components/ui/ScreenScrollView", stubs);
+vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
+vi.mock("../workflows/WorkflowTimeline", stubs);
+vi.mock("../workflows/WorkflowStepCard", async () => ({
+  Card: (await stubs()).Card,
+  useWorkflowThreadOpener: () => () => null,
+}));
+vi.mock("./AutomationIcon", () => ({
+  serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
+}));
+vi.mock("./AutomationNotices", () => ({
+  AutomationsNotListed: ({ machine }: { machine: EnvironmentAutomations }) => <p>{machine.kind}</p>,
+}));
+vi.mock("../../lib/openExternalUrl", () => ({ tryOpenWebLink: vi.fn() }));
+vi.mock("@react-navigation/native", () => ({
+  StackActions: { push: vi.fn() },
+  useNavigation: () => ({ navigate: server.navigate, dispatch: vi.fn() }),
+}));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: string) => (atom === "bots" ? [] : true),
+}));
+vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
+vi.mock("../../state/entities", () => ({
+  useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
+  useThreadShell: () => null,
+}));
+vi.mock("../../state/queries", () => ({ useDebouncedValue: (value: string) => value }));
+vi.mock("../../state/issues", () => ({ issueEnvironment: { list: () => "issues" } }));
+vi.mock("../../state/pull-requests", () => ({ composerPullRequests: { list: () => "prs" } }));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: {
+    workflowRun: () => "steps",
+    resumeWorkflowRun: { name: "resume", permissionAtom: () => "may" },
+    cancelWorkflowRun: { name: "stop", permissionAtom: () => "may" },
+  },
+}));
+vi.mock("../../state/automations", () => ({
+  automationEnvironment: {
+    run: () => "run",
+    stepToFix: () => "toFix",
+    names: () => "names",
+    fixItem: { name: "fixItem" },
+    fixStep: { name: "fixStep", permissionAtom: () => "may" },
+  },
+  useEnvironmentAutomations: () => server.machine,
+}));
+const dataOf = (asked: string | null) => {
+  switch (asked) {
+    case "run":
+      return server.failure === null ? server.source : null;
+    case "steps":
+      return server.detail;
+    case "toFix":
+      return server.toFix;
+    case "names":
+      return { states: ["Triage", "Todo"], labels: null };
+    default:
+      return null;
+  }
+};
+vi.mock("../../state/query", () => ({
+  ENVIRONMENT_REQUEST_INTERRUPTED: "The connection dropped before this finished.",
+  useEnvironmentQuery: (asked: string | null) => {
+    const failure = asked === "run" ? server.failure : null;
+    return {
+      data: dataOf(asked),
+      error: failure === null ? null : failure.message,
+      failure,
+      isPending: false,
+      refresh: server.refresh,
+    };
+  },
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand:
+    ({ name }: { readonly name: string }) =>
+    async ({ input }: { readonly input: object }) => {
+      server.sent.push({ what: name, input });
+      return server.does[name]?.() ?? AsyncResult.success(null);
+    },
+}));
+
+import { AutomationRunScreen } from "./AutomationRunScreen";
+
+const at = (hour: number, minute = 0) => new Date(2026, 11, 26, hour, minute).toISOString();
+const PAUSED_AT = at(8, 12);
+const URL = "https://linear.app/v/issue/VEL-50";
+const issue = [{ ref: { step: "trigger", path: ["url"] } }] as const;
+/** As `automations.run` gives it. */
+const source: AutomationRunSource = {
+  version: 1,
+  publishedVersion: 1,
+  trigger: { title: "Empty export", displayKey: "VEL-50", url: URL },
+  item: { name: "VEL-50", title: "Empty export", url: URL },
+  graph: {
+    trigger: { type: "issueOpened", project: "shop" },
+    steps: [
+      {
+        id: "say",
+        title: "Say thanks",
+        type: "issue",
+        action: "comment",
+        project: "shop",
+        issue,
+        body: [{ text: "Thanks for " }, { ref: { step: "trigger", path: ["title"] } }],
+      },
+      {
+        id: "move",
+        title: "Move it",
+        type: "issue",
+        action: "setState",
+        state: "Next",
+        project: "shop",
+        issue,
+      },
+    ],
+    links: [
+      { from: "trigger", to: "say" },
+      { from: "say", to: "move" },
+    ],
+  },
+};
+const step = (name: string, more: Partial<WorkflowStep> = {}): WorkflowStep => ({
+  name,
+  kind: "step",
+  status: "completed",
+  attempts: 1,
+  detail: null,
+  threadId: null,
+  environmentId: null,
+  result: null,
+  said: null,
+  startedAt: at(8, 9),
+  endedAt: at(8, 10),
+  ...more,
+});
+const run = (over: Partial<WorkflowRunDetail["run"]> = {}): WorkflowRunDetail["run"] => ({
+  runId: "run-1",
+  workflow: "automation:a-1",
+  version: 1,
+  title: "Sort issues",
+  status: "paused",
+  detail: null,
+  result: null,
+  pauses: 1,
+  retired: false,
+  resumesAt: null,
+  parentRunId: null,
+  parentStep: null,
+  startedAt: at(8, 9),
+  updatedAt: PAUSED_AT,
+  endedAt: null,
+  ...over,
+});
+/** Stopped as its state is gone: the server lets it be corrected. */
+const stateGone: WorkflowRunDetail = {
+  run: run(),
+  references: [],
+  steps: [
+    step("say"),
+    step("move", {
+      status: "failed",
+      failure: { code: "missingState", service: "linear", fixable: true },
+    }),
+  ],
+};
+/** Stopped with no answer from the service: the comment may be there already. */
+const unsure: WorkflowRunDetail = {
+  run: run(),
+  references: [],
+  steps: [
+    step("say", {
+      status: "failed",
+      failure: {
+        code: "unavailable",
+        service: "linear",
+        unsure: true,
+        skippable: true,
+        writes: "Thanks for Empty export",
+      },
+    }),
+  ],
+};
+const list: AutomationListResult = {
+  services: {},
+  automations: [
+    {
+      id: AutomationId.make("a-1"),
+      name: "Sort issues",
+      enabled: true,
+      publishedVersion: 1,
+      createdAt: at(1),
+      updatedAt: at(1),
+      lastRun: null,
+    },
+  ],
+};
+
+const refused = (error: Error) => AsyncResult.failure<never, Error>(Cause.fail(error));
+const mount = () => {
+  const page = document.createElement("div");
+  const root = createRoot(page);
+  const render = () =>
+    act(() =>
+      root.render(
+        <AutomationRunScreen
+          route={{ params: { environmentId: "mac", automationId: "a-1", runId: "run-1" } }}
+        />,
+      ),
+    );
+  render();
+  const button = (label: string) =>
+    [...page.querySelectorAll("button")].find((each) => each.textContent?.startsWith(label))!;
+  return {
+    page,
+    render,
+    button,
+    tap: async (label: string, times = 1) =>
+      act(async () => {
+        const element = button(label);
+        for (let each = 0; each < times; each += 1) element.click();
+      }),
+    [Symbol.dispose]: () => act(() => root.unmount()),
+  };
+};
+/** Presses a button of the question on screen. */
+const answer = (label: string) =>
+  act(async () => {
+    const buttons = server.alert.mock.calls.at(-1)?.[2] as ReadonlyArray<{
+      readonly text: string;
+      readonly onPress: () => void;
+    }>;
+    buttons.find((each) => each.text === label)?.onPress();
+  });
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 26, 9, 41) });
+  Object.assign(server, {
+    machine: {
+      environmentId: EnvironmentId.make("mac"),
+      label: "macbook",
+      kind: "listed",
+      list,
+      isAway: false,
+    },
+    source,
+    detail: unsure,
+    toFix: null,
+    failure: null,
+    does: {},
+  });
+  server.sent.length = 0;
+  server.alert.mockReset();
+  server.refresh.mockClear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("a step the service may have done already", () => {
+  it("says it may be done, and marks it so once for two taps", async () => {
+    using screen = mount();
+    expect(screen.page.textContent).toContain("Thanks for Empty export");
+    await screen.tap("It is already done", 2);
+    expect(server.sent).toHaveLength(1);
+    expect(server.sent[0]).toMatchObject({
+      what: "resume",
+      input: { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: true, isStepDone: true },
+    });
+  });
+
+  it("keeps its buttons until the run it changed is read", async () => {
+    using screen = mount();
+    await screen.tap("It is already done");
+    expect(screen.button("Stop here").disabled).toBe(true);
+    await screen.tap("Do the step again");
+    expect(server.sent).toHaveLength(1);
+    // Resumed, it stopped there once more: it is asked about again.
+    server.detail = { ...unsure, run: run({ pauses: 2, updatedAt: at(8, 20) }) };
+    screen.render();
+    expect(screen.button("Do the step again").disabled).toBe(false);
+  });
+
+  it("sends the pause it showed again after a lost answer, so nothing is done twice", async () => {
+    using screen = mount();
+    server.does["resume"] = () => refused(new Error("The connection dropped"));
+    await screen.tap("Do the step again");
+    expect(server.alert).toHaveBeenLastCalledWith(
+      "No answer came",
+      expect.stringContaining("Look at where the run is before you try again."),
+    );
+    expect(server.refresh).toHaveBeenCalled();
+    // It did go on: the pause this screen shows is over, and the server says so.
+    server.does["resume"] = () => refused(new WorkflowMovedOnError({}));
+    await screen.tap("Do the step again");
+    expect(server.sent.map((each) => each.input)).toEqual([
+      expect.objectContaining({ pausedAt: PAUSED_AT }),
+      expect.objectContaining({ pausedAt: PAUSED_AT }),
+    ]);
+    expect(server.alert).toHaveBeenLastCalledWith("The run was not resumed", expect.any(String));
+  });
+
+  it("stops the run only once told what that loses", async () => {
+    using screen = mount();
+    await screen.tap("Stop here", 2);
+    expect(server.alert).toHaveBeenCalledTimes(1);
+    expect(server.alert.mock.calls[0]?.[1]).toContain("Linear may have done this step already");
+    expect(server.sent).toEqual([]);
+    await answer("Cancel");
+    expect(server.sent).toEqual([]);
+    await screen.tap("Stop here");
+    await answer("Stop here");
+    expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+  });
+
+  it("sends nothing to a machine that is away", () => {
+    server.machine = { ...server.machine!, isAway: true } as EnvironmentAutomations;
+    using screen = mount();
+    for (const label of ["It is already done", "Do the step again", "Stop here"]) {
+      expect(screen.button(label).disabled).toBe(true);
+    }
+  });
+});
+
+describe("a step that can be corrected", () => {
+  beforeEach(() => {
+    server.detail = stateGone;
+    server.toFix = {
+      step: "move",
+      project: "shop",
+      values: { item: URL, state: "Next" },
+      item: { name: "VEL-50", title: "Empty export", url: URL, service: "linear" },
+    };
+  });
+
+  it("waits for a state that exists, says it is for this time only, and sends it once", async () => {
+    server.does["fixStep"] = () => AsyncResult.success({ problems: [] });
+    using screen = mount();
+    expect(screen.page.textContent).toContain("For this time only.");
+    expect(screen.button("Resume at this step").disabled).toBe(true);
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    await screen.tap("Resume at this step", 2);
+    expect(server.sent).toEqual([
+      {
+        what: "fixStep",
+        input: {
+          id: "a-1",
+          runId: "run-1",
+          pausedAt: PAUSED_AT,
+          step: "move",
+          values: { state: "Todo" },
+        },
+      },
+    ]);
+  });
+
+  it("says beside its field why a value is not taken, and lets it be corrected", async () => {
+    server.does["fixStep"] = () =>
+      AsyncResult.success({ problems: [{ field: "state", code: "gone" }] });
+    using screen = mount();
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    await screen.tap("Resume at this step");
+    expect(screen.page.textContent).toContain("It no longer exists. Choose another one.");
+    expect(screen.button("Resume at this step").disabled).toBe(false);
+  });
+
+  it("does not say it resumed when the computer did it first", async () => {
+    server.does["fixStep"] = () => refused(new WorkflowMovedOnError({}));
+    using screen = mount();
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    await screen.tap("Resume at this step");
+    expect(server.alert).toHaveBeenCalledExactlyOnceWith(
+      "The run was not resumed",
+      expect.any(String),
+    );
+    expect(server.refresh).toHaveBeenCalled();
+  });
+});
+
+it("tells a run no longer kept from one that could not be read", async () => {
+  server.failure = new AutomationRunError({ problem: "This run is no longer kept." });
+  using screen = mount();
+  expect(screen.page.textContent).toContain("This run is no longer kept.");
+  server.failure = new AutomationNotFoundError({ id: AutomationId.make("a-1") });
+  screen.render();
+  expect(screen.page.textContent).toContain("This automation was deleted.");
+  server.failure = new Error("The connection dropped");
+  screen.render();
+  expect(screen.page.textContent).toContain("This run could not be read.");
+  await screen.tap("Try again");
+  expect(server.refresh).toHaveBeenCalled();
+});
+
+it("asks a server that is too old for its update", () => {
+  server.machine = {
+    environmentId: EnvironmentId.make("mac"),
+    label: "vps",
+    kind: "outdated",
+    isOn: true,
+  };
+  using screen = mount();
+  expect(screen.page.textContent).toContain("outdated");
+});

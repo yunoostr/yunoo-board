@@ -1,5 +1,6 @@
 import {
   type Automation,
+  AutomationConflictError,
   AutomationGraphError,
   AutomationHistoryEntry,
   type AutomationHistoryResult,
@@ -59,6 +60,7 @@ vi.mock("./AutomationIcon", () => ({
   serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
   sourceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
 }));
+vi.mock("./AutomationRunNow", () => ({ AutomationRunNow: () => <p>Run now</p> }));
 vi.mock("../workflows/WorkflowTimeline", () => ({ StepMark: () => null, usePalette: () => ({}) }));
 vi.mock("../more/useMoreCounts", () => ({ useActiveScheduledTaskCount: () => 2 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
@@ -135,6 +137,8 @@ vi.mock("../../state/automations", () => ({
     list: () => "list",
     history: () => "history",
     setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
+    read: { name: "read" },
+    publish: { name: "publish", permissionAtom: () => "may" },
   },
   automationDetail: () => "detail",
   isPausedAutomation: (each: AutomationSummary) => !each.enabled && each.publishedVersion !== null,
@@ -282,8 +286,9 @@ describe("the list", () => {
     );
     expect(screen.page.textContent).not.toContain("no such state");
     await tap(screen.button("See the run"));
-    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
       environmentId: "mac",
+      automationId: "a-2",
       runId: "run-2",
     });
   });
@@ -353,6 +358,116 @@ describe("the list", () => {
     expect(screen.page.textContent).toContain("Nothing runs yet");
     await tap(screen.button("Scheduled tasks 2 active"));
     expect(server.navigate).toHaveBeenCalledWith("SettingsScheduledTasks");
+  });
+});
+
+describe("publishing again", () => {
+  const NOW_ISO = at(26, 9, 41);
+  const stuck = (over: Partial<AutomationSummary> = {}) =>
+    automation({ cannotStart: "publish", publishGivesUp: true, ...over });
+  const read =
+    (...automations: ReadonlyArray<AutomationSummary>) =>
+    () =>
+      AsyncResult.success({ services: {}, automations });
+  const published = () => AsyncResult.success(single({ publishedVersion: 2, updatedAt: NOW_ISO }));
+  const sentTo = (method: string) => server.sent.filter(({ what }) => what === method);
+  type Choice = { readonly text: string; readonly onPress: () => void };
+  const say = (text: string) =>
+    server.alert.mockImplementation((_title, _text, buttons?: ReadonlyArray<Choice>) =>
+      buttons?.find((each) => each.text === text)?.onPress(),
+    );
+  beforeEach(() => {
+    server.machines = [listed([stuck()])];
+    server.answers = {
+      list: read(stuck()),
+      read: () => AsyncResult.success({ ...single({ published: null }), services: {} }),
+      publish: published,
+    };
+  });
+
+  it("says what will run and what is lost, then publishes once for two taps", async () => {
+    say("Publish");
+    using screen = one();
+    expect(screen.page.textContent).toContain("Publish it again to put it back to work.");
+    expect(screen.page.textContent).not.toContain("Run now");
+    await tap(screen.button("Publish"), 2);
+    expect(server.alert).toHaveBeenCalledExactlyOnceWith(
+      "Publish it again?",
+      expect.stringMatching(/Every day at 9:00 AM[^]*What came in meanwhile will start nothing\./),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(sentTo("publish")).toEqual([
+      { what: "publish", input: { id: "a-1", baseVersion: 1, revision: 1 } },
+    ]);
+    expect(screen.page.textContent).not.toContain("This automation cannot start");
+    expect(screen.page.textContent).toContain("Run now");
+  });
+
+  it("publishes nothing without a yes", async () => {
+    say("Cancel");
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(sentTo("publish")).toEqual([]);
+    expect(screen.button("Publish").disabled).toBe(false);
+  });
+
+  it("publishes nothing when the computer did it already", async () => {
+    server.answers["list"] = read(automation({ publishedVersion: 2, updatedAt: NOW_ISO }));
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(server.alert).not.toHaveBeenCalled();
+    expect(sentTo("publish")).toEqual([]);
+    expect(screen.page.textContent).not.toContain("This automation cannot start");
+  });
+
+  it("does not say it was published when no answer came, then looks before it asks again", async () => {
+    say("Publish");
+    server.answers["publish"] = () => AsyncResult.failure(Cause.fail(new Error("cut")));
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(server.alert).toHaveBeenLastCalledWith(
+      "Morning summary",
+      "The connection dropped before this finished.",
+    );
+    expect(screen.page.textContent).toContain("This automation cannot start");
+    expect(server.refresh).toHaveBeenCalled();
+    server.answers["list"] = read(automation({ publishedVersion: 2, updatedAt: NOW_ISO }));
+    await tap(screen.button("Publish"));
+    expect(sentTo("publish")).toHaveLength(1);
+  });
+
+  it("does not publish what was changed meanwhile", async () => {
+    say("Publish");
+    server.answers["publish"] = () =>
+      AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "draft" })));
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(server.alert).toHaveBeenLastCalledWith(
+      "It was not published",
+      "It was changed or published meanwhile. Look at it again first.",
+    );
+  });
+
+  it("leaves changes that never ran to the computer", async () => {
+    server.answers["read"] = () =>
+      AsyncResult.success({
+        ...single({ published: { ...DAILY, trigger: { type: "manual" } } }),
+        services: {},
+      });
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(server.alert.mock.calls[0]?.[1]).toContain("Its draft holds changes");
+    expect(sentTo("publish")).toEqual([]);
+  });
+
+  it("is offered in the list too", async () => {
+    say("Publish");
+    using screen = list();
+    expect(screen.page.textContent).toContain("Cannot start");
+    await tap(screen.button("Publish"), 2);
+    expect(sentTo("publish")).toHaveLength(1);
+    expect(server.refresh).toHaveBeenCalled();
   });
 });
 
@@ -511,6 +626,66 @@ describe("pausing and turning back on", () => {
     expect(await choose("Turn it on without them")).toEqual([]);
   });
 
+  it("asks again when more starts came while the question was up", async () => {
+    server.machines = [listed([off({ heldStarts: 3 })])];
+    let reads = 0;
+    server.answers = {
+      list: () => read(off({ heldStarts: (reads += 1) === 1 ? 3 : 5 }))(),
+      setEnabled: answered({ enabled: true }),
+    };
+    const asked: Array<string> = [];
+    server.alert.mockImplementation(
+      (_title, text, buttons: ReadonlyArray<{ text: string; onPress: () => void }>) => {
+        asked.push(text);
+        // Nothing is dropped before the owner was told of all of it.
+        expect(server.sent.some(({ what }) => what === "setEnabled")).toBe(false);
+        buttons.find((each) => each.text === "Turn it on without them")?.onPress();
+      },
+    );
+    using screen = one();
+    await tap(screen.toggle());
+    expect(asked).toEqual([
+      "Too many starts in an hour: it was paused. 3 starts are waiting.",
+      "Too many starts in an hour: it was paused. 5 starts are waiting.",
+    ]);
+    expect(server.sent.filter(({ what }) => what === "setEnabled")).toHaveLength(1);
+  });
+
+  it("does not say of one just paused that it is not watching yet", async () => {
+    const blind = automation({ trigger: "issueOpened", nextRunAt: null, watching: false });
+    server.machines = [listed([blind])];
+    server.answers = { list: read(blind), setEnabled: answered({ enabled: false }) };
+    using screen = one();
+    expect(screen.page.textContent).toContain("Not watching yet");
+    await tap(screen.toggle());
+    expect(screen.toggle().textContent).toBe("Paused | Paused");
+    expect(screen.page.textContent).not.toContain("Not watching yet");
+  });
+
+  it("says that it keeps all it can before how its last run went", () => {
+    server.machines = [
+      listed([
+        automation({
+          trigger: "issueOpened",
+          heldStarts: 100,
+          heldFull: true,
+          lastRun: {
+            status: "stopped",
+            startedAt: at(26, 8),
+            endedAt: at(26, 8),
+            detail: null,
+            runId: "run-1",
+          },
+        }),
+      ]),
+    ];
+    using screen = one();
+    expect(screen.page.textContent).toContain(
+      "100 starts are waiting, which is the most it keeps.",
+    );
+    expect(screen.page.textContent).not.toContain("its last run stopped");
+  });
+
   it("says that it cannot run like this", async () => {
     server.machines = [listed([off()])];
     server.answers = {
@@ -611,8 +786,9 @@ describe("one automation", () => {
     expect(text).toContain("Not started, Yunoo was off at that time");
     const line = screen.page.querySelector<HTMLButtonElement>("[aria-label^='Finished, Comment']")!;
     await tap(line);
-    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
       environmentId: "mac",
+      automationId: "a-1",
       runId: "run-1",
     });
   });

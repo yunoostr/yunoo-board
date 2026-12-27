@@ -284,7 +284,7 @@ export function AutomationRunNow(props: {
       <Button
         fullWidth
         tone="primary"
-        label={gt`Run now`}
+        label={gt({ context: "start an automation by hand" })`Run now`}
         loading={busy === "list" && !isOpen}
         disabled={props.isAway || !mayRun || busy !== null}
         onPress={() => void open()}
@@ -488,7 +488,7 @@ function RunNowSheet(props: {
             <Button
               fullWidth
               tone="primary"
-              label={gt`Run now`}
+              label={gt({ context: "start an automation by hand" })`Run now`}
               loading={busy === "send"}
               disabled={busy !== null}
               onPress={props.onSend}

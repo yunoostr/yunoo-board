@@ -25,7 +25,7 @@ import { composerPullRequests } from "../../state/pull-requests";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useProjectAt } from "./automationStepText";
+import { useProjectAt, usePriorityName } from "./automationStepText";
 import { useWithheldField, useWithheldText } from "./automationText";
 
 /** What a person changed of a failed step and has not sent yet. */
@@ -486,6 +486,8 @@ export function useStepFix(props: {
   };
 }
 
+const PRIORITIES = ["urgent", "high", "medium", "low", "none"];
+
 function Fields(props: {
   readonly environmentId: EnvironmentId;
   readonly pause: { readonly id: AutomationId; readonly runId: string; readonly pausedAt: string };
@@ -529,13 +531,7 @@ function Fields(props: {
     const code = props.problems.get(field);
     return code === undefined ? undefined : problemText(code);
   };
-  const priorities: ReadonlyArray<readonly [string, string]> = [
-    ["urgent", gt({ context: "priority of an issue" })`Urgent`],
-    ["high", gt({ context: "priority of an issue" })`High`],
-    ["medium", gt({ context: "priority of an issue" })`Medium`],
-    ["low", gt({ context: "priority of an issue" })`Low`],
-    ["none", gt({ context: "priority of an issue" })`None`],
-  ];
+  const priorityName = usePriorityName();
   const { body, issueTitle, state, priority, labels, assignee } = values;
   const isChanged = Object.keys(draft?.values ?? {}).length > 0;
   // One no longer in the list stays shown, so the step does not change by itself.
@@ -634,16 +630,16 @@ function Fields(props: {
       {priority === undefined ? null : (
         <Unfolding
           label={gt`Priority`}
-          value={priorities.find(([key]) => key === priority)?.[1] ?? priority}
+          value={priorityName(priority)}
           placeholder={gt`Choose…`}
           problem={said("priority")}
         >
           {(close) =>
-            priorities.map(([key, name]) => (
+            PRIORITIES.map((key) => (
               <Option
                 key={key}
                 role="radio"
-                label={name}
+                label={priorityName(key)}
                 chosen={key === priority}
                 onPress={() => {
                   close();
