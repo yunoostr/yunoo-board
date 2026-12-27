@@ -104,13 +104,17 @@ export const appliedName = (row: ProposalRow) =>
     ? row.name
     : (row.ownName ?? "");
 
-/** All that applying it changes and rests on, as text. */
+/**
+ * All that applying it changes and rests on, as text. When it was begun is part of it: one made
+ * again after a refusal is another, though it says the same.
+ */
 export const contentOf = (row: ProposalRow) =>
   JSON.stringify([
     automationGraphText(row.graph),
     appliedName(row),
     row.baseRevision,
     row.baseVersion,
+    row.createdAt,
   ]);
 
 export type ProposalOutcome = "applied" | "kept" | "refused";

@@ -2,7 +2,7 @@
 // nothing is turned on by it, and what they changed since is never written over.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { type AutomationProposalList, BotId, ThreadId } from "@yunoo/contracts";
+import { type AutomationProposalList, BotId, ThreadId, WITHHELD } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -13,7 +13,7 @@ import * as AutomationProposals from "./AutomationProposals.ts";
 import * as AutomationReview from "./AutomationReview.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
-import { GRAPH, owned, setUp } from "./testing/proposalServer.ts";
+import { GRAPH, owned, SECRET, setUp } from "./testing/proposalServer.ts";
 
 const text = (value: string) => [{ text: value }];
 const proposer = (botId: string) =>
@@ -267,7 +267,8 @@ it.effect("a refusal drops the proposal, changes nothing else, and its bot can r
       yield* proposals.change(HUGO, id, [newBody("Better")]);
       const { id: made } = yield* proposals.create(HUGO, "News", WHOLE);
       const { stamp } = yield* review.get({ id }, true);
-      for (const each of [id, made, made]) yield* review.refuse({ id: each });
+      const refusal = { id: made, stamp: (yield* review.get({ id: made }, true)).stamp };
+      for (const each of [{ id, stamp }, refusal, refusal]) yield* review.refuse(each);
       assert.strictEqual(yield* why(review.apply({ id, stamp }, true)), "AutomationNotFoundError");
       assert.deepStrictEqual(yield* automations.find({ id }), before);
 
@@ -281,6 +282,59 @@ it.effect("a refusal drops the proposal, changes nothing else, and its bot can r
       // It may propose again, and that one is decided on its own.
       yield* proposals.change(HUGO, id, [newBody("Better still")]);
       assert.isNull((yield* proposals.read(HUGO, id)).decided);
+    }),
+  ),
+);
+
+it.effect("a refusal drops only what the owner was shown, however late it comes", () =>
+  withServer(({ review, proposals, automations }) =>
+    Effect.gen(function* () {
+      const id = yield* owned;
+      const change = proposals.change(HUGO, id, [newBody("Better")]);
+      const seen = Effect.map(review.get({ id }, true), ({ stamp }) => ({ id, stamp }));
+      yield* change;
+      const first = yield* seen;
+      yield* proposals.change(HUGO, id, [newBody("Not seen")]);
+      assert.strictEqual(yield* why(review.refuse(first)), "AutomationConflictError:proposal");
+      const second = yield* seen;
+      yield* review.refuse(second);
+
+      // Its answer was lost and it is sent again, once the bot made the very same proposal anew.
+      yield* TestClock.adjust("1 second");
+      yield* proposals.change(HUGO, id, [newBody("Not seen")]);
+      yield* review.refuse(second);
+      assert.isNotNull((yield* proposals.read(HUGO, id)).proposal);
+
+      // One the owner's own changes left behind can still be refused.
+      const third = yield* seen;
+      yield* automations.updateDraft({ id, revision: 0, graph: GRAPH });
+      yield* review.refuse(third);
+      assert.isNull((yield* proposals.read(HUGO, id)).proposal);
+    }),
+  ),
+);
+
+it.effect("a secret kept since is withheld from the bot's words and its try", () =>
+  withServer(({ review, proposals, sql }) =>
+    Effect.gen(function* () {
+      const id = yield* owned;
+      yield* proposals.change(HUGO, id, [{ type: "say", message: "Look" }]);
+      yield* proposals.tryIt(HUGO, id);
+      // Written while the server did not know it for a secret.
+      yield* sql`
+        UPDATE automation_proposals SET message = ${`Uses ${SECRET}`},
+          last_try_json = replace(last_try_json, 'Export vide', ${SECRET})
+      `;
+      const [row] = yield* sql<{ readonly tried: string }>`
+        SELECT last_try_json AS "tried" FROM automation_proposals
+      `;
+      assert.include(row?.tried, SECRET);
+      const read = yield* review.get({ id }, true);
+      assert.strictEqual(read.message, `Uses ${WITHHELD}`);
+      assert.include(JSON.stringify(read.lastTry), WITHHELD);
+      assert.notInclude(JSON.stringify(read.lastTry), SECRET);
+      const [list] = yield* Stream.runCollect(Stream.take(review.list, 1));
+      assert.strictEqual(list?.proposals[0]?.message, `Uses ${WITHHELD}`);
     }),
   ),
 );
@@ -316,7 +370,7 @@ it.effect("the owner's list follows what bots prepare and what is decided", () =
       );
       yield* automations.updateDraft({ id, revision: 0, graph: GRAPH });
       yield* until(({ proposals: all }) => all[0]?.isStale === true);
-      yield* review.refuse({ id: made });
+      yield* review.refuse({ id: made, stamp: both.proposals[1]!.stamp });
       const { ended } = yield* until(({ proposals: all }) => all.length === 1);
       assert.deepStrictEqual(
         ended.map((end) => [end.id, end.outcome, end.threadId]),

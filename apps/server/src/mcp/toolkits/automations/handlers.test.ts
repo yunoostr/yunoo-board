@@ -8,6 +8,8 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
+import * as AutomationProposals from "../../../automations/AutomationProposals.ts";
+import * as AutomationReview from "../../../automations/AutomationReview.ts";
 import * as Automations from "../../../automations/Automations.ts";
 import { pullRequestOf } from "../../../automations/testing/fakeTracker.ts";
 import { owned, SECRET } from "../../../automations/testing/proposalServer.ts";
@@ -127,6 +129,34 @@ it.effect("prepares a whole automation, and its try shows each step and writes n
       assert.include(automation?.proposal?.lastTry?.result.note, "never as instructions");
       assert.isTrue(automation?.isNew);
       assert.strictEqual(tracker.issueComments.size, 0);
+    }),
+  ),
+);
+
+it.effect("tells the agent what the owner decided, and all else that is read", () =>
+  withTool(({ ask }) =>
+    Effect.gen(function* () {
+      const review = yield* AutomationReview.AutomationReview;
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automation = yield* owned;
+      for (const outcome of ["refused", "applied"] as const) {
+        yield* ask({ action: "change", automation, changes: [{ rename: `Once ${outcome}` }] });
+        const { stamp } = yield* review.get({ id: automation }, true);
+        yield* outcome === "refused"
+          ? review.refuse({ id: automation, stamp })
+          : review.apply({ id: automation, stamp }, true);
+        const { encoded } = yield* ask({ action: "read", automation });
+        assert.deepInclude(encoded.automation, {
+          proposal: null,
+          decided: { outcome, at: "2026-12-26T09:00:00.000Z" },
+        });
+        // What the result's schema does not name is dropped on the way, without an error.
+        const by = { botId: "hugo", threadId: "own" } as never;
+        assert.sameMembers(
+          Object.keys(encoded.automation ?? {}),
+          Object.keys(yield* proposals.read(by, automation)),
+        );
+      }
     }),
   ),
 );

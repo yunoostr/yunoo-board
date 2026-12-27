@@ -40,6 +40,7 @@ const ReadAutomation = Schema.Struct({
     }),
   ),
   takenBy: Schema.NullOr(Schema.String),
+  decided: Schema.NullOr(Schema.Struct({ outcome: Schema.String, at: Schema.String })),
 });
 
 const AutomationsTool = Tool.make("yunoo_automations", {

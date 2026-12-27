@@ -5197,7 +5197,7 @@ it.effect("only who may publish an automation decides on what a bot prepared", (
         yield* tagOf(client[WS_METHODS.automationsGetProposal]({ id })),
         yield* tagOf(client[WS_METHODS.automationsApplyProposal]({ id, stamp: "s" })),
         yield* tagOf(client[WS_METHODS.automationsKeepProposal]({ id, stamp: "s" })),
-        yield* tagOf(client[WS_METHODS.automationsRefuseProposal]({ id })),
+        yield* tagOf(client[WS_METHODS.automationsRefuseProposal]({ id, stamp: "s" })),
         yield* tagOf(
           client[WS_METHODS.automationsAskBot]({ botId: BotId.make("hugo"), request: "Sort" }),
         ),

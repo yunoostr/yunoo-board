@@ -2978,7 +2978,7 @@ const WsAutomationsKeepProposalRpc = Rpc.make(WS_METHODS.automationsKeepProposal
 });
 
 const WsAutomationsRefuseProposalRpc = Rpc.make(WS_METHODS.automationsRefuseProposal, {
-  payload: AutomationGetInput,
+  payload: AutomationProposalDecideInput,
   error: AutomationRpcError,
 });
 

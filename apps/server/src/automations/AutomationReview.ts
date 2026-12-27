@@ -24,6 +24,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
@@ -53,8 +54,9 @@ export class AutomationReview extends Context.Service<
     readonly keep: (
       input: AutomationProposalDecideInput,
     ) => Effect.Effect<Automation, Automations.AutomationError>;
+    /** Drops what the owner was shown, out of date or not. Asked twice for the same, it is done. */
     readonly refuse: (
-      input: AutomationGetInput,
+      input: AutomationProposalDecideInput,
     ) => Effect.Effect<void, Automations.AutomationError>;
     /**
      * A bot is deleted: the new ones it prepared stay as the owner's drafts, its changes to their
@@ -71,6 +73,7 @@ const make = Effect.gen(function* () {
   const runs = yield* AutomationRuns.AutomationRuns;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const secrets = yield* KnownSecrets.mask;
   const stored = Effect.provideService(SqlClient.SqlClient, sql);
 
   const requireOn = serverSettings.getSettings.pipe(
@@ -96,13 +99,14 @@ const make = Effect.gen(function* () {
       .getThreadShell(row.threadId)
       .pipe(Effect.orElseSucceed(() => ({ deletedAt: null })));
     const { trigger, triggerProject, steps } = Automations.shownOf(row.graph);
+    const mask = yield* secrets;
     return {
       id: row.id,
       isNew: row.automation === null,
       name: Rows.appliedName(row),
       botId: row.botId,
       threadId: thread === null || thread.deletedAt != null ? null : row.threadId,
-      message: row.message,
+      message: row.message === null ? null : mask.text(row.message),
       stamp: yield* stampOf(row),
       isStale: Rows.isStale(row),
       createdAt: row.createdAt,
@@ -174,7 +178,7 @@ const make = Effect.gen(function* () {
         lastTry:
           row.lastTry === null || row.triedAt === null
             ? null
-            : { at: row.triedAt, result: row.lastTry },
+            : { at: row.triedAt, result: AutomationRuns.maskedTry(yield* secrets, row.lastTry) },
         automation: row.automation === null ? null : yield* automations.find({ id }),
       };
     }),
@@ -242,14 +246,21 @@ const make = Effect.gen(function* () {
       }).pipe(unlessDone(input, "kept")),
     ),
 
-    refuse: Effect.fn("AutomationReview.refuse")(function* ({ id }) {
+    refuse: Effect.fn("AutomationReview.refuse")(function* ({ id, stamp }) {
       yield* requireOn;
       yield* transaction(
         Effect.gen(function* () {
           const row = yield* stored(Rows.proposalOf(id));
-          if (row !== undefined) return yield* stored(Rows.endProposal(row, "refused", null));
+          // One the owner's own changes left behind is refused all the same.
+          if (row !== undefined && (yield* stampOf(row)) === stamp) {
+            return yield* stored(Rows.endProposal(row, "refused", stamp));
+          }
+          // Asked again for the same: it is done, whatever the bot has made since.
           const [end] = yield* stored(Rows.proposalEnds(id));
-          if (end?.outcome !== "refused") return yield* new AutomationNotFoundError({ id });
+          if (end?.outcome === "refused" && end.stamp === stamp) return;
+          return yield* row === undefined
+            ? new AutomationNotFoundError({ id })
+            : new AutomationConflictError({ what: "proposal" });
         }),
       );
       yield* automations.touched;

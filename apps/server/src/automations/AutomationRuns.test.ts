@@ -20,6 +20,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -28,6 +29,7 @@ import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
+import * as AutomationReview from "./AutomationReview.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
@@ -5287,61 +5289,102 @@ describe("a version that cannot be read", () => {
       FROM automation_events ORDER BY event_id
     `,
   );
+  /** A bot's change to version 1 and the draft at `revision`, applied by the owner. */
+  const applied = Effect.fnUntraced(
+    function* (id: AutomationId, graph: AutomationGraph, revision: number) {
+      const sql = yield* SqlClient.SqlClient;
+      const review = yield* AutomationReview.AutomationReview;
+      const now = "2026-12-23T09:11:00.000Z";
+      yield* sql`
+        INSERT INTO automation_proposals (
+          proposal_id, automation_id, bot_id, thread_id, name, graph_json, base_revision,
+          base_version, created_at, updated_at
+        ) VALUES (
+          ${id}, ${id}, 'hugo', 'thread', '', ${JSON.stringify(graph)}, ${revision}, 1, ${now},
+          ${now}
+        )
+      `;
+      const { stamp } = yield* review.get({ id }, true);
+      yield* review.apply({ id, stamp }, true);
+    },
+    Effect.provide(
+      AutomationReview.layer.pipe(
+        Layer.provide(
+          Layer.merge(
+            Digest.layerWebCrypto,
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              getThreadShell: () => Effect.succeed(null),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
   const stillWatches = JSON.stringify({ trigger: opened("project-1"), steps: ["x"] });
 
   it.effect.each([
-    ["what it watches is read", stillWatches, "project-1", ["1", "2", "4"]],
-    ["the draft watches another project", stillWatches, "project-2", ["4"]],
-    ["nothing of it is read", "{}", "project-1", ["4"]],
-  ] as const)("published over, loses no start without a word: %s", ([, graph, project, keys]) =>
-    Effect.gen(function* () {
-      const harness = yield* setup();
-      const issue = (key: string, createdAt: string, on: string) =>
-        harness.tracker.issues.push(issueOf({ key, createdAt, project: on }));
-      const id = yield* Effect.gen(function* () {
-        yield* runMigrations();
-        yield* at("2026-12-23T09:00:00.000Z");
-        const id = yield* automationWith(opened("project-1"));
-        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
-        harness.failing.unregistered = true;
-        issue("1", "2026-12-23T09:02:00.000Z", "project-1");
-        yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
-        yield* unreadable(id, graph);
-        return id;
-      }).pipe(Effect.provide(harness.layer));
-      yield* Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
-        const automations = yield* Automations.Automations;
-        issue("2", "2026-12-23T09:10:00.000Z", "project-1");
-        yield* sweepFor("2026-12-23T09:11:00.000Z", 3);
-        harness.failing.unregistered = false;
-        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
-        const { draft } = yield* automations.find({ id });
-        const saved = yield* automations.updateDraft({
-          id,
-          graph: { ...draft.graph, trigger: opened(project) },
-          revision: draft.revision,
-        });
-        const isLost = keys.length === 1;
-        const [line] = (yield* runs.list).automations;
-        assert.deepInclude(line, { cannotStart: "publish" });
-        assert.strictEqual(line?.publishGivesUp, isLost ? true : undefined);
-        yield* runs.publish({ id, baseVersion: 1, revision: saved.draft.revision }, true);
-        yield* sweepFor("2026-12-23T09:15:00.000Z", 3);
-        issue("4", "2026-12-23T09:20:00.000Z", project);
-        yield* sweepFor("2026-12-23T09:21:00.000Z", 3);
-        assert.deepStrictEqual(startedOn(harness.started), keys.map(Number));
-        assert.deepStrictEqual(
-          yield* notes,
-          isLost
-            ? [
-                { code: "givenUpByPublishing", item: "VEL-1" },
-                { code: "notReadMeanwhile", item: null },
-              ]
-            : [],
-        );
-      }).pipe(Effect.provide(harness.layer));
-    }),
+    ["what it watches is read", stillWatches, "project-1", ["1", "2", "4"], "publish"],
+    ["the draft watches another project", stillWatches, "project-2", ["4"], "publish"],
+    ["nothing of it is read", "{}", "project-1", ["4"], "publish"],
+    ["a bot's change watches the same", stillWatches, "project-1", ["1", "2", "4"], "apply"],
+    ["a bot's change watches another project", stillWatches, "project-2", ["4"], "apply"],
+  ] as const)(
+    "published over, loses no start without a word: %s",
+    ([, graph, project, keys, how]) =>
+      Effect.gen(function* () {
+        const harness = yield* setup();
+        const issue = (key: string, createdAt: string, on: string) =>
+          harness.tracker.issues.push(issueOf({ key, createdAt, project: on }));
+        const id = yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T09:00:00.000Z");
+          const id = yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          harness.failing.unregistered = true;
+          issue("1", "2026-12-23T09:02:00.000Z", "project-1");
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
+          yield* unreadable(id, graph);
+          return id;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const automations = yield* Automations.Automations;
+          issue("2", "2026-12-23T09:10:00.000Z", "project-1");
+          yield* sweepFor("2026-12-23T09:11:00.000Z", 3);
+          harness.failing.unregistered = false;
+          harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
+          const { draft } = yield* automations.find({ id });
+          const next = { ...draft.graph, trigger: opened(project) };
+          const isLost = keys.length === 1;
+          if (how === "publish") {
+            const saved = yield* automations.updateDraft({
+              id,
+              graph: next,
+              revision: draft.revision,
+            });
+            const [line] = (yield* runs.list).automations;
+            assert.deepInclude(line, { cannotStart: "publish" });
+            assert.strictEqual(line?.publishGivesUp, isLost ? true : undefined);
+            yield* runs.publish({ id, baseVersion: 1, revision: saved.draft.revision }, true);
+          } else {
+            // The owner's draft still watches what the version did.
+            yield* applied(id, next, draft.revision);
+          }
+          yield* sweepFor("2026-12-23T09:15:00.000Z", 3);
+          issue("4", "2026-12-23T09:20:00.000Z", project);
+          yield* sweepFor("2026-12-23T09:21:00.000Z", 3);
+          assert.deepStrictEqual(startedOn(harness.started), keys.map(Number));
+          assert.deepStrictEqual(
+            yield* notes,
+            isLost
+              ? [
+                  { code: "givenUpByPublishing", item: "VEL-1" },
+                  { code: "notReadMeanwhile", item: null },
+                ]
+              : [],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
   );
 
   it.effect("published over, keeps the place of each source, one of them down", () =>
