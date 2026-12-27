@@ -253,6 +253,21 @@ it("lists a bot's automations as the tab does, those it is only a step of includ
   expect(locationOf(screen)?.pathname).toBe("/automations/mac/step");
 });
 
+it("lists a bot's task that no automation holds, though others do and another machine is slow", async () => {
+  setup({
+    machines: ["mac", "vps"],
+    slow: ["vps"],
+    tasks: [task("two", { botId: hugo.id })],
+    automations: [automation("lea", { bots: ["lea"], task: ScheduledTaskId.make("three") })],
+  });
+  await using screen = await render(botPage("hugo"));
+  await expect.element(screen.getByRole("switch", { name: "Enable Task two" })).toBeVisible();
+  // It has no automation to open: it is changed as a task.
+  await expect.element(screen.getByText("Open in Automations")).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^Hugo has no automations yet/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Automation lea")).not.toBeInTheDocument();
+});
+
 it("says that a bot has no automation, and that a deleted one is not there", async () => {
   setup({ automations: [automation("lea", { bots: ["lea", "deleted"] })] });
   await using screen = await render(botPage("hugo"));
