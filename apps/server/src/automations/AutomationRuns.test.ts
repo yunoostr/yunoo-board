@@ -5627,6 +5627,42 @@ describe("a version that cannot be read", () => {
       }),
   );
 
+  it.effect.each([
+    ["what the draft watches", "project-1", undefined],
+    ["another project", "project-2", true],
+  ] as const)(
+    "paused by a person with starts kept of %s, says whether publishing gives them up",
+    ([, project, givesUp]) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        const id = yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const { id, issuesAt } = yield* pausedBot(harness.tracker);
+          issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+          // It reads nothing more: only what it kept is left to lose.
+          yield* runs.setEnabled({ id, enabled: false });
+          yield* unreadable(id, "{}");
+          return id;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const automations = yield* Automations.Automations;
+          harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
+          const { draft } = yield* automations.find({ id });
+          yield* automations.updateDraft({
+            id,
+            graph: { ...draft.graph, trigger: opened(project) },
+            revision: draft.revision,
+          });
+          const [line] = (yield* runs.list).automations;
+          assert.deepInclude(line, { heldStarts: 3, cannotStart: "publish" });
+          assert.strictEqual(line?.publishGivesUp, givesUp);
+          assert.notProperty(line, "publishKeepsHeld");
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
   it.effect.each(["no JSON", '{"trigger":{"type":5}}'])(
     "keeps no other from telling that its service came back: %s",
     (graph) =>

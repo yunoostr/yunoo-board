@@ -9660,7 +9660,9 @@
   "447a926dccccd1f5": "Visa det nya",
   "0c3762a6320dd162": ["”", ["name"], "” har lagts till"],
   "b174e466af306f96": ["”", ["name"], "” har tagits bort"],
+  "146f64bedb81359f": "Publicera den igen?",
   "61bcdf6edc0255f7": "Tillämpa ändringarna?",
+  "b3a5fbbe45a4bf16": "Publicera",
   "1d820ebdb44991c8": "Tillämpa ändringarna",
   "43128fb9cc220b3c": "Allt är sparat, men den kunde inte aktiveras.",
   "a6f3b05ce5d5818b": ["Kasta ”", ["name"], "”? Det går inte att ångra."],
@@ -10246,6 +10248,8 @@
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "d26ab2b34291d5e5": "Att granska",
+  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
+  "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "bcc97e9d06af2733": [
     [
       "count",
@@ -10256,8 +10260,6 @@
       }
     ]
   ],
-  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
-  "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],

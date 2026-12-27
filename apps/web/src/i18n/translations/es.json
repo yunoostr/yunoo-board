@@ -9703,7 +9703,9 @@
   "447a926dccccd1f5": "Ver el nuevo",
   "0c3762a6320dd162": ["«", ["name"], "» añadido"],
   "b174e466af306f96": ["«", ["name"], "» quitado"],
+  "146f64bedb81359f": "¿Publicarla de nuevo?",
   "61bcdf6edc0255f7": "¿Aplicar los cambios?",
+  "b3a5fbbe45a4bf16": "Publicar",
   "1d820ebdb44991c8": "Aplicar los cambios",
   "43128fb9cc220b3c": "Todo está guardado, pero no se pudo activar.",
   "a6f3b05ce5d5818b": ["¿Descartar «", ["name"], "»? No se puede deshacer."],
@@ -10299,6 +10301,8 @@
   "969e6adce536dcf0": "Sus automatizaciones",
   "38d4ef9e9f09163c": "Lo que se inicia solo, con o sin sus bots.",
   "d26ab2b34291d5e5": "Por revisar",
+  "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
+  "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "bcc97e9d06af2733": [
     [
       "count",
@@ -10313,8 +10317,6 @@
       }
     ]
   ],
-  "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
-  "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "4379c75c7454a452": [["count"], " ejecuciones esperan su turno, es el máximo."],
   "fcd46f3ceeff4934": [["count"], " ejecuciones están bloqueadas por un error, es el máximo."],
   "aed2b9bef990155b": [["count"], " ejecuciones están en espera, es el máximo."],

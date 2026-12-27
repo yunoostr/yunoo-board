@@ -88,6 +88,8 @@ const server = vi.hoisted(() => ({
   runSource: null as AutomationRunSource | null,
   /** Whether the thread of the bot at work has a question open; null before it is known. */
   threadAsks: null as boolean | null,
+  /** When the draft last changed, as its server says it. */
+  updatedAt: "2026-12-20T09:00:00.000Z",
   /** The projects of its machine, and the services the server gives for them. */
   projects: [] as ReadonlyArray<EnvironmentProject>,
   services: {} as NonNullable<Automation["services"]>,
@@ -105,7 +107,7 @@ const automation = (id = "a1"): Automation => ({
   enabled: server.enabled,
   publishedVersion: server.version,
   createdAt: "2026-12-20T09:00:00.000Z",
-  updatedAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: server.updatedAt,
   draft: {
     graph: server.graph,
     revision: server.revision,
@@ -288,6 +290,7 @@ vi.mock("~/state/use-atom-command", () => ({
       if (call.input.name !== undefined) server.names.push(call.input.name);
       server.graph = call.input.graph ?? server.graph;
       server.revision += 1;
+      server.updatedAt = `2026-12-20T09:00:0${server.revision}.000Z`;
       return AsyncResult.success(automation());
     },
 }));
@@ -364,6 +367,7 @@ const freshServer = () => {
   server.threadAsks = null;
   server.bots = [];
   server.projects = [];
+  server.updatedAt = "2026-12-20T09:00:00.000Z";
   server.services = { p: { issues: "github", pullRequests: "github" } };
   server.heldAsked = [];
   connection.ids = ["mac" as EnvironmentId];
@@ -2815,6 +2819,20 @@ it("names the service of a folder the server tells by its name alone", async () 
   await expect.element(screen.getByText("Linear, Project p")).toBeVisible();
 });
 
+it.each<{ readonly start: "issueOpened" | "pullRequestOpened"; readonly other: object }>([
+  { start: "issueOpened", other: { issues: null, pullRequests: "github" } },
+  { start: "pullRequestOpened", other: { issues: "github", pullRequests: null } },
+])("after $start, a step of the other kind never goes to another project", async (each) => {
+  freshServer();
+  server.projects = projectsOf("a", "p");
+  server.services = { a: { issues: null, pullRequests: null, ...each.other } };
+  server.graph = { ...onIssue([]), trigger: { type: each.start, project: "/work/p" } };
+  await using _screen = await render(editor());
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await userEvent.click(page.getByRole("button", { name: /^GitHub/ }));
+  await vi.waitFor(() => expect(lastStep()).toMatchObject({ project: "p" }));
+});
+
 it("a step of a service the project of its start does not have acts on one that has it", async () => {
   freshServer();
   server.projects = projectsOf("a", "p");
@@ -2879,6 +2897,70 @@ it.each([
     await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
     expect(server.version).toBe(1);
   }
+});
+
+const NOTHING_STARTS = "What came in meanwhile will start nothing.";
+const unreadable = () => {
+  freshServer();
+  server.projects = projectsOf("p", "q");
+  server.services = { p: github, q: github };
+  published(onIssue([study]));
+  server.published = null;
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  return {
+    ...summary,
+    heldStarts: 3,
+    cannotStart: "publish",
+    publishGivesUp: true,
+    publishKeepsHeld: true,
+  };
+};
+const anotherProject = async (screen: Screen) => {
+  await openCard("trigger");
+  await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+  await userEvent.click(page.getByRole("option", { name: "Project q" }));
+  await vi.waitFor(() => expect(server.graph.trigger).toMatchObject({ project: "q" }));
+};
+
+it("published over a version nobody can read, asks before what waits is dropped", async () => {
+  const listed = unreadable();
+  server.list = { automations: [listed] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/can still go/)).toBeVisible();
+  await anotherProject(screen);
+  // The list still tells of the draft as it was: these starts can no longer go.
+  await expect.element(screen.getByText(/will start nothing/)).toBeVisible();
+  await expect.element(screen.getByText(/can still go/)).not.toBeInTheDocument();
+  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  {
+    using host = confirmHost(false);
+    await userEvent.click(publish);
+    await vi.waitFor(() => expect(host.asked).toEqual([`Publish it again?\n${NOTHING_STARTS}`]));
+    expect(host.buttons).toEqual(["Publish"]);
+    await expect.element(publish).toBeEnabled();
+    expect(server.version).toBe(1);
+  }
+  using _yes = confirmHost(true);
+  await userEvent.click(publish);
+  await vi.waitFor(() => expect(server.version).toBe(2));
+});
+
+it("follows the list once it tells of the draft with its new start", async () => {
+  const listed = unreadable();
+  server.list = { automations: [listed] };
+  await using screen = await render(editor());
+  await anotherProject(screen);
+  await expect.element(screen.getByText(/will start nothing/)).toBeVisible();
+  // Told of the new draft, which gives up nothing: the one it was compared with is this one.
+  const { publishGivesUp: _gives, publishKeepsHeld: _keeps, ...told } = listed;
+  server.list = { automations: [{ ...told, heldStarts: 0, updatedAt: server.updatedAt }] };
+  await openCard("study");
+  await expect.element(screen.getByText(/will start nothing/)).not.toBeInTheDocument();
+  using host = confirmHost(false);
+  await userEvent.click(screen.getByRole("button", { name: "Publish", exact: true }));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(host.asked).toEqual([]);
 });
 
 it("applying steps alone asks nothing: what waits still starts", async () => {

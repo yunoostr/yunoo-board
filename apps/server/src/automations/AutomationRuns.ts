@@ -3554,7 +3554,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       : automations.triggerOf(automation.id, automation.publishedVersion);
   /**
    * What publishing `graph` over a version that cannot be read gives up: the starts it was to try
-   * again, and what came since it last looked. Null when nothing is.
+   * again, what came since it last looked, and what a pause kept. Null when nothing is.
    */
   const givenUp = Effect.fnUntraced(function* (automation: Automation, graph: AutomationGraph) {
     if (automation.publishedVersion === null || automation.published !== null) return null;
@@ -3570,15 +3570,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       WHERE automation_id = ${automation.id} ORDER BY failed_since, start_key
     `.pipe(Effect.mapError(storageFailed));
     const isWatching = (yield* inbox.watch(automation.id)) !== undefined;
-    if (!isWatching && starts.length === 0) return null;
     // Those kept by a pause go once it is on, when `graph` watches what they came from.
-    const kept = yield* sql`
-      SELECT 1 FROM automation_held_starts
-      WHERE automation_id = ${automation.id}
-        AND watched = ${Automations.watchedOf(graph.trigger)}
-      LIMIT 1
+    const held = yield* sql<{ readonly watched: string }>`
+      SELECT DISTINCT watched FROM automation_held_starts WHERE automation_id = ${automation.id}
     `.pipe(Effect.mapError(storageFailed));
-    return { starts, isWatching, keepsHeld: kept.length > 0 };
+    const isKept = ({ watched }: { readonly watched: string }) =>
+      watched === Automations.watchedOf(graph.trigger);
+    if (!isWatching && starts.length === 0 && held.every(isKept)) return null;
+    return { starts, isWatching, keepsHeld: held.some(isKept) };
   });
 
   /** Those with as many unfinished runs as a queue takes, and how many an error blocks. */

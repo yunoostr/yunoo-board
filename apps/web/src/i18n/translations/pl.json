@@ -10640,7 +10640,9 @@
   "447a926dccccd1f5": "Zobacz nowy",
   "0c3762a6320dd162": ["Dodano „", ["name"], "”"],
   "b174e466af306f96": ["Usunięto „", ["name"], "”"],
+  "146f64bedb81359f": "Opublikować ją ponownie?",
   "61bcdf6edc0255f7": "Zastosować zmiany?",
+  "b3a5fbbe45a4bf16": "Opublikuj",
   "1d820ebdb44991c8": "Zastosuj zmiany",
   "43128fb9cc220b3c": "Wszystko jest zapisane, ale nie udało się jej włączyć.",
   "a6f3b05ce5d5818b": ["Wyrzucić „", ["name"], "”? Tego nie można cofnąć."],
@@ -11256,6 +11258,8 @@
   "969e6adce536dcf0": "Twoje automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
   "d26ab2b34291d5e5": "Do sprawdzenia",
+  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
+  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "bcc97e9d06af2733": [
     [
       "count",
@@ -11284,8 +11288,6 @@
       }
     ]
   ],
-  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
-  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],

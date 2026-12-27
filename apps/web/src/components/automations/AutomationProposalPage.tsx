@@ -8,7 +8,6 @@ import {
   AutomationId,
   AutomationNotFoundError,
   type AutomationProposal,
-  automationWatches,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
@@ -42,7 +41,7 @@ import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./Automa
 import { type CardMark, CanvasView, NodeView } from "./AutomationCanvas";
 import { canvasTree } from "./automationCanvas.logic";
 import { Editor } from "./AutomationEditor";
-import { useDroppedText, useGivenUpText } from "./automationHeld";
+import { useLostText } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
 import { reviewedChange } from "./automationReview.logic";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -163,8 +162,7 @@ function ChangeReview(
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} })).data;
   const services = listed?.services;
   const summary = listed?.automations.find((each) => each.id === automation.id);
-  const droppedText = useDroppedText();
-  const givenUpText = useGivenUpText();
+  const lostText = useLostText();
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
   const refuse = useAtomCommand(automationEnvironment.refuseProposal, { reportFailure: false });
@@ -197,18 +195,6 @@ function ChangeReview(
   const open = selected === "trigger" || step !== undefined ? selected : null;
   const { root, loose } = canvasTree(graph);
 
-  /** What applying it gives up of what waits to start; null for nothing. */
-  const lostByApplying = () => {
-    // One that cannot start: the server told what its draft would give up, looking at the same.
-    if (automation.published === null && summary?.cannotStart !== undefined) {
-      const isAsDraft =
-        automationWatches(automation.draft.graph.trigger) === automationWatches(graph.trigger);
-      return !isAsDraft || summary.publishGivesUp === true
-        ? givenUpText(isAsDraft && summary.publishKeepsHeld === true)
-        : null;
-    }
-    return droppedText(summary, automation.published, graph);
-  };
   const decide = async (accept: boolean) => {
     if (busy) return;
     if (!accept) {
@@ -219,7 +205,14 @@ function ChangeReview(
       if (!confirmed) return;
     }
     // Said before, as the editor does: what waited cannot be had back.
-    const lost = accept ? lostByApplying() : null;
+    const lost = accept
+      ? lostText({
+          summary,
+          published: automation.published,
+          listed: automation.draft.graph.trigger,
+          next: graph,
+        })
+      : null;
     if (lost !== null) {
       const goes = await (requestConfirmDialog(`${gt`Apply the changes?`}\n${lost}`, {
         variant: "destructive",

@@ -9583,7 +9583,9 @@
   "447a926dccccd1f5": "See the new one",
   "0c3762a6320dd162": ["“", ["name"], "” added"],
   "b174e466af306f96": ["“", ["name"], "” taken out"],
+  "146f64bedb81359f": "Publish it again?",
   "61bcdf6edc0255f7": "Apply the changes?",
+  "b3a5fbbe45a4bf16": "Publish",
   "1d820ebdb44991c8": "Apply the changes",
   "43128fb9cc220b3c": "Everything is saved, but it could not be turned on.",
   "a6f3b05ce5d5818b": ["Throw away “", ["name"], "”? This cannot be undone."],
@@ -10160,6 +10162,8 @@
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
+  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
+  "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "bcc97e9d06af2733": [
     [
       "count",
@@ -10178,8 +10182,6 @@
       }
     ]
   ],
-  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
-  "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],

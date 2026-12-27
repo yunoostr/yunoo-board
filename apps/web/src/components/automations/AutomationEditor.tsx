@@ -19,6 +19,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   AuthOrchestrationOperateScope,
+  automationWatches,
   type EnvironmentId,
   whileRunningOf,
   type WorkflowStepFailure,
@@ -81,13 +82,7 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
-import {
-  readsLater,
-  useDroppedText,
-  useGivenUpText,
-  useQueueFullText,
-  useReleasingText,
-} from "./automationHeld";
+import { readsLater, useLostText, useQueueFullText, useReleasingText } from "./automationHeld";
 import {
   afterSaves,
   ANSWER_WITHIN_MS,
@@ -160,10 +155,9 @@ function useAppChoices(
   // The trigger's project first, so a new step acts where the automation already looks.
   const projectFor = (kind: "issues" | "pullRequests", service: string) => {
     const known = servicesAt(named);
-    // Its services not told, it still has the kind of item it is watched for.
-    const isWatched = kind === (onIssue ? "issues" : "pullRequests");
     return (
-      (triggerProject !== undefined && (known === undefined ? isWatched : known[kind] === service)
+      // Its services not told, it is still the one meant: never another without a word.
+      (triggerProject !== undefined && (known === undefined || known[kind] === service)
         ? triggerProject
         : projects.find(([, services]) => services[kind] === service)?.[0]) ?? ""
     );
@@ -383,6 +377,16 @@ export function Editor(props: {
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
   const [answered, setAnswered] = useState(publishedOf(automation));
+  /** What started the draft at each time its server gave, newest last: the list tells of one. */
+  const [starts, setStarts] = useState([
+    { at: automation.updatedAt, trigger: automation.draft.graph.trigger },
+  ]);
+  const noteStart = ({ draft, updatedAt }: Automation) =>
+    setStarts((before) =>
+      automationWatches(before.at(-1)?.trigger) === automationWatches(draft.graph.trigger)
+        ? before
+        : [...before, { at: updatedAt, trigger: draft.graph.trigger }],
+    );
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
     automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
@@ -409,8 +413,7 @@ export function Editor(props: {
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
-  const droppedText = useDroppedText();
-  const givenUpText = useGivenUpText();
+  const lostText = useLostText();
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -503,6 +506,7 @@ export function Editor(props: {
         if (kept !== "kept") return { kind: kept };
         const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
         if (result._tag === "Success") {
+          noteStart(result.value);
           return { kind: "saved", revision: result.value.draft.revision };
         }
         return isConflict(squashAtomCommandFailure(result))
@@ -522,9 +526,9 @@ export function Editor(props: {
         },
         reread: async () => {
           const fresh = await read({ environmentId, input: { id } });
-          return fresh._tag === "Success"
-            ? { graph: fresh.value.draft.graph, revision: fresh.value.draft.revision }
-            : null;
+          if (fresh._tag !== "Success") return null;
+          noteStart(fresh.value);
+          return { graph: fresh.value.draft.graph, revision: fresh.value.draft.revision };
         },
       },
       { answerWithinMs: ANSWER_WITHIN_MS },
@@ -1115,14 +1119,23 @@ export function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
+  const lost = lostText({
+    summary,
+    published: published.graph,
+    listed:
+      (starts.findLast(({ at }) => at <= (summary?.updatedAt ?? "")) ?? starts[0])?.trigger ?? null,
+    next: graph,
+  });
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy) return null;
-    const dropped = droppedText(summary, published.graph, graph);
-    if (dropped !== null) {
-      const goes = await (requestConfirmDialog(`${gt`Apply the changes?`}\n${dropped}`, {
+    if (lost !== null) {
+      // Over a version nobody can read, there are no changes to tell: it is published again.
+      const isAgain = published.graph === null;
+      const asks = isAgain ? gt`Publish it again?` : gt`Apply the changes?`;
+      const goes = await (requestConfirmDialog(`${asks}\n${lost}`, {
         variant: "destructive",
-        confirmLabel: gt`Apply the changes`,
+        confirmLabel: isAgain ? gt`Publish` : gt`Apply the changes`,
       }) ?? Promise.resolve(false));
       if (!goes) return null;
     }
@@ -1769,9 +1782,7 @@ export function Editor(props: {
               : summary.cannotStart === "publish"
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
-            {summary.publishGivesUp === true
-              ? ` ${givenUpText(summary.publishKeepsHeld === true)}`
-              : null}
+            {lost === null ? null : ` ${lost}`}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>
