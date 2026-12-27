@@ -640,6 +640,108 @@ it.effect("a bot's task cannot be bound to a project's main checkout", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("a bot's task starts at the project's commit when no branch is checked out", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
+    const repo = `${root}/repo`;
+    yield* fileSystem.makeDirectory(repo);
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+      workspaceRoot: repo,
+      newWorktreesStartFromOrigin: true,
+      botTask: true,
+      callerThread: botTaskShell(),
+    });
+    const driver = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+    const git = (cwd: string, args: ReadonlyArray<string>, allowNonZeroExit = false) =>
+      driver
+        .execute({
+          operation: "test.git",
+          cwd,
+          args: ["-c", "user.email=t@t", "-c", "user.name=t", ...args],
+          allowNonZeroExit,
+        })
+        .pipe(Effect.map(({ stdout }) => stdout.trim()));
+    const commit = Effect.fn("test.commit")(function* (content: string) {
+      yield* fileSystem.writeFileString(`${repo}/file.txt`, content);
+      yield* git(repo, ["add", "."]);
+      yield* git(repo, ["commit", "-m", content]);
+    });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const checkout = Effect.gen(function* () {
+      return {
+        head: yield* git(repo, ["rev-parse", "HEAD"]),
+        branch: yield* git(repo, ["branch", "--show-current"]),
+        status: yield* git(repo, ["status", "--porcelain=v2"]),
+        moves: yield* git(repo, ["reflog", "HEAD"]),
+        file: yield* fileSystem.readFileString(`${repo}/file.txt`),
+      };
+    });
+    /** Launches a bot's task, then makes its worktree from the base the launch was given. */
+    const startBot = Effect.fn("test.startBot")(function* (name: string) {
+      const before = yield* checkout;
+      const result = (yield* toolkit
+        .handle("yunoo_thread_launch", { projectId, title: name, modelSelection })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies))).at(-1)?.result;
+      const strategy = launched.pop()?.workspaceStrategy;
+      if (strategy?.type !== "worktree")
+        return yield* Effect.die(new Error(`no worktree: ${JSON.stringify(result)}`));
+      // The setting to start from the remote's copy has nothing to fetch for a commit.
+      const remote = yield* driver.resolveWorktreeBaseRemote({
+        cwd: repo,
+        refName: strategy.baseRef,
+      });
+      const { worktree } = yield* driver.createWorktree({
+        cwd: repo,
+        refName: strategy.baseRef,
+        newRefName: name,
+        baseRefName: strategy.baseRef,
+        path: `${root}/${name}`,
+      });
+      expect(yield* checkout).toEqual(before);
+      expect(yield* git(worktree.path, ["branch", "--show-current"])).toBe(name);
+      return {
+        baseRef: strategy.baseRef,
+        fetches: remote !== null,
+        before,
+        head: yield* git(worktree.path, ["rev-parse", "HEAD"]),
+        file: yield* fileSystem.readFileString(`${worktree.path}/file.txt`),
+      };
+    });
+
+    yield* git(repo, ["init", "-b", "main"]);
+    yield* git(repo, ["remote", "add", "origin", `${root}/origin.git`]);
+    yield* commit("one");
+    yield* commit("two");
+
+    const onBranch = yield* startBot("on-branch");
+    expect(onBranch).toMatchObject({ baseRef: "main", fetches: true, file: "two" });
+
+    yield* git(repo, ["checkout", "--detach", "HEAD~1"]);
+    yield* fileSystem.writeFileString(`${repo}/file.txt`, "not committed");
+    const detached = yield* startBot("detached");
+    expect(detached).toMatchObject({ baseRef: "HEAD", fetches: false, file: "one" });
+    expect(detached.head).toBe(detached.before.head);
+
+    // A rebase stopped on a conflict: the bot gets the last commit replayed, and it can go on.
+    yield* git(repo, ["checkout", "--force", "-b", "side"]);
+    yield* commit("side");
+    yield* git(repo, ["rebase", "main"], true);
+    const rebasing = yield* startBot("rebasing");
+    expect(rebasing.before.status).toContain("u UU");
+    expect(rebasing).toMatchObject({ baseRef: "HEAD", fetches: false, file: "two" });
+    yield* git(repo, ["rebase", "--abort"]);
+    expect(yield* checkout).toMatchObject({ branch: "side", file: "side", status: "" });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a bot's task cannot start a worktree where the project has no commit", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -662,7 +764,12 @@ it.effect("a bot's task cannot start a worktree where the project has no commit"
     const result = (yield* toolkit
       .handle("yunoo_thread_launch", { projectId, title: "Work", modelSelection })
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies))).at(-1)?.result;
-    expect(result).toMatchObject({ code: "invalid_request" });
+    expect(result).toMatchObject({
+      code: "invalid_request",
+      message: expect.stringContaining(
+        "has no Git commit to start one from. No thread was created.",
+      ),
+    });
     expect(launched).toHaveLength(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
