@@ -915,6 +915,11 @@ export interface WorkflowPauseNote {
   readonly choices: { readonly done: string; readonly again: string } | null;
 }
 
+const MACHINE_DOUBTS = new Set(["maybeStarted", "agentThreadGone", "agentThreadMoved"]);
+/** Whether it is the linked machine `failure.name`, and no service, that may have done the step. */
+export const isMachineInDoubt = (failure: WorkflowStepFailure | undefined) =>
+  failure?.name !== undefined && MACHINE_DOUBTS.has(failure.code);
+
 /** Null when nothing about the failed write has to be known before resuming. */
 export function workflowPauseNote(
   failure: WorkflowStepFailure | undefined,
@@ -958,6 +963,48 @@ export function workflowPauseNote(
       outcome: resolve(msg`This step may already be running on ${{ machine }}.`),
       text: resolve(
         msg`Look on ${{ machine }} before you resume, and stop the work there if it is under way: resuming can start it a second time.`,
+      ),
+      said: null,
+      isDoubt: true,
+      choices: null,
+    };
+  }
+  if (failure?.code === "agentCut") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    return {
+      outcome: resolve(msg`${{ machine }} restarted and cut this step short.`),
+      text: resolve(
+        msg(
+          "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
+        ),
+      ),
+      said: null,
+      isDoubt: false,
+      choices: null,
+    };
+  }
+  if (failure?.code === "agentMachineOff") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    return {
+      outcome: resolve(
+        msg`${{ machine }} could not be reached for more than 7 days in all, and this step may still be running there.`,
+      ),
+      text: resolve(msg`Resuming waits for ${{ machine }} again.`),
+      said: null,
+      isDoubt: false,
+      choices: null,
+    };
+  }
+  if (failure?.code === "agentThreadGone" || failure?.code === "agentThreadMoved") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    return {
+      outcome: resolve(
+        failure.code === "agentThreadGone"
+          ? msg`The thread of this step is no longer on ${{ machine }}, so it cannot go on there.`
+          : msg`The thread of this step on ${{ machine }} has had another turn since the restart, so Yunoo added nothing to it.`,
+      ),
+      text: resolve(
+        msg`Look on ${{ machine }} at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time.`,
       ),
       said: null,
       isDoubt: true,

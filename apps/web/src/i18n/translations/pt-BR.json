@@ -24954,5 +24954,46 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
+  "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
+  "e57ee016b72b18aa": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
+  ],
+  "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "A thread desta etapa não está mais em ",
+    ["machine"],
+    ", então ela não pode continuar lá."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "A thread desta etapa em ",
+    ["machine"],
+    " teve outro turno desde a reinicialização, então o Yunoo não acrescentou nada a ela."
+  ],
+  "1a69931315a84b87": [
+    "Veja em ",
+    ["machine"],
+    " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
+  ],
+  "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
+  "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
+  "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
+  "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
+  "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
+  "550f7f21a563e59d": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total. O bot talvez ainda esteja trabalhando lá."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele não está mais lá para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
+  ]
 }

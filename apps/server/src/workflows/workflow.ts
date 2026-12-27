@@ -1358,6 +1358,8 @@ export const waitsForPerson = (failure: WorkflowStepFailure) =>
   failure.code === "refused" ||
   failure.code === "missingItem" ||
   failure.code === "missingState" ||
+  failure.code === "agentCut" ||
+  failure.code === "agentMachineOff" ||
   (failure.unsure === true && failure.checkable !== true);
 
 /** Pauses a run at its step `name`, with what its workflow stores of it. */

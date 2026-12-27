@@ -600,6 +600,23 @@ it("says on which machine a bot may already be at work before its step is resume
   await expect.element(question.getByText(/already be running on Mac\./)).toBeVisible();
 });
 
+it("says that a machine restarted, and warns before a step starts over", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "agentCut", name: "Mac" });
+  await using screen = await withDialog();
+  await expect.element(panel().getByText(/Mac restarted, and the bot was cut off\./)).toBeVisible();
+  await expect.element(panel().getByText(/^Resuming goes on in the same thread/)).toBeVisible();
+
+  nowRan(stoppedOn({ code: "agentThreadMoved", name: "Mac", unsure: true }));
+  await expect
+    .element(panel().getByText(/another turn since\. Yunoo added nothing to it\./))
+    .toBeVisible();
+  await expect.element(panel().getByText(/^Look on Mac at what is already done/)).toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/thread of this step on Mac/)).toBeVisible();
+});
+
 it("takes a step as done on a person's word, and says so from then on", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({

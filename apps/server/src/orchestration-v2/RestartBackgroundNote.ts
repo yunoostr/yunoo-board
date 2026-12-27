@@ -19,6 +19,9 @@ import { latestRootProviderFailure, runRanAfter } from "@yunoo/shared/orchestrat
 type Work = OrchestrationV2RestartCancelledBackgroundWork;
 type Attempt = Pick<OrchestrationV2RunAttempt, "id" | "runId">;
 
+/** What the notice in a turn that a restart of its server cut is known by. Linked machines read it. */
+export const SERVER_RECOVERY_SIGNAL = "server-recovery";
+
 const MAX_LABEL_LENGTH = 160;
 
 function compactLabel(value: unknown, maxLength = MAX_LABEL_LENGTH): string | undefined {

@@ -138,6 +138,11 @@ it.effect("a step a person must look into has its own message for each run", () 
     assert.deepStrictEqual(yield* open, ["h4 x2", "h2 x1", "h1 x1"]);
     yield* putAway("h2::failed");
     assert.deepStrictEqual(yield* open, ["h4 x2", "h1 x1"]);
+    // Each of their bots may still be at work on the machine that is off.
+    const machineOff = { code: "agentMachineOff", name: "Mac" };
+    yield* stops(id, "h5", { failure: machineOff });
+    yield* stops(id, "h6", { failure: machineOff });
+    assert.deepStrictEqual(yield* open, ["h6 x1", "h5 x1", "h4 x2", "h1 x1"]);
   }).pipe(Effect.provide(layer)),
 );
 
