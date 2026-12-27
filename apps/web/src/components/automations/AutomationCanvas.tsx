@@ -717,7 +717,7 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 /** The smallest zoom a canvas opens at: its cards are still read. */
 const READABLE = 0.75;
-/** The space left around the steps, in pixels: `p-16`. */
+/** The space left on each side of steps wider than the view, in pixels. */
 const AROUND = 64;
 /** The scroll that puts the trigger, the middle of the steps, in the middle of the view. */
 const middleOf = (box: HTMLElement) => Math.round((box.scrollWidth - box.clientWidth) / 2);
@@ -738,13 +738,21 @@ export function CanvasView(props: {
   const canvas = props.canvas ?? own;
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  /** The space now on each side of the steps: none while they fit, or it would scroll for nothing. */
+  const beside = useRef(0);
   /** The `middleOf` last applied, and how far from it the person moved the view. */
   const middle = useRef(0);
   const moved = useRef(0);
+  /** The width of the steps without the space beside them; the view's when they are narrower. */
+  const stepsWidth = (inner: HTMLElement) => inner.scrollWidth - 2 * beside.current;
   /** The trigger stays where it is on screen when the steps or the window get wider. */
   const holdMiddle = useEffectEvent(() => {
     const box = canvas.current;
-    if (box === null) return;
+    const inner = content.current;
+    if (box === null || inner === null) return;
+    // A pixel of play: both widths are rounded.
+    beside.current = stepsWidth(inner) > box.clientWidth / zoom + 1 ? AROUND : 0;
+    inner.style.paddingInline = `${beside.current}px`;
     const next = middleOf(box);
     // Not moved again for nothing: a step that just took the focus may have scrolled into view.
     if (next === middle.current) return;
@@ -764,7 +772,7 @@ export function CanvasView(props: {
     if (box === null || inner === null) return;
     // Counts only what sticks out on the right, so that the zoom is the one it always was.
     const room = box.clientWidth / zoom;
-    const width = Math.max(room, (room + inner.scrollWidth) / 2 - AROUND);
+    const width = Math.max(room, (room + stepsWidth(inner)) / 2);
     const scale = Math.min(
       1,
       box.clientWidth / (width / zoom),
@@ -800,7 +808,7 @@ export function CanvasView(props: {
       >
         <div
           ref={content}
-          className="flex w-max min-w-full flex-col items-center gap-12 p-16"
+          className="flex w-max min-w-full flex-col items-center gap-12 py-16"
           style={{ zoom }}
         >
           {props.children}
