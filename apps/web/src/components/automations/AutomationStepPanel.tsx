@@ -83,7 +83,7 @@ import {
   TaskPromptFields,
   TaskTriggerFields,
 } from "./AutomationTaskFields";
-import { type PromptStep, runsWith, scheduleOf } from "./automationTask.logic";
+import { accessWhenRun, type PromptStep, runsWith, scheduleOf } from "./automationTask.logic";
 import { usePriorityName, useServicesAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
@@ -344,8 +344,11 @@ function PromptShown(props: {
   const gt = useGT();
   const m = useMessages();
   const { bots, step } = props;
-  const { access, model, workspace } = runsWith(step);
+  const { model, workspace } = runsWith(step);
   const bot = botOf(bots, step);
+  // One that goes on in a thread may do what that thread may, which is not read here.
+  const isKnown = step.threadMode === "new_thread" && (step.bot === undefined || bot !== undefined);
+  const access = isKnown ? accessWhenRun(step, bot, undefined) : null;
   return (
     <>
       <Shown label={gt`Prompt`} name="prompt" text={step.prompt ?? ""} />

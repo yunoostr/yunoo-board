@@ -192,7 +192,7 @@ const notify = (id: string, message: AutomationValue = text("ok")) =>
 const decodeSummary = Schema.decodeSync(AutomationSummary);
 const encodeSummary = Schema.encodeSync(AutomationSummary);
 /** As a client that predates them has it. */
-const { bots: _bots, task: _task, ...olderFields } = AutomationSummary.fields;
+const { bots: _bots, task: _task, waitingCalls: _calls, ...olderFields } = AutomationSummary.fields;
 const decodeAsOlder = Schema.decodeSync(Schema.Struct(olderFields));
 
 describe("AutomationSummary", () => {
@@ -205,12 +205,17 @@ describe("AutomationSummary", () => {
     updatedAt: "2026-12-20T09:00:00.000Z",
   };
 
-  it("reads a server that does not say which bots it wakes, nor which task it holds", () => {
+  it("reads a server that does not say which bots it wakes, which task it holds, nor what waits for it", () => {
     assert.deepStrictEqual<object>(decodeSummary(older), older);
   });
 
   it("is read by a client that does not know them", () => {
-    const newer = { ...older, bots: ["hugo", "deleted"], task: "scheduled-task:1" };
+    const newer = {
+      ...older,
+      bots: ["hugo", "deleted"],
+      task: "scheduled-task:1",
+      waitingCalls: 2,
+    };
     const sent = encodeSummary(decodeSummary(newer));
     assert.deepStrictEqual(sent, newer);
     assert.deepStrictEqual<object>(decodeAsOlder(sent), older);
