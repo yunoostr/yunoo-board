@@ -537,6 +537,8 @@ export function Editor(props: {
   );
   /** What is on the canvas now, for the save made on leaving. */
   const latest = useRef(graph);
+  /** The save that goes by itself a moment after the last change. */
+  const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // A step or trigger of a newer version is drawn but not changed: taking it out would drop the
   // paths only that version knows. Without the right to change automations, nothing changes.
@@ -615,8 +617,14 @@ export function Editor(props: {
     latest.current = graph;
     if (graph === saved) return;
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
+    waiting.current = timer;
     return () => clearTimeout(timer);
   }, [graph, saved, saver]);
+  /** A save someone asks for takes the place of the one waiting, which would try it again alone. */
+  const saveNow = () => {
+    clearTimeout(waiting.current);
+    return saver.save(graph);
+  };
   const tellTyped = useEffectEvent((typed: boolean) => proposed?.onTyped(typed));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- its page keeps this canvas while something typed is not saved
   useEffect(() => tellTyped(isTyped), [isTyped]);
@@ -994,7 +1002,7 @@ export function Editor(props: {
     saver.keepMine(fresh.value.draft.revision);
     setPublished(fresh.value);
     setConflict(false);
-    void saver.save(graph);
+    void saveNow();
   };
 
   /** Makes the bot's draft the owner's with what they typed, in place of what the bot has now. */
@@ -1008,7 +1016,7 @@ export function Editor(props: {
       saver.keepMine(automation.draft.revision);
       setConflict(false);
       // Changed once more meanwhile, or not reached: what was typed stays, to be tried again.
-      await saver.save(graph);
+      await saveNow();
     } else setError(gt`The change was not saved.`);
     setBusy(false);
   };
@@ -1022,7 +1030,7 @@ export function Editor(props: {
       keeper.settle();
       saver.keepMine(now.value.draft.revision);
       setConflict(false);
-      if ((await saver.save(graph)) === "saved") return toItsPage();
+      if ((await saveNow()) === "saved") return toItsPage();
     } else if (isGone(squashAtomCommandFailure(now))) {
       const made = await create({ environmentId, input: { name, graph } });
       if (made._tag === "Success") {
@@ -1038,7 +1046,7 @@ export function Editor(props: {
   const review = async () => {
     if (proposed === undefined || busy) return;
     setBusy(true);
-    if ((await saver.save(graph)) === "saved" && !(await proposed.onReview())) {
+    if ((await saveNow()) === "saved" && !(await proposed.onReview())) {
       setError(gt`This proposal could not be read.`);
     }
     setBusy(false);
@@ -1144,7 +1152,7 @@ export function Editor(props: {
     }
     setBusy(true);
     // After the save going on, and this graph's own: what is published is what is on screen.
-    if ((await saver.save(graph)) !== "saved") {
+    if ((await saveNow()) !== "saved") {
       setBusy(false);
       return null;
     }
@@ -1636,7 +1644,7 @@ export function Editor(props: {
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1 text-destructive-foreground">{error}</span>
           {unsent ? (
-            <Button size="xs" variant="outline" onClick={() => void saver.save(graph)}>
+            <Button size="xs" variant="outline" onClick={() => void saveNow()}>
               <T>Try again</T>
             </Button>
           ) : null}

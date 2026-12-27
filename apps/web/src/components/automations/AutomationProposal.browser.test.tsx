@@ -33,7 +33,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { act, render, type Screen } from "../../../test/render";
+import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import {
   completeConfirmDialogClose,
   readConfirmDialogState,
@@ -580,6 +580,31 @@ it.each([
     .element(screen.getByText("This is your draft now: Hugo no longer changes it."))
     .toBeVisible();
   await vi.waitFor(() => expect(draftTitles()).toEqual([study.title, "Tell me"]));
+});
+
+it("once the owner's choice could not be saved, nothing saves it again but the owner", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  const field = screen.getByRole("textbox", { name: "Name of the step" }).element();
+  const keepMine = screen.getByRole("button", { name: "Keep my version" });
+  {
+    using _timers = fakeTimers();
+    // The last key leaves a save waiting, and the choice is made and lost before it goes.
+    await act(async () => {
+      const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+      set!.call(field, "Tell me");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await botChangesIt();
+    server.fails.set("keep-proposal", new Error("The connection was lost."));
+    await act(async () => void (keepMine.element() as HTMLButtonElement).click());
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+  }
+  expect(server.calls.filter(({ command }) => command === "keep-proposal")).toHaveLength(1);
+  expect(server.automation).toBeNull();
+  await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+  await expect.element(keepMine).toBeEnabled();
 });
 
 it.each([true, false])(
