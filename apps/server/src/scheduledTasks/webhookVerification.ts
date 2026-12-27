@@ -62,7 +62,13 @@ const signedBody = (prefix: string, body: Uint8Array) => {
   return signed;
 };
 
-/** Whether one of `tags` signs `body` with `key`: a service sends two while its key changes. */
+/** Many more than the two or three a service sends while its key changes. */
+const SIGNATURES_AT_MOST = 20;
+
+/**
+ * Whether one of `tags` signs `body` with `key`: a service sends several while its key changes.
+ * The body is signed once, whatever their number.
+ */
 const anySigns = Effect.fnUntraced(function* (
   key: Uint8Array,
   tags: ReadonlyArray<Result.Result<Uint8Array, Error>>,
@@ -70,21 +76,20 @@ const anySigns = Effect.fnUntraced(function* (
 ) {
   const mac = yield* Mac.Mac;
   return yield* Mac.key(Mac.hmacSha256, key).pipe(
-    Effect.flatMap((made) =>
-      Effect.forEach(tags, (tag) =>
-        Result.isFailure(tag) ? Effect.succeed(false) : mac.verify(made, tag.success, body),
-      ),
+    Effect.flatMap((made) => mac.sign(made, body)),
+    Effect.map((signature) =>
+      tags
+        .slice(0, SIGNATURES_AT_MOST)
+        .some((tag) => Result.isSuccess(tag) && Mac.timingSafeEqual(signature, tag.success)),
     ),
-    Effect.map((signed) => signed.includes(true)),
     Effect.orElseSucceed(() => false),
   );
 });
 
 /**
- * Whether a call is signed with `secret` the way its service signs: Stripe
- * (https://docs.stripe.com/webhooks#verify-manually) and Standard Webhooks
- * (https://www.standardwebhooks.com) sign a time with the body, and a time too far from now is
- * refused; GitHub signs the body alone.
+ * Whether a call is signed with `secret` the way its service signs: Stripe, Standard Webhooks
+ * and Svix sign a time with the body, and one too far from now is refused; GitHub the body alone.
+ * https://docs.stripe.com/webhooks#verify-manually https://www.standardwebhooks.com https://docs.svix.com/receiving/verifying-payloads/how-manual
  */
 export const verifyKnownSignature = Effect.fn("webhookVerification.verifyKnownSignature")(
   function* (input: {
@@ -107,10 +112,11 @@ export const verifyKnownSignature = Effect.fn("webhookVerification.verifyKnownSi
         signedBody(`${time}.`, body),
       );
     }
-    const standard = headers["webhook-signature"];
+    const names = headers["webhook-signature"] === undefined ? "svix" : "webhook";
+    const standard = headers[`${names}-signature`];
     if (standard !== undefined) {
-      const id = headers["webhook-id"] ?? "";
-      const time = headers["webhook-timestamp"] ?? "";
+      const id = headers[`${names}-id`] ?? "";
+      const time = headers[`${names}-timestamp`] ?? "";
       if (id === "" || !isRecent(time, nowMs)) return false;
       const key = Base64.decode(secret.replace(/^whsec_/, ""));
       if (Result.isFailure(key)) return false;

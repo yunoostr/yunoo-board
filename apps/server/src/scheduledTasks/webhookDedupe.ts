@@ -48,7 +48,7 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
   deliveryId: string,
   now: number,
   reserve: Effect.Effect<void, "first_rejected" | "rejected">,
-  reserveCoalescedLog: Effect.Effect<boolean>,
+  reserveCoalesced: Effect.Effect<boolean, "first_rejected" | "rejected">,
   checkCapacity: Effect.Effect<void, "queue_full" | ScheduledTaskError>,
   replaceDeliveryRequest: (ownerId: string) => Effect.Effect<void, ScheduledTaskError>,
 ) {
@@ -63,12 +63,12 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
     delivery_id: string;
   }>`SELECT delivery_id FROM scheduled_task_webhook_pending
     WHERE task_id = ${task.id} AND coalesce_key = ${coalesceKey} AND state = 'pending' AND due_at > ${now}`;
-  const logCoalesced = pending.length > 0 ? yield* reserveCoalescedLog : true;
+  const logCoalesced = pending.length > 0 ? yield* reserveCoalesced : true;
   if (pending.length === 0) {
     yield* checkCapacity;
     yield* reserve;
   }
-  // Coalesced requests retain their validation slot, bounding writes without dropping accepted payloads.
+  // Coalesced requests keep a slot of their own, bounding writes without dropping accepted payloads.
   yield* claimReplayKey(task.id, replayKey, pending[0]?.delivery_id ?? deliveryId, now);
   const requestJson = yield* encodePendingRequest({
     method: request.method,

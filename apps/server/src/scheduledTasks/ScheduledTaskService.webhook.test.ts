@@ -787,6 +787,111 @@ it.effect("guards bad-signature floods separately from valid run admission", () 
   ),
 );
 
+it.effect("a flood of calls signed wrong keeps none signed well from starting", () =>
+  withService(({ service, sql, launches }) =>
+    Effect.gen(function* () {
+      const secret = "secret-of-a-test-only";
+      const { task } = yield* service.upsert(
+        yield* webhookTaskInput({
+          schedule: {
+            type: "webhook",
+            signature: { header: "signature", encoding: "hex", prefix: "", secret },
+          },
+        }),
+      );
+      let reads = 0;
+      const call = (key: string) =>
+        service.triggerWebhook({
+          hookId: task.id,
+          token: task.webhook!.path.split("/").at(-1)!,
+          method: "POST",
+          path: `/api/hooks/${task.id}`,
+          query: "",
+          headers: {
+            "content-type": "application/json",
+            signature: NodeCrypto.createHmac("sha256", key).update(pullRequestBody).digest("hex"),
+          },
+          body: pullRequestBody,
+          get bodyText() {
+            reads += 1;
+            return new TextDecoder().decode(pullRequestBody);
+          },
+        });
+      yield* Effect.forEach(Array.from({ length: 65 }), () => call("another"));
+      const written = sql<{ readonly changes: number }>`SELECT total_changes() AS changes`;
+      const before = yield* written;
+      reads = 0;
+      for (let count = 0; count < 100; count++) {
+        assert.equal((yield* call("another"))._tag, "rate_limited");
+      }
+      // Past the limit, a call signed wrong is not read, and nothing is written of it.
+      assert.equal(reads, 0);
+      assert.deepEqual(yield* written, before);
+      assert.deepInclude(yield* call(secret), { _tag: "accepted", outcome: "accepted" });
+      yield* Queue.take(launches);
+      assert.equal((yield* call("another"))._tag, "rate_limited");
+    }),
+  ),
+);
+
+it.effect.each([true, false])(
+  "takes sixty updates of one coalesced run a minute, signed: %s",
+  (isSigned) =>
+    withService(({ service }) =>
+      Effect.gen(function* () {
+        const secret = "secret-of-a-test-only";
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({
+            schedule: {
+              type: "webhook",
+              dedupe: { coalesceKey: "{{headers.content-type}}", coalesceWindowSeconds: 600 },
+              ...(isSigned
+                ? { signature: { header: "signature", encoding: "hex", prefix: "", secret } }
+                : {}),
+            },
+          }),
+        );
+        const signature = NodeCrypto.createHmac("sha256", secret)
+          .update(pullRequestBody)
+          .digest("hex");
+        const answers = yield* Effect.forEach(Array.from({ length: 63 }), () =>
+          service.triggerWebhook(
+            requestFor(task, { headers: { "content-type": "application/json", signature } }),
+          ),
+        );
+        assert.deepEqual(
+          answers.map((answer) => ("outcome" in answer ? answer.outcome : answer._tag)),
+          [
+            "accepted",
+            ...Array.from({ length: 60 }, () => "coalesced"),
+            "rate_limited",
+            "rate_limited",
+          ],
+        );
+      }),
+    ),
+);
+
+it.effect("a call under way while its task is deleted hears it is unknown", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    yield* withService(
+      ({ service, launches }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(yield* webhookTaskInput());
+          const call = yield* Effect.forkChild(service.triggerWebhook(requestFor(task)));
+          yield* Deferred.await(started);
+          yield* service.delete({ id: task.id });
+          yield* Deferred.succeed(release, undefined);
+          assert.equal((yield* Fiber.join(call))._tag, "not_found");
+          assert.equal(yield* Queue.size(launches), 0);
+        }),
+      { frameGate: { started, release } },
+    );
+  }),
+);
+
 it.effect("start failures release replay keys for redelivery", () =>
   withService(
     ({ service, sql, launches }) =>

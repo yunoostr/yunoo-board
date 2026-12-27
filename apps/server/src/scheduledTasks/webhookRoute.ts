@@ -79,6 +79,9 @@ export const layer = HttpApiBuilder.group(
         return yield* tooLarge("body_too_large");
       }
 
+      // Decoded once it is asked for: a call signed wrong costs no more than its signature.
+      let decoded: string | undefined;
+      const bodyText = () => (decoded ??= new TextDecoder().decode(body.value));
       const headers: Record<string, string> = {};
       for (const [name, value] of Object.entries(request.headers)) {
         // Webhook senders do not use cookies, so the request a task reads carries none.
@@ -100,7 +103,9 @@ export const layer = HttpApiBuilder.group(
               method: request.method,
               headers,
               query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
-              body: new TextDecoder().decode(body.value),
+              get body() {
+                return bodyText();
+              },
             },
           })
           .pipe(Effect.result);
@@ -142,7 +147,9 @@ export const layer = HttpApiBuilder.group(
               query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
               headers,
               body: body.value,
-              bodyText: new TextDecoder().decode(body.value),
+              get bodyText() {
+                return bodyText();
+              },
             });
         yield* count(outcome);
         switch (outcome) {
@@ -171,7 +178,9 @@ export const layer = HttpApiBuilder.group(
           query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
           headers,
           body: body.value,
-          bodyText: new TextDecoder().decode(body.value),
+          get bodyText() {
+            return bodyText();
+          },
         })
         .pipe(
           Effect.catchCause((cause) =>

@@ -65,6 +65,14 @@ const setup = Effect.fnUntraced(function* () {
     | Effect.Effect<void>
     | { readonly after: Effect.Effect<void> }
   > = [];
+  /** What happens once a call read an automation's version, or its draft. */
+  const onceRead: { version?: Effect.Effect<void>; draft?: Effect.Effect<void> } = {};
+  const readOnce = (what: keyof typeof onceRead) =>
+    Effect.suspend(() => {
+      const then = onceRead[what] ?? Effect.void;
+      delete onceRead[what];
+      return then;
+    });
   const cancelled: Array<string> = [];
   /** Whether the runs that start go on, and how many cancels an engine that stops cuts short. */
   const engine = { runsGoOn: false, cancelsCutShort: 0 };
@@ -78,7 +86,21 @@ const setup = Effect.fnUntraced(function* () {
     AutomationHooks.layer.pipe(
       Layer.provideMerge(AutomationRuns.layerTest),
       Layer.provide(ManagedPolicy.layerTest(options.policy)),
-      Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Layer.effect(
+            Automations.Automations,
+            Effect.map(Automations.Automations, (real) =>
+              Automations.Automations.of({
+                ...real,
+                newest: (id) => Effect.tap(real.newest(id), () => readOnce("version")),
+                find: (input) => Effect.tap(real.find(input), () => readOnce("draft")),
+              }),
+            ),
+          ).pipe(Layer.provide(Automations.layer)),
+          AutomationInbox.layer,
+        ),
+      ),
       Layer.provide(
         Layer.mock(Workflows.Workflows)({
           start: (workflow, input, start) =>
@@ -137,7 +159,7 @@ const setup = Effect.fnUntraced(function* () {
       Layer.provideMerge(Layer.succeedContext(database)),
     );
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-24T09:00:00.000Z")));
-  return { started, next, cancelled, engine, endRuns, sql, server };
+  return { started, next, onceRead, cancelled, engine, endRuns, sql, server };
 });
 
 type Trigger = Partial<Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>>;
@@ -652,6 +674,30 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect.each([
+    ["active", "version"],
+    ["active", "draft"],
+    ["off", "draft"],
+    ["paused", "draft"],
+  ] as const)(
+    "a call under way while its automation is deleted hears it is unknown: %s, its %s read",
+    ([how, read]) =>
+      Effect.gen(function* () {
+        const { server, sql, started, onceRead } = yield* setup();
+        yield* Effect.gen(function* () {
+          const hooks = yield* AutomationHooks.AutomationHooks;
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* live();
+          const { path } = yield* hooks.address({ id });
+          if (how === "off") yield* sql`UPDATE automations SET published_version = NULL`;
+          if (how === "paused") yield* runs.setEnabled({ id, enabled: false });
+          onceRead[read] = runs.delete({ id }).pipe(Effect.asVoid, Effect.orDie);
+          assert.strictEqual(yield* send(id, { path }), "not_found");
+          assert.lengthOf(started, 0);
+        }).pipe(Effect.provide(server()));
+      }),
+  );
+
   it.effect("starts once for a call sent twice, at once or after a restart", () =>
     Effect.gen(function* () {
       const { server, started } = yield* setup();
@@ -684,6 +730,41 @@ describe("AutomationHooks", () => {
         assert.strictEqual(yield* send(id, stripe("evt_1", 1)), "accepted");
         assert.strictEqual(yield* send(id, stripe("evt_1", 2)), "duplicate");
         assert.strictEqual(yield* send(id, stripe("evt_2", 2)), "accepted");
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("tells a signed call by the id its signature covers, before any other", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        const call = (headers: Record<string, string>, body?: string) =>
+          send(id, { headers, ...(body === undefined ? {} : { body }) });
+        for (const [format, headers, body] of [
+          ["webhook", { "webhook-id": "msg-1", "webhook-signature": "v1,AAAA" }, "{}"],
+          ["svix", { "svix-id": "msg-2", "svix-signature": "v1,AAAA" }, "{}"],
+          ["stripe", { "stripe-signature": "t=1,v1=00" }, '{"id":"evt_1"}'],
+        ] as const) {
+          for (const [other, answer] of [
+            ["a", "accepted"],
+            ["b", "duplicate"],
+          ] as const) {
+            const beside = { "idempotency-key": other, "x-github-delivery": other };
+            assert.strictEqual(yield* call({ ...beside, ...headers }, body), answer, format);
+          }
+        }
+        // Svix sends the same id again with another time.
+        assert.strictEqual(yield* call({ "svix-id": "msg-3", a: "1" }), "accepted");
+        assert.strictEqual(yield* call({ "svix-id": "msg-3", a: "2" }), "duplicate");
+        // GitLab gives one id to every call an event leads to.
+        const gitlab = { "x-gitlab-event-uuid": "event-1" };
+        assert.strictEqual(yield* call({ ...gitlab, "idempotency-key": "1" }), "accepted");
+        assert.strictEqual(yield* call({ ...gitlab, "idempotency-key": "2" }), "accepted");
+        assert.strictEqual(yield* call(gitlab, '{"n":1}'), "accepted");
+        assert.strictEqual(yield* call(gitlab, '{"n":2}'), "accepted");
+        assert.strictEqual(yield* call(gitlab, '{"n":2}'), "duplicate");
+        assert.lengthOf(started, 8);
       }).pipe(Effect.provide(server()));
     }),
   );
@@ -938,6 +1019,59 @@ describe("AutomationHooks", () => {
         const kept = yield* history(id);
         assert.lengthOf(kept, 51);
         assert.deepInclude(kept, { kind: "cancelled", count: 1 });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a flood of calls signed wrong keeps none signed well from starting", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const [hookId = "", token = ""] = (yield* hooks.address({ id })).path
+          .replace("/api/hooks/", "")
+          .split("/");
+        let reads = 0;
+        const call = (count: number, key?: string) => {
+          const bodyText = `{"count":${count}}`;
+          return hooks.deliver({
+            hookId,
+            token,
+            method: "POST",
+            query: "",
+            headers: signed(bodyText, key),
+            body: new TextEncoder().encode(bodyText),
+            get bodyText() {
+              reads += 1;
+              return bodyText;
+            },
+          });
+        };
+        const calls = (from: number, count: number, key?: string) =>
+          Effect.forEach(Array.from({ length: count }), (_, at) => call(from + at, key));
+        assert.deepStrictEqual(new Set(yield* calls(0, 60, "x")), new Set(["rejected_signature"]));
+        assert.deepStrictEqual(new Set(yield* calls(60, 5, "x")), new Set(["rate_limited"]));
+        const written = sql<{ readonly changes: number }>`SELECT total_changes() AS changes`;
+        const before = yield* written;
+        const noted = yield* history(id);
+        assert.deepStrictEqual(noted, [
+          { kind: "refused", count: 1 },
+          { kind: "refused", count: 60 },
+        ]);
+        assert.deepStrictEqual(new Set(yield* calls(65, 100, "x")), new Set(["rate_limited"]));
+        // Past the limit, a call signed wrong is not read, and nothing is written of it.
+        assert.strictEqual(reads, 0);
+        assert.deepStrictEqual(yield* written, before);
+        assert.strictEqual(yield* call(200), "accepted");
+        assert.deepStrictEqual(started[0]?.call.body, { count: 200 });
+        assert.strictEqual(yield* call(201, "x"), "rate_limited");
+        // Those signed well have a limit of their own.
+        assert.deepStrictEqual(new Set(yield* calls(300, 59)), new Set(["accepted"]));
+        assert.strictEqual(yield* call(400), "rate_limited");
+        assert.lengthOf(started, 60);
+        yield* TestClock.adjust("61 seconds");
+        assert.strictEqual(yield* call(400), "accepted");
       }).pipe(Effect.provide(server()));
     }),
   );

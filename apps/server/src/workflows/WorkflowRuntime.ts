@@ -1075,23 +1075,30 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         Stream.unwrap(Effect.map(current, pick)).pipe(Stream.map((value) => [value, at] as const)),
       ),
     );
+  /**
+   * Noted before the engine is up: the reload after it waits for this start, so publications that
+   * follow each other cannot keep it waiting, and none reads its runs while one is being stored.
+   */
+  const settledFirst = <A, E>(
+    use: (on: typeof ready, gone: number) => Effect.Effect<A, E>,
+  ): Effect.Effect<A, E> =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const start = { on: ready, gone, among: starting, over: Deferred.makeUnsafe<void>() };
+        start.among.add(start.over);
+        return start;
+      }),
+      (start) => use(start.on, start.gone),
+      (start) =>
+        Effect.suspend(() => {
+          start.among.delete(start.over);
+          return Deferred.succeed(start.over, undefined);
+        }),
+    );
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
-      return yield* Effect.acquireUseRelease(
-        // Noted before the engine is up: the reload after it waits for this start, so
-        // publications that follow each other cannot keep it waiting.
-        Effect.sync(() => {
-          const start = { on: ready, gone, among: starting, over: Deferred.makeUnsafe<void>() };
-          start.among.add(start.over);
-          return start;
-        }),
-        (start) =>
-          Effect.flatMap(readySoon(start.on, start.gone, stop), (live) => live.start(...input)),
-        (start) =>
-          Effect.suspend(() => {
-            start.among.delete(start.over);
-            return Deferred.succeed(start.over, undefined);
-          }),
+      return yield* settledFirst((on, since) =>
+        Effect.flatMap(readySoon(on, since, stop), (live) => live.start(...input)),
       );
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
@@ -1142,7 +1149,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     pausedForPerson: Effect.flatMap(current, (live) => live.pausedForPerson),
     hooks: Effect.flatMap(current, (live) => live.hooks),
     deliver: Effect.fn("Workflows.deliver")(function* (...input) {
-      return yield* (yield* takenIn(current, stop)).deliver(...input);
+      return yield* settledFirst((on) =>
+        Effect.flatMap(takenIn(Deferred.await(on), stop), (live) => live.deliver(...input)),
+      );
     }),
     stored: Effect.fn("Workflows.stored")(function* (...input) {
       return yield* (yield* current).stored(...input);
