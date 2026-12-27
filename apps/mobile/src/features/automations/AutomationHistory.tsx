@@ -230,7 +230,13 @@ function Lines(
             tone={line.tone}
             text={line.text}
             time={at}
-            onOpen={() => navigation.navigate("WorkflowRun", { environmentId, runId: entry.runId })}
+            onOpen={() =>
+              navigation.navigate("AutomationRun", {
+                environmentId,
+                automationId: props.automationId,
+                runId: entry.runId,
+              })
+            }
           />
         );
       })}

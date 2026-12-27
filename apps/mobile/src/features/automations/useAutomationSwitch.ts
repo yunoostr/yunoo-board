@@ -30,11 +30,34 @@ const isRefusal = Schema.is(AutomationRpcError);
  * with the automation alone: how its last run went and when it runs next are the list's to say.
  */
 const switched = (listed: AutomationSummary, answer: Automation): AutomationSummary => {
+  const about = { enabled: answer.enabled, updatedAt: answer.updatedAt };
+  if (!answer.enabled) {
+    // Paused while it makes those it kept, it keeps the rest, and a person paused it. It no longer
+    // watches either, which is not something wrong with it.
+    const { watching: _watching, ...others } = listed;
+    return { ...others, pausedByPerson: true, ...about };
+  }
+  // Turned on, those it kept are on their way or dropped: the next list says what is left.
   const { heldStarts: _starts, heldFull: _full, pausedByPerson: _by, ...others } = listed;
-  // Turned on, those it kept are on their way or dropped: the next list says what is left. Paused
-  // while it makes them, it keeps the rest, and a person paused it.
-  const known = answer.enabled ? others : { ...listed, pausedByPerson: true };
-  return { ...known, enabled: answer.enabled, updatedAt: answer.updatedAt };
+  return { ...others, ...about };
+};
+
+/** The same once its draft was published again as it is: it can start. */
+const publishedAgain = (listed: AutomationSummary, answer: Automation): AutomationSummary => {
+  const {
+    cannotStart: _why,
+    publishGivesUp: givesUp,
+    publishKeepsHeld: keepsHeld,
+    heldStarts,
+    ...others
+  } = listed;
+  return {
+    ...others,
+    ...(heldStarts === undefined || (givesUp === true && keepsHeld !== true) ? {} : { heldStarts }),
+    enabled: answer.enabled,
+    publishedVersion: answer.publishedVersion,
+    updatedAt: answer.updatedAt,
+  };
 };
 
 /**
@@ -118,7 +141,10 @@ export function useAutomationSwitch(props: {
     let now = await readNow(enabled);
     if (now === null) return;
     let held: "start" | "drop" | null = null;
-    if (enabled && (now.heldStarts ?? 0) > 0) {
+    // Asked again when more came while the question was up: the answer was for those it told of.
+    let told = enabled ? 0 : Number.POSITIVE_INFINITY;
+    while ((now.heldStarts ?? 0) > told) {
+      told = now.heldStarts ?? 0;
       held = await chooseHeld(now);
       if (held === null) return;
       // Turned on elsewhere while the question was up, its starts are on their way: none is dropped.
@@ -138,6 +164,16 @@ export function useAutomationSwitch(props: {
     current: answered !== null && answered.updatedAt > automation.updatedAt ? answered : automation,
     asked,
     mayWrite,
+    /** Another device did it already: what the server has now is shown without waiting. */
+    heard: (now: AutomationSummary) => {
+      setAnswered(now);
+      listed.refresh();
+    },
+    published: (now: AutomationSummary, answer: Automation) => {
+      setAnswered(publishedAgain(now, answer));
+      listed.refresh();
+    },
+    refresh: listed.refresh,
     toggle: async (enabled: boolean) => {
       if (acting.current) return;
       acting.current = true;

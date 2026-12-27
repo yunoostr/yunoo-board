@@ -15,15 +15,18 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { cn } from "../../lib/cn";
 import {
+  automationEnvironment,
   type EnvironmentAutomations,
   isPausedAutomation,
   useAutomations,
 } from "../../state/automations";
+import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
 import { AutomationIcon } from "./AutomationIcon";
 import { useAutomationLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
+import { AutomationPublishAgain } from "./AutomationPublishAgain";
 
 type Show = "all" | "active" | "paused";
 
@@ -70,6 +73,10 @@ function StateWord(props: { readonly automation: AutomationSummary }) {
 function AutomationRow(props: {
   readonly environmentId: EnvironmentId;
   readonly automation: AutomationSummary;
+  /** Its machine does not answer: nothing can be sent to it. */
+  readonly isAway: boolean;
+  /** Reads the list again. */
+  readonly onRefresh: () => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -108,13 +115,30 @@ function AutomationRow(props: {
         </View>
       </Pressable>
       {/* Beside the row, not in it: a screen reader does not reach a button inside a button. */}
-      {runId === undefined || isPausedAutomation(automation) ? null : (
+      {automation.enabled && automation.cannotStart === "publish" ? (
+        <View className="pb-3 pl-14 pr-5">
+          <AutomationPublishAgain
+            environmentId={environmentId}
+            automation={automation}
+            isAway={props.isAway}
+            onHeard={props.onRefresh}
+            onPublished={props.onRefresh}
+            onUnsure={props.onRefresh}
+          />
+        </View>
+      ) : runId === undefined || isPausedAutomation(automation) ? null : (
         <View className="pb-3 pl-14 pr-5">
           <Button
             size="compact"
             label={gt`See the run`}
             accessibilityLabel={gt`See the run of ${{ automation: automation.name }}`}
-            onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+            onPress={() =>
+              navigation.navigate("AutomationRun", {
+                environmentId,
+                automationId: automation.id,
+                runId,
+              })
+            }
           />
         </View>
       )}
@@ -129,6 +153,11 @@ function Machine(props: {
 }) {
   const gt = useGT();
   const { machine, show } = props;
+  const listed = useEnvironmentQuery(
+    machine.kind === "listed"
+      ? automationEnvironment.list({ environmentId: machine.environmentId, input: {} })
+      : null,
+  );
   const note = (text: string, isWarning = false) => (
     <Text
       textRole="footnote"
@@ -166,6 +195,8 @@ function Machine(props: {
               key={automation.id}
               environmentId={machine.environmentId}
               automation={automation}
+              isAway={machine.isAway}
+              onRefresh={listed.refresh}
             />
           ))}
           {shown.length > 0

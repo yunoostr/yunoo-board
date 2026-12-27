@@ -12,6 +12,8 @@ const reactTests = [
   "src/features/threads/PendingUserInputCard.test.tsx",
   "src/state/thread-inbox-decision.test.tsx",
   "src/features/automations/AutomationsScreen.test.tsx",
+  "src/features/automations/AutomationRunNow.test.tsx",
+  "src/features/automations/AutomationRunScreen.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
