@@ -173,6 +173,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.automationsList]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsNames]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsSubscribeProposals]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsGetProposal]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsExamples]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsInboxSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsEvents]: AuthOrchestrationReadScope,

@@ -12,6 +12,7 @@ import { type EnvironmentRpcInput, runStream } from "../rpc/client.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
   createEnvironmentSubscriptionAtomFamily,
 } from "./runtime.ts";
 
@@ -113,6 +114,32 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
     keepExample: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:keep-example",
       tag: WS_METHODS.automationsKeepExample,
+    }),
+    /** What bots prepared for the owner to decide on, live. */
+    proposals: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:automations:proposals",
+      tag: WS_METHODS.automationsSubscribeProposals,
+    }),
+    // A command, not a cached query: what is applied is what the server has now.
+    readProposal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:read-proposal",
+      tag: WS_METHODS.automationsGetProposal,
+    }),
+    applyProposal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:apply-proposal",
+      tag: WS_METHODS.automationsApplyProposal,
+    }),
+    keepProposal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:keep-proposal",
+      tag: WS_METHODS.automationsKeepProposal,
+    }),
+    refuseProposal: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:refuse-proposal",
+      tag: WS_METHODS.automationsRefuseProposal,
+    }),
+    askBot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:ask-bot",
+      tag: WS_METHODS.automationsAskBot,
     }),
     stepToFix: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:step-to-fix",

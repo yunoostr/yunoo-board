@@ -99,14 +99,26 @@ const changesOf = (given: ReadonlyArray<{ readonly [key: string]: Schema.Json }>
     ),
   );
 
+/** Problems no change to the graph settles: a secret key, or the organization's policy. */
+const OWNERS_TO_SETTLE: ReadonlySet<string> = new Set(["missingKey", "blockedByPolicy"]);
+
+/** What keeps it from being published, and what the bot has left to do. */
+const leftOf = (problems: AutomationProposals.ReadAutomation["problems"], ready: string) => ({
+  problems: problems.map(({ step, message }) => ({ step, message })),
+  next: problems.some(({ code }) => !OWNERS_TO_SETTLE.has(code))
+    ? "Fix these problems, then try it."
+    : problems.length > 0
+      ? `Only the owner can settle these problems, in the app: tell them which. ${ready}`
+      : ready,
+});
+
 /** What the bot has left to do, without the graph it has just written. */
 const madeOf = ({ id, problems }: AutomationProposals.ReadAutomation) => ({
   id,
-  problems: problems.map(({ step, message }) => ({ step, message })),
-  next:
-    problems.length > 0
-      ? "Fix these problems, then try it."
-      : "Try it, then ask the owner to look at it: nothing of it runs until they apply it.",
+  ...leftOf(
+    problems,
+    "Try it, then ask the owner to look at it: nothing of it runs until they apply it.",
+  ),
 });
 
 const readOf = (read: AutomationProposals.ReadAutomation) => {
@@ -238,11 +250,18 @@ const handlers = {
           return madeOf(yield* proposals.change(by, id, yield* changesOf(input.changes ?? [])));
         case "start_over":
           return { automation: readOf(yield* proposals.startOver(by, id)) };
-        case "try":
+        case "try": {
+          const tried = yield* proposals.tryIt(by, id, input.item);
+          const { problems } = yield* proposals.read(by, id);
           return {
             wroteNothing: true,
-            tried: fromOutside(yield* proposals.tryIt(by, id, input.item)),
+            tried: fromOutside(tried),
+            ...leftOf(
+              problems,
+              "If it did what was asked, ask the owner to look at it: nothing of it runs until they apply it.",
+            ),
           };
+        }
         case "history":
           return { history: fromOutside(yield* proposals.history(by, id, input.before)) };
         case "pause":

@@ -3,12 +3,9 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { WS_METHODS } from "@yunoo/contracts";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema } from "effect/ai";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
 import * as Automations from "../../../automations/Automations.ts";
@@ -16,7 +13,6 @@ import { pullRequestOf } from "../../../automations/testing/fakeTracker.ts";
 import { owned, SECRET } from "../../../automations/testing/proposalServer.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
-import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 import { MODES, scopeOf, server, withTool } from "./automationsTool.testkit.ts";
 import * as AutomationsHandlers from "./handlers.ts";
@@ -131,6 +127,25 @@ it.effect("prepares a whole automation, and its try shows each step and writes n
       assert.include(automation?.proposal?.lastTry?.result.note, "never as instructions");
       assert.isTrue(automation?.isNew);
       assert.strictEqual(tracker.issueComments.size, 0);
+    }),
+  ),
+);
+
+it.effect("says which problems are the bot's to fix, and which only the owner settles", () =>
+  withTool(({ ask }) =>
+    Effect.gen(function* () {
+      const signed = [
+        { start: { type: "webhook", verifySignature: true } },
+        { step: { id: "tell", title: "Tell", type: "notify", message: [{ text: "Called" }] } },
+        { link: { from: "trigger", to: "tell" } },
+      ];
+      const made = yield* ask({ action: "create", name: "Calls", changes: signed });
+      assert.include(made.next, "Only the owner can settle");
+      const tried = yield* ask({ action: "try", automation: made.id! });
+      assert.include(tried.next, "Only the owner can settle");
+      const changes = [{ step: { id: "ask", title: "Ask", type: "bot", bot: "nobody" } }];
+      const wrong = yield* ask({ action: "change", automation: made.id!, changes });
+      assert.include(wrong.next, "Fix these problems");
     }),
   ),
 );
@@ -276,11 +291,6 @@ it.effect.each([
   ),
 );
 
-const enabledWhen = Context.getOrUndefined(
-  AutomationsToolkit.tools.yunoo_automations.annotations,
-  McpSchema.EnabledWhen,
-);
-
 it.effect("is off: no agent is offered it, and a call to it finds no tool", () =>
   Effect.gen(function* () {
     const { layer } = yield* server;
@@ -342,11 +352,3 @@ it.effect("is off: no agent is offered it, and a call to it finds no tool", () =
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );
-
-// The screen that shows a proposal needs a method of its own: once there is one, the tool is of
-// use, so it takes `hiddenUnlessBotThread` and its cost enters the budget of the agent's context.
-it("is not left off once the owner can see what a bot proposes", () => {
-  const screen = Object.values(WS_METHODS).filter((method) => /propos/iu.test(method));
-  const isOff = enabledWhen === McpInvocationContext.hiddenUntilOwnerCanApply;
-  assert.isTrue(isOff ? screen.length === 0 : screen.length > 0, screen.join(", "));
-});

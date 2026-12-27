@@ -164,7 +164,8 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
-import * as AutomationProposals from "./automations/AutomationProposals.ts";
+import * as AutomationAskBot from "./automations/AutomationAskBot.ts";
+import * as AutomationReview from "./automations/AutomationReview.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
@@ -1970,6 +1971,8 @@ export const layerWsRpc = (
       const pushDevices = yield* PushDevices.PushDevices;
       const automations = yield* Automations.Automations;
       const automationRuns = yield* AutomationRuns.AutomationRuns;
+      const automationReview = yield* AutomationReview.AutomationReview;
+      const automationAskBot = yield* AutomationAskBot.AutomationAskBot;
       const automationHooks = yield* AutomationHooks.AutomationHooks;
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
@@ -3223,6 +3226,14 @@ export const layerWsRpc = (
         [WS_METHODS.automationsSetHookKey]: (input) => automationHooks.setKey(input),
         [WS_METHODS.automationsWaitForCall]: (input) => automationHooks.waitForCall(input),
         [WS_METHODS.automationsKeepExample]: (input) => automationHooks.keepExample(input),
+        [WS_METHODS.automationsSubscribeProposals]: (_input) => automationReview.list,
+        [WS_METHODS.automationsGetProposal]: (input) =>
+          automationReview.get(input, currentSession.scopes.includes(AuthTerminalOperateScope)),
+        [WS_METHODS.automationsApplyProposal]: (input) =>
+          automationReview.apply(input, currentSession.scopes.includes(AuthTerminalOperateScope)),
+        [WS_METHODS.automationsKeepProposal]: (input) => automationReview.keep(input),
+        [WS_METHODS.automationsRefuseProposal]: (input) => automationReview.refuse(input),
+        [WS_METHODS.automationsAskBot]: (input) => automationAskBot.ask(input),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
         [WS_METHODS.botsOpenMainThread]: (input) =>
@@ -3330,10 +3341,9 @@ export const layerWsRpc = (
             ),
             Effect.andThen(bots.remove(input.id)),
             Effect.andThen(
-              AutomationProposals.forgetBot(input.id).pipe(
-                Effect.provideService(SqlClient.SqlClient, sql),
+              automationReview.forgetBot(input.id).pipe(
                 Effect.catch((cause) =>
-                  Effect.logWarning("What a deleted bot had prepared was not dropped", {
+                  Effect.logWarning("What a deleted bot had prepared was not settled", {
                     botId: input.id,
                     cause,
                   }),

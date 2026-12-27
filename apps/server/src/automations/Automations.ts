@@ -66,17 +66,28 @@ export class Automations extends Context.Service<
     /** As `get`, without the services of its projects: for what only needs its graphs. */
     readonly find: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
     readonly create: (input: AutomationCreateInput) => Effect.Effect<Automation, AutomationError>;
+    /**
+     * Makes a draft of what a bot prepared, under the id it had. It is done with the setting off
+     * too: a bot that goes leaves what it prepared to the owner.
+     */
+    readonly adopt: (input: {
+      readonly id: AutomationId;
+      readonly name: string;
+      readonly graph: AutomationGraph;
+    }) => Effect.Effect<void, AutomationError>;
     /** Saves the draft made on `revision`. A graph the canvas cannot draw is refused. */
     readonly updateDraft: (
       input: AutomationUpdateDraftInput,
     ) => Effect.Effect<Automation, AutomationError>;
     /**
      * The draft becomes the next version, unless one was published since `baseVersion`. What
-     * `alongside` writes is stored with it, or neither is.
+     * `alongside` writes is stored with it, or neither is; so is what `first` does to the draft
+     * before, which `input` then speaks of.
      */
     readonly publish: (
       input: AutomationPublishInput,
       alongside?: (graph: AutomationGraph) => Effect.Effect<void, AutomationStorageError>,
+      first?: Effect.Effect<void, AutomationError>,
     ) => Effect.Effect<Automation, AutomationError>;
     /**
      * `pausedBy` says it is no person who pauses it: it started too often, or a bot does. Either
@@ -120,6 +131,10 @@ export class Automations extends Context.Service<
     ) => Effect.Effect<Option.Option<AutomationGraph["trigger"]>, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
+    /** One now, then one each time an automation, or what a bot prepares for one, may have changed. */
+    readonly touches: Stream.Stream<void>;
+    /** Tells `touches` of it, once stored. */
+    readonly touched: Effect.Effect<void>;
   }
 >()("yunoo/automations/Automations") {}
 
@@ -191,7 +206,7 @@ const asWritten = (node: AutomationTrigger | AutomationStep) => {
 };
 
 /** What a list shows of a graph; of none, nothing. */
-const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
+export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
   const trigger = graph.trigger === null ? null : asWritten(graph.trigger);
   const steps = graph.steps.map(asWritten);
   return {
@@ -295,6 +310,9 @@ const make = Effect.gen(function* () {
     return graph;
   };
   const announce = PubSub.publish(changed, undefined);
+  // One waiting is enough: whoever hears it reads everything again.
+  const touches = yield* PubSub.sliding<void>(1);
+  const touched = Effect.asVoid(PubSub.publish(touches, undefined));
   const secrets = yield* KnownSecrets.mask;
 
   const enabled = serverSettings.getSettings.pipe(
@@ -417,6 +435,21 @@ const make = Effect.gen(function* () {
 
   const startedBy = (triggers: ReadonlyArray<string>) => (versions: ReadonlyArray<NewestVersion>) =>
     versions.filter(({ graph }) => triggers.includes(graph.trigger?.type ?? ""));
+
+  const insert = Effect.fnUntraced(function* (
+    id: AutomationId,
+    name: string,
+    graph: AutomationGraph,
+  ) {
+    yield* checked(graph, false);
+    const json = yield* storable(graph);
+    const now = yield* nowIso;
+    yield* sql`
+      INSERT INTO automations (
+        automation_id, name, draft_json, draft_updated_at, created_at, updated_at
+      ) VALUES (${id}, ${name}, ${json}, ${now}, ${now}, ${now})
+    `.pipe(Effect.mapError(writeFailed));
+  });
 
   const versionText = Effect.fnUntraced(function* (id: AutomationId, version: number) {
     const [row] = yield* sql<{ readonly graph: string }>`
@@ -635,18 +668,13 @@ const make = Effect.gen(function* () {
 
     create: Effect.fn("Automations.create")(function* (input) {
       yield* enabled;
-      const graph = input.graph ?? EMPTY_AUTOMATION_GRAPH;
-      yield* checked(graph, false);
-      const json = yield* storable(graph);
       const id = AutomationId.make(yield* random.uuidV4());
-      const now = yield* nowIso;
-      yield* sql`
-        INSERT INTO automations (
-          automation_id, name, draft_json, draft_updated_at, created_at, updated_at
-        ) VALUES (${id}, ${input.name}, ${json}, ${now}, ${now}, ${now})
-      `.pipe(Effect.mapError(writeFailed));
+      yield* insert(id, input.name, input.graph ?? EMPTY_AUTOMATION_GRAPH);
+      yield* touched;
       return yield* read(id);
     }),
+
+    adopt: Effect.fn("Automations.adopt")(({ id, name, graph }) => insert(id, name, graph)),
 
     updateDraft: Effect.fn("Automations.updateDraft")(function* (input) {
       yield* enabled;
@@ -673,13 +701,15 @@ const make = Effect.gen(function* () {
           `;
         }),
       );
+      yield* touched;
       return yield* read(input.id);
     }),
 
-    publish: Effect.fn("Automations.publish")(function* (input, alongside) {
+    publish: Effect.fn("Automations.publish")(function* (input, alongside, first) {
       yield* enabled;
       yield* transaction(
         Effect.gen(function* () {
+          if (first !== undefined) yield* first;
           const row = yield* rowOf(input.id);
           if (row.publishedVersion !== input.baseVersion) {
             return yield* new AutomationConflictError({ what: "version" });
@@ -703,6 +733,7 @@ const make = Effect.gen(function* () {
         }),
       );
       yield* announce;
+      yield* touched;
       return yield* read(input.id);
     }),
 
@@ -742,6 +773,7 @@ const make = Effect.gen(function* () {
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),
       );
+      yield* touched;
       // What starts a run is decided before it starts: the engine runs the same versions.
       return yield* read(input.id);
     }),
@@ -767,6 +799,7 @@ const make = Effect.gen(function* () {
           return found;
         }),
       );
+      yield* touched;
       // Only a published one is among what the engine runs.
       if (row.publishedVersion !== null) yield* announce;
     }),
@@ -841,6 +874,13 @@ const make = Effect.gen(function* () {
     ),
 
     changes: Stream.fromPubSub(changed),
+    // Subscribed before the first, so a change while it is read is not missed.
+    touches: Stream.unwrap(
+      Effect.map(PubSub.subscribe(touches), (subscription) =>
+        Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)),
+      ),
+    ),
+    touched,
   });
 });
 
