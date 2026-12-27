@@ -233,15 +233,16 @@ function AutomationBody(props: {
           )}
         </View>
         <Trigger environmentId={environmentId} automation={current} />
-        {current.enabled &&
-        current.publishedVersion !== null &&
-        current.cannotStart === undefined ? (
-          <AutomationRunNow
-            environmentId={environmentId}
-            automation={current}
-            isAway={isAway || asked !== null || list.stopped === true}
-          />
-        ) : null}
+        <AutomationRunNow
+          environmentId={environmentId}
+          automation={current}
+          isOffered={
+            current.enabled &&
+            current.publishedVersion !== null &&
+            current.cannotStart === undefined
+          }
+          isAway={isAway || asked !== null || list.stopped === true}
+        />
       </View>
       <AutomationHistory
         environmentId={environmentId}

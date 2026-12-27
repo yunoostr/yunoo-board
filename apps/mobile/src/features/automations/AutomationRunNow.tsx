@@ -7,6 +7,7 @@ import {
   type AutomationGraph,
   AutomationNotFoundError,
   AutomationPausedError,
+  type AutomationProjectServices,
   AutomationRpcError,
   AutomationRunError,
   type AutomationSummary,
@@ -33,7 +34,7 @@ import { automationEnvironment } from "../../state/automations";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { AutomationIcon, serviceName } from "./AutomationIcon";
 import { useFailureText } from "./automationRunText";
-import { botOf, type StepBots, useStepBots, useStepName } from "./automationStepText";
+import { botOf, type StepBots, useProjectAt, useStepBots, useStepName } from "./automationStepText";
 import { useWithheldText } from "./automationText";
 import { useSilentText } from "./automationTryText";
 import {
@@ -57,6 +58,8 @@ interface Asked {
   readonly trial: AutomationTryResult;
   readonly graph: AutomationGraph;
   readonly version: number;
+  /** The services of the projects its steps write on. */
+  readonly services: AutomationProjectServices;
 }
 
 interface Problem {
@@ -143,6 +146,8 @@ function useProblem() {
 export function AutomationRunNow(props: {
   readonly environmentId: EnvironmentId;
   readonly automation: AutomationSummary;
+  /** It is on and can start. What was sent stays told after it no longer is. */
+  readonly isOffered: boolean;
   readonly isAway: boolean;
 }) {
   const gt = useGT();
@@ -173,6 +178,8 @@ export function AutomationRunNow(props: {
     setBusy(null);
   };
 
+  /** Closed while a new list was read: that list is not put up again by itself. */
+  const closings = useRef(0);
   /** Why there is no list to agree to: said in the sheet when it is up, else over the page. */
   const cannot = (why: string) => {
     if (isOpen) setProblem({ text: why, next: "renew" });
@@ -206,12 +213,18 @@ export function AutomationRunNow(props: {
       case "unknown":
         return gt`A step of this automation is one this version cannot do: nothing was run.`;
       case null:
-        return { graph: now.published, version: now.publishedVersion };
+        return {
+          graph: now.published,
+          version: now.publishedVersion,
+          services: now.services ?? {},
+        };
     }
   };
 
   const makeList = async () => {
+    const before = closings.current;
     const now = await read({ environmentId, input: { id: automation.id } });
+    if (closings.current !== before) return;
     if (now._tag === "Failure") return cannot(unread(squashAtomCommandFailure(now)));
     const what = runnable(now.value);
     if (typeof what === "string") return cannot(what);
@@ -219,6 +232,7 @@ export function AutomationRunNow(props: {
       environmentId,
       input: { id: automation.id, graph: what.graph },
     });
+    if (closings.current !== before) return;
     if (tried._tag === "Failure") return cannot(unread(squashAtomCommandFailure(tried)));
     const trial = tried.value;
     const stopped = tryStoppedAt(trial);
@@ -281,14 +295,16 @@ export function AutomationRunNow(props: {
 
   return (
     <>
-      <Button
-        fullWidth
-        tone="primary"
-        label={gt({ context: "start an automation by hand" })`Run now`}
-        loading={busy === "list" && !isOpen}
-        disabled={props.isAway || !mayRun || busy !== null}
-        onPress={() => void open()}
-      />
+      {props.isOffered ? (
+        <Button
+          fullWidth
+          tone="primary"
+          label={gt({ context: "start an automation by hand" })`Run now`}
+          loading={busy === "list" && !isOpen}
+          disabled={props.isAway || !mayRun || busy !== null}
+          onPress={() => void open()}
+        />
+      ) : null}
       {asked === null || !isOpen ? null : (
         <RunNowSheet
           asked={asked}
@@ -298,7 +314,10 @@ export function AutomationRunNow(props: {
           busy={busy}
           onSend={() => void send(asked)}
           onRenew={() => void act("list", makeList)}
-          onClose={() => setIsOpen(false)}
+          onClose={() => {
+            closings.current += 1;
+            setIsOpen(false);
+          }}
         />
       )}
     </>
@@ -308,10 +327,13 @@ export function AutomationRunNow(props: {
 function LineIcon(props: {
   readonly line: ToWriteLine;
   readonly bots: StepBots;
-  readonly service: string | undefined;
+  readonly services: AutomationProjectServices;
 }) {
   const { color } = useResolveClassNames("text-foreground");
   const { step } = props.line;
+  const project = useProjectAt(props.bots.environmentId)(
+    step.type === "issue" || step.type === "pullRequest" ? step.project : undefined,
+  );
   switch (step.type) {
     case "bot": {
       const bot = botOf(props.bots, step);
@@ -325,15 +347,17 @@ function LineIcon(props: {
     case "prompt":
       return <IconSend size={22} color={color} />;
     case "issue":
-    case "pullRequest":
-      // The trigger's own service only: the step may act on another project's.
-      return props.service !== undefined ? (
-        <AutomationIcon trigger={null} service={props.service} />
+    case "pullRequest": {
+      const known = props.services[project?.id ?? step.project ?? ""];
+      const service = (step.type === "issue" ? known?.issues : known?.pullRequests) ?? undefined;
+      return service !== undefined ? (
+        <AutomationIcon trigger={null} service={service} />
       ) : step.type === "issue" ? (
         <IconTicket size={22} color={color} />
       ) : (
         <IconGitPullRequest size={22} color={color} />
       );
+    }
     default:
       return <AutomationIcon trigger={null} />;
   }
@@ -343,7 +367,7 @@ function LineIcon(props: {
 function Line(props: {
   readonly line: ToWriteLine;
   readonly bots: StepBots;
-  readonly service: string | undefined;
+  readonly services: AutomationProjectServices;
 }) {
   const gt = useGT();
   const withheld = useWithheldText();
@@ -372,7 +396,7 @@ const botAtWork = (bots: StepBots, { step, isMaybe }: ToWriteLine) =>
 function Group(props: {
   readonly group: ToWriteGroup;
   readonly bots: StepBots;
-  readonly service: string | undefined;
+  readonly services: AutomationProjectServices;
 }) {
   const gt = useGT();
   const { bots, group } = props;
@@ -392,7 +416,7 @@ function Group(props: {
       ) : (
         <ListSection {...(group.title === null ? {} : { title: group.title })}>
           {written.map((line) => (
-            <Line key={line.step.id} line={line} bots={bots} service={props.service} />
+            <Line key={line.step.id} line={line} bots={bots} services={props.services} />
           ))}
         </ListSection>
       )}
@@ -453,7 +477,7 @@ function RunNowSheet(props: {
               : gt`It will really write on ${{ item: forReal.onItem }}:`}
         </Text>
         {forReal.groups.map((group) => (
-          <Group key={group.id} group={group} bots={bots} service={automation.triggerService} />
+          <Group key={group.id} group={group} bots={bots} services={asked.services} />
         ))}
         {silent === null ? null : (
           <Text textRole="footnote" className="text-warning-foreground">

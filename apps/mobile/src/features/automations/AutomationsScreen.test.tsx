@@ -60,7 +60,9 @@ vi.mock("./AutomationIcon", () => ({
   serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
   sourceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
 }));
-vi.mock("./AutomationRunNow", () => ({ AutomationRunNow: () => <p>Run now</p> }));
+vi.mock("./AutomationRunNow", () => ({
+  AutomationRunNow: (props: { isOffered: boolean }) => (props.isOffered ? <p>Run now</p> : null),
+}));
 vi.mock("../workflows/WorkflowTimeline", () => ({ StepMark: () => null, usePalette: () => ({}) }));
 vi.mock("../more/useMoreCounts", () => ({ useActiveScheduledTaskCount: () => 2 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));

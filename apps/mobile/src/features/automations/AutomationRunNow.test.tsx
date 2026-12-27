@@ -154,25 +154,27 @@ const ok = AsyncResult.success;
 const refused = (error: Error) => AsyncResult.failure<never, Error>(Cause.fail(error));
 const lost = () => refused(new Error("The connection dropped"));
 
-const mount = (
-  props: { readonly automation?: AutomationSummary; readonly isAway?: boolean } = {},
-) => {
+const mount = ({ isAway = false }: { readonly isAway?: boolean } = {}) => {
   const page = document.createElement("div");
   const root = createRoot(page);
-  act(() =>
-    root.render(
-      <AutomationRunNow
-        environmentId={EnvironmentId.make("mac")}
-        automation={props.automation ?? summary}
-        isAway={props.isAway ?? false}
-      />,
-    ),
-  );
+  const render = (isOffered = true) =>
+    act(() =>
+      root.render(
+        <AutomationRunNow
+          environmentId={EnvironmentId.make("mac")}
+          automation={summary}
+          isOffered={isOffered}
+          isAway={isAway}
+        />,
+      ),
+    );
+  render();
   const sheet = () => page.querySelector("[role=dialog]");
   const button = (label: string, from: Element = page) =>
     [...from.querySelectorAll("button")].find((each) => each.textContent === label)!;
   return {
     sheet,
+    render,
     open: (times = 1) => tap(button("Run now"), times),
     send: (times = 1) => tap(button("Run now", sheet()!), times),
     press: (label: string) => tap(button(label, sheet()!)),
@@ -352,6 +354,29 @@ it.each<[string, () => void, string]>([
     "It was not run",
     expect.stringContaining(told),
   );
+});
+
+it("keeps telling of a doubt when the automation is paused meanwhile", async () => {
+  using screen = mount();
+  await screen.open();
+  server.does.runNow = lost;
+  await screen.send();
+  screen.render(false);
+  expect(screen.told()).toContain("It may not have started");
+});
+
+it("does not put up a list again once the sheet was closed", async () => {
+  using screen = mount();
+  await screen.open();
+  server.does.runNow = () => refused(new AutomationConflictError({ what: "version" }));
+  await screen.send();
+  let answer = () => {};
+  server.does.tryIt = () =>
+    new Promise((resolve) => (answer = () => resolve(ok(trial("try-late")))));
+  await screen.press("See the new list");
+  await screen.press("Cancel");
+  await act(async () => answer());
+  expect(screen.sheet()).toBeNull();
 });
 
 it("tells of a bot under what is written, by its name", async () => {

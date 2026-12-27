@@ -137,7 +137,7 @@ function Row(props: {
           className="flex-row items-baseline gap-3"
         >
           <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-2.5">
-            <Text className="text-base text-foreground">{name}</Text>
+            <Text className="min-w-0 shrink text-base text-foreground">{name}</Text>
             {aside === null ? null : (
               <Text textRole="footnote" className="text-foreground-muted">
                 {aside}
