@@ -4,38 +4,35 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   type Automation,
   AutomationConflictError,
-  type AutomationGraph,
   AutomationNotFoundError,
   AutomationPausedError,
   type AutomationProjectServices,
   AutomationRpcError,
   AutomationRunError,
   type AutomationSummary,
-  type AutomationTryResult,
   type EnvironmentId,
   whileRunningOf,
 } from "@yunoo/contracts";
-import { IconGitPullRequest, IconInbox, IconSend, IconTicket } from "@tabler/icons-react-native";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useResolveClassNames } from "uniwind";
 
 import { BotFace } from "../../components/BotFace";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
 import { automationEnvironment } from "../../state/automations";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { AutomationIcon, serviceName } from "./AutomationIcon";
+import { serviceName } from "./AutomationIcon";
+import { type Asked, type Problem, runDoubts } from "./automationRunDoubt";
 import { useFailureText } from "./automationRunText";
-import { botOf, type StepBots, useProjectAt, useStepBots, useStepName } from "./automationStepText";
+import { botOf, type StepBots, useStepBots, useStepName } from "./automationStepText";
 import { useWithheldText } from "./automationText";
+import { AutomationToWrite } from "./AutomationToWrite";
 import { useSilentText } from "./automationTryText";
 import {
   type ForReal,
@@ -53,34 +50,41 @@ const isRunError = Schema.is(AutomationRunError);
 /** The server answered no. After anything else, the run may have started. */
 const isRefusal = Schema.is(AutomationRpcError);
 
-/** What the person is asked to agree to: what a try showed of the version that runs. */
-interface Asked {
-  readonly trial: AutomationTryResult;
-  readonly graph: AutomationGraph;
-  readonly version: number;
-  /** The services of the projects its steps write on. */
-  readonly services: AutomationProjectServices;
-}
-
-interface Problem {
-  readonly text: string;
-  /** `send`: the same list can be sent again. `renew`: only a new one can. */
-  readonly next: "send" | "renew";
-  /** No answer came: it may have started. */
-  readonly isUnsure?: boolean;
-}
-
 /** What the sheet says a run did not start for, and whether the same list can be sent again. */
 function useProblem() {
   const gt = useGT();
+  const noAnswer: Problem = {
+    // Asked again with the same try, it is the same run, never a second one.
+    text: gt`It may not have started. You can safely send it again: the same list never runs twice.`,
+    next: "send",
+    mayHaveStarted: true,
+  };
   /** `wasUnsure`: this list was sent before, and no answer came. */
-  return (failure: unknown, on: string, wasUnsure: boolean): Problem => {
+  const problemOf = (failure: unknown, on: string, wasUnsure: boolean): Problem => {
     const renew = (text: string): Problem => ({ text, next: "renew" });
-    // The server looks at these before it looks at the list: it does not tell whether it ran.
-    if (wasUnsure && (isConflict(failure) || isPaused(failure) || isDeleted(failure))) {
-      return renew(
-        gt`This list can no longer be used, and it may have started the first time. Look at the history before you run it again.`,
-      );
+    const code = isRunError(failure) ? failure.code : undefined;
+    // The server can say these before it looks at the list: they do not tell whether it ran.
+    if (
+      wasUnsure &&
+      (isConflict(failure) ||
+        isPaused(failure) ||
+        isDeleted(failure) ||
+        (isRunError(failure) && code === undefined && failure.trouble === undefined))
+    ) {
+      return {
+        ...renew(
+          gt`This list can no longer be used, and it may have started the first time. Look at the history before you run it again.`,
+        ),
+        mayHaveStarted: true,
+      };
+    }
+    // Its storage failed, or this device lost the right to: the list itself is still good.
+    if (wasUnsure && isRefusal(failure) && !isRunError(failure)) {
+      return {
+        text: gt`It could not be run this time, but it may have started the first time. You can safely send it again: the same list never runs twice.`,
+        next: "send",
+        mayHaveStarted: true,
+      };
     }
     if (isConflict(failure)) {
       return renew(
@@ -91,15 +95,7 @@ function useProblem() {
       return renew(gt`It was paused meanwhile: nothing was written. Turn it on to run it.`);
     }
     if (isDeleted(failure)) return renew(gt`This automation was deleted.`);
-    const code = isRunError(failure) ? failure.code : undefined;
-    if (!isRefusal(failure) || code === "startUnknown") {
-      return {
-        // Asked again with the same try, it is the same run, never a second one.
-        text: gt`It may not have started. You can safely send it again: the same list never runs twice.`,
-        next: "send",
-        isUnsure: true,
-      };
-    }
+    if (!isRefusal(failure) || code === "startUnknown") return noAnswer;
     if (isRunError(failure) && failure.trouble !== undefined) {
       const service = serviceName(failure.service ?? "") || gt`The tracker`;
       return {
@@ -140,6 +136,7 @@ function useProblem() {
         return renew(gt`It could not be run.`);
     }
   };
+  return { noAnswer, problemOf };
 }
 
 /** Runs an automation that is on, after a list of all it will really write. */
@@ -162,7 +159,8 @@ export function AutomationRunNow(props: {
   const failureText = useFailureText();
   const silentText = useSilentText();
   const withheld = useWithheldText();
-  const problemOf = useProblem();
+  const { noAnswer, problemOf } = useProblem();
+  const doubt = runDoubts(environmentId, automation.id);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -256,6 +254,8 @@ export function AutomationRunNow(props: {
     if (trial.on === null && trial.items !== undefined) {
       return cannot(silentText(trial) ?? gt`No issue or pull request suits what starts it yet`);
     }
+    // Its owner asked for another list, told that the one before may have run.
+    doubt.clear();
     setProblem(null);
     setAsked({ ...what, trial });
     setIsOpen(true);
@@ -263,12 +263,19 @@ export function AutomationRunNow(props: {
   const open = () =>
     act("list", async () => {
       // One that may have started is asked about again as it was: another list could run it twice.
-      if (asked !== null && problem?.isUnsure === true) return setIsOpen(true);
+      const kept = doubt.get();
+      if (kept !== undefined) {
+        setAsked(kept.asked);
+        setProblem(kept.problem);
+        return setIsOpen(true);
+      }
       await makeList();
     });
   const send = (what: Asked) =>
     act("send", async () => {
-      const wasUnsure = problem?.isUnsure === true;
+      const wasUnsure = doubt.get() !== undefined;
+      // Kept before it is sent: its page can be left before the answer comes.
+      doubt.keep({ asked: what, problem: noAnswer });
       setProblem(null);
       const { tryId } = what.trial;
       const result = await runNow({
@@ -280,10 +287,12 @@ export function AutomationRunNow(props: {
         },
       });
       if (result._tag === "Failure") {
-        return setProblem(
-          problemOf(squashAtomCommandFailure(result), what.trial.on ?? "", wasUnsure),
-        );
+        const why = problemOf(squashAtomCommandFailure(result), what.trial.on ?? "", wasUnsure);
+        if (why.mayHaveStarted === true) doubt.keep({ asked: what, problem: why });
+        else doubt.clear();
+        return setProblem(why);
       }
+      doubt.clear();
       setAsked(null);
       setIsOpen(false);
       navigation.navigate("AutomationRun", {
@@ -324,71 +333,6 @@ export function AutomationRunNow(props: {
   );
 }
 
-function LineIcon(props: {
-  readonly line: ToWriteLine;
-  readonly bots: StepBots;
-  readonly services: AutomationProjectServices;
-}) {
-  const { color } = useResolveClassNames("text-foreground");
-  const { step } = props.line;
-  const project = useProjectAt(props.bots.environmentId)(
-    step.type === "issue" || step.type === "pullRequest" ? step.project : undefined,
-  );
-  switch (step.type) {
-    case "bot": {
-      const bot = botOf(props.bots, step);
-      return bot === undefined ? null : (
-        <BotFace environmentId={props.bots.environmentId} bot={bot} mood="idle" size={24} />
-      );
-    }
-    case "notify":
-    case "approval":
-      return <IconInbox size={22} color={color} />;
-    case "prompt":
-      return <IconSend size={22} color={color} />;
-    case "issue":
-    case "pullRequest": {
-      const known = props.services[project?.id ?? step.project ?? ""];
-      const service = (step.type === "issue" ? known?.issues : known?.pullRequests) ?? undefined;
-      return service !== undefined ? (
-        <AutomationIcon trigger={null} service={service} />
-      ) : step.type === "issue" ? (
-        <IconTicket size={22} color={color} />
-      ) : (
-        <IconGitPullRequest size={22} color={color} />
-      );
-    }
-    default:
-      return <AutomationIcon trigger={null} />;
-  }
-}
-
-/** What a step writes: its action, on what, then its exact text, whole. */
-function Line(props: {
-  readonly line: ToWriteLine;
-  readonly bots: StepBots;
-  readonly services: AutomationProjectServices;
-}) {
-  const gt = useGT();
-  const withheld = useWithheldText();
-  const { line } = props;
-  const title = line.tried?.on?.title ?? "";
-  return (
-    <ListRowLayout
-      leading={<LineIcon {...props} />}
-      label={withheld(line.isMaybe ? gt`maybe: ${{ line: line.action }}` : line.action)}
-      {...(title === "" ? {} : { description: withheld(title) })}
-      meta={[line.text, ...line.more]
-        .filter((text) => text !== "")
-        .map((text) => (
-          <Text key={text} textRole="footnote" className="text-foreground">
-            {withheld(text)}
-          </Text>
-        ))}
-    />
-  );
-}
-
 /** The bot of a line told under the list: one on the way that is sure, whose work has no text. */
 const botAtWork = (bots: StepBots, { step, isMaybe }: ToWriteLine) =>
   step.type === "bot" && !isMaybe ? botOf(bots, step) : undefined;
@@ -416,7 +360,12 @@ function Group(props: {
       ) : (
         <ListSection {...(group.title === null ? {} : { title: group.title })}>
           {written.map((line) => (
-            <Line key={line.step.id} line={line} bots={bots} services={props.services} />
+            <AutomationToWrite
+              key={line.step.id}
+              line={line}
+              bots={bots}
+              services={props.services}
+            />
           ))}
         </ListSection>
       )}

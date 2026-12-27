@@ -140,7 +140,7 @@ export function useStepName(bots: StepBots) {
 }
 
 /**
- * A setting as one line: its text, with the name of each info an earlier step gives, as `named`
+ * A setting, whole: its text, with the name of each info an earlier step gives, as `named`
  * writes it among the owner's words.
  */
 export function useValueText(
@@ -162,7 +162,6 @@ export function useValueText(
     (value ?? [])
       .map((part) => (isAutomationTextPart(part) ? part.text : nameOf(part.ref)))
       .join("")
-      .replace(/\s+/g, " ")
       .trim();
 }
 

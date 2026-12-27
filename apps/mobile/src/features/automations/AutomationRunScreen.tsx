@@ -367,6 +367,7 @@ function RunBody(props: BodyProps) {
         isAway={isAway}
         draft={drafts[id]}
         onDraft={(change) => setDrafts((before) => ({ ...before, [id]: change(before[id]) }))}
+        onResumed={() => setDrafts({})}
         onRefresh={props.onRefresh}
       />
     );
