@@ -3389,17 +3389,12 @@ export const layerWsRpc = (
         [WS_METHODS.yunooIssuesSaveView]: (input) => yunooIssues.saveView(input),
         [WS_METHODS.yunooIssuesDeleteView]: (input) => yunooIssues.deleteView(input.id),
         [WS_METHODS.yunooIssuesDecidePlan]: (input) => issueWork.decidePlan(input),
-        [WS_METHODS.botsDecideExchange]: (input) =>
-          botMail.decide(input).pipe(
-            Effect.mapError(
-              (error) =>
-                new BotExchangeDecisionError({
-                  message:
-                    error._tag === "BotMailRefusedError"
-                      ? error.message
-                      : "The exchange couldn't be updated.",
-                }),
-            ),
+        // Called by a client that still shows an exchange held before this server was updated.
+        [WS_METHODS.botsDecideExchange]: (_input) =>
+          Effect.fail(
+            new BotExchangeDecisionError({
+              message: "This exchange is no longer waiting for you.",
+            }),
           ),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),

@@ -161,7 +161,10 @@ export const InboxPullRequestReadyItem = Schema.Struct({
 });
 export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;
 
-/** Two bots reached their message limit: the thread is the one whose next message waits. */
+/**
+ * Two bots reached the message limit of an older server: the thread is the one whose next message
+ * waits. This server never lists one, except those already decided.
+ */
 export const InboxBetweenBotsItem = Schema.Struct({
   ...InboxItemBase,
   kind: Schema.Literal("between-bots"),

@@ -11,7 +11,7 @@ import * as Path from "effect/Path";
 const DECLARED: Readonly<Record<string, ReadonlyArray<string>>> = {
   "automations/AutomationAskBot.ts": ["AUTOMATION_DRAFT_THREAD_PREFIX"],
   "bots/BotChildReports.ts": ["the thread its notification names"],
-  "bots/BotMail.ts": ["a reply: its sender", "a task: its sender", "OWN_MESSAGE.ownerDecision"],
+  "bots/BotMail.ts": ["a reply: its sender", "a task: its sender", "OWN_MESSAGE.mailUndelivered"],
   "bots/BotMainThread.ts": ["no message"],
   "bots/SkillDrafts.ts": [
     "SKILL_DRAFT_THREAD_PREFIX",

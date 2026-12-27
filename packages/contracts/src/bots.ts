@@ -961,7 +961,10 @@ const isBotMessageId = Schema.is(BotMessageId);
 export const BotMessageType = Schema.Literals(["question", "handoff", "reply"]);
 export type BotMessageType = typeof BotMessageType.Type;
 
-/** `held` waits for the owner once an exchange reaches its limit; `dropped` was never delivered. */
+/**
+ * `dropped` was never delivered. `held` waits for the owner at an older server, which stopped bots
+ * after a few messages; this one never sends it.
+ */
 export const BotMessageStatus = Schema.Literals([
   "sent",
   "delivered",
@@ -970,6 +973,13 @@ export const BotMessageStatus = Schema.Literals([
   "dropped",
 ]);
 export type BotMessageStatus = typeof BotMessageStatus.Type;
+
+/**
+ * Why a message was dropped: `loop` past the hourly limit of its chain, `recipient-gone` or
+ * `sender-gone` when that bot or its thread no longer exists, `stopped` when the owner had stopped
+ * the exchange.
+ */
+export type BotMessageDropReason = "loop" | "recipient-gone" | "sender-gone" | "stopped";
 
 export const BotMessageLinks = Schema.Struct({
   pullRequestUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
@@ -995,6 +1005,8 @@ export const BotMessage = Schema.Struct({
   exchangeId: BotMessageId,
   createdAt: IsoDateTime,
   status: BotMessageStatus,
+  /** A `BotMessageDropReason`; a plain string, so a client reads one it does not know. */
+  dropReason: Schema.optionalKey(Schema.String),
 });
 export type BotMessage = typeof BotMessage.Type;
 
@@ -1018,16 +1030,13 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
   return isBotMessageId(id) ? id : null;
 };
 
-/** Messages two bots exchange before the owner decides whether they go on (owner decision). */
-export const BOT_EXCHANGE_MESSAGE_LIMIT = 4;
-
 /**
- * Messages in one chain of tasks opened by mail, whatever the bots or threads, before the owner
- * decides whether it goes on (owner decision).
+ * Messages one chain of tasks opened by mail may send in any hour, whatever the bots or threads:
+ * past it, bots that loop are refused (owner decision). Nothing about it reaches the owner's inbox.
  */
-export const BOT_CHAIN_MESSAGE_LIMIT = 8;
+export const BOT_CHAIN_HOURLY_MESSAGE_LIMIT = 40;
 
-/** The owner's choice on an exchange that reached its limit. */
+/** The owner's choice on an exchange an older server holds; see `held` in `BotMessageStatus`. */
 export const BotExchangeDecisionInput = Schema.Union([
   Schema.Struct({ exchangeId: BotMessageId, decision: Schema.Literals(["continue", "stop"]) }),
   Schema.Struct({

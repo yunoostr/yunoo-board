@@ -1200,6 +1200,10 @@ const YUNOO: ReadonlyArray<{
     what: "a pull request Yunoo merged",
     write: written(OWN_MESSAGE.merged, { createdBy: "system", creationSource: "server" }),
   },
+  {
+    what: "mail to another bot that was not delivered",
+    write: written(OWN_MESSAGE.mailUndelivered, { createdBy: "system", creationSource: "server" }),
+  },
   { what: "an issue a person gave the bot", write: written(OWN_MESSAGE.issueTask, PERSONS) },
   {
     what: "the owner's decision on bots that write to each other",

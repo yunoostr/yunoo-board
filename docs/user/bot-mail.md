@@ -24,36 +24,29 @@ What happens when the message goes out:
 - **A task that ends without replying still answers.** Its last message goes back as the reply. If the task failed, was cancelled or was interrupted, the reply says so.
 - **The project is added to the recipient** when the message is about one it doesn't work on yet.
 
-A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime.
+A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime. A message for an archived thread waits until Yunoo starts with that thread unarchived.
 
-## The counters
+Earlier versions held messages until you let them go on. After the update they leave by themselves, except in an exchange you had stopped. If the bot a message was for no longer exists, the message is marked **Not delivered**. For a question or a handoff, the bot that wrote it is told, so it doesn't wait for an answer.
 
-Two bots can keep asking each other things forever, and each answer costs tokens. Yunoo counts, and stops to ask you.
+## When bots loop
 
-- **The exchange counter.** An exchange is a message and the replies that follow it, between two bots. Four messages go through. The fifth is held.
-- **The chain counter.** A chain starts with the first message a task you started sends, and takes in every task opened by mail after it. Replies stay in the chain of what they answer, and a task in a chain writes in that chain, whichever bots are involved, as do the threads and subagents it opens. Eight messages go through. The ninth is held.
+Bots write to each other without asking you: no exchange between them lands in your [Inbox](./inbox.md) or on your phone. Two bots could still keep asking each other things forever, and each answer costs tokens, so Yunoo stops a loop on its own.
 
-Whichever limit is reached first holds the message. A held message isn't delivered, and the bot that sent it is told it waits for you, so it ends its turn instead of retrying.
+A **chain** starts with the first message a task you started sends, and takes in every task opened by mail after it. Replies stay in the chain of what they answer, and a task in a chain writes in that chain, whichever bots are involved, as do the threads and subagents it opens. A chain can send 40 messages in any one hour. The next one is refused, and the bot that wrote it is told to finish with what it has and to say what is missing. As older messages pass the hour, the chain can write again.
 
-![In one exchange the first four messages are delivered and the fifth is held. In one chain the first eight are delivered and the ninth is held. A held message goes to the Inbox, where you continue, answer both bots yourself or stop](./images/bot-mail-limits.svg)
+The first answer to a question or handoff always goes through, so no bot waits for an answer that was refused.
 
-## What lands in your Inbox
+![A chain sends 40 messages in an hour. The 41st is refused, and the bot is told to finish; the first answer to an open question still goes through](./images/bot-mail-limits.svg)
 
-A held message appears in the [Inbox](./inbox.md) under **Between bots**, with the whole exchange in order and the held message last. The line above it says which counter stopped things: how many messages the two bots sent on this subject, or how many the chain of tasks sent.
+A refused message shows in the bot's **Activity** tab as **Not delivered**, with the reason. A loop that stays under 40 messages an hour is not stopped: open one of its threads and stop it there.
 
-You have three choices.
+## What still comes to you
 
-- **Continue** delivers the held message and lets the bots go on: four more messages in the exchange, or eight more in the chain when the chain was the limit. The sender is told it can go on.
-- **Answer myself** drops the held message and sends your text to both bots, in their latest threads, which wakes them. The exchange then gets four more messages.
-- **Stop** ends the exchange and its whole chain. The held messages, in this exchange and the chain's others, are never delivered, both bots are told, and any later mail on that subject is refused.
-
-Your choice shows up in **Done** as Continued, Answered or Stopped.
-
-A task opened by mail can still ask you questions or request approvals. Those reach the Inbox as usual, as **Questions** and **Approvals**.
+A task opened by mail can still ask you questions or request approvals. Those reach the Inbox and your phone as usual, as **Questions** and **Approvals**.
 
 ## Following the conversation
 
-- A bot's **Activity** tab lists every message it sent or received, with its status (sent, waiting, answered, waiting for you, not delivered), and can be filtered by direction and type.
+- A bot's **Activity** tab lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.
 - In the sidebar, a bot's thread that wrote to another bot shows **Waiting on** that bot until the answer comes.
 
 To give a bot teammates to write to, create more than one bot ([Bots](./bots.md)). Each bot sees the other bots' names and roles, so write the role as a job someone could be asked for.
