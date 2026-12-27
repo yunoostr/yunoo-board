@@ -54,6 +54,7 @@ import {
   nextScheduledRunAt,
 } from "../scheduledTasks/Schedule.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import { ServerStop } from "../serverStop.ts";
 import { currentScheduleId } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
@@ -205,6 +206,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const health = yield* StorageHealth;
   const { through, stopping } = yield* StorageWaits;
   yield* Effect.addFinalizer(() => stopping);
+  const stop = yield* ServerStop;
   const waiting = Effect.provideService(StorageWait, through);
   /** Work the sweep does again: during an outage it ends there, without a word each time. */
   const untilStored = <E, R>(work: Effect.Effect<void, E, R>) =>
@@ -393,15 +395,18 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   };
   const dispatched = new Set<string>();
   const handingOver = new Map<string, Deferred.Deferred<void>>();
-  // A cancel's interrupt finds nothing the engine has not got yet, so a cancel waits for a
-  // hand-off in flight, and a run being cancelled or ended since its row was read is not handed
-  // over. Checked and marked with no yield between, as `cancelRun` marks and checks.
+  // A cancel waits for a hand-off in flight: its interrupt finds nothing the engine has not got.
+  // Checked and marked with no yield between, as `cancelRun` marks and checks.
+  // A stopping server hands over nothing: that work would hold up the stop, and the run is
+  // stored, so the next start's first sweep hands it over, as after a crash.
   const handOver = Effect.fn("WorkflowEngine.handOver")(function* <E, R>(
     runId: string,
     execute: Effect.Effect<unknown, E, R>,
   ) {
     return yield* Effect.uninterruptibleMask((restore) => {
-      if (cancelling.has(runId) || handingOver.has(runId)) return Effect.succeed(false);
+      if (stop.isAsked() || cancelling.has(runId) || handingOver.has(runId)) {
+        return Effect.succeed(false);
+      }
       const handedOver = Deferred.makeUnsafe<void>();
       handingOver.set(runId, handedOver);
       return restore(

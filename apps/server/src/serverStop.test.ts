@@ -6,7 +6,13 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as TestClock from "effect/testing/TestClock";
 
-import { stopsAs, withinStopLimit } from "./serverStop.ts";
+import {
+  layerAsksStop,
+  makeServerStop,
+  ServerStop,
+  stopsAs,
+  withinStopLimit,
+} from "./serverStop.ts";
 
 /** A server of two parts: the second one stops once `stopped` says so. */
 const server = (stopped: Deferred.Deferred<void>, up: Deferred.Deferred<void>) =>
@@ -67,5 +73,40 @@ it.effect("a server that stops in time is left alone, and what follows has its o
     yield* TestClock.adjust("3 minutes");
     yield* Fiber.join(stopping);
     assert.strictEqual(exits, 0);
+  }),
+);
+
+it.effect("a server says that it stops before it closes, and shuts a second later", () =>
+  Effect.gen(function* () {
+    const stop = makeServerStop();
+    const other = makeServerStop();
+    const seen: Array<readonly [string, boolean]> = [];
+    const note = (at: string) => Effect.sync(() => seen.push([at, stop.isAsked()]));
+    const requests = Layer.effectDiscard(Effect.addFinalizer(() => note("requests close")));
+    const running = yield* Layer.launch(
+      layerAsksStop.pipe(
+        Layer.provideMerge(requests),
+        Layer.provide(Layer.succeed(ServerStop, stop)),
+      ),
+    ).pipe(Effect.forkChild);
+    const shut = yield* Effect.forkChild(stop.shut);
+    yield* TestClock.adjust("1 hour");
+    yield* note("it runs");
+    assert.isFalse(yield* stop.isShut);
+    yield* Fiber.interrupt(running);
+    assert.deepStrictEqual(seen, [
+      ["it runs", false],
+      ["requests close", true],
+    ]);
+    yield* TestClock.adjust("999 millis");
+    // Asked again, it has no more time.
+    yield* stop.ask;
+    assert.isFalse(yield* stop.isShut);
+    assert.isUndefined(shut.pollUnsafe());
+    yield* TestClock.adjust("1 millis");
+    assert.isTrue(yield* stop.isShut);
+    yield* Fiber.join(shut);
+    yield* stop.shut;
+    assert.isFalse(other.isAsked());
   }),
 );

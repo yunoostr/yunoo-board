@@ -258,7 +258,7 @@ import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@yunoo/shared/Net";
 import { manageTailscaleServe } from "@yunoo/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
-import { stopsAs } from "./serverStop.ts";
+import { layerAsksStop, makeServerStop, ServerStop, stopsAs } from "./serverStop.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -1120,7 +1120,7 @@ const layerMakeServer = Layer.unwrap(
       stopsAs("requests"),
     );
     const layerServerApplication = Layer.mergeAll(
-      layerRoutes,
+      layerAsksStop.pipe(Layer.provideMerge(layerRoutes)),
       layerHttpListening,
       layerDesktopReadySignal,
       layerRuntimeState.pipe(Layer.provide(layerLauncher)),
@@ -1163,6 +1163,7 @@ export const runServer = Effect.gen(function* () {
       // For the layers above whose spawner requirement is not met by one of them.
       Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
       Layer.provide(Layer.succeed(LogMask.LogMask, mask)),
+      Layer.provide(Layer.sync(ServerStop, makeServerStop)),
     ),
   ).pipe(LogMask.withheldFrom(mask.text));
 });
