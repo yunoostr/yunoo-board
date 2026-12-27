@@ -648,12 +648,6 @@ const OUTAGE_CODES: ReadonlySet<string> = new Set<EventCode>([
   "answersAgain",
   "nothingRead",
 ]);
-/** What says how things are, not what happened: one line, until it is over. */
-const STANDING_CODES: ReadonlySet<string> = new Set<EventCode>([
-  "nothingRead",
-  "partlyConnected",
-  "partlyFound",
-]);
 const isOutage = (about: AutomationEventAbout | null) =>
   about !== null && OUTAGE_CODES.has(about.code);
 const EventRow = Schema.Struct({
@@ -870,6 +864,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   const secrets = yield* KnownSecrets.mask;
 
+  /**
+   * Whether `reason`, that nothing can be read, was said last of the time the automation is on now,
+   * and holds since. A pause ends an outage without a word, so a line from before it says nothing.
+   */
+  const isStillSaid = Effect.fnUntraced(function* (
+    id: AutomationId,
+    reason: string,
+    latest: Effect.Success<ReturnType<typeof decodeKnown>>,
+  ) {
+    const said = latest
+      .filter(({ kind, about }) => about?.code === "nothingRead" || kind === "recovered")
+      .toSorted((left, right) => right.lastAt.localeCompare(left.lastAt))[0];
+    if (said?.reason !== reason) return false;
+    const [watch] = yield* sql<{ readonly since: string | null }>`
+      SELECT since FROM automation_watches WHERE automation_id = ${id}
+    `;
+    return watch !== undefined && (watch.since === null || said.lastAt >= watch.since);
+  });
+
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
@@ -895,13 +908,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const last = latest
           .slice(0, isOutage(about) && other !== -1 ? other : latest.length)
           .find((event) => event.kind === kind && event.reason === reason);
-        if (
-          last !== undefined &&
-          STANDING_CODES.has(about.code) &&
-          !latest.some((event) => event.kind === "recovered" && event.lastAt > last.lastAt)
-        ) {
-          return;
-        }
+        if (about.code === "nothingRead" && (yield* isStillSaid(id, reason, latest))) return;
         if (last !== undefined) {
           // A streak of several items is about none of them.
           const { item: _one, ...several } = about;
@@ -2372,10 +2379,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Effect.gen(function* () {
         if (!(yield* inbox.placeSources(id, version, watch, readAt, starts, matching)))
           return false;
-        if (watch?.settled === true) return true;
+        if (watch?.settled === true || unread.length === 0) return true;
         const items = kind === "pullRequests" ? "pull requests" : "issues";
         const others = sourcesIn(
-          reads.filter((read) => !unread.includes(read)),
+          reads.filter((read) => read.state !== "unconnected"),
           reads,
         );
         for (const code of ["partlyConnected", "partlyFound"] as const) {

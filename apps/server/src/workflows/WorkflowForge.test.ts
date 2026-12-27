@@ -185,6 +185,8 @@ const listing = (
   reason:
     | IssueListProjectError["reason"]
     | Record<"github" | "linear", IssueListProjectError["reason"]> = "unauthenticated",
+  /** The services with issues; another there has none in Yunoo. */
+  read: ReadonlyArray<"github" | "linear"> = ["github", "linear"],
 ) =>
   WorkflowForge.layer.pipe(
     Layer.provide(
@@ -211,7 +213,7 @@ const listing = (
                 ...placeOf(tracker),
               })),
               nextCursors: {},
-              scopes: (["github", "linear"] as const).map((tracker) => ({
+              scopes: read.map((tracker) => ({
                 tracker,
                 ...placeOf(tracker),
               })),
@@ -282,6 +284,18 @@ it.effect.each([
   }).pipe(
     Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: each.linear })),
   ),
+);
+
+it.effect("fails where all that holds issues has no account, whatever else is there", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const query = { project: "/home/me/app" };
+    const failed = yield* Effect.flip(issues.sourcePage(query));
+    assert.deepStrictEqual(failed.unread, ["linear"]);
+    assert.deepStrictEqual([failed.trouble, failed.service], ["disconnected", "linear"]);
+    assert.isTrue(failed.isLost);
+    assert.deepStrictEqual(yield* issues.list(query), []);
+  }).pipe(Effect.provide(listing(["linear"], "unauthenticated", ["linear"]))),
 );
 
 it.effect("fails a listing where no tracker answered", () =>

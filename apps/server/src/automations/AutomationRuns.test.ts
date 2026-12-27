@@ -1,6 +1,7 @@
 import {
   BotId,
   BotNotFoundError,
+  IssueTrackerKind,
   ProjectId,
   type AutomationGraph,
   type AutomationId,
@@ -27,7 +28,10 @@ import marksInUtc from "../persistence/Migrations/162_AutomationMarksInUtc.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import * as IssueService from "../issue/IssueService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
+import { layer as forgeLayer, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
@@ -68,6 +72,8 @@ const setup = Effect.fnUntraced(function* (
     readonly bots?: Layer.Layer<Bots.Bots>;
     /** Each start writes its run, ended, left open or going on: what counts starts sees it. */
     readonly recordRuns?: boolean | "open" | "going";
+    /** In place of the stand-in. */
+    readonly forge?: Layer.Layer<WorkflowForge>;
   } = {},
 ) {
   const started: Array<Started> = [];
@@ -224,7 +230,7 @@ const setup = Effect.fnUntraced(function* (
         }),
       }),
     ),
-    Layer.provide(Layer.succeed(WorkflowForge, tracker.service)),
+    Layer.provide(options.forge ?? Layer.succeed(WorkflowForge, tracker.service)),
     Layer.provideMerge(settings),
     Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(Layer.succeedContext(database)),
@@ -5125,6 +5131,13 @@ describe("what the history says of the sources of a project", () => {
     `;
     return rows.map(({ about }) => JSON.parse(about));
   });
+  const lastAt = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ readonly at: string }>`
+      SELECT MAX(last_at) AS "at" FROM automation_events
+    `;
+    return row?.at;
+  });
   const gone = (place: string) =>
     `${place} has not been found in project-1 for about an hour. What comes there starts nothing. If it is back, the automation starts again from then.`;
   const down = (place: string) =>
@@ -5278,10 +5291,12 @@ describe("what the history says of the sources of a project", () => {
             others: [{ name: "linear" }],
           },
         ]);
-        // On again at once, it already is the last thing said.
+        // On again at once with nothing connected, it says so of this time too.
         yield* runs.setEnabled({ id, enabled: false });
+        yield* at(from("09:30"));
         yield* runs.setEnabled({ id, enabled: true });
-        assert.deepStrictEqual(yield* lines, [line]);
+        yield* sweepFor(from("09:31"), 5);
+        assert.deepStrictEqual(yield* lines, [`${line} x2`]);
         // Connected since: nothing to say of it, and what comes there starts from then.
         yield* runs.setEnabled({ id, enabled: false });
         tracker[how].clear();
@@ -5290,7 +5305,15 @@ describe("what the history says of the sources of a project", () => {
         tracker.issues.push(github("3", from("09:41")));
         yield* sweepFor(from("09:42"), 1);
         assert.deepStrictEqual(startedOn(started), [2, 3]);
-        assert.deepStrictEqual(yield* lines, [line]);
+        assert.deepStrictEqual(yield* lines, [`${line} x2`]);
+        // Gone again days later, while it was off.
+        yield* runs.setEnabled({ id, enabled: false });
+        tracker[how].add("github");
+        yield* at("2026-12-26T09:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-26T09:01:00.000Z", 5);
+        assert.deepStrictEqual(yield* lines, [`${line} x3`]);
+        assert.strictEqual(yield* lastAt, "2026-12-26T09:00:00.000Z");
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -5324,6 +5347,136 @@ describe("what the history says of the sources of a project", () => {
         tracker.disconnected.add("linear").add("github");
         yield* sweepFor(from("10:40"), 30);
         assert.deepStrictEqual(yield* lines, [`${none} x2`, again]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("nothing that can be read is said again of a later time it is turned on", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      const none =
+        "Nothing can start this automation: linear and github cannot be read for project-1.";
+      const id = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at(from("09:00"));
+        tracker.disconnected.add("linear").add("github");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 30);
+        assert.deepStrictEqual(yield* lines, [none]);
+        // Off, its outage is over without a word: connected meanwhile, it starts.
+        yield* runs.setEnabled({ id, enabled: false });
+        tracker.disconnected.clear();
+        yield* at(from("10:00"));
+        yield* runs.setEnabled({ id, enabled: true });
+        tracker.issues.push(issueOf({ key: "1", createdAt: from("10:01") }));
+        yield* sweepFor(from("10:02"), 1);
+        assert.deepStrictEqual(startedOn(started), [1]);
+        tracker.disconnected.add("linear").add("github");
+        yield* sweepFor("2026-12-26T09:00:00.000Z", 30);
+        assert.deepStrictEqual(yield* lines, [`${none} x2`]);
+        assert.strictEqual(yield* lastAt, "2026-12-26T09:00:00.000Z");
+        return id;
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* sweepFor("2026-12-26T10:00:00.000Z", 30);
+        assert.deepStrictEqual(yield* lines, [`${none} x2`], "a restart says nothing again");
+        yield* runs.setEnabled({ id, enabled: false });
+        yield* at("2026-12-26T11:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-26T11:01:00.000Z", 30);
+        assert.deepStrictEqual(yield* lines, [`${none} x3`]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("an outage, its end and another one are each said, while it stays on", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      const none =
+        "Nothing can start this automation: linear and github cannot be read for project-1.";
+      const again = "project-1 can be read again.";
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 1);
+        for (const [index, [down, up]] of [
+          ["09:10", "10:10"],
+          ["11:00", "12:00"],
+        ].entries()) {
+          const times = index === 0 ? "" : " x2";
+          tracker.disconnected.add("linear").add("github");
+          yield* sweepFor(from(down!), 20);
+          assert.strictEqual((yield* lines)[0], `${none}${times}`);
+          assert.strictEqual((yield* lines).length, index === 0 ? 1 : 2);
+          tracker.disconnected.clear();
+          yield* sweepFor(from(up!), 20);
+          assert.deepStrictEqual(yield* lines, [`${none}${times}`, `${again}${times}`]);
+        }
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("Linear not connected, beside a repository with no issues, is all there is", () =>
+    Effect.gen(function* () {
+      const linear = { tracker: IssueTrackerKind.make("linear"), host: "linear.app" };
+      const projectId = ProjectId.make("project-1");
+      const forge = forgeLayer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.mock(IssueService.IssueService)({
+              list: () =>
+                Effect.succeed({
+                  viewers: {},
+                  trackers: [linear, { tracker: "bitbucket", host: "bitbucket.org" }].map(
+                    (each) => ({
+                      ...each,
+                      projectCount: 1,
+                      capabilities: null,
+                      configured: false,
+                      detail: null,
+                    }),
+                  ),
+                  entries: [],
+                  errors: [
+                    {
+                      ...linear,
+                      projectId,
+                      projectTitle: "Atelier",
+                      message: "Linear is not connected.",
+                      reason: "unauthenticated",
+                      scope: "VEL",
+                    },
+                  ],
+                  nextCursors: {},
+                  scopes: [{ ...linear, projectId, scope: "VEL" }],
+                } as never),
+            }),
+            Layer.mock(PullRequestService.PullRequestService)({}),
+            Layer.mock(ProjectService.ProjectService)({
+              getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+            }),
+          ),
+        ),
+      );
+      const { layer } = yield* setup({ forge });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at(from("09:00"));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 30);
+        assert.deepStrictEqual(yield* lines, [
+          "Nothing can start this automation: linear cannot be read for project-1.",
+        ]);
+        const [listed] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+        const [item] = listed!.items;
+        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.service] : [], [
+          "disconnected",
+          "linear",
+        ]);
       }).pipe(Effect.provide(layer));
     }),
   );
