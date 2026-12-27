@@ -13,7 +13,7 @@ import {
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import type * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -45,12 +45,35 @@ const server = vi.hoisted(() => ({
   /** Who may call it; absent from an older server. */
   internet: undefined as AutomationInternet | undefined,
   door: null as AutomationInternetDoor | null,
-  /** Why the next opening or closing is refused, or that its answer is lost once it is made. */
+  /** Why the next opening or closing is refused, or that its answer is lost, made or not. */
   internetFails: null as
     | { readonly problem: string; readonly organization?: string }
     | "lost"
+    | "notMade"
     | null,
   internetAsked: [] as Array<object>,
+  /** Another automation's address, open too. */
+  isOtherOpen: false,
+  /** The connection is lost: nothing is heard until the next one. */
+  isCut: false,
+  connections: 1,
+  heard: null as AutomationInternetDoor | null,
+  /** What the door's subscription last brought: the same thing said again is no news. */
+  hear() {
+    const { door, internet } = this;
+    if (this.isCut) return this.heard;
+    const now = door && {
+      ...door,
+      addresses: [
+        ...(internet?.isOpen === true ? [{ id: "a1", ...internet }] : []),
+        ...(this.isOtherOpen ? [{ id: "a2", allowsUnsigned: false }] : []),
+      ],
+    };
+    if (JSON.stringify(now) !== JSON.stringify(this.heard)) {
+      this.heard = now as AutomationInternetDoor | null;
+    }
+    return this.heard;
+  },
   tokens: 1,
   /** How the next change of address goes wrong: before it is made, or once it is. */
   changeLost: null as "before" | "after" | null,
@@ -147,7 +170,7 @@ vi.mock(import("~/state/query"), async (original) => {
         });
       return { ...answer(server.wait, refresh), error: server.waitFails ? "closed" : null };
     }
-    if (label.includes("automations:internet-door")) return answer(server.door);
+    if (label.includes("automations:internet-door")) return answer(server.hear());
     if (label.includes("automations:examples")) {
       return answer({ results: server.example === null ? {} : { trigger: server.example } });
     }
@@ -173,6 +196,19 @@ vi.mock(import("~/state/query"), async (original) => {
     return answered ?? view;
   };
   return { ...real, useEnvironmentQuery };
+});
+
+vi.mock(import("~/connection/catalog"), async (original) => {
+  const { environmentCatalog } = await original();
+  const connections = Atom.make((get) => {
+    const listener = () => get.setSelf(server.connections);
+    server.listeners.add(listener);
+    get.addFinalizer(() => server.listeners.delete(listener));
+    return server.connections;
+  });
+  return {
+    environmentCatalog: { ...environmentCatalog, sessionGenerationAtom: () => connections },
+  };
 });
 
 vi.mock("~/state/use-atom-command", () => {
@@ -205,6 +241,7 @@ vi.mock("~/state/use-atom-command", () => {
         case "set-hook-internet": {
           server.internetAsked.push(input);
           const fails = server.internetFails;
+          if (fails === "notMade") return AsyncResult.failure(Cause.die("closed"));
           if (fails !== null && fails !== "lost") {
             return AsyncResult.failure(Cause.fail(new AutomationInternetError(fails)));
           }
@@ -265,6 +302,10 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     door: null,
     internetFails: null,
     internetAsked: [],
+    isOtherOpen: false,
+    isCut: false,
+    connections: 1,
+    heard: null,
     tokens: 1,
     changeLost: null,
     readsFail: false,
@@ -573,6 +614,7 @@ it("sends to the history for a call refused for another reason", async () => {
 
 const SIGNED: AutomationGraph = { ...CALLED, trigger: { type: "webhook", verifySignature: true } };
 const PRIVATE: AutomationInternet = { isOpen: false, allowsUnsigned: false };
+const OPENED: AutomationInternet = { isOpen: true, allowsUnsigned: false };
 const REACHED: AutomationInternetDoor = {
   state: "open",
   origin: "https://box.tail1234.ts.net:8443",
@@ -682,7 +724,7 @@ it.each([
 });
 
 it("opened but out of reach, says why and does not give its address as public", async () => {
-  running(SIGNED, { isOpen: true, allowsUnsigned: false });
+  running(SIGNED, OPENED);
   server.door = { ...REACHED, state: "blocked", problem: "tailscaleStopped" };
   await using screen = await render(editor);
   await openTrigger();
@@ -694,7 +736,7 @@ it("opened but out of reach, says why and does not give its address as public", 
 });
 
 it("closes once confirmed, and never says it is closed when it may not be", async () => {
-  running(SIGNED, { isOpen: true, allowsUnsigned: false });
+  running(SIGNED, OPENED);
   server.door = REACHED;
   server.internetFails = { problem: "failed" };
   using _host = confirming();
@@ -702,15 +744,120 @@ it("closes once confirmed, and never says it is closed when it may not be", asyn
   await openTrigger();
   const close = page.getByRole("button", { name: "Close to the Internet" });
   await userEvent.click(close);
-  await says(/it may still be open to the Internet/);
+  await says(/^It could not be closed: it is still open/);
   server.internetFails = null;
   await userEvent.click(close);
   await says(/^Your devices only/);
-  await never(/it may still be open/);
+  await never(/^It could not be closed/);
+  // Opened again elsewhere, it says nothing of a closing that is long past.
+  server.set(() => (server.internet = OPENED));
+  await says(/^Open to the Internet\. Only calls signed/);
+  await never(/^It could not be closed/);
+});
+
+const lose = (fails: "lost" | "notMade") =>
+  server.set(() => Object.assign(server, { isCut: true, readsFail: true, internetFails: fails }));
+const connectAgain = () =>
+  server.set(() => {
+    Object.assign(server, { isCut: false, readsFail: false, internetFails: null });
+    server.connections += 1;
+  });
+const MAY_BE_OPEN = "No answer came: this address may be open to the Internet.";
+
+it.each([
+  ["was made", "lost" as const, /^Open to the Internet\. Only calls signed/],
+  ["was not made", "notMade" as const, /^Your devices only/],
+])(
+  "an opening whose answer is lost with the connection may be open, until it is back: it %s",
+  async (_, fails, then) => {
+    running(SIGNED, PRIVATE);
+    server.door = { state: "closed" };
+    await using _screen = await render(editor);
+    await openTrigger();
+    await userEvent.click(openButton());
+    lose(fails);
+    await userEvent.click(goAhead());
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await says(MAY_BE_OPEN);
+    await never(/^Your devices only/);
+    const read = server.hooksRead;
+    await userEvent.click(page.getByRole("button", { name: "Check again" }));
+    await vi.waitFor(() => expect(server.hooksRead).toBe(read + 1));
+    await says(MAY_BE_OPEN);
+    // Nor does the panel forget it once closed.
+    await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+    await never(MAY_BE_OPEN);
+    await openTrigger();
+    await says(MAY_BE_OPEN);
+    if (fails === "lost") server.door = REACHED;
+    connectAgain();
+    await says(then);
+    await never(MAY_BE_OPEN);
+  },
+);
+
+it("a closing whose answer is lost may still be open, until it is read again", async () => {
+  running(SIGNED, OPENED);
+  server.door = REACHED;
+  using _host = confirming();
+  await using _screen = await render(editor);
+  await openTrigger();
+  lose("lost");
+  await userEvent.click(page.getByRole("button", { name: "Close to the Internet" }));
+  await says(MAY_BE_OPEN);
+  server.readsFail = false;
+  await userEvent.click(page.getByRole("button", { name: "Check again" }));
+  await says(/^Your devices only/);
+  await never(MAY_BE_OPEN);
+});
+
+it.each([
+  ["alone", false],
+  ["while another address is open", true],
+])("follows what another window opens and closes, %s", async (_, isOtherOpen) => {
+  running(SIGNED, PRIVATE);
+  const closed: AutomationInternetDoor = isOtherOpen ? REACHED : { state: "closed" };
+  Object.assign(server, { isOtherOpen, door: closed });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(/^Your devices only/);
+  server.set(() => Object.assign(server, { internet: OPENED, door: REACHED }));
+  await says(/^Open to the Internet\. Only calls signed/);
+  await says("This is its address on the Internet: give it to your service.");
+  server.set(() => Object.assign(server, { internet: PRIVATE, door: closed }));
+  await says(/^Your devices only/);
+  // The list says it all: the secret address is not read again each time.
+  expect(server.hooksRead).toBe(1);
+});
+
+it("a device that may only look follows what others open and close", async () => {
+  running(SIGNED, OPENED);
+  Object.assign(server, { mayWrite: false, isOtherOpen: true, door: { state: "opening" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says("Opening to the Internet…");
+  server.set(() => (server.internet = PRIVATE));
+  await says(/^Your devices only/);
+  server.set(() => Object.assign(server, { internet: OPENED, door: REACHED }));
+  await says(/^Open to the Internet\. Only calls signed/);
+  expect(server.hooksRead).toBe(0);
+});
+
+it("says that calls from the Internet do not come in once the draft waits for unsigned ones", async () => {
+  freshServer(CALLED);
+  Object.assign(server, { internet: OPENED, door: REACHED });
+  server.wait = { kind: "waiting", until: "2026-12-24T15:44:00.000Z" };
+  await using screen = await render(editor);
+  await openTrigger();
+  await says(/^Open to the Internet once the automation is on/);
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  await says(/^Calls from the Internet do not come in/);
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(server.copied[0]).toMatch(/^https:\/\/home\.example\//);
 });
 
 it("a device that may not manage access sees how it stands, and has no button that fails", async () => {
-  running(SIGNED, { isOpen: true, allowsUnsigned: false });
+  running(SIGNED, OPENED);
   server.door = REACHED;
   server.mayOpen = false;
   await using _screen = await render(editor);
@@ -731,7 +878,7 @@ it("an older server is offered nothing it cannot do", async () => {
 });
 
 it("says before the changes are applied that they close the address", async () => {
-  running(SIGNED, { isOpen: true, allowsUnsigned: false });
+  running(SIGNED, OPENED);
   server.door = REACHED;
   const asked: Array<string> = [];
   const unsubscribe = subscribeConfirmDialogHost(() => {

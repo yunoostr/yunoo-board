@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   AUTOMATION_TRIGGER_ID,
   AuthAccessWriteScope,
@@ -6,6 +7,7 @@ import {
   type AutomationHook,
   type AutomationId,
   type AutomationInternet,
+  type AutomationInternetDoor,
   type AutomationTrigger,
   type EnvironmentId,
 } from "@yunoo/contracts";
@@ -24,6 +26,7 @@ import {
 import { type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
+import { environmentCatalog } from "~/connection/catalog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -42,6 +45,7 @@ import { Switch } from "../ui/switch";
 import {
   callInfoName,
   callPaths,
+  internetNow,
   internetStanding,
   onlyItsComputerCalls,
   shownAddress,
@@ -523,42 +527,70 @@ export function CallTriggerFields(props: {
   const [copyFailed, setCopyFailed] = useState(false);
   /** The address before a change whose answer never came: the next one read says if it changed. */
   const [doubted, setDoubted] = useState<string | null>(null);
+  // Only a server that can open the address says whether it did.
+  const answered = known?.internet ?? called.internet;
+  const doorSays = useEnvironmentQuery(
+    answered === undefined
+      ? null
+      : automationEnvironment.internetDoor({ environmentId, input: {} }),
+  );
+  /** What the door said when the last answer about it was asked for here. */
+  const [doorThen, setDoorThen] = useState<AutomationInternetDoor | null>(null);
+  /** Whether it is open is not known: neither an answer nor a new reading came. */
+  const [isUnanswered, setIsUnanswered] = useState(false);
+  const takeHook = (next: AutomationHook, then: AutomationInternetDoor | null) => {
+    setHook(next);
+    setDoorThen(then);
+    setIsUnanswered(false);
+  };
+  // Stable, for what the door said by the time the answer was given up on.
+  const noteUnanswered = useStableCallback(() => {
+    setDoorThen(doorSays.data);
+    setIsUnanswered(true);
+  });
   const askHook = useStableCallback(async (before: string | null = doubted) => {
     const result = await readHook({ environmentId, input: { id } });
     if (result._tag !== "Success") {
+      // Nothing read since this panel opened: it may have closed on an opening without an answer.
+      if (typeof hook === "string" && before === null) noteUnanswered();
       // What was read before still stands, unless a change of address put it in doubt.
       setHook((now) => (typeof now === "string" ? "failed" : now));
       return null;
     }
-    setHook(result.value);
+    takeHook(result.value, doorSays.data);
     if (before !== null) {
       setDoubted(null);
       setChanged(result.value.path === before ? "no" : "yes");
     }
     return result.value;
   });
+  const settleDoubt = async () => {
+    const now = await askHook();
+    if (now === null) noteUnanswered();
+    return now;
+  };
   const [listening, setListening] = useState(false);
   const wait = useWait(environmentId, id, listening);
-  const internet = known?.internet ?? called.internet;
   const mayOpen = !useEnvironmentScopeDenied(environmentId, AuthAccessWriteScope) && mayWrite;
-  const doorSays = useEnvironmentQuery(
-    internet?.isOpen === true
-      ? automationEnvironment.internetDoor({ environmentId, input: {} })
-      : null,
-  );
+  // Newer than what was last answered here, it knows better: another window may have opened it.
+  const listed = doorSays.data === doorThen ? undefined : internetNow(doorSays.data, id);
+  const internet = listed ?? answered;
   const door = doorSays.error === null ? doorSays.data : null;
   const standing =
     internet === undefined
       ? null
       : internetStanding({
           internet,
+          isInDoubt: isUnanswered && listed === undefined,
+          showsUnsigned: called.onCall === "shows" && !checks,
           door,
           takesCalls:
             called.onCall !== "shows" ||
             (listening && wait.error === null && wait.data?.kind === "waiting"),
         });
-  // Again once another version runs or the door moves: either can come with a closed address.
-  const moment = `${called.version} ${door?.state}`;
+  // Again once another version runs, which may close it, and on each new connection.
+  const connections = useAtomValue(environmentCatalog.sessionGenerationAtom(environmentId));
+  const moment = `${called.version} ${connections}`;
   const askedAt = useRef<string | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server for a secret no cache may keep
   useEffect(() => {
@@ -694,8 +726,8 @@ export function CallTriggerFields(props: {
             isSigned={called.checksNow ?? checks}
             signsLater={called.checksNow === false && checks}
             mayOpen={mayOpen}
-            onHook={setHook}
-            onDoubt={() => askHook()}
+            onHook={(next) => takeHook(next, doorSays.data)}
+            onDoubt={settleDoubt}
           />
         )}
       </Section>

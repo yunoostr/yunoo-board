@@ -136,7 +136,7 @@ function OpenDialog(props: {
   /** Signatures are checked on the canvas, but not in what runs. */
   readonly signsLater: boolean;
   readonly onHook: (hook: AutomationHook) => void;
-  /** No answer came: what the server has now is read again, and given back. */
+  /** No answer came: what the server has now is read again. Null when that fails too. */
   readonly onDoubt: () => Promise<AutomationHook | null>;
   readonly onClose: () => void;
 }) {
@@ -162,7 +162,8 @@ function OpenDialog(props: {
       return props.onClose();
     }
     const failure = squashAtomCommandFailure(result);
-    if (!isInternetError(failure) && (await props.onDoubt())?.internet?.isOpen === true) {
+    // Open after all, or not known: the panel says which. Only when it is closed can one try again.
+    if (!isInternetError(failure) && (await props.onDoubt())?.internet?.isOpen !== false) {
       return props.onClose();
     }
     setRefused(isInternetError(failure) ? failure : "unanswered");
@@ -257,6 +258,15 @@ export function WhoCanCall(props: {
   const [asking, setAsking] = useState(false);
   const [closing, setClosing] = useState(false);
   const [notClosed, setNotClosed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  // Opened or closed since, here or elsewhere: what was asked or said of it is past.
+  if (internet.isOpen && asking) setAsking(false);
+  if (!internet.isOpen && notClosed) setNotClosed(false);
+  const check = async () => {
+    setChecking(true);
+    await props.onDoubt();
+    setChecking(false);
+  };
   const close = async () => {
     const confirmed = await (requestConfirmDialog(
       [
@@ -270,15 +280,19 @@ export function WhoCanCall(props: {
     setNotClosed(false);
     const result = await setInternet({ environmentId, input: { id, isOpen: false } });
     if (result._tag === "Success") props.onHook(result.value);
-    else setNotClosed((await props.onDoubt())?.internet?.isOpen !== false);
+    else setNotClosed((await props.onDoubt())?.internet?.isOpen === true);
     setClosing(false);
   };
   const said = ((): ReactNode => {
     switch (standing) {
+      case "doubted":
+        return gt`No answer came: this address may be open to the Internet.`;
       case "devices":
         return gt`Your devices only. An online service such as Stripe needs the Internet.`;
       case "off":
         return gt`Open to the Internet once the automation is on. To get the address to give to your service before that, wait for a call above.`;
+      case "unsigned":
+        return gt`Calls from the Internet do not come in: this address only takes signed ones, and your changes no longer check the signature. Turn that on again in the advanced options.`;
       case "unknown":
         return gt`You opened it to the Internet. Whether it can be reached is not known for now.`;
       case "opening":
@@ -302,7 +316,12 @@ export function WhoCanCall(props: {
         <div role="status" className="min-w-0 flex-1 text-muted-foreground">
           {said}
         </div>
-        {!props.mayOpen ? null : internet.isOpen ? (
+        {!props.mayOpen ? null : standing === "doubted" ? (
+          <Button variant="outline" size="sm" disabled={checking} onClick={() => void check()}>
+            {checking ? <Spinner size="sm" /> : null}
+            {gt`Check again`}
+          </Button>
+        ) : internet.isOpen ? (
           <Button variant="outline" size="sm" disabled={closing} onClick={() => void close()}>
             {gt`Close to the Internet`}
           </Button>
@@ -337,7 +356,7 @@ export function WhoCanCall(props: {
       ) : null}
       {notClosed ? (
         <p role="alert" className="text-xs text-destructive-foreground">
-          {gt`It could not be closed: it may still be open to the Internet. Try again.`}
+          {gt`It could not be closed: it is still open to the Internet. Try again.`}
         </p>
       ) : null}
       {props.mayOpen ? null : (

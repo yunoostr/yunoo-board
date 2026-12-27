@@ -1,5 +1,6 @@
 import {
   AutomationCall,
+  type AutomationId,
   type AutomationInternet,
   type AutomationInternetDoor,
   type AutomationTrigger,
@@ -77,20 +78,36 @@ export const onlyItsComputerCalls = (props: {
     props.config?.auth.policy === "desktop-managed-local") &&
   props.config.directEndpoints?.length === 0;
 
+/** Whether the Internet may call `id`, as the server says it now; undefined while it does not. */
+export const internetNow = (
+  door: AutomationInternetDoor | null,
+  id: AutomationId,
+): AutomationInternet | undefined => {
+  if (door?.addresses === undefined) return undefined;
+  const open = door.addresses.find((each) => each.id === id);
+  return { isOpen: open !== undefined, allowsUnsigned: open?.allowsUnsigned === true };
+};
+
 /**
  * Where an address stands with the Internet: for the owner's devices only, open but reached only
  * once its automation is on, or how far its opening is. `unknown` before the server says.
  */
 export const internetStanding = (props: {
   readonly internet: AutomationInternet;
+  /** No answer came, to an opening, a closing or a reading, and nothing said since what it is. */
+  readonly isInDoubt: boolean;
   /** What the server says of every open address; null while it did not, or no longer does. */
   readonly door: AutomationInternetDoor | null;
   /** Whether a call does something now: it starts the automation, waits, or shows on a screen. */
   readonly takesCalls: boolean;
-}): "devices" | "off" | "unknown" | "opening" | "open" | "blocked" => {
+  /** Whether that call would only show here, on a draft that checks no signature. */
+  readonly showsUnsigned: boolean;
+}): "doubted" | "devices" | "off" | "unsigned" | "unknown" | "opening" | "open" | "blocked" => {
   const { door, internet, takesCalls } = props;
+  if (props.isInDoubt) return "doubted";
   if (!internet.isOpen) return "devices";
   if (!takesCalls) return "off";
+  if (props.showsUnsigned && !internet.allowsUnsigned) return "unsigned";
   if (door === null) return "unknown";
   if (door.state === "blocked") return "blocked";
   return door.state === "open" && door.origin !== undefined ? "open" : "opening";
