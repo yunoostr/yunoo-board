@@ -1,0 +1,186 @@
+import {
+  type Automation,
+  type AutomationGraph,
+  AutomationId,
+  type AutomationStep,
+} from "@yunoo/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { graphChanges, reviewedChange, textChange, unseenSettings } from "./automationReview.logic";
+
+const notify = (id: string, words = "Hello"): AutomationStep => ({
+  id,
+  title: "",
+  type: "notify",
+  message: [{ text: words }],
+});
+const approval = (id: string): Extract<AutomationStep, { readonly type: "approval" }> => ({
+  id,
+  title: "",
+  type: "approval",
+  question: [{ text: "Go?" }],
+});
+const chain = (...steps: ReadonlyArray<AutomationStep>): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps,
+  links: steps.map((step, index) => ({ from: steps[index - 1]?.id ?? "trigger", to: step.id })),
+});
+const kinds = (before: AutomationGraph, after: AutomationGraph) =>
+  graphChanges(before, after).map((change) => change.kind);
+
+describe("graphChanges", () => {
+  it("says nothing of the same graph, whatever the order of its fields", () => {
+    const step = notify("a");
+    const turned = Object.fromEntries(Object.entries(step).toReversed()) as AutomationStep;
+    expect(graphChanges(chain(step), chain(turned))).toEqual([]);
+  });
+
+  it("tells a step put between two others once, not the path it is put on", () => {
+    expect(
+      kinds(chain(notify("a"), notify("b")), chain(notify("a"), notify("c"), notify("b"))),
+    ).toEqual(["added"]);
+  });
+
+  it("tells a step taken out", () => {
+    expect(kinds(chain(notify("a"), notify("b")), chain(notify("b")))).toEqual(["removed"]);
+  });
+
+  it("tells two steps that changed places, which no setting shows", () => {
+    expect(
+      new Set(kinds(chain(notify("a"), notify("b")), chain(notify("b"), notify("a")))),
+    ).toEqual(new Set(["path"]));
+  });
+
+  it("tells a step moved to the other path of a question", () => {
+    const on = (branch: "yes" | "no"): AutomationGraph => ({
+      trigger: { type: "manual" },
+      steps: [approval("ask"), notify("a")],
+      links: [
+        { from: "trigger", to: "ask" },
+        { from: "ask", to: "a", branch },
+      ],
+    });
+    const changes = graphChanges(on("yes"), on("no"));
+    expect(changes).toMatchObject([
+      { kind: "path", place: { from: "ask", branch: "yes" }, to: [] },
+      { kind: "path", place: { from: "ask", branch: "no" }, to: [{ id: "a" }] },
+    ]);
+  });
+
+  it("tells a step of another type under the same id as another step", () => {
+    expect(kinds(chain(notify("a")), chain(approval("a"))).toSorted()).toEqual([
+      "added",
+      "removed",
+    ]);
+  });
+
+  it("gives what each setting was and is, one taken away included", () => {
+    const before: AutomationStep = { ...approval("ask"), timeout: { amount: 1, unit: "days" } };
+    expect(graphChanges(chain(before), chain(approval("ask")))).toEqual([
+      {
+        kind: "changed",
+        step: approval("ask"),
+        settings: [{ name: "timeout", before: { amount: 1, unit: "days" }, after: null }],
+      },
+    ]);
+  });
+
+  it("tells a start of another kind, and a setting of the whole", () => {
+    const before = chain(notify("a"));
+    const after: AutomationGraph = {
+      ...before,
+      trigger: { type: "interval", everyMinutes: 5 },
+      whileRunning: "parallel",
+    };
+    expect(graphChanges(before, after)).toMatchObject([
+      { kind: "start", isOther: true },
+      { kind: "whole", setting: { name: "whileRunning", before: null, after: "parallel" } },
+    ]);
+  });
+
+  it("says what an added step's panel does not show: an approval that passes by itself", () => {
+    const passes: AutomationStep = {
+      ...approval("ask"),
+      timeout: { amount: 1, unit: "minutes" },
+      onTimeout: "approve",
+    };
+    expect(graphChanges(chain(), chain(passes))).toMatchObject([
+      { kind: "added", unseen: [{ name: "timeout" }, { name: "onTimeout", after: "approve" }] },
+    ]);
+    expect(unseenSettings(chain(passes, notify("a")))).toMatchObject([
+      { kind: "added", step: { id: "ask" } },
+    ]);
+  });
+});
+
+it("says of a new automation called by a service whether its calls are checked", () => {
+  const graph: AutomationGraph = {
+    ...chain(notify("a")),
+    trigger: {
+      type: "webhook",
+      verifySignature: false,
+      signature: { header: "x-signed", encoding: "hex" },
+      ignoreDuplicates: false,
+    },
+  };
+  expect(unseenSettings(graph)).toMatchObject([
+    {
+      kind: "start",
+      settings: [
+        { name: "verifySignature", after: false },
+        { name: "signature", after: { header: "x-signed" } },
+        { name: "ignoreDuplicates", after: false },
+      ],
+    },
+  ]);
+  expect(unseenSettings(chain(notify("a")))).toEqual([]);
+});
+
+describe("reviewedChange", () => {
+  const automation = (published: AutomationGraph | null, draft: AutomationGraph): Automation => ({
+    id: AutomationId.make("a1"),
+    name: "Tri",
+    enabled: true,
+    publishedVersion: published === null ? null : 1,
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+    draft: { graph: draft, revision: 1, updatedAt: "2026-12-20T09:00:00.000Z", problems: [] },
+    published,
+  });
+
+  it("tells the owner's own waiting changes apart from the bot's", () => {
+    const published = chain(notify("a"));
+    const draft = chain(notify("a", "Mine"));
+    const graph = chain(notify("a", "Mine"), notify("b"));
+    const { byBot, byOwner, marks } = reviewedChange({
+      automation: automation(published, draft),
+      graph,
+    });
+    expect(byBot).toMatchObject([{ kind: "added", step: { id: "b" } }]);
+    expect(byOwner).toMatchObject([{ kind: "changed", step: { id: "a" } }]);
+    expect([...marks]).toEqual([
+      ["a", { kind: "changed", by: "owner" }],
+      ["b", { kind: "added", by: "bot" }],
+    ]);
+  });
+
+  it("holds nothing against the owner in a draft that never ran", () => {
+    const { byOwner } = reviewedChange({
+      automation: automation(null, chain(notify("a"))),
+      graph: chain(notify("a")),
+    });
+    expect(byOwner).toEqual([]);
+  });
+});
+
+describe("textChange", () => {
+  it.each([
+    ["Read it.", "Read it. Say if it is a double.", "", "Say if it is a double."],
+    ["Read it. Be kind.", "Read it.", "Be kind.", ""],
+    ["Wait 3 days", "Wait 5 days", "3", "5"],
+    ["", "All new", "", "All new"],
+    ["a a", "a", "a", ""],
+  ])("from “%s” to “%s”", (before, after, removed, added) => {
+    expect(textChange(before, after)).toEqual({ removed, added });
+  });
+});

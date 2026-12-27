@@ -1,7 +1,8 @@
-import type { AutomationStep, AutomationTryStep } from "@yunoo/contracts";
-import { useGT } from "gt-react";
+import type { AutomationStep, AutomationTryResult, AutomationTryStep } from "@yunoo/contracts";
+import { part, plural, useGT, useLocale } from "gt-react";
 
 import { useFailureText } from "./automationRunText";
+import { sourceName } from "./automationStepText";
 import { useWithheldText } from "./withheldText";
 
 /** What the service said of a step a try stopped on, when nothing else says why; else null. */
@@ -70,5 +71,44 @@ export function useTryText(nameOf: (id: string) => string) {
         }
         return gt`Change ready, not made`;
     }
+  };
+}
+
+/** The services or repositories a try got no answer from, in a sentence; null when all answered. */
+export function useSilentText() {
+  const gt = useGT();
+  const locale = useLocale();
+  const listOf = (names: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(names.map(sourceName));
+  return ({ unanswered = [], waiting }: AutomationTryResult): string | null => {
+    const asked = new Set(waiting);
+    const waits = unanswered.filter((name) => asked.has(name));
+    const unavailable = unanswered.filter((name) => !asked.has(name));
+    if (unanswered.length === 0) return null;
+    return [
+      ...(unavailable.length === 0
+        ? []
+        : [
+            gt`${plural(
+              { count: unavailable.length },
+              {
+                one: part`${{ services: listOf(unavailable) }} did not answer: what it holds is not in this try.`,
+                other: part`${{ services: listOf(unavailable) }} did not answer: what they hold is not in this try.`,
+              },
+            )}`,
+          ]),
+      ...(waits.length === 0
+        ? []
+        : [
+            gt`${plural(
+              { count: waits.length },
+              {
+                one: part`${{ services: listOf(waits) }} asks to wait: what it holds is not in this try.`,
+                other: part`${{ services: listOf(waits) }} ask to wait: what they hold is not in this try.`,
+              },
+            )}`,
+          ]),
+      gt`Try again in a moment.`,
+    ].join(" ");
   };
 }

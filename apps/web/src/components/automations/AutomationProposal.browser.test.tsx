@@ -1,0 +1,615 @@
+import {
+  type Automation,
+  AutomationConflictError,
+  type AutomationGraph,
+  AutomationGraphError,
+  AutomationId,
+  type AutomationListResult,
+  AutomationNotFoundError,
+  type AutomationProblem,
+  type AutomationProposal,
+  type AutomationProposalEnd,
+  type AutomationStep,
+  type AutomationUpdateDraftInput,
+  type Bot,
+  BotId,
+  type EnvironmentId,
+  ProjectId,
+  ThreadId,
+} from "@yunoo/contracts";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { useState } from "react";
+import { page, userEvent } from "vite-plus/test/browser";
+import { expect, it, vi } from "vite-plus/test";
+
+import "~/index.css";
+import { act, render, type Screen } from "../../../test/render";
+import {
+  completeConfirmDialogClose,
+  readConfirmDialogState,
+  respondToConfirmDialog,
+  subscribeConfirmDialogHost,
+} from "../../confirmDialog";
+
+interface Call {
+  readonly command: string;
+  readonly input: Partial<AutomationUpdateDraftInput> & {
+    readonly id?: string;
+    readonly stamp?: string;
+    readonly enabled?: boolean;
+    readonly request?: string;
+    readonly botId?: string;
+  };
+}
+
+/** The server: one proposal at most, which ends once decided, and the automation it becomes. */
+const server = vi.hoisted(() => ({
+  proposal: null as AutomationProposal | null,
+  ended: [] as Array<AutomationProposalEnd>,
+  automation: null as Automation | null,
+  calls: [] as Array<Call>,
+  /** Set, the next call of this command fails with it. */
+  fails: new Map<string, Error>(),
+  mayWrite: true,
+  /** The bot's thread as the app knows it; null when it does not. */
+  shell: null as EnvironmentThreadShell | null,
+  turns: [] as Array<string>,
+  listeners: new Set<() => void>(),
+  /** What the live list gives: another object each time it is told. */
+  live: {
+    proposals: [] as ReadonlyArray<AutomationProposal>,
+    ended: [] as ReadonlyArray<AutomationProposalEnd>,
+  },
+}));
+
+const mac = "mac" as EnvironmentId;
+const id = AutomationId.make("a1");
+const at = "2026-12-27T07:30:00.000Z";
+const hugo: Bot = {
+  id: BotId.make("hugo"),
+  name: "Hugo",
+  role: "Team lead",
+  picture: { kind: "yunoo", color: "#e9e4da", accessory: "beret" },
+  projects: [ProjectId.make("p")],
+  model: null,
+  effort: null,
+  permissions: "full-access",
+  skills: ["triage"],
+  mergesAlone: false,
+  createdAt: at,
+  updatedAt: at,
+};
+
+const tell = () => {
+  const { ended, proposal } = server;
+  server.live = { proposals: proposal === null ? [] : [proposal], ended };
+  for (const listener of server.listeners) listener();
+};
+/** Something that happens on the server, told to the window. */
+const happens = (change: () => void) =>
+  act(() => {
+    change();
+    tell();
+  });
+
+const end = (outcome: string) => {
+  const { proposal } = server;
+  if (proposal === null) return;
+  server.ended = [
+    {
+      id,
+      botId: proposal.botId,
+      threadId: ThreadId.make("t1"),
+      outcome,
+      at: "2026-12-27T08:00:00.000Z",
+    },
+  ];
+  server.proposal = null;
+};
+
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  useConnectedEnvironmentIds: () => ["mac" as EnvironmentId],
+}));
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useBotsOf: (environmentId) => ({ environmentId, bots: [hugo], loaded: true }),
+  useBotLayouts: () => [],
+}));
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useThreadShell: () => server.shell,
+}));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScopeDenied: () => !server.mayWrite,
+}));
+vi.mock("~/state/use-orchestration-command", () => ({
+  useOrchestrationCommand:
+    () => async (call: { readonly input: { readonly message: { readonly text: string } } }) => {
+      server.turns.push(call.input.message.text);
+      return AsyncResult.success({});
+    },
+}));
+vi.mock(import("~/state/query"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  const real = await original();
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const view = real.useEnvironmentQuery(atom, resolve);
+    const live = useSyncExternalStore(
+      (listener) => {
+        server.listeners.add(listener);
+        return () => server.listeners.delete(listener);
+      },
+      () => server.live,
+    );
+    const label = String(atom?.label?.[0] ?? "");
+    const gives = <A,>(data: A) => ({ ...view, data: data as typeof view.data, error: null });
+    if (label.includes("automations:proposals")) {
+      return gives(live);
+    }
+    if (label.includes("automations:list")) {
+      const list: AutomationListResult = {
+        automations: [],
+        services: { p: { issues: "linear", pullRequests: "github" } },
+      };
+      return gives(list);
+    }
+    if (label.includes("issue-trackers:connections")) {
+      return gives({ trackers: [{ tracker: "linear", connected: true, account: null }] });
+    }
+    return view;
+  };
+  return { ...real, useEnvironmentQuery };
+});
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand: (atom: { readonly label: string }) => async (call: Pick<Call, "input">) => {
+    const command = atom.label.split(":").at(-1) ?? "";
+    server.calls.push({ command, input: call.input });
+    const failure = server.fails.get(command);
+    if (failure !== undefined) {
+      server.fails.delete(command);
+      return AsyncResult.failure(Cause.fail(failure));
+    }
+    const { proposal } = server;
+    if (command === "read-proposal") {
+      return proposal === null
+        ? AsyncResult.failure(Cause.fail(new AutomationNotFoundError({ id })))
+        : AsyncResult.success(proposal);
+    }
+    if (command.endsWith("-proposal")) {
+      if (proposal === null || call.input.stamp !== proposal.stamp) {
+        return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "proposal" })));
+      }
+      if (command !== "refuse-proposal") {
+        server.automation = {
+          id,
+          name: proposal.name,
+          enabled: false,
+          createdAt: at,
+          updatedAt: at,
+          draft: { graph: proposal.graph, revision: 0, updatedAt: at, problems: [] },
+          ...(command === "apply-proposal"
+            ? { publishedVersion: 1, published: proposal.graph }
+            : { publishedVersion: null, published: null }),
+        };
+      }
+      end({ "apply-proposal": "applied", "keep-proposal": "kept" }[command] ?? "refused");
+      tell();
+      return AsyncResult.success(server.automation ?? undefined);
+    }
+    const own = server.automation;
+    if (command === "ask-bot") return AsyncResult.success({ threadId: "t2" });
+    if (own === null) {
+      return AsyncResult.failure(Cause.fail(new AutomationNotFoundError({ id })));
+    }
+    if (command === "set-enabled") server.automation = { ...own, enabled: true };
+    if (command === "update-draft") {
+      server.automation = {
+        ...own,
+        name: call.input.name ?? own.name,
+        draft: {
+          ...own.draft,
+          graph: call.input.graph ?? own.draft.graph,
+          revision: own.draft.revision + (call.input.graph === undefined ? 0 : 1),
+        },
+      };
+    }
+    if (command === "publish") {
+      server.automation = { ...own, publishedVersion: 1, published: own.draft.graph };
+    }
+    return AsyncResult.success(server.automation);
+  },
+}));
+
+import { AutomationProposalPage } from "./AutomationProposalPage";
+
+function RoutedPage() {
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <AutomationProposalPage
+      environmentId={mac}
+      automationId="a1"
+      showHistory={showHistory}
+      onHistory={setShowHistory}
+    />
+  );
+}
+
+const notify: AutomationStep = {
+  id: "tell",
+  title: "",
+  type: "notify",
+  message: [{ text: "Hello" }],
+};
+const study: AutomationStep = {
+  id: "study",
+  title: "Hugo étudie l'issue",
+  type: "bot",
+  bot: hugo.id,
+  brief: [{ text: "Read the issue." }],
+};
+const chain = (...steps: ReadonlyArray<AutomationStep>): AutomationGraph => ({
+  trigger: { type: "issueOpened", project: "p" },
+  steps,
+  links: steps.map((step, index) => ({ from: steps[index - 1]?.id ?? "trigger", to: step.id })),
+});
+
+const proposed = (extra: Partial<AutomationProposal> = {}): AutomationProposal => ({
+  id,
+  isNew: true,
+  name: "Tri des issues",
+  botId: hugo.id,
+  threadId: ThreadId.make("t1"),
+  message: "I read each new issue.",
+  stamp: "s1",
+  isStale: false,
+  createdAt: at,
+  updatedAt: at,
+  trigger: "issueOpened",
+  triggerProject: "p",
+  steps: ["bot", "notify"],
+  graph: chain(study, notify),
+  problems: [],
+  lastTry: null,
+  automation: null,
+  ...extra,
+});
+
+/** An automation that runs `published`, whose draft is `draft`. */
+const owned = (published: AutomationGraph, draft = published): Automation => ({
+  id,
+  name: "Tri des issues",
+  enabled: true,
+  publishedVersion: 1,
+  createdAt: at,
+  updatedAt: at,
+  draft: { graph: draft, revision: 1, updatedAt: at, problems: [] },
+  published,
+});
+const change = (extra: Partial<AutomationProposal> = {}) =>
+  proposed({
+    isNew: false,
+    automation: owned(chain(study)),
+    graph: chain({ ...study, brief: [{ text: "Read the issue. Say if it is a double." }] }, notify),
+    ...extra,
+  });
+
+/** A server that holds nothing yet, in a window wide enough for the canvas and the panel. */
+const freshStart = async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1280, 800);
+  server.proposal = null;
+  server.ended = [];
+  server.automation = null;
+  server.calls = [];
+  server.fails = new Map();
+  server.mayWrite = true;
+  server.shell = null;
+  server.turns = [];
+  return { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+};
+
+const open = (proposal: AutomationProposal) => {
+  server.proposal = proposal;
+  server.ended = [];
+  tell();
+  return render(<RoutedPage />);
+};
+/** What the window asked of the server, its reads aside. */
+const asked = () =>
+  server.calls.flatMap(({ command }) => (command === "read-proposal" ? [] : [command]));
+const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
+const itsPage = "/automations/mac/a1";
+
+const confirmHost = (answer: boolean) => {
+  const questions: Array<string> = [];
+  const unsubscribe = subscribeConfirmDialogHost(() => {
+    const state = readConfirmDialogState();
+    if (state.status === "confirming") {
+      questions.push(state.message);
+      queueMicrotask(() => respondToConfirmDialog(answer));
+    } else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
+  });
+  return { questions, [Symbol.dispose]: unsubscribe };
+};
+
+it("shows a new draft with its bot's words, its try and what it lacks", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    proposed({
+      lastTry: {
+        at,
+        result: {
+          on: "VEL-46",
+          steps: [
+            { step: "trigger", outcome: "read", text: "Brakes" },
+            { step: "tell", outcome: "held", text: "Hello Ana" },
+          ],
+        },
+      },
+    }),
+  );
+  const panel = screen.getByRole("complementary", { name: "Hugo's draft" });
+  await expect.element(panel.getByText("I read each new issue.")).toBeVisible();
+  await expect.element(panel.getByRole("region", { name: "Its try, on VEL-46" })).toBeVisible();
+  await expect.element(panel.getByText("Message ready, not sent")).toBeVisible();
+  await expect.element(panel.getByText("Hello Ana")).toBeVisible();
+  await expect.element(panel.getByText("Not connected")).toBeVisible();
+  await expect
+    .element(panel.getByRole("link", { name: "Reply to Hugo" }))
+    .toHaveAttribute("href", "/mac/t1");
+  // Nothing was decided by looking at it.
+  expect(asked()).toEqual([]);
+});
+
+it("shows a bot's words as text, never as a link, a tag or a button", async () => {
+  await using _start = await freshStart();
+  const trap = '<button>Turn on</button> [ok](https://evil.example) <a href="//evil.example">x</a>';
+  await using screen = await open(
+    proposed({ message: trap, name: trap, graph: chain({ ...notify, title: trap }) }),
+  );
+  await expect.element(screen.getByText(trap).first()).toBeVisible();
+  expect(screen.container.querySelectorAll('a[href*="evil"]')).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "Turn on", exact: true }).elements()).toHaveLength(1);
+});
+
+it("turns a new draft on: applied as it was shown, then on, then at its own page", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked()).toEqual(["apply-proposal", "set-enabled"]);
+  expect(server.calls.find((call) => call.command === "apply-proposal")?.input).toEqual({
+    id,
+    stamp: "s1",
+  });
+});
+
+it("applied but not turned on, says so and turns on without applying twice", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  server.fails.set("set-enabled", new Error("offline"));
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect
+    .element(screen.getByText("Everything is saved, but it could not be turned on."))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Turn it on again" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked()).toEqual(["apply-proposal", "set-enabled", "set-enabled"]);
+});
+
+it("becomes the owner's draft at their first change, then is published as theirs", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), "Tell me");
+  await expect
+    .element(screen.getByText("This is your draft now: Hugo no longer changes it."))
+    .toBeVisible();
+  await vi.waitFor(() =>
+    expect(server.automation?.draft.graph.steps.at(-1)).toMatchObject({ title: "Tell me" }),
+  );
+  expect(asked().filter((command) => command === "keep-proposal")).toHaveLength(1);
+  // Still under the hands of the owner, on the same canvas.
+  expect(pathOf(screen)).toBe("/");
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked().slice(-2)).toEqual(["publish", "set-enabled"]);
+  expect(asked()).not.toContain("apply-proposal");
+});
+
+it("closed or left, a draft stays its bot's", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await expect
+    .element(screen.getByRole("complementary", { name: "Hugo's draft" }))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Hugo's draft" }));
+  await expect.element(screen.getByRole("complementary", { name: "Hugo's draft" })).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Automations" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
+  expect(asked()).toEqual([]);
+});
+
+it("thrown away only once confirmed", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  {
+    using host = confirmHost(false);
+    await userEvent.click(screen.getByRole("button", { name: "Throw away" }));
+    await vi.waitFor(() => expect(host.questions).toHaveLength(1));
+  }
+  expect(asked()).toEqual([]);
+  using _host = confirmHost(true);
+  await userEvent.click(screen.getByRole("button", { name: "Throw away" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
+  expect(asked()).toEqual(["refuse-proposal"]);
+});
+
+it("a draft its bot changed meanwhile cannot be turned on before it is seen", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await happens(() => {
+    server.proposal = proposed({ stamp: "s2", message: "I changed it." });
+  });
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "See the new one" }));
+  await expect.element(screen.getByText("I changed it.")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeEnabled();
+});
+
+it("a service that starts it has its address and key once it is the owner's draft", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    proposed({
+      graph: { ...chain(notify), trigger: { type: "webhook", verifySignature: true } },
+      problems: [{ code: "missingKey", step: "trigger", detail: "key", message: "" }],
+    }),
+  );
+  server.fails.set(
+    "apply-proposal",
+    new AutomationGraphError({
+      problems: [{ code: "missingKey", step: "trigger", detail: "key", message: "" }],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await userEvent.click(screen.getByRole("button", { name: "Make it my draft" }));
+  await expect.element(screen.getByRole("region", { name: "Address to call" })).toBeVisible();
+  expect(asked()).toContain("keep-proposal");
+});
+
+it("shows what a change adds and changes, on the canvas and in words", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(change());
+  const panel = screen.getByRole("complementary", { name: "Hugo proposes a change" });
+  const what = panel.getByRole("region", { name: "What changes" });
+  await expect.element(what.getByText(/^Its brief gains:/)).toBeVisible();
+  await expect.element(what.getByText("“Say if it is a double.”")).toBeVisible();
+  const canvas = screen.getByRole("region", { name: "The automation's steps" });
+  await expect.element(canvas.getByText("Changed by Hugo")).toBeVisible();
+  await expect.element(canvas.getByText("Added by Hugo")).toBeVisible();
+  // Looked at, not edited.
+  await expect.element(screen.getByRole("button", { name: /^Add a step/ })).not.toBeInTheDocument();
+  await userEvent.click(what.getByRole("button", { name: /Hugo étudie l'issue/ }));
+  await expect.element(screen.getByRole("textbox", { name: "Name of the step" })).toBeDisabled();
+});
+
+it("tells the owner's waiting changes apart, and that applying runs them too", async () => {
+  await using _start = await freshStart();
+  const mine = { ...study, title: "Mine" };
+  await using screen = await open(
+    change({ automation: owned(chain(study), chain(mine)), graph: chain(mine, notify) }),
+  );
+  const own = screen.getByRole("region", { name: "Your own changes, not applied yet" });
+  await expect.element(own.getByText("Applying this proposal makes them run too.")).toBeVisible();
+  await expect.element(own.getByText("Mine").first()).toBeVisible();
+  await expect.element(screen.getByText("Changed by you")).toBeVisible();
+});
+
+it("applies a change and goes to its automation", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(change());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked()).toEqual(["apply-proposal"]);
+});
+
+it("applies a change to a paused automation without turning it on, and says so", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    change({ automation: { ...owned(chain(study)), enabled: false } }),
+  );
+  await expect
+    .element(screen.getByText("It is paused, and stays so once this is applied."))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked()).toEqual(["apply-proposal"]);
+});
+
+it("refused for a reason, says it and keeps the proposal", async () => {
+  await using _start = await freshStart();
+  const problem: AutomationProblem = { code: "mergeNeedsApproval", step: "tell", message: "" };
+  await using screen = await open(change());
+  server.fails.set("apply-proposal", new AutomationGraphError({ problems: [problem] }));
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await expect
+    .element(screen.getByText("A merge needs your approval before it, on every path."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
+});
+
+it("out of date, cannot be applied and asks its bot, in its thread, only when told to", async () => {
+  await using _start = await freshStart();
+  server.shell = {
+    modelSelection: { instanceId: "x", model: "y" },
+    runtimeMode: "auto",
+    interactionMode: "default",
+  } as unknown as EnvironmentThreadShell;
+  await using screen = await open(change({ isStale: true }));
+  await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeDisabled();
+  await expect.element(screen.getByText("Changed by Hugo")).not.toBeInTheDocument();
+  expect(server.turns).toEqual([]);
+  await userEvent.click(screen.getByRole("button", { name: "Ask Hugo to make it again" }));
+  await expect
+    .element(screen.getByText("You asked Hugo to make it again. The new one will show here."))
+    .toBeVisible();
+  expect(server.turns).toHaveLength(1);
+  expect(server.turns[0]).toContain("(id a1)");
+  // Taken back to be made again, then ready: it shows by itself.
+  await happens(() => {
+    server.proposal = null;
+  });
+  await expect
+    .element(screen.getByText("Hugo is making it again. It will show here once it is ready."))
+    .toBeVisible();
+});
+
+it("asks in a new thread when the first one is gone", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(change({ isStale: true, threadId: null }));
+  await userEvent.click(screen.getByRole("button", { name: "Ask Hugo to make it again" }));
+  await vi.waitFor(() => expect(asked()).toEqual(["ask-bot"]));
+});
+
+it("decided in another window, goes to the automation or says it was refused", async () => {
+  await using _start = await freshStart();
+  {
+    await using screen = await open(change());
+    await expect.element(screen.getByText("Changed by Hugo")).toBeVisible();
+    await happens(() => end("applied"));
+    await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  }
+  await using screen = await open(change());
+  await expect.element(screen.getByText("Changed by Hugo")).toBeVisible();
+  await happens(() => end("refused"));
+  await expect.element(screen.getByText("What Hugo prepared was refused.")).toBeVisible();
+});
+
+it("gone with its automation, says so and leads to the list", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(change());
+  await expect.element(screen.getByText("Changed by Hugo")).toBeVisible();
+  await happens(() => {
+    server.proposal = null;
+  });
+  await expect
+    .element(screen.getByText("Hugo took it back, or the automation it changes was deleted."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See the automations" })).toBeVisible();
+});
+
+it("only looked at by a device that may not change automations", async () => {
+  await using _start = await freshStart();
+  server.mayWrite = false;
+  await using screen = await open(proposed());
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Throw away" })).not.toBeInTheDocument();
+});

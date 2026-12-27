@@ -116,6 +116,23 @@ it.effect("a new automation is applied under its id, off, and is then turned on"
   ),
 );
 
+it.effect("the owner tries a new one on its canvas before there is any automation", () =>
+  withServer(({ review, proposals, automations, runs }) =>
+    Effect.gen(function* () {
+      const { id } = yield* proposals.create(HUGO, "News", [
+        { type: "setStart", start: { type: "manual" } },
+        ...WHOLE.slice(1),
+      ]);
+      const { graph, stamp } = yield* review.get({ id }, true);
+      const { steps } = yield* runs.tryIt({ id, graph });
+      assert.deepInclude(steps.at(-1), { step: "tell", outcome: "held" });
+      // It made nothing of it: still its bot's, as the owner was shown it.
+      assert.strictEqual((yield* review.get({ id }, true)).stamp, stamp);
+      assert.lengthOf((yield* automations.list).automations, 0);
+    }),
+  ),
+);
+
 it.effect("one that was paused stays paused once a change is applied", () =>
   withServer(({ review, proposals, automations }) =>
     Effect.gen(function* () {

@@ -5,7 +5,9 @@ import {
   AutomationId,
   type AutomationProjectServices,
   automationProblems,
+  type AutomationProposalSummary,
   type AutomationSummary,
+  BotId,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
@@ -14,7 +16,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import type { WaitingApproval } from "~/state/automations";
+import type { EnvironmentProposal, WaitingApproval } from "~/state/automations";
 import { render } from "../../../test/render";
 
 const mac = "mac" as EnvironmentId;
@@ -45,6 +47,7 @@ const store = vi.hoisted(() => ({
   stopped: [] as Array<EnvironmentId>,
   services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
+  proposals: [] as Array<EnvironmentProposal>,
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -57,6 +60,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     loaded: true,
     waiting: store.waiting,
   }),
+  useAutomationProposals: () => store.proposals,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
@@ -121,6 +125,7 @@ async function narrowDesktop() {
 }
 
 const seed = () => {
+  store.proposals = [];
   store.environments = [mac, vps];
   store.entries = [
     { environmentId: mac, automation: automation("a1", "Rapport du lundi") },
@@ -532,4 +537,64 @@ it("says a template's app is not connected, and offers to connect it", async () 
   await expect
     .element(screen.getByRole("button", { name: /^Monday morning reminder/ }))
     .toBeVisible();
+});
+
+const proposal = (
+  id: string,
+  name: string,
+  extra: Partial<AutomationProposalSummary> = {},
+): AutomationProposalSummary => ({
+  id: AutomationId.make(id),
+  isNew: true,
+  name,
+  botId: BotId.make("hugo"),
+  threadId: null,
+  message: null,
+  stamp: "s1",
+  isStale: false,
+  createdAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+  trigger: "time",
+  triggerProject: null,
+  steps: ["notify"],
+  ...extra,
+});
+
+it("lists what bots prepared above the automations, and opens it to review", async () => {
+  seed();
+  store.proposals = [
+    { environmentId: mac, proposal: proposal("p1", "Relance des devis") },
+    { environmentId: vps, proposal: proposal("a3", "Doublons d'issues", { isNew: false }) },
+  ];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("To review")).toBeVisible();
+  await expect.element(screen.getByText(/^New, prepared by A bot/)).toBeVisible();
+  await expect.element(screen.getByText(/^A change proposed by A bot/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Review" }).first());
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/automations/mac/p1/proposal"),
+  );
+});
+
+it("says a proposal is out of date, and leaves proposals out of the active ones", async () => {
+  seed();
+  store.proposals = [
+    {
+      environmentId: vps,
+      proposal: proposal("a3", "Doublons d'issues", { isNew: false, isStale: true }),
+    },
+  ];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText(/has to make this change again/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Active" }));
+  await expect.element(screen.getByText("To review")).not.toBeInTheDocument();
+});
+
+it("with nothing but a first proposal, does not say that nothing matches", async () => {
+  seed();
+  store.entries = [];
+  store.proposals = [{ environmentId: mac, proposal: proposal("p1", "Relance des devis") }];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("Relance des devis")).toBeVisible();
+  await expect.element(screen.getByText("No automation matches.")).not.toBeInTheDocument();
 });

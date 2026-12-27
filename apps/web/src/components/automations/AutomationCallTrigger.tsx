@@ -323,7 +323,7 @@ function TryCall(props: {
 /** The key calls are signed with: written here, never read back. */
 function KeyField(props: {
   readonly environmentId: EnvironmentId;
-  readonly called: CalledAutomation;
+  readonly called: Pick<CalledAutomation, "id" | "onKeySaved">;
   readonly hook: AutomationHook;
   readonly checks: boolean;
   readonly onHook: (hook: AutomationHook) => void;
@@ -411,6 +411,44 @@ function KeyField(props: {
           </p>
         ))}
     </form>
+  );
+}
+
+/** The key alone, for a change that starts checking calls: it is needed before the change runs. */
+export function CallKey(props: {
+  readonly environmentId: EnvironmentId;
+  readonly id: AutomationId;
+  readonly onSaved: () => void;
+}) {
+  const gt = useGT();
+  const { environmentId, id } = props;
+  const readHook = useAtomCommand(automationEnvironment.hook, { reportFailure: false });
+  const [hook, setHook] = useState<AutomationHook | "reading" | "failed">("reading");
+  const askHook = useStableCallback(async () => {
+    const result = await readHook({ environmentId, input: { id } });
+    setHook(result._tag === "Success" ? result.value : "failed");
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads from the server whether a key is saved
+  useEffect(() => void askHook(), [askHook]);
+  if (hook === "reading") return null;
+  if (hook === "failed") {
+    return (
+      <div role="alert" className="flex items-center gap-3 text-sm">
+        <span className="flex-1 text-destructive-foreground">{gt`The key could not be read.`}</span>
+        <Button variant="outline" size="xs" onClick={() => void askHook()}>
+          {gt`Try again`}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <KeyField
+      environmentId={environmentId}
+      called={{ id, onKeySaved: props.onSaved }}
+      hook={hook}
+      checks
+      onHook={setHook}
+    />
   );
 }
 

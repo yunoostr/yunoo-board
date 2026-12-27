@@ -114,3 +114,29 @@ export function draftSaver(
     revision: () => revision,
   };
 }
+
+type KeepOutcome = "kept" | "conflict" | "failed";
+
+/**
+ * Makes a bot's draft its owner's, once: what comes while it is asked waits for the same answer,
+ * and one that failed is asked again. `isKept` once it was asked for, by whatever way.
+ */
+export function draftKeeper(keep: () => Promise<KeepOutcome>, start: { readonly isKept: boolean }) {
+  let answer: Promise<KeepOutcome> | null = start.isKept ? Promise.resolve("kept") : null;
+  return {
+    keep: (): Promise<KeepOutcome> => {
+      answer ??= keep()
+        .catch((): KeepOutcome => "failed")
+        .then((outcome) => {
+          if (outcome !== "kept") answer = null;
+          return outcome;
+        });
+      return answer;
+    },
+    isKept: () => answer !== null,
+    /** It became the owner's another way: applied as its bot made it. */
+    settle: () => {
+      answer = Promise.resolve("kept");
+    },
+  };
+}

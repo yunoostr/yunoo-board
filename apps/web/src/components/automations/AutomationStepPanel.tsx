@@ -339,7 +339,8 @@ function TimeZoneField(props: {
 }
 
 function TriggerFields(props: {
-  readonly called: CalledAutomation;
+  readonly called: CalledAutomation | null;
+  readonly onMakeMine: (() => void) | null;
   readonly environmentId: EnvironmentId;
   readonly services?: Services;
   readonly trigger: AutomationTrigger | null;
@@ -488,7 +489,21 @@ function TriggerFields(props: {
           onChange={(labels) => props.onChange({ ...trigger, labels })}
         />
       ) : null}
-      {trigger?.type === "webhook" ? (
+      {trigger?.type === "webhook" && props.called === null ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {props.onMakeMine === null
+              ? gt`Another service calls its address. The address and the secret key are set in the automation itself.`
+              : gt`Another service calls its address. It has one, and a place for the secret key, once it is your draft.`}
+          </p>
+          {props.onMakeMine === null ? null : (
+            <Button variant="outline" size="sm" className="self-start" onClick={props.onMakeMine}>
+              {gt`Make it my draft`}
+            </Button>
+          )}
+        </>
+      ) : null}
+      {trigger?.type === "webhook" && props.called !== null ? (
         <CallTriggerFields
           environmentId={props.environmentId}
           called={props.called}
@@ -580,6 +595,20 @@ const OPERATORS = [
   "lessThan",
 ] as const;
 
+/** How a rule compares its info, in words. */
+export function useOperators() {
+  const gt = useGT();
+  return [
+    ["equals", gt`is`],
+    ["notEquals", gt`is not`],
+    ["contains", gt`contains`],
+    ["isEmpty", gt`is empty`],
+    ["isNotEmpty", gt`is not empty`],
+    ["greaterThan", gt`is more than`],
+    ["lessThan", gt`is less than`],
+  ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
+}
+
 function StepFields(props: {
   readonly environmentId: EnvironmentId;
   readonly bots: StepBots;
@@ -593,6 +622,7 @@ function StepFields(props: {
 }) {
   const gt = useGT();
   const priorityName = usePriorityName();
+  const operators = useOperators();
   const { step } = props;
   const stepNames = useNames(
     props.environmentId,
@@ -675,15 +705,6 @@ function StepFields(props: {
           ...step,
           rules: step.rules.map((each, at) => (at === index ? rule : each)),
         });
-      const operators = [
-        ["equals", gt`is`],
-        ["notEquals", gt`is not`],
-        ["contains", gt`contains`],
-        ["isEmpty", gt`is empty`],
-        ["isNotEmpty", gt`is not empty`],
-        ["greaterThan", gt`is more than`],
-        ["lessThan", gt`is less than`],
-      ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
       const operatorsFor = (answer: AutomationBotAnswer | undefined) =>
         operators.filter(
           ([operator]) =>
@@ -1116,7 +1137,10 @@ const UNDER_A_FIELD: ReadonlySet<string> = new Set([
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
-  readonly called: CalledAutomation;
+  /** Null while it is a bot's proposal, which nothing calls. */
+  readonly called: CalledAutomation | null;
+  /** Makes a bot's draft the owner's; null when it cannot be. */
+  readonly onMakeMine?: (() => void) | null;
   readonly bots: StepBots;
   /** What the open bot's step did on the newest run; null for another step, or before one. */
   readonly run: BotStepRun | null;
@@ -1302,6 +1326,7 @@ export function AutomationStepPanel(props: {
                     {step === null ? (
                       <TriggerFields
                         called={props.called}
+                        onMakeMine={props.onMakeMine ?? null}
                         environmentId={props.environmentId}
                         services={props.services}
                         trigger={props.graph.trigger}

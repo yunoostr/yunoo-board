@@ -1,7 +1,7 @@
 import type { AutomationGraph } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { afterSaves, draftSaver, type SaveOutcome } from "./automationDraftSaves";
+import { afterSaves, draftKeeper, draftSaver, type SaveOutcome } from "./automationDraftSaves";
 
 const graph = (name: string): AutomationGraph => ({
   trigger: { type: "manual" },
@@ -180,5 +180,28 @@ describe("the saves of a draft", () => {
     expect(await saver.save(graph("c"))).toBe("saved");
     expect(at.state.graph).toEqual(graph("c"));
     expect(events).toEqual(["failed", "saved"]);
+  });
+});
+
+describe("draftKeeper", () => {
+  it("asks once for what comes together, and again only after a failure", async () => {
+    const answers = ["failed", "kept"] as const;
+    let asked = 0;
+    const keeper = draftKeeper(() => Promise.resolve(answers[asked++] ?? "conflict"), {
+      isKept: false,
+    });
+    expect(await Promise.all([keeper.keep(), keeper.keep()])).toEqual(["failed", "failed"]);
+    expect(keeper.isKept()).toBe(false);
+    expect(await Promise.all([keeper.keep(), keeper.keep()])).toEqual(["kept", "kept"]);
+    expect(asked).toBe(2);
+    expect(keeper.isKept()).toBe(true);
+  });
+
+  it("asks nothing for a draft that is its owner's already", async () => {
+    const keep = () => Promise.reject(new Error("asked"));
+    expect(await draftKeeper(keep, { isKept: true }).keep()).toBe("kept");
+    const applied = draftKeeper(keep, { isKept: false });
+    applied.settle();
+    expect(await applied.keep()).toBe("kept");
   });
 });

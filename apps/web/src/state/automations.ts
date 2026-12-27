@@ -3,7 +3,12 @@ import {
   type EnvironmentAutomation,
   createAutomationEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/automations";
-import type { AutomationProjectServices, EnvironmentId } from "@yunoo/contracts";
+import type {
+  AutomationProjectServices,
+  AutomationProposalSummary,
+  EnvironmentId,
+  ExecutionEnvironmentCapabilities,
+} from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -42,6 +47,38 @@ const automationsAtom = Atom.make((get) => {
   }
   return { entries, environments, services, stopped, loaded };
 }).pipe(Atom.withLabel("web-automations"));
+
+/** What a bot prepared, with the server it is on. */
+export interface EnvironmentProposal {
+  readonly environmentId: EnvironmentId;
+  readonly proposal: AutomationProposalSummary;
+}
+
+/** Whether a server gives what bots prepared: with automations on, and not older than them. */
+export const hasProposals = (config: {
+  readonly settings: { readonly automationsEnabled: boolean };
+  readonly environment: {
+    readonly capabilities: Pick<ExecutionEnvironmentCapabilities, "automationProposals">;
+  };
+}) =>
+  config.settings.automationsEnabled &&
+  config.environment.capabilities.automationProposals === true;
+
+/** What bots prepared and wait on their owner for, latest first; none from a server before them. */
+const proposalsAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom)
+    .flatMap((environmentId): ReadonlyArray<EnvironmentProposal> => {
+      const config = configs.get(environmentId);
+      if (config === undefined || !hasProposals(config)) return [];
+      const list = automationEnvironment.proposals({ environmentId, input: {} });
+      return (get(environmentQueryDataAtom(list))?.proposals ?? []).map((proposal) => ({
+        environmentId,
+        proposal,
+      }));
+    })
+    .toSorted((left, right) => right.proposal.updatedAt.localeCompare(left.proposal.updatedAt));
+}).pipe(Atom.withLabel("web-automations-proposals"));
 
 /** The approvals an automation waits on: the oldest, to open it, and how many there are. */
 export interface WaitingApproval {
@@ -96,6 +133,11 @@ const needingOwnerAtom = Atom.make(
  */
 export function useAutomations() {
   return { ...useAtomValue(automationsAtom), waiting: useAtomValue(waitingApprovalsAtom) };
+}
+
+/** What bots prepared for their owner to decide on, on every server that has them. */
+export function useAutomationProposals(): ReadonlyArray<EnvironmentProposal> {
+  return useAtomValue(proposalsAtom);
 }
 
 /** How many automations need their owner, which the sidebar's dot says. */

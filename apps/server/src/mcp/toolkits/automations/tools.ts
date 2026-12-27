@@ -92,6 +92,6 @@ const AutomationsTool = Tool.make("yunoo_automations", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)
   .annotate(Tool.OpenWorld, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUntilOwnerCanApply);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUnlessBotThread);
 
 export const AutomationsToolkit = Toolkit.make(AutomationsTool);
