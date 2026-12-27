@@ -1341,6 +1341,20 @@ it.effect("keeps a held plan behind the more urgent request of its ticket, hidde
   ).pipe(Effect.provide(layerInbox())),
 );
 
+it.effect("forgets that an exchange between bots was read once nothing holds it", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO inbox_item_states (item_id, read_at, done_at)
+      VALUES ('between-bots:chain+message', '2026-12-10T09:00:00.000Z', NULL)
+    `;
+    const inbox = yield* boot;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+    assert.isEmpty(yield* sql`SELECT item_id FROM inbox_item_states`);
+  }).pipe(Effect.provide(layerStore)),
+);
+
 it.effect("moves the read and done of a pull request from its thread ids to its own", () =>
   Effect.gen(function* () {
     const { pr } = yield* seed;

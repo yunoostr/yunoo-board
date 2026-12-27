@@ -15,7 +15,9 @@ export const OWN_MESSAGE = {
   merged: "inbox-merged:",
   /** A person gave the bot an issue, or decided on its plan. */
   issueTask: "issue-task:",
-  /** The owner's decision on bots that write to each other. */
+  /** Tells a bot that its mail to another bot was never delivered. */
+  mailUndelivered: "mail-undelivered:",
+  /** The owner's decision on bots that write to each other, which older versions asked for. */
   ownerDecision: "owner:",
   /** The thread goes on in the worktree its own agent moved it to. */
   worktreeContinuation: "worktree-continuation:",

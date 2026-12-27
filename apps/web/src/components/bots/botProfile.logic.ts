@@ -85,8 +85,8 @@ function botActivity(threads: ReadonlyArray<BotThread>): ReadonlyArray<BotActivi
 export type MailState = "sent" | "waiting" | "answered" | "held" | "dropped";
 
 /**
- * A reply is an answer; a question or handoff waits for one once the recipient has it. A message
- * past its exchange's limit waits for the owner, and stays undelivered if the owner stops it.
+ * A reply is an answer; a question or handoff waits for one once the recipient has it. Only an
+ * older server holds a message for the owner.
  */
 export function botMailState(message: Pick<BotMessage, "type" | "status">): MailState {
   if (message.status === "held" || message.status === "dropped") return message.status;
