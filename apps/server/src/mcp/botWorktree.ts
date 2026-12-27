@@ -59,6 +59,11 @@ const readCheckout = Effect.fn("mcp.readCheckout")(function* (
   return { branch };
 });
 
+const worktreeFrom = (baseRef: string): OrchestrationV2ThreadLaunchWorkspaceStrategy => ({
+  type: "worktree",
+  baseRef,
+});
+
 /** Branches from the checkout's current branch, as the composer does; a checkout with no commit or a detached HEAD stays shared. */
 export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(function* (
   workspaceRoot: string,
@@ -66,7 +71,7 @@ export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(
   const checkout = yield* readCheckout(workspaceRoot);
   return checkout === undefined || checkout.branch === null
     ? undefined
-    : { type: "worktree" as const, baseRef: checkout.branch };
+    : worktreeFrom(checkout.branch);
 });
 
 /** A bot's task that names no workspace, or `root`, would run in the project's main checkout. */
@@ -89,7 +94,7 @@ export const botWorktreeStrategy = Effect.fn("mcp.botWorktreeStrategy")(function
       code: "invalid_request",
       message: `A bot works in a worktree of its own, and "${project.title}" has no Git commit to start one from. No thread was created.`,
     });
-  return { type: "worktree" as const, baseRef: checkout.branch ?? "HEAD" };
+  return worktreeFrom(checkout.branch ?? "HEAD");
 });
 
 /**
