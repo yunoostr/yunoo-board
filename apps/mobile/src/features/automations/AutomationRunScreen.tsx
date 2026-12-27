@@ -171,7 +171,7 @@ function BotSaid(props: {
   const withheld = useWithheldText();
   const { bots, open, step } = props;
   const run = botStepRun(props.detail, step.id);
-  const bot = botOf(bots, step);
+  const worked = botOf(bots, step);
   const given = (step.answers ?? []).flatMap((answer) => {
     const text = givenText(run?.result?.answers[answer.key]);
     return text === null ? [] : [{ label: answer.label, text }];
@@ -188,8 +188,8 @@ function BotSaid(props: {
       onPress={open ?? undefined}
       className="flex-row items-start gap-3 active:opacity-60"
     >
-      {bot === undefined ? null : (
-        <BotFace environmentId={bots.environmentId} bot={bot} mood="idle" size={28} />
+      {worked === undefined ? null : (
+        <BotFace environmentId={worked.environmentId} bot={worked.bot} mood="idle" size={28} />
       )}
       <View className="min-w-0 flex-1 gap-1">
         {lines.map((line) => (

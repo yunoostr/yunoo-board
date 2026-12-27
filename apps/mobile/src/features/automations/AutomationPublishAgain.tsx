@@ -8,6 +8,7 @@ import {
   type AutomationInternet,
   AutomationNotFoundError,
   AutomationRpcError,
+  AutomationStorageError,
   type AutomationSummary,
   type AutomationTrigger,
   type EnvironmentId,
@@ -36,6 +37,8 @@ import { hasUnknownStep, useBySettings } from "./useForReal";
 
 const isConflict = Schema.is(AutomationConflictError);
 const isGraphError = Schema.is(AutomationGraphError);
+/** It can come once it was published, when what is noted after that fails. */
+const isStorageError = Schema.is(AutomationStorageError);
 const isDeleted = Schema.is(AutomationNotFoundError);
 /** The server answered no. After anything else, it may have been published. */
 const isRefusal = Schema.is(AutomationRpcError);
@@ -44,6 +47,11 @@ const isRefusal = Schema.is(AutomationRpcError);
 interface Asked {
   readonly now: AutomationSummary;
   readonly one: Automation;
+}
+interface Problem {
+  readonly text: string;
+  /** Nothing was sent, and what is on screen is true again: it can be published from there. */
+  readonly mayPublish?: boolean;
 }
 
 /**
@@ -70,8 +78,8 @@ export function AutomationPublishAgain(props: {
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const bots = useStepBots(environmentId);
   const [asked, setAsked] = useState<Asked | null>(null);
-  /** Why it was not published, or that nobody knows: said in the sheet, which offers no more. */
-  const [problem, setProblem] = useState<string | null>(null);
+  /** Why it was not published, or that nobody knows: said in the sheet. */
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   // Taken in the handler itself: a second tap can land before the button shows it.
   const acting = useRef(false);
@@ -118,6 +126,24 @@ export function AutomationPublishAgain(props: {
     setAsked({ now, one: one.value });
   };
   const publishAsked = async ({ now, one }: Asked) => {
+    setProblem(null);
+    // Its address can be opened or closed without changing its draft nor its version.
+    const again = await read({ environmentId, input: { id } });
+    if (again._tag === "Failure") {
+      return setProblem({
+        text: gt`It was not published: ${{ problem: m(ENVIRONMENT_REQUEST_INTERRUPTED) }}`,
+        mayPublish: true,
+      });
+    }
+    const { internet } = again.value;
+    const { trigger } = one.draft.graph;
+    if (closesAddress(internet, trigger) !== closesAddress(one.internet, trigger)) {
+      setAsked({ now, one: { ...one, internet } });
+      return setProblem({
+        text: gt`It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.`,
+        mayPublish: true,
+      });
+    }
     const result = await publish({
       environmentId,
       input: { id, baseVersion: one.publishedVersion, revision: one.draft.revision },
@@ -128,16 +154,17 @@ export function AutomationPublishAgain(props: {
     }
     const failure = squashAtomCommandFailure(result);
     props.onUnsure();
-    setProblem(
-      !isRefusal(failure)
-        ? // Sent and never answered: asked again, it first reads whether it still has to be done.
-          gt`No answer came: it may have been published. Close this and look at its state before you try again.`
+    const text = !isRefusal(failure)
+      ? // Sent and never answered: asked again, it first reads whether it still has to be done.
+        gt`No answer came: it may have been published. Close this and look at its state before you try again.`
+      : isStorageError(failure)
+        ? gt`It may have been published: the computer could not save everything. Close this and look at its state before you try again.`
         : isConflict(failure)
           ? gt`It was not published: it was changed or published meanwhile. Close this and look at it again first.`
           : isGraphError(failure)
             ? gt`It was not published: it cannot run like this yet.`
-            : gt`It was not published: ${{ problem: failure.message }}`,
-    );
+            : gt`It was not published: ${{ problem: failure.message }}`;
+    setProblem({ text });
   };
 
   return (
@@ -179,7 +206,7 @@ function PublishSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly asked: Asked;
   readonly bots: StepBots;
-  readonly problem: string | null;
+  readonly problem: Problem | null;
   readonly isBusy: boolean;
   readonly onPublish: () => void;
   readonly onClose: () => void;
@@ -255,11 +282,11 @@ function PublishSheet(props: {
             accessibilityLiveRegion="polite"
             className="text-base text-danger-foreground"
           >
-            {problem}
+            {problem.text}
           </Text>
         )}
         <View className="gap-2.5">
-          {problem !== null ? null : (
+          {problem !== null && problem.mayPublish !== true ? null : (
             <Button
               fullWidth
               tone="primary"
@@ -272,7 +299,7 @@ function PublishSheet(props: {
           <Button
             fullWidth
             tone="text"
-            label={problem === null ? gt`Cancel` : gt`Close`}
+            label={problem === null || problem.mayPublish === true ? gt`Cancel` : gt`Close`}
             disabled={isBusy}
             onPress={props.onClose}
           />

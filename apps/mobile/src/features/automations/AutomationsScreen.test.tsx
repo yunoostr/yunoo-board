@@ -5,6 +5,7 @@ import {
   AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  AutomationStorageError,
   type AutomationSummary,
   EnvironmentId,
 } from "@yunoo/contracts";
@@ -554,6 +555,48 @@ describe("publishing again", () => {
     await tap(screen.button("Publish"));
     expect(sheet()).toBeNull();
     expect(sentTo("publish")).toHaveLength(1);
+  });
+
+  it("does not say it was not published when the server failed to save what comes after", async () => {
+    server.answers["publish"] = () =>
+      AsyncResult.failure(
+        Cause.fail(new AutomationStorageError({ operation: "write", cause: "disk" })),
+      );
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    await tap(button("Publish")!);
+    expect(text()).toContain("It may have been published");
+    expect(text()).not.toContain("It was not published");
+    expect(button("Publish")).toBeUndefined();
+    expect(server.refresh).toHaveBeenCalled();
+  });
+
+  it("publishes nothing when its address was opened meanwhile, and says it would close", async () => {
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    expect(text()).not.toContain("closes to the Internet");
+    server.answers["read"] = unreadable(DAILY, {
+      internet: { isOpen: true, allowsUnsigned: false },
+    });
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toEqual([]);
+    expect(text()).toContain("who can call its address changed meanwhile");
+    expect(text()).toContain("Its address closes to the Internet");
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toHaveLength(1);
+  });
+
+  it("publishes nothing when its address could not be read again", async () => {
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    server.answers["read"] = () => AsyncResult.failure(Cause.fail(new Error("cut")));
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toEqual([]);
+    expect(text()).toContain("It was not published");
+    expect(button("Publish")?.disabled).toBe(false);
   });
 
   it("does not publish what was changed meanwhile", async () => {

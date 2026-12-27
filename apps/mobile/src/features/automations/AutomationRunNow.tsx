@@ -255,7 +255,7 @@ export function AutomationRunNow(props: {
       return cannot(silentText(trial) ?? gt`No issue or pull request suits what starts it yet`);
     }
     // Its owner asked for another list, told that the one before may have run.
-    doubt.clear();
+    doubt.clear(asked?.trial);
     setProblem(null);
     setAsked({ ...what, trial });
     setIsOpen(true);
@@ -273,7 +273,13 @@ export function AutomationRunNow(props: {
     });
   const send = (what: Asked) =>
     act("send", async () => {
-      const wasUnsure = doubt.get() !== undefined;
+      const before = doubt.get();
+      // Another list may have started since this one was made: that one is asked about first.
+      if (before !== undefined && before.asked.trial !== what.trial) {
+        setAsked(before.asked);
+        return setProblem(before.problem);
+      }
+      const wasUnsure = before !== undefined;
       // Kept before it is sent: its page can be left before the answer comes.
       doubt.keep({ asked: what, problem: noAnswer });
       setProblem(null);
@@ -288,11 +294,12 @@ export function AutomationRunNow(props: {
       });
       if (result._tag === "Failure") {
         const why = problemOf(squashAtomCommandFailure(result), what.trial.on ?? "", wasUnsure);
-        if (why.mayHaveStarted === true) doubt.keep({ asked: what, problem: why });
-        else doubt.clear();
+        if (why.mayHaveStarted !== true) doubt.clear(what.trial);
+        // Its page may have been left since, and a newer list sent.
+        else if (doubt.get()?.asked.trial === what.trial) doubt.keep({ asked: what, problem: why });
         return setProblem(why);
       }
-      doubt.clear();
+      doubt.clear(what.trial);
       setAsked(null);
       setIsOpen(false);
       navigation.navigate("AutomationRun", {
@@ -346,8 +353,8 @@ function Group(props: {
   const { bots, group } = props;
   const written = group.lines.filter((line) => botAtWork(bots, line) === undefined);
   const atWork = group.lines.flatMap((line) => {
-    const bot = botAtWork(bots, line);
-    return bot === undefined ? [] : [{ bot, id: line.step.id }];
+    const named = botAtWork(bots, line);
+    return named === undefined ? [] : [{ ...named, id: line.step.id }];
   });
   return (
     <View className="gap-3">
@@ -369,9 +376,9 @@ function Group(props: {
           ))}
         </ListSection>
       )}
-      {atWork.map(({ bot, id }) => (
+      {atWork.map(({ bot, environmentId, id }) => (
         <View key={id} className="flex-row items-center gap-3 px-1">
-          <BotFace environmentId={bots.environmentId} bot={bot} mood="idle" size={28} />
+          <BotFace environmentId={environmentId} bot={bot} mood="idle" size={28} />
           <Text textRole="footnote" className="min-w-0 flex-1 text-foreground-muted">
             {written.length === 0
               ? gt`${{ bot: bot.name }} will get to work, and may change things with its tools.`
