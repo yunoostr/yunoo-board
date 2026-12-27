@@ -43,6 +43,7 @@ import { type AgentResult, WorkflowAgentError, WorkflowAgents } from "./Workflow
 import WorkflowsMigration from "../persistence/Migrations/110_Workflows.ts";
 import WorkflowSkippedRunsMigration from "../persistence/Migrations/113_WorkflowSkippedRuns.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { makeServerStop, ServerStop } from "../serverStop.ts";
 import WorkflowRunTagsMigration from "../persistence/Migrations/115_WorkflowRunTags.ts";
 import WorkflowMailSenderMigration from "../persistence/Migrations/117_WorkflowMailSender.ts";
 import WorkflowPoolsMigration from "../persistence/Migrations/118_WorkflowPools.ts";
@@ -4189,4 +4190,121 @@ it.effect("a run cancelled while its start is in flight never executes a step", 
       [effects],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a server that stops begins no run, however it starts, and the next one runs each once, in order",
+  () =>
+    Effect.gen(function* () {
+      const began: Array<string> = [];
+      const invoking = yield* Deferred.make<void>();
+      const invoked = yield* Deferred.make<void>();
+      const Id = Schema.Struct({ id: Schema.String });
+      const begin = (id: string) =>
+        step("begin", { returns: Schema.Void }, Effect.asVoid(Effect.sync(() => began.push(id))));
+      const child = workflow("child", { version: 1, payload: Id }, ({ id }) => begin(id));
+      const all = [
+        child,
+        workflow("lined", { version: 1, payload: Id, concurrency: 1 }, ({ id }) => begin(id)),
+        workflow("clocked", { version: 1, payload: Tick, triggers: [every("1 hour")] }, () =>
+          begin("schedule"),
+        ),
+        workflow(
+          "on-issue",
+          { version: 1, payload: Issue, triggers: [issues.opened({ project: PROJECT })] },
+          () => begin("issue"),
+        ),
+        workflow(
+          "on-pull-request",
+          {
+            version: 1,
+            payload: PullRequest,
+            triggers: [pullRequests.opened({ project: PROJECT })],
+          },
+          () => begin("pull request"),
+        ),
+        workflow(
+          "called",
+          { version: 1, payload: WebhookRequest, triggers: [webhook("in")] },
+          (request) => begin(request.body),
+        ),
+        workflow("invoker", { version: 1, payload: Schema.Struct({}) }, () =>
+          Effect.andThen(
+            step(
+              "ready",
+              { returns: Schema.Void },
+              Effect.andThen(Deferred.succeed(invoking, undefined), Deferred.await(invoked)),
+            ),
+            invoke("child", child, { id: "invoked" }),
+          ),
+        ),
+      ];
+      const { boot, forge, clock, database } = yield* harness();
+      const lined = Array.from({ length: 12 }, (_, n) => `lined ${n}`);
+      const others = ["schedule", "issue", "pull request", "call", "invoked"];
+      const serverStop = makeServerStop();
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* workflows.start("invoker", {}, { idempotencyKey: "invoker" });
+          yield* Deferred.await(invoking);
+          const [hook] = yield* workflows.hooks;
+          const [hookId = "", token = ""] = hook!.path.split("/").slice(-2).map(decodeURIComponent);
+          yield* workflows.sweep;
+          yield* clock.close;
+          yield* serverStop.ask;
+          for (const id of lined) {
+            yield* TestClock.adjust("1 millis");
+            yield* workflows.start("lined", { id }, { idempotencyKey: id });
+          }
+          // Paused by a person meanwhile, an automation takes back what did not begin.
+          const taken = yield* workflows.start("lined", { id: "taken" }, { idempotencyKey: "t" });
+          assert.isTrue(yield* workflows.cancelQueued(taken.runId, "paused"));
+          const call = { method: "POST", headers: {}, query: "", body: "call" };
+          assert.isTrue(Option.isSome(yield* workflows.deliver({ hookId, token, request: call })));
+          yield* Deferred.succeed(invoked, undefined);
+          yield* clock.open;
+          yield* TestClock.adjust("1 hour");
+          const at = DateTime.formatIso(yield* DateTime.now);
+          forge.open.push(issueAt("1", at));
+          forge.openPullRequests.push(pullRequestAt(1, at, at));
+          // It looks again and again: neither what was there nor what comes is begun.
+          for (let n = 0; n < 5; n++) {
+            yield* TestClock.adjust("2 minutes");
+            yield* workflows.sweep;
+          }
+          const names = (yield* workflows.list({ limit: 100 })).map((run) => run.workflow);
+          for (const { name } of all) assert.include(names, name);
+          assert.deepStrictEqual(began, []);
+        }).pipe(Effect.ensuring(clock.open)),
+        all,
+      ).pipe(Effect.provideService(ServerStop, serverStop));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          for (const run of yield* workflows.list({ limit: 100 })) {
+            yield* workflows.waitFor(run.runId, status("completed", "cancelled"));
+          }
+        }),
+        all,
+      );
+      assert.deepStrictEqual(
+        began.filter((id) => id.startsWith("lined")),
+        lined,
+      );
+      assert.sameMembers(
+        began.filter((id) => !id.startsWith("lined")),
+        others,
+      );
+      yield* Effect.provide(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          assert.deepStrictEqual(
+            yield* sql`SELECT run_id FROM workflow_runs WHERE ended_at IS NULL`,
+            [],
+          );
+        }),
+        database,
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

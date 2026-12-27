@@ -38,6 +38,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { ServerStop } from "../serverStop.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
 import {
@@ -437,23 +438,37 @@ const FILES_ONLY: MoreDefinitions = {
   changes: Stream.empty,
 };
 
-/** What `ready` gives, for a start: past START_WAIT since `gone`, it is turned down instead. */
-const readySoon = <A>(ready: Deferred.Deferred<A>, gone: number) =>
+type Stop = typeof ServerStop.Service;
+
+/**
+ * What `ready` gives, for a start: past START_WAIT since `gone`, or once a server that stops takes
+ * nothing more in, it is turned down instead.
+ */
+const readySoon = <A>(ready: Deferred.Deferred<A>, gone: number, stop: Stop) =>
   Effect.flatMap(Clock.currentTimeMillis, (now) =>
     Deferred.isDoneUnsafe(ready)
       ? Deferred.await(ready)
       : Deferred.await(ready).pipe(
+          Effect.raceFirst(Effect.andThen(stop.shut, startingAgain)),
           Effect.timeoutOrElse({
             duration: Math.max(0, gone + Duration.toMillis(START_WAIT) - now),
-            orElse: () =>
-              Effect.fail(
-                new Workflows.WorkflowInputError({
-                  problem: "The workflow engine is still starting again. Try again in a moment.",
-                }),
-              ),
+            orElse: () => startingAgain,
           }),
         ),
   );
+const startingAgain = Effect.fail(
+  new Workflows.WorkflowInputError({
+    problem: "The workflow engine is still starting again. Try again in a moment.",
+  }),
+);
+
+/** The engine a delivery goes to, unless the server stops and takes nothing more in. */
+const takenIn = <A>(engine: Effect.Effect<A>, stop: Stop) => {
+  const turnedAway = Effect.fail(new Workflows.WorkflowsStoppingError());
+  return Effect.flatMap(stop.isShut, (shut) =>
+    shut ? turnedAway : Effect.raceFirst(engine, Effect.andThen(stop.shut, turnedAway)),
+  );
+};
 
 /**
  * `engine` gives the layer that runs a set of definitions. It is asked for only once there is
@@ -474,6 +489,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const single = DEFINITION_FILE.test(path.basename(target));
   const directory = single ? path.dirname(target) : target;
   if (more.files) yield* Effect.ignore(fileSystem.makeDirectory(directory, { recursive: true }));
+  const stop = yield* ServerStop;
   const outer = yield* Scope.Scope;
   const services = yield* Effect.context<R | Path.Path>();
 
@@ -1065,7 +1081,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           start.among.add(start.over);
           return start;
         }),
-        (start) => Effect.flatMap(readySoon(start.on, start.gone), (live) => live.start(...input)),
+        (start) =>
+          Effect.flatMap(readySoon(start.on, start.gone, stop), (live) => live.start(...input)),
         (start) =>
           Effect.suspend(() => {
             start.among.delete(start.over);
@@ -1121,7 +1138,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     pausedForPerson: Effect.flatMap(current, (live) => live.pausedForPerson),
     hooks: Effect.flatMap(current, (live) => live.hooks),
     deliver: Effect.fn("Workflows.deliver")(function* (...input) {
-      return yield* (yield* current).deliver(...input);
+      return yield* (yield* takenIn(current, stop)).deliver(...input);
     }),
     stored: Effect.fn("Workflows.stored")(function* (...input) {
       return yield* (yield* current).stored(...input);
@@ -1295,6 +1312,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
   files: Effect.Effect<boolean> = Effect.succeed(true),
 ) {
   const path = yield* Path.Path;
+  const stop = yield* ServerStop;
   const outer = yield* Scope.Scope;
   const services = yield* Effect.context<R>();
   const target = path.resolve(where);
@@ -1373,7 +1391,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     );
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
-      const service = Context.get(yield* readySoon(ready, gone), Workflows.Workflows);
+      const service = Context.get(yield* readySoon(ready, gone, stop), Workflows.Workflows);
       return yield* service.start(...input);
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
@@ -1423,7 +1441,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     pausedForPerson: Effect.flatMap(current, (service) => service.pausedForPerson),
     hooks: Effect.flatMap(current, (service) => service.hooks),
     deliver: Effect.fn("Workflows.deliver")(function* (...input) {
-      return yield* (yield* current).deliver(...input);
+      return yield* (yield* takenIn(current, stop)).deliver(...input);
     }),
     stored: Effect.fn("Workflows.stored")(function* (...input) {
       return yield* (yield* current).stored(...input);

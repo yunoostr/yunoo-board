@@ -36,6 +36,7 @@ import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { makeServerStop, ServerStop } from "../serverStop.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -707,6 +708,101 @@ describe("AutomationHooks", () => {
         const answers = yield* Effect.forEach(list.automations, ({ id }) => send(id, call("d")));
         assert.sameMembers(answers, ["duplicate", "accepted"]);
         assert.lengthOf(started, 6);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a stop lets the call it is on be stored, and stores nothing of those behind it", () =>
+    Effect.gen(function* () {
+      const { next, server, sql, started } = yield* setup();
+      const call = (name: string) => ({ headers: { "idempotency-key": name }, body: name });
+      const rows = Effect.map(
+        sql<{ readonly n: number }>`
+          SELECT (SELECT COUNT(*) FROM workflow_runs) AS n
+          UNION ALL SELECT COUNT(*) FROM automation_hook_calls
+          UNION ALL SELECT COUNT(*) FROM automation_held_starts
+          UNION ALL SELECT COUNT(*) FROM automation_events
+        `,
+        (counts) => counts.map(({ n }) => n),
+      );
+      const stop = makeServerStop();
+      const id = yield* Effect.gen(function* () {
+        const id = yield* live({}, { whileRunning: "queue" });
+        const slow = yield* live();
+        const reached = yield* Deferred.make<void>();
+        // It is being stored when the second is over, 1.5 seconds after the stop is asked.
+        next.push({
+          after: Effect.andThen(Deferred.succeed(reached, undefined), Effect.sleep("1500 millis")),
+        });
+        const first = yield* Effect.forkChild(send(id, call("first")));
+        yield* Deferred.await(reached);
+        const behind = yield* Effect.forEach(["a", "b"], (name) =>
+          Effect.forkChild(send(id, call(name))),
+        );
+        yield* stop.ask;
+        yield* TestClock.adjust("900 millis");
+        // Another automation's turn is free: it is still taken in.
+        assert.strictEqual(yield* send(slow, call("other")), "accepted");
+        yield* TestClock.adjust("100 millis");
+        assert.strictEqual(yield* send(slow, call("late")), "error");
+        assert.isUndefined(first.pollUnsafe());
+        yield* TestClock.adjust("500 millis");
+        assert.strictEqual(yield* Fiber.join(first), "accepted");
+        assert.deepStrictEqual(yield* Effect.forEach(behind, Fiber.join), ["error", "error"]);
+        assert.deepStrictEqual(
+          started.map((run) => run.call.body),
+          ["other", "first"],
+        );
+        assert.deepStrictEqual(yield* rows, [2, 2, 0, 0]);
+        return id;
+      }).pipe(Effect.provide(server()), Effect.provideService(ServerStop, stop));
+      // Sent again to the next server, those turned away start once, and the one stored does not.
+      yield* Effect.gen(function* () {
+        const again = ["a", "b", "first", "a"];
+        assert.deepStrictEqual(yield* Effect.forEach(again, (name) => send(id, call(name))), [
+          "accepted",
+          "accepted",
+          "duplicate",
+          "duplicate",
+        ]);
+        assert.lengthOf(started, 4);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a stop does not wait for a call that no engine takes", () =>
+    Effect.gen(function* () {
+      const { next, server, sql } = yield* setup();
+      const stop = makeServerStop();
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        next.push(...Array.from({ length: 40 }, () => "notReady" as const));
+        const waiting = yield* Effect.forkChild(send(id));
+        yield* TestClock.adjust("1 second");
+        yield* stop.ask;
+        yield* TestClock.adjust("1 second");
+        yield* TestClock.adjust("250 millis");
+        assert.strictEqual(waiting.pollUnsafe()?._tag, "Success");
+        assert.strictEqual(yield* Fiber.join(waiting), "error");
+        assert.deepStrictEqual(yield* sql`SELECT run_id FROM workflow_runs`, []);
+      }).pipe(Effect.provide(server()), Effect.provideService(ServerStop, stop));
+    }),
+  );
+
+  it.effect("a run that is stored is accepted, though what tells its call apart is not noted", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      const call = { headers: { "idempotency-key": "once" } };
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        yield* sql`
+          CREATE TRIGGER refuse BEFORE UPDATE ON automation_hook_calls
+          BEGIN SELECT RAISE(ABORT, 'refused'); END
+        `;
+        assert.strictEqual(yield* send(id, call), "accepted");
+        yield* sql`DROP TRIGGER refuse`;
+        assert.strictEqual(yield* send(id, call), "duplicate");
+        assert.lengthOf(started, 1);
       }).pipe(Effect.provide(server()));
     }),
   );

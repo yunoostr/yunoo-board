@@ -67,6 +67,7 @@ export const layer = HttpApiBuilder.group(
           ByteSize.bytes(WEBHOOK_MAX_BODY_BYTES),
         ),
         Effect.option,
+        Effect.interruptible,
       );
       const tooLarge = (error: string) =>
         Metrics.increment(Metrics.webhookDeliveriesTotal, {
@@ -110,6 +111,9 @@ export const layer = HttpApiBuilder.group(
               { error: "invalid_request", problem: started.failure.problem },
               "invalid",
             );
+          }
+          if (started.failure._tag === "WorkflowsStoppingError") {
+            return json(503, { error: "try_again" }, "error", { "retry-after": "60" });
           }
           if (started.failure._tag === "WorkflowHookBusyError") {
             return json(429, { error: "rate_limited" }, "rate_limited", { "retry-after": "60" });
@@ -177,6 +181,7 @@ export const layer = HttpApiBuilder.group(
               Effect.as({ _tag: "error" as const }),
             ),
           ),
+          Effect.interruptible,
         );
 
       switch (result._tag) {
@@ -198,10 +203,13 @@ export const layer = HttpApiBuilder.group(
           return json(500, { error: "internal_error" }, "error");
       }
     });
+    // A server that stops interrupts its requests: one whose run is stored still says so. Only
+    // reading what is sent, and starting a scheduled task, is cut short.
+    const whole = { uninterruptible: true };
     return handlers
-      .handleRaw("webhookPost", handler)
-      .handleRaw("webhookPut", handler)
-      .handleRaw("webhookPatch", handler)
-      .handleRaw("webhookGet", handler);
+      .handleRaw("webhookPost", handler, whole)
+      .handleRaw("webhookPut", handler, whole)
+      .handleRaw("webhookPatch", handler, whole)
+      .handleRaw("webhookGet", handler, whole);
   }),
 );

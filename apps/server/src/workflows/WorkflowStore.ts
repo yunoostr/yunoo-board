@@ -437,7 +437,10 @@ export class WorkflowStore extends Context.Service<
      * their engine journal is gone, with their steps. A run that invoked others is kept.
      */
     readonly pruneSkipped: (kept: number, limit: number) => Effect.Effect<number>;
-    /** Every run in this state, however many: the sweep must not miss old ones past a page. */
+    /**
+     * Every run in this state, however many: the sweep must not miss old ones past a page. In the
+     * order they came, which is the one they then queue in.
+     */
     readonly everyRun: (
       status: "running" | "waiting" | "paused",
     ) => Effect.Effect<ReadonlyArray<RunRow>>;
@@ -1589,9 +1592,9 @@ export const make = Effect.gen(function* () {
       Effect.orDie,
     ),
     everyRun: Effect.fn("WorkflowStore.everyRun")(function* (status) {
-      return yield* sql<RunRow>`SELECT * FROM workflow_runs WHERE status = ${status}`.pipe(
-        Effect.orDie,
-      );
+      return yield* sql<RunRow>`
+        SELECT * FROM workflow_runs WHERE status = ${status} ORDER BY started_at, rowid
+      `.pipe(Effect.orDie);
     }),
     signalSeen: Effect.fn("WorkflowStore.signalSeen")(function* (signalId) {
       const rows = yield* sql`

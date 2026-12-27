@@ -34,6 +34,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { ServerStop } from "../serverStop.ts";
 import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
 import {
   parseWebhookBody,
@@ -207,6 +208,7 @@ const SHOWN_AS = {
   unsigned: "refused",
   paused: "refused",
   gone: "refused",
+  stopping: "failed",
   failed: "failed",
 } satisfies Record<AutomationRuns.CallOutcome | "failed", Received["outcome"]>;
 
@@ -221,6 +223,7 @@ const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const mac = yield* Mac.Mac;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const stop = yield* ServerStop;
   const automations = yield* Automations.Automations;
   const runs = yield* AutomationRuns.AutomationRuns;
   const secrets = yield* KnownSecrets.mask;
@@ -512,6 +515,7 @@ const make = Effect.gen(function* () {
         return "disabled" as const;
       case "gone":
         return "not_found" as const;
+      case "stopping":
       case "failed":
         return "error" as const;
     }
@@ -625,6 +629,7 @@ const make = Effect.gen(function* () {
 
     deliver: Effect.fn("AutomationHooks.deliver")(
       function* (request) {
+        if (yield* stop.isShut) return "error";
         if (!(yield* isOn)) return "not_found";
         const [row] = yield* sql<{
           readonly id: AutomationId;

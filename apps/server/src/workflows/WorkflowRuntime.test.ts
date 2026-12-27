@@ -39,6 +39,7 @@ import AutomationHistoryMigration from "../persistence/Migrations/156_Automation
 import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { makeServerStop, ServerStop } from "../serverStop.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
 import { every, Tick } from "./triggers.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
@@ -990,6 +991,70 @@ it.effect("turns a start down when the next engine is long to come, and takes th
       Effect.provide(runtime),
       Effect.scoped,
       ticking,
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a server that stops turns away in time what waits for an engine that is replaced", () =>
+  Effect.gen(function* () {
+    const building = yield* Deferred.make<void>();
+    const up = yield* Deferred.make<void>();
+    const stop = makeServerStop();
+    let builds = 0;
+    const { publish, runtime } = yield* published({
+      engine: () =>
+        Layer.effect(
+          Workflows.Workflows,
+          Effect.gen(function* () {
+            if (++builds > 1) {
+              yield* Deferred.succeed(building, undefined);
+              yield* Deferred.await(up);
+            }
+            return Workflows.disabled;
+          }),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const deliver = workflows.deliver({
+        hookId: "wf-beside.in",
+        token: "token",
+        request: { method: "POST", headers: {}, query: "", body: "" },
+      });
+      assert.isTrue(Option.isNone(yield* deliver));
+      // From here on, or a slow machine would see the eight seconds of a start pass meanwhile.
+      yield* clockRuns.close;
+      yield* publish(2);
+      yield* Deferred.await(building);
+      // As a request asks: nothing interrupts it.
+      const start = workflows.start("beside", {}, { idempotencyKey: "waits" });
+      const waiting = yield* Effect.forEach(
+        [Effect.asVoid(start), Effect.asVoid(deliver)],
+        (asked) => Effect.flip(asked).pipe(Effect.uninterruptible, Effect.forkChild),
+      );
+      yield* TestClock.adjust("3 seconds");
+      assert.deepStrictEqual(
+        waiting.map((fiber) => fiber.pollUnsafe()),
+        [undefined, undefined],
+      );
+      yield* stop.ask;
+      yield* TestClock.adjust("1 second");
+      const refused = yield* Effect.forEach(waiting, Fiber.join);
+      assert.deepStrictEqual(
+        refused.map((error) => error._tag),
+        ["WorkflowInputError", "WorkflowsStoppingError"],
+      );
+      yield* Deferred.succeed(up, undefined);
+      yield* clockRuns.open;
+      yield* workflows.unfinished.pipe(Effect.ignore);
+      // Up again, it still takes no delivery: nothing of it would be known to be stored in time.
+      assert.strictEqual((yield* Effect.flip(deliver))._tag, "WorkflowsStoppingError");
+    }).pipe(
+      Effect.ensuring(Effect.andThen(clockRuns.open, Deferred.succeed(up, undefined))),
+      Effect.provide(runtime),
+      Effect.scoped,
+      ticking,
+      Effect.provideService(ServerStop, stop),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

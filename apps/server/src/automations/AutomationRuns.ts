@@ -72,6 +72,7 @@ import {
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { ServerStop } from "../serverStop.ts";
 import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import { END_STEP, engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -126,6 +127,7 @@ type CallError = AutomationRunError | AutomationStorageError | Workflows.Workflo
  * What a call did. `held`: it waits, behind the starts kept since the automation paused by itself;
  * `heldFull`: too many wait. `skipped`: a run was going on, and a start then is skipped.
  * `unsigned`: the version published meanwhile refuses it. `paused` and `gone`: off or deleted.
+ * `stopping`: the server stops before its turn came, so nothing of it is stored.
  */
 export type CallOutcome =
   | "started"
@@ -136,7 +138,8 @@ export type CallOutcome =
   | "queueFull"
   | "duplicate"
   | "paused"
-  | "gone";
+  | "gone"
+  | "stopping";
 
 /** A call as one version of the automation reads it. */
 interface ReadCall {
@@ -656,6 +659,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const automations = yield* Automations.Automations;
   const inbox = yield* AutomationInbox.AutomationInbox;
   const workflows = yield* Workflows.Workflows;
+  const stop = yield* ServerStop;
   const definitions = yield* WorkflowDefinitions;
   const forge = yield* WorkflowForge;
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
@@ -1838,10 +1842,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       outcome !== "paused" &&
       outcome !== "gone"
     ) {
-      yield* sql`
+      const note = sql`
         UPDATE automation_hook_calls SET started = 1
         WHERE automation_id = ${id} AND call_key = ${callKey}
       `;
+      // Not noted, a start that is stored stands all the same: sent again, its key finds the run.
+      yield* outcome === "started" ? Effect.ignore(note) : note;
     }
     // Under this call's own key, the run found is the one a try before this one made.
     if (outcome === "already") return startKey === freshKey ? "started" : "duplicate";
@@ -1855,7 +1861,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const giveUpAt = DateTime.toEpochMillis(
       DateTime.addDuration(yield* DateTime.now, CALL_RETRIED_FOR),
     );
-    return yield* startOnCallLocked(input, freshKey).pipe(
+    // Looked at once its turn came: past that, a call goes to its end, and its sender hears so.
+    return yield* Effect.flatMap(stop.isShut, (shut) =>
+      shut ? Effect.succeed("stopping" as const) : startOnCallLocked(input, freshKey),
+    ).pipe(
       // Published or restarted a moment ago, the engine may be stopping, or taking in a version
       // that is no longer the one read. Under the same key, trying again never makes two runs.
       Effect.sandbox,
