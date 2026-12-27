@@ -28,7 +28,9 @@ export function unansweredMessagesFrom(
   messages: ReadonlyArray<BotMessage>,
   threadId: ThreadId,
 ): ReadonlyArray<BotMessage> {
-  const answered = new Set(messages.flatMap((message) => message.inReplyTo ?? []));
+  const answered = new Set(
+    messages.flatMap((message) => (message.status === "dropped" ? [] : (message.inReplyTo ?? []))),
+  );
   return messages.filter(
     (message) =>
       message.fromThreadId === threadId &&

@@ -170,6 +170,7 @@ import Migration0157 from "./Migrations/157_AutomationWatchSources.ts";
 import Migration0158 from "./Migrations/158_AutomationHeldBatch.ts";
 import Migration0159 from "./Migrations/159_AutomationProposals.ts";
 import Migration0160 from "./Migrations/160_AutomationProposalEnds.ts";
+import Migration0161 from "./Migrations/161_BotMailDropReason.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -333,6 +334,7 @@ const migrationEntries = [
   [158, "AutomationHeldBatch", Migration0158],
   [159, "AutomationProposals", Migration0159],
   [160, "AutomationProposalEnds", Migration0160],
+  [161, "BotMailDropReason", Migration0161],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

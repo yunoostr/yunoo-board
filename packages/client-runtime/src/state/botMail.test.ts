@@ -48,5 +48,7 @@ describe("bot mail", () => {
     );
     expect(unansweredMessagesFrom([handoff, reply], ThreadId.make("t1"))).toEqual([]);
     expect(unansweredMessagesFrom([handoff], ThreadId.make("t2"))).toEqual([]);
+    const refused = { ...reply, status: "dropped" as const, dropReason: "loop" };
+    expect(unansweredMessagesFrom([handoff, refused], ThreadId.make("t1"))).toEqual([handoff]);
   });
 });

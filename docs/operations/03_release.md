@@ -210,7 +210,6 @@ Android push setup (`GOOGLE_SERVICES_JSON`):
 Known limits of push notifications:
 
 - A decision already pending when the server restarts is never notified.
-- An exchange between bots whose last message predates the start is not notified either.
 - The id of a `pr-ready` notification is constant per PR, so a PR that becomes ready again does not notify again while the process lives.
 - The `seen` set is never emptied.
 
