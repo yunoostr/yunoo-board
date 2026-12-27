@@ -182,7 +182,13 @@ function AutomationBody(props: {
             <Button
               size="compact"
               label={gt`See the run`}
-              onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+              onPress={() =>
+                navigation.navigate("AutomationRun", {
+                  environmentId,
+                  automationId: automation.id,
+                  runId,
+                })
+              }
             />
           )}
         </View>

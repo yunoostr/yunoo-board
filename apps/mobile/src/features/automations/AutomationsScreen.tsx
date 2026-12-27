@@ -114,7 +114,13 @@ function AutomationRow(props: {
             size="compact"
             label={gt`See the run`}
             accessibilityLabel={gt`See the run of ${{ automation: automation.name }}`}
-            onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+            onPress={() =>
+              navigation.navigate("AutomationRun", {
+                environmentId,
+                automationId: automation.id,
+                runId,
+              })
+            }
           />
         </View>
       )}
