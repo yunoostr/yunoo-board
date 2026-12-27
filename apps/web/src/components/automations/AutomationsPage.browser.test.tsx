@@ -8,6 +8,7 @@ import {
   automationProblems,
   type AutomationProposalSummary,
   type AutomationSummary,
+  type Bot,
   BotId,
   type EnvironmentId,
   ProjectId,
@@ -43,6 +44,21 @@ const automation = (
   ...extra,
 });
 
+const hugo: Bot = {
+  id: BotId.make("hugo"),
+  name: "Hugo",
+  role: "Team lead",
+  picture: { kind: "yunoo", color: "#e9e4da", accessory: "beret" },
+  projects: [],
+  model: null,
+  effort: null,
+  permissions: "full-access",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+};
+
 const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
@@ -51,6 +67,9 @@ const store = vi.hoisted(() => ({
   waiting: new Map<string, WaitingApproval>(),
   proposals: [] as Array<EnvironmentProposal>,
   projects: [] as ReadonlyArray<EnvironmentProject>,
+  /** The machines whose bots can be asked for an automation, and those that have a bot. */
+  askable: [] as Array<EnvironmentId>,
+  withBot: [] as Array<EnvironmentId>,
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -64,6 +83,15 @@ vi.mock(import("~/state/automations"), async (original) => ({
     waiting: store.waiting,
   }),
   useAutomationProposals: () => store.proposals,
+  useAskableEnvironments: () => store.askable,
+}));
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useEnvironmentBots: () => ({
+    entries: store.withBot.map((environmentId) => ({ environmentId, bot: hugo })),
+    loaded: true,
+    answered: store.environments,
+  }),
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
@@ -134,6 +162,8 @@ async function narrowDesktop() {
 const seed = () => {
   store.proposals = [];
   store.projects = [];
+  store.askable = [];
+  store.withBot = [];
   store.environments = [mac, vps];
   store.entries = [
     { environmentId: mac, automation: automation("a1", "Rapport du lundi") },
@@ -653,4 +683,35 @@ it("with nothing but a first proposal, does not say that nothing matches", async
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText("Relance des devis")).toBeVisible();
   await expect.element(screen.getByText("No automation matches.")).not.toBeInTheDocument();
+});
+
+it("offers to create with a bot first, and opens the request", async () => {
+  seed();
+  store.environments = [mac];
+  store.askable = [mac];
+  store.withBot = [mac];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await expect.element(page.getByRole("menuitem").first()).toHaveTextContent("Create with a bot");
+  await userEvent.click(page.getByRole("menuitem").first());
+  await expect
+    .element(page.getByRole("dialog").getByText("What you want to automate"))
+    .toBeVisible();
+});
+
+it("offers a bot only on a machine that has one and can be asked", async () => {
+  seed();
+  store.askable = [mac];
+  store.withBot = [vps];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await expect.element(page.getByRole("menuitem").first()).toBeVisible();
+  await expect.element(page.getByText(/with a bot/)).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  store.askable = [mac, vps];
+  await screen.rerender(<AutomationsPage search={{ q: "" }} />);
+  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await expect.element(page.getByText("Create with a bot on VPS")).toBeVisible();
+  await expect.element(page.getByText("Create with a bot on Mac")).not.toBeInTheDocument();
 });

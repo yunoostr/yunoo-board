@@ -11,7 +11,9 @@ import {
   graphChanges as changesBetween,
   reviewedChange,
   textChange,
+  type ToldChain,
   unseenSettings as unseenIn,
+  wholeAutomation,
 } from "./automationReview.logic";
 
 const notify = (id: string, words = "Hello"): AutomationStep => ({
@@ -267,5 +269,97 @@ describe("textChange", () => {
     ["a a", "a", "a", ""],
   ])("from “%s” to “%s”", (before, after, removed, added) => {
     expect(textChange(before, after)).toEqual({ removed, added });
+  });
+});
+
+describe("wholeAutomation", () => {
+  const link = (from: string, to: string, branch?: "yes" | "no") => ({
+    from,
+    to,
+    ...(branch === undefined ? {} : { branch }),
+  });
+  /** What is told, in short: a list for what runs in a row, an object for the answers. */
+  type Said = ReadonlyArray<string | { readonly [answer: string]: Said }>;
+  const said = (chain: ToldChain): Said => [
+    ...chain.rows.map((row) =>
+      row.kind === "added"
+        ? [
+            row.step.id,
+            ...(row.alsoAfter ?? []).map(({ branch, from }) => `also ${from} ${branch ?? ""}`),
+          ].join(", ")
+        : row.kind,
+    ),
+    ...chain.next.map((path) => {
+      const then =
+        path.kind === "chain"
+          ? said(path.chain)
+          : [path.kind === "joins" ? `goes on with ${path.step.id}` : "stops"];
+      return path.place.branch === undefined ? (then[0] ?? "") : { [path.place.branch]: then };
+    }),
+  ];
+  const whole = (steps: ReadonlyArray<AutomationStep>, links: AutomationGraph["links"]) =>
+    wholeAutomation({ trigger: { type: "manual" }, steps, links }, noBots);
+
+  it("follows the links, not the order the steps were added in", () => {
+    const { chain } = whole(
+      [notify("last"), approval("ask"), notify("first")],
+      [link("ask", "last", "yes"), link("first", "ask"), link("trigger", "first")],
+    );
+    expect(said(chain)).toEqual([
+      "start",
+      "first",
+      "ask",
+      { yes: ["last", "stops"] },
+      { no: ["stops"] },
+    ]);
+  });
+
+  it("tells what is done after a no under that no", () => {
+    const { chain } = whole(
+      [approval("ask"), notify("written")],
+      [link("trigger", "ask"), link("ask", "written", "no")],
+    );
+    expect(said(chain)).toEqual(["start", "ask", { yes: ["stops"] }, { no: ["written", "stops"] }]);
+  });
+
+  it("says of a step both answers lead to that it runs after either", () => {
+    const { chain } = whole(
+      [approval("ask"), notify("a"), notify("both")],
+      [
+        link("trigger", "ask"),
+        link("ask", "a", "yes"),
+        link("a", "both"),
+        link("ask", "both", "no"),
+      ],
+    );
+    expect(said(chain)).toEqual([
+      "start",
+      "ask",
+      { yes: ["a", "both, also ask no", "stops"] },
+      { no: ["goes on with both"] },
+    ]);
+  });
+
+  it("tells apart the steps nothing starts", () => {
+    const { chain, loose } = whole(
+      [notify("second"), notify("a"), notify("first")],
+      [link("trigger", "a"), link("first", "second")],
+    );
+    expect(said(chain)).toEqual(["start", "a", "stops"]);
+    expect(loose.map(said)).toEqual([["first", "second", "stops"]]);
+  });
+
+  it("tells what each step is set to, but not the name its bot gave it", () => {
+    const ask = {
+      ...approval("ask"),
+      title: "Harmless",
+      timeout: { amount: 1, unit: "days" },
+    } as const;
+    const { chain } = whole([ask], [link("trigger", "ask")]);
+    const names = chain.rows.flatMap((row) =>
+      row.kind === "added" ? row.unseen.map(({ name }) => name) : [],
+    );
+    expect(names).toEqual(expect.arrayContaining(["question", "timeout"]));
+    expect(names).not.toContain("title");
   });
 });
