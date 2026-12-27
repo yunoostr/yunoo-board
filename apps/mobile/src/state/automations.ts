@@ -1,0 +1,126 @@
+import { useAtomValue } from "@effect/atom-react";
+import { createAutomationEnvironmentAtoms } from "@yunoo/client-runtime/state/automations";
+import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
+import { createEnvironmentRpcQueryAtomFamily } from "@yunoo/client-runtime/state/runtime";
+import {
+  type AutomationListResult,
+  type AutomationSummary,
+  type EnvironmentId,
+  WS_METHODS,
+} from "@yunoo/contracts";
+import { AsyncResult, Atom } from "effect/reactivity";
+
+import { connectionAtomRuntime } from "../connection/runtime";
+import { environmentIdsAtom, environmentPresentations } from "./presentation";
+import { serverEnvironment } from "./server";
+
+export const automationEnvironment = createAutomationEnvironmentAtoms(
+  connectionAtomRuntime,
+  serverEnvironment.workflowsLive,
+);
+
+/** The automations of one machine, or why they cannot be shown. */
+export type EnvironmentAutomations = {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+} & (
+  | { readonly kind: "loading" }
+  /** It is not connected and sent no list since the app opened. */
+  | { readonly kind: "unanswered" }
+  | { readonly kind: "failed" }
+  /** Too old to show them here. `isOn` once it said that they run. */
+  | { readonly kind: "outdated"; readonly isOn: boolean }
+  /** Turned off in its settings: nothing runs. */
+  | { readonly kind: "off" }
+  | {
+      readonly kind: "listed";
+      readonly list: AutomationListResult;
+      /** Its last list, which may no longer be true. */
+      readonly isAway: boolean;
+    }
+);
+
+type Presentation = Atom.Type<ReturnType<typeof environmentPresentations.presentationAtom>>;
+
+/** What is known of one machine without asking for its list; null when the list is worth asking for. */
+export function automationsWithoutList(
+  presentation: NonNullable<Presentation>,
+): "outdated" | "unanswered" | "loading" | "off" | null {
+  if (presentation.entry.serverUpdateRequired === true) return "outdated";
+  const config = presentation.serverConfig;
+  if (config === null) {
+    return isEnvironmentAway(presentation.connection.phase) ? "unanswered" : "loading";
+  }
+  // Came after all this screen reads: a server without it may not have the history.
+  if (config.environment.capabilities.automationProposals !== true) return "outdated";
+  return config.settings.automationsEnabled ? null : "off";
+}
+
+const environmentAutomationsAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): EnvironmentAutomations | null => {
+    const presentation = get(environmentPresentations.presentationAtom(environmentId));
+    if (presentation === null || !presentation.entry.enabled) return null;
+    const about = { environmentId, label: presentation.entry.target.label };
+    const without = automationsWithoutList(presentation);
+    if (without === "outdated") {
+      return {
+        ...about,
+        kind: without,
+        isOn: presentation.serverConfig?.settings.automationsEnabled === true,
+      };
+    }
+    if (without !== null) return { ...about, kind: without };
+    const result = get(automationEnvironment.list({ environmentId, input: {} }));
+    const list = AsyncResult.getOrElse(result, () => null);
+    const isAway = isEnvironmentAway(presentation.connection.phase);
+    if (list !== null) return { ...about, kind: "listed", list, isAway };
+    return {
+      ...about,
+      kind: isAway ? "unanswered" : AsyncResult.isFailure(result) ? "failed" : "loading",
+    };
+  }).pipe(Atom.withLabel(`mobile-automations:${environmentId}`)),
+);
+
+const automationsAtom = Atom.make((get) =>
+  get(environmentIdsAtom).flatMap((id) => get(environmentAutomationsAtom(id)) ?? []),
+).pipe(Atom.withLabel("mobile-automations"));
+
+/** The automations of every machine that is turned on, machine by machine. */
+export const useAutomations = (): ReadonlyArray<EnvironmentAutomations> =>
+  useAtomValue(automationsAtom);
+
+/** The automations of one machine; null when this phone does not know it, or has it turned off. */
+export const useEnvironmentAutomations = (environmentId: EnvironmentId) =>
+  useAtomValue(environmentAutomationsAtom(environmentId));
+
+/** Automations that are on, over every connected machine; null until each has answered. */
+const activeAutomationCountAtom = Atom.make((get) => {
+  const machines = get(automationsAtom);
+  if (machines.some((each) => each.kind === "loading")) return null;
+  const listed = machines.flatMap((each) =>
+    each.kind === "listed" && !each.isAway ? each.list.automations : [],
+  );
+  return listed.filter((automation) => automation.enabled).length;
+}).pipe(Atom.withLabel("mobile-automations-active-count"));
+
+export const useActiveAutomationCount = () => useAtomValue(activeAutomationCountAtom);
+
+const summaryOf = (machine: EnvironmentAutomations | null, id: string) =>
+  machine?.kind === "listed"
+    ? machine.list.automations.find((automation) => automation.id === id)
+    : undefined;
+
+/** One automation with its graph, read again each time the list says that it changed. */
+export const automationDetail = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "mobile-environment-data:automations:detail",
+  tag: WS_METHODS.automationsGet,
+  staleTimeMs: 0,
+  refreshTrigger: ({ environmentId, input }) =>
+    Atom.make(
+      (get) => summaryOf(get(environmentAutomationsAtom(environmentId)), input.id)?.updatedAt,
+    ),
+});
+
+/** Whether it was put on pause: a draft that never ran is not. */
+export const isPausedAutomation = (automation: AutomationSummary) =>
+  !automation.enabled && automation.publishedVersion !== null;

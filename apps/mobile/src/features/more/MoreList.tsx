@@ -18,10 +18,10 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { useActiveAutomationCount } from "../../state/automations";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import {
-  useActiveAutomationCount,
   useEnvironmentCount,
   useIssueCount,
   usePullRequestCount,
@@ -71,13 +71,13 @@ export function MoreList() {
       },
       {
         id: "automations",
-        label: gt({ context: "scheduled tasks, shown in the More list" })`Automations`,
+        label: gt`Automations`,
         icon: IconBolt,
         detail:
           activeAutomations === null || activeAutomations === 0
             ? undefined
             : gt`${plural({ count: activeAutomations }, { one: part`${{ count: activeAutomations }} active`, other: part`${{ count: activeAutomations }} active` })}`,
-        onPress: () => navigation.navigate("SettingsScheduledTasks"),
+        onPress: () => navigation.navigate("Automations"),
       },
       {
         id: "projects",

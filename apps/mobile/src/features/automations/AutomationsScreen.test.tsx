@@ -1,0 +1,544 @@
+import {
+  AutomationGraphError,
+  type AutomationHistoryEntry,
+  type AutomationHistoryResult,
+  AutomationId,
+  type AutomationSummary,
+  EnvironmentId,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import type { EnvironmentAutomations } from "../../state/automations";
+
+type Answer = AsyncResult.AsyncResult<unknown, unknown>;
+const { Children, server } = vi.hoisted(() => ({
+  Children: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  server: {
+    machines: [] as ReadonlyArray<EnvironmentAutomations>,
+    history: null as AutomationHistoryResult | null,
+    detail: null as { readonly [key: string]: unknown } | null,
+    mayWrite: true,
+    sent: [] as Array<{ what: string; input: unknown }>,
+    answers: {} as Record<string, () => Answer | Promise<Answer>>,
+    navigate: vi.fn(),
+    alert: vi.fn(),
+    refresh: vi.fn(),
+  },
+}));
+
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+  StyleSheet: { flatten: () => ({}) },
+  View: Children,
+  Pressable: (props: {
+    accessibilityLabel?: string;
+    disabled?: boolean;
+    children?: ReactNode;
+    onPress?: () => void;
+  }) => (
+    <button aria-label={props.accessibilityLabel} disabled={props.disabled} onClick={props.onPress}>
+      {props.children}
+    </button>
+  ),
+}));
+vi.mock("uniwind", () => ({ useResolveClassNames: () => ({}) }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("@react-navigation/native", () => ({
+  useNavigation: () => ({ navigate: server.navigate, canGoBack: () => true, goBack: vi.fn() }),
+}));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: (atom: string) => valueOf(atom) }));
+const valueOf = (atom: string) => (atom === "bots" ? [] : server.mayWrite);
+vi.mock("./AutomationIcon", () => ({
+  AutomationIcon: () => null,
+  serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
+  sourceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
+}));
+vi.mock("../workflows/WorkflowTimeline", () => ({ StepMark: () => null, usePalette: () => ({}) }));
+vi.mock("../more/useMoreCounts", () => ({ useActiveScheduledTaskCount: () => 2 }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/AppBar", () => ({
+  AppBar: (props: { title: string; subtitle?: string | null }) => (
+    <h1>{`${props.title} ${props.subtitle ?? ""}`}</h1>
+  ),
+}));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+}));
+vi.mock("../../components/ui/Button", () => ({
+  Button: (props: { label: string; disabled?: boolean; onPress: () => void }) => (
+    <button disabled={props.disabled} onClick={props.onPress}>
+      {props.label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
+vi.mock("../../components/ui/EmptyState", () => ({
+  EmptyState: (props: { title: string }) => <p>{props.title}</p>,
+}));
+vi.mock("../../components/ui/ListRow", () => ({
+  ListRow: (props: { label: string; detail?: string; onPress: () => void }) => (
+    <button onClick={props.onPress}>{`${props.label} ${props.detail ?? ""}`}</button>
+  ),
+}));
+vi.mock("../../components/ui/ListRowLayout", () => ({
+  ListRowLayout: (props: { label: string; description?: string }) => (
+    <p>{`${props.label} | ${props.description ?? ""}`}</p>
+  ),
+}));
+vi.mock("../../components/ui/ListSection", () => ({ ListSection: Children }));
+vi.mock("../../components/ui/ListToggleRow", () => ({
+  ListToggleRow: (props: {
+    label: string;
+    description?: string;
+    value: boolean;
+    disabled?: boolean;
+    onValueChange: (value: boolean) => void;
+  }) => (
+    <button
+      role="switch"
+      aria-checked={props.value}
+      disabled={props.disabled}
+      onClick={() => props.onValueChange(!props.value)}
+    >
+      {`${props.label} | ${props.description ?? ""}`}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
+vi.mock("../../components/ui/SegmentedControl", () => ({
+  SegmentedControl: (props: {
+    options: ReadonlyArray<{ value: string; label: string }>;
+    onSelect: (value: string) => void;
+  }) =>
+    props.options.map(({ label, value }) => (
+      <button key={value} onClick={() => props.onSelect(value)}>{`Tab ${label}`}</button>
+    )),
+}));
+vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
+vi.mock("../../state/entities", () => ({
+  useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
+}));
+vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: { updateSettings: { name: "settings", permissionAtom: () => "may" } },
+}));
+vi.mock("../../state/automations", () => ({
+  automationEnvironment: {
+    list: () => "list",
+    history: () => "history",
+    read: { name: "read" },
+    setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
+  },
+  automationDetail: () => "detail",
+  isPausedAutomation: (each: AutomationSummary) => !each.enabled && each.publishedVersion !== null,
+  useAutomations: () => server.machines,
+  useEnvironmentAutomations: () => server.machines[0] ?? null,
+}));
+vi.mock("../../state/query", () => ({
+  ENVIRONMENT_REQUEST_INTERRUPTED: "The connection dropped before this finished.",
+  useEnvironmentQuery: (asked: string) => ({
+    data: asked === "history" ? server.history : asked === "detail" ? server.detail : null,
+    error: null,
+    failure: null,
+    isPending: false,
+    refresh: server.refresh,
+  }),
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand:
+    ({ name }: { name: string }) =>
+    async ({ input }: { input: unknown }) => {
+      server.sent.push({ what: name, input });
+      return server.answers[name]?.() ?? AsyncResult.success(undefined);
+    },
+}));
+
+import { AutomationScreen } from "./AutomationScreen";
+import { AutomationsScreen } from "./AutomationsScreen";
+
+const NOW = new Date(2026, 11, 26, 9, 41);
+const at = (day: number, hour: number, minute = 0) =>
+  new Date(2026, 11, day, hour, minute).toISOString();
+const MAC = EnvironmentId.make("mac");
+
+const automation = (over: Partial<AutomationSummary> = {}): AutomationSummary => ({
+  id: AutomationId.make("a-1"),
+  name: "Morning summary",
+  enabled: true,
+  publishedVersion: 1,
+  createdAt: at(1, 9),
+  updatedAt: at(1, 9),
+  trigger: "time",
+  lastRun: null,
+  nextRunAt: at(27, 9),
+  ...over,
+});
+const listed = (
+  automations: ReadonlyArray<AutomationSummary>,
+  over: { readonly isAway?: boolean; readonly stopped?: boolean } = {},
+): EnvironmentAutomations => ({
+  environmentId: MAC,
+  label: "macbook",
+  kind: "listed",
+  list: { automations, ...(over.stopped === true ? { stopped: true } : {}) },
+  isAway: over.isAway ?? false,
+});
+
+const mount = (screen: ReactNode) => {
+  const page = document.createElement("div");
+  const root = createRoot(page);
+  const render = () => act(() => root.render(screen));
+  render();
+  const button = (label: string) =>
+    [...page.querySelectorAll("button")].find((each) => each.textContent?.startsWith(label))!;
+  return {
+    page,
+    button,
+    toggle: () => page.querySelector<HTMLButtonElement>("[role=switch]")!,
+    [Symbol.dispose]: () => act(() => root.unmount()),
+  };
+};
+const list = () => mount(<AutomationsScreen />);
+const one = () =>
+  mount(
+    <AutomationScreen
+      route={{
+        params: { environmentId: "mac", automationId: "a-1" },
+      }}
+    />,
+  );
+const tap = async (element: HTMLElement, times = 1) =>
+  act(async () => {
+    for (let each = 0; each < times; each += 1) element.click();
+  });
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  Object.assign(server, { machines: [], history: null, detail: null, mayWrite: true });
+  server.sent.length = 0;
+  server.answers = {};
+  server.navigate.mockClear();
+  server.alert.mockReset();
+  server.refresh.mockClear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("the list", () => {
+  it("says of each automation how it went, and opens the run that stopped", async () => {
+    server.machines = [
+      listed([
+        automation({
+          lastRun: { status: "completed", startedAt: at(26, 9), endedAt: at(26, 9), detail: null },
+        }),
+        automation({
+          id: AutomationId.make("a-2"),
+          name: "Sort issues",
+          lastRun: {
+            status: "stopped",
+            startedAt: at(26, 8, 9),
+            endedAt: at(26, 8, 12),
+            detail: "no such state",
+            runId: "run-2",
+            failedStep: "Move it",
+          },
+        }),
+      ]),
+    ];
+    using screen = list();
+    expect(screen.page.textContent).toContain("This morning at 9:00 AM: finished");
+    expect(screen.page.textContent).toContain(
+      "Stopped this morning at 8:12 AM: the step “Move it” failed",
+    );
+    expect(screen.page.textContent).not.toContain("no such state");
+    await tap(screen.button("See the run"));
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "run-2",
+    });
+  });
+
+  it("keeps to what is on or paused; a draft is neither", async () => {
+    server.machines = [
+      listed([
+        automation({ name: "On" }),
+        automation({
+          id: AutomationId.make("a-2"),
+          name: "Off",
+          enabled: false,
+          pausedAt: at(25, 18, 20),
+        }),
+        automation({
+          id: AutomationId.make("a-3"),
+          name: "Never",
+          enabled: false,
+          publishedVersion: null,
+        }),
+      ]),
+    ];
+    using screen = list();
+    expect(screen.page.textContent).toContain("Paused since yesterday at 6:20 PM");
+    expect(screen.page.textContent).toContain("Not published yet");
+    await tap(screen.button("Tab Paused"));
+    expect(screen.page.textContent).toContain("Off");
+    expect(screen.page.textContent).not.toContain("Never");
+    expect(screen.page.textContent).not.toContain("Next time");
+  });
+
+  it("asks for an update of a server that is too old, and says its automations run only if it knows", async () => {
+    const old = { environmentId: MAC, label: "vps", kind: "outdated" } as const;
+    server.machines = [
+      { ...old, isOn: true },
+      { ...old, environmentId: EnvironmentId.make("other"), label: "box", isOn: false },
+    ];
+    using screen = list();
+    expect(screen.page.textContent).toContain("Update Yunoo on vps");
+    expect(screen.page.textContent?.match(/keep running/g)).toHaveLength(1);
+    await tap(screen.button("See how"));
+    expect(server.navigate).toHaveBeenCalledWith("SettingsEnvironmentDetail", {
+      environmentId: "mac",
+    });
+  });
+
+  it("does not pass a last list off as what is true now", () => {
+    server.machines = [listed([automation()], { isAway: true })];
+    using screen = list();
+    expect(screen.page.textContent).toContain("macbook is offline. Its items may be out of date.");
+  });
+
+  it("turns automations on once for two taps, and says when that failed", async () => {
+    server.machines = [{ environmentId: MAC, label: "macbook", kind: "off" }];
+    server.answers["settings"] = () => AsyncResult.failure(Cause.fail(new Error("Refused")));
+    using screen = list();
+    await tap(screen.button("Turn on"), 2);
+    expect(server.sent).toEqual([
+      { what: "settings", input: { patch: { automationsEnabled: true } } },
+    ]);
+    expect(server.alert).toHaveBeenCalledWith("Could not save settings", "Refused");
+  });
+
+  it("leads to the scheduled tasks", async () => {
+    server.machines = [listed([])];
+    using screen = list();
+    expect(screen.page.textContent).toContain("Nothing runs yet");
+    await tap(screen.button("Scheduled tasks 2 active"));
+    expect(server.navigate).toHaveBeenCalledWith("SettingsScheduledTasks");
+  });
+});
+
+describe("pausing and turning back on", () => {
+  const summary =
+    (over: Partial<AutomationSummary> = {}) =>
+    () =>
+      AsyncResult.success(automation(over));
+
+  it("pauses once for two taps", async () => {
+    server.machines = [listed([automation()])];
+    server.answers = { read: summary(), setEnabled: summary({ enabled: false, nextRunAt: null }) };
+    using screen = one();
+    await tap(screen.toggle(), 2);
+    expect(server.sent.map((each) => each.what)).toEqual(["read", "setEnabled"]);
+    expect(server.sent[1]?.input).toEqual({ id: "a-1", enabled: false });
+    expect(screen.toggle().textContent).toContain("Paused");
+    expect(server.alert).not.toHaveBeenCalled();
+  });
+
+  it("does not say it is paused before the server answers", async () => {
+    let answer = (_: Answer) => {};
+    server.machines = [listed([automation()])];
+    server.answers = {
+      read: summary(),
+      setEnabled: () => new Promise<Answer>((resolve) => (answer = resolve)),
+    };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(screen.toggle().textContent).toContain("Active");
+    expect(screen.toggle().disabled).toBe(true);
+    await act(async () => answer(AsyncResult.failure(Cause.interrupt())));
+    expect(screen.toggle().textContent).toContain("Active");
+    expect(screen.toggle().getAttribute("aria-checked")).toBe("true");
+    // It may have been done all the same: nothing says it was not, and the list is read again.
+    expect(server.alert).toHaveBeenCalledWith(
+      automation().name,
+      "The connection dropped before this finished.",
+    );
+    expect(server.refresh).toHaveBeenCalled();
+  });
+
+  it("says it was not done when the connection drops before anything is sent", async () => {
+    server.machines = [listed([automation()])];
+    server.answers = { read: () => AsyncResult.failure(Cause.interrupt()) };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
+    expect(server.alert).toHaveBeenCalledWith(
+      "It could not be paused",
+      "The connection dropped before this finished.",
+    );
+  });
+
+  it("writes nothing when the computer did it already", async () => {
+    server.machines = [listed([automation()])];
+    server.answers = { read: summary({ enabled: false, nextRunAt: null }) };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
+    expect(screen.toggle().textContent).toContain("Paused");
+  });
+
+  it("asks what becomes of the starts it kept, even those this phone did not know of", async () => {
+    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
+    server.answers = {
+      read: summary({ enabled: false, heldStarts: 3, nextRunAt: null }),
+      setEnabled: summary(),
+    };
+    server.alert.mockImplementation((_title, _text, buttons) => buttons[1].onPress());
+    using screen = one();
+    await tap(screen.toggle());
+    expect(server.alert.mock.calls[0]?.[1]).toBe(
+      "Too many starts in an hour: it was paused. 3 starts are waiting.",
+    );
+    expect(server.sent[1]?.input).toEqual({ id: "a-1", enabled: true, held: "drop" });
+
+    server.sent.length = 0;
+    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
+    server.alert.mockImplementation((_title, _text, buttons) => buttons[2].onPress());
+    using again = one();
+    await tap(again.toggle());
+    expect(server.sent.map((each) => each.what)).toEqual(["read"]);
+  });
+
+  it("says that it cannot run like this", async () => {
+    server.machines = [listed([automation({ enabled: false, nextRunAt: null })])];
+    server.answers = {
+      read: summary({ enabled: false, nextRunAt: null }),
+      setEnabled: () => AsyncResult.failure(Cause.fail(new AutomationGraphError({ problems: [] }))),
+    };
+    using screen = one();
+    await tap(screen.toggle());
+    expect(server.alert).toHaveBeenCalledWith(
+      "It could not be turned on",
+      "It cannot run like this yet.",
+    );
+    expect(screen.toggle().textContent).toContain("Paused");
+  });
+
+  it("cannot be switched without the right to, nor while its machine is away", () => {
+    server.machines = [listed([automation()])];
+    server.mayWrite = false;
+    using readOnly = one();
+    expect(readOnly.toggle().disabled).toBe(true);
+    server.mayWrite = true;
+    server.machines = [listed([automation()], { isAway: true })];
+    using away = one();
+    expect(away.toggle().disabled).toBe(true);
+  });
+});
+
+describe("one automation", () => {
+  const event = (id: string, about: { readonly code: string } | undefined, reason = "In English") =>
+    ({
+      kind: "event",
+      id,
+      event: {
+        id,
+        kind: "skipped",
+        reason,
+        count: 1,
+        firstAt: at(25, 9),
+        lastAt: at(25, 9),
+        ...(about === undefined ? {} : { about }),
+      },
+    }) as unknown as AutomationHistoryEntry;
+  const run = (over: object) =>
+    ({
+      kind: "run",
+      runId: "run-1",
+      version: 1,
+      status: "completed",
+      startedAt: at(26, 9),
+      endedAt: at(26, 9, 1),
+      resumesAt: null,
+      did: [
+        { type: "issue", action: "comment", count: 1 },
+        { type: "notify", count: 1 },
+      ],
+      detail: null,
+      ...over,
+    }) as unknown as AutomationHistoryEntry;
+
+  it("says when it runs next and what starts it", () => {
+    server.machines = [listed([automation()])];
+    const graph = { trigger: { type: "time", time: "09:00", timeZone: "Europe/Paris" }, steps: [] };
+    server.detail = { ...automation(), draft: { graph }, published: graph };
+    using screen = one();
+    expect(screen.toggle().textContent).toBe("Active | Next time tomorrow at 9:00 AM");
+    expect(screen.page.textContent).toContain("Every day at 9:00 AM | Paris time");
+  });
+
+  it("reads a trigger and a state of a newer version as such", () => {
+    server.machines = [
+      listed([
+        automation({
+          nextRunAt: null,
+          lastRun: { status: "dreaming", startedAt: at(26, 9), endedAt: null, detail: null },
+        }),
+      ]),
+    ];
+    const graph = { trigger: { type: "unsupported", original: { type: "tide" } }, steps: [] };
+    server.detail = { ...automation(), draft: { graph }, published: graph };
+    using screen = one();
+    expect(screen.toggle().textContent).toContain("In a state this version of Yunoo does not know");
+    expect(screen.page.textContent).toContain("A trigger of a newer version");
+  });
+
+  it("tells the history day by day, and opens a run", async () => {
+    server.machines = [listed([automation()])];
+    server.history = {
+      entries: [run({}), event("e-1", { code: "skippedWhileOff" })],
+      next: null,
+    };
+    using screen = one();
+    const text = screen.page.textContent ?? "";
+    expect(text.indexOf("Today")).toBeLessThan(text.indexOf("Yesterday"));
+    expect(text).toContain("Comment posted, message sent");
+    expect(text).toContain("Not started, Yunoo was off at that time");
+    const line = screen.page.querySelector<HTMLButtonElement>("[aria-label^='Finished, Comment']")!;
+    await tap(line);
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "run-1",
+    });
+  });
+
+  it("says why its address was closed, and that a reason is unknown", () => {
+    server.machines = [listed([automation()])];
+    server.history = {
+      entries: [
+        event("e-1", { code: "closedCopied" }),
+        event("e-2", { code: "fromTheFuture" }),
+        event("e-3", undefined, "Told by an older server"),
+      ],
+      next: null,
+    };
+    using screen = one();
+    expect(screen.page.textContent).toContain(
+      "Its address was closed to the Internet: Yunoo could not tell that you opened it here",
+    );
+    expect(screen.page.textContent).toContain(
+      "No run started, for a reason this version of Yunoo does not know",
+    );
+    expect(screen.page.textContent).toContain("Told by an older server");
+  });
+
+  it("says that it is gone", () => {
+    server.machines = [listed([])];
+    using screen = one();
+    expect(screen.page.textContent).toContain("This automation is not here");
+  });
+});
