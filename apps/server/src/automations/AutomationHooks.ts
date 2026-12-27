@@ -108,11 +108,15 @@ export class AutomationHooks extends Context.Service<
     readonly setInternet: (
       input: AutomationSetHookInternetInput,
     ) => Effect.Effect<AutomationHook, Automations.AutomationError | AutomationInternetError>;
-    /** Whether an address is open to the Internet, and whether one of those can take a call now. */
+    /** Whose address is open to the Internet, and whether one of those can take a call now. */
     readonly internet: Effect.Effect<
-      { readonly isOpen: boolean; readonly takesCalls: boolean },
+      { readonly open: ReadonlyArray<AutomationId>; readonly takesCalls: boolean },
       AutomationStorageError
     >;
+    /** Whether the address `hookId` is open to the Internet and can take a call now. */
+    readonly takesFromInternet: (hookId: string) => Effect.Effect<boolean, AutomationStorageError>;
+    /** Closes the addresses that are open in the database, but were not opened on this server. */
+    readonly closeCopied: AutomationRuns.AutomationRuns["Service"]["closeCopied"];
     /** Says that `internet` may have changed, beside what `Automations.touches` says. */
     readonly internetChanges: Stream.Stream<void>;
     readonly deliver: (request: HookRequest) => Effect.Effect<HookAnswer>;
@@ -695,16 +699,15 @@ const make = Effect.gen(function* () {
         // What starts now, or what is about to when nothing does yet.
         const trigger =
           published?.trigger?.type === "webhook" ? published.trigger : draft.graph.trigger;
+        // Its owner would agree to unsigned calls before anything takes them.
+        if (input.isOpen && trigger?.type !== "webhook") {
+          return yield* new AutomationInternetError({ problem: "startsOnNoCall" });
+        }
         const isSigned = trigger?.type === "webhook" && trigger.verifySignature === true;
         const allowsUnsigned = input.isOpen && !isSigned;
         if (allowsUnsigned && input.allowsUnsigned !== true) {
           return yield* new AutomationInternetError({ problem: "needsSignature" });
         }
-        // The first one opened picks a port. Later ones share it: services were given its address.
-        yield* sql`
-          UPDATE public_door SET serve_port = NULL
-          WHERE NOT EXISTS (SELECT 1 FROM automation_hooks WHERE is_public = 1)
-        `;
         yield* sql`
           UPDATE automation_hooks
           SET is_public = ${input.isOpen ? 1 : 0}, allows_unsigned = ${allowsUnsigned ? 1 : 0}
@@ -719,16 +722,28 @@ const make = Effect.gen(function* () {
     }),
 
     internet: Effect.gen(function* () {
-      const open = yield* sql<{ readonly id: AutomationId }>`
+      const rows = yield* sql<{ readonly id: AutomationId }>`
         SELECT automation_id AS "id" FROM automation_hooks WHERE is_public = 1
       `.pipe(Effect.mapError(readFailed));
-      if (open.length === 0) return { isOpen: false, takesCalls: false };
+      const open = rows.map(({ id }) => id);
+      if (open.length === 0) return { open, takesCalls: false };
       const taking = new Set((yield* automations.watching(["webhook"])).map(({ id }) => id));
       return {
-        isOpen: true,
-        takesCalls: (yield* isOn) && open.some(({ id }) => taking.has(id) || waiting.has(id)),
+        open,
+        takesCalls: (yield* isOn) && open.some((id) => taking.has(id) || waiting.has(id)),
       };
     }).pipe(Effect.withSpan("AutomationHooks.internet")),
+
+    takesFromInternet: Effect.fn("AutomationHooks.takesFromInternet")(function* (hookId) {
+      const [row] = yield* sql<{ readonly id: AutomationId }>`
+        SELECT automation_id AS "id" FROM automation_hooks
+        WHERE hook_id = ${hookId} AND is_public = 1
+      `.pipe(Effect.mapError(readFailed));
+      if (row === undefined || !(yield* isOn)) return false;
+      return waiting.has(row.id) || AutomationRuns.takesCalls(yield* automations.newest(row.id));
+    }),
+
+    closeCopied: runs.closeCopied,
 
     internetChanges: Stream.fromPubSub(internetTouches),
 

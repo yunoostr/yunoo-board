@@ -60,6 +60,25 @@ export const listenPublicly = Effect.fn("publicDoor.listen")(function* (limits: 
   const intake = yield* WebhookIntake.make("internet");
   const underWay = new Map<string, number>();
 
+  /** `response`, unless the automation is off: it then says the same as any other path. */
+  const unlessOff = (hookId: string, response: HttpServerResponse.HttpServerResponse) =>
+    hooks.takesFromInternet(hookId).pipe(
+      Effect.map((takes) => (takes ? response : nothingHere)),
+      Effect.catch((error) =>
+        Effect.logWarning("Whether an address takes calls is not known", { error }).pipe(
+          Effect.andThen(intakeRefused("error")),
+        ),
+      ),
+    );
+  /** What is turned away before anything looked whether the automation is on. */
+  const refused = Effect.fn("publicDoor.refused")(function* (
+    hookId: string,
+    why: WebhookIntake.IntakeRefusal,
+  ) {
+    const response = yield* intakeRefused(why);
+    return why === "error" ? response : yield* unlessOff(hookId, response);
+  });
+
   const answer = Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const address = publicAddressOf(request.method, request.url);
@@ -70,12 +89,13 @@ export const listenPublicly = Effect.fn("publicDoor.listen")(function* (limits: 
       return known.failure === "error" ? yield* intakeRefused("error") : nothingHere;
     }
     const before = underWay.get(address.hookId) ?? 0;
-    if (before >= limits.callsPerAddress) return yield* intakeRefused("rate_limited");
+    if (before >= limits.callsPerAddress) return yield* refused(address.hookId, "rate_limited");
     underWay.set(address.hookId, before + 1);
     const answered = Effect.gen(function* () {
       const read = yield* intake.read(address, request).pipe(Effect.result, Effect.interruptible);
-      if (Result.isFailure(read)) return yield* intakeRefused(read.failure);
-      return yield* answerAutomationCall(hooks, address, request, read.success, true);
+      if (Result.isFailure(read)) return yield* refused(address.hookId, read.failure);
+      const answer = yield* answerAutomationCall(hooks, address, request, read.success, true);
+      return answer.status === 429 ? yield* unlessOff(address.hookId, answer) : answer;
     });
     const response = yield* answered.pipe(
       Effect.ensuring(

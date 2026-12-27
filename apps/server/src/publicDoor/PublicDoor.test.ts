@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { AutomationId, type ManagedPolicyDocument } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,12 +22,10 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as SqlClient from "effect/sql/SqlClient";
 
 import * as AutomationHooks from "../automations/AutomationHooks.ts";
 import * as Automations from "../automations/Automations.ts";
-import { runMigrations } from "../persistence/Migrations.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { endLaunched, processIdentity } from "../process/launchedProcess.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -43,23 +42,34 @@ const FUNNEL = (port: number) => [
   `http://127.0.0.1:PORT/api/hooks`,
 ];
 
-/** One machine: its Tailscale, its database, and the servers a test starts on them. */
+/** What the addresses are in one database. */
+interface Addresses {
+  isOpen: boolean;
+  takesCalls: boolean;
+}
+
+/** One machine: its Tailscale, the folders of its servers, and those a test starts on them. */
 const machine = Effect.gen(function* () {
   const directory = yield* Effect.acquireRelease(
     Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-door-"))),
     (path) => Effect.sync(() => NodeFS.rmSync(path, { recursive: true, force: true })),
   );
   const tailscale = makeFakeTailscale(directory);
-  const database = yield* Layer.build(SqlitePersistence.layerMemory);
-  yield* runMigrations().pipe(Effect.provideContext(database));
-  const sql = Context.get(database, SqlClient.SqlClient);
-  const address = { isOpen: false, takesCalls: false };
+  const home = NodePath.join(directory, "home");
+  const address: Addresses = { isOpen: false, takesCalls: false };
   let reads = 0;
-  const start = Effect.fnUntraced(function* (policy?: ManagedPolicyDocument) {
+  const start = Effect.fnUntraced(function* (
+    options: {
+      readonly policy?: ManagedPolicyDocument;
+      readonly home?: string;
+      readonly address?: Addresses;
+    } = {},
+  ) {
+    const its = options.address ?? address;
     const readsBefore = reads;
     const touches = yield* PubSub.unbounded<void>();
-    const set = (next: Partial<typeof address>) =>
-      Effect.sync(() => Object.assign(address, next)).pipe(
+    const set = (next: Partial<Addresses>) =>
+      Effect.sync(() => Object.assign(its, next)).pipe(
         Effect.andThen(PubSub.publish(touches, undefined)),
         Effect.asVoid,
       );
@@ -69,9 +79,10 @@ const machine = Effect.gen(function* () {
           Layer.mock(AutomationHooks.AutomationHooks)({
             internet: Effect.sync(() => {
               reads++;
-              return { ...address };
+              return { open: its.isOpen ? [ID] : [], takesCalls: its.takesCalls };
             }),
             internetChanges: Stream.fromPubSub(touches),
+            closeCopied: () => set({ isOpen: false, takesCalls: false }),
             setInternet: ({ isOpen }) =>
               Effect.as(set({ isOpen, takesCalls: isOpen }), {
                 path: "/api/hooks/auto-one/secret",
@@ -86,11 +97,12 @@ const machine = Effect.gen(function* () {
           }),
         ),
         Layer.provide(ServerSettings.layerTest({ automationsEnabled: true })),
-        Layer.provide(ManagedPolicy.layerTest(policy)),
+        Layer.provide(ManagedPolicy.layerTest(options.policy)),
         Layer.provide(tailscale.layerSpawner),
         Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+        Layer.provide(ServerConfig.layerTest(directory, options.home ?? home)),
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
-        Layer.provide(Layer.succeedContext(database)),
       ),
     );
     const door = Context.get(context, PublicDoor.PublicDoor);
@@ -102,11 +114,34 @@ const machine = Effect.gen(function* () {
         Effect.map(Option.getOrThrow),
         Effect.timeout("20 seconds"),
       );
-    /** It read the addresses as it was made, acted on them, and then read them again. */
-    const settled = until(() => reads >= readsBefore + 3);
+    /** It read the addresses as it was made and to claim them, acted on them, and read them again. */
+    const settled = until(() => reads >= readsBefore + 4);
     return { door, set, becomes, settled, port: "port" in listens ? listens.port : 0 };
   });
-  return { tailscale, sql, address, start };
+  const ledger = NodePath.join(home, "userdata", "public-door.json");
+  const readLedger = Effect.sync(() => JSON.parse(NodeFS.readFileSync(ledger, "utf8")).door);
+  const rewriteLedger = (change: object) => {
+    const written = JSON.parse(NodeFS.readFileSync(ledger, "utf8"));
+    Object.assign(written.door, change);
+    NodeFS.writeFileSync(ledger, JSON.stringify(written));
+  };
+  /** Opens the address as its owner does, on a server that then stops. */
+  const openedOnce = Effect.gen(function* () {
+    const { door, becomes } = yield* start();
+    yield* door.setHook({ id: ID, isOpen: true });
+    return yield* becomes("open");
+  }).pipe(Effect.scoped);
+  return {
+    tailscale,
+    address,
+    home,
+    directory,
+    ledger,
+    readLedger,
+    rewriteLedger,
+    openedOnce,
+    start,
+  };
 });
 
 const until = (check: () => boolean) =>
@@ -133,6 +168,12 @@ const refusal = (door: PublicDoor.PublicDoor["Service"]) =>
   Effect.map(Effect.flip(door.setHook({ id: ID, isOpen: true })), (error) =>
     error._tag === "AutomationInternetError" ? error.problem : error._tag,
   );
+
+/** All a server keeps, as `cp -r` leaves it elsewhere. */
+const copied = (from: string, to: string) => {
+  NodeFS.cpSync(from, to, { recursive: true });
+  return to;
+};
 
 // The command and its guard are POSIX here. Windows ends them by the same calls, not tried.
 describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
@@ -175,17 +216,11 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
 
   it.live("closes with its server, and opens again with the next on the same port", () =>
     Effect.gen(function* () {
-      const { tailscale, address, sql, start } = yield* machine;
-      Object.assign(address, { isOpen: true, takesCalls: true });
+      const { tailscale, readLedger, openedOnce, start } = yield* machine;
       tailscale.become({ status: READY, serve: served(8443, "http://127.0.0.1:9", false) });
-      yield* Effect.gen(function* () {
-        const { becomes } = yield* start();
-        assert.strictEqual((yield* becomes("open")).origin, "https://box.tail1234.ts.net:10000");
-      }).pipe(Effect.scoped);
+      assert.strictEqual((yield* openedOnce).origin, "https://box.tail1234.ts.net:10000");
       assert.lengthOf(tailscale.running(), 0);
-      assert.deepStrictEqual(yield* sql`SELECT * FROM public_door`, [
-        { id: 1, serve_port: 10_000, process_id: null, process_identity: null },
-      ]);
+      assert.deepStrictEqual(yield* readLedger, { open: [ID], servePort: 10_000, process: null });
       // 8443 is free now, but services know the address with the other.
       tailscale.become({ status: READY });
       yield* Effect.gen(function* () {
@@ -205,9 +240,9 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
     "leaves no command behind when the guard is killed, and opens again",
     () =>
       Effect.gen(function* () {
-        const { tailscale, address, start } = yield* machine;
-        Object.assign(address, { isOpen: true, takesCalls: true });
-        const { becomes } = yield* start();
+        const { tailscale, start } = yield* machine;
+        const { door, becomes } = yield* start();
+        yield* door.setHook({ id: ID, isOpen: true });
         yield* becomes("open");
         const [first = 0] = tailscale.running();
         const guard = parentOf(first);
@@ -245,7 +280,8 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
 
   it.live("ends the command a server left with its guard, and no other with its PID", () =>
     Effect.gen(function* () {
-      const { sql, start } = yield* machine;
+      const { rewriteLedger, readLedger, openedOnce, start } = yield* machine;
+      yield* openedOnce;
       const left = yield* Effect.acquireRelease(
         Effect.sync(() =>
           NodeChildProcess.spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]),
@@ -257,12 +293,77 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
       assert.notStrictEqual(identity, "");
       assert.isTrue(yield* endLaunched({ pid, identity: `${identity}0` }));
       assert.isTrue(isAlive(pid));
-      yield* sql`UPDATE public_door SET process_id = ${pid}, process_identity = ${identity}`;
-      yield* Effect.andThen(
-        start(),
-        until(() => left.signalCode !== null),
-      ).pipe(Effect.scoped);
+      rewriteLedger({ process: { pid, identity } });
+      yield* Effect.flatMap(start(), ({ becomes }) => becomes("open")).pipe(Effect.scoped);
       assert.strictEqual(left.signalCode, "SIGTERM");
+      assert.isNull((yield* readLedger).process);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("a copy of its data leaves the first server's door alone, and opens none", () =>
+    Effect.gen(function* () {
+      const { tailscale, address, home, directory, start } = yield* machine;
+      const first = yield* start();
+      yield* first.door.setHook({ id: ID, isOpen: true });
+      yield* first.becomes("open");
+      NodeFS.writeFileSync(NodePath.join(home, "userdata", "statev2.sqlite"), "");
+      const [command = 0] = tailscale.running();
+      const all = copied(home, NodePath.join(directory, "all"));
+      const alone = NodePath.join(directory, "alone", "userdata");
+      NodeFS.mkdirSync(alone, { recursive: true });
+      for (const name of NodeFS.readdirSync(NodePath.join(home, "userdata"))) {
+        if (name.startsWith("statev2.sqlite")) {
+          NodeFS.copyFileSync(NodePath.join(home, "userdata", name), NodePath.join(alone, name));
+        }
+      }
+      for (const copy of [all, NodePath.dirname(alone)]) {
+        const its = { ...address };
+        yield* Effect.gen(function* () {
+          const second = yield* start({ home: copy, address: its });
+          yield* second.settled;
+          yield* second.becomes("closed");
+          assert.deepStrictEqual(its, { isOpen: false, takesCalls: false });
+        }).pipe(Effect.scoped);
+        assert.deepStrictEqual(tailscale.running(), [command]);
+      }
+      assert.lengthOf(tailscale.changes(), 1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("opens nothing its owner did not open here, whatever the database says", () =>
+    Effect.gen(function* () {
+      const { tailscale, address, ledger, readLedger, openedOnce, start } = yield* machine;
+      const staysShut = Effect.gen(function* () {
+        const { becomes, settled } = yield* start();
+        yield* settled;
+        yield* becomes("closed");
+        assert.deepStrictEqual(address, { isOpen: false, takesCalls: false });
+      }).pipe(Effect.scoped);
+      yield* openedOnce;
+      NodeFS.writeFileSync(ledger, "{");
+      yield* staysShut;
+      yield* openedOnce;
+      yield* Effect.gen(function* () {
+        const { door, becomes } = yield* start();
+        yield* becomes("open");
+        yield* door.setHook({ id: ID, isOpen: false });
+        yield* becomes("closed");
+      }).pipe(Effect.scoped);
+      assert.deepStrictEqual((yield* readLedger).open, []);
+      const opened = tailscale.changes().length;
+      // An older backup of the database is put back, from when it was open.
+      Object.assign(address, { isOpen: true, takesCalls: true });
+      yield* staysShut;
+      // Not read is not empty: nothing opens, and nothing closes for good either.
+      Object.assign(address, { isOpen: true, takesCalls: true });
+      NodeFS.rmSync(ledger);
+      NodeFS.mkdirSync(ledger);
+      yield* Effect.gen(function* () {
+        const { door } = yield* start();
+        assert.strictEqual(yield* refusal(door), "AutomationStorageError");
+      }).pipe(Effect.scoped);
+      assert.isTrue(address.isOpen);
+      assert.lengthOf(tailscale.changes(), opened);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -297,8 +398,8 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
 
   it.live("says why it stays closed once Tailscale refuses, and takes no port in use", () =>
     Effect.gen(function* () {
-      const { tailscale, address, sql, start } = yield* machine;
-      Object.assign(address, { isOpen: true, takesCalls: true });
+      const { tailscale, rewriteLedger, openedOnce, start } = yield* machine;
+      yield* openedOnce;
       const taken = [8443, 10_000].map((port) => served(port, "http://127.0.0.1:9", false));
       const both = { TCP: Object.assign({}, ...taken.map((each) => each.TCP)) };
       for (const [state, problem] of [
@@ -307,13 +408,13 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
         [{ status: READY, asks: true }, "funnelNotAllowed"],
       ] as const) {
         tailscale.become(state);
+        rewriteLedger({ servePort: null });
         yield* Effect.flatMap(start(), ({ becomes }) => becomes("blocked", problem)).pipe(
           Effect.scoped,
         );
-        yield* sql`UPDATE public_door SET serve_port = NULL`;
       }
       assert.lengthOf(tailscale.running(), 0);
-      assert.deepStrictEqual(withoutPort(tailscale.changes()), [FUNNEL(8443)]);
+      assert.deepStrictEqual(withoutPort(tailscale.changes()), [FUNNEL(8443), FUNNEL(8443)]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -322,9 +423,7 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
       const { tailscale, address, start } = yield* machine;
       Object.assign(address, { isOpen: true, takesCalls: true });
       const { door, becomes, settled } = yield* start({
-        schemaVersion: 1,
-        organization: "Acme",
-        limits: { webhookTasks: false },
+        policy: { schemaVersion: 1, organization: "Acme", limits: { webhookTasks: false } },
       });
       const refused = yield* Effect.flip(door.setHook({ id: ID, isOpen: true }));
       assert.deepInclude(refused, { problem: "blockedByPolicy", organization: "Acme" });

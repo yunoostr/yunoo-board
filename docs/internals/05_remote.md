@@ -100,6 +100,13 @@ for as long as an open address can take a call:
   the server goes, `kill -9` included. If the guard is killed instead, the server ends the command
   and opens the door again. Yunoo never runs `off` or `reset`, which could remove what others set,
   and only ends the process it launched, known by its PID and start time.
+- **A copy opens nothing.** The port, the process and the addresses its owner opened are in
+  `public-door.json` beside the database, which counts only in the folder where it was written
+  (path, inode and creation time). Before anything opens, an address that is open in the database
+  and not in there closes, with its agreement and a line in its history: the database was copied,
+  moved, or put back from an older backup. The file is written before an address opens and after it
+  closes. A restart or an update of Yunoo closes nothing. A clone of the whole disk looks the same,
+  and is not told apart.
 - **The port stays.** 8443, else 10000, never 443. Services were given the address with its port, so
   if another app takes it later the door stays closed and says so.
 - **Unsigned calls need the owner's agreement.** It is stored beside the address, not in the graph

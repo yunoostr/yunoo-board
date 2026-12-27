@@ -5,6 +5,7 @@ import {
   type AutomationHook,
   type AutomationInternetDoor,
   AutomationInternetError,
+  AutomationStorageError,
   type AutomationSetHookInternetInput,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -26,6 +27,8 @@ import * as Fiber from "effect/Fiber";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as Digest from "effect/crypto/Digest";
@@ -34,7 +37,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import * as AutomationHooks from "../automations/AutomationHooks.ts";
 import * as Automations from "../automations/Automations.ts";
@@ -43,6 +46,7 @@ import { endLaunched, type LaunchedProcess, processIdentity } from "../process/l
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { loopbackUrlHostForAddress } from "../startupAccess.ts";
+import { makeDoorLedger } from "./doorLedger.ts";
 import { listenPublicly, PUBLIC_LIMITS, PUBLIC_PATH } from "./publicListener.ts";
 
 /** Why the door does not open, as `AutomationInternetDoor` names it. */
@@ -161,7 +165,7 @@ interface DoorOptions {
 }
 
 const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
-  const sql = yield* SqlClient.SqlClient;
+  const ledger = yield* makeDoorLedger;
   const hooks = yield* AutomationHooks.AutomationHooks;
   const automations = yield* Automations.Automations;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -187,13 +191,11 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
 
   /** Ends the command a server that died left behind, and forgets it. */
   const endLeftBehind = Effect.gen(function* () {
-    const [row] = yield* sql<{ readonly pid: number | null; readonly identity: string | null }>`
-      SELECT process_id AS "pid", process_identity AS "identity" FROM public_door
-    `;
-    if (row === undefined || row.pid === null || row.identity === null) return;
-    const ended = yield* endLaunched({ pid: row.pid, identity: row.identity });
-    if (!ended) return yield* Effect.logWarning("Tailscale Funnel could not be ended", row);
-    yield* sql`UPDATE public_door SET process_id = NULL, process_identity = NULL`;
+    const left = ledger.state.process;
+    if (left === null) return;
+    const ended = yield* endLaunched(left);
+    if (!ended) return yield* Effect.logWarning("Tailscale Funnel could not be ended", left);
+    yield* ledger.update({ process: null });
   });
 
   /** Runs Funnel on `servePort` until the scope closes. Gives its end, which says why it came. */
@@ -205,7 +207,7 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
         if (launched !== undefined && !(yield* endLaunched(launched))) {
           return yield* Effect.logWarning("Tailscale Funnel could not be ended", launched);
         }
-        yield* sql`UPDATE public_door SET process_id = NULL, process_identity = NULL`;
+        yield* ledger.update({ process: null });
       }).pipe(Effect.ignore({ log: true })),
     );
     const [program = "", ...before] = options.guard;
@@ -250,7 +252,7 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
     const identity = yield* processIdentity(pid);
     if (identity === undefined) return yield* ended;
     launched = { pid, identity };
-    yield* sql`UPDATE public_door SET process_id = ${pid}, process_identity = ${identity}`;
+    yield* ledger.update({ process: launched });
     return { ended, asksToAllow: Effect.sync(() => ASKS_TO_ALLOW.test(said)) };
   });
 
@@ -258,12 +260,10 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   const holdOnce = Effect.gen(function* () {
     yield* endLeftBehind;
     const access = yield* readAccess;
-    const [row] = yield* sql<{ readonly port: number | null }>`
-      SELECT serve_port AS "port" FROM public_door
-    `;
-    const servePort = yield* portFor(row?.port ?? null, access.allowsPort, yield* readPorts);
+    const given = ledger.state.servePort;
+    const servePort = yield* portFor(given, access.allowsPort, yield* readPorts);
     const localPort = yield* listenPublicly(PUBLIC_LIMITS);
-    yield* sql`UPDATE public_door SET serve_port = ${servePort}`;
+    yield* ledger.update({ servePort });
     const origin = `https://${access.host}:${servePort}`;
     const command = yield* launch(servePort, localPort).pipe(
       Effect.catchTags({
@@ -332,16 +332,46 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
 
   /** Whether an address is open to the Internet, whatever becomes of the door. */
   let hasOpen = yield* hooks.internet.pipe(
-    Effect.map(({ isOpen }) => isOpen),
+    Effect.map(({ open }) => open.length > 0),
     // Not known yet: `settle` reads it again.
     Effect.orElseSucceed(() => true),
   );
   let holding: Fiber.Fiber<never> | undefined;
   const scope = yield* Effect.scope;
+
+  /** One at a time: what reads the open addresses and the ledger, then changes one of them. */
+  const inTurn = (yield* Semaphore.make(1)).withPermits(1);
+  let isClaimed = false;
+  /**
+   * Takes up what the last server here left. An address that is open and that its owner did not
+   * open here came with a copy or an older backup of the database: it closes.
+   */
+  const claim = Effect.gen(function* () {
+    if (isClaimed) return;
+    const { open } = yield* hooks.internet;
+    yield* ledger.load;
+    const strangers = open.filter((id) => !ledger.state.open.includes(id));
+    if (strangers.length > 0) yield* hooks.closeCopied(strangers);
+    yield* endLeftBehind.pipe(Effect.ignore({ log: true }));
+    isClaimed = true;
+  }).pipe(Effect.provideContext(services));
+
+  /** Reads what is open. One that closed would open again with an older backup, were it kept. */
+  const readOpen = Effect.gen(function* () {
+    const internet = yield* hooks.internet;
+    const open = ledger.state.open.filter((id) => internet.open.includes(id));
+    yield* ledger.update({ open }).pipe(Effect.ignore({ log: true }));
+    return internet;
+  });
+
   const settle = Effect.gen(function* () {
-    const { isOpen, takesCalls } = yield* hooks.internet;
-    // First: once the door opens, what comes to the other server from the Internet is turned away.
-    hasOpen = isOpen;
+    const takesCalls = yield* Effect.gen(function* () {
+      yield* claim;
+      const internet = yield* readOpen;
+      // First: once the door opens, what comes to the other server from the Internet is turned away.
+      hasOpen = internet.open.length > 0;
+      return internet.takesCalls;
+    }).pipe(inTurn);
     const isWanted = takesCalls && forbiddenBy === undefined;
     if (isWanted === (holding !== undefined)) return;
     if (isWanted) {
@@ -360,7 +390,13 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   yield* forkParked(
     Effect.gen(function* () {
       // Before anything opens, and though nothing has to: the last server may have left it open.
-      yield* endLeftBehind.pipe(Effect.provideContext(services), Effect.ignore({ log: true }));
+      yield* claim.pipe(
+        inTurn,
+        Effect.tapCause((cause) =>
+          Effect.logWarning("What was open to the Internet here is not known", cause),
+        ),
+        Effect.retry(Schedule.spaced(RETRY_AT_MOST)),
+      );
       yield* Stream.mergeAll(
         [
           automations.touches,
@@ -379,6 +415,28 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
     return (yield* readPorts).isPublic({ host, port: address.port });
   });
 
+  /** Written before the address opens: one that is open and not in the ledger is a copy's. */
+  const openHook = Effect.fnUntraced(
+    function* (input: AutomationSetHookInternetInput) {
+      yield* claim;
+      const { open } = yield* hooks.internet;
+      yield* ledger.update({
+        open: [...new Set([...open, input.id])],
+        // The first one opened picks a port. Later ones share it: services were given its address.
+        ...(open.length === 0 && holding === undefined ? { servePort: null } : {}),
+      });
+      return yield* hooks
+        .setInternet(input)
+        .pipe(Effect.onError(() => readOpen.pipe(Effect.ignore({ log: true }))));
+    },
+    inTurn,
+    Effect.mapError((error) =>
+      error._tag === "PlatformError" || error._tag === "SchemaError"
+        ? new AutomationStorageError({ operation: "write", cause: error })
+        : error,
+    ),
+  );
+
   return PublicDoor.of({
     setHook: Effect.fn("PublicDoor.setHook")(function* (input) {
       if (input.isOpen) {
@@ -392,6 +450,7 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
           Effect.mapError((problem) => new AutomationInternetError({ problem })),
         );
         if (isPublic) return yield* new AutomationInternetError({ problem: "alreadyPublic" });
+        return yield* openHook(input);
       }
       return yield* hooks.setInternet(input);
     }, Effect.provideContext(services)),

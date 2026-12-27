@@ -523,6 +523,8 @@ const pruneSnapshot = Effect.fn("pruneDevDbSnapshot")(function* (input: RunMigra
         WHERE EXISTS (
           SELECT 1 FROM json_each(scripts_json) AS script
           WHERE json_extract(script.value, '$.runOnSettle') IS NOT NULL)`;
+      // The owner opened these addresses, and agreed to unsigned calls, on their server only.
+      yield* sql`UPDATE automation_hooks SET is_public = 0, allows_unsigned = 0`;
       for (const table of CLEARED_TABLES) {
         yield* sql`DELETE FROM ${sql(table)}`;
       }

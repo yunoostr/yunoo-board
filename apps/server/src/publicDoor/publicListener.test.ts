@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as AutomationHooks from "../automations/AutomationHooks.ts";
+import { WEBHOOK_MAX_BODY_BYTES } from "../scheduledTasks/WebhookIntake.ts";
 import { listenPublicly, PUBLIC_LIMITS, publicAddressOf } from "./publicListener.ts";
 
 const OPEN = "/api/hooks/auto-open/right";
@@ -18,9 +19,11 @@ const OPEN = "/api/hooks/auto-open/right";
 const calls: Array<AutomationHooks.HookRequest> = [];
 const layer = Layer.mergeAll(
   Layer.mock(AutomationHooks.AutomationHooks)({
+    takesFromInternet: (hookId) => Effect.succeed(hookId !== "auto-off"),
     deliver: (request) =>
       Effect.sync(() => {
         calls.push(request);
+        if (request.bodyText === "many") return "rate_limited";
         return request.bodyText === "off" ? "disabled" : "accepted";
       }),
   }),
@@ -31,6 +34,7 @@ const layer = Layer.mergeAll(
       for (const [id, isPublic] of [
         ["auto-open", 1],
         ["auto-other", 1],
+        ["auto-off", 1],
         ["auto-private", 0],
       ] as const) {
         yield* sql`INSERT INTO automation_hooks VALUES (${id}, 'right', ${isPublic})`;
@@ -193,6 +197,24 @@ describe("the server the Internet reaches", () => {
       }
       assert.strictEqual(statusOf(yield* exchange(port, post(OPEN, "hello"))), 202);
     }).pipe(Effect.scoped, Effect.timeout("5 seconds"), Effect.provide(layer)),
+  );
+
+  it.live("says of an address turned off by hand what it says of none, however it is called", () =>
+    Effect.gen(function* () {
+      const off = "/api/hooks/auto-off/right";
+      const full = yield* listenPublicly({ ...PUBLIC_LIMITS, callsPerAddress: 0 });
+      const nothing = undated(yield* exchange(full, post("/api/hooks/auto-none/right", "hello")));
+      assert.strictEqual(statusOf(nothing), 404);
+      assert.strictEqual(statusOf(yield* exchange(full, post(OPEN, "hello"))), 429);
+      assert.strictEqual(undated(yield* exchange(full, post(off, "hello"))), nothing);
+      const port = yield* listenPublicly(PUBLIC_LIMITS);
+      const large = "a".repeat(WEBHOOK_MAX_BODY_BYTES + 1);
+      assert.strictEqual(statusOf(yield* exchange(port, post(OPEN, large))), 413);
+      assert.strictEqual(undated(yield* exchange(port, post(off, large))), nothing);
+      // Too many in a minute, as the automation counts them.
+      assert.strictEqual(statusOf(yield* exchange(port, post(OPEN, "many"))), 429);
+      assert.strictEqual(undated(yield* exchange(port, post(off, "many"))), nothing);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
   it.live("keeps room for an address while another is called too much at once", () =>

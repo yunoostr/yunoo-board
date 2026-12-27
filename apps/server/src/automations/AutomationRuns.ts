@@ -188,6 +188,8 @@ type EventCode =
   /** Published, it no longer checks signatures, or no longer starts on a call. */
   | "closedUnsigned"
   | "closedNoCall"
+  /** It was open in a copy or an older backup of the database, where its owner did not open it. */
+  | "closedCopied"
   /** The same as `tooManyStarts`, for one with no bot that writes in an app. */
   | "tooManyWrites"
   /** Paused as `count` starts came while it made those it had kept: it may start itself. */
@@ -318,6 +320,10 @@ export class AutomationRuns extends Context.Service<
       kind: "refused" | "duplicate",
       reason: string,
       code: CallCode,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Closes addresses open to the Internet that their owner did not open on this server. */
+    readonly closeCopied: (
+      ids: ReadonlyArray<AutomationId>,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Withholds a key no longer in use from the example; the tries made on it stay good. */
     readonly forgetKey: (
@@ -999,6 +1005,30 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           "Its address was closed to the Internet: it no longer starts on a call.",
           { code: "closedNoCall" },
         );
+  }, Effect.mapError(storageFailed));
+
+  const closeCopied = Effect.fn("AutomationRuns.closeCopied")(function* (
+    ids: ReadonlyArray<AutomationId>,
+  ) {
+    yield* sql.withTransaction(
+      Effect.forEach(
+        ids,
+        Effect.fnUntraced(function* (id) {
+          yield* sql`
+            UPDATE automation_hooks SET is_public = 0, allows_unsigned = 0
+            WHERE automation_id = ${id}
+          `;
+          yield* noted(
+            id,
+            "cancelled",
+            "Its address was closed to the Internet: nothing here says that you opened it on this server, as when Yunoo's data is copied or restored.",
+            { code: "closedCopied" },
+          );
+        }),
+        { discard: true },
+      ),
+    );
+    yield* automations.touched;
   }, Effect.mapError(storageFailed));
 
   const noteCall: AutomationRuns["Service"]["noteCall"] = Effect.fn("AutomationRuns.noteCall")(
@@ -4089,6 +4119,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     startOnCall,
 
     noteCall,
+
+    closeCopied,
 
     forgetKey,
 

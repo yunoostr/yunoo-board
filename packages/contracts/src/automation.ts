@@ -2394,8 +2394,9 @@ export class AutomationInternetError extends Schema.TaggedError<AutomationIntern
   "AutomationInternetError",
   {
     /**
-     * A problem of `AutomationInternetDoor`, or `needsSignature`, `alreadyPublic` (Tailscale opens
-     * the whole of this server) and `blockedByPolicy`. Read as text: a newer server may add one.
+     * A problem of `AutomationInternetDoor`, or `needsSignature`, `startsOnNoCall` (nothing for the
+     * address to start), `alreadyPublic` (Tailscale opens the whole of this server) and
+     * `blockedByPolicy`. Read as text: a newer server may add one.
      */
     problem: Schema.String,
     /** Whose policy forbids it. */

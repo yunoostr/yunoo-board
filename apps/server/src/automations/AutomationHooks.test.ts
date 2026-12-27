@@ -1984,7 +1984,48 @@ describe("an address open to the Internet", () => {
         assert.deepStrictEqual(yield* causes(unsigned), [{ code: "closedUnsigned" }]);
         assert.deepStrictEqual(yield* causes(timed), [{ code: "closedNoCall" }]);
         assert.strictEqual(yield* send(unsigned, fromInternet()), "not_found");
-        assert.deepStrictEqual(yield* hooks.internet, { isOpen: false, takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "stays closed while its automation starts on no call, whatever its owner agrees to",
+    () =>
+      Effect.gen(function* () {
+        const { server } = yield* setup();
+        yield* Effect.gen(function* () {
+          const hooks = yield* AutomationHooks.AutomationHooks;
+          const id = yield* live();
+          yield* republish(id, {}, { trigger: { type: "interval", everyMinutes: 60 } });
+          const refused = yield* Effect.flip(
+            hooks.setInternet({ id, isOpen: true, allowsUnsigned: true }),
+          );
+          assert.deepInclude(refused, { problem: "startsOnNoCall" });
+          assert.deepStrictEqual(yield* internet(id), CLOSED);
+          assert.deepStrictEqual(
+            (yield* hooks.setInternet({ id, isOpen: false })).internet,
+            CLOSED,
+          );
+        }).pipe(Effect.provide(server()));
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("closes with its owner's word where it was not opened, and says so", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const copied = yield* live();
+        const kept = yield* live({ verifySignature: true });
+        yield* hooks.setInternet({ id: copied, isOpen: true, allowsUnsigned: true });
+        yield* hooks.setInternet({ id: kept, isOpen: true });
+        yield* hooks.closeCopied([copied]);
+        assert.deepStrictEqual(yield* internet(copied), CLOSED);
+        assert.deepStrictEqual(yield* causes(copied), [{ code: "closedCopied" }]);
+        assert.strictEqual(yield* send(copied, fromInternet()), "not_found");
+        assert.deepStrictEqual(yield* internet(kept), OPEN);
+        assert.deepStrictEqual(yield* causes(kept), []);
       }).pipe(Effect.provide(server()));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -2014,15 +2055,17 @@ describe("an address open to the Internet", () => {
         const automations = yield* Automations.Automations;
         const takes = Effect.map(hooks.internet, ({ takesCalls }) => takesCalls);
         const id = yield* live({ verifySignature: true });
-        assert.deepStrictEqual(yield* hooks.internet, { isOpen: false, takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
         yield* hooks.setInternet({ id, isOpen: true });
         assert.isTrue(yield* takes);
+        assert.isTrue(yield* hooks.takesFromInternet(`auto-${id}`));
         // It paused by itself: what comes meanwhile is kept. A person's pause turns it away.
         yield* automations.setEnabled({ id, enabled: false }, "starts");
         assert.isTrue(yield* takes);
         yield* automations.setEnabled({ id, enabled: true });
         yield* runs.setEnabled({ id, enabled: false });
-        assert.deepStrictEqual(yield* hooks.internet, { isOpen: true, takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [id], takesCalls: false });
+        assert.isFalse(yield* hooks.takesFromInternet(`auto-${id}`));
         const screen = yield* listen(id);
         assert.isTrue(yield* takes);
         const call = fromInternet({ body, headers: signed(body) });
@@ -2034,11 +2077,11 @@ describe("an address open to the Internet", () => {
       yield* Effect.gen(function* () {
         const hooks = yield* AutomationHooks.AutomationHooks;
         const runs = yield* AutomationRuns.AutomationRuns;
-        assert.deepStrictEqual(yield* hooks.internet, { isOpen: true, takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [first], takesCalls: false });
         yield* runs.setEnabled({ id: first, enabled: true });
         assert.isTrue((yield* hooks.internet).takesCalls);
         yield* runs.delete({ id: first });
-        assert.deepStrictEqual(yield* hooks.internet, { isOpen: false, takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
       }).pipe(Effect.provide(server()));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
