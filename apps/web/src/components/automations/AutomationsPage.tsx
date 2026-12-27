@@ -19,16 +19,18 @@ import {
   WebhookIcon,
   WorkflowIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import {
   automationEnvironment,
   type EnvironmentProposal,
+  useAskableEnvironments,
   useAutomationProposals,
   useAutomations,
   type WaitingApproval,
 } from "~/state/automations";
+import { useEnvironmentBots } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
@@ -469,13 +471,24 @@ function useCreate() {
   };
 }
 
-/** "Create": an automation built by hand, on the machine chosen when there are several. */
+// It brings a conversation along: only who opens it loads it.
+const AutomationWithBot = lazy(() =>
+  import("./AutomationWithBot").then((module) => ({ default: module.AutomationWithBot })),
+);
+
+/** "Create": with a bot or by hand, on the machine chosen when there are several. */
 function CreateMenu(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
+  readonly onAskBot: (environmentId: EnvironmentId) => void;
 }) {
   const gt = useGT();
   const build = useCreate();
+  const askable = useAskableEnvironments();
+  const { entries: bots } = useEnvironmentBots();
   if (props.environments.length === 0) return null;
+  const withBot = props.environments.filter(
+    ({ id }) => askable.includes(id) && bots.some((entry) => entry.environmentId === id),
+  );
   return (
     <Menu>
       <MenuTrigger render={<Button />}>
@@ -483,6 +496,13 @@ function CreateMenu(props: {
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end">
+        {withBot.map((environment) => (
+          <MenuItem key={`bot:${environment.id}`} onClick={() => props.onAskBot(environment.id)}>
+            {props.environments.length === 1
+              ? gt`Create with a bot`
+              : gt`Create with a bot on ${{ machine: environment.label }}`}
+          </MenuItem>
+        ))}
         {props.environments.length === 1
           ? props.environments.map((environment) => (
               <MenuItem key={environment.id} onClick={() => void build(environment.id)}>
@@ -522,6 +542,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const line = useAutomationLine();
   const [show, setShow] = useState<Show>("all");
   const [machines, setMachines] = useState<ReadonlyArray<EnvironmentId>>([]);
+  /** The machine whose bot is asked for an automation, while that window is open. */
+  const [asking, setAsking] = useState<EnvironmentId | null>(null);
   const query = props.search.q ?? "";
   const labelOf = (id: EnvironmentId) =>
     known.find((environment) => environment.environmentId === id)?.label ?? id;
@@ -694,7 +716,10 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               shown={machines}
               onChange={setMachines}
             />
-            <CreateMenu environments={environments.map((id) => ({ id, label: labelOf(id) }))} />
+            <CreateMenu
+              environments={environments.map((id) => ({ id, label: labelOf(id) }))}
+              onAskBot={setAsking}
+            />
           </>
         }
       />
@@ -731,6 +756,11 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           services={services.get(home) ?? {}}
           onOpen={(name, graph) => void build(home, { name, graph })}
         />
+      )}
+      {asking === null ? null : (
+        <Suspense fallback={null}>
+          <AutomationWithBot environmentId={asking} onClose={() => setAsking(null)} />
+        </Suspense>
       )}
     </CatalogPage>
   );

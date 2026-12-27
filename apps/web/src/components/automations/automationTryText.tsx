@@ -1,6 +1,7 @@
 import type { AutomationStep, AutomationTryResult, AutomationTryStep } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
+import { type CanvasNode, triedSteps } from "./automationCanvas.logic";
 import { useFailureText } from "./automationRunText";
 import { sourceName } from "./automationStepText";
 import { useWithheldText } from "./withheldText";
@@ -74,6 +75,15 @@ export function useTryText(nameOf: (id: string) => string) {
   };
 }
 
+/** What a card says of a try: what its step did there; null when the try did not go through it. */
+export function useTriedCard(nameOf: (id: string) => string) {
+  const tryText = useTryText(nameOf);
+  return (trial: AutomationTryResult) => (node: CanvasNode) => {
+    const step = triedSteps(trial).find((each) => each.step === node.id) ?? null;
+    return { step, line: step === null ? null : tryText(node.step, step, trial.on) };
+  };
+}
+
 /** The services or repositories a try got no answer from, in a sentence; null when all answered. */
 export function useSilentText() {
   const gt = useGT();
@@ -110,5 +120,30 @@ export function useSilentText() {
           ]),
       gt`Try again in a moment.`,
     ].join(" ");
+  };
+}
+
+/** How a bot's own try went, in one line: what it was on, that it wrote nothing, or where it stopped. */
+export function useTriedLine(nameOf: (id: string) => string) {
+  const gt = useGT();
+  const silentText = useSilentText();
+  return (
+    trial: AutomationTryResult | null,
+  ): { readonly text: string; readonly warns: boolean } => {
+    if (trial === null) return { text: gt`Not tried yet`, warns: false };
+    const silent = silentText(trial);
+    if (silent !== null) return { text: silent, warns: true };
+    const stopped = triedSteps(trial).find((each) => each.outcome === "failed");
+    if (stopped !== undefined) {
+      return {
+        text: gt`The try stopped at “${{ name: nameOf(stopped.step) }}”. Nothing was written.`,
+        warns: true,
+      };
+    }
+    if (trial.on !== null)
+      return { text: gt`Tried on ${{ item: trial.on }}: nothing was written`, warns: false };
+    return trial.items === undefined
+      ? { text: gt`Tried: nothing was written`, warns: false }
+      : { text: gt`No issue or pull request suits what starts it yet`, warns: false };
   };
 }

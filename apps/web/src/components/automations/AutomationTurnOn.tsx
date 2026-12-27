@@ -1,0 +1,207 @@
+import { useNavigate } from "@tanstack/react-router";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import {
+  type Automation,
+  AutomationConflictError,
+  AutomationGraphError,
+  type AutomationId,
+  AutomationNotFoundError,
+  type AutomationProposal,
+  EMPTY_AUTOMATION_GRAPH,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
+import { T, useGT } from "gt-react";
+import { useState } from "react";
+
+import { automationEnvironment } from "~/state/automations";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { Button } from "../ui/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../ui/dialog";
+import { ownRightsIn, type StepBots } from "./AutomationBotStep";
+import { useProposalText } from "./AutomationProposalCanvas";
+import { wholeAutomation } from "./automationReview.logic";
+import { Changes, Section, useProposalBotName, useProposalNeeds } from "./AutomationReviewPanel";
+import { useProblemText } from "./AutomationStepPanel";
+import { servicePresentation } from "./automationStepText";
+
+const isConflict = Schema.is(AutomationConflictError);
+const isGone = Schema.is(AutomationNotFoundError);
+const isRefusedGraph = Schema.is(AutomationGraphError);
+
+/** Opens what a bot prepared on its canvas, where it is reviewed whole. */
+export function useOpenReview(environmentId: EnvironmentId) {
+  const navigate = useNavigate();
+  return (automationId: AutomationId) =>
+    void navigate({
+      to: "/automations/$environmentId/$automationId/proposal",
+      params: { environmentId, automationId },
+    });
+}
+
+/**
+ * Before a new automation is turned on away from its canvas: what starts it, what each step does,
+ * where, and what its bots may do. What was read here is what is turned on, or nothing is.
+ */
+export function TurnOnDialog(props: {
+  readonly environmentId: EnvironmentId;
+  /** The draft as it is now; null once it was decided. */
+  readonly proposal: AutomationProposal | null;
+  readonly services: Automation["services"];
+  readonly bots: StepBots;
+  readonly onClose: () => void;
+  readonly onDone: (id: AutomationId) => void;
+}) {
+  const [read, setRead] = useState(props.proposal);
+  if (read === null) return null;
+  return (
+    <TurnOn
+      key={read.stamp}
+      {...props}
+      read={read}
+      // The next one is read before it can be turned on.
+      onReadAgain={() => setRead(props.proposal)}
+    />
+  );
+}
+
+function TurnOn(
+  props: Parameters<typeof TurnOnDialog>[0] & {
+    readonly read: AutomationProposal;
+    readonly onReadAgain: () => void;
+  },
+) {
+  const gt = useGT();
+  const { bots, environmentId, read, services } = props;
+  const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
+  const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
+  const review = useOpenReview(environmentId);
+  const problemText = useProblemText();
+  const name = useProposalBotName(bots, read.botId);
+  const { nameOf } = useProposalText(read, services, bots);
+  const { accounts, problems } = useProposalNeeds(environmentId, read, services);
+  const [busy, setBusy] = useState(false);
+  /** Applied from here: only turning it on is left. */
+  const [applied, setApplied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const missing = [
+    ...accounts
+      .filter(({ connection }) => connection === "disconnected")
+      .map(
+        ({ service }) =>
+          gt`${{ service: servicePresentation(service).providerName }} is not connected`,
+      ),
+    ...problems.map((problem) =>
+      problem.step === ""
+        ? problemText(problem)
+        : gt`${{ name: nameOf(problem.step) }}: ${{ problem: problemText(problem) }}`,
+    ),
+  ];
+  const isChecking = accounts.some(({ connection }) => connection === "checking");
+  const isEnded = props.proposal === null && !applied && !busy;
+  const hasMoved = props.proposal !== null && props.proposal.stamp !== read.stamp;
+
+  const turnOn = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    if (!applied) {
+      const done = await apply({ environmentId, input: { id: read.id, stamp: read.stamp } });
+      if (done._tag !== "Success") {
+        setBusy(false);
+        const failure = squashAtomCommandFailure(done);
+        return setError(
+          isConflict(failure) || isGone(failure)
+            ? gt`It changed meanwhile: nothing was done.`
+            : isRefusedGraph(failure) && failure.problems.length > 0
+              ? [...new Set(failure.problems.map(problemText))].join(" ")
+              : gt`It could not be applied.`,
+        );
+      }
+      setApplied(true);
+    }
+    const on = await setEnabled({ environmentId, input: { id: read.id, enabled: true } });
+    setBusy(false);
+    if (on._tag === "Success") return props.onDone(read.id);
+    setError(gt`Everything is saved, but it could not be turned on.`);
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
+      <DialogPopup className="sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle className="wrap-anywhere">{gt`Turn on “${{ name: read.name }}”?`}</DialogTitle>
+          <DialogDescription>
+            <T>From then on, it runs by itself. You can pause it at any time.</T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <div className="flex flex-col gap-6">
+            <Section title={gt`What it will do`}>
+              <Changes
+                changes={wholeAutomation(read.graph, ownRightsIn(bots))}
+                before={EMPTY_AUTOMATION_GRAPH}
+                after={read.graph}
+                services={services}
+                bots={bots}
+                shown={EMPTY_AUTOMATION_GRAPH}
+                onSelect={null}
+                isWhole
+              />
+            </Section>
+            {missing.length === 0 || applied ? null : (
+              <Section title={gt`What it needs`}>
+                <ul className="flex flex-col gap-1.5 text-sm text-warning-foreground">
+                  {missing.map((each) => (
+                    <li key={each} className="wrap-anywhere">
+                      {each}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+          </div>
+        </DialogPanel>
+        <DialogFooter variant="bare" className="items-center">
+          <div className="me-auto min-w-0 text-sm">
+            {error !== null ? (
+              <p role="alert" className="text-destructive-foreground">
+                {error}
+              </p>
+            ) : hasMoved ? (
+              <p role="status">{gt`${{ name }} changed this draft since you opened it.`}</p>
+            ) : isEnded ? (
+              <p role="status">
+                <T>It was decided elsewhere: there is nothing left to turn on here.</T>
+              </p>
+            ) : null}
+          </div>
+          <Button variant="ghost" disabled={busy} onClick={props.onClose}>
+            {isEnded || applied ? gt({ context: "button, closes the dialog" })`Close` : gt`Cancel`}
+          </Button>
+          {isEnded ? null : hasMoved ? (
+            <Button onClick={props.onReadAgain}>
+              <T>See the new one</T>
+            </Button>
+          ) : missing.length > 0 && !applied ? (
+            <Button onClick={() => review(read.id)}>
+              {gt({ context: "verb, reads what a bot proposes" })`Review`}
+            </Button>
+          ) : (
+            <Button disabled={busy || (isChecking && !applied)} onClick={() => void turnOn()}>
+              {applied && !busy ? gt`Turn it on again` : gt`Turn on`}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}

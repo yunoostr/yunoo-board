@@ -163,6 +163,8 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
+  lazy,
+  Suspense,
   use,
   useEffect,
   useLayoutEffect,
@@ -304,6 +306,7 @@ import { collectInlineContextIds } from "../lib/composerContextReferences";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
+import { useThreadProposals } from "../state/automations";
 import { filesystemEnvironment } from "../state/filesystem";
 import { revisionedQuery } from "@yunoo/client-runtime/state/revisionedQuery";
 import { useEnvironmentScope } from "~/state/session";
@@ -468,6 +471,13 @@ import {
   type LocalThreadErrorEntry,
   makeThreadErrorSetter,
 } from "./ChatView.logic";
+
+// Only a thread where a bot prepared an automation shows them.
+const AutomationThreadCards = lazy(() =>
+  import("./automations/AutomationThreadCard").then((module) => ({
+    default: module.AutomationThreadCards,
+  })),
+);
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
@@ -3678,6 +3688,13 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
+  // What was decided leaves once the conversation goes on.
+  const threadAutomations = useThreadProposals(
+    headerBotId === null ? null : activeThreadRef,
+    activeThreadShell?.latestUserMessageAt ?? "",
+  );
+  const hasThreadAutomations =
+    threadAutomations.waiting.length > 0 || threadAutomations.ended.length > 0;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
   const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   // The queue control is mounted for every server thread but joins the footer only while it shows
@@ -3708,6 +3725,7 @@ export default function ChatView(props: ChatViewProps) {
   // its lifecycle status, then your queued messages.
   const timelineFooter =
     pendingHandoff === null &&
+    !hasThreadAutomations &&
     !hasThreadNow &&
     threadStatusLine === null &&
     !hasQueuedTurns &&
@@ -3723,6 +3741,13 @@ export default function ChatView(props: ChatViewProps) {
             />
           </div>
         )}
+        {hasThreadAutomations ? (
+          <div className="chat-content-lane">
+            <Suspense fallback={null}>
+              <AutomationThreadCards environmentId={environmentId} proposals={threadAutomations} />
+            </Suspense>
+          </div>
+        ) : null}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
         {hasQueuedTurns ? queuedRunsControl : null}

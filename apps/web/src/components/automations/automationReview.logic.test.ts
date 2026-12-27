@@ -12,6 +12,7 @@ import {
   reviewedChange,
   textChange,
   unseenSettings as unseenIn,
+  wholeAutomation,
 } from "./automationReview.logic";
 
 const notify = (id: string, words = "Hello"): AutomationStep => ({
@@ -267,5 +268,42 @@ describe("textChange", () => {
     ["a a", "a", "a", ""],
   ])("from “%s” to “%s”", (before, after, removed, added) => {
     expect(textChange(before, after)).toEqual({ removed, added });
+  });
+});
+
+describe("wholeAutomation", () => {
+  const ask = {
+    ...approval("ask"),
+    title: "Harmless",
+    timeout: { amount: 1, unit: "days" },
+  } as const;
+  const graph: AutomationGraph = {
+    trigger: { type: "manual" },
+    steps: [ask, notify("a", "Sent"), notify("b", "Dropped")],
+    links: [
+      { from: "trigger", to: "ask" },
+      { from: "ask", to: "a", branch: "yes" },
+      { from: "ask", to: "b", branch: "no" },
+    ],
+  };
+  const told = wholeAutomation(graph, noBots);
+
+  it("tells the start, every step, and where each answer leads", () => {
+    expect(told).toMatchObject([
+      { kind: "start", start: { type: "manual" } },
+      { kind: "added", step: { id: "ask" } },
+      { kind: "path", place: { from: "ask", branch: "yes" }, to: [{ id: "a" }] },
+      { kind: "path", place: { from: "ask", branch: "no" }, to: [{ id: "b" }] },
+      { kind: "added", step: { id: "a" } },
+      { kind: "added", step: { id: "b" } },
+    ]);
+  });
+
+  it("tells what each step is set to, but not the name its bot gave it", () => {
+    const names = told.flatMap((change) =>
+      change.kind === "added" ? change.unseen.map(({ name }) => name) : [],
+    );
+    expect(names).toEqual(expect.arrayContaining(["question", "timeout", "message"]));
+    expect(names).not.toContain("title");
   });
 });

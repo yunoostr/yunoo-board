@@ -38,15 +38,14 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./AutomationBotStep";
-import { type CardMark, CanvasView, NodeView } from "./AutomationCanvas";
-import { canvasTree } from "./automationCanvas.logic";
+import type { CardMark } from "./AutomationCanvas";
 import { Editor } from "./AutomationEditor";
 import { useLostText } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
 import { reviewedChange } from "./automationReview.logic";
+import { openStep, ProposalCanvas, ProposalStepPanel } from "./AutomationProposalCanvas";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
-import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { useStepText } from "./automationStepText";
+import { useProblemText } from "./AutomationStepPanel";
 
 interface ProposalPageProps {
   readonly environmentId: EnvironmentId;
@@ -169,7 +168,6 @@ function ChangeReview(
   const askAgain = useAskAgain(environmentId, proposal);
   const problemText = useProblemText();
   const name = useProposalBotName(bots, proposal.botId);
-  const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const [selected, setSelected] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -191,9 +189,7 @@ function ChangeReview(
       },
     ]),
   );
-  const step = graph.steps.find((each) => each.id === selected);
-  const open = selected === "trigger" || step !== undefined ? selected : null;
-  const { root, loose } = canvasTree(graph);
+  const open = openStep(proposal, selected);
 
   const decide = async (accept: boolean) => {
     if (busy) return;
@@ -265,21 +261,7 @@ function ChangeReview(
     setSelected(id);
     if (showHistory) props.onHistory(false);
   };
-  const canvasProps = {
-    selected: showHistory ? null : open,
-    problems: new Set(proposal.problems.map((problem) => problem.step)),
-    readOnly: true,
-    afterName: () => "",
-    marks,
-    choices: [],
-    bots,
-    runOf: () => null,
-    textOf: ({ step: of }: { readonly step: Parameters<typeof text.step>[0] | null }) =>
-      of === null ? text.trigger(graph.trigger) : text.step(of),
-    nameOf: (of: Parameters<typeof text.step>[0]) => text.step(of).name,
-    onSelect: select,
-    onAdd: () => {},
-  };
+  const shown = { environmentId, proposal, services, bots };
   const held = props.moved ? (
     <span className="flex flex-wrap items-center gap-2">
       <span className="min-w-0 flex-1 basis-40">
@@ -349,19 +331,12 @@ function ChangeReview(
         </Button>
       </Trail>
       <div className="relative flex min-h-0 flex-1">
-        <CanvasView tools={null} opensWhole>
-          <NodeView {...canvasProps} node={root} />
-          {loose.length === 0 ? null : (
-            <div className="flex flex-col items-center gap-6">
-              <p className="text-sm text-muted-foreground">
-                <T>Nothing leads to these steps yet</T>
-              </p>
-              {loose.map((node) => (
-                <NodeView key={node.id} {...canvasProps} node={node} />
-              ))}
-            </div>
-          )}
-        </CanvasView>
+        <ProposalCanvas
+          {...shown}
+          selected={showHistory ? null : open}
+          marks={marks}
+          onSelect={select}
+        />
         {showHistory ? (
           <AutomationHistory
             environmentId={environmentId}
@@ -369,27 +344,7 @@ function ChangeReview(
             onClose={() => props.onHistory(false)}
           />
         ) : open !== null ? (
-          <AutomationStepPanel
-            key={open}
-            environmentId={environmentId}
-            called={null}
-            bots={bots}
-            run={null}
-            {...(services === undefined ? {} : { services })}
-            graph={graph}
-            selected={open}
-            title={step === undefined ? text.trigger(graph.trigger).name : text.step(step).name}
-            problems={proposal.problems}
-            readOnly
-            examples={undefined}
-            trial={proposal.lastTry?.result ?? null}
-            trying={false}
-            onTry={() => {}}
-            onChangeTrigger={() => {}}
-            onChangeStep={() => {}}
-            onRemove={() => {}}
-            onClose={() => setSelected(null)}
-          />
+          <ProposalStepPanel {...shown} selected={open} onClose={() => setSelected(null)} />
         ) : showReview ? (
           <AutomationReviewPanel
             environmentId={environmentId}

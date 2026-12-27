@@ -103,7 +103,7 @@ import {
   useToWrite,
   writesElsewhere,
 } from "./automationStepText";
-import { useSilentText, useTrySaid, useTryText } from "./automationTryText";
+import { useSilentText, useTriedCard, useTrySaid, useTryText } from "./automationTryText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -472,6 +472,7 @@ export function Editor(props: {
     return step === undefined ? text.trigger(graph.trigger).name : text.step(step).name;
   };
   const tryText = useTryText(stepName);
+  const triedCard = useTriedCard(stepName);
   const trySaid = useTrySaid();
   const silentText = useSilentText();
   const toWrite = useToWrite(text, graph, bots, stepName);
@@ -1325,14 +1326,7 @@ export function Editor(props: {
     selected: showHistory ? null : open,
     problems: flagged,
     readOnly,
-    ...(trial === null
-      ? {}
-      : {
-          tried: (node: CanvasNode) => {
-            const step = triedSteps(trial).find((each) => each.step === node.id) ?? null;
-            return { step, line: step === null ? null : tryText(node.step, step, trial.on) };
-          },
-        }),
+    ...(trial === null ? {} : { tried: triedCard(trial) }),
     afterName: (place: Place) =>
       place.branch === undefined
         ? gt`Add a step after “${{ name: stepName(place.from) }}”`

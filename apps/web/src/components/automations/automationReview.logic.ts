@@ -268,6 +268,39 @@ export function graphChanges(
   ];
 }
 
+/**
+ * A new automation told whole, where no canvas shows it: its start, then each step with every
+ * setting and where its answers lead. Its bot wrote its names: what it does never rests on them.
+ */
+export function wholeAutomation(
+  graph: AutomationGraph,
+  ownRights: OwnRights,
+): ReadonlyArray<GraphChange> {
+  const { links, steps, trigger } = graph;
+  const told = (settings: Settings) =>
+    settingsBetween({}, settings).filter(({ name }) => name !== "title");
+  const known = new Set(steps.map((step) => step.id));
+  return [
+    { kind: "start", start: trigger, isOther: true, settings: told(writtenIn(trigger)) },
+    ...steps.flatMap((step): ReadonlyArray<GraphChange> => [
+      { kind: "added", step, unseen: told(settingsOf(step, graph, ownRights)) },
+      ...(["yes", "no"] as const).flatMap((branch): ReadonlyArray<GraphChange> => {
+        const to = leadsTo(graph, { from: step.id, branch }, known);
+        return to.size === 0
+          ? []
+          : [
+              {
+                kind: "path",
+                place: { from: step.id, branch },
+                to: steps.filter((each) => to.has(each.id)),
+              },
+            ];
+      }),
+    ]),
+    ...graphChanges({ links, steps, trigger }, graph, ownRights),
+  ];
+}
+
 /** What a new automation sets that its canvas and its panels do not show. */
 export function unseenSettings(
   graph: AutomationGraph,

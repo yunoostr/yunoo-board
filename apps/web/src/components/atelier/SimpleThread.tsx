@@ -27,6 +27,7 @@ import { ComposerPendingUserInputPanel } from "../chat/ComposerPendingUserInputP
 import { ThreadErrorBanner } from "../chat/ThreadErrorBanner";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
+import { Spinner } from "../ui/spinner";
 
 /** The line that asks the bot for a change, which the window's Send button submits too. */
 export const SKILL_CHAT_FORM = "skill-chat";
@@ -52,6 +53,8 @@ export function SimpleThread(props: {
   readonly beforeSend?: () => Promise<boolean>;
   /** The first message is Yunoo's, written for the bot (the versions it brings together). */
   readonly hideFirstRequest?: boolean;
+  /** Said beside the bot's face while it works, until it writes. */
+  readonly working?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -208,6 +211,21 @@ export function SimpleThread(props: {
             </span>
           </div>
         ))}
+        {props.working === undefined ||
+        !running ||
+        approvals.length > 0 ||
+        question !== null ||
+        (last?.type === "assistant_message" && last.streaming) ? null : (
+          <div role="status" className="flex items-center gap-3">
+            {props.bot === undefined ? null : (
+              <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={28} />
+            )}
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner aria-hidden size="sm" />
+              {props.working}
+            </span>
+          </div>
+        )}
         {approvals.map((approval) => (
           <ChildApproval
             key={approval.requestId}
