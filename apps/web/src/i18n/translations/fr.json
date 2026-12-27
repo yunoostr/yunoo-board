@@ -10781,6 +10781,161 @@
     " n'a pas encore pu être lu, ce qui est créé d'ici là la lancera plus tard"
   ],
   "e26bed9a34f43223": [["service"], " n'a pas répondu pour ", ["project"]],
+  "9bc47c371866b504": [
+    "le dépôt ",
+    ["repository"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'il contient démarrera à son retour"
+  ],
+  "70d7ceeb24f933e9": [
+    "le projet Jira ",
+    ["jiraProject"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'il contient démarrera à son retour"
+  ],
+  "1962c13c40d7200d": [
+    "l'équipe ",
+    ["team"],
+    " ne répond pas pour ",
+    ["project"],
+    " : ce qu'elle contient démarrera à son retour"
+  ],
+  "5f67e067ffa8947f": [
+    "le dépôt ",
+    ["repository"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. S'il revient, l'automatisation repart de ce moment"
+  ],
+  "18b7874884eaf3b7": [
+    "le projet Jira ",
+    ["jiraProject"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. S'il revient, l'automatisation repart de ce moment"
+  ],
+  "63872411c7503d85": [
+    "l'équipe ",
+    ["team"],
+    " est introuvable dans ",
+    ["project"],
+    " depuis environ une heure. Ce qui y arrive ne démarre rien. Si elle revient, l'automatisation repart de ce moment"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " n'est pas connecté pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " ne sont pas connectés pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " n'est pas connecté pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " ne sont pas connectés pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " est introuvable pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " sont introuvables pour ",
+          ["project"],
+          " : seules les pull requests de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " est introuvable pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ],
+        "other": [
+          ["sources"],
+          " sont introuvables pour ",
+          ["project"],
+          " : seuls les tickets de ",
+          ["others"],
+          " démarrent cette automatisation"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "rien ne peut démarrer cette automatisation : ni ",
+    ["first"],
+    " ni ",
+    ["second"],
+    " ne peut être lu pour ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "rien ne peut démarrer cette automatisation : impossible de lire ",
+    ["sources"],
+    " pour ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["le dépôt ", ["repository"], " répond de nouveau pour ", ["project"]],
+  "2834177aa234bcc2": ["le projet Jira ", ["jiraProject"], " répond de nouveau pour ", ["project"]],
+  "abb69e091f6eb732": ["l'équipe ", ["team"], " répond de nouveau pour ", ["project"]],
   "acc5e99b66a970b8": [["project"], " peut de nouveau être lu"],
   "b3c5588e814a0982": [["service"], " répond de nouveau pour ", ["project"]],
   "9c568d78127faf6b": [["service"], " n'était pas connecté, ", ["project"], " n'a pas été lu"],

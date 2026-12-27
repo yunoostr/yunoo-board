@@ -185,6 +185,8 @@ const listing = (
   reason:
     | IssueListProjectError["reason"]
     | Record<"github" | "linear", IssueListProjectError["reason"]> = "unauthenticated",
+  /** The services with issues; another there has none in Yunoo. */
+  read: ReadonlyArray<"github" | "linear"> = ["github", "linear"],
 ) =>
   WorkflowForge.layer.pipe(
     Layer.provide(
@@ -211,7 +213,7 @@ const listing = (
                 ...placeOf(tracker),
               })),
               nextCursors: {},
-              scopes: (["github", "linear"] as const).map((tracker) => ({
+              scopes: read.map((tracker) => ({
                 tracker,
                 ...placeOf(tracker),
               })),
@@ -252,6 +254,48 @@ it.effect.each(["rate-limited", "failed"] as const)(
         ],
       );
     }).pipe(Effect.provide(listing(["github"], reason))),
+);
+
+it.effect("tells a tracker that does not find its scope from one with no account", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    assert.deepStrictEqual(yield* issues.sourcePage({ project: "/home/me/app" }), [
+      {
+        key: "github.com me/app",
+        name: "github",
+        state: "unconnected",
+        isMissing: true,
+        entries: [],
+      },
+      { key: "linear.app vel", name: "linear", state: "read", entries: [] },
+    ]);
+  }).pipe(Effect.provide(listing(["github"], "not-found"))),
+);
+
+it.effect.each([
+  { linear: "unauthenticated", unread: ["github", "linear"] },
+  // Down, it comes back by itself.
+  { linear: "failed", unread: undefined },
+] as const)("names what the owner has to act on, when that is all there is ($linear)", (each) =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
+    assert.deepStrictEqual(failed.unread, each.unread);
+  }).pipe(
+    Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: each.linear })),
+  ),
+);
+
+it.effect("fails where all that holds issues has no account, whatever else is there", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const query = { project: "/home/me/app" };
+    const failed = yield* Effect.flip(issues.sourcePage(query));
+    assert.deepStrictEqual(failed.unread, ["linear"]);
+    assert.deepStrictEqual([failed.trouble, failed.service], ["disconnected", "linear"]);
+    assert.isTrue(failed.isLost);
+    assert.deepStrictEqual(yield* issues.list(query), []);
+  }).pipe(Effect.provide(listing(["linear"], "unauthenticated", ["linear"]))),
 );
 
 it.effect("fails a listing where no tracker answered", () =>
