@@ -11,6 +11,7 @@ import { TestClock } from "effect/testing";
 import * as AutomationRuns from "../automations/AutomationRuns.ts";
 import * as Automations from "../automations/Automations.ts";
 import { OLD_TASK, type OldTask, oldChange, oldRows } from "../automations/testing/oldTasks.ts";
+import * as Bots from "../bots/Bots.ts";
 import { triedRun } from "../automations/testing/launch.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -50,11 +51,17 @@ const layerThreads = (atSend: AtSend) =>
         yield* atSend("after");
       });
       return Layer.mergeAll(
+        Layer.mock(Bots.Bots)({
+          get: () =>
+            Effect.succeed({ name: "Hugo", effort: null, permissions: "full-access" } as never),
+        }),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
           isNonGitProject: () => Effect.succeed(false),
           launch: (input) => {
             const threadId = ThreadId.make(`thread-of:${input.commandId}`);
-            return Effect.as(take(input.commandId!, threadId, input.initialMessage!.text), {
+            const { text } = input.initialMessage!;
+            const as = input.botId === undefined ? "" : `${input.botId}, ${input.runtimeMode}: `;
+            return Effect.as(take(input.commandId!, threadId, `${as}${text}`), {
               threadId,
               resumed: false,
             } as never);
@@ -108,6 +115,17 @@ const KINDS = {
     thread_id: "thread:kept",
   },
 } satisfies Record<string, OldTask>;
+/** A bot's own: each run is a task of that bot, no broader than the task was saved with. */
+const OF_BOT = {
+  ...OLD_TASK,
+  task_id: "of-bot",
+  bot_id: "hugo",
+  created_by: "agent",
+  creation_source: "mcp",
+  runtime_mode: "auto-accept-edits",
+  thread_mode: "new_thread",
+  next_run_at: later(-20),
+} satisfies OldTask;
 type Kind = keyof typeof KINDS;
 const kinds = Object.keys(KINDS) as ReadonlyArray<Kind>;
 
@@ -133,13 +151,17 @@ it.effect("brought over, each kind starts at its time, in its thread, with Labs 
   Effect.gen(function* () {
     yield* at(NOON);
     const everyMinute = { ...KINDS.interval, schedule_json: EVERY_MINUTE };
-    const { boot, onDisk } = yield* machine([...Object.values(KINDS).slice(1), everyMinute]);
+    const { boot, onDisk } = yield* machine([
+      ...Object.values(KINDS).slice(1),
+      everyMinute,
+      OF_BOT,
+    ]);
     yield* boot(
       Effect.gen(function* () {
         yield* call("call-1");
-        yield* until(sentNow, (sent) => sent.length === 4);
-        // A minute later, the interval goes on in the thread it opened.
         yield* until(sentNow, (sent) => sent.length === 5);
+        // A minute later, the interval goes on in the thread it opened.
+        yield* until(sentNow, (sent) => sent.length === 6);
       }),
     );
     const sent = yield* onDisk(sentNow);
@@ -152,6 +174,10 @@ it.effect("brought over, each kind starts at its time, in its thread, with Labs 
       ["thread:kept"],
     );
     assert.lengthOf(of("once"), 1);
+    assert.deepStrictEqual(
+      of("of-bot").map(({ text }) => text),
+      ["hugo, auto-accept-edits: Fais le rapport"],
+    );
     const [called, ...again] = of("webhook");
     assert.lengthOf(again, 0);
     assert.strictEqual(called?.thread, "thread:kept");

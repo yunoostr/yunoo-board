@@ -45,7 +45,11 @@ export const taskServerLayer = (settings: { readonly automationsEnabled: boolean
           isScratchProject: () => Effect.succeed(false),
         }),
         Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([
+            { instanceId: "codex", driver: "codex", models: [] } as never,
+          ]),
+        }),
         Layer.mock(PeerLinks.PeerLinks)({}),
         Layer.mock(PeerMcpClient.PeerMcpClient)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
