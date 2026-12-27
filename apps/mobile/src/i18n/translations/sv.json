@@ -9937,6 +9937,8 @@
   "e16a5f04ad34bea6": "Redigera schemalagd uppgift",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-komponenter",
+  "78807d2cfb173b59": "Automatiseringar",
+  "5d10a3131a8d5949": "Automatisering",
   "2fbd421139ce3c29": "Gå tillbaka",
   "515074fe681f38bb": "Gå till start",
   "ca91bde751481f6e": "Sidan hittades inte",
@@ -10587,6 +10589,571 @@
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
   "26a8e439cedbce61": "Läser in arkivet...",
+  "b743e5dd20ee0dc0": "Klar",
+  "456b8387dd2ccfed": "Misslyckades",
+  "7f9082282b6178fe": "Varning",
+  "9408a96bae574366": "Historiken kunde inte läsas.",
+  "5c3b903582b26a75": "De äldre kunde inte läsas.",
+  "8f7e0c7b509557d1": "En del av det som hände här kunde inte läsas.",
+  "6c9de16c15be7c81": "Den här automatiseringen har tagits bort.",
+  "51adff9446f772ae": "Visa äldre",
+  "b1e8f96532981e3d": ["Av starterna som inte blev av sparas bara de senaste ", ["count"], "."],
+  "1634284963571239": "Historik",
+  "525d322b7d640dc7": "Den har inte startat än. Varje gång den gör det visas det här, med vad den gjorde.",
+  "d2c89b16f1170cdf": "Servern är äldre än den här appen. Dess automatiseringar fortsätter att köras, men de kan inte visas här.",
+  "c79932c3d6dad2a4": "Servern är äldre än den här appen. Dess automatiseringar kan inte visas här.",
+  "75d6b173d608f4d0": "Se hur",
+  "0e8605f1fda7f3b2": "Automatiseringar är avstängda.",
+  "e0ba31a8b02bd1a8": "Aktivera",
+  "62ed7ca106c0375b": "Automatiseringarna kunde inte läsas.",
+  "c0efb210bead69e1": "Läser automatiseringarna…",
+  "deeb3f46ecd00700": [["machine"], " svarade inte."],
+  "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
+  "be44a94543902b37": [
+    "Den är på, men den senaste körningen stannade: steget ”",
+    ["step"],
+    "” misslyckades."
+  ],
+  "967d357c6ff47f72": "Vad som startar den",
+  "60157f05686757d0": "Den går inte längre att läsa",
+  "d17b51ca25e76d95": "Det som startar den kunde inte läsas.",
+  "6cbb6051f9be3e73": ["Nästa gång ", ["when"]],
+  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
+  "4449771e792b8878": "Automatiseringarna är stoppade just nu. Yunoo försöker igen av sig själv.",
+  "b49fd118a0456f5d": "Visa körningen",
+  "8c1222ca4222afc7": "Den här automatiseringen finns inte här",
+  "1233ab3a16c68f1f": "Den har tagits bort, eller så finns den i en miljö som appen inte är ansluten till.",
+  "71d7be15521c37d8": "Kan inte starta",
+  "0f5b427987aa98b9": "Utkast",
+  "bdd70951eef90656": "Aktiv",
+  "38d62935b96ee5f0": "Pausad",
+  "5553b5f728353cef": ["Visa körningen av ", ["automation"]],
+  "2012ced357d8c997": "Ingen automatisering matchar.",
+  "d23d1416da4684c1": "Inget körs än. Skapa en automatisering på en dator så visas den här.",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv"],
+        "other": [["count"], " aktiva"]
+      }
+    ]
+  ],
+  "292c39a895104191": "Anslut en miljö för att se dess automatiseringar.",
+  "a69c03101cfa0656": "Alla",
+  "d8a0a7fd37718444": "Aktiva",
+  "ff9744622d869d5a": "Pausade",
+  "7fc107b7cd837e7b": "Ser inte det den bevakar: kontot är inte anslutet",
+  "7b20edcf86001346": [["service"], " är inte ansluten"],
+  "7b67d054b8fb9da9": "Ser inte det den bevakar: ett verktyg är inte installerat",
+  "019484f65693f3d2": ["Verktyget för ", ["service"], " är inte installerat"],
+  "d78269d366176513": "Ser inte det den bevakar just nu: tjänsten svarar inte",
+  "21f88aa0b1bdfea0": "Ser inte det den bevakar just nu: tjänsten ber oss vänta",
+  "e53ff4b8e487b23f": "Statusen den bevakar finns inte längre",
+  "d6c0e1bd92ba4b8d": "Etiketten den bevakar finns inte längre",
+  "4efcb94a1c360925": "Ser inte det den bevakar",
+  "b5259d81113f81e0": "Publicera den igen så att den fungerar på nytt",
+  "0cee1ccd8a4e4953": "Ändra stegen och publicera den så att den fungerar på nytt",
+  "581c251c13798dd4": "Bevakar inte än: den kunde inte läsa sitt projekt. Den försöker igen varje minut.",
+  "52f9ff85c7afbaa8": "Inte publicerad än",
+  "93efe2d31392f93f": "Pausad",
+  "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
+  "a4e59a231ef415b5": "Har inte körts än",
+  "418c1721efc9c9e5": ["Körs sedan ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": klar"],
+  "eab07709f5ffa2ef": [["when"], ": stoppad före slutet"],
+  "b2626189c12d1495": ["Stoppad ", ["when"], ": ett steg misslyckades"],
+  "de6c216bb395aaed": ["Stoppad ", ["when"], ": steget ”", ["step"], "” misslyckades"],
+  "41859eab166b6f39": "i ett läge som den här versionen av Yunoo inte känner till",
+  "e5c53813e256fccc": "i dag",
+  "94462360aca2f916": "i går",
+  "4a748b93515e6632": ["i dag kl. ", ["time"]],
+  "c93553a31cf568c7": ["i går kl. ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " kl. ", ["time"]],
+  "c4ffc10db2241eb9": [["service"], " behöver anslutas igen"],
+  "f5b664189cf5860b": ["verktyget för ", ["service"], " är inte installerat"],
+  "74f065be0e5153c2": [["service"], " svarar inte"],
+  "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
+  "40fc7281be218f43": "ingen app ansluten till projektet",
+  "4e5d11053839eb30": "projektet finns inte längre",
+  "a0587e617106b132": "ärendet eller pull requesten finns inte längre",
+  "0fb02f578def3218": ["statusen ”", ["state"], "” finns inte längre"],
+  "1644b974a74f0209": ["arbetsflödet ”", ["workflow"], "” hittades inte"],
+  "524a3cd508fb343b": [["service"], " låter det här kontot bara läsa"],
+  "73656ccc30e12da8": ["”", ["text"], "” är inte ett tal"],
+  "027c6bb9809e0a84": "sammanfogning inte godkänd",
+  "be21580d435dfaba": "nya commits sedan godkännandet",
+  "af5d13ca738809c4": [["service"], " avvisade steget"],
+  "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
+  "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
+  "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
+  "089b55530c9397e7": [
+    "Verktyget som Yunoo behöver för ",
+    ["service"],
+    " är inte installerat på den här datorn."
+  ],
+  "49659c12cef790e4": [["service"], " svarade inte."],
+  "a32a0227bc5e882f": [["service"], " har fått för många förfrågningar och ber att få vänta."],
+  "7e759d098cf2d583": "Projektet för det här steget har ingen app ansluten för sina ärenden eller pull requests.",
+  "617d0f07f5d4ff3e": "Projektet för det här steget finns inte längre i Yunoo.",
+  "16f853de956b832f": "Ärendet eller pull requesten hittades inte: borttaget, eller så kan kontot inte längre se det.",
+  "a360560945df531e": [
+    "Steget flyttar ärendet till ”",
+    ["state"],
+    "”, och ",
+    ["service"],
+    " har inte längre den statusen."
+  ],
+  "6ff4369b68fdbf8b": [
+    "Steget startar arbetsflödet ”",
+    ["workflow"],
+    "”, och det finns inte på den här datorn."
+  ],
+  "e60c364bb5229858": [["service"], "-kontot kan läsa där, men inte skriva."],
+  "34ed92a25c1d1ebe": ["Steget jämför tal, och ”", ["text"], "” är inget tal."],
+  "4d2b4f3dff0d6620": "Inget godkännande före det här steget visade vilken commit som skulle sammanfogas: inget sammanfogades.",
+  "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
+  "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
+  "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
+  "b162f6aadb93cc58": "ett steg kunde inte slutföras",
+  "209a7a145ff494ea": "beskrivningen kunde inte läsas",
+  "c1ca49535570474c": "Steget kunde inte slutföras.",
+  "fa161198d5d91652": "Beskrivningen av det som startade körningen kunde inte läsas.",
+  "cec540657daaef97": ["Beskrivningen av ", ["item"], " kunde inte läsas."],
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "meddelande skickat",
+        "other": [["count"], " meddelanden skickade"]
+      }
+    ]
+  ],
+  "98234891661ceed3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "prompt skickad",
+        "other": [["count"], " prompter skickade"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "arbetsflöde kört",
+        "other": [["count"], " arbetsflöden körda"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kommentar markerad som redan publicerad",
+        "other": [["count"], " kommentarer markerade som redan publicerade"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kommentar publicerad",
+        "other": [["count"], " kommentarer publicerade"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "ärende skapat",
+        "other": [["count"], " ärenden skapade"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "status ändrad",
+  "ed1e91854f51f203": ["flyttades till ", ["state"]],
+  "371e27ce1822cfad": "prioritet satt till Brådskande",
+  "3b554ab3d09d2902": "prioritet satt till Hög",
+  "8c4744b18bad99b8": "prioritet satt till Medel",
+  "2784c966644accf4": "prioritet satt till Låg",
+  "91cfc912c6524714": "prioritet borttagen",
+  "7c5809e1cc920dee": "prioritet ändrad",
+  "90496d8a34284b13": "etiketter ändrade",
+  "3cb6a17902e56c0d": "tilldelat",
+  "7694774f30bd06d2": "sammanfogad",
+  "a68d54eac964fad2": [["result"], " (efter en rättning)"],
+  "207d3770a3e6e292": "startades inte, den pausades först",
+  "0c0f7d6ebb1ecbaf": "ignorerades, passar inte längre det som startar den",
+  "3f978d4b156da42c": "klar, inget att skriva",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "en bot har arbetat",
+        "other": "flera botar har arbetat"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " har arbetat"],
+  "bc89262b027859b2": "körs…",
+  "7a21a9d834c0c058": "väntar på ditt svar",
+  "c4e29c2e9cb5becc": "en bot arbetar",
+  "e5edc6e20534ba24": "väntar på sin tur",
+  "51d072c6f7316423": "väntar innan den fortsätter",
+  "4ec6ceda1d2dd6f9": "stoppades före slutet",
+  "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "347b078ab81da55d": "projektet",
+  "b13c5303c7477c5b": "ignorerades, en körning pågick fortfarande",
+  "64292ad79bfaa6d5": ["ignorerades, ", ["count"], " körningar väntade redan"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "starten som sparades under pausen kastades",
+        "other": ["de ", ["count"], " starterna som sparades under pausen kastades"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignorerades, inte längre i ", ["state"]],
+  "885cfc6369d5027b": ["ignorerades, har inte längre etiketten ", ["label"]],
+  "e9469d554dcbd66d": ["ignorerades, öppnades inte av ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignorerades, inte längre i teamet ", ["team"]],
+  "26bdf82b119a691c": ["ignorerades, inte längre tilldelat ", ["person"]],
+  "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
+  "0f4c5cc657e7547e": ["pausad av ", ["bot"]],
+  "d1662f802f09036b": ["pausades av sig själv: den startade ", ["count"], " gånger på en timme"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["pausades av sig själv: ", ["count"], " start till kom medan den kom ikapp"],
+        "other": ["pausades av sig själv: ", ["count"], " starter till kom medan den kom ikapp"]
+      }
+    ]
+  ],
+  "f979daeed7c999f2": [
+    "pausades av sig själv: dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger på en timme"
+  ],
+  "c1522632c311caf5": [
+    "pausades av sig själv: dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger på en timme. De mest aktiva: ",
+    ["automations"]
+  ],
+  "51a79cd943da43c5": "startades inte, Yunoo var avstängt då",
+  "a568f6c960c97825": "startades inte, Yunoo var avstängt i mer än tolv timmar",
+  "a9dcf87775524a46": [
+    "för många ändringar på en gång i ",
+    ["project"],
+    ", bara de senaste ",
+    ["count"],
+    " lästes"
+  ],
+  "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
+  "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
+  "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " har för många etiketter för att kontrollera att ”",
+    ["label"],
+    "” fortfarande finns"
+  ],
+  "522e9e6851b87d1a": "ignorerades, en automatisering skapade det",
+  "d7b4e30a267122f7": "ignorerades, en automatisering gjorde ändringen",
+  "bf213356b48032f3": [
+    "några äldre ärenden i ",
+    ["project"],
+    " kan redan ha matchat, de startar inget just nu"
+  ],
+  "479a791da6472ce3": [
+    ["project"],
+    " kunde inte läsas än, det som skapas under tiden startar den senare"
+  ],
+  "e26bed9a34f43223": [["service"], " svarade inte för ", ["project"]],
+  "9bc47c371866b504": [
+    "repot ",
+    ["repository"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "70d7ceeb24f933e9": [
+    "Jira-projektet ",
+    ["jiraProject"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "1962c13c40d7200d": [
+    "teamet ",
+    ["team"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "5f67e067ffa8947f": [
+    "repot ",
+    ["repository"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "18b7874884eaf3b7": [
+    "Jira-projektet ",
+    ["jiraProject"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "63872411c7503d85": [
+    "teamet ",
+    ["team"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " är inte anslutet för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " är inte anslutna för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " är inte anslutet för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " är inte anslutna för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "ingenting kan starta den här automatiseringen: varken ",
+    ["first"],
+    " eller ",
+    ["second"],
+    " går att läsa för ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "ingenting kan starta den här automatiseringen: ",
+    ["sources"],
+    " går inte att läsa för ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["repot ", ["repository"], " svarar igen för ", ["project"]],
+  "2834177aa234bcc2": ["Jira-projektet ", ["jiraProject"], " svarar igen för ", ["project"]],
+  "abb69e091f6eb732": ["teamet ", ["team"], " svarar igen för ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " kan läsas igen"],
+  "b3c5588e814a0982": [["service"], " svarar igen för ", ["project"]],
+  "9c568d78127faf6b": [["service"], " var inte anslutet, så ", ["project"], " lästes inte"],
+  "f7a364331c8f2092": [
+    "verktyget för ",
+    ["service"],
+    " var inte installerat, så ",
+    ["project"],
+    " lästes inte"
+  ],
+  "fb5ee4e04655693f": [["service"], " bad att få vänta, så ", ["project"], " lästes inte"],
+  "102d10b6ff5a5ed4": [["project"], " har ingen app ansluten"],
+  "48560f12e066a594": "dess projekt hittades inte",
+  "00e51da6c85eeb2a": "anropet nekades, för många kom på en gång",
+  "2ad0814846884156": "anropet nekades, dess signatur är fel",
+  "04e266066a888e92": "anropet nekades, automatiseringen var avstängd",
+  "b4741376acbaa2d7": "anropet togs emot, men körningen kunde inte starta",
+  "da600724d396fe18": "ignorerades, samma anrop kom igen",
+  "9e84128fe4cc17dd": "sparades inte, för många starter väntade redan",
+  "a5156427dc123b15": "dess adress stängdes mot internet: den kontrollerar inte längre anropens signatur",
+  "c689a57327001084": "dess adress stängdes mot internet: den startar inte längre vid ett anrop",
+  "42263298bbe1b53d": "dess adress stängdes mot internet: Yunoo kunde inte avgöra att du öppnade den här, till exempel för att dess data har kopierats eller återställts. Öppna den igen om du behöver den",
+  "cba7cfced7a91c18": "ingen körning startade, av en anledning som den här versionen av Yunoo inte känner till",
+  "025929798267d83d": [["line"], " (", ["count"], " gånger)"],
+  "9e1628fd93520797": "[dolt]",
+  "053eb728262a0585": [["first"], " och ", ["last"]],
+  "c5980282a646a427": ["i morse kl. ", ["time"]],
+  "fb2f1444dcfe5793": ["i eftermiddag kl. ", ["time"]],
+  "7469ad6f8bd85920": ["i kväll kl. ", ["time"]],
+  "a9b96db6e04c65f1": ["den ", ["date"]],
+  "268dae0b09025f0b": ["i morgon kl. ", ["time"]],
+  "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
+  "fcd46f3ceeff4934": [
+    ["count"],
+    " körningar är blockerade av ett fel, det är det högsta antalet."
+  ],
+  "aed2b9bef990155b": [["count"], " körningar väntar, det är det högsta antalet."],
+  "7263b5b7e63a0ed4": "Resten läses när en av dem blir klar eller när du stoppar en.",
+  "c46799492288f943": "Resten läses när det finns plats.",
+  "b72618e405ee806e": ["omkring kl. ", ["time"]],
+  "fd563acb52d107e0": ["i morgon omkring kl. ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar."],
+        "other": [["count"], " starter väntar."]
+      }
+    ]
+  ],
+  "eb8b82134827531e": [["count"], " starter väntar, det är det högsta antalet."],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar, klart ", ["when"]],
+        "other": [["count"], " starter väntar, klart ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
+  "18d96754a7ddf1f6": [
+    "Dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger den senaste timmen, det högsta tillåtna: den här väntar tills det finns plats."
+  ],
+  "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
+  "7ae05af8e6978cb6": "Den är pausad.",
+  "b9f033b9ebe47354": [
+    "För många starter på en timme: den pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
+  "3932dfbcfee2be38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["För många starter på en timme: den pausades. ", ["count"], " start väntar."],
+        "other": ["För många starter på en timme: den pausades. ", ["count"], " starter väntar."]
+      }
+    ]
+  ],
+  "eb08ecdb00b8a2eb": ["Varje dag kl. ", ["time"]],
+  "86d9a1a2f5d2a841": ["Varje ", ["days"], " kl. ", ["time"]],
+  "5df26e869fb5ef1c": "En utlösare från en nyare version",
+  "0e94786fa51c0839": "Uppdatera appen för att läsa den",
+  "ae575fb5f7f199e2": "Enligt dess dators klocka",
+  "2b216db27a077978": ["En gång, ", ["time"]],
+  "84c0f29ab1454da3": "Bara en gång",
+  "f796a498fdc97ef0": "Om och om igen",
+  "3999555e1ce0fb23": "När en tjänst anropar den",
+  "66cf6a3ace4b27d5": "En adress att anropa",
+  "b72e8f72cbb9e9b3": "Start",
+  "048e76a0c75fd865": "Inte valt än",
+  "3595619162f4901e": "När jag startar den",
+  "b7393f44d676a156": "För hand",
+  "8d0e95300db259ca": ["Tid i ", ["zone"]],
+  "fa45d164b1f9ecb1": "Ett nytt ärende",
+  "88438dd5743c2272": ["Ett ärende får etiketten ", ["to"]],
+  "a762c6fc3f581171": ["Ett ärende tilldelas ", ["to"]],
+  "d4ce8e99a844aa3d": ["Ett ärende flyttas till ", ["to"]],
+  "2b2b73878d08c151": "Ett ärende ändras",
+  "d4622d749de501c6": "En ny pull request",
+  "00c9b268b65659e8": "Aktivera och starta dem",
+  "661f34bd9c1edd2a": "Aktivera utan att starta dem",
+  "8111d7230fc246ea": "Den kunde inte slås på",
+  "23e4a9fb15cd9422": "Den kunde inte pausas",
+  "4666ca4799f8c86f": "Den kan inte köras så här än.",
   "25a5f752be33f3ec": [
     [
       "count",
@@ -11060,8 +11627,6 @@
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
   "d7fd5405856262ab": "Inkorg",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
-  "deeb3f46ecd00700": [["machine"], " did not answer."],
-  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -11149,17 +11714,6 @@
   "d80ba0b64baf79e6": "Gör panelen smalare",
   "8451b629b604f32b": [["width"], " punkter bred"],
   "47fdecb0b3a1d5c5": [["count"], "+"],
-  "b97b184f2abb71e2": "Automations",
-  "1b860f77fd99f982": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv"],
-        "other": [["count"], " aktiva"]
-      }
-    ]
-  ],
   "87528c382f69afd7": "Archives",
   "a8183b4c369bcec9": [["connected"], " av ", ["linked"]],
   "1c6faaa57a854e32": ["version ", ["version"]],
@@ -11653,7 +12207,6 @@
   "a5f0bcfda41e0b8c": "Fortsätt läsa upp",
   "ee5965c6551e270b": "Gå till aktuell plats",
   "da71f3e542e592d1": "Förbereder uppläsning",
-  "93efe2d31392f93f": "Pausad",
   "1651b2b4470b3502": "Läser upp",
   "49c5e715b09877f2": ["Uppspelningshastighet: ", ["speed"], "×"],
   "60170ec8d73e9796": "Uppspelningshastighet",
@@ -12622,7 +13175,6 @@
   "234faf7d865dd9e7": "Kunde inte söka i trådmeddelanden",
   "de4527462589ccca": ["Inga trådar i ", ["project"]],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
-  "5d10a3131a8d5949": "Automatisering",
   "4fb2612d7b539d95": "Kunde inte återuppta kön",
   "88fd7892a67d9bac": "Öppnar meddelandet i inmatningsfältet för redigering",
   "b5e9dcc6e500bf20": ["Skicka nu, köat meddelande ", ["number"]],

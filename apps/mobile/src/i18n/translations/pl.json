@@ -10793,6 +10793,8 @@
   "e16a5f04ad34bea6": "Edytuj zaplanowane zadanie",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "Komponenty UI",
+  "78807d2cfb173b59": "Automatyzacje",
+  "5d10a3131a8d5949": "Automatyzacja",
   "2fbd421139ce3c29": "Wróć",
   "515074fe681f38bb": "Wróć na stronę główną",
   "ca91bde751481f6e": "Nie znaleziono trasy",
@@ -11643,6 +11645,692 @@
   "28c0be74dd5fad3b": "Odśwież zarchiwizowane wątki",
   "ef5fd3138f95f318": "Nie udało się wczytać wszystkich archiwów",
   "26a8e439cedbce61": "Ładowanie archiwum...",
+  "b743e5dd20ee0dc0": "Zakończone",
+  "456b8387dd2ccfed": "Niepowodzenie",
+  "7f9082282b6178fe": "Ostrzeżenie",
+  "9408a96bae574366": "Nie udało się odczytać historii.",
+  "5c3b903582b26a75": "Nie udało się odczytać starszych.",
+  "8f7e0c7b509557d1": "Nie udało się odczytać części tego, co się tu wydarzyło.",
+  "6c9de16c15be7c81": "Ta automatyzacja została usunięta.",
+  "51adff9446f772ae": "Pokaż starsze",
+  "b1e8f96532981e3d": [
+    "Ze startów, które się nie odbyły, przechowywanych jest tylko ",
+    ["count"],
+    " ostatnich."
+  ],
+  "1634284963571239": "Historia",
+  "525d322b7d640dc7": "Jeszcze się nie uruchomiła. Każde uruchomienie pojawi się tutaj wraz z tym, co zrobiła.",
+  "d2c89b16f1170cdf": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacje nadal działają, ale nie można ich tu pokazać.",
+  "c79932c3d6dad2a4": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacji nie można tu pokazać.",
+  "75d6b173d608f4d0": "Zobacz jak",
+  "0e8605f1fda7f3b2": "Automatyzacje są wyłączone.",
+  "e0ba31a8b02bd1a8": "Włącz",
+  "62ed7ca106c0375b": "Nie udało się odczytać automatyzacji.",
+  "c0efb210bead69e1": "Wczytywanie automatyzacji…",
+  "deeb3f46ecd00700": [["machine"], " nie odpowiedział."],
+  "2f826dc9c0e3b153": "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok się nie powiódł.",
+  "be44a94543902b37": [
+    "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok „",
+    ["step"],
+    "” się nie powiódł."
+  ],
+  "967d357c6ff47f72": "Co ją uruchamia",
+  "60157f05686757d0": "Nie można jej już odczytać",
+  "d17b51ca25e76d95": "Nie udało się odczytać, co ją uruchamia.",
+  "6cbb6051f9be3e73": ["Następnym razem ", ["when"]],
+  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
+  "4449771e792b8878": "Automatyzacje są na razie zatrzymane. Yunoo samo próbuje ponownie.",
+  "b49fd118a0456f5d": "Zobacz uruchomienie",
+  "8c1222ca4222afc7": "Tej automatyzacji tu nie ma",
+  "1233ab3a16c68f1f": "Usunięto ją albo znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
+  "71d7be15521c37d8": "Nie może się uruchomić",
+  "0f5b427987aa98b9": "Szkic",
+  "bdd70951eef90656": "Aktywna",
+  "38d62935b96ee5f0": "Wstrzymana",
+  "5553b5f728353cef": ["Zobacz uruchomienie: ", ["automation"]],
+  "2012ced357d8c997": "Żadna automatyzacja nie pasuje.",
+  "d23d1416da4684c1": "Nic jeszcze nie działa. Utwórz automatyzację na komputerze, a pojawi się tutaj.",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktywna"],
+        "few": [["count"], " aktywne"],
+        "many": [["count"], " aktywnych"],
+        "other": [["count"], " aktywnych"]
+      }
+    ]
+  ],
+  "292c39a895104191": "Połącz środowisko, aby zobaczyć jego automatyzacje.",
+  "a69c03101cfa0656": "Wszystkie",
+  "d8a0a7fd37718444": "Aktywne",
+  "ff9744622d869d5a": "Wstrzymane",
+  "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
+  "7b20edcf86001346": [["service"], " nie jest połączony"],
+  "7b67d054b8fb9da9": "Nie widzi tego, co obserwuje: brakuje narzędzia",
+  "019484f65693f3d2": ["Narzędzie dla ", ["service"], " nie jest zainstalowane"],
+  "d78269d366176513": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada",
+  "21f88aa0b1bdfea0": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie",
+  "e53ff4b8e487b23f": "Obserwowany stan już nie istnieje",
+  "d6c0e1bd92ba4b8d": "Obserwowana etykieta już nie istnieje",
+  "4efcb94a1c360925": "Nie widzi tego, co obserwuje",
+  "b5259d81113f81e0": "Opublikuj ją ponownie, aby znów działała",
+  "0cee1ccd8a4e4953": "Zmień jej kroki, a potem ją opublikuj, aby znów działała",
+  "581c251c13798dd4": "Jeszcze nie obserwuje: nie mogła odczytać projektu. Próbuje ponownie co minutę.",
+  "52f9ff85c7afbaa8": "Jeszcze nieopublikowana",
+  "93efe2d31392f93f": "Wstrzymano",
+  "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
+  "a4e59a231ef415b5": "Jeszcze nie działała",
+  "418c1721efc9c9e5": ["Działa od ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": zakończona"],
+  "eab07709f5ffa2ef": [["when"], ": zatrzymana przed końcem"],
+  "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
+  "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
+  "41859eab166b6f39": "w stanie nieznanym tej wersji Yunoo",
+  "e5c53813e256fccc": "dzisiaj",
+  "94462360aca2f916": "wczoraj",
+  "4a748b93515e6632": ["dzisiaj o ", ["time"]],
+  "c93553a31cf568c7": ["wczoraj o ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " o ", ["time"]],
+  "c4ffc10db2241eb9": [["service"], ": trzeba połączyć ponownie"],
+  "f5b664189cf5860b": ["narzędzie dla ", ["service"], " nie jest zainstalowane"],
+  "74f065be0e5153c2": [["service"], " nie odpowiada"],
+  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
+  "40fc7281be218f43": "brak aplikacji połączonej z projektem",
+  "4e5d11053839eb30": "projekt już nie istnieje",
+  "a0587e617106b132": "zgłoszenie lub pull request już nie istnieje",
+  "0fb02f578def3218": ["stan „", ["state"], "” już nie istnieje"],
+  "1644b974a74f0209": ["nie znaleziono workflow „", ["workflow"], "”"],
+  "524a3cd508fb343b": [["service"], " pozwala temu kontu tylko czytać"],
+  "73656ccc30e12da8": ["„", ["text"], "” to nie liczba"],
+  "027c6bb9809e0a84": "scalenie niezatwierdzone",
+  "be21580d435dfaba": "nowe commity od czasu zatwierdzenia",
+  "af5d13ca738809c4": [["service"], " nie przyjął kroku"],
+  "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
+  "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
+  "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
+  "089b55530c9397e7": [
+    "Narzędzie, którego Yunoo potrzebuje dla ",
+    ["service"],
+    ", nie jest zainstalowane na tym komputerze."
+  ],
+  "49659c12cef790e4": [["service"], " nie odpowiedział."],
+  "a32a0227bc5e882f": [["service"], " otrzymał zbyt wiele żądań i prosi o odczekanie."],
+  "7e759d098cf2d583": "Projekt tego kroku nie ma połączonej aplikacji dla zgłoszeń ani pull requestów.",
+  "617d0f07f5d4ff3e": "Projektu tego kroku nie ma już w Yunoo.",
+  "16f853de956b832f": "Nie znaleziono zgłoszenia lub pull requesta: usunięto je albo konto już go nie widzi.",
+  "a360560945df531e": [
+    "Krok przenosi zgłoszenie do „",
+    ["state"],
+    "”, a ",
+    ["service"],
+    " nie ma już tego stanu."
+  ],
+  "6ff4369b68fdbf8b": [
+    "Krok uruchamia workflow „",
+    ["workflow"],
+    "”, a nie ma go na tym komputerze."
+  ],
+  "e60c364bb5229858": ["Konto ", ["service"], " może tam czytać, ale nie pisać."],
+  "34ed92a25c1d1ebe": ["Krok porównuje liczby, a „", ["text"], "” nią nie jest."],
+  "4d2b4f3dff0d6620": "Żadne zatwierdzenie przed tym krokiem nie wskazało commita do scalenia: niczego nie scalono.",
+  "c6e6f211b77e274d": "Po zatwierdzeniu pojawiły się nowe commity: niczego nie scalono.",
+  "917faaa780c0f56d": "Krok został ponowiony i nic więcej nie zapisano.",
+  "3dec8ff0a7b1181a": "Ten krok pochodzi z nowszej wersji Yunoo.",
+  "b162f6aadb93cc58": "krok nie mógł się zakończyć",
+  "209a7a145ff494ea": "nie udało się odczytać opisu",
+  "c1ca49535570474c": "Krok nie mógł się zakończyć.",
+  "fa161198d5d91652": "Nie udało się odczytać opisu tego, co rozpoczęło uruchomienie.",
+  "cec540657daaef97": ["Nie udało się odczytać opisu ", ["item"], "."],
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wysłano wiadomość",
+        "few": ["wysłano ", ["count"], " wiadomości"],
+        "many": ["wysłano ", ["count"], " wiadomości"],
+        "other": ["wysłano ", ["count"], " wiadomości"]
+      }
+    ]
+  ],
+  "98234891661ceed3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wysłano prompt",
+        "few": ["wysłano ", ["count"], " prompty"],
+        "many": ["wysłano ", ["count"], " promptów"],
+        "other": ["wysłano ", ["count"], " promptu"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wykonano workflow",
+        "few": ["wykonano ", ["count"], " workflowy"],
+        "many": ["wykonano ", ["count"], " workflowów"],
+        "other": ["wykonano ", ["count"], " workflowu"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "komentarz oznaczony jako już opublikowany",
+        "few": [["count"], " komentarze oznaczone jako już opublikowane"],
+        "many": [["count"], " komentarzy oznaczonych jako już opublikowane"],
+        "other": [["count"], " komentarza oznaczonego jako już opublikowane"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "dodano komentarz",
+        "few": ["dodano ", ["count"], " komentarze"],
+        "many": ["dodano ", ["count"], " komentarzy"],
+        "other": ["dodano ", ["count"], " komentarza"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "utworzono zgłoszenie",
+        "few": ["utworzono ", ["count"], " zgłoszenia"],
+        "many": ["utworzono ", ["count"], " zgłoszeń"],
+        "other": ["utworzono ", ["count"], " zgłoszenia"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "zmieniono stan",
+  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
+  "371e27ce1822cfad": "ustawiono priorytet Pilny",
+  "3b554ab3d09d2902": "ustawiono priorytet Wysoki",
+  "8c4744b18bad99b8": "ustawiono priorytet Średni",
+  "2784c966644accf4": "ustawiono priorytet Niski",
+  "91cfc912c6524714": "usunięto priorytet",
+  "7c5809e1cc920dee": "zmieniono priorytet",
+  "90496d8a34284b13": "zmieniono etykiety",
+  "3cb6a17902e56c0d": "przypisano",
+  "7694774f30bd06d2": "scalono",
+  "a68d54eac964fad2": [["result"], " (po poprawce)"],
+  "207d3770a3e6e292": "nie uruchomiono, wcześniej ją wstrzymano",
+  "0c0f7d6ebb1ecbaf": "zignorowano, nie pasuje już do tego, co ją uruchamia",
+  "3f978d4b156da42c": "zakończone, nic do zapisania",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "bot wykonał pracę",
+        "few": "boty wykonały pracę",
+        "many": "boty wykonały pracę",
+        "other": "boty wykonały pracę"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
+  "bc89262b027859b2": "w toku…",
+  "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
+  "c4e29c2e9cb5becc": "bot pracuje",
+  "e5edc6e20534ba24": "czeka na swoją kolej",
+  "51d072c6f7316423": "czeka przed dalszym ciągiem",
+  "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
+  "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "347b078ab81da55d": "projekt",
+  "b13c5303c7477c5b": "zignorowano, poprzednie uruchomienie jeszcze trwało",
+  "64292ad79bfaa6d5": ["zignorowano, liczba uruchomień już oczekujących: ", ["count"]],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "odrzucono start zachowany podczas wstrzymania",
+        "few": ["odrzucono ", ["count"], " starty zachowane podczas wstrzymania"],
+        "many": ["odrzucono ", ["count"], " startów zachowanych podczas wstrzymania"],
+        "other": ["odrzucono ", ["count"], " startu zachowanego podczas wstrzymania"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["zignorowano, nie ma już stanu ", ["state"]],
+  "885cfc6369d5027b": ["zignorowano, nie ma już etykiety ", ["label"]],
+  "e9469d554dcbd66d": ["zignorowano, autorem nie jest ", ["author"]],
+  "d63a33bf64b7d4c3": ["zignorowano, nie należy już do zespołu ", ["team"]],
+  "26bdf82b119a691c": ["zignorowano, osobą przypisaną nie jest już ", ["person"]],
+  "4189ee4e1669e5b6": "nie udało się zatrzymać oczekującego uruchomienia, może się jeszcze rozpocząć",
+  "0f4c5cc657e7547e": ["wstrzymane przez: ", ["bot"]],
+  "d1662f802f09036b": ["wstrzymała się sama – liczba startów w ciągu godziny: ", ["count"]],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszły ",
+          ["count"],
+          " uruchomienia"
+        ],
+        "many": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomień"
+        ],
+        "one": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienie"
+        ],
+        "other": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienia"
+        ]
+      }
+    ]
+  ],
+  "f979daeed7c999f2": [
+    "wstrzymała się sama – liczba startów Twoich automatyzacji z botem w ciągu godziny: ",
+    ["count"]
+  ],
+  "c1522632c311caf5": [
+    "wstrzymała się sama – liczba startów Twoich automatyzacji z botem w ciągu godziny: ",
+    ["count"],
+    ". Najaktywniejsze: ",
+    ["automations"]
+  ],
+  "51a79cd943da43c5": "nie uruchomiono, Yunoo było wtedy wyłączone",
+  "a568f6c960c97825": "nie uruchomiono, Yunoo było wyłączone ponad dwanaście godzin",
+  "a9dcf87775524a46": [
+    "zbyt wiele zmian naraz w ",
+    ["project"],
+    ", liczba odczytanych najnowszych: ",
+    ["count"]
+  ],
+  "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
+  "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
+  "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " ma zbyt wiele etykiet, by sprawdzić, czy „",
+    ["label"],
+    "” nadal istnieje"
+  ],
+  "522e9e6851b87d1a": "zignorowano, utworzyła to automatyzacja",
+  "d7b4e30a267122f7": "zignorowano, tę zmianę wprowadziła automatyzacja",
+  "bf213356b48032f3": [
+    "niektóre starsze zgłoszenia z ",
+    ["project"],
+    " mogły już pasować, na razie nic nie uruchamiają"
+  ],
+  "479a791da6472ce3": [
+    "nie udało się jeszcze odczytać ",
+    ["project"],
+    ", to, co powstanie w międzyczasie, uruchomi ją później"
+  ],
+  "e26bed9a34f43223": [["service"], ": brak odpowiedzi dla ", ["project"]],
+  "9bc47c371866b504": [
+    "repozytorium ",
+    ["repository"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "70d7ceeb24f933e9": [
+    "projekt Jira ",
+    ["jiraProject"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "1962c13c40d7200d": [
+    "zespół ",
+    ["team"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "5f67e067ffa8947f": [
+    "od około godziny nie można znaleźć repozytorium ",
+    ["repository"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "18b7874884eaf3b7": [
+    "od około godziny nie można znaleźć projektu Jira ",
+    ["jiraProject"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "63872411c7503d85": [
+    "od około godziny nie można znaleźć zespołu ",
+    ["team"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "nic nie może uruchomić tej automatyzacji: dla ",
+    ["project"],
+    " nie można odczytać ani ",
+    ["first"],
+    ", ani ",
+    ["second"]
+  ],
+  "509cc63c20b91b0c": [
+    "nic nie może uruchomić tej automatyzacji: dla ",
+    ["project"],
+    " nie można odczytać ",
+    ["sources"]
+  ],
+  "a261d1f326412f89": ["repozytorium ", ["repository"], " znów odpowiada dla ", ["project"]],
+  "2834177aa234bcc2": ["projekt Jira ", ["jiraProject"], " znów odpowiada dla ", ["project"]],
+  "abb69e091f6eb732": ["zespół ", ["team"], " znów odpowiada dla ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " znów można odczytać"],
+  "b3c5588e814a0982": [["service"], " znów odpowiada dla ", ["project"]],
+  "9c568d78127faf6b": [["service"], ": brak połączenia, nie odczytano ", ["project"]],
+  "f7a364331c8f2092": [
+    "narzędzie dla ",
+    ["service"],
+    " nie było zainstalowane, nie odczytano ",
+    ["project"]
+  ],
+  "fb5ee4e04655693f": [["service"], ": prośba o odczekanie, nie odczytano ", ["project"]],
+  "102d10b6ff5a5ed4": [["project"], " nie ma połączonej aplikacji"],
+  "48560f12e066a594": "nie znaleziono jej projektu",
+  "00e51da6c85eeb2a": "wywołanie odrzucone, zbyt wiele nadeszło naraz",
+  "2ad0814846884156": "wywołanie odrzucone, jego podpis jest nieprawidłowy",
+  "04e266066a888e92": "wywołanie odrzucone, automatyzacja była wyłączona",
+  "b4741376acbaa2d7": "wywołanie odebrane, ale uruchomienie nie mogło się rozpocząć",
+  "da600724d396fe18": "zignorowano, to samo wywołanie nadeszło ponownie",
+  "9e84128fe4cc17dd": "nie zachowano, zbyt wiele startów już czekało",
+  "a5156427dc123b15": "jej adres został zamknięty na Internet: nie sprawdza już podpisu wywołań",
+  "c689a57327001084": "jej adres został zamknięty na Internet: nie uruchamia się już po wywołaniu",
+  "42263298bbe1b53d": "jej adres został zamknięty na Internet: Yunoo nie mogło ustalić, czy został otwarty tutaj, na przykład dlatego, że jego dane skopiowano lub przywrócono. Otwórz go ponownie, jeśli go potrzebujesz",
+  "cba7cfced7a91c18": "nie rozpoczęto żadnego uruchomienia z powodu nieznanego tej wersji Yunoo",
+  "025929798267d83d": [["line"], " (razy: ", ["count"], ")"],
+  "9e1628fd93520797": "[ukryto]",
+  "053eb728262a0585": [["first"], " i ", ["last"]],
+  "c5980282a646a427": ["dziś rano o ", ["time"]],
+  "fb2f1444dcfe5793": ["dziś po południu o ", ["time"]],
+  "7469ad6f8bd85920": ["dziś wieczorem o ", ["time"]],
+  "a9b96db6e04c65f1": [["date"]],
+  "268dae0b09025f0b": ["jutro o ", ["time"]],
+  "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
+  "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
+  "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],
+  "7263b5b7e63a0ed4": "Reszta zostanie odczytana, gdy jedno z nich się zakończy albo gdy jedno zatrzymasz.",
+  "c46799492288f943": "Reszta zostanie odczytana, gdy będzie miejsce.",
+  "b72618e405ee806e": ["około ", ["time"]],
+  "fd563acb52d107e0": ["jutro około ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia."],
+        "many": ["Czeka ", ["count"], " uruchomień."],
+        "one": ["Czeka ", ["count"], " uruchomienie."],
+        "other": ["Czeka ", ["count"], " uruchomienia."]
+      }
+    ]
+  ],
+  "eb8b82134827531e": ["Oczekujące starty: ", ["count"], ", to maksimum."],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]],
+        "many": ["Czeka ", ["count"], " uruchomień, przewidywany koniec: ", ["when"]],
+        "one": ["Czeka ", ["count"], " uruchomienie, przewidywany koniec: ", ["when"]],
+        "other": ["Czeka ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
+  "18d96754a7ddf1f6": [
+    "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",
+    ["count"],
+    ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
+  ],
+  "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
+  "7ae05af8e6978cb6": "Automatyzacja jest wstrzymana.",
+  "b9f033b9ebe47354": [
+    "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Oczekujące uruchomienia: ",
+    ["count"],
+    ", to maksimum. Reszta zostanie odczytana, gdy będzie miejsce."
+  ],
+  "3932dfbcfee2be38": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czekają ",
+          ["count"],
+          " uruchomienia."
+        ],
+        "many": [
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
+          ["count"],
+          " uruchomień."
+        ],
+        "one": [
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
+          ["count"],
+          " uruchomienie."
+        ],
+        "other": [
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
+          ["count"],
+          " uruchomienia."
+        ]
+      }
+    ]
+  ],
+  "eb08ecdb00b8a2eb": ["Codziennie o ", ["time"]],
+  "86d9a1a2f5d2a841": ["W każdy ", ["days"], " o ", ["time"]],
+  "5df26e869fb5ef1c": "Wyzwalacz z nowszej wersji",
+  "0e94786fa51c0839": "Zaktualizuj tę aplikację, aby go odczytać",
+  "ae575fb5f7f199e2": "Według zegara jej komputera",
+  "2b216db27a077978": ["Jednorazowo, ", ["time"]],
+  "84c0f29ab1454da3": "Tylko raz",
+  "f796a498fdc97ef0": "W kółko",
+  "3999555e1ce0fb23": "Gdy wywoła ją usługa",
+  "66cf6a3ace4b27d5": "Adres do wywołania",
+  "b72e8f72cbb9e9b3": "Start",
+  "048e76a0c75fd865": "Jeszcze nie wybrano",
+  "3595619162f4901e": "Gdy ją uruchomię",
+  "b7393f44d676a156": "Ręcznie",
+  "8d0e95300db259ca": ["Czas: ", ["zone"]],
+  "fa45d164b1f9ecb1": "Nowe zgłoszenie",
+  "88438dd5743c2272": ["Zgłoszenie dostaje etykietę ", ["to"]],
+  "a762c6fc3f581171": ["Zgłoszenie zostaje przypisane do ", ["to"]],
+  "d4ce8e99a844aa3d": ["Zgłoszenie przechodzi do ", ["to"]],
+  "2b2b73878d08c151": "Zgłoszenie się zmienia",
+  "d4622d749de501c6": "Nowy pull request",
+  "00c9b268b65659e8": "Włącz i uruchom je",
+  "661f34bd9c1edd2a": "Włącz bez uruchamiania ich",
+  "8111d7230fc246ea": "Nie udało się jej włączyć",
+  "23e4a9fb15cd9422": "Nie udało się jej wstrzymać",
+  "4666ca4799f8c86f": "Jeszcze nie może tak działać.",
   "25a5f752be33f3ec": [
     [
       "count",
@@ -12132,8 +12820,6 @@
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
   "d7fd5405856262ab": "Skrzynka odbiorcza",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
-  "deeb3f46ecd00700": [["machine"], " did not answer."],
-  "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -12221,19 +12907,6 @@
   "d80ba0b64baf79e6": "Zwęż panel",
   "8451b629b604f32b": ["Szerokość: ", ["width"], " pkt"],
   "47fdecb0b3a1d5c5": [["count"], "+"],
-  "b97b184f2abb71e2": "Automations",
-  "1b860f77fd99f982": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktywna"],
-        "few": [["count"], " aktywne"],
-        "many": [["count"], " aktywnych"],
-        "other": [["count"], " aktywnych"]
-      }
-    ]
-  ],
   "87528c382f69afd7": "Archives",
   "a8183b4c369bcec9": [["connected"], " z ", ["linked"]],
   "1c6faaa57a854e32": ["wersja ", ["version"]],
@@ -12753,7 +13426,6 @@
   "a5f0bcfda41e0b8c": "Wznów czytanie",
   "ee5965c6551e270b": "Przejdź do bieżącego miejsca",
   "da71f3e542e592d1": "Przygotowywanie do czytania",
-  "93efe2d31392f93f": "Wstrzymano",
   "1651b2b4470b3502": "Czytanie na głos",
   "49c5e715b09877f2": ["Szybkość odtwarzania: ", ["speed"], "×"],
   "60170ec8d73e9796": "Szybkość odtwarzania",
@@ -13754,7 +14426,6 @@
   "234faf7d865dd9e7": "Nie udało się przeszukać wiadomości wątku",
   "de4527462589ccca": ["Brak wątków w ", ["project"]],
   "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
-  "5d10a3131a8d5949": "Automatyzacja",
   "4fb2612d7b539d95": "Nie udało się wznowić kolejki",
   "88fd7892a67d9bac": "Otwiera tę wiadomość w composerze do edycji",
   "b5e9dcc6e500bf20": ["Wyślij teraz, wiadomość w kolejce ", ["number"]],

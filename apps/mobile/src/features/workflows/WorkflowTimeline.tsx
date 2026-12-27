@@ -24,14 +24,14 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 
-type StepTone = "working" | "input" | "quiet" | "done" | "failed" | "ended";
+export type StepTone = "working" | "input" | "quiet" | "done" | "failed" | "ended";
 
 // The rail's centre is 10pt in; a row is 36pt tall with its mark centred 18pt down. A fork's steps
 // are 32pt rows whose dots sit 39pt in and 16pt down, so the branch can be drawn without measuring.
 const ROW = 36;
 const SUB_ROW = 32;
 
-interface Palette {
+export interface Palette {
   readonly working: string;
   readonly input: string;
   readonly muted: string;
@@ -46,7 +46,7 @@ const colorOf = (
 ) => String((StyleSheet.flatten(style) as Record<string, unknown>)[key] ?? "transparent");
 
 /** The theme's colours for what is drawn rather than styled: marks and the branch. */
-function usePalette(): Palette {
+export function usePalette(): Palette {
   return {
     working: colorOf(useResolveClassNames("text-primary"), "color"),
     input: colorOf(useResolveClassNames("text-warning-foreground"), "color"),
@@ -58,7 +58,7 @@ function usePalette(): Palette {
 }
 
 /** A step's place on the rail: a ring, filled while it works, ticked when it is done. */
-function StepMark(props: { readonly tone: StepTone; readonly palette: Palette }) {
+export function StepMark(props: { readonly tone: StepTone; readonly palette: Palette }) {
   const { tone, palette } = props;
   const ring =
     tone === "working"
