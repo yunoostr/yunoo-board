@@ -111,7 +111,7 @@ const layerYunooHome = ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-sq
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig", (it) => {
   it.effect("does not migrate a yunoo home a running server owns", () =>
     Effect.gen(function* () {
-      const recorded = migrationManifest.at(-2)![0];
+      const recorded = Math.max(...migrationManifest.map(([id]) => id)) - 1;
       yield* migrateTo(recorded);
       yield* ownYunooHome();
 

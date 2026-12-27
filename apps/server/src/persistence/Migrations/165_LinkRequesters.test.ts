@@ -7,11 +7,11 @@ import { runMigrations } from "../Migrations.ts";
 
 const layer = it.layer(NodeSqliteClient.layer({ filename: ":memory:" }));
 
-layer("166_LinkRequesters", (it) => {
+layer("165_LinkRequesters", (it) => {
   it.effect("keeps the links there are, none of them known by a key yet", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 165 });
+      yield* runMigrations({ toMigrationInclusive: 164 });
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at
@@ -22,7 +22,7 @@ layer("166_LinkRequesters", (it) => {
       `;
       const links = sql`SELECT * FROM peer_environment_links`;
       const before = yield* links;
-      yield* runMigrations({ toMigrationInclusive: 166 });
+      yield* runMigrations({ toMigrationInclusive: 165 });
       assert.deepStrictEqual(
         yield* links,
         before.map((row) => ({ ...row, requester_id: null })),
