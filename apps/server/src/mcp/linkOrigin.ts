@@ -6,6 +6,7 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 
+import type { McpClientCaller } from "./McpInvocationContext.ts";
 import { assertFullAccess, type Caller } from "./threadAccess.ts";
 
 /**
@@ -53,6 +54,19 @@ export const assertSameLink = (
     ? Effect.void
     : Effect.fail(outsideLink(origin, `it may change only threads that link started.`));
 };
+
+/**
+ * Whether the calling workflow engine opened `target` for a step of its own, over this link or one
+ * made before it with the same key. Its link's fence and access then stop deciding what it may end.
+ */
+export const isOwnStep = (
+  client: McpClientCaller | undefined,
+  target: Pick<OrchestrationV2ThreadShell, "linkOrigin" | "workflowRun">,
+) =>
+  client?.workflowEngine === true &&
+  target.workflowRun !== undefined &&
+  target.linkOrigin !== undefined &&
+  client.provenSessions?.includes(target.linkOrigin.sessionId) === true;
 
 /** Fenced work never changes what the environment already has: projects, settings, scheduled runs. */
 export const assertNotLinked = (caller: Pick<Caller, "scope" | "caller">, what: string) => {

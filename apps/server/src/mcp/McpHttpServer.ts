@@ -34,6 +34,7 @@ import {
 import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
+import type { LinkRequester } from "../auth/LinkRequesters.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -170,6 +171,8 @@ export class McpClientAuthenticator extends Context.Service<
     readonly authenticate: (
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<McpInvocationContext.McpInvocationScope | undefined>;
+    /** Who a link session's workflow engine asks for. Undefined when it could not be read. */
+    readonly requesterOf: (sessionId: string) => Effect.Effect<LinkRequester | undefined>;
   }
 >()("yunoo/mcp/McpHttpServer/McpClientAuthenticator") {}
 
@@ -353,6 +356,12 @@ const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   { status: 403, headers: { "cache-control": "no-store" } },
 );
 
+// Under another name the engine would miss the thread it opened, and open a second one.
+const requesterUnread = HttpServerResponse.jsonUnsafe(
+  { error: "link_requester_unread", message: "Who asks could not be read. Try again." },
+  { status: 503, headers: { "cache-control": "no-store" } },
+);
+
 // Unanswered by then, the request goes on with forge tools listed, as when the lookup fails.
 const FORGE_LOOKUP_WAIT = Duration.seconds(1);
 
@@ -453,9 +462,20 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       request,
     );
     if (asked === undefined) return invalidModeLimit;
-    const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
+    const admitted = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
     const { automations, linkedEnvironments, workflows, threadGroups } = yield* settingsFlags;
-    if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
+    if (admitted.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
+    let limited = admitted;
+    // The engine alone is followed from link to link; everyone else there stays within this one.
+    if (admitted.client?.workflowEngine === true && Option.isSome(clients)) {
+      const requester = yield* clients.value.requesterOf(admitted.client.sessionId);
+      if (requester === undefined) return requesterUnread;
+      limited = {
+        ...admitted,
+        requestNamespace: requester.requesterId,
+        client: { ...admitted.client, provenSessions: requester.provenSessions },
+      };
+    }
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     // A hung forge CLI must not hold the request past the client's connect timeout, and an
     // abandoned wait must not interrupt the lookup, or every retry starts it over.

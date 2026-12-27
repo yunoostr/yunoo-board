@@ -29,6 +29,7 @@ import {
   assertNotLinked,
   assertSameLink,
   callerLinkOrigin,
+  isOwnStep,
 } from "./linkOrigin.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
@@ -232,6 +233,8 @@ export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.E
 export const writesThreads = <P, A, E, R>(
   threads: (params: P) => ReadonlyArray<ThreadId | undefined>,
   handle: (params: P) => Effect.Effect<A, E, R>,
+  /** What a workflow engine may do here to its own steps (`isOwnStep`) from before its link. */
+  ownSteps?: "continues" | "stops",
 ) =>
   declare(
     (params: P) =>
@@ -243,8 +246,12 @@ export const writesThreads = <P, A, E, R>(
             .getThreadShell(threadId)
             .pipe(Effect.mapError(unavailable));
           if (target !== null && target.deletedAt === null) {
-            yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
-            yield* assertSameLink(caller, target);
+            const own = ownSteps !== undefined && isOwnStep(caller.scope.client, target);
+            // The handler of a stop checks the thread's own modes again.
+            if (!own || ownSteps !== "stops") {
+              yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
+            }
+            if (!own) yield* assertSameLink(caller, target);
           }
         }
         // Modes can rise after this check; the orchestrator rechecks under lock and records refusal before handlers wrap errors.
