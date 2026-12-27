@@ -9494,6 +9494,7 @@
   "1576ca9943828f5c": "Oui",
   "8d237c21512045de": "Non",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Bot supprimé",
   "3a874a62e4aa1c94": "Vous n'avez pas encore de bot sur cet ordinateur.",
   "3888550b6f06a08c": "Créer un bot",
   "d662023a222797a9": "Choisir un bot",
@@ -9746,10 +9747,13 @@
   ],
   "772f75ad1bcdf277": ["Supprimer « ", ["name"], " » ? C'est définitif."],
   "7f3c04606cd293f4": "Elle n'a pas pu être supprimée.",
+  "c97274288fb946f2": "Cette proposition n'a pas pu être lue.",
   "1280c53ca7d3d15f": "Voir la nouvelle ? Ce que vous avez changé ici n'est pas enregistré et sera perdu.",
   "447a926dccccd1f5": "Voir la nouvelle",
   "0c3762a6320dd162": ["« ", ["name"], " » ajoutée"],
   "b174e466af306f96": ["« ", ["name"], " » retirée"],
+  "61bcdf6edc0255f7": "Appliquer les changements ?",
+  "1d820ebdb44991c8": "Appliquer les changements",
   "43128fb9cc220b3c": "Tout est enregistré, mais elle n'a pas pu être activée.",
   "a6f3b05ce5d5818b": ["Jeter « ", ["name"], " » ? Impossible de revenir en arrière."],
   "21076b5c433ea49c": "Jeter",
@@ -9759,6 +9763,7 @@
   "9dda7f717294f8d2": ["Ajouter une étape après « ", ["name"], " »"],
   "9dd9256953274e02": ["Ajouter une étape sur le chemin « Oui » de « ", ["name"], " »"],
   "83c3d51bd5425222": ["Ajouter une étape sur le chemin « Non » de « ", ["name"], " »"],
+  "febd84e62be8d80e": "Ce brouillon a été décidé ailleurs entre-temps. Ce que vous avez changé ici n'est pas enregistré.",
   "ee7c5973a5af3a62": "Fil d'Ariane de l'automatisation",
   "9265f66f94ed4c66": "Nom de l'automatisation",
   "944e2e8c1bcfe80d": ["Renommer « ", ["name"], " »"],
@@ -9797,8 +9802,6 @@
   "3e857ea92e98e44e": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la pour la remettre en marche.",
   "10d111f3bca5e174": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau avant de l'activer.",
   "a1ed4b487744fd78": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la avant de l'activer.",
-  "31e7bed9f3102dd0": "De ce qui est arrivé entre-temps, seuls les départs déjà en attente pourront encore partir.",
-  "261c99aa1521fb24": "Ce qui est arrivé entre-temps ne lancera rien.",
   "c6bf9a1c54204423": "Son compte n'est pas connecté : elle ne voit pas ce qu'elle surveille.",
   "81a1bd68f5f270a9": [["service"], " n'est pas connecté : elle ne voit pas ce qu'elle surveille."],
   "416d867bba320b95": "Un outil n'est pas installé sur cet ordinateur : elle ne voit pas ce qu'elle surveille.",
@@ -9936,7 +9939,6 @@
   "26258467e9153704": "Il n'y a plus rien à relire ici.",
   "ad2bc041963136b3": [["name"], " la refait. Elle s'affichera ici dès qu'elle sera prête."],
   "d43fbb52b60e7ee5": [["name"], " l'a retirée, ou l'automatisation concernée a été supprimée."],
-  "c97274288fb946f2": "Cette proposition n'a pas pu être lue.",
   "c12441b53658a38b": "Voir les automatisations",
   "debc3121f8bc7cdf": [["label"], " : changement, avec les mêmes mots"],
   "33f26ea7b031bbfb": "rien",
@@ -9970,7 +9972,6 @@
   "323617c99d1b4095": "Elle n'est pas activée, et le reste une fois ce changement appliqué.",
   "87af4177f2d2e35d": "Elle est en pause, et le reste une fois ce changement appliqué.",
   "e0ba31a8b02bd1a8": "Activer",
-  "1d820ebdb44991c8": "Appliquer les changements",
   "349c13f53e49715c": "Rien : elle est déjà comme votre automatisation.",
   "11d1a1a47db659e5": "Appliquer cette proposition les fait tourner aussi.",
   "1f8ab1baecf23693": "Elle n'a pas été essayée.",
@@ -10354,6 +10355,22 @@
   "969e6adce536dcf0": "Vos automatisations",
   "38d4ef9e9f09163c": "Ce qui se lance tout seul, avec ou sans vos bots.",
   "d26ab2b34291d5e5": "À relire",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ce qui la démarre change : le ", ["count"], " départ en attente sera abandonné."],
+        "other": [
+          "Ce qui la démarre change : les ",
+          ["count"],
+          " départs en attente seront abandonnés."
+        ]
+      }
+    ]
+  ],
+  "31e7bed9f3102dd0": "De ce qui est arrivé entre-temps, seuls les départs déjà en attente pourront encore partir.",
+  "261c99aa1521fb24": "Ce qui est arrivé entre-temps ne lancera rien.",
   "4379c75c7454a452": [["count"], " exécutions attendent leur tour, c'est le maximum."],
   "fcd46f3ceeff4934": [["count"], " exécutions sont bloquées par une erreur, c'est le maximum."],
   "aed2b9bef990155b": [["count"], " exécutions attendent, c'est le maximum."],

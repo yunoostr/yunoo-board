@@ -9526,6 +9526,7 @@
   "1576ca9943828f5c": "Ja",
   "8d237c21512045de": "Nein",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Gelöschter Bot",
   "3a874a62e4aa1c94": "Sie haben auf diesem Computer noch keinen Bot.",
   "3888550b6f06a08c": "Bot erstellen",
   "d662023a222797a9": "Einen Bot wählen",
@@ -9779,10 +9780,13 @@
   "f50e56546d8236b4": ["„", ["name"], "“ löschen? Der laufende Durchlauf stoppt sofort."],
   "772f75ad1bcdf277": ["„", ["name"], "“ löschen? Das lässt sich nicht rückgängig machen."],
   "7f3c04606cd293f4": "Sie konnte nicht gelöscht werden.",
+  "c97274288fb946f2": "Dieser Vorschlag konnte nicht gelesen werden.",
   "1280c53ca7d3d15f": "Den neuen ansehen? Was Sie hier geändert haben, ist nicht gespeichert und geht verloren.",
   "447a926dccccd1f5": "Den neuen ansehen",
   "0c3762a6320dd162": ["„", ["name"], "“ hinzugefügt"],
   "b174e466af306f96": ["„", ["name"], "“ entfernt"],
+  "61bcdf6edc0255f7": "Änderungen übernehmen?",
+  "1d820ebdb44991c8": "Änderungen übernehmen",
   "43128fb9cc220b3c": "Alles ist gespeichert, aber sie konnte nicht aktiviert werden.",
   "a6f3b05ce5d5818b": ["„", ["name"], "“ verwerfen? Das kann nicht rückgängig gemacht werden."],
   "21076b5c433ea49c": "Verwerfen",
@@ -9792,6 +9796,7 @@
   "9dda7f717294f8d2": ["Einen Schritt nach „", ["name"], "“ hinzufügen"],
   "9dd9256953274e02": ["Einen Schritt auf dem „Ja“-Weg von „", ["name"], "“ hinzufügen"],
   "83c3d51bd5425222": ["Einen Schritt auf dem „Nein“-Weg von „", ["name"], "“ hinzufügen"],
+  "febd84e62be8d80e": "Über diesen Entwurf wurde inzwischen anderswo entschieden. Was Sie hier geändert haben, ist nicht gespeichert.",
   "ee7c5973a5af3a62": "Brotkrumen der Automatisierung",
   "9265f66f94ed4c66": "Name der Automatisierung",
   "944e2e8c1bcfe80d": ["„", ["name"], "“ umbenennen"],
@@ -9833,8 +9838,6 @@
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
   "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
   "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
-  "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
-  "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
   "416d867bba320b95": "Ein Werkzeug ist auf diesem Computer nicht installiert: Sie sieht nicht, was sie beobachtet.",
@@ -9975,7 +9978,6 @@
     ["name"],
     " hat ihn zurückgenommen, oder die betroffene Automatisierung wurde gelöscht."
   ],
-  "c97274288fb946f2": "Dieser Vorschlag konnte nicht gelesen werden.",
   "c12441b53658a38b": "Automatisierungen ansehen",
   "debc3121f8bc7cdf": [["label"], ": geändert, mit denselben Worten"],
   "33f26ea7b031bbfb": "nichts",
@@ -10009,7 +10011,6 @@
   "323617c99d1b4095": "Sie ist nicht aktiviert und bleibt es nach dem Übernehmen.",
   "87af4177f2d2e35d": "Sie ist pausiert und bleibt es nach dem Übernehmen.",
   "e0ba31a8b02bd1a8": "Aktivieren",
-  "1d820ebdb44991c8": "Änderungen übernehmen",
   "349c13f53e49715c": "Nichts: Ihre Automatisierung ist schon so.",
   "11d1a1a47db659e5": "Wenn Sie diesen Vorschlag übernehmen, laufen auch sie.",
   "1f8ab1baecf23693": "Sie wurde nicht getestet.",
@@ -10406,6 +10407,22 @@
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "d26ab2b34291d5e5": "Zu prüfen",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Der Auslöser ändert sich: Der ", ["count"], " wartende Start wird verworfen."],
+        "other": [
+          "Der Auslöser ändert sich: Die ",
+          ["count"],
+          " wartenden Starts werden verworfen."
+        ]
+      }
+    ]
+  ],
+  "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
+  "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."

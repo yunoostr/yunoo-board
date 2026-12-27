@@ -10,6 +10,7 @@ import {
   type AutomationProblem,
   type AutomationProposal,
   type AutomationProposalEnd,
+  type AutomationSummary,
   AutomationStep,
   AutomationTrigger,
   type AutomationUpdateDraftInput,
@@ -68,6 +69,9 @@ const server = vi.hoisted(() => ({
   turns: [] as Array<string>,
   /** The states and labels its tracker has; null when they did not come. */
   names: null as AutomationNames | null,
+  /** What the general list says of the automation, and the services it gives. */
+  summary: null as AutomationSummary | null,
+  services: {} as NonNullable<Automation["services"]>,
   listeners: new Set<() => void>(),
   /** What the live list gives: another object each time it is told. */
   live: {
@@ -140,6 +144,20 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useConnectedEnvironmentIds: () => ["mac" as EnvironmentId],
 }));
+vi.mock(import("~/state/automations"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useAutomationProposals: () =>
+      useSyncExternalStore(
+        (listener) => {
+          server.listeners.add(listener);
+          return () => server.listeners.delete(listener);
+        },
+        () => server.live,
+      ).proposals.map((proposal) => ({ environmentId: mac, proposal })),
+  };
+});
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useBotsOf: (environmentId) => ({
@@ -184,8 +202,8 @@ vi.mock(import("~/state/query"), async (original) => {
     }
     if (label.includes("automations:list")) {
       const list: AutomationListResult = {
-        automations: [],
-        services: { p: { issues: "linear", pullRequests: "github" } },
+        automations: server.summary === null ? [] : [server.summary],
+        services: server.services,
       };
       return gives(list);
     }
@@ -235,6 +253,12 @@ vi.mock("~/state/use-atom-command", () => ({
     }
     const own = server.automation;
     if (command === "ask-bot") return AsyncResult.success({ threadId: "t2" });
+    if (command === "create") {
+      const { graph, name = "" } = call.input;
+      const made = { ...owned(graph ?? chain()), id: AutomationId.make("a2"), name };
+      server.automation = made;
+      return AsyncResult.success(made);
+    }
     if (own === null) {
       return AsyncResult.failure(Cause.fail(new AutomationNotFoundError({ id })));
     }
@@ -345,6 +369,8 @@ const freshStart = async () => {
   server.shell = null;
   server.turns = [];
   server.names = null;
+  server.summary = null;
+  server.services = { p: { issues: "linear", pullRequests: "github" } };
   return { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
 };
 
@@ -567,6 +593,94 @@ it.each([true, false])(
   },
 );
 
+const cutOff = async (screen: Screen) => {
+  server.fails.set("keep-proposal", new Error("The connection was lost."));
+  await typeName(screen, "Tell me");
+  await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+};
+const decidedElsewhere = /^This draft was decided somewhere else meanwhile\./;
+
+it.each(["applied", "kept"])(
+  "%s somewhere else while the owner types, what they typed can go to its draft",
+  async (outcome) => {
+    await using _start = await freshStart();
+    await using screen = await open(proposed());
+    await cutOff(screen);
+    await happens(() => {
+      server.automation = owned(chain(study, notify));
+      end(outcome);
+    });
+    await expect.element(screen.getByText(decidedElsewhere)).toBeVisible();
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name of the step" }))
+      .toHaveValue("Tell me");
+    await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+    expect(pathOf(screen)).toBe("/");
+    // An answer that is lost loses nothing typed, and it can be done again.
+    server.fails.set("update-draft", new Error("The connection was lost."));
+    const keep = screen.getByRole("button", { name: "Keep my version" });
+    await userEvent.click(keep);
+    await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+    await userEvent.click(keep);
+    await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+    expect(draftTitles()).toEqual([study.title, "Tell me"]);
+    // What runs is what was decided.
+    expect(server.automation?.published).toEqual(chain(study, notify));
+    expect(asked()).not.toContain("create");
+  },
+);
+
+it("refused somewhere else while the owner types, what they typed can be an automation", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await cutOff(screen);
+  await happens(() => end("refused"));
+  await expect.element(screen.getByText(decidedElsewhere)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a2"));
+  expect(draftTitles()).toEqual([study.title, "Tell me"]);
+  expect(server.automation?.name).toBe("Tri des issues");
+  // Nor is it sent again as this canvas closes.
+  await screen.unmount();
+  expect(asked().filter((command) => command === "create")).toHaveLength(1);
+  expect(asked().at(-1)).toBe("create");
+});
+
+it("ended somewhere else with nothing typed, or once that is undone, says what became of it", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await cutOff(screen);
+  await happens(() => end("refused"));
+  await expect.element(screen.getByText(decidedElsewhere)).toBeVisible();
+  const name = screen.getByRole("textbox", { name: "Name of the step" });
+  await userEvent.clear(name);
+  await expect.element(screen.getByText("What Hugo prepared was refused.")).toBeVisible();
+  expect(asked()).not.toContain("create");
+});
+
+it("reviews at once what its bot proposes for the draft its owner took over", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await typeName(screen, "Tell me");
+  await vi.waitFor(() => expect(draftTitles()).toEqual([study.title, "Tell me"]));
+  await happens(() => {
+    server.proposal = change({ stamp: "s2", automation: server.automation });
+  });
+  const review = screen.getByRole("button", { name: "Review" });
+  await expect.element(review).toBeVisible();
+  // What is being typed is saved first: the change is shown against it.
+  await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), " now");
+  server.fails.set("read-proposal", new Error("The connection was lost."));
+  await userEvent.click(review);
+  await expect.element(screen.getByText("This proposal could not be read.")).toBeVisible();
+  expect(draftTitles()).toEqual([study.title, "Tell me now"]);
+  await userEvent.click(review);
+  await expect.element(screen.getByText("Changed by Hugo").first()).toBeVisible();
+  // What becomes of that one is news again.
+  await happens(() => end("refused"));
+  await expect.element(screen.getByText("What Hugo prepared was refused.")).toBeVisible();
+});
+
 it("a service that starts it has its address and key once it is the owner's draft", async () => {
   await using _start = await freshStart();
   await using screen = await open(
@@ -619,6 +733,90 @@ it("applies a change and goes to its automation", async () => {
   await using _start = await freshStart();
   await using screen = await open(change());
   await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asked()).toEqual(["apply-proposal"]);
+});
+
+const listed = (extra: Partial<AutomationSummary> = {}): AutomationSummary => {
+  const { draft: _draft, published: _published, ...summary } = owned(chain(study));
+  return { ...summary, lastRun: null, ...extra };
+};
+const elsewhere: AutomationTrigger = { type: "issueOpened", project: "q" };
+const dropped =
+  "Apply the changes?\nWhat starts it changes: the 3 starts that are waiting will be dropped.";
+const givenUp = "Apply the changes?\nWhat came in meanwhile will start nothing.";
+const stillGoes =
+  "Apply the changes?\nOf what came in meanwhile, only the starts already waiting can still go.";
+const stuck = { ...owned(chain(study)), published: null };
+
+it.each<{
+  readonly what: string;
+  readonly summary: Partial<AutomationSummary>;
+  readonly proposal: Partial<AutomationProposal>;
+  readonly says: string | null;
+}>([
+  {
+    what: "starts that wait, for another start",
+    summary: { heldStarts: 3 },
+    proposal: { graph: { ...chain(notify), trigger: elsewhere } },
+    says: dropped,
+  },
+  {
+    what: "starts that wait, for the same start",
+    summary: { heldStarts: 3 },
+    proposal: { graph: chain(notify) },
+    says: null,
+  },
+  {
+    what: "nothing that waits, for another start",
+    summary: {},
+    proposal: { graph: { ...chain(notify), trigger: elsewhere } },
+    says: null,
+  },
+  {
+    what: "one that cannot start, which gives up what came in",
+    summary: { cannotStart: "publish", publishGivesUp: true },
+    proposal: { automation: stuck, graph: chain(notify) },
+    says: givenUp,
+  },
+  {
+    what: "one that cannot start, whose starts that wait still go",
+    summary: { cannotStart: "publish", publishGivesUp: true, publishKeepsHeld: true },
+    proposal: { automation: stuck, graph: chain(notify) },
+    says: stillGoes,
+  },
+  {
+    what: "one that cannot start, for another start than its draft",
+    summary: { cannotStart: "publish", publishGivesUp: true, publishKeepsHeld: true },
+    proposal: { automation: stuck, graph: { ...chain(notify), trigger: elsewhere } },
+    says: givenUp,
+  },
+  {
+    what: "one that cannot start, which gives up nothing",
+    summary: { cannotStart: "publish" },
+    proposal: { automation: stuck, graph: chain(notify) },
+    says: null,
+  },
+])("before it is applied, says what is lost of $what", async ({ summary, proposal, says }) => {
+  await using _start = await freshStart();
+  server.summary = listed(summary);
+  await using screen = await open(change(proposal));
+  const apply = screen.getByRole("button", { name: "Apply the changes" });
+  {
+    using asks = confirmHost(false);
+    await userEvent.click(apply);
+    if (says === null) {
+      await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+      expect(asks.questions).toEqual([]);
+      return;
+    }
+    await vi.waitFor(() => expect(asks.questions).toEqual([says]));
+    // Told no, nothing is applied; told yes, it is.
+    await expect.element(apply).toBeEnabled();
+    expect(asked()).toEqual([]);
+  }
+  using _yes = confirmHost(true);
+  await userEvent.click(apply);
   await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
   expect(asked()).toEqual(["apply-proposal"]);
 });
@@ -1127,7 +1325,7 @@ const unknown: typeof written = [
       brief: lost,
       answers: [{ key: "due", label: "Due on", kind: "date" }],
     },
-    reads: { bot: /no-such-bot/, brief: isLost, answers: /Due on[^]*date/ },
+    reads: { bot: /Deleted bot/, brief: isLost, answers: /Due on[^]*date/ },
   },
   {
     part: { id: "it", title: "It", type: "pullRequest", action: "close", pullRequest: lost },
@@ -1341,6 +1539,21 @@ it.each<{
       .element(screen.getByRole("combobox", { name: "Project" }))
       .toHaveTextContent(shown);
   }
+});
+
+it("says that the bot of a step was deleted, in the change as in the settings", async () => {
+  await using _start = await freshStart();
+  const gone = BotId.make("no-such-bot");
+  await using screen = await open(change({ graph: chain({ ...study, bot: gone }) }));
+  await expect.element(screen.getByText("Changed by Hugo")).toBeVisible();
+  expect(seenIn(document.body)).toContain("Deleted bot");
+  expect(seenIn(document.body)).not.toContain("no-such-bot");
+  await openCard("study");
+  await expect
+    .element(page.getByRole("button", { name: "Bot", exact: true }))
+    .toHaveTextContent("Deleted bot");
+  expect(seenIn(document.body)).toContain("Deleted bot");
+  expect(seenIn(document.body)).not.toContain("no-such-bot");
 });
 
 it("knows the service of a project named by its folder", async () => {

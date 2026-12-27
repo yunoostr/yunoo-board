@@ -9456,6 +9456,7 @@
   "1576ca9943828f5c": "Sí",
   "8d237c21512045de": "No",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Bot eliminado",
   "3a874a62e4aa1c94": "Todavía no tienes ningún bot en este ordenador.",
   "3888550b6f06a08c": "Crear un bot",
   "d662023a222797a9": "Elegir un bot",
@@ -9697,10 +9698,13 @@
   "f50e56546d8236b4": ["¿Eliminar «", ["name"], "»? Su ejecución en curso se detiene ahora."],
   "772f75ad1bcdf277": ["¿Eliminar «", ["name"], "»? No se puede deshacer."],
   "7f3c04606cd293f4": "No se pudo eliminar.",
+  "c97274288fb946f2": "No se pudo leer esta propuesta.",
   "1280c53ca7d3d15f": "¿Ver el nuevo? Lo que has cambiado aquí no está guardado y se perderá.",
   "447a926dccccd1f5": "Ver el nuevo",
   "0c3762a6320dd162": ["«", ["name"], "» añadido"],
   "b174e466af306f96": ["«", ["name"], "» quitado"],
+  "61bcdf6edc0255f7": "¿Aplicar los cambios?",
+  "1d820ebdb44991c8": "Aplicar los cambios",
   "43128fb9cc220b3c": "Todo está guardado, pero no se pudo activar.",
   "a6f3b05ce5d5818b": ["¿Descartar «", ["name"], "»? No se puede deshacer."],
   "21076b5c433ea49c": "Descartar",
@@ -9710,6 +9714,7 @@
   "9dda7f717294f8d2": ["Añadir un paso después de «", ["name"], "»"],
   "9dd9256953274e02": ["Añadir un paso en el camino «Sí» de «", ["name"], "»"],
   "83c3d51bd5425222": ["Añadir un paso en el camino «No» de «", ["name"], "»"],
+  "febd84e62be8d80e": "Mientras tanto, este borrador se decidió en otro lugar. Lo que has cambiado aquí no está guardado.",
   "ee7c5973a5af3a62": "Ruta de la automatización",
   "9265f66f94ed4c66": "Nombre de la automatización",
   "944e2e8c1bcfe80d": ["Cambiar el nombre de «", ["name"], "»"],
@@ -9748,8 +9753,6 @@
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
   "10d111f3bca5e174": "Esta automatización no puede iniciarse. Publícala de nuevo antes de activarla.",
   "a1ed4b487744fd78": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala antes de activarla.",
-  "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
-  "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "c6bf9a1c54204423": "Su cuenta no está conectada: no ve lo que vigila.",
   "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
   "416d867bba320b95": "Falta instalar una herramienta en este equipo: no ve lo que vigila.",
@@ -9883,7 +9886,6 @@
   "26258467e9153704": "Ya no hay nada que revisar aquí.",
   "ad2bc041963136b3": [["name"], " la está rehaciendo. Aparecerá aquí cuando esté lista."],
   "d43fbb52b60e7ee5": [["name"], " la retiró, o se eliminó la automatización que cambia."],
-  "c97274288fb946f2": "No se pudo leer esta propuesta.",
   "c12441b53658a38b": "Ver las automatizaciones",
   "debc3121f8bc7cdf": [["label"], ": cambia, con las mismas palabras"],
   "33f26ea7b031bbfb": "nada",
@@ -9917,7 +9919,6 @@
   "323617c99d1b4095": "No está activada, y seguirá así tras aplicar esto.",
   "87af4177f2d2e35d": "Está en pausa, y seguirá así tras aplicar esto.",
   "e0ba31a8b02bd1a8": "Activar",
-  "1d820ebdb44991c8": "Aplicar los cambios",
   "349c13f53e49715c": "Nada: ya es igual que tu automatización.",
   "11d1a1a47db659e5": "Al aplicar esta propuesta también se ejecutarán.",
   "1f8ab1baecf23693": "No se probó.",
@@ -10298,6 +10299,22 @@
   "969e6adce536dcf0": "Sus automatizaciones",
   "38d4ef9e9f09163c": "Lo que se inicia solo, con o sin sus bots.",
   "d26ab2b34291d5e5": "Por revisar",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Lo que la inicia cambia: se descartará el ", ["count"], " inicio que espera."],
+        "other": [
+          "Lo que la inicia cambia: se descartarán los ",
+          ["count"],
+          " inicios que esperan."
+        ]
+      }
+    ]
+  ],
+  "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
+  "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "4379c75c7454a452": [["count"], " ejecuciones esperan su turno, es el máximo."],
   "fcd46f3ceeff4934": [["count"], " ejecuciones están bloqueadas por un error, es el máximo."],
   "aed2b9bef990155b": [["count"], " ejecuciones están en espera, es el máximo."],

@@ -37,7 +37,7 @@ import { AnyBot, useStepBots } from "./AutomationBotStep";
 import { useQueueFullText, useReleasingText } from "./automationHeld";
 import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { useOpening } from "./automationRunText";
-import { servicePresentation } from "./automationStepText";
+import { servicePresentation, useServicesAt } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
 import { useWithheldText } from "./withheldText";
@@ -159,6 +159,7 @@ function ProposalRow(props: {
   const bots = useStepBots(environmentId, false);
   const bot = useProposalBotName(bots, proposal.botId);
   const kind = proposal.trigger === "pullRequestOpened" ? "pullRequests" : "issues";
+  const servicesAt = useServicesAt(environmentId, props.services);
   const at = when.past(proposal.updatedAt);
   const open = () =>
     void navigate({
@@ -171,11 +172,7 @@ function ProposalRow(props: {
       icon={
         <TriggerIcon
           trigger={proposal.trigger}
-          service={
-            proposal.triggerProject === null
-              ? undefined
-              : (props.services[proposal.triggerProject]?.[kind] ?? undefined)
-          }
+          service={servicesAt(proposal.triggerProject ?? undefined)?.[kind] ?? undefined}
         />
       }
       name={proposal.name}

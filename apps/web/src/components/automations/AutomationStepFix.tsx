@@ -31,7 +31,7 @@ import { Textarea } from "../ui/textarea";
 import { Choice, Field, Missing, StillToFill } from "./automationFields";
 import type { Outcome } from "./AutomationRunActions";
 import { LabelsField, StateField, useNames } from "./AutomationStepPanel";
-import { servicePresentation } from "./automationStepText";
+import { servicePresentation, useProjectAt } from "./automationStepText";
 import { useWithheldField, useWithheldText } from "./withheldText";
 
 /** What a person changed of a failed step and has not sent yet. */
@@ -348,6 +348,7 @@ function Fields(props: {
   const hidden = useWithheldField();
   const problemText = useProblemText(kind);
   const names = useNames(environmentId, known.project);
+  const project = useProjectAt(environmentId)(known.project);
   const lookUp = useAtomCommand(automationEnvironment.fixItem, { reportFailure: false });
   const values = { ...known.values, ...draft?.values };
   const item = draft?.item ?? known.item;
@@ -387,7 +388,7 @@ function Fields(props: {
           <ItemField
             environmentId={environmentId}
             kind={kind}
-            project={known.project}
+            project={project?.id ?? known.project}
             address={values.item}
             item={item}
             busy={draft?.isChoosing === true}

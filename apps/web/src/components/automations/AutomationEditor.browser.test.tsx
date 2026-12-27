@@ -22,7 +22,10 @@ import {
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { AsyncResult } from "effect/reactivity";
@@ -85,6 +88,9 @@ const server = vi.hoisted(() => ({
   runSource: null as AutomationRunSource | null,
   /** Whether the thread of the bot at work has a question open; null before it is known. */
   threadAsks: null as boolean | null,
+  /** The projects of its machine, and the services the server gives for them. */
+  projects: [] as ReadonlyArray<EnvironmentProject>,
+  services: {} as NonNullable<Automation["services"]>,
   /** The bots of its machine. */
   bots: [] as Array<Bot>,
   /** What to do with the starts kept while paused, as each turning on asked. */
@@ -107,7 +113,7 @@ const automation = (id = "a1"): Automation => ({
     problems: [],
   },
   published: server.published,
-  services: { p: { issues: "github", pullRequests: "github" } },
+  services: server.services,
 });
 
 /** Whether the server is connected yet, as the sidebar's connection says it. */
@@ -143,6 +149,7 @@ vi.mock(import("~/state/bots"), async (original) => ({
 
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
+  useProjects: () => server.projects,
   useThreadShell: () =>
     server.threadAsks === null
       ? null
@@ -356,6 +363,8 @@ const freshServer = () => {
   server.tryFails = null;
   server.threadAsks = null;
   server.bots = [];
+  server.projects = [];
+  server.services = { p: { issues: "github", pullRequests: "github" } };
   server.heldAsked = [];
   connection.ids = ["mac" as EnvironmentId];
 };
@@ -2764,6 +2773,125 @@ it("says a bot could not finish, on its card and above", async () => {
   await expect.element(last.getByRole("listitem").getByText("Hugo could not finish")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: /Hugo could not finish/ })).toBeVisible();
   await expect.element(screen.getByText(/^Running/)).not.toBeInTheDocument();
+});
+
+const github = { issues: "github", pullRequests: "github" };
+const projectsOf = (...ids: ReadonlyArray<string>) =>
+  ids.map((id): EnvironmentProject => ({
+    id: ProjectId.make(id),
+    environmentId: "mac" as EnvironmentId,
+    title: `Project ${id}`,
+    workspaceRoot: `/work/${id}`,
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+  }));
+
+it.each([
+  { told: "by its id", services: { a: github, p: github } },
+  { told: "by its folder", services: { a: github, "/work/p": github } },
+  { told: "not at all", services: { a: github } },
+])(
+  "a step added after a start on a folder acts on that project, its services told $told",
+  async ({ services }) => {
+    freshServer();
+    server.projects = projectsOf("a", "p");
+    server.services = services;
+    server.graph = { ...onIssue([]), trigger: { type: "issueOpened", project: "/work/p" } };
+    await using _screen = await render(editor());
+    await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+    await userEvent.click(page.getByRole("button", { name: /^GitHub/ }));
+    await vi.waitFor(() => expect(lastStep()).toMatchObject({ type: "issue", project: "p" }));
+  },
+);
+
+it("names the service of a folder the server tells by its name alone", async () => {
+  freshServer();
+  server.projects = projectsOf("p");
+  server.services = { "/work/p": { issues: "linear", pullRequests: null } };
+  server.graph = { ...onIssue([]), trigger: { type: "issueOpened", project: "/work/p" } };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Linear, Project p")).toBeVisible();
+});
+
+it("a step of a service the project of its start does not have acts on one that has it", async () => {
+  freshServer();
+  server.projects = projectsOf("a", "p");
+  server.services = { a: github, p: { issues: "linear", pullRequests: null } };
+  server.graph = { ...onIssue([]), trigger: { type: "issueOpened", project: "/work/p" } };
+  await using _screen = await render(editor());
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await userEvent.click(page.getByRole("button", { name: /^GitHub/ }));
+  await vi.waitFor(() => expect(lastStep()).toMatchObject({ type: "issue", project: "a" }));
+});
+
+it("only opened, a step or a start with a value it does not know is never written again", async () => {
+  freshServer();
+  server.projects = projectsOf("p");
+  const step = { id: "tag", title: "Tag it", type: "issue", issue: [{ text: "VEL-9" }] } as const;
+  const graph: AutomationGraph = {
+    ...onIssue([
+      { ...step, action: "setPriority", project: "p", priority: "blocker" },
+      { ...step, id: "say", title: "Say it", action: "comment", project: "/work/p" },
+      { id: "study", title: "Study it", type: "bot", bot: "no-such-bot", brief: [{ text: "Hi" }] },
+    ]),
+    trigger: { type: "issueOpened", project: "/work/p" },
+  };
+  server.graph = graph;
+  using _timers = fakeTimers();
+  await using screen = await render(editor());
+  for (const card of ["tag", "say", "study", "trigger"]) {
+    await openCard(card);
+    await openedPanel();
+    // Past the delay after which a change is sent.
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  expect(server.saves).toEqual([]);
+  // Nor as it closes.
+  await screen.unmount();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(server.saves).toEqual([]);
+  expect(server.graph).toBe(graph);
+});
+
+it.each([
+  { what: "asks before what waits is dropped", goes: false, heldStarts: 3 },
+  { what: "drops what waits once told to", goes: true, heldStarts: 1 },
+])("applying another start $what", async ({ goes, heldStarts }) => {
+  freshServer();
+  published(onIssue([study]));
+  server.graph = { ...onIssue([study]), trigger: { type: "webhook" } };
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, heldStarts }] };
+  using host = confirmHost(goes);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() =>
+    expect(host.asked).toEqual([
+      `Apply the changes?\nWhat starts it changes: the ${
+        heldStarts === 1 ? "1 start that is" : "3 starts that are"
+      } waiting will be dropped.`,
+    ]),
+  );
+  if (goes) await vi.waitFor(() => expect(server.version).toBe(2));
+  else {
+    await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
+    expect(server.version).toBe(1);
+  }
+});
+
+it("applying steps alone asks nothing: what waits still starts", async () => {
+  freshServer();
+  published(onIssue([study]));
+  server.graph = onIssue([{ ...study, title: "Look at it" }]);
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, heldStarts: 3 }] };
+  using host = confirmHost(false);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(host.asked).toEqual([]);
 });
 
 it("follows the pause its server made while it is open", async () => {

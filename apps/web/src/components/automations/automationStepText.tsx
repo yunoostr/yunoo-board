@@ -122,6 +122,21 @@ export function useProjectAt(environmentId: EnvironmentId | undefined) {
       : projects.find((each) => each.id === project);
 }
 
+/** The services of a project, which the server gives by its id or as the draft names it. */
+export function useServicesAt(
+  environmentId: EnvironmentId | undefined,
+  services: Automation["services"],
+) {
+  const projectAt = useProjectAt(environmentId);
+  return (project: string | undefined) => {
+    const id = projectAt(project)?.id;
+    return (
+      (id === undefined ? undefined : services?.[id]) ??
+      (project === undefined ? undefined : services?.[project])
+    );
+  };
+}
+
 /** The names, the lines and the logos of an automation's trigger and steps. */
 export function useStepText(
   automation: Pick<Automation, "services">,
@@ -132,11 +147,11 @@ export function useStepText(
   const locale = useLocale();
   const clock = useClockTime();
   const projectAt = useProjectAt(bots?.environmentId);
+  const servicesAt = useServicesAt(bots?.environmentId, automation.services);
   const valueText = useValueText(graph);
   const projectName = (project: string | undefined) => projectAt(project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
-    const id = projectAt(project)?.id ?? project;
-    const found = id === undefined ? undefined : automation.services?.[id]?.[kind];
+    const found = servicesAt(project)?.[kind];
     return found === undefined || found === null ? null : servicePresentation(found);
   };
   const where = (project: string | undefined, kind: "issues" | "pullRequests") => {

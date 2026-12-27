@@ -8,6 +8,7 @@ import {
   AutomationId,
   AutomationNotFoundError,
   type AutomationProposal,
+  automationWatches,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
@@ -41,6 +42,7 @@ import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./Automa
 import { type CardMark, CanvasView, NodeView } from "./AutomationCanvas";
 import { canvasTree } from "./automationCanvas.logic";
 import { Editor } from "./AutomationEditor";
+import { useDroppedText, useGivenUpText } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
 import { reviewedChange } from "./automationReview.logic";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -158,8 +160,11 @@ function ChangeReview(
   const navigate = useNavigate();
   const { automation, automationId, bots, environmentId, proposal, showHistory } = props;
   const { graph } = proposal;
-  const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
-    .data?.services;
+  const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} })).data;
+  const services = listed?.services;
+  const summary = listed?.automations.find((each) => each.id === automation.id);
+  const droppedText = useDroppedText();
+  const givenUpText = useGivenUpText();
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
   const refuse = useAtomCommand(automationEnvironment.refuseProposal, { reportFailure: false });
@@ -192,6 +197,18 @@ function ChangeReview(
   const open = selected === "trigger" || step !== undefined ? selected : null;
   const { root, loose } = canvasTree(graph);
 
+  /** What applying it gives up of what waits to start; null for nothing. */
+  const lostByApplying = () => {
+    // One that cannot start: the server told what its draft would give up, looking at the same.
+    if (automation.published === null && summary?.cannotStart !== undefined) {
+      const isAsDraft =
+        automationWatches(automation.draft.graph.trigger) === automationWatches(graph.trigger);
+      return !isAsDraft || summary.publishGivesUp === true
+        ? givenUpText(isAsDraft && summary.publishKeepsHeld === true)
+        : null;
+    }
+    return droppedText(summary, automation.published, graph);
+  };
   const decide = async (accept: boolean) => {
     if (busy) return;
     if (!accept) {
@@ -200,6 +217,15 @@ function ChangeReview(
         { variant: "destructive", confirmLabel: gt`Refuse` },
       ) ?? Promise.resolve(false));
       if (!confirmed) return;
+    }
+    // Said before, as the editor does: what waited cannot be had back.
+    const lost = accept ? lostByApplying() : null;
+    if (lost !== null) {
+      const goes = await (requestConfirmDialog(`${gt`Apply the changes?`}\n${lost}`, {
+        variant: "destructive",
+        confirmLabel: gt`Apply the changes`,
+      }) ?? Promise.resolve(false));
+      if (!goes) return;
     }
     setBusy(true);
     setError(null);
@@ -415,6 +441,8 @@ function OpenedProposal(props: ProposalPageProps) {
   /** This window is deciding, or made the draft its owner's: what ends here is no news to it. */
   const [deciding, setDeciding] = useState(false);
   const [asked, setAsked] = useState(false);
+  /** Something typed on the canvas of a new one is not saved: it is not taken away with it. */
+  const [isTyped, setIsTyped] = useState(false);
   const live = list.data?.proposals.find((each) => each.id === automationId);
   const seen = opened?.proposal;
   const moved = seen !== undefined && live !== undefined && live.stamp !== seen.stamp;
@@ -426,12 +454,12 @@ function OpenedProposal(props: ProposalPageProps) {
       : undefined;
 
   /** Reads it as it is now; `swap` puts another version on screen, else only the same one is. */
-  const fetchFresh = (swap: boolean) => {
-    void read({ environmentId, input: { id: AutomationId.make(automationId) } }).then((result) => {
+  const fetchFresh = (swap: boolean): Promise<boolean> =>
+    read({ environmentId, input: { id: AutomationId.make(automationId) } }).then((result) => {
       if (result._tag !== "Success") {
         // Decided or taken back meanwhile: the list says which.
         if (!isGone(squashAtomCommandFailure(result))) setFailed(true);
-        return;
+        return false;
       }
       setFailed(false);
       if (swap) setAsked(false);
@@ -442,15 +470,15 @@ function OpenedProposal(props: ProposalPageProps) {
             ? { ...now, proposal: result.value }
             : now,
       );
+      return true;
     });
-  };
   const follow = useEffectEvent(fetchFresh);
   const liveKey =
     live === undefined ? null : `${live.stamp} ${live.updatedAt} ${String(live.isStale)}`;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the proposal from its server each time its bot or its owner moves it
   useEffect(() => {
     if (!connected || liveKey === null) return;
-    follow(false);
+    void follow(false);
   }, [connected, liveKey]);
 
   const bots = useStepBots(
@@ -487,8 +515,9 @@ function OpenedProposal(props: ProposalPageProps) {
     </Button>
   );
 
+  const hasEnded = !deciding && list.data !== null && live === undefined;
   const body = ((): ReactNode => {
-    if (!deciding && list.data !== null && live === undefined) {
+    if (hasEnded && !(isTyped && opened?.proposal.automation === null)) {
       if (end !== undefined && (end.outcome === "applied" || end.outcome === "kept")) {
         return toItsPage;
       }
@@ -522,7 +551,7 @@ function OpenedProposal(props: ProposalPageProps) {
             variant="outline"
             onClick={() => {
               list.refresh();
-              fetchFresh(true);
+              void fetchFresh(true);
             }}
           >
             <T>Try again</T>
@@ -547,8 +576,8 @@ function OpenedProposal(props: ProposalPageProps) {
           asked={asked}
           onAsked={() => setAsked(true)}
           onDeciding={setDeciding}
-          onReload={() => fetchFresh(true)}
-          onSettled={() => fetchFresh(false)}
+          onReload={() => void fetchFresh(true)}
+          onSettled={() => void fetchFresh(false)}
         />
       );
     }
@@ -569,9 +598,17 @@ function OpenedProposal(props: ProposalPageProps) {
           proposal,
           moved,
           onDeciding: setDeciding,
-          onSettled: () => fetchFresh(false),
+          ended: hasEnded,
+          onTyped: setIsTyped,
+          onReview: async () => {
+            const isRead = await fetchFresh(true);
+            // Another proposal is on screen: what comes of it is news again.
+            if (isRead) setDeciding(false);
+            return isRead;
+          },
+          onSettled: () => void fetchFresh(false),
         }}
-        onReload={() => fetchFresh(true)}
+        onReload={() => void fetchFresh(true)}
         showHistory={props.showHistory}
         onHistory={props.onHistory}
       />

@@ -1,4 +1,4 @@
-import type { AutomationSummary } from "@yunoo/contracts";
+import { type AutomationGraph, type AutomationSummary, automationWatches } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -25,6 +25,41 @@ export function useTimeOf() {
 /** Whether what comes while it has no room is read again later: a call or a time is not. */
 export const readsLater = (trigger: string | null | undefined) =>
   ["issueOpened", "issueChanged", "pullRequestOpened"].includes(trigger ?? "");
+
+/**
+ * What of the starts that wait is lost once `next` runs in place of `running`, in a sentence; null
+ * for nothing. They were for what started it: a version that looks at something else drops them.
+ */
+export function useDroppedText() {
+  const gt = useGT();
+  return (
+    summary: AutomationSummary | undefined,
+    running: AutomationGraph | null,
+    next: AutomationGraph,
+  ) => {
+    const count = summary?.heldStarts ?? 0;
+    return count === 0 ||
+      running === null ||
+      automationWatches(running.trigger) === automationWatches(next.trigger)
+      ? null
+      : gt`${plural(
+          { count },
+          {
+            one: part`What starts it changes: the ${{ count }} start that is waiting will be dropped.`,
+            other: part`What starts it changes: the ${{ count }} starts that are waiting will be dropped.`,
+          },
+        )}`;
+  };
+}
+
+/** What publishing one that cannot start gives up of what came in meanwhile. */
+export function useGivenUpText() {
+  const gt = useGT();
+  return (keepsHeld: boolean) =>
+    keepsHeld
+      ? gt`Of what came in meanwhile, only the starts already waiting can still go.`
+      : gt`What came in meanwhile will start nothing.`;
+}
 
 /** What fills an automation that is on, whose queue takes no more run. */
 export function useQueueFullText() {
