@@ -62,6 +62,26 @@ it.effect("a flood of large calls to one address leaves the others alone, and en
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("stops reading a body once its address was sent too much", () =>
+  Effect.gen(function* () {
+    const intake = yield* WebhookIntake;
+    for (let count = 0; count < 63; count++) yield* intake.read(FLOODED, sent(LARGE));
+    let reads = 0;
+    const part = Effect.sync(() => {
+      reads++;
+      return new Uint8Array(LARGE / 2);
+    });
+    const half = { stream: Stream.fromEffect(part) };
+    const whole = { stream: Stream.fromEffectRepeat(part).pipe(Stream.take(3)) };
+    yield* intake.read(FLOODED, half);
+    // A little is left: enough for the next call to begin, and not for all of its body.
+    yield* intake.read(FLOODED, sent(LARGE / 2 - 3 * WEBHOOK_BYTES_PER_CALL));
+    reads = 0;
+    assert.strictEqual(yield* Effect.flip(intake.read(FLOODED, whole)), "rate_limited");
+    assert.strictEqual(reads, 2);
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("counts empty calls too, and those a wrong token makes for nobody", () =>
   Effect.gen(function* () {
     const intake = yield* WebhookIntake;

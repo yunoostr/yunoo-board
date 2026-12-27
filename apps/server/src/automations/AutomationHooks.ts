@@ -6,9 +6,11 @@ import {
   type AutomationHook,
   type AutomationHookInput,
   AutomationId,
+  AutomationInternetError,
   AutomationNotFoundError,
   type AutomationKeepExampleInput,
   AutomationRunError,
+  type AutomationSetHookInternetInput,
   type AutomationSetHookKeyInput,
   AutomationStorageError,
 } from "@yunoo/contracts";
@@ -28,6 +30,7 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -65,6 +68,8 @@ export interface HookRequest extends Omit<WebhookRequest, "path"> {
   readonly token: string;
   /** The body as it came: what a signature signs. */
   readonly body: Uint8Array;
+  /** It came through the door: only an address its owner opened to the Internet takes it. */
+  readonly isFromInternet?: boolean;
 }
 
 /** What the caller is told. `not_found` never says why: unknown, wrong, deleted or off. */
@@ -96,6 +101,20 @@ export class AutomationHooks extends Context.Service<
     readonly setKey: (
       input: AutomationSetHookKeyInput,
     ) => Effect.Effect<AutomationHook, Automations.AutomationError>;
+    /**
+     * Opens an address to the Internet, or closes it. Opening one whose calls need no signature
+     * asks for the owner's agreement.
+     */
+    readonly setInternet: (
+      input: AutomationSetHookInternetInput,
+    ) => Effect.Effect<AutomationHook, Automations.AutomationError | AutomationInternetError>;
+    /** Whether an address is open to the Internet, and whether one of those can take a call now. */
+    readonly internet: Effect.Effect<
+      { readonly isOpen: boolean; readonly takesCalls: boolean },
+      AutomationStorageError
+    >;
+    /** Says that `internet` may have changed, beside what `Automations.touches` says. */
+    readonly internetChanges: Stream.Stream<void>;
     readonly deliver: (request: HookRequest) => Effect.Effect<HookAnswer>;
     /**
      * Listens for one call, for as long as the stream is read and two minutes at most. It works
@@ -243,9 +262,14 @@ const make = Effect.gen(function* () {
   // In memory, as scheduled tasks count theirs. `arrivals` gives its place back once a call is
   // found good, so it counts the bad ones; `accepted` counts the good ones. Full of bad ones, it
   // still lets a call signed well through.
-  // ponytail: two short lists per automation called since the server started, never dropped.
-  const arrivals = new Map<AutomationId, RateWindow>();
-  const accepted = new Map<AutomationId, RateWindow>();
+  // ponytail: short lists per automation called since the server started, never dropped.
+  const counters = () => ({
+    arrivals: new Map<AutomationId, RateWindow>(),
+    accepted: new Map<AutomationId, RateWindow>(),
+  });
+  // Apart: whoever floods an address from the Internet cuts off none of the owner's devices.
+  const fromDevices = counters();
+  const fromInternet = counters();
   const take = (
     windows: Map<AutomationId, RateWindow>,
     id: AutomationId,
@@ -258,6 +282,8 @@ const make = Effect.gen(function* () {
 
   /** The screens that wait for a call. The first one that comes takes them all. */
   const waiting = new Map<AutomationId, Set<Deferred.Deferred<Received>>>();
+  const internetTouches = yield* PubSub.sliding<void>(1);
+  const internetTouched = Effect.asVoid(PubSub.publish(internetTouches, undefined));
   /** The last call a wait showed, until it is kept as the example or too old. */
   const shown = new Map<
     AutomationId,
@@ -296,14 +322,18 @@ const make = Effect.gen(function* () {
       readonly hookId: string;
       readonly token: string;
       readonly hasKey: number;
+      readonly isPublic: number;
+      readonly allowsUnsigned: number;
     }>`
-      SELECT hook_id AS "hookId", token, signing_key IS NOT NULL AS "hasKey"
+      SELECT hook_id AS "hookId", token, signing_key IS NOT NULL AS "hasKey",
+        is_public AS "isPublic", allows_unsigned AS "allowsUnsigned"
       FROM automation_hooks WHERE automation_id = ${id}
     `.pipe(Effect.mapError(readFailed));
     if (row === undefined) return yield* new AutomationNotFoundError({ id });
     return {
       path: `/api/hooks/${encodeURIComponent(row.hookId)}/${row.token}`,
       hasKey: row.hasKey === 1,
+      internet: { isOpen: row.isPublic === 1, allowsUnsigned: row.allowsUnsigned === 1 },
     } satisfies AutomationHook;
   });
 
@@ -392,12 +422,24 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
+  /** Whether the Internet may still call `id`, whose calls `trigger` says how to check. */
+  const isOpenFor = Effect.fnUntraced(function* (id: AutomationId, trigger: CallTrigger) {
+    const [row] = yield* sql<{ readonly allowsUnsigned: number }>`
+      SELECT allows_unsigned AS "allowsUnsigned" FROM automation_hooks
+      WHERE automation_id = ${id} AND is_public = 1
+    `;
+    return row !== undefined && (trigger.verifySignature === true || row.allowsUnsigned === 1);
+  });
+
   const deliverKnown = Effect.fnUntraced(function* (
     id: AutomationId,
     key: string | null,
     token: string,
     request: HookRequest,
   ) {
+    const { arrivals, accepted } = request.isFromInternet === true ? fromInternet : fromDevices;
+    const mayStart = (trigger: CallTrigger) =>
+      request.isFromInternet === true ? isOpenFor(id, trigger) : Effect.succeed(true);
     const now = yield* DateTime.now;
     const place = { at: DateTime.toEpochMillis(now) };
     const slot = take(arrivals, id, place);
@@ -415,6 +457,7 @@ const make = Effect.gen(function* () {
     );
     const version = yield* automations.newest(id);
     const published = AutomationRuns.takesCalls(version) ? version?.graph.trigger : undefined;
+    if (published?.type === "webhook" && !(yield* mayStart(published))) return "not_found" as const;
     const isSigned =
       published?.type === "webhook" && (yield* signedFor(published, key, request, place.at));
     // Past the limit, only its signature lets a call through, and any other costs nothing more.
@@ -439,8 +482,9 @@ const make = Effect.gen(function* () {
     // Read once it is asked for: a call signed wrong costs no more than its signature.
     const readCall = () => (call ??= readBy(published));
     // Taken before anything is waited for, so one call and no other answers these screens.
-    const screens = waiting.get(id);
-    waiting.delete(id);
+    const screens =
+      published !== undefined || (yield* mayStart(onScreen)) ? waiting.get(id) : undefined;
+    if (screens !== undefined) waiting.delete(id);
     const tell = Effect.fnUntraced(function* (outcome: Received["outcome"]) {
       if (screens === undefined) return;
       const good = yield* signedFor(onScreen, key, request, place.at);
@@ -474,12 +518,15 @@ const make = Effect.gen(function* () {
       yield* tell("refused");
       return "rate_limited" as const;
     }
+    let isClosed = false;
     const outcome = yield* runs
       .startOnCall({
         id,
         read: Effect.fnUntraced(function* (current) {
           const trigger = current.graph.trigger;
           if (trigger?.type !== "webhook") return null;
+          isClosed = !(yield* mayStart(trigger).pipe(Effect.mapError(readFailed)));
+          if (isClosed) return null;
           // Another version may have been published since: its own settings decide.
           if (current.version !== version.version) {
             if (!(yield* signedFor(trigger, key, request, place.at).pipe(Effect.orDie)))
@@ -510,6 +557,7 @@ const make = Effect.gen(function* () {
         ),
       );
     yield* tell(SHOWN_AS[outcome]);
+    if (isClosed) return "not_found" as const;
     switch (outcome) {
       case "started":
       case "held":
@@ -563,6 +611,7 @@ const make = Effect.gen(function* () {
     }>`
       SELECT automation_id AS "id", token, signing_key AS "key"
       FROM automation_hooks WHERE hook_id = ${request.hookId}
+        ${request.isFromInternet === true ? sql`AND is_public = 1` : sql``}
     `;
     // Compared all the same when there is none, so the time taken says nothing either.
     const right = yield* constantTimeEquals(request.token, row?.token ?? "").pipe(
@@ -639,6 +688,50 @@ const make = Effect.gen(function* () {
       return yield* read(input.id);
     }),
 
+    setInternet: Effect.fn("AutomationHooks.setInternet")(function* (input) {
+      yield* address(input);
+      yield* Effect.gen(function* () {
+        const { published, draft } = yield* automations.find(input);
+        // What starts now, or what is about to when nothing does yet.
+        const trigger =
+          published?.trigger?.type === "webhook" ? published.trigger : draft.graph.trigger;
+        const isSigned = trigger?.type === "webhook" && trigger.verifySignature === true;
+        const allowsUnsigned = input.isOpen && !isSigned;
+        if (allowsUnsigned && input.allowsUnsigned !== true) {
+          return yield* new AutomationInternetError({ problem: "needsSignature" });
+        }
+        // The first one opened picks a port. Later ones share it: services were given its address.
+        yield* sql`
+          UPDATE public_door SET serve_port = NULL
+          WHERE NOT EXISTS (SELECT 1 FROM automation_hooks WHERE is_public = 1)
+        `;
+        yield* sql`
+          UPDATE automation_hooks
+          SET is_public = ${input.isOpen ? 1 : 0}, allows_unsigned = ${allowsUnsigned ? 1 : 0}
+          WHERE automation_id = ${input.id}
+        `;
+      }).pipe(
+        sql.withTransaction,
+        Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),
+      );
+      yield* internetTouched;
+      return yield* read(input.id);
+    }),
+
+    internet: Effect.gen(function* () {
+      const open = yield* sql<{ readonly id: AutomationId }>`
+        SELECT automation_id AS "id" FROM automation_hooks WHERE is_public = 1
+      `.pipe(Effect.mapError(readFailed));
+      if (open.length === 0) return { isOpen: false, takesCalls: false };
+      const taking = new Set((yield* automations.watching(["webhook"])).map(({ id }) => id));
+      return {
+        isOpen: true,
+        takesCalls: (yield* isOn) && open.some(({ id }) => taking.has(id) || waiting.has(id)),
+      };
+    }).pipe(Effect.withSpan("AutomationHooks.internet")),
+
+    internetChanges: Stream.fromPubSub(internetTouches),
+
     waitForCall: (input) =>
       Stream.unwrap(
         Effect.gen(function* () {
@@ -647,13 +740,13 @@ const make = Effect.gen(function* () {
           yield* Effect.acquireRelease(
             Effect.sync(() => {
               waiting.set(input.id, (waiting.get(input.id) ?? new Set()).add(heard));
-            }),
+            }).pipe(Effect.andThen(internetTouched)),
             () =>
               Effect.sync(() => {
                 const screens = waiting.get(input.id);
                 screens?.delete(heard);
                 if (screens?.size === 0) waiting.delete(input.id);
-              }),
+              }).pipe(Effect.andThen(internetTouched)),
           );
           const until = DateTime.formatIso(DateTime.addDuration(yield* DateTime.now, WAIT_FOR));
           const waits: AutomationCallWait = { kind: "waiting", until };

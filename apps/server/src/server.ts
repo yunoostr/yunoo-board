@@ -258,6 +258,7 @@ import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@yunoo/shared/Net";
 import { manageTailscaleServe } from "@yunoo/tailscale";
+import * as PublicDoor from "./publicDoor/PublicDoor.ts";
 import * as ServerActivation from "./serverActivation.ts";
 import { layerAsksStop, makeServerStop, ServerStop, stopsAs } from "./serverStop.ts";
 
@@ -766,7 +767,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ReplayMarkers.layer,
   PushDevices.layer,
   Layer.mergeAll(
-    AutomationHooks.layer,
+    PublicDoor.layer.pipe(Layer.provideMerge(AutomationHooks.layer)),
     AutomationProposals.layer.pipe(Layer.provideMerge(AutomationHistory.layer)),
     AutomationFix.layer,
     AutomationReview.layer,
@@ -1114,6 +1115,7 @@ const layerMakeServer = Layer.unwrap(
     const layerRoutes = HttpRouter.serve(layerMakeRoutes.pipe(Layer.provide(layerLauncher)), {
       disableLogger: !config.logWebSocketEvents,
       routerConfig: HTTP_ROUTER_CONFIG,
+      middleware: PublicDoor.keepsInternetOut,
     }).pipe(
       withUntracedRequests,
       withRootRequestSpans,
