@@ -445,6 +445,7 @@ export function Editor(props: {
   };
   const openConnections = () =>
     void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
+  const connected = useConnectedEnvironmentIds().includes(environmentId);
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -613,12 +614,14 @@ export function Editor(props: {
     setError(gt`It could not be applied.`);
   };
 
+  /** After a failed save, only the next one tells what the server has. */
+  const isInDoubt = useEffectEvent(() => unsent);
   // The draft saves itself, a moment after the last change. A save that failed waits for the
-  // next change or for its Try again: retried on its own, it would race the button.
+  // next change, for its Try again, or for the connection to come back.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that saves the draft to the server
   useEffect(() => {
     latest.current = graph;
-    if (graph === saved) return;
+    if (graph === saved && !isInDoubt()) return;
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     waiting.current = timer;
     return () => clearTimeout(timer);
@@ -631,6 +634,11 @@ export function Editor(props: {
     clearTimeout(waiting.current);
     return saver.save(agreed ?? latest.current);
   };
+  const saveAgain = useEffectEvent(() => void saveNow());
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the connection comes back
+  useEffect(() => {
+    if (connected && isInDoubt()) saveAgain();
+  }, [connected]);
   const tellTyped = useEffectEvent((typed: boolean) => proposed?.onTyped(typed));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- its page keeps this canvas while something typed is not saved
   useEffect(() => tellTyped(isTyped), [isTyped]);
@@ -1003,7 +1011,11 @@ export function Editor(props: {
 
   /** Keeps this window's version: the next save replaces what the other one saved. */
   const keepMine = async () => {
+    // Chosen once: a second click would choose again, over a change nobody was told of.
+    if (busy) return;
+    setBusy(true);
     const fresh = await read({ environmentId, input: { id } });
+    setBusy(false);
     if (fresh._tag !== "Success") return failed(fresh);
     saver.keepMine(fresh.value.draft.revision);
     setPublished(fresh.value);
@@ -1643,7 +1655,7 @@ export function Editor(props: {
           <span className="min-w-0 flex-1">
             <T>This automation was changed in another window.</T>
           </span>
-          <Button size="xs" variant="outline" onClick={() => void keepMine()}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => void keepMine()}>
             <T>Keep my version</T>
           </Button>
           <Button size="xs" variant="outline" onClick={props.onReload}>

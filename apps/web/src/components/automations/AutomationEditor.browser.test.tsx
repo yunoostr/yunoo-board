@@ -62,6 +62,8 @@ const server = vi.hoisted(() => ({
   refuse: null as ReadonlyArray<AutomationProblem> | null,
   /** Set, the next save fails. */
   failNext: false,
+  /** Takes the next save, and its answer never comes back. */
+  loseNext: false,
   names: [] as Array<string>,
   /** The name the server has. */
   name: "Rapport du lundi",
@@ -294,6 +296,10 @@ vi.mock("~/state/use-atom-command", () => ({
       server.graph = call.input.graph ?? server.graph;
       server.revision += 1;
       server.updatedAt = `2026-12-20T09:00:0${server.revision}.000Z`;
+      if (server.loseNext) {
+        server.loseNext = false;
+        return AsyncResult.failure(Cause.fail(new Error("offline")));
+      }
       return AsyncResult.success(automation());
     },
 }));
@@ -354,6 +360,7 @@ const freshServer = () => {
   server.mayWrite = true;
   server.refuse = null;
   server.failNext = false;
+  server.loseNext = false;
   server.names = [];
   server.name = "Rapport du lundi";
   server.nameAsked = [];
@@ -575,6 +582,84 @@ it.each([
   expect(server.failNext).toBe(false);
   expect(server.sent - sent).toBe(1);
   expect(server.graph.steps[0]?.title ?? "").toBe("");
+});
+
+const notSaved = (screen: Screen) => screen.getByText("The change was not saved.");
+const elsewhere = (screen: Screen) =>
+  screen.getByText("This automation was changed in another window.");
+/** The connection drops, and comes back. */
+const reconnect = async () => {
+  await act(() => connection.set([]));
+  await act(() => connection.set(["mac" as EnvironmentId]));
+};
+
+it("typing on after “Keep my version” while the connection drops, saves it all by itself", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await refusedOnce(screen);
+  // The server takes the first save and its answer is lost; the next one never leaves.
+  server.loseNext = true;
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await expect.element(notSaved(screen)).toBeVisible();
+  expect(server.revision).toBe(4);
+  server.failNext = true;
+  await userEvent.fill(nameOfStep(screen), "Tell me");
+  await vi.waitFor(() => expect(server.failNext).toBe(false), { timeout: 3_000 });
+  await reconnect();
+  await vi.waitFor(() => expect(server.graph.steps[0]?.title).toBe("Tell me"));
+  await expect.element(notSaved(screen)).not.toBeInTheDocument();
+  await expect.element(elsewhere(screen)).not.toBeInTheDocument();
+});
+
+it("whose last save lost its answer, stops saying it was not saved once connected again", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  server.loseNext = true;
+  await addNotify();
+  await expect.element(notSaved(screen)).toBeVisible();
+  await reconnect();
+  await expect.element(notSaved(screen)).not.toBeInTheDocument();
+  await expect.element(elsewhere(screen)).not.toBeInTheDocument();
+  expect(server.revision).toBe(2);
+});
+
+it("undone after a save that lost its answer, takes it back on the server too", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  server.loseNext = true;
+  await addNotify();
+  await expect.element(notSaved(screen)).toBeVisible();
+  expect(server.graph.steps).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await vi.waitFor(() => expect(server.graph.steps).toHaveLength(0), { timeout: 3_000 });
+  await expect.element(notSaved(screen)).not.toBeInTheDocument();
+});
+
+it("connected again after another window's change, still asks which one to keep", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  server.failNext = true;
+  await addNotify();
+  await expect.element(notSaved(screen)).toBeVisible();
+  server.revision = 2;
+  await reconnect();
+  await expect.element(elsewhere(screen)).toBeVisible();
+  expect(server.graph.steps).toHaveLength(0);
+});
+
+it("“Keep my version” is chosen once while it reads the server", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await refusedOnce(screen);
+  const slow = Promise.withResolvers<void>();
+  server.reads.set("a1", slow.promise);
+  const keep = screen.getByRole("button", { name: "Keep my version" });
+  await userEvent.click(keep);
+  await expect.element(keep).toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(server.revision).toBe(4));
+  await expect.element(keep).not.toBeInTheDocument();
 });
 
 const notify = { id: "tell", title: "Tell me", type: "notify", message: [{ text: "Hi" }] } as const;
