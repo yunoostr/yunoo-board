@@ -141,9 +141,9 @@ const SKIPPED_PRUNE_BATCH = 500;
 const DELIVERY_HEADERS = [
   "x-github-delivery",
   "x-gitea-delivery",
-  "x-gitlab-event-uuid",
   "linear-delivery",
   "webhook-id",
+  "svix-id",
   "idempotency-key",
 ];
 // Anyone who holds a hook's URL can call it.

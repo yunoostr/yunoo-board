@@ -9587,6 +9587,11 @@
   "a68a54406d7d4ee6": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação está pausada, então a chamada espera com as outras.",
   "1d9ef16d355b9ebc": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui e não inicia nada.",
   "69499123eb9a57a7": "Esperar uma chamada",
+  "8842dd35b9d3955d": [
+    "Esta chave é curta demais: ela precisa de pelo menos ",
+    ["count"],
+    " caracteres, sem contar “whsec_”. Crie uma mais longa no seu serviço."
+  ],
   "acce5a4bdcdabaaf": "A automação ativa ainda verifica as chamadas com esta chave: aplique suas mudanças primeiro.",
   "bec3ce5b274c15ea": "A chave não foi salva. Tente novamente.",
   "fe9ce31d81944caa": "Uma chave secreta ainda está salva.",
@@ -10260,6 +10265,7 @@
   "444da840c888fa49": "Este estado não existe no rastreador do projeto.",
   "4ddcc7e653c70682": "O Yunoo ainda não consegue acompanhar isso no serviço deste projeto.",
   "d209e9aa218a5e83": "Verificar a assinatura das chamadas exige a chave secreta do seu serviço.",
+  "46b279d9ecfd3c76": "A chave secreta é curta demais.",
   "4d8bc6b441713677": "A sua organização não permite que um serviço inicie uma automação.",
   "5ea29d7e4ac2bbc2": "Precisa de uma versão mais recente do Yunoo.",
   "ad5c83b638d8b5a2": "Ela ainda não pode ser ativada assim.",
@@ -20933,6 +20939,7 @@
   "a401b88ac0ef40f3": "Filtro inválido",
   "c41d78e668dd462a": "O segredo de assinatura é obrigatório",
   "7d244941d6f1de30": "Informe o cabeçalho de assinatura e o segredo.",
+  "4aaf906d6a1552ac": "O segredo de assinatura é curto demais",
   "4f24fa4f183c947d": "Intervalo inválido",
   "20ff7cde5d7004c3": "Informe um intervalo de pelo menos um minuto.",
   "5e234c337a1af33b": "\"Uma vez\" não está disponível aqui",

@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
+import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 
 import { verifyKnownSignature, verifyWebhookSignature } from "./webhookVerification.ts";
@@ -86,6 +87,13 @@ describe("verifyKnownSignature", () => {
     "webhook-signature": `v1a,AAAA v1,${tagOf(by, `${id}.${time}.${text}`).digest("base64")}`,
   });
   const whsec = `whsec_${key.toString("base64")}`;
+  const svix = (time: number, id = "msg_1") =>
+    Object.fromEntries(
+      Object.entries(standard(time, id)).map(([name, value]) => [
+        name.replace("webhook-", "svix-"),
+        value,
+      ]),
+    );
 
   it.effect.each<[string, string, Record<string, string>, boolean]>([
     ["GitHub", secret, { "x-hub-signature-256": `sha256=${hmac().digest("hex")}` }, true],
@@ -111,12 +119,71 @@ describe("verifyKnownSignature", () => {
     ["Standard Webhooks, too old", whsec, standard(now - 301), false],
     ["Standard Webhooks, in the future", whsec, standard(now + 301), false],
     ["Standard Webhooks, an empty key", "whsec_", standard(now, "msg_1", Buffer.alloc(0)), false],
+    ["Svix", whsec, svix(now), true],
+    ["Svix, another id", whsec, svix(now, "msg_2"), false],
+    ["Svix, too old", whsec, svix(now - 301), false],
+    ["Svix, no id", whsec, { ...svix(now), "svix-id": "" }, false],
+    [
+      "Svix, its names mixed with the others",
+      whsec,
+      { ...svix(now), "webhook-signature": "v1,AAAA" },
+      false,
+    ],
   ])("%s", ([, given, headers, valid]) =>
     Effect.gen(function* () {
       assert.strictEqual(
         yield* verifyKnownSignature({ secret: given, headers, body, nowMs }),
         valid,
       );
+    }).pipe(Effect.provide(PlatformNodeCrypto.layerMac)),
+  );
+
+  it.effect("refuses a Svix call whose body changed", () =>
+    Effect.gen(function* () {
+      const changed = new TextEncoder().encode('{"action":"closed"}');
+      assert.isFalse(
+        yield* verifyKnownSignature({ secret: whsec, headers: svix(now), body: changed, nowMs }),
+      );
+    }).pipe(Effect.provide(PlatformNodeCrypto.layerMac)),
+  );
+
+  // While a key changes, a service signs with the old one and the new one.
+  it.effect("signs the body once, however many signatures a call has", () =>
+    Effect.gen(function* () {
+      const mac = yield* Mac.Mac;
+      let signed = 0;
+      const counted = <A, E>(effect: Effect.Effect<A, E>) =>
+        Effect.suspend(() => {
+          signed += 1;
+          return effect;
+        });
+      const verify = (given: string, headers: Record<string, string>) =>
+        verifyKnownSignature({ secret: given, headers, body, nowMs }).pipe(
+          Effect.provideService(
+            Mac.Mac,
+            Mac.Mac.of({
+              ...mac,
+              sign: (...input) => counted(mac.sign(...input)),
+              verify: (...input) => counted(mac.verify(...input)),
+            }),
+          ),
+        );
+      const other = tagOf("another key", "x").digest();
+      const good = standard(now)["webhook-signature"].split(" ")[1]!;
+      const several = `v1,${other.toString("base64")} v1,${other.toString("base64")} ${good}`;
+      for (const [given, headers] of [
+        [whsec, { ...standard(now), "webhook-signature": several }],
+        [whsec, { ...svix(now), "svix-signature": several }],
+        [secret, stripe(now)],
+      ] as const) {
+        signed = 0;
+        assert.isTrue(yield* verify(given, headers));
+        assert.strictEqual(signed, 1);
+      }
+      signed = 0;
+      const many = Array.from({ length: 500 }, () => `v1,${other.toString("base64")}`).join(" ");
+      assert.isFalse(yield* verify(whsec, { ...standard(now), "webhook-signature": many }));
+      assert.strictEqual(signed, 1);
     }).pipe(Effect.provide(PlatformNodeCrypto.layerMac)),
   );
 });

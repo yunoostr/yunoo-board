@@ -12,8 +12,9 @@ import {
   type AutomationSetHookKeyInput,
   AutomationStorageError,
 } from "@yunoo/contracts";
-import { isCredentialName } from "@yunoo/shared/heldSecrets";
+import { isCredentialName, secretPieces } from "@yunoo/shared/heldSecrets";
 import { secretMask } from "@yunoo/shared/secretMask";
+import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -36,7 +37,11 @@ import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ServerStop } from "../serverStop.ts";
-import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
+import {
+  giveBackRateSlot,
+  type RateWindow,
+  takeRateSlot,
+} from "../scheduledTasks/webhookRateLimit.ts";
 import {
   parseWebhookBody,
   webhookQuery,
@@ -125,11 +130,16 @@ const NESTED_AT_MOST = 100;
 const DELIVERY_HEADERS = [
   "idempotency-key",
   "webhook-id",
+  "svix-id",
   "x-github-delivery",
   "x-gitea-delivery",
-  "x-gitlab-event-uuid",
   "linear-delivery",
 ];
+/** Signatures made over the id of a call, each with the header that says it. */
+const SIGNED_WITH_ID = [
+  ["webhook-signature", "webhook-id"],
+  ["svix-signature", "svix-id"],
+] as const;
 
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
 const encodeCall = Schema.encodeEffect(Schema.fromJsonString(AutomationCall));
@@ -231,7 +241,8 @@ const make = Effect.gen(function* () {
   const refreshLogMask = yield* LogMask.refresh;
 
   // In memory, as scheduled tasks count theirs. `arrivals` gives its place back once a call is
-  // found good, so it counts the bad ones; `accepted` counts the good ones.
+  // found good, so it counts the bad ones; `accepted` counts the good ones. Full of bad ones, it
+  // still lets a call signed well through.
   // ponytail: two short lists per automation called since the server started, never dropped.
   const arrivals = new Map<AutomationId, RateWindow>();
   const accepted = new Map<AutomationId, RateWindow>();
@@ -350,14 +361,24 @@ const make = Effect.gen(function* () {
     body: Schema.Json,
     trigger: CallTrigger,
   ) {
-    const named = DELIVERY_HEADERS.flatMap((header) => {
-      const value = request.headers[header]?.trim() ?? "";
-      return value === "" ? [] : [[header, value]];
-    })[0];
+    const { headers } = request;
     // Stripe names its event in the body only.
     const event =
-      request.headers["stripe-signature"] !== undefined && isJsonObject(body) ? body["id"] : null;
-    const id = named ?? (typeof event === "string" && event !== "" ? ["stripe", event] : undefined);
+      headers["stripe-signature"] !== undefined && isJsonObject(body) ? body["id"] : null;
+    // The id a signature covers first: whoever holds a signed call can write any other.
+    const names = [
+      ...SIGNED_WITH_ID.flatMap(([signature, id]) =>
+        headers[signature] === undefined ? [] : [id],
+      ),
+      ...DELIVERY_HEADERS,
+    ];
+    const id =
+      typeof event === "string" && event !== ""
+        ? ["stripe", event]
+        : names.flatMap((header) => {
+            const value = headers[header]?.trim() ?? "";
+            return value === "" ? [] : [[header, value]];
+          })[0];
     return id === undefined
       ? {
           callKey: yield* digestOf(resentParts(request, trigger.signature?.header), request.body),
@@ -392,19 +413,22 @@ const make = Effect.gen(function* () {
       "The signature of the call is missing or wrong.",
       "badSignature",
     );
-    if (slot !== "allowed") {
+    const version = yield* automations.newest(id);
+    const published = AutomationRuns.takesCalls(version) ? version?.graph.trigger : undefined;
+    const isSigned =
+      published?.type === "webhook" && (yield* signedFor(published, key, request, place.at));
+    // Past the limit, only its signature lets a call through, and any other costs nothing more.
+    if (slot !== "allowed" && !(isSigned && published.verifySignature === true)) {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
     }
-    const version = yield* automations.newest(id);
-    const published = AutomationRuns.takesCalls(version) ? version?.graph.trigger : undefined;
     const draft = (yield* automations.find({ id })).draft.graph.trigger;
     const onScreen: CallTrigger = draft?.type === "webhook" ? draft : { type: "webhook" };
     const readBy = (trigger: AutomationGraph["trigger"] | undefined) =>
       callOf(
         request,
         DateTime.formatIso(now),
-        key === null ? [token] : [token, key],
+        key === null ? [token] : [token, key, ...secretPieces([key])],
         [trigger, onScreen].flatMap((each) =>
           each?.type === "webhook" && each.signature !== undefined
             ? [each.signature.header.toLowerCase()]
@@ -437,18 +461,13 @@ const make = Effect.gen(function* () {
       yield* badlySigned;
       return "rejected_signature" as const;
     }
-    if (!(yield* signedFor(published, key, request, place.at))) {
+    if (!isSigned) {
       yield* tell("refused");
       yield* badlySigned;
       return "rejected_signature" as const;
     }
     const window = arrivals.get(id);
-    if (window !== undefined) {
-      arrivals.set(id, {
-        ...window,
-        accepted: window.accepted.filter((entry) => entry !== place),
-      });
-    }
+    if (window !== undefined) arrivals.set(id, giveBackRateSlot(window, place, slot));
     const good = take(accepted, id, place);
     if (good !== "allowed") {
       if (good === "first_rejected") yield* tooMany;
@@ -522,6 +541,14 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** What a call that started nothing is told, once its automation may be deleted meanwhile. */
+  const unlessDeleted = Effect.fnUntraced(function* (id: AutomationId, answer: HookAnswer) {
+    // Accepted or not known to have started nothing, it is told so whatever comes after.
+    if (answer !== "disabled" && answer !== "queue_full") return answer;
+    const kept = yield* sql`SELECT 1 FROM automation_hooks WHERE automation_id = ${id}`;
+    return kept.length === 0 ? "not_found" : answer;
+  });
+
   const notDelivered = <E>(cause: Cause.Cause<E>) =>
     Effect.as(Effect.logWarning("A call to an automation failed", cause), "error" as const);
 
@@ -557,6 +584,18 @@ const make = Effect.gen(function* () {
 
     setKey: Effect.fn("AutomationHooks.setKey")(function* (input) {
       const { published } = yield* automations.find(input);
+      if (input.key !== null && isWebhookKeyTooShort(input.key)) {
+        return yield* new AutomationGraphError({
+          problems: [
+            {
+              code: "shortKey",
+              step: "trigger",
+              detail: "key",
+              message: `The secret key is too short: it needs at least ${WEBHOOK_KEY_MIN_LENGTH} characters, not counting "whsec_". Make a longer one in the service that calls.`,
+            },
+          ],
+        });
+      }
       if (
         input.key === null &&
         published?.trigger?.type === "webhook" &&
@@ -659,6 +698,8 @@ const make = Effect.gen(function* () {
       );
       if (typeof known === "string") return known;
       return yield* deliverKnown(known.id, known.key, known.token, request).pipe(
+        Effect.flatMap((answer) => unlessDeleted(known.id, answer)),
+        Effect.catchTags({ AutomationNotFoundError: () => Effect.succeed("not_found" as const) }),
         Effect.catchCause(notDelivered),
         Effect.uninterruptible,
       );

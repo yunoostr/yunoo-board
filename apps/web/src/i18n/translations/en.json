@@ -9432,6 +9432,11 @@
   "a68a54406d7d4ee6": "Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.",
   "1d9ef16d355b9ebc": "Make your service call: what it sends shows here, and starts nothing.",
   "69499123eb9a57a7": "Wait for a call",
+  "8842dd35b9d3955d": [
+    "This key is too short: it needs at least ",
+    ["count"],
+    " characters, not counting “whsec_”. Make a longer one in your service."
+  ],
   "acce5a4bdcdabaaf": "The automation that runs still checks calls with this key: apply your changes first.",
   "bec3ce5b274c15ea": "The key was not saved. Try again.",
   "fe9ce31d81944caa": "A secret key is still saved.",
@@ -10076,6 +10081,7 @@
   "444da840c888fa49": "This state does not exist in the project's tracker.",
   "4ddcc7e653c70682": "Yunoo cannot watch this project's service for this yet.",
   "d209e9aa218a5e83": "Checking the signature of calls needs the secret key of your service.",
+  "46b279d9ecfd3c76": "The secret key is too short.",
   "4d8bc6b441713677": "Your organization does not allow a service to start an automation.",
   "5ea29d7e4ac2bbc2": "It needs a newer version of Yunoo.",
   "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
@@ -20652,6 +20658,7 @@
   "a401b88ac0ef40f3": "Invalid filter",
   "c41d78e668dd462a": "Signing secret is required",
   "7d244941d6f1de30": "Enter the signature header and secret.",
+  "4aaf906d6a1552ac": "Signing secret is too short",
   "4f24fa4f183c947d": "Invalid interval",
   "20ff7cde5d7004c3": "Enter an interval of at least one minute.",
   "5e234c337a1af33b": "Once is not available here",

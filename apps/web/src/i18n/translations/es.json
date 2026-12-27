@@ -9551,6 +9551,11 @@
   "a68a54406d7d4ee6": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización está en pausa, así que la llamada espera con las demás.",
   "1d9ef16d355b9ebc": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí y no inicia nada.",
   "69499123eb9a57a7": "Esperar una llamada",
+  "8842dd35b9d3955d": [
+    "Esta clave es demasiado corta: necesita al menos ",
+    ["count"],
+    " caracteres, sin contar «whsec_». Crea una más larga en tu servicio."
+  ],
   "acce5a4bdcdabaaf": "La automatización activa aún comprueba las llamadas con esta clave: aplica antes tus cambios.",
   "bec3ce5b274c15ea": "La clave no se guardó. Vuelve a intentarlo.",
   "fe9ce31d81944caa": "Aún hay una clave secreta guardada.",
@@ -10212,6 +10217,7 @@
   "444da840c888fa49": "Este estado no existe en el gestor de incidencias del proyecto.",
   "4ddcc7e653c70682": "Yunoo todavía no puede vigilar esto en el servicio de este proyecto.",
   "d209e9aa218a5e83": "Comprobar la firma de las llamadas requiere la clave secreta de tu servicio.",
+  "46b279d9ecfd3c76": "La clave secreta es demasiado corta.",
   "4d8bc6b441713677": "Tu organización no permite que un servicio inicie una automatización.",
   "5ea29d7e4ac2bbc2": "Necesita una versión más reciente de Yunoo.",
   "ad5c83b638d8b5a2": "Aún no se puede activar así.",
@@ -20917,6 +20923,7 @@
   "a401b88ac0ef40f3": "Filtro no válido",
   "c41d78e668dd462a": "Se requiere un secreto de firma",
   "7d244941d6f1de30": "Introduce el encabezado de firma y el secreto.",
+  "4aaf906d6a1552ac": "El secreto de firma es demasiado corto",
   "4f24fa4f183c947d": "Intervalo no válido",
   "20ff7cde5d7004c3": "Introduce un intervalo de al menos un minuto.",
   "5e234c337a1af33b": "Una vez no está disponible aquí",

@@ -4,6 +4,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { secretMask } from "./secretMask.ts";
+import { isWebhookKeyTooShort, withoutKeyPrefix } from "./webhookKey.ts";
 
 const CREDENTIAL_NAME =
   /^(authorization|proxy-authorization|cookie|set-cookie)$|token|secret|signature|key|password|auth|credential|hmac|jwt|assertion/i;
@@ -143,6 +144,13 @@ export const SECRET_COLUMNS = {
 /** What `secrets` are looked for by, in the order a mask takes them. */
 export const secretPieces = (secrets: ReadonlyArray<string>): ReadonlyArray<string> =>
   // The longest first, so one that holds another is withheld whole.
-  [...new Set(secrets.flatMap(piecesOf))].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+  [
+    ...new Set(
+      secrets
+        // The rest of a short one, saved before those were refused, can be a word of the text.
+        .flatMap((each) => (isWebhookKeyTooShort(each) ? [each] : [each, withoutKeyPrefix(each)]))
+        .flatMap(piecesOf),
+    ),
+  ].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
 
 export const maskOfSecrets = (secrets: ReadonlyArray<string>) => secretMask(secretPieces(secrets));

@@ -198,8 +198,8 @@ const KNOWN_TRIGGERS = {
     /** Absent: false. True needs a signing key, and refuses a call that is not signed with it. */
     verifySignature: Schema.optionalKey(Schema.Boolean),
     /**
-     * How the service signs, an HMAC-SHA256 of the body in one header. Absent: as GitHub, Stripe
-     * or Standard Webhooks do, told apart by their headers.
+     * How the service signs, an HMAC-SHA256 of the body in one header. Absent: as GitHub, Stripe,
+     * Standard Webhooks or Svix do, told apart by their headers.
      */
     signature: Schema.optionalKey(
       open({
@@ -532,6 +532,7 @@ const PROBLEM_CODES = [
   "unknownBot",
   "notBotProject",
   "missingKey",
+  "shortKey",
   "blockedByPolicy",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];

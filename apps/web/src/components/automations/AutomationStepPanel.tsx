@@ -1123,6 +1123,8 @@ export function useProblemText() {
           : gt`Yunoo cannot watch this project's service for this yet.`;
       case "missingKey":
         return gt`Checking the signature of calls needs the secret key of your service.`;
+      case "shortKey":
+        return gt`The secret key is too short.`;
       case "blockedByPolicy":
         return gt`Your organization does not allow a service to start an automation.`;
       case "unsupported":

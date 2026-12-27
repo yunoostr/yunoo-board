@@ -17,7 +17,6 @@ const SIGNED_WITH_TIME: ReadonlyArray<ReadonlyArray<string>> = [
   ["x-twilio-email-event-webhook-signature", "x-twilio-email-event-webhook-timestamp"],
   ["paypal-transmission-sig", "paypal-transmission-time"],
   ["x-webhook-signature", "x-webhook-timestamp"],
-  ["x-signature", "x-timestamp"],
 ];
 const SIGNED_WITH_TIME_IN_QUERY: ReadonlyArray<ReadonlyArray<string>> = [
   ["sign", "timestamp"],

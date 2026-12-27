@@ -9621,6 +9621,11 @@
   "a68a54406d7d4ee6": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Die Automatisierung ist pausiert, der Aufruf wartet also mit den anderen.",
   "1d9ef16d355b9ebc": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier und startet nichts.",
   "69499123eb9a57a7": "Auf einen Aufruf warten",
+  "8842dd35b9d3955d": [
+    "Dieser Schlüssel ist zu kurz: Er braucht mindestens ",
+    ["count"],
+    " Zeichen, „whsec_“ nicht mitgezählt. Erstellen Sie in Ihrem Dienst einen längeren."
+  ],
   "acce5a4bdcdabaaf": "Die laufende Automatisierung prüft Aufrufe noch mit diesem Schlüssel: Übernehmen Sie zuerst Ihre Änderungen.",
   "bec3ce5b274c15ea": "Der Schlüssel wurde nicht gespeichert. Versuchen Sie es erneut.",
   "fe9ce31d81944caa": "Ein geheimer Schlüssel ist noch gespeichert.",
@@ -10311,6 +10316,7 @@
   "444da840c888fa49": "Dieser Status existiert im Tracker des Projekts nicht.",
   "4ddcc7e653c70682": "Yunoo kann dies beim Dienst dieses Projekts noch nicht beobachten.",
   "d209e9aa218a5e83": "Um die Signatur der Aufrufe zu prüfen, wird der geheime Schlüssel Ihres Dienstes benötigt.",
+  "46b279d9ecfd3c76": "Der geheime Schlüssel ist zu kurz.",
   "4d8bc6b441713677": "Ihre Organisation erlaubt nicht, dass ein Dienst eine Automatisierung startet.",
   "5ea29d7e4ac2bbc2": "Dafür ist eine neuere Yunoo-Version nötig.",
   "ad5c83b638d8b5a2": "Sie kann so noch nicht eingeschaltet werden.",
@@ -21034,6 +21040,7 @@
   "a401b88ac0ef40f3": "Ungültiger Filter",
   "c41d78e668dd462a": "Signaturgeheimnis ist erforderlich",
   "7d244941d6f1de30": "Gib den Signatur-Header und das Geheimnis ein.",
+  "4aaf906d6a1552ac": "Das Signaturgeheimnis ist zu kurz",
   "4f24fa4f183c947d": "Ungültiges Intervall",
   "20ff7cde5d7004c3": "Gib ein Intervall von mindestens einer Minute ein.",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
