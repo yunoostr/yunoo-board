@@ -883,32 +883,25 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }
       hookStarts.set(hook.hookId, [...recent, now]);
     }
-    return Option.some(
-      yield* start(hook.workflow, delivery.request, { idempotencyKey }).pipe(
-        // An engine that goes away cuts the start short, or fails it, with its run stored or not.
+    const begun = start(hook.workflow, delivery.request, { idempotencyKey });
+    // An engine that goes away cuts the start short, or fails it, with its run stored or not.
+    const noted = Effect.catchCauseIf(
+      begun,
+      (cause) => !Cause.hasFails(cause),
+      Effect.fnUntraced(function* (cause) {
         // The start is over by now, and so is its write: what is stored says what to answer.
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasFails(cause),
-          (cause) =>
-            store.runByKey(hook.workflow, idempotencyKey).pipe(
-              // Not known, it is not said to be accepted.
-              Effect.catchCause((unread) =>
-                Effect.as(
-                  Effect.logWarning("Whether a call to a workflow is stored is not known", unread),
-                  undefined,
-                ),
-              ),
-              Effect.flatMap((row) =>
-                row !== undefined
-                  ? Effect.succeed({ runId: row.run_id })
-                  : Cause.hasInterruptsOnly(cause)
-                    ? Effect.fail(new WorkflowsStoppingError())
-                    : Effect.failCause(cause),
-              ),
-            ),
-        ),
-      ),
+        const row = yield* store.runByKey(hook.workflow, idempotencyKey).pipe(
+          Effect.catchCause((unread) =>
+            // Not known, it is not said to be accepted.
+            Effect.logWarning("Whether a call to a workflow is stored is not known", unread),
+          ),
+        );
+        if (row) return { runId: row.run_id };
+        if (Cause.hasInterruptsOnly(cause)) return yield* new WorkflowsStoppingError();
+        return yield* Effect.failCause(cause);
+      }),
     );
+    return Option.some(yield* noted);
   }, refusalMasked);
 
   // A place given to a queued step wakes its wait. A place given back to a resumed run, once it
@@ -1547,7 +1540,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     const lateHere =
       options.refusesLate === true && "wait" in address
         ? lateFor(address, value)
-        : Effect.succeed(undefined);
+        : Effect.undefined;
     // One signal per wait: a wait another signal took first sends this one to the next.
     while (true) {
       const wait = yield* store.waitAt(address);
