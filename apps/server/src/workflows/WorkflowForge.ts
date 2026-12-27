@@ -72,6 +72,8 @@ export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()
      * `trouble` tells of another service.
      */
     isLost: Schema.optional(Schema.Boolean),
+    /** Set where nothing of a project can be read until the owner acts: what that is, by name. */
+    unread: Schema.optional(Schema.Array(Schema.String)),
   },
 ) {
   override get message(): string {
@@ -192,6 +194,8 @@ export interface ForgeSource<Item> {
   readonly name: string;
   /** "unconnected": no account, no tool, or not found, so waiting for it changes nothing. */
   readonly state: "read" | "down" | "unconnected";
+  /** With "unconnected": its service was not found or refused what it was asked. */
+  readonly isMissing?: true;
   /** With "down": its service answered, and asks to wait. */
   readonly asksToWait?: true;
   readonly entries: ReadonlyArray<Item>;
@@ -537,13 +541,12 @@ const toTell = (errors: IssueListResult["errors"]) => {
 const isLostFor = ({ reason }: { readonly reason?: string | undefined }) =>
   reason === "unauthenticated" || reason === "forbidden" || reason === "missing-tool";
 /** What the reason a source was not read says of it. */
-const unreadState = (reason: string | undefined): ForgeSource<never>["state"] =>
-  reason === "unauthenticated" ||
-  reason === "missing-tool" ||
-  reason === "not-found" ||
-  reason === "invalid"
-    ? "unconnected"
-    : "down";
+const unread = (reason: string | undefined): Pick<ForgeSource<never>, "state" | "isMissing"> =>
+  reason === "unauthenticated" || reason === "missing-tool"
+    ? { state: "unconnected" }
+    : reason === "not-found" || reason === "invalid"
+      ? { state: "unconnected", isMissing: true }
+      : { state: "down" };
 const asksToWait = (reason: string | undefined) =>
   reason === "rate-limited" ? { asksToWait: true as const } : {};
 const sourceKey = (host: string, scope: string) => `${host} ${scope}`.toLowerCase();
@@ -823,7 +826,7 @@ export const layer = Layer.effect(
           return {
             key,
             name: repository,
-            state: error === undefined ? "read" : unreadState(error.reason),
+            ...(error === undefined ? { state: "read" } : unread(error.reason)),
             ...asksToWait(error?.reason),
             entries: result.entries.filter(
               (entry) => sourceKey(entry.host, entry.repository) === key,
@@ -908,7 +911,7 @@ export const layer = Layer.effect(
             {
               key,
               name: tracker,
-              state: error === undefined ? "read" : unreadState(error.reason),
+              ...(error === undefined ? { state: "read" } : unread(error.reason)),
               ...asksToWait(error?.reason),
               entries: result.entries.filter((entry) => sourceKey(entry.host, entry.scope) === key),
               ...(cursors.length === 0 ? {} : { cursors: Object.fromEntries(cursors) }),
@@ -942,7 +945,14 @@ export const layer = Layer.effect(
         cursors !== undefined ||
         sources.some((source) => source.state === "read")
           ? Effect.succeed(sources)
-          : Effect.fail(failure);
+          : Effect.fail(
+              sources.length > 0 && sources.every((source) => source.state === "unconnected")
+                ? new WorkflowForgeError({
+                    ...failure,
+                    unread: [...new Set(sources.map((source) => source.name))],
+                  })
+                : failure,
+            );
 
     const servicesOf = Effect.fn("WorkflowForge.issues.servicesOf")(function* (project: string) {
       const projectId = yield* projectIdOf(project);

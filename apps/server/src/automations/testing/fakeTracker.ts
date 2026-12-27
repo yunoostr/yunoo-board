@@ -234,11 +234,13 @@ export const fakeTracker = () => {
   /** Services that answer their first page, then fail on the ones after it. */
   const failsPastFirst = new Set<string>();
   /**
-   * Services or repositories that answer nothing, while the project's others do, and those never
+   * Services, repositories or keys that answer nothing, while the project's others do, and those never
    * connected: what they hold is not listed.
    */
   const muted = new Set<string>();
   const disconnected = new Set<string>();
+  /** The same, for what its service no longer finds. */
+  const notFound = new Set<string>();
   /** The repositories every project has, even with no pull request. */
   const repositories: Array<string> = ["acme/web"];
   /** Sources a project no longer has, though their items are still held here. */
@@ -273,7 +275,10 @@ export const fakeTracker = () => {
       if (unlinked.has(key) || (query.cursors !== undefined && cursor === undefined)) return [];
       const source = { key, name, ...(clock.said ? { clockAhead: clock.skew } : {}) };
       if (disconnected.has(name)) return [{ ...source, state: "unconnected", entries: [] }];
-      if (muted.has(name) || (cursor !== undefined && failsPastFirst.has(name))) {
+      if (notFound.has(name) || notFound.has(key)) {
+        return [{ ...source, state: "unconnected", isMissing: true, entries: [] }];
+      }
+      if (muted.has(name) || muted.has(key) || (cursor !== undefined && failsPastFirst.has(name))) {
         return [
           {
             ...source,
@@ -303,7 +308,13 @@ export const fakeTracker = () => {
     cursors !== undefined || sources.length === 0 || sources.some(({ state }) => state === "read")
       ? Effect.succeed(sources)
       : Effect.fail(
-          new WorkflowForgeError({ reason: "No service answers.", trouble: "unavailable" }),
+          sources.every(({ state }) => state === "unconnected")
+            ? new WorkflowForgeError({
+                reason: "No service is connected.",
+                trouble: "disconnected",
+                unread: [...new Set(sources.map(({ name }) => name))],
+              })
+            : new WorkflowForgeError({ reason: "No service answers.", trouble: "unavailable" }),
         );
   const issuesFor = (query: IssueQuery) => {
     const by = query.sort === "created" ? "createdAt" : "updatedAt";
@@ -584,6 +595,7 @@ export const fakeTracker = () => {
     once,
     muted,
     disconnected,
+    notFound,
     failsPastFirst,
     repositories,
     unlinked,

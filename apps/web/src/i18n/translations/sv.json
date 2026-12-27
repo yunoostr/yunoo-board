@@ -10649,6 +10649,161 @@
     " kunde inte läsas än, det som skapas under tiden startar den senare"
   ],
   "e26bed9a34f43223": [["service"], " svarade inte för ", ["project"]],
+  "9bc47c371866b504": [
+    "repot ",
+    ["repository"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "70d7ceeb24f933e9": [
+    "Jira-projektet ",
+    ["jiraProject"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "1962c13c40d7200d": [
+    "teamet ",
+    ["team"],
+    " svarar inte för ",
+    ["project"],
+    ": det som finns där startar när det är tillbaka"
+  ],
+  "5f67e067ffa8947f": [
+    "repot ",
+    ["repository"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "18b7874884eaf3b7": [
+    "Jira-projektet ",
+    ["jiraProject"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "63872411c7503d85": [
+    "teamet ",
+    ["team"],
+    " har inte hittats i ",
+    ["project"],
+    " på ungefär en timme. Det som kommer in där startar ingenting. Om det kommer tillbaka börjar automatiseringen om från den stunden"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " är inte anslutet för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " är inte anslutna för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " är inte anslutet för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " är inte anslutna för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara pull requests från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ],
+        "other": [
+          ["sources"],
+          " hittades inte för ",
+          ["project"],
+          ": bara ärenden från ",
+          ["others"],
+          " startar den här automatiseringen"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "ingenting kan starta den här automatiseringen: varken ",
+    ["first"],
+    " eller ",
+    ["second"],
+    " går att läsa för ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "ingenting kan starta den här automatiseringen: ",
+    ["sources"],
+    " går inte att läsa för ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["repot ", ["repository"], " svarar igen för ", ["project"]],
+  "2834177aa234bcc2": ["Jira-projektet ", ["jiraProject"], " svarar igen för ", ["project"]],
+  "abb69e091f6eb732": ["teamet ", ["team"], " svarar igen för ", ["project"]],
   "acc5e99b66a970b8": [["project"], " kan läsas igen"],
   "b3c5588e814a0982": [["service"], " svarar igen för ", ["project"]],
   "9c568d78127faf6b": [["service"], " var inte anslutet, så ", ["project"], " lästes inte"],

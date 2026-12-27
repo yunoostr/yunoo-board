@@ -2312,16 +2312,21 @@ describe("an issue that changes", () => {
   it.effect.each([
     { trouble: "disconnected" },
     { trouble: "missingTool" },
+    { trouble: "missingTool", of: "pull requests" },
     // Told of the service that is down, while another one there waits for its account.
     { trouble: "unavailable", isLost: true },
-  ] as const)("reads again soon once what was lost for long is back (%o)", (lost) =>
+  ])("reads again soon once what was lost for long is back (%o)", ({ of, ...lost }) =>
     Effect.gen(function* () {
       const { tracker, layer } = yield* setup();
       yield* Effect.gen(function* () {
         yield* runMigrations();
         const inbox = yield* AutomationInbox.AutomationInbox;
         yield* at("2026-12-23T09:00:00.000Z");
-        yield* automationWith(changedTo("Triage"));
+        yield* automationWith(
+          of === undefined
+            ? changedTo("Triage")
+            : { type: "pullRequestOpened", project: "project-1" },
+        );
         tracker.failing.reads = "Could not list issues";
         Object.assign(tracker.failing, lost);
         yield* sweepFor("2026-12-23T09:00:00.000Z", 60);
@@ -5096,6 +5101,283 @@ describe.each([-8, 9])("a service that gives its dates in its own time zone (%i 
           assert.deepStrictEqual(startedOn(started), [1, 2, 3, 4]);
         }).pipe(Effect.provide(layer));
       }),
+  );
+});
+
+describe("what the history says of the sources of a project", () => {
+  const from = (time: string) => `2026-12-23T${time}:00.000Z`;
+  const github = (key: string, createdAt: string) => issueOf({ key, createdAt, tracker: "github" });
+  const ops = (key: string, createdAt: string) => ({
+    ...issueOf({ key, createdAt }),
+    scope: "OPS",
+  });
+  const lines = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ readonly reason: string; readonly count: number }>`
+      SELECT reason, count FROM automation_events ORDER BY event_id
+    `;
+    return rows.map(({ reason, count }) => (count === 1 ? reason : `${reason} x${count}`));
+  });
+  const abouts = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ readonly about: string }>`
+      SELECT about_json AS "about" FROM automation_events ORDER BY event_id
+    `;
+    return rows.map(({ about }) => JSON.parse(about));
+  });
+  const gone = (place: string) =>
+    `${place} has not been found in project-1 for about an hour. What comes there starts nothing. If it is back, the automation starts again from then.`;
+  const down = (place: string) =>
+    `${place} does not answer for project-1: what it holds starts once it is back.`;
+  const back = (place: string) => `${place} answers again for project-1: what it held starts now.`;
+
+  it.effect.each([
+    { key: "linear.app vel", place: "The team VEL", name: "linear", scope: "VEL" },
+    {
+      key: "github.com acme/web",
+      place: "The repository acme/web",
+      name: "acme/web",
+      scope: "acme/web",
+    },
+  ])("$place gone is said once, at the sixty-first read without it", ({ key, place, ...about }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      const issue = (number: string, createdAt: string) =>
+        key.startsWith("github") ? github(number, createdAt) : issueOf({ key: number, createdAt });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 1);
+        tracker.unlinked.add(key);
+        tracker.issues.push(issue("1", from("09:05")));
+        // One read a minute, the first of them at six past.
+        yield* sweepFor(from("09:06"), 59);
+        assert.deepStrictEqual(yield* lines, []);
+        yield* sweepFor(from("10:06"), 0);
+        assert.deepStrictEqual(yield* lines, [gone(place)]);
+        assert.deepStrictEqual(yield* abouts, [
+          { code: "sourceGone", project: "project-1", ...about },
+        ]);
+      }).pipe(Effect.provide(layer));
+      // A server that restarts, then the source back: nothing more is said.
+      yield* Effect.gen(function* () {
+        yield* sweepFor(from("10:10"), 70);
+        tracker.unlinked.clear();
+        yield* sweepFor(from("11:30"), 1);
+        tracker.issues.push(issue("2", from("11:32")));
+        yield* sweepFor(from("11:33"), 1);
+        assert.deepStrictEqual(startedOn(started), [2]);
+        assert.deepStrictEqual(yield* lines, [gone(place)]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("a source found again counts its reads anew, and starts what it held", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 1);
+        tracker.issues.push(issueOf({ key: "1", createdAt: from("09:05") }));
+        tracker.unlinked.add("linear.app vel");
+        yield* sweepFor(from("09:06"), 59);
+        tracker.unlinked.clear();
+        yield* sweepFor(from("10:06"), 0);
+        assert.deepStrictEqual(startedOn(started), [1]);
+        tracker.unlinked.add("linear.app vel");
+        tracker.issues.push(issueOf({ key: "2", createdAt: from("10:06") }));
+        yield* sweepFor(from("10:07"), 59);
+        tracker.unlinked.clear();
+        yield* sweepFor(from("11:07"), 0);
+        assert.deepStrictEqual(startedOn(started), [1, 2]);
+        assert.deepStrictEqual(yield* lines, []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("tells the outage of a team while another of its service is down for good", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      const vel = [down("The team OPS"), down("The team VEL")];
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        tracker.issues.push(ops("9", from("08:00")));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 1);
+        tracker.muted.add("linear.app ops");
+        yield* sweepFor(from("09:05"), 5);
+        tracker.muted.add("linear.app vel");
+        tracker.issues.push(issueOf({ key: "1", createdAt: from("10:00") }));
+        yield* sweepFor(from("10:01"), 5);
+        assert.deepStrictEqual(yield* lines, vel);
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        yield* sweepFor(from("10:10"), 5);
+        assert.deepStrictEqual(yield* lines, vel, "a restart says nothing again");
+        tracker.muted.delete("linear.app vel");
+        yield* sweepFor(from("10:20"), 5);
+        assert.deepStrictEqual(startedOn(started), [1]);
+        assert.deepStrictEqual(yield* lines, [...vel, back("The team VEL")]);
+        assert.deepInclude((yield* abouts).at(-1), { name: "linear", scope: "VEL" });
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("tells a service whose teams all go and come back at once by its name", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        tracker.issues.push(ops("9", from("08:00")));
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 1);
+        tracker.muted.add("linear");
+        yield* sweepFor(from("09:05"), 5);
+        tracker.muted.clear();
+        yield* sweepFor(from("09:15"), 5);
+        assert.deepStrictEqual(yield* lines, [down("linear"), back("linear")]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([
+    { how: "disconnected", code: "partlyConnected", says: "not connected" },
+    { how: "notFound", code: "partlyFound", says: "not found" },
+  ] as const)("a service $says is said once each time it is turned on", ({ how, code, says }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      const line = `github ${says} for project-1: only issues from linear start this automation.`;
+      const id = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        tracker[how].add("github");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 5);
+        return id;
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        tracker.issues.push(
+          github("1", from("09:10")),
+          issueOf({ key: "2", createdAt: from("09:10") }),
+        );
+        yield* sweepFor(from("09:20"), 5);
+        assert.deepStrictEqual(startedOn(started), [2]);
+        assert.deepStrictEqual(yield* lines, [line]);
+        assert.deepStrictEqual(yield* abouts, [
+          {
+            code,
+            project: "project-1",
+            field: "issues",
+            sources: [{ name: "github" }],
+            others: [{ name: "linear" }],
+          },
+        ]);
+        // On again at once, it already is the last thing said.
+        yield* runs.setEnabled({ id, enabled: false });
+        yield* runs.setEnabled({ id, enabled: true });
+        assert.deepStrictEqual(yield* lines, [line]);
+        // Connected since: nothing to say of it, and what comes there starts from then.
+        yield* runs.setEnabled({ id, enabled: false });
+        tracker[how].clear();
+        yield* at(from("09:40"));
+        yield* runs.setEnabled({ id, enabled: true });
+        tracker.issues.push(github("3", from("09:41")));
+        yield* sweepFor(from("09:42"), 1);
+        assert.deepStrictEqual(startedOn(started), [2, 3]);
+        assert.deepStrictEqual(yield* lines, [line]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("nothing that can be read is said once, until it can and then no longer", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      const none =
+        "Nothing can start this automation: linear and github cannot be read for project-1.";
+      const again = "project-1 can be read again.";
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        yield* at(from("09:00"));
+        tracker.disconnected.add("linear").add("github");
+        const id = yield* automationWith(opened("project-1"));
+        yield* automations.setEnabled({ id, enabled: false });
+        yield* runs.setEnabled({ id, enabled: true });
+        assert.deepStrictEqual(yield* lines, [none]);
+        yield* sweepFor(from("09:01"), 30);
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        yield* sweepFor(from("09:40"), 30);
+        assert.deepStrictEqual(yield* lines, [none]);
+        tracker.disconnected.clear();
+        tracker.issues.push(issueOf({ key: "1", createdAt: from("10:12") }));
+        yield* sweepFor(from("10:15"), 10);
+        assert.deepStrictEqual(startedOn(started), [1]);
+        assert.deepStrictEqual(yield* lines, [none, again]);
+        tracker.disconnected.add("linear").add("github");
+        yield* sweepFor(from("10:40"), 30);
+        assert.deepStrictEqual(yield* lines, [`${none} x2`, again]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("a service with no account is not told as one that was not found", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at(from("09:00"));
+        tracker.issues.push(ops("9", from("08:00")));
+        tracker.disconnected.add("github");
+        tracker.notFound.add("linear.app ops");
+        yield* automationWith(opened("project-1"));
+        yield* sweepFor(from("09:00"), 5);
+        assert.deepStrictEqual(yield* lines, [
+          "github not connected for project-1: only issues from linear (VEL) start this automation.",
+          "linear (OPS) not found for project-1: only issues from linear (VEL) start this automation.",
+        ]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("a read stopped for want of room leaves its mark at what it looked at last", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup({ recordRuns: "open" });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        const mark = Effect.map(
+          sql<{ readonly at: string }>`
+            SELECT marker_at AS "at" FROM automation_watch_sources WHERE source = 'linear.app vel'
+          `,
+          ([row]) => row?.at,
+        );
+        yield* at(from("09:00"));
+        const id = yield* automationWith(opened("project-1"), "queue");
+        yield* sweepFor(from("09:00"), 1);
+        // One place is left behind the run going on.
+        yield* running(id, AutomationRuns.QUEUED_AT_MOST);
+        tracker.issues.push(
+          issueOf({ key: "1", createdAt: from("09:02") }),
+          issueOf({ key: "2", createdAt: from("09:03") }),
+          issueOf({ key: "3", createdAt: from("09:04") }),
+        );
+        yield* sweepFor(from("09:05"), 0);
+        assert.deepStrictEqual(startedOn(started), [1]);
+        assert.strictEqual(yield* mark, from("09:02"));
+        yield* endRuns;
+        yield* sweepFor(from("09:10"), 3);
+        assert.deepStrictEqual(startedOn(started), [1, 2, 3]);
+        assert.strictEqual(yield* mark, from("09:04"));
+      }).pipe(Effect.provide(layer));
+    }),
   );
 });
 

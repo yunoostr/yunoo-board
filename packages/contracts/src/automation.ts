@@ -1539,6 +1539,12 @@ export const AutomationSetHookKeyInput = Schema.Struct({
 });
 export type AutomationSetHookKeyInput = typeof AutomationSetHookKeyInput.Type;
 
+/** A service or a repository, with `scope` when it is not all that service has in the project. */
+const AutomationEventSource = Schema.Struct({
+  name: Schema.String,
+  scope: Schema.optionalKey(Schema.String),
+});
+
 /** Why starts did not happen, as data: a client writes the sentence in its own language. */
 export const AutomationEventAbout = Schema.Struct({
   /** Such as `running` or `noLongerMatches`. Read as text: a newer server may add one. */
@@ -1550,10 +1556,18 @@ export const AutomationEventAbout = Schema.Struct({
   project: Schema.optionalKey(Schema.String),
   /**
    * What the trigger asks for and the item no longer has: `state`, `label`, `author`, `team` or
-   * `assignee`, and its name.
+   * `assignee`, and its name. With `sources`, what it starts on: `issues` or `pullRequests`.
    */
   field: Schema.optionalKey(Schema.String),
   name: Schema.optionalKey(Schema.String),
+  /**
+   * The one team, Jira project or repository of the service `name` it is about, such as `VEL` or
+   * `acme/web`. Absent when it is about all that service has there.
+   */
+  scope: Schema.optionalKey(Schema.String),
+  /** The services or repositories that cannot be read, and those that can: `sources`, `others`. */
+  sources: Schema.optionalKey(Schema.Array(AutomationEventSource)),
+  others: Schema.optionalKey(Schema.Array(AutomationEventSource)),
   /** The automations that started most in that hour, the most active first. */
   busiest: Schema.optionalKey(
     Schema.Array(Schema.Struct({ name: Schema.String, count: NonNegativeInt })),

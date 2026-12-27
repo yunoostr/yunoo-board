@@ -257,7 +257,11 @@ export function useDidText() {
   };
 }
 /** How a line of the history looks: its mark, and whether it is faded. */
-export type LineTone = "done" | "failed" | "waiting" | "running" | "nothing";
+export type LineTone = "done" | "failed" | "waiting" | "warning" | "running" | "nothing";
+
+/** Of what did not happen, only what the owner has to act on stands out. */
+export const eventTone = ({ about }: AutomationEvent): LineTone =>
+  about?.code === "nothingRead" ? "warning" : "nothing";
 
 /** Why a run did none of its steps; null for one that had begun. */
 export function useNotBegunText() {
@@ -359,6 +363,19 @@ export function useEventLine() {
   const withheld = useWithheldText();
   const projectOf = (about: AutomationEvent["about"]) =>
     projects.find((each) => each.id === about?.project)?.title ?? about?.project;
+  /** The one source of a service a line is about, by what its service calls it. */
+  const kindOf = (name: string, scope: string) =>
+    scope.includes("/") ? "repository" : name === "jira" ? "jiraProject" : "team";
+  const sourceNames = (sources: NonNullable<AutomationEvent["about"]>["sources"]) =>
+    (sources ?? []).map(({ name, scope }) =>
+      scope === undefined || scope === name
+        ? sourceName(name)
+        : scope.includes("/")
+          ? scope
+          : `${sourceName(name)} (${scope})`,
+    );
+  const listed = (names: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction", style: "long" }).format(names);
   const why = ({ about, reason }: AutomationEvent): string => {
     const count = about?.count ?? 0;
     const name = about?.name ?? "";
@@ -367,6 +384,11 @@ export function useEventLine() {
       (about?.busiest ?? []).map((each) => `${each.name} (${each.count})`),
     );
     const service = sourceName(name) || gt`the service`;
+    const scope = about?.scope;
+    const sources = sourceNames(about?.sources);
+    const unread = listed(sources);
+    const others = listed(sourceNames(about?.others));
+    const ofPullRequests = about?.field === "pullRequests";
     switch (about?.code) {
       case "running":
         return gt`ignored, a run was still going on`;
@@ -441,8 +463,73 @@ export function useEventLine() {
       case "notWatchedYet":
         return gt`${{ project: at }} could not be read yet, what is created meanwhile will start it later`;
       case "unavailable":
-        return gt`${{ service }} did not answer for ${{ project: at }}`;
+        if (scope === undefined) return gt`${{ service }} did not answer for ${{ project: at }}`;
+        switch (kindOf(name, scope)) {
+          case "repository":
+            return gt`the repository ${{ repository: scope }} does not answer for ${{ project: at }}: what it holds will start once it is back`;
+          case "jiraProject":
+            return gt`the Jira project ${{ jiraProject: scope }} does not answer for ${{ project: at }}: what it holds will start once it is back`;
+          default:
+            return gt`the team ${{ team: scope }} does not answer for ${{ project: at }}: what it holds will start once it is back`;
+        }
+      case "sourceGone":
+        switch (kindOf(name, scope ?? "")) {
+          case "repository":
+            return gt`the repository ${{ repository: scope ?? "" }} has not been found in ${{ project: at }} for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then`;
+          case "jiraProject":
+            return gt`the Jira project ${{ jiraProject: scope ?? "" }} has not been found in ${{ project: at }} for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then`;
+          default:
+            return gt`the team ${{ team: scope ?? "" }} has not been found in ${{ project: at }} for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then`;
+        }
+      case "partlyConnected":
+        return ofPullRequests
+          ? gt`${plural(
+              { count: sources.length },
+              {
+                one: part`${{ sources: unread }} is not connected for ${{ project: at }}: only pull requests from ${{ others }} start this automation`,
+                other: part`${{ sources: unread }} are not connected for ${{ project: at }}: only pull requests from ${{ others }} start this automation`,
+              },
+            )}`
+          : gt`${plural(
+              { count: sources.length },
+              {
+                one: part`${{ sources: unread }} is not connected for ${{ project: at }}: only issues from ${{ others }} start this automation`,
+                other: part`${{ sources: unread }} are not connected for ${{ project: at }}: only issues from ${{ others }} start this automation`,
+              },
+            )}`;
+      case "partlyFound":
+        return ofPullRequests
+          ? gt`${plural(
+              { count: sources.length },
+              {
+                one: part`${{ sources: unread }} was not found for ${{ project: at }}: only pull requests from ${{ others }} start this automation`,
+                other: part`${{ sources: unread }} were not found for ${{ project: at }}: only pull requests from ${{ others }} start this automation`,
+              },
+            )}`
+          : gt`${plural(
+              { count: sources.length },
+              {
+                one: part`${{ sources: unread }} was not found for ${{ project: at }}: only issues from ${{ others }} start this automation`,
+                other: part`${{ sources: unread }} were not found for ${{ project: at }}: only issues from ${{ others }} start this automation`,
+              },
+            )}`;
+      case "nothingRead": {
+        const [first = service, second] = sources;
+        return second !== undefined && sources.length === 2
+          ? gt`nothing can start this automation: neither ${{ first }} nor ${{ second }} can be read for ${{ project: at }}`
+          : gt`nothing can start this automation: ${{ sources: sources.length === 0 ? first : unread }} cannot be read for ${{ project: at }}`;
+      }
       case "answersAgain":
+        if (scope !== undefined) {
+          switch (kindOf(name, scope)) {
+            case "repository":
+              return gt`the repository ${{ repository: scope }} answers again for ${{ project: at }}`;
+            case "jiraProject":
+              return gt`the Jira project ${{ jiraProject: scope }} answers again for ${{ project: at }}`;
+            default:
+              return gt`the team ${{ team: scope }} answers again for ${{ project: at }}`;
+          }
+        }
         return name === ""
           ? gt`${{ project: at }} can be read again`
           : gt`${{ service }} answers again for ${{ project: at }}`;
@@ -480,7 +567,12 @@ export function useEventLine() {
     const { about } = event;
     const line = withheld(
       about?.item === undefined
-        ? opening(said, projectOf(about), sourceName(about?.name ?? ""))
+        ? opening(
+            said,
+            projectOf(about),
+            sourceName(about?.name ?? ""),
+            ...sourceNames(about?.sources),
+          )
         : gt`${{ item: about.item.name }}: ${{ result: said }}`,
     );
     return event.count > 1 ? gt`${{ line }} (${{ count: event.count }} times)` : line;

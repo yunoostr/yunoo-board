@@ -11715,6 +11715,225 @@
     ", to, co powstanie w międzyczasie, uruchomi ją później"
   ],
   "e26bed9a34f43223": [["service"], ": brak odpowiedzi dla ", ["project"]],
+  "9bc47c371866b504": [
+    "repozytorium ",
+    ["repository"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "70d7ceeb24f933e9": [
+    "projekt Jira ",
+    ["jiraProject"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "1962c13c40d7200d": [
+    "zespół ",
+    ["team"],
+    " nie odpowiada dla ",
+    ["project"],
+    ": to, co zawiera, uruchomi się po powrocie"
+  ],
+  "5f67e067ffa8947f": [
+    "od około godziny nie można znaleźć repozytorium ",
+    ["repository"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "18b7874884eaf3b7": [
+    "od około godziny nie można znaleźć projektu Jira ",
+    ["jiraProject"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "63872411c7503d85": [
+    "od około godziny nie można znaleźć zespołu ",
+    ["team"],
+    " w ",
+    ["project"],
+    ". To, co się tam pojawia, niczego nie uruchamia. Jeśli wróci, automatyzacja zacznie od tego momentu"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": brak połączenia dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko pull requesty z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "few": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "many": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ],
+        "other": [
+          ["sources"],
+          ": nie znaleziono dla ",
+          ["project"],
+          ", tylko zgłoszenia z ",
+          ["others"],
+          " uruchamiają tę automatyzację"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "nic nie może uruchomić tej automatyzacji: dla ",
+    ["project"],
+    " nie można odczytać ani ",
+    ["first"],
+    ", ani ",
+    ["second"]
+  ],
+  "509cc63c20b91b0c": [
+    "nic nie może uruchomić tej automatyzacji: dla ",
+    ["project"],
+    " nie można odczytać ",
+    ["sources"]
+  ],
+  "a261d1f326412f89": ["repozytorium ", ["repository"], " znów odpowiada dla ", ["project"]],
+  "2834177aa234bcc2": ["projekt Jira ", ["jiraProject"], " znów odpowiada dla ", ["project"]],
+  "abb69e091f6eb732": ["zespół ", ["team"], " znów odpowiada dla ", ["project"]],
   "acc5e99b66a970b8": [["project"], " znów można odczytać"],
   "b3c5588e814a0982": [["service"], " znów odpowiada dla ", ["project"]],
   "9c568d78127faf6b": [["service"], ": brak połączenia, nie odczytano ", ["project"]],

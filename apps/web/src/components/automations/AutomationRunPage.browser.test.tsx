@@ -1,4 +1,5 @@
 import {
+  type AutomationEvent,
   type AutomationHistoryEntry,
   automationHistoryPlace,
   type AutomationHistoryResult,
@@ -21,7 +22,7 @@ import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -1231,6 +1232,104 @@ it("lists by day what came of each run, and why others did not start", async () 
   await expect.element(monday.getByText("Said by an older server.")).toBeVisible();
   await expect.element(monday.getByRole("link")).not.toBeInTheDocument();
   await expect.element(history.getByText(/only the latest 50 are kept/)).toBeVisible();
+});
+
+describe("what the history says of the sources of a project", () => {
+  type About = NonNullable<AutomationEvent["about"]>;
+  const linear = { name: "linear" };
+  const github = { name: "github" };
+  const said: ReadonlyArray<{
+    readonly about: Omit<About, "project">;
+    readonly en: string;
+    readonly fr: string;
+  }> = [
+    {
+      about: { code: "partlyConnected", field: "issues", sources: [github], others: [linear] },
+      en: "GitHub is not connected for Atelier: only issues from Linear start this automation",
+      fr: "GitHub n'est pas connecté pour Atelier : seuls les tickets de Linear démarrent cette automatisation",
+    },
+    {
+      about: {
+        code: "partlyFound",
+        field: "pullRequests",
+        sources: [
+          { name: "github", scope: "acme/web" },
+          { name: "github", scope: "acme/api" },
+        ],
+        others: [{ name: "github", scope: "acme/docs" }],
+      },
+      en: "acme/web and acme/api were not found for Atelier: only pull requests from acme/docs start this automation",
+      fr: "acme/web et acme/api sont introuvables pour Atelier : seules les pull requests de acme/docs démarrent cette automatisation",
+    },
+    {
+      about: { code: "nothingRead", sources: [linear, github] },
+      en: "Nothing can start this automation: neither Linear nor GitHub can be read for Atelier",
+      fr: "Rien ne peut démarrer cette automatisation : ni Linear ni GitHub ne peut être lu pour Atelier",
+    },
+    {
+      about: { code: "nothingRead", sources: [linear] },
+      en: "Nothing can start this automation: Linear cannot be read for Atelier",
+      fr: "Rien ne peut démarrer cette automatisation : impossible de lire Linear pour Atelier",
+    },
+    {
+      about: { code: "sourceGone", name: "linear", scope: "VEL" },
+      en: "The team VEL has not been found in Atelier for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then",
+      fr: "L'équipe VEL est introuvable dans Atelier depuis environ une heure. Ce qui y arrive ne démarre rien. Si elle revient, l'automatisation repart de ce moment",
+    },
+    {
+      about: { code: "unavailable", name: "linear", scope: "VEL" },
+      en: "The team VEL does not answer for Atelier: what it holds will start once it is back",
+      fr: "L'équipe VEL ne répond pas pour Atelier : ce qu'elle contient démarrera à son retour",
+    },
+    {
+      about: { code: "answersAgain", name: "jira", scope: "OPS" },
+      en: "The Jira project OPS answers again for Atelier",
+      fr: "Le projet Jira OPS répond de nouveau pour Atelier",
+    },
+    {
+      about: { code: "unavailable", name: "github", scope: "acme/web" },
+      en: "The repository acme/web does not answer for Atelier: what it holds will start once it is back",
+      fr: "Le dépôt acme/web ne répond pas pour Atelier : ce qu'il contient démarrera à son retour",
+    },
+    {
+      about: { code: "unavailable", name: "linear" },
+      en: "Linear did not answer for Atelier",
+      fr: "Linear n'a pas répondu pour Atelier",
+    },
+  ];
+
+  it.each(["en", "fr"] as const)(
+    "names each, and warns only when none is read (%s)",
+    async (to) => {
+      await using _window = await seed();
+      server.detail = ran("completed", approved);
+      server.pages[""] = {
+        next: null,
+        entries: said.map(({ about }, index) => ({
+          kind: "event",
+          id: `${20 - index}`,
+          event: {
+            kind: "missed",
+            reason: "In the words of the server.",
+            about: { ...about, project: "p" },
+            firstAt: at(24, 9, 30 - index),
+            lastAt: at(24, 9, 30 - index),
+            count: 1,
+          },
+        })),
+      };
+      await using screen = await render(<RoutedRun />, { locale: to });
+      const name = to === "en" ? "History" : "Historique";
+      await userEvent.click(screen.getByRole("button", { name, exact: true }));
+      const history = screen.getByRole("complementary", { name });
+      for (const each of said) {
+        await expect.element(history.getByText(each[to], { exact: true })).toBeVisible();
+      }
+      await expect
+        .element(history.getByRole("img", { name: to === "en" ? "Warning" : "Avertissement" }))
+        .toHaveLength(2);
+    },
+  );
 });
 
 /** Its last entry says where the next page starts. */

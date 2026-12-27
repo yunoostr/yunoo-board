@@ -254,6 +254,36 @@ it.effect.each(["rate-limited", "failed"] as const)(
     }).pipe(Effect.provide(listing(["github"], reason))),
 );
 
+it.effect("tells a tracker that does not find its scope from one with no account", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    assert.deepStrictEqual(yield* issues.sourcePage({ project: "/home/me/app" }), [
+      {
+        key: "github.com me/app",
+        name: "github",
+        state: "unconnected",
+        isMissing: true,
+        entries: [],
+      },
+      { key: "linear.app vel", name: "linear", state: "read", entries: [] },
+    ]);
+  }).pipe(Effect.provide(listing(["github"], "not-found"))),
+);
+
+it.effect.each([
+  { linear: "unauthenticated", unread: ["github", "linear"] },
+  // Down, it comes back by itself.
+  { linear: "failed", unread: undefined },
+] as const)("names what the owner has to act on, when that is all there is ($linear)", (each) =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
+    assert.deepStrictEqual(failed.unread, each.unread);
+  }).pipe(
+    Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: each.linear })),
+  ),
+);
+
 it.effect("fails a listing where no tracker answered", () =>
   Effect.gen(function* () {
     const { issues } = yield* WorkflowForge.WorkflowForge;
