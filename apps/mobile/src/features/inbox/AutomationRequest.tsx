@@ -128,7 +128,8 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
     const failure = squashAtomCommandFailure(result);
     if (isClosed(failure)) return sent.settle(approve, "closed");
     if (!isRefusal(failure)) return sent.settle(approve, "unsure");
-    sent.settle(approve, null);
+    // Refused this time, a first answer that was lost may still have been taken.
+    sent.settle(approve, given?.state === "unsure" ? "unsure" : null);
     setRefusal(withheld(failure.message));
   };
   if (given?.state === "closed" || given?.state === "taken") {
@@ -145,9 +146,8 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
         <Problem
           text={gt`No answer came back: what you chose may have been received. You can safely choose again, only the first choice received counts.`}
         />
-      ) : refusal === null ? null : (
-        <Problem text={refusal} />
-      )}
+      ) : null}
+      {refusal === null ? null : <Problem text={refusal} />}
       <Button
         fullWidth
         tone="primary"

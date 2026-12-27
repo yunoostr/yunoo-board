@@ -331,6 +331,17 @@ describe("an approval", () => {
     expect(screen.text()).toContain("You chose “Post”. The automation went on.");
   });
 
+  it("recalls a first answer that was lost when the server turns the next one down", async () => {
+    server.does["answer"] = () => refused(new Error("The connection dropped"));
+    using screen = open();
+    await screen.tap("Post");
+    server.does["answer"] = () => refused(new AutomationRunError({ problem: "Try in a moment." }));
+    await screen.tap("Do not post");
+    expect(screen.text()).toContain("Try in a moment.");
+    expect(screen.text()).toContain("what you chose may have been received");
+    expect(screen.button("Do not post")?.disabled).toBe(false);
+  });
+
   it("leaves the list and the badge once taken, before the server lists it so", async () => {
     using list = inbox();
     expect(list.button("Tab For you 1")).toBeDefined();
