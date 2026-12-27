@@ -905,6 +905,22 @@ it.effect("tells the sender when the bot a held message was for is gone, and sti
   }).pipe(Effect.provide(test.layer));
 });
 
+it.effect("wakes no task of a removed bot, for a held reply or a task that ends", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { asked, reply } = yield* heldByOlderVersion(yield* test.boot);
+    test.goneBots.add(arthur.id);
+    // Camille's task is over, and the held reply was the only answer to Arthur's question.
+    test.latestRun.set(asked.toThreadId ?? ThreadId.make("missing"), "completed");
+    for (let start = 0; start < 2; start++) yield* (yield* test.boot).catchUp;
+    assert.deepInclude(yield* (yield* test.boot).get(reply), {
+      status: "dropped",
+      dropReason: "recipient-gone",
+    });
+    assert.isEmpty(test.sends);
+  }).pipe(Effect.provide(test.layer));
+});
+
 it.effect("drops a held message whose thread is gone", () => {
   const test = harness();
   return Effect.gen(function* () {

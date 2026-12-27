@@ -761,6 +761,8 @@ const make = Effect.gen(function* () {
               ? answer
               : [FINISHED_WITHOUT_REPLY[status], ...(answer === "" ? [] : ["", answer])].join("\n");
           for (const original of waiting) {
+            // The answer would wake a task that no bot reads any more.
+            if (!(yield* botExists(original.fromBotId))) continue;
             yield* post({
               id: BotMessageId.make(`${original.id}-reply`),
               type: "reply",
@@ -862,7 +864,10 @@ const make = Effect.gen(function* () {
   ) {
     if (message.type === "reply") {
       const target = message.toThreadId === null ? null : yield* threadState(message.toThreadId);
-      if (target === null || target.state === "gone") return yield* drop(message, "recipient-gone");
+      // The sender already answered and waits for nothing, so it is not told.
+      if (target === null || target.state === "gone" || !(yield* botExists(message.toBotId))) {
+        return yield* drop(message, "recipient-gone");
+      }
       if (target.state === "archived") return;
       yield* deliver(message, released);
       return;

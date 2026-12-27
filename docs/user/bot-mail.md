@@ -26,7 +26,7 @@ What happens when the message goes out:
 
 A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime. A message for an archived thread waits until Yunoo starts with that thread unarchived.
 
-Earlier versions held messages until you let them go on. After the update they leave by themselves, except in an exchange you had stopped.
+Earlier versions held messages until you let them go on. After the update they leave by themselves, except in an exchange you had stopped. If the bot a message was for no longer exists, the message is marked **Not delivered**. For a question or a handoff, the bot that wrote it is told, so it doesn't wait for an answer.
 
 ## When bots loop
 

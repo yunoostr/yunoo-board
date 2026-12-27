@@ -489,7 +489,7 @@ function MailRow({
   }[state];
   const dropLabel =
     message.dropReason === "loop"
-      ? gt`The bots in this chain wrote too many messages in an hour, so this one was refused`
+      ? gt`Refused: these bots wrote each other too many messages in an hour. You have nothing to do.`
       : message.dropReason === "recipient-gone"
         ? gt`The bot or the thread it was for no longer exists`
         : message.dropReason === "sender-gone"
@@ -498,21 +498,23 @@ function MailRow({
             ? gt`You had stopped this exchange`
             : null;
   const content = (
-    <>
-      <span className="min-w-0">
-        <span className="block truncate text-xs text-muted-foreground">{label}</span>
-        <span className="block truncate font-medium">{message.subject}</span>
-        {dropLabel === null ? null : (
-          <span className="block text-xs text-warning-foreground">{dropLabel}</span>
-        )}
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex min-w-0 items-center justify-between gap-4">
+        <span className="min-w-0">
+          <span className="block truncate text-xs text-muted-foreground">{label}</span>
+          <span className="block truncate font-medium">{message.subject}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+          <Badge variant={MAIL_STATE_VARIANT[state]} size="control">
+            {stateLabel}
+          </Badge>
+          <span>{shortDateTime(entry.at)}</span>
+        </span>
       </span>
-      <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-        <Badge variant={MAIL_STATE_VARIANT[state]} size="control">
-          {stateLabel}
-        </Badge>
-        <span>{shortDateTime(entry.at)}</span>
-      </span>
-    </>
+      {dropLabel === null ? null : (
+        <span className="text-xs text-warning-foreground">{dropLabel}</span>
+      )}
+    </span>
   );
   if (threadId === null || environmentId === null) {
     return <li className={ROW_CLASS}>{content}</li>;
