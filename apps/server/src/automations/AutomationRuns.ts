@@ -561,6 +561,18 @@ interface Watched {
 
 type Item = Issue | PullRequest;
 
+const inUtc = (date: string) =>
+  Option.match(DateTime.make(date), { onNone: () => date, onSome: DateTime.formatIso });
+/**
+ * An item with its dates in UTC, written one way: marks compare them as text, and a GitLab, for one,
+ * gives them in its own time zone. Every item a source gives goes through here.
+ */
+const datedInUtc = <A extends Item>(item: A): A => ({
+  ...item,
+  createdAt: inUtc(item.createdAt),
+  updatedAt: inUtc(item.updatedAt),
+});
+
 /** What one read has of a source. */
 interface SourceRead extends Pick<ForgeSource<Item>, "key" | "name" | "clockAhead"> {
   /** "half": its first pages came, and not the ones after. */
@@ -2044,9 +2056,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (reads.has(source.key) && source.state !== "read") read.state = "half";
         reads.set(source.key, read);
         if (source.state !== "read") continue;
-        read.items.push(...source.entries);
+        const entries = source.entries.map(datedInUtc);
+        read.items.push(...entries);
         const oldest = oldestIn(source);
-        if (oldest === undefined || source.entries.some((item) => dated(item) < oldest)) continue;
+        if (oldest === undefined || entries.some((item) => dated(item) < oldest)) continue;
         const further = Object.entries(source.cursors ?? {});
         if (further.length === 0) {
           // By creation a repository gives one page: full of new pull requests, it may hide more.
@@ -2695,7 +2708,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         found.set(source.key, there);
         // A tracker that ignored the filter must not have every issue taken as matching.
         there.issues.push(
-          ...source.entries.filter((issue) => matchesTarget(trigger, issue, names)),
+          ...source.entries.filter((issue) => matchesTarget(trigger, issue, names)).map(datedInUtc),
         );
         if (source.state !== "read" || (source.cursors !== undefined && page === PAGES_AT_MOST)) {
           there.complete = false;
