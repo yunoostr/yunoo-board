@@ -7,8 +7,10 @@ import {
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowRequestError,
   readWorkflowQuestion,
   workflowAnswer,
+  workflowAnswerNotTakenText,
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
@@ -110,7 +112,14 @@ function QuestionCard(props: {
       { reportFailure: false },
     );
     setBusy(null);
-    reportFailure(mNow(msg("Could not send the answer")), result);
+    const title = mNow(msg("Could not send the answer"));
+    const failure = result._tag === "Failure" ? squashAtomCommandFailure(result) : null;
+    if (isWorkflowRequestError(failure) && failure.isAnswered === true) {
+      void showAlert(
+        title,
+        workflowAnswerNotTakenText({ title: view.title, isAnswered: true }, mNow),
+      );
+    } else reportFailure(title, result);
   };
   return (
     <Card tone="input">
