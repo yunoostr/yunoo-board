@@ -4926,6 +4926,13 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
+  "a172cee35d9c69a7": [
+    "Ten krok może nadal działać na ",
+    ["machine"],
+    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam pracę."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " nie potwierdza zatrzymania tego kroku, więc może on tam nadal działać. Yunoo samo ponawia prośbę. Połączenie tylko do odczytu z ",
@@ -11844,6 +11851,7 @@
     ["step"],
     "” się nie powiódł."
   ],
+  "c820322de5551579": "Ostatni prompt wysłano, ale agent nie skończył.",
   "967d357c6ff47f72": "Co ją uruchamia",
   "6cbb6051f9be3e73": ["Następnym razem ", ["when"]],
   "4449771e792b8878": "Automatyzacje są na razie zatrzymane. Yunoo samo próbuje ponownie.",
@@ -11927,6 +11935,8 @@
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
   "a4e59a231ef415b5": "Jeszcze nie działała",
+  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
+  "0876f8935209f047": ["Prompt wysłano ", ["when"], ", ale agent nie skończył"],
   "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
   "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
@@ -11993,6 +12003,13 @@
     "Połączenie z ",
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam bota."
   ],
   "48c10e738b2089e9": [
     "Przebieg zatrzymano, ale ",
@@ -12625,6 +12642,8 @@
   "00c9b268b65659e8": "Włącz i uruchom je",
   "8111d7230fc246ea": "Nie udało się jej włączyć",
   "23e4a9fb15cd9422": "Nie udało się jej wstrzymać",
+  "2b9a90538d03767c": "Zaplanowany czas już minął. Wybierz przyszły.",
+  "eb772925a2512995": "Twoja organizacja nie pozwala na dostęp, jaki ma to zaplanowane zadanie.",
   "4666ca4799f8c86f": "Jeszcze nie może tak działać.",
   "9ba2960c87814470": "To, co dalej, czego nie wiadomo z góry",
   "54ff636b4ed94347": ["Potem dalszy ciąg, zależnie od odpowiedzi kroku „", ["name"], "”"],
@@ -13173,8 +13192,10 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "c728c3edc2017399": "Nie wróciła żadna odpowiedź: Twój wybór mógł dotrzeć. Możesz bezpiecznie wybrać jeszcze raz, liczy się tylko pierwszy otrzymany wybór.",
   "d21029ee04664d68": "Nie odłożono jej. Spróbuj ponownie.",
+  "a45ce028110cf674": "Bot się zatrzymał",
   "d27377e3d05dde53": "Odłóż",
   "5294a6e0cc28ce36": "To robi się na komputerze.",
+  "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Otwórz uruchomienie workflowu",
@@ -13229,6 +13250,7 @@
   "c9c000c7afae13bd": "Odpowiedziano.",
   "9bd09744be886094": ["Odpowiedziano: ", ["answer"]],
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
+  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
   "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
@@ -13242,6 +13264,8 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
+  "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
   "5590d52563aeea73": [
     "Workflow „",
     ["workflow"],
@@ -13259,6 +13283,32 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się na kroku, który się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się na kroku, który się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się na kroku, który się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się na kroku, który się nie powiódł."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się: krok „", ["step"], "” się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się: krok „", ["step"], "” się nie powiódł."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uruchomienie zatrzymało się: krok się nie powiódł.",
+  "1d2fa0f0c6397fce": ["Uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
   "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
@@ -15846,23 +15896,5 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
-  "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
-  "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
-  "a45ce028110cf674": "Bot się zatrzymał",
-  "a172cee35d9c69a7": [
-    "Ten krok może nadal działać na ",
-    ["machine"],
-    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
-    ["machine"],
-    " i w razie potrzeby zatrzymaj tam pracę."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Przebieg zatrzymano, ale ",
-    ["machine"],
-    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
-    ["machine"],
-    " i w razie potrzeby zatrzymaj tam bota."
-  ]
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }

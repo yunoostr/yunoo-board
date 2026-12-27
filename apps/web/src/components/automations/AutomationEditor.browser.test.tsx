@@ -1530,6 +1530,60 @@ it("says at the top where its last run ran and what each step did, with links", 
   await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
 });
 
+it("says once that a prompt was sent and its agent did not finish, with the thread", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "scheduledTask", schedule: { type: "interval", everyMs: 60_000 } },
+    steps: [
+      {
+        id: "prompt",
+        title: "",
+        type: "prompt",
+        prompt: "Write the weekly report.",
+        threadTitle: "Weekly report",
+        project: "p",
+        threadMode: "reuse",
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      },
+    ],
+    links: [{ from: "trigger", to: "prompt" }],
+  };
+  Object.assign(server, { published: server.graph, version: 1, enabled: true });
+  const { run, steps } = ranOn("2026-12-24T11:57:01.000Z");
+  const { subject: _subject, ...alone } = run;
+  server.runDetail = {
+    run: alone,
+    steps: [{ ...steps[0]!, name: "prompt", result: { threadId: "thread-1" } }],
+    references: [],
+  };
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  const lastRun = { ...alone, status: "completed" };
+  server.list = { automations: [{ ...summary, lastRun }] } as AutomationListResult;
+  vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
+  using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
+  {
+    await using screen = await render(editor());
+    await expect.element(screen.getByText("Ran just now")).toBeVisible();
+    await expect.element(screen.getByText("Sent its prompt")).toBeVisible();
+  }
+  server.list = {
+    automations: [{ ...summary, lastRun: { ...lastRun, status: "unfinished" } }],
+  } as AutomationListResult;
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("Prompt sent just now, but the agent did not finish"))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open the thread" }))
+    .toHaveAttribute("href", "/mac/thread-1");
+  await expect
+    .element(screen.getByText(/a step failed|Sent its prompt|^Ran /))
+    .not.toBeInTheDocument();
+});
+
 it("says what a step corrected in its last run did, and on which issue", async () => {
   freshServer();
   const move: AutomationGraph["steps"][number] = {
