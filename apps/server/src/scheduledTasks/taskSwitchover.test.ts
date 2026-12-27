@@ -379,7 +379,9 @@ it.effect("from the tab, a task runs, pauses and goes as it did in the settings"
           UPDATE automation_tasks SET last_run_status = 'failed', last_run_error = 'Out of credit'
           WHERE automation_id = ${id}
         `;
-        const unfinished = { ...done, status: "unfinished", detail: "Out of credit" };
+        // Told at the task's time, which is written a moment before its run's.
+        const startedAt = String((yield* rowOf("interval"))?.["last_run_at"]);
+        const unfinished = { ...done!, startedAt, status: "unfinished", detail: "Out of credit" };
         assert.deepStrictEqual(yield* lastRunNow, unfinished);
         yield* runs.setEnabled({ id, enabled: false });
         const paused = yield* rowOf("interval");
