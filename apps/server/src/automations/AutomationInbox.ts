@@ -563,8 +563,9 @@ export class AutomationInbox extends Context.Service<
       readonly automations: ReadonlyArray<{ readonly id: AutomationId; readonly name: string }>;
       readonly at: string;
       /**
-       * Until when the project may have been read. Down since before an outage the owner put away
-       * was told, it is a part of that one, found late: it is not told again.
+       * Until when the project may have been read. Down for the same reason as an outage the owner
+       * put away, and since before it was told, it is a part of that one, found late: it is not
+       * told again.
        */
       readonly workedAt?: string;
     }) => Effect.Effect<void, AutomationStorageError>;
@@ -656,6 +657,9 @@ const SHORT_OUTAGE_MS = 10 * 60_000;
 
 /** Troubles that end by themselves; for any other, the owner has something to do. */
 const PASSING: ReadonlySet<string> = new Set(["unavailable", "waiting"]);
+/** A service that does not answer may ask to wait next: that is still the one outage. */
+const isSameReason = (one: string, other: string) =>
+  one === other || (PASSING.has(one) && PASSING.has(other));
 
 interface Failing {
   readonly automationId: string;
@@ -1899,31 +1903,47 @@ const make = Effect.gen(function* () {
 
         const runId = watchOf(failure.account);
         const open = yield* openOf(failure.account);
-        const putAway = (yield* putAwayOf(failure.account)).filter(
-          ({ entry }) => !PASSING.has(entry.trouble) || PASSING.has(failure.trouble),
-        );
+        const isNamed = (entry: { readonly down?: Down }, watches: string) =>
+          entry.down?.some((each) => each.watches === watches) === true;
+        const waiting = now.filter((row) => theirs.has(row.automationId));
+        const silent = new Set<string>();
+        const putAway = [];
+        for (const { id, entry } of yield* putAwayOf(failure.account)) {
+          // One that joined late is named nowhere: down for another reason, it is told of that.
+          const leaves = waiting.filter(
+            ({ watches }) =>
+              entry.putAway?.includes(watches) === true &&
+              !isNamed(entry, watches) &&
+              !isSameReason(entry.trouble, failure.trouble),
+          );
+          const still = (entry.putAway ?? []).filter(
+            (watches) => !leaves.some((row) => row.watches === watches),
+          );
+          if (leaves.length > 0) {
+            const body = yield* encodeEntry({ ...entry, putAway: still });
+            yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${id}`;
+          }
+          putAway.push({ id, entry: { ...entry, putAway: still } });
+          if (PASSING.has(entry.trouble) && !PASSING.has(failure.trouble)) continue;
+          for (const watches of still) silent.add(watches);
+        }
         const { workedAt } = failure;
         const same =
           workedAt === undefined
             ? undefined
             : putAway.find(
-                ({ entry }) => entry.spreadAt !== undefined && workedAt <= entry.spreadAt,
+                ({ entry }) =>
+                  isSameReason(entry.trouble, failure.trouble) &&
+                  entry.spreadAt !== undefined &&
+                  workedAt <= entry.spreadAt,
               );
-        const isTold = (watches: string) =>
-          open?.entry.down?.some((each) => each.watches === watches) === true;
-        const down = now.filter(
-          (row) =>
-            theirs.has(row.automationId) &&
-            !putAway.some(({ entry }) => entry.putAway?.includes(row.watches)),
-        );
+        const isTold = (watches: string) => open !== undefined && isNamed(open.entry, watches);
+        const down = waiting.filter((row) => !silent.has(row.watches));
         const joins = same === undefined ? [] : down.filter((row) => !isTold(row.watches));
         if (same !== undefined && joins.length > 0) {
           const body = yield* encodeEntry({
             ...same.entry,
-            putAway: [
-              ...(same.entry.putAway ?? []),
-              ...new Set(joins.map(({ watches }) => watches)),
-            ],
+            putAway: [...same.entry.putAway, ...new Set(joins.map(({ watches }) => watches))],
           });
           yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${same.id}`;
         }

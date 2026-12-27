@@ -2666,6 +2666,85 @@ describe("an issue that changes", () => {
     }),
   );
 
+  it.effect("tells of a project down for another reason than the outage put away", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const cut = yield* automationWith(opened("project-1"));
+        const down = yield* automationWith(opened("project-2"));
+        const { open, putAway } = yield* outage;
+        const { projects } = tracker.failing;
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 5);
+        projects.set("project-2", "unavailable");
+        yield* sweepFor("2026-12-23T09:05:30.000Z", 2.5);
+        projects.set("project-1", "disconnected");
+        yield* sweepFor("2026-12-23T09:08:30.000Z", 0.5);
+        assert.deepStrictEqual(
+          (yield* open).map((item) => item.automationId),
+          [cut],
+        );
+        yield* putAway;
+        yield* sweepFor("2026-12-23T09:09:30.000Z", 5);
+        projects.delete("project-1");
+        yield* sweepFor("2026-12-23T09:15:00.000Z", 15);
+        assert.deepStrictEqual(
+          (yield* open).map(({ automationId, trouble }) => ({ automationId, trouble })),
+          [{ automationId: down, trouble: "unavailable" }],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("tells of a project found down late once it is down for another reason", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const first = yield* automationWith(opened("project-1"));
+        const second = yield* automationWith(opened("project-2"));
+        const { inbox, fails, open, putAway } = yield* outage;
+        const late = { project: "two", workedAt: "2026-12-23T08:59:00.000Z" };
+        yield* fails(first, "09:00", { project: "one" });
+        yield* putAway;
+        yield* fails(second, "09:01", late);
+        yield* fails(second, "09:05", { ...late, trouble: "unavailable" });
+        assert.lengthOf(yield* open, 0, "down for less than ten minutes");
+        yield* fails(first, "09:06", { project: "one", trouble: "unavailable" });
+        assert.lengthOf(yield* open, 0, "the message named this one");
+        yield* fails(second, "09:15", { ...late, trouble: "unavailable" });
+        const told = Effect.map(open, (items) =>
+          items.map(({ projects, trouble }) => ({ projects, trouble })),
+        );
+        assert.deepStrictEqual(yield* told, [{ projects: ["two"], trouble: "unavailable" }]);
+
+        // The outage put away is over, and nothing of it is left to silence the next.
+        yield* inbox.watchRecovered([first]);
+        yield* putAway;
+        yield* fails(second, "09:20", late);
+        assert.deepStrictEqual(yield* told, [{ projects: ["two"], trouble: "disconnected" }]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("tells once of thirty projects whose service stops answering, then asks to wait", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        for (const number of numbers(1, 30)) yield* automationWith(opened(`project-${number}`));
+        Object.assign(tracker.failing, { reads: "Linear is not there", trouble: "unavailable" });
+        const said = yield* putAwayAtOnce("2026-12-23T09:00:00.000Z", 40);
+        tracker.failing.trouble = "waiting";
+        said.push(...(yield* putAwayAtOnce("2026-12-23T09:40:30.000Z", 40)));
+        assert.lengthOf(said, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("stays put away when a project is read meanwhile", () =>
     Effect.gen(function* () {
       const { tracker, layer } = yield* setup();
