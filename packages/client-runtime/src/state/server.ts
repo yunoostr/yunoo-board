@@ -48,7 +48,7 @@ import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
-import { workflowRunRefreshKey } from "../workflows.ts";
+import { isWorkflowRunFinal, workflowRunRefreshKey } from "../workflows.ts";
 import {
   request,
   requestGuarded,
@@ -1367,7 +1367,7 @@ export function createServerEnvironmentAtoms<R, E>(
         const snapshot = liveWorkflowSnapshot(environmentId);
         return Atom.make((get) => workflowRunRefreshKey(snapshot(get), input.runId));
       },
-      isFinal: (detail) => detail.run.endedAt !== null,
+      isFinal: isWorkflowRunFinal,
     }),
     // Read when an item's view opens: the live list holds only the newest runs of every subject.
     workflowRunsAbout: createEnvironmentRpcQueryAtomFamily(runtime, {

@@ -24,6 +24,8 @@ import { connectionSettings, type ServiceConnection } from "./serviceConnection"
 
 export function useServiceName(failure: WorkflowStepFailure | undefined) {
   const gt = useGT();
+  // For a bot's start that got no answer, it is the machine that may have done the step.
+  if (failure?.code === "maybeStarted" && failure.name !== undefined) return failure.name;
   return servicePresentation(failure?.service ?? "").providerName || gt`The service`;
 }
 

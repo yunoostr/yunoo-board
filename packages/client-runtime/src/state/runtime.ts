@@ -111,7 +111,8 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
     },
     query: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>,
   ) => Atom.Atom<unknown> | undefined;
-  readonly isFinal?: (value: A) => boolean;
+  /** Whether the data can no longer change; `signal` is what the trigger says now. */
+  readonly isFinal?: (value: A, signal?: unknown) => boolean;
   /**
    * Runs where each server answer lands, before readers see it, so derived records (summaries,
    * snapshots, watches) come from the producer instead of from components watching the data.
@@ -600,7 +601,7 @@ function runInEnvironment<A, E, R>(
  * refreshes on its next read.
  */
 const refreshOnSignalWhileRead =
-  <V>(signal: Atom.Atom<unknown>, isFinal: (value: V) => boolean) =>
+  <V>(signal: Atom.Atom<unknown>, isFinal: (value: V, signal: unknown) => boolean) =>
   <A extends V>(self: Atom.Atom<A>): Atom.Atom<A> => {
     // The signal value each registry's data was read under. Held outside the node because the
     // registry can sweep this node while `self` keeps the data, and the rebuilt node must still
@@ -618,7 +619,7 @@ const refreshOnSignalWhileRead =
           readUnder.has(get.registry) &&
           !signal.equals(readUnder.get(get.registry), current);
         readUnder.set(get.registry, current);
-        if (changed && !isFinal(get.once(self))) get.refresh(self);
+        if (changed && !isFinal(get.once(self), current)) get.refresh(self);
         return get.once(self);
       },
       { initialValueTarget: self },
@@ -944,8 +945,11 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
     const cache = cacheFamily(key);
     let entry = entriesByCache.get(cache);
     if (entry === undefined) {
-      const isFinal = (result: AsyncResult.AsyncResult<A, unknown>) =>
-        options.isFinal !== undefined && Option.exists(AsyncResult.value(result), options.isFinal);
+      const isFinal = (result: AsyncResult.AsyncResult<A, unknown>, signal?: unknown) =>
+        Option.exists(
+          AsyncResult.value(result),
+          (value) => options.isFinal?.(value, signal) === true,
+        );
       // Interval and trigger wrappers stay outside the cache TTL so unmounted queries stop
       // polling and drop their subscription to `cache` immediately while `cache` stays warm.
       const intervalQuery =
@@ -1086,7 +1090,7 @@ export function createEnvironmentRpcQueryAtomFamily<
       readonly environmentId: EnvironmentIdType;
       readonly input: EnvironmentRpcInput<TTag>;
     }) => Atom.Atom<unknown> | undefined;
-    readonly isFinal?: (value: EnvironmentRpcSuccess<TTag>) => boolean;
+    readonly isFinal?: (value: EnvironmentRpcSuccess<TTag>, signal?: unknown) => boolean;
     readonly onAnswer?: QueryAnswerHandler<EnvironmentRpcInput<TTag>, EnvironmentRpcSuccess<TTag>>;
   },
 ) {

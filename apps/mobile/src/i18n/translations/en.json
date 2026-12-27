@@ -4688,6 +4688,19 @@
     " refused this step, and nothing was written. Resuming asks for the same thing again."
   ],
   "fa179709162326ca": [["service"], " says: “", ["reason"], "”"],
+  "857948805979d810": "the other machine",
+  "5ebad257cb3321f7": ["This step may already be running on ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Look on ",
+    ["machine"],
+    " before you resume, and stop the work there if it is under way: resuming can start it a second time."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ",
+    ["machine"],
+    " cannot stop it: make the link again with more access, or stop the work there."
+  ],
   "911942606f91a955": "the service",
   "c1d271399b06019d": [["service"], " did not say whether this went through."],
   "7595b3c16551e06c": [
@@ -10778,6 +10791,8 @@
   "af5d13ca738809c4": [["service"], " refused the step"],
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
+  "55fdee55f7d2bcac": ["the bot may already be at work on ", ["machine"]],
+  "87f29839b965cde7": ["the bot may still be at work on ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
     "The tool Yunoo reads ",
@@ -10807,6 +10822,18 @@
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
   "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "b582aee5e4a31520": [
+    "The link to ",
+    ["machine"],
+    " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
+  ],
+  "48c10e738b2089e9": [
+    "The run was stopped, but ",
+    ["machine"],
+    " has not confirmed that the bot stopped, so it may still be at work there. Yunoo asks again by itself. A read-only link to ",
+    ["machine"],
+    " cannot stop it: make the link again with more access, or stop the bot there."
+  ],
   "b162f6aadb93cc58": "a step could not finish",
   "209a7a145ff494ea": "its description could not be read",
   "c1ca49535570474c": "The step could not finish.",
@@ -14391,5 +14418,28 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
+  "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "The bot of the step “",
+    ["step"],
+    "” may still be at work on ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "The bot has stopped",
+  "a172cee35d9c69a7": [
+    "This step may still be running on ",
+    ["machine"],
+    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the work there if needed."
+  ],
+  "22bcc71c34dd3ae7": [
+    "The run was stopped, but ",
+    ["machine"],
+    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the bot there if needed."
+  ]
 }

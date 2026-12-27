@@ -98,7 +98,7 @@ export function readWorkflowQuestion(question: WorkflowQuestion): WorkflowQuesti
 
 /**
  * What a run's detail is read again on, out of the live list: the run's last change once it has
- * ended. Steps do not move a run's `updatedAt`, so one under way is read again on any change.
+ * ended. Before that, steps do not move its `updatedAt`, so it is read again on any change.
  */
 export function workflowRunRefreshKey(
   snapshot: WorkflowRunsSnapshot | undefined,
@@ -106,6 +106,20 @@ export function workflowRunRefreshKey(
 ): unknown {
   const run = snapshot?.runs.find((candidate) => candidate.runId === runId);
   return run === undefined || run.endedAt === null ? snapshot : run.updatedAt;
+}
+
+/**
+ * Whether a run's detail needs no other read, `key` being what `workflowRunRefreshKey` gives now. A
+ * step can change once its run has ended, as a linked machine confirms a stop: the run then moves
+ * in the list, or, for a run the list leaves out, its steps say that they are not settled.
+ */
+export function isWorkflowRunFinal(
+  { run, steps }: Pick<WorkflowRunDetail, "run" | "steps">,
+  key?: unknown,
+): boolean {
+  if (run.endedAt === null) return false;
+  if (typeof key === "string") return key === run.updatedAt;
+  return steps.every((step) => step.status !== "running" && step.failure?.code !== "mayStillWork");
 }
 
 /**
@@ -937,6 +951,27 @@ export function workflowPauseNote(
       isDoubt: false,
       choices: null,
     };
+  }
+  if (failure?.code === "maybeStarted") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    return {
+      outcome: resolve(msg`This step may already be running on ${{ machine }}.`),
+      text: resolve(
+        msg`Look on ${{ machine }} before you resume, and stop the work there if it is under way: resuming can start it a second time.`,
+      ),
+      said: null,
+      isDoubt: true,
+      choices: null,
+    };
+  }
+  if (failure?.code === "mayStillWork") {
+    const machine = failure.name ?? resolve(msg("the other machine"));
+    const outcome = resolve(
+      failure.notAsked === true
+        ? msg`This step may still be running on ${{ machine }}, which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine }}, and stop the work there if needed.`
+        : msg`${{ machine }} has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ${{ machine }} cannot stop it: make the link again with more access, or stop the work there.`,
+    );
+    return { outcome, text: outcome, said: null, isDoubt: true, choices: null };
   }
   if (failure?.unsure !== true) {
     return elsewhere === null

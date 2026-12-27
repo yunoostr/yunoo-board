@@ -27,6 +27,7 @@ import {
   type AgentLaunch,
   type AgentModel,
   AgentResult,
+  type AgentSent,
   AgentTurn,
   type WorkflowAgentError,
   WorkflowAgents,
@@ -320,6 +321,11 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         };
   // What the agent's thread touches, its issue and the pull requests it links, is this step's.
   const touches = stepReferences(run.store, run.runId, name);
+  const sent = {
+    note: (sending: AgentSent, instead?: boolean) =>
+      run.store.stepSending(run.runId, name, sending, instead),
+    forget: (request: string) => run.store.stepUnsent(run.runId, name, request),
+  };
   const start = (key: string, prompt: string, thread: AgentThread | undefined) =>
     agents
       .start({
@@ -336,6 +342,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         thread: thread?.threadId,
         issue: options.issue,
         bot: options.bot,
+        sent,
       })
       .pipe(
         Effect.provideContext(touches),
@@ -359,15 +366,19 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           ),
         ),
         // No machine, no project, no link: for a step that takes failure as an answer, that is one.
-        onFailure === "pause"
-          ? identity
-          : Effect.catch((error) =>
-              Effect.map(run.store.cut(wholeText(error)), (failed): AgentTurn => ({
-                threadId: "",
-                turnId: "",
-                failed,
-              })),
-            ),
+        // One that may be at work already is for a person to settle, whatever the step takes.
+        Effect.catchIf(
+          (error) => onFailure === "return" || error.maybeStartedOn !== undefined,
+          (error) =>
+            Effect.map(run.store.cut(wholeText(error)), (failed): AgentTurn => ({
+              threadId: "",
+              turnId: "",
+              failed,
+              ...(error.maybeStartedOn === undefined
+                ? {}
+                : { maybeStartedOn: error.maybeStartedOn }),
+            })),
+        ),
       );
   /**
    * The turn's result. The engine watches the turn outside the run and wakes the run once it
@@ -479,7 +490,13 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     );
     // Counted from the step's first turn, so corrections do not buy more time.
     const startedAt = turn.startedAt;
-    let problem = turn.failed === undefined ? "" : `the agent could not be started: ${turn.failed}`;
+    let maybeStartedOn = turn.maybeStartedOn;
+    let problem =
+      turn.failed === undefined
+        ? ""
+        : maybeStartedOn === undefined
+          ? `the agent could not be started: ${turn.failed}`
+          : turn.failed;
     let stopped = false;
     let died = false;
     for (let correction = 0; turn.failed === undefined; correction++) {
@@ -532,6 +549,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         ),
       );
       if (corrected.failed !== undefined) {
+        maybeStartedOn = corrected.maybeStartedOn;
         problem = `${problem}, and it could not be asked again: ${corrected.failed}`;
         break;
       }
@@ -562,7 +580,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     // Anything else is not tried again behind a person's back: one they stopped, one that never
     // started, or one that did its work and would not give its result, which may have acted.
     if (round % 2 === 0 && died && !lingers) continue;
-    if (onFailure === "return") {
+    if (onFailure === "return" && maybeStartedOn === undefined) {
       yield* journaled(
         run,
         name,
@@ -592,16 +610,19 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           : Effect.fail(
               new StepFailure({
                 reason: problem,
-                failure: {
-                  code:
-                    turn.failed !== undefined
-                      ? "agentNotStarted"
-                      : stopped
-                        ? "agentStopped"
-                        : died
-                          ? "agentCutShort"
-                          : "agentNoResult",
-                },
+                failure:
+                  maybeStartedOn !== undefined
+                    ? { code: WorkflowStore.MAYBE_STARTED, name: maybeStartedOn, unsure: true }
+                    : {
+                        code:
+                          turn.failed !== undefined
+                            ? "agentNotStarted"
+                            : stopped
+                              ? "agentStopped"
+                              : died
+                                ? "agentCutShort"
+                                : "agentNoResult",
+                      },
               }),
             ),
       ),

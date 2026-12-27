@@ -53,6 +53,7 @@ import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_Workflow
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
+import AgentStepSentMigration from "../persistence/Migrations/167_AgentStepSent.ts";
 import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -1104,6 +1105,7 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowRunResultPreviewsMigration),
       Effect.andThen(AutomationRunsMigration),
       Effect.andThen(AutomationHistoryMigration),
+      Effect.andThen(AgentStepSentMigration),
     ),
     database,
   );
@@ -2377,6 +2379,151 @@ it.effect("stops a cancelled workflow's agent when its linked environment return
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a start whose answer was lost is stopped after its step went on or gave up, once its machine is back",
+  () =>
+    Effect.gen(function* () {
+      // One step hands the job to a second agent, the other pauses its run.
+      for (const [workflow, payload, name] of [
+        ["fallback", { project: "p1" }, "first"],
+        ["fix", { project: "p1" }, "write"],
+      ] as const) {
+        let isOn = true;
+        const stops: Array<string | undefined> = [];
+        const { boot } = yield* harness(undefined, ({ service }) => ({
+          ...service,
+          start: (input) =>
+            input.origin.step !== name
+              ? service.start(input)
+              : Effect.gen(function* () {
+                  yield* input.sent!.note({
+                    request: "lost",
+                    thread: null,
+                    environment: "box",
+                    machine: "Box",
+                    linkedAt: "2026-12-20T00:00:00.000Z",
+                    requesterId: "client:1",
+                  });
+                  isOn = false;
+                  return yield* new WorkflowAgentError({ reason: "Box did not answer." });
+                }),
+          interrupt: (turn, options) =>
+            turn.environment !== "box"
+              ? service.interrupt(turn, options)
+              : isOn
+                ? Effect.sync(() => {
+                    stops.push(turn.turnId);
+                    return "stopped" as const;
+                  })
+                : Effect.andThen(
+                    Effect.sleep("1 second"),
+                    Effect.fail(new WorkflowAgentError({ reason: "off", machine: "Box" })),
+                  ),
+        }));
+        yield* boot(
+          Effect.gen(function* () {
+            const workflows = yield* Workflows.Workflows;
+            const stepOf = (runId: string) =>
+              Effect.map(workflows.get(runId), ({ steps }) =>
+                steps.find((each) => each.name === name),
+              );
+            const { runId } = yield* workflows.start(workflow, payload, { idempotencyKey: "a" });
+            yield* workflows.waitFor(runId, (run) =>
+              name === "first" ? run.detail === "agent second" : run.status === "paused",
+            );
+            assert.isUndefined((yield* stepOf(runId))?.failure?.name);
+            yield* workflows.cancel(runId);
+            assert.deepInclude((yield* stepOf(runId))?.failure, {
+              code: "mayStillWork",
+              name: "Box",
+            });
+            // A screen left open on the ended run reads its steps again when the run moves.
+            const said = (yield* workflows.get(runId)).run;
+            assert.isAbove(Date.parse(said.updatedAt), Date.parse(said.endedAt ?? ""));
+            isOn = true;
+            yield* Effect.sleep("2 minutes");
+            assert.deepStrictEqual(stops, ["lost"], "asked once it is back, and once");
+            assert.isUndefined((yield* stepOf(runId))?.failure);
+            const closed = (yield* workflows.get(runId)).run;
+            assert.isAbove(Date.parse(closed.updatedAt), Date.parse(said.updatedAt));
+            assert.equal(closed.endedAt, said.endedAt);
+          }),
+        );
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a start its machine turned down is not one to stop", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness(undefined, ({ service }) => ({
+      ...service,
+      start: (input) =>
+        Effect.gen(function* () {
+          yield* input.sent!.note({
+            request: "refused",
+            thread: null,
+            environment: "box",
+            machine: "Box",
+            linkedAt: "2026-12-20T00:00:00.000Z",
+            requesterId: "client:1",
+          });
+          yield* input.sent!.forget("refused");
+          return yield* new WorkflowAgentError({ reason: "Box refused." });
+        }),
+    }));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        yield* workflows.waitFor(runId, status("paused"));
+        const before = (yield* workflows.get(runId)).steps;
+        yield* workflows.cancel(runId);
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual((yield* workflows.get(runId)).steps, before);
+        assert.lengthOf(agents.interrupted, 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "an agent that may be at work elsewhere waits for a person, whatever its step takes",
+  () =>
+    Effect.gen(function* () {
+      let isKnown = false;
+      const { boot, agents } = yield* harness(undefined, ({ service }) => ({
+        ...service,
+        start: (input) =>
+          isKnown
+            ? service.start(input)
+            : Effect.fail(new WorkflowAgentError({ reason: "look there", maybeStartedOn: "Box" })),
+      }));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // Its step gives the job to a second agent when the first one fails.
+          const { runId } = yield* workflows.start(
+            "fallback",
+            { project: "p1" },
+            { idempotencyKey: "maybe" },
+          );
+          const paused = yield* workflows.waitFor(runId, status("paused"));
+          assert.equal(paused.detail, "first: look there");
+          const { steps } = yield* workflows.get(runId);
+          assert.deepStrictEqual(
+            steps.map(({ name, failure }) => [name, failure]),
+            [["first", { code: "maybeStarted", name: "Box", unsure: true }]],
+          );
+          isKnown = true;
+          yield* workflows.resume(runId);
+          yield* agents.started(runId, "first/1");
+          yield* agents.end(runId, "first/1", { output: { head: "abc" } });
+          assert.equal((yield* workflows.waitFor(runId, status("completed"))).result, "abc");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("cancelling a run stops its agent, and a turn a person stopped is not tried again", () =>

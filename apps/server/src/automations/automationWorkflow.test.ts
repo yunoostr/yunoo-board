@@ -3354,20 +3354,31 @@ const linkedMac = () => {
     knowsBots: true,
     /** Goes off once the next launch has reached it, before it answers. */
     losesReply: false,
+    /** Stays on, and its answers to launches are all lost. */
+    losesReplies: false,
     finished: false,
+    /** Its turns end without the result they owe, so each is asked for it in its thread. */
+    owesResult: false,
     stopReason: undefined as string | undefined,
+    /** Its link: when it was made, who the Mac takes this side for, and whether it may stop there. */
+    linkedAt: "2026-12-20T00:00:00.000Z",
+    requesterId: "client:first" as string | null,
+    refusesStops: false,
     launches: [] as Array<Record<string, unknown>>,
-    /** Its threads, by the request that made each. */
+    /** What was sent to threads it had already. */
+    sends: [] as Array<Record<string, unknown>>,
+    /** Its threads, by who made each and by which request. */
     threads: new Map<string, string>(),
     stops: [] as Array<Record<string, unknown>>,
   };
   const off = new OrchestratorMcpFailure({ code: "orchestration_error", message: "No answer." });
-  const link = { label: "Mac" };
+  const link = () => ({ label: "Mac", linkedAt: DateTime.makeUnsafe(mac.linkedAt) });
+  const byRequest = (request: string) => `${mac.requesterId ?? mac.linkedAt} ${request}`;
   const answer = Effect.fnUntraced(function* (tool: string, args: Record<string, unknown>) {
     if (!mac.on) return yield* off;
     if (tool === "yunoo_thread_launch") {
       mac.launches.push(args);
-      const request = String(args.clientRequestId);
+      const request = byRequest(String(args.clientRequestId));
       const threadId = mac.threads.get(request) ?? `mac-thread-${mac.threads.size + 1}`;
       mac.threads.set(request, threadId);
       if (mac.losesReply) {
@@ -3375,10 +3386,26 @@ const linkedMac = () => {
         mac.on = false;
         return yield* off;
       }
+      if (mac.losesReplies) return yield* off;
       return { threadId, runId: "mac-run" };
+    }
+    if (tool === "yunoo_thread_send") {
+      mac.sends.push(args);
+      if (mac.losesReply) mac.on = false;
+      return yield* off;
     }
     if (tool === "yunoo_thread_interrupt") {
       mac.stops.push(args);
+      if (mac.refusesStops) {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "This link is read-only.",
+        });
+      }
+      const asked = args.launchRequestId;
+      if (typeof asked === "string" && !mac.threads.has(byRequest(asked))) {
+        return yield* new OrchestratorMcpFailure({ code: "thread_not_found", message: "None." });
+      }
       return { threadId: "t", runId: null, status: "interrupt_requested" };
     }
     if (tool === "yunoo_thread_read") {
@@ -3400,7 +3427,15 @@ const linkedMac = () => {
       ...standing,
       status: mac.stopReason ? "interrupted" : "completed",
       timedOut: false,
-      output: { missing: false, questions: "Aucune", uses: [{ name: "linear", why: "a lu" }] },
+      ...(mac.owesResult
+        ? {}
+        : {
+            output: {
+              missing: false,
+              questions: "Aucune",
+              uses: [{ name: "linear", why: "a lu" }],
+            },
+          }),
       workflowStep: {
         ...step,
         usage: { used: [{ kind: "app", name: "linear", count: 2 }], unused: [] },
@@ -3413,12 +3448,12 @@ const linkedMac = () => {
       Layer.mergeAll(
         Layer.mock(PeerLinks.PeerLinks)({
           enabled: Effect.succeed(true),
-          get: () => Effect.succeedSome(link as never),
+          get: () => Effect.suspend(() => Effect.succeedSome(link() as never)),
           resolve: () =>
             Effect.suspend(() =>
               mac.on
                 ? Effect.succeed({
-                    link,
+                    link: link(),
                     capabilities: mac.knowsBots ? { linkedBotThreads: true } : {},
                   } as never)
                 : Effect.fail(new PeerLinkError({ reason: "unreachable", message: "No answer." })),
@@ -3427,8 +3462,16 @@ const linkedMac = () => {
         Layer.succeed(
           PeerMcpClient.PeerMcpClient,
           PeerMcpClient.PeerMcpClient.of({
-            call: ({ tool, arguments: args }) =>
-              answer(tool, args).pipe(Effect.map((value) => value as never)),
+            call: ({ tool, arguments: args, onSending }) => {
+              const { label, linkedAt, requesterId } = { ...mac, ...link() };
+              const told = mac.on
+                ? onSending?.({ label, linkedAt: DateTime.formatIso(linkedAt), requesterId })
+                : undefined;
+              return (told ?? Effect.void).pipe(
+                Effect.andThen(answer(tool, args)),
+                Effect.map((value) => value as never),
+              );
+            },
           }),
         ),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
@@ -3602,7 +3645,7 @@ it.effect("stopping a run whose bot's machine is off stops the thread there once
           const workflows = yield* Workflows.Workflows;
           mac.on = true;
           yield* pass(3);
-          const request = [...mac.threads.keys()][0]!;
+          const request = mac.launches[0]!.clientRequestId;
           // Of a launch whose answer was lost, only its request is known.
           assert.deepInclude(
             mac.stops[0],
@@ -3617,6 +3660,230 @@ it.effect("stopping a run whose bot's machine is off stops the thread there once
         }),
       );
     }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** The open messages about a bot that may still be at work. */
+const stillWorking = (list: AutomationInboxList) =>
+  list.items.flatMap((item) =>
+    item.kind === "message" && item.mayStillWork !== undefined && item.doneAt === null
+      ? [item]
+      : [],
+  );
+const studyOf = Effect.fnUntraced(function* (runId: string) {
+  const { steps } = yield* (yield* Workflows.Workflows).get(runId);
+  const study = steps.find((each) => each.name === "study");
+  return [study?.status, study?.detail, study?.failure?.code, study?.failure?.name] as const;
+});
+
+it.effect(
+  "a bot that may be at work on a machine that knows us no more is a person's to settle",
+  () =>
+    Effect.gen(function* () {
+      // A start from before its link was noted is one more that nobody can find again.
+      for (const [goesOn, isNoted] of [
+        [true, true],
+        [false, true],
+        [true, false],
+        [false, false],
+      ]) {
+        const { mac, layer } = linkedMac();
+        mac.losesReply = true;
+        const { boot, storage } = yield* harness(unavailable, layer);
+        const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+        yield* boot(
+          Effect.gen(function* () {
+            const runs = yield* AutomationRuns.AutomationRuns;
+            const workflows = yield* Workflows.Workflows;
+            const inbox = yield* AutomationInbox.AutomationInbox;
+            const { runId } = yield* launch({ id });
+            yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+            if (!isNoted) {
+              yield* Effect.flatMap(
+                SqlClient.SqlClient,
+                (sql) => sql`UPDATE workflow_steps SET sent_json = NULL WHERE run_id = ${runId}`,
+              ).pipe(Effect.provide(storage));
+            }
+            // Linked again without the key: the Mac takes this side for somebody else.
+            Object.assign(mac, {
+              on: true,
+              linkedAt: "2026-12-26T00:00:00.000Z",
+              requesterId: "client:second",
+            });
+            yield* workflows
+              .waitFor(runId, (run) => run.status === "paused")
+              .pipe(Effect.raceFirst(Effect.forever(pass(1))));
+            assert.lengthOf(mac.launches, 1);
+            assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["maybeStarted", "Mac"]);
+
+            if (goesOn) {
+              // The person looked there and lets a new one start.
+              yield* workflows.resume(runId);
+              yield* workflows
+                .waitFor(runId, (run) => run.detail === "agent study")
+                .pipe(Effect.raceFirst(Effect.forever(pass(1))));
+              assert.lengthOf(mac.launches, 2);
+              assert.notStrictEqual(
+                mac.launches[1]!.clientRequestId,
+                mac.launches[0]!.clientRequestId,
+              );
+              return;
+            }
+            yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+            yield* pass(2);
+            yield* runs.sweep;
+            const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));
+            assert.deepInclude(said, { runId, step: "study" });
+            assert.strictEqual(said!.mayStillWork?.machine, "Mac");
+            assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["mayStillWork", "Mac"]);
+            // Read, it stays: only a person who looked there can say so.
+            yield* inbox.done([said!.id], "reading");
+            yield* pass(2);
+            yield* runs.sweep;
+            assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 1);
+            yield* inbox.done([said!.id]);
+            yield* pass(2);
+            yield* runs.sweep;
+            assert.deepStrictEqual(yield* studyOf(runId), [
+              "failed",
+              "cancelled",
+              undefined,
+              undefined,
+            ]);
+            assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 0);
+          }),
+        );
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot whose machine answers no launch is stopped with its run", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.losesReplies = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows
+          .waitFor(runId, (run) => run.status === "paused")
+          .pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        assert.isAbove(mac.launches.length, 1);
+        assert.strictEqual(mac.threads.size, 1);
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        yield* pass(2);
+        assert.lengthOf(mac.stops, 1);
+        assert.deepInclude(mac.stops[0], {
+          launchRequestId: mac.launches[0]!.clientRequestId,
+          stop: true,
+        });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a message whose answer was lost stops nothing in its thread: a person looks there", () =>
+  Effect.gen(function* () {
+    // The Mac goes off, so the step still runs as its run is stopped; or it stays on, and it failed.
+    for (const goesOff of [true, false]) {
+      const { mac, layer } = linkedMac();
+      const { boot, storage } = yield* harness(unavailable, layer);
+      const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const inbox = yield* AutomationInbox.AutomationInbox;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+          Object.assign(mac, {
+            owesResult: true,
+            finished: true,
+            [goesOff ? "losesReply" : "losesReplies"]: true,
+          });
+          yield* workflows
+            .waitFor(runId, (run) =>
+              goesOff ? run.detail === "away study\nMac" : run.status === "paused",
+            )
+            .pipe(Effect.raceFirst(Effect.forever(pass(1))));
+          assert.strictEqual(mac.sends[0]?.threadId, "mac-thread-1");
+          assert.strictEqual((yield* studyOf(runId))[0], goesOff ? "running" : "failed");
+
+          yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+          const saysToLook = Effect.gen(function* () {
+            const { steps } = yield* workflows.get(runId);
+            const study = steps.find((each) => each.name === "study");
+            assert.deepStrictEqual(study?.failure, {
+              code: "mayStillWork",
+              name: "Mac",
+              unsure: true,
+              notAsked: true,
+            });
+            assert.include(study?.detail, "Look at its thread there");
+            // The turn at work in that thread may be a person's.
+            assert.deepStrictEqual(mac.stops, []);
+          });
+          yield* saysToLook;
+          yield* pass(5);
+          mac.on = true;
+          yield* pass(5);
+          yield* saysToLook;
+
+          yield* runs.sweep;
+          const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));
+          assert.deepInclude(said?.mayStillWork, { machine: "Mac", notAsked: true });
+          yield* inbox.done([said!.id]);
+          yield* pass(2);
+          assert.deepStrictEqual(yield* studyOf(runId), [
+            "failed",
+            "cancelled",
+            undefined,
+            undefined,
+          ]);
+          assert.deepStrictEqual(mac.stops, []);
+        }),
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a stop the bot's machine refused is said until a link that may stop it does", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.refusesStops = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        yield* runs.sweep;
+        assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["mayStillWork", "Mac"]);
+        assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 0, "not said at once");
+        yield* pass(10);
+        yield* runs.sweep;
+        yield* pass(10);
+        yield* runs.sweep;
+        assert.lengthOf(stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0)), 1);
+        assert.lengthOf(mac.stops, 1, "a refusal is not asked again all the time");
+
+        Object.assign(mac, { refusesStops: false, linkedAt: "2026-12-26T00:00:00.000Z" });
+        yield* pass(2);
+        yield* runs.sweep;
+        assert.lengthOf(mac.stops, 2);
+        assert.deepStrictEqual((yield* studyOf(runId)).slice(1), [
+          "cancelled",
+          undefined,
+          undefined,
+        ]);
+        assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 0);
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

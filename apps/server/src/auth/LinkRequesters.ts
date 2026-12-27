@@ -97,7 +97,7 @@ const make = Effect.gen(function* () {
     }
     const sessions = yield* sql<{ readonly session_id: string }>`
       SELECT session_id FROM link_requester_sessions
-      WHERE requester_id = ${session.requester_id} AND key_thumbprint = ${session.key_thumbprint}
+      WHERE key_thumbprint = ${session.key_thumbprint}
     `;
     return {
       requesterId: session.requester_id,

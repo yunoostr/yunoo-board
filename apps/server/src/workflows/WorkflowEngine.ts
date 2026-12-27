@@ -1610,21 +1610,31 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // A launch already in flight can still record its turn after the run is cancelled.
     const idleBeforeStops = !link.inFlight.busy(runId);
     const threads = yield* store.runningThreads(runId);
+    const unconfirmed: Array<Parameters<typeof store.stopsUnconfirmed>[1][number]> = [];
     const stopped = yield* Effect.filter(
       threads,
-      ({ name, turn }) =>
+      (thread) =>
         Effect.gen(function* () {
+          const { isSaidStopped, name, turn } = thread;
+          if (isSaidStopped) return true;
           const result = yield* stopTurn(turn, { once: true }).pipe(
             Effect.result,
             Effect.timeoutOption(STOP_TIMEOUT),
           );
-          if (Option.isNone(result)) return false;
-          if (Result.isSuccess(result.value)) return true;
-          if (!result.value.failure.final) return false;
+          if (Option.isSome(result) && Result.isSuccess(result.value)) return true;
+          const failure = Option.flatMap(result, Result.getFailure);
+          // It is asked for again: a linked machine that refused, or was off, may confirm later.
+          const machine = Option.getOrUndefined(failure)?.machine || turn.sent?.machine;
+          if (machine) {
+            const notAsked = Option.getOrUndefined(failure)?.notAsked === true;
+            unconfirmed.push({ thread, machine, notAsked });
+            return false;
+          }
+          if (Option.isNone(failure) || !failure.value.final) return false;
           yield* Effect.logWarning("Workflow agent stop refused", {
             runId,
             step: name,
-            error: result.value.failure,
+            error: failure.value,
           });
           return true;
         }),
@@ -1636,6 +1646,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       stopped,
       idleBeforeStops && !link.inFlight.busy(runId),
     );
+    const told = yield* store.stopsUnconfirmed(runId, unconfirmed);
+    if (told.length > 0) {
+      yield* Effect.logWarning("A linked machine did not confirm that an agent stopped", {
+        runId,
+        steps: told,
+      });
+    }
   });
 
   // Initial cancellation and retry sweeps must not both stop the same turn.

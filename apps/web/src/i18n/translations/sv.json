@@ -487,6 +487,19 @@
     " avvisade steget, och ingenting skrevs. När körningen återupptas görs samma begäran igen."
   ],
   "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
+  "857948805979d810": "den andra datorn",
+  "5ebad257cb3321f7": ["Det här steget kanske redan körs på ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa det: länka igen med mer åtkomst eller stoppa arbetet där."
+  ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
   "7595b3c16551e06c": [
@@ -10581,6 +10594,8 @@
   "af5d13ca738809c4": [["service"], " avvisade steget"],
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
+  "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
+  "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
     "Verktyget som Yunoo behöver för ",
@@ -10610,6 +10625,18 @@
   "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
   "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
   "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
+  "b582aee5e4a31520": [
+    "Länken till ",
+    ["machine"],
+    " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "48c10e738b2089e9": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " har inte bekräftat att boten stoppades, så den kanske fortfarande arbetar där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa den: gör om länken med mer åtkomst eller stoppa boten där."
+  ],
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "209a7a145ff494ea": "beskrivningen kunde inte läsas",
   "c1ca49535570474c": "Steget kunde inte slutföras.",
@@ -14435,6 +14462,7 @@
   "72ebe8d19a29eb03": "Som det är nu stannar automatiseringen där: ett steg går inte att utföra.",
   "b49fd118a0456f5d": "Visa körningen",
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
+  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
   "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
   "a831858152688f2d": "Du lade undan det här meddelandet.",
   "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
@@ -14448,6 +14476,13 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Boten i steget ”",
+    ["step"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -14481,6 +14516,7 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "72e7c6715f434c10": "Visa automatiseringen",
   "7265cc88f80607f7": "Redigera automatiseringen",
+  "a45ce028110cf674": "Boten har stoppats",
   "d27377e3d05dde53": "Lägg undan",
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
   "f7673f0a0b3c0848": [
@@ -24699,5 +24735,19 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
+  ]
 }

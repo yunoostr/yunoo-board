@@ -7,6 +7,7 @@ import {
   AutomationInboxBot,
   AutomationInboxIssue,
   AutomationPausedWorkflow,
+  AutomationMayStillWork,
   AutomationMergePin,
   AutomationQuestionPart,
   type AutomationInboxList,
@@ -32,7 +33,7 @@ import { deadlinePast, type Outage, stored } from "../workflows/storageWait.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX, awaitedOf, triggerIn } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
-import { awayMark } from "../workflows/WorkflowStore.ts";
+import { awayMark, MAY_STILL_WORK, stopSaidMark } from "../workflows/WorkflowStore.ts";
 import type { DoubtAnswer } from "../workflows/workflow.ts";
 import type { Workflows } from "../workflows/Workflows.ts";
 
@@ -305,7 +306,7 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<AutomationInboxItem | undefined, AutomationStorageError>;
     /**
      * Closes messages, by hand or for having been read. An outage a person puts away is not told
-     * again while it lasts.
+     * again while it lasts. A bot that may still be at work takes a person: they say it stopped.
      */
     readonly done: (
       ids: ReadonlyArray<string>,
@@ -330,7 +331,8 @@ export class AutomationInbox extends Context.Service<
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
     /**
      * Says, once per run and step, which runs have waited an hour for a machine that is off, and
-     * puts that away once the machine is back or the run is over.
+     * puts that away once the machine is back or the run is over. Says too which bots of stopped
+     * runs may still be at work on a machine that did not confirm their stop, until it does.
      */
     readonly waitingForMachines: (now: string) => Effect.Effect<void, AutomationStorageError>;
     /**
@@ -608,6 +610,7 @@ const Entry = Schema.Union([
     about: Schema.optionalKey(AutomationInboxAbout),
     waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
     pausedWorkflow: Schema.optionalKey(AutomationPausedWorkflow),
+    mayStillWork: Schema.optionalKey(AutomationMayStillWork),
   }),
   Schema.Struct({
     kind: Schema.Literal("failure"),
@@ -652,6 +655,8 @@ const Entry = Schema.Union([
 ]);
 /** A run that waits for a machine that is off says so after this. */
 const AWAY_SAID_AFTER_MS = 60 * 60_000;
+/** A stop that a machine confirms sooner than this is not worth a message. */
+const UNSTOPPED_SAID_AFTER_MS = 60_000;
 /** A service down or asking to wait for less than this is not worth a message; a lost account is. */
 const SHORT_OUTAGE_MS = 10 * 60_000;
 
@@ -742,6 +747,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
         ...(row.body.pausedWorkflow === undefined
           ? {}
           : { pausedWorkflow: row.body.pausedWorkflow }),
+        ...(row.body.mayStillWork === undefined ? {} : { mayStillWork: row.body.mayStillWork }),
       }
     : row.body.kind === "failure"
       ? {
@@ -1281,7 +1287,35 @@ const make = Effect.gen(function* () {
         const open = yield* sql<{ readonly id: string }>`
           SELECT item_id AS "id" FROM automation_inbox
           WHERE done_at IS NULL AND kind = 'message'
-            AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+            AND COALESCE(
+              json_extract(body_json, '$.waitsFor'), json_extract(body_json, '$.mayStillWork')
+            ) IS NOT NULL
+        `;
+        const unstopped = yield* sql<{
+          readonly runId: string;
+          readonly automationId: string;
+          readonly automationName: string;
+          readonly step: string;
+          readonly stepTitle: string;
+          readonly machine: string;
+          readonly notAsked: number | null;
+          readonly since: string;
+        }>`
+          SELECT s.run_id AS "runId", a.automation_id AS "automationId",
+                 a.name AS "automationName", s.name AS "step",
+                 json_extract(s.failure_json, '$.name') AS "machine", s.ended_at AS "since",
+                 json_extract(s.failure_json, '$.notAsked') AS "notAsked",
+                 COALESCE((
+                   SELECT json_extract(value, '$.title') FROM json_each(v.graph_json, '$.steps')
+                   WHERE json_extract(value, '$.id') = s.name
+                 ), '') AS "stepTitle"
+          FROM workflow_steps s
+          JOIN workflow_runs r ON r.run_id = s.run_id
+          JOIN automations a ON r.workflow = ${AUTOMATION_PREFIX} || a.automation_id
+          LEFT JOIN automation_versions v
+            ON v.automation_id = a.automation_id AND v.version = r.version
+          WHERE r.status = 'cancelled'
+            AND json_extract(s.failure_json, '$.code') = ${MAY_STILL_WORK}
         `;
         const at = DateTime.toEpochMillis(DateTime.makeUnsafe(now));
         let told = false;
@@ -1300,6 +1334,28 @@ const make = Effect.gen(function* () {
             INSERT INTO automation_inbox (
               item_id, automation_id, run_id, step, kind, body_json, created_at
             ) VALUES (${id}, ${run.automationId}, ${run.runId}, ${step}, 'message', ${body}, ${now})
+            ON CONFLICT (item_id) DO NOTHING RETURNING item_id
+          `;
+          told ||= said.length > 0;
+        }
+        for (const { runId, automationId, automationName, step, stepTitle, ...left } of unstopped) {
+          const id = itemId(runId, `${step}:stop`);
+          waiting.add(id);
+          const since = DateTime.toEpochMillis(DateTime.makeUnsafe(left.since));
+          if (at - since < UNSTOPPED_SAID_AFTER_MS) continue;
+          const { machine } = left;
+          const notAsked = left.notAsked === 1;
+          const body = yield* encodeEntry({
+            kind: "message",
+            text: notAsked
+              ? `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
+              : `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}, which did not confirm that it stopped.`,
+            mayStillWork: { machine, stepTitle, ...(notAsked ? { notAsked } : {}) },
+          });
+          const said = yield* sql`
+            INSERT INTO automation_inbox (
+              item_id, automation_id, run_id, step, kind, body_json, created_at
+            ) VALUES (${id}, ${automationId}, ${runId}, ${step}, 'message', ${body}, ${now})
             ON CONFLICT (item_id) DO NOTHING RETURNING item_id
           `;
           told ||= said.length > 0;
@@ -1491,7 +1547,21 @@ const make = Effect.gen(function* () {
     done: Effect.fn("AutomationInbox.done")(
       function* (ids, by = "person") {
         if (ids.length === 0) return;
-        if (by === "person") yield* nameDown(ids);
+        if (by === "person") {
+          yield* nameDown(ids);
+          // The engine closes the step on its next look, and no longer asks the machine.
+          const stopped = yield* sql<{ readonly runId: string; readonly step: string }>`
+            SELECT run_id AS "runId", step FROM automation_inbox
+            WHERE item_id IN ${sql.in(ids)} AND done_at IS NULL
+              AND json_extract(body_json, '$.mayStillWork') IS NOT NULL
+          `;
+          for (const { runId, step } of stopped) {
+            yield* sql`
+              INSERT INTO workflow_marks (run_id, name, count)
+              VALUES (${runId}, ${stopSaidMark(step)}, 1) ON CONFLICT DO NOTHING
+            `;
+          }
+        }
         // An approval leaves the list by its answer, never by being put away.
         yield* sql`
           UPDATE automation_inbox SET done_at = ${yield* nowIso},
@@ -1501,6 +1571,7 @@ const make = Effect.gen(function* () {
                 FROM json_each(body_json, '$.down')
               ))) ELSE body_json END
           WHERE item_id IN ${sql.in(ids)} AND kind != 'approval' AND done_at IS NULL
+            AND (${by} = 'person' OR json_extract(body_json, '$.mayStillWork') IS NULL)
         `;
         // The messages put away are kept a while, the newest first, and then go.
         yield* sql`

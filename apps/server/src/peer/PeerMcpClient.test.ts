@@ -53,6 +53,7 @@ const layerHere = Layer.mock(ServerEnvironment.ServerEnvironment)({
 const probeThrough = Effect.fn(function* (
   http: HttpClient.HttpClient,
   links: Partial<PeerLinks.PeerLinks["Service"]> = {},
+  onSending?: (link: PeerMcpClient.UsedLink) => Effect.Effect<void, OrchestratorMcpFailure>,
 ) {
   const box = descriptorOf("environment-box", "Box");
   const context = yield* Layer.build(
@@ -77,7 +78,7 @@ const probeThrough = Effect.fn(function* (
                 url: "https://peer.example",
                 token: "fixture",
                 capabilities: box.capabilities,
-                identified: Effect.void,
+                identified: Effect.succeed(null),
               }),
             recordOutcome: () => Effect.void,
             ...links,
@@ -91,6 +92,7 @@ const probeThrough = Effect.fn(function* (
     tool: "probe",
     arguments: {},
     limits: { runtimeMode: "approval-required", interactionMode: "plan" },
+    ...(onSending === undefined ? {} : { onSending }),
     success: Result,
   });
 });
@@ -217,6 +219,35 @@ it.effect("keeps the expiry the peer answers with, so a used link outlives its f
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("a call its sender holds back is not sent, and says nothing against the link", () =>
+  Effect.gen(function* () {
+    let requests = 0;
+    const outcomes: Array<string | null> = [];
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        requests++;
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response("", {
+            status: requests === 1 ? 200 : 202,
+            headers: { "mcp-session-id": "one" },
+          }),
+        );
+      }),
+    );
+    const held = new OrchestratorMcpFailure({ code: "invalid_request", message: "Held back." });
+    const failure = yield* probeThrough(
+      http,
+      { recordOutcome: (_, outcome) => Effect.sync(() => outcomes.push(outcome.error)) },
+      () => Effect.fail(held),
+    ).pipe(Effect.flatten, Effect.flip);
+    expect(failure).toEqual(held);
+    // The handshake only.
+    expect(requests).toBe(2);
+    expect(outcomes).toEqual([null]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("renews a missing peer session once and reuses its replacement", () =>
   Effect.gen(function* () {
     const sessionHeaders: Array<string | undefined> = [];
@@ -280,7 +311,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
                   url: "https://peer.example",
                   token: "fixture",
                   capabilities: box.capabilities,
-                  identified: Effect.void,
+                  identified: Effect.succeed(null),
                 }),
               recordOutcome: (_, outcome) => Effect.sync(() => outcomes.push(outcome.error)),
               recordExpiry: (_, expiresAt) =>

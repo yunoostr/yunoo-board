@@ -456,6 +456,36 @@ describe("a message", () => {
     expect(badge()).toBe(0);
   });
 
+  it("names the machine a bot may still be at work on, and asks if it has stopped", async () => {
+    const unstopped = {
+      ...base,
+      id: "run-1:ship:stop",
+      step: "ship",
+      kind: "message",
+      text: "A run was stopped, and a bot may still be at work on Studio.",
+      mayStillWork: { machine: "Studio", stepTitle: "Ship" },
+    } satisfies Of<"message">;
+    await lists(unstopped);
+    using screen = open(unstopped.id);
+    expect(screen.text()).toContain("The bot of the step “Ship” may still be at work on Studio");
+    expect(screen.text()).toContain("Studio has not confirmed that the bot stopped");
+    await lists({ ...unstopped, mayStillWork: { ...unstopped.mayStillWork, notAsked: true } });
+    expect(screen.text()).toContain("Open that thread on Studio");
+    expect(screen.text()).not.toContain("asks again by itself");
+    // Putting it away says that the bot has stopped, so the button does too.
+    expect(screen.button("Put away")).toBeUndefined();
+    await screen.tap("See the run");
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: "a-1",
+      runId: "run-1",
+    });
+    await screen.tap("The bot has stopped");
+    expect(server.sent).toEqual([{ what: "done", input: { ids: [unstopped.id], putAway: true } }]);
+    await lists({ ...unstopped, doneAt: at(9, 41) });
+    expect(screen.text()).toContain("The bot has stopped, or you said it has.");
+  });
+
   it("names the project of a watch that lost its account, and where to connect it", async () => {
     await lists({
       ...base,
