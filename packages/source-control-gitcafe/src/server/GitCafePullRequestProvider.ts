@@ -825,6 +825,14 @@ export const make = Effect.gen(function* () {
         { path: "/auth/principal" },
         Principal,
       ).pipe(Effect.map((principal) => principal.handle)),
+    currentRepository: Effect.fn("GitCafePullRequestProvider.currentRepository")(function* (input) {
+      yield* repositoryPath("currentRepository", input);
+      return yield* GitCafeApi.currentRepository(api, {
+        host: input.host,
+        operation: "currentRepository",
+        repository: input.repository,
+      }).pipe(Effect.mapError(toProviderError("currentRepository")));
+    }),
     listChangeRequests: Effect.fn("GitCafePullRequestProvider.listChangeRequests")(
       function* (input) {
         const base = yield* repositoryPath("listChangeRequests", input);

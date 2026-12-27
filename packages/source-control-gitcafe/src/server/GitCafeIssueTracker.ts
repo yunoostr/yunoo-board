@@ -106,6 +106,17 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
         ...(cause === undefined ? {} : { cause }),
       });
 
+    /** The token goes to this host, so only GitCafe's own hosts and repository paths are read. */
+    const requireRepository = (
+      operation: string,
+      target: { readonly host: string; readonly scope?: string },
+    ) =>
+      GitCafeHosts.isGitCafeHost(target.host) &&
+      (target.scope === undefined ||
+        GitCafeHosts.gitCafeRepositoryPath(target.scope) === target.scope)
+        ? Effect.void
+        : Effect.fail(failure(operation, "failed", "This is not a GitCafe repository."));
+
     /** What `path` holds, with the address it was found at. */
     const readFound = Effect.fn("GitCafeIssueTracker.read")(function* <
       S extends Schema.Codec<unknown, unknown, never, never>,
@@ -115,14 +126,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
       path: string,
       schema: S,
     ): Effect.fn.Return<{ readonly value: S["Type"]; readonly url: string }, IssueTrackerError> {
-      // The token goes to this host, so only GitCafe's own hosts and repository paths are read.
-      if (
-        !GitCafeHosts.isGitCafeHost(target.host) ||
-        (target.scope !== undefined &&
-          GitCafeHosts.gitCafeRepositoryPath(target.scope) !== target.scope)
-      ) {
-        return yield* failure(operation, "failed", "This is not a GitCafe repository.");
-      }
+      yield* requireRepository(operation, target);
       const { text, url } = yield* api
         .response({ host: target.host, operation, path })
         .pipe(Effect.mapError((error) => failure(operation, error.reason, error.detail, error)));
@@ -252,17 +256,19 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
         }
         if (input.cursor !== undefined) query.set("after", input.cursor);
 
-        const page = yield* read(
+        const { value: page, url } = yield* readFound(
           "listIssues",
           input,
           `/repos/${input.scope}/issues/?${query}`,
           IssuePage,
         );
+        // A renamed repository answers from its new name, as its issues do when read.
+        const scope = GitCafeHosts.repositoryAt(url) ?? input.scope;
         // GitCafe filters by id, so label and assignee names are matched on the rows.
         const assignee = input.assignee ?? null;
         return {
           items: page.items
-            .map((issue) => toSummary(issue, input))
+            .map((issue) => toSummary(issue, { ...input, scope }))
             .filter(
               (issue) =>
                 labels.every((name) => issue.labels.some((label) => sameName(label.name, name))) &&
@@ -271,6 +277,17 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitCafeApi.GitCafeApi> 
             ),
           nextCursor: page.next === input.cursor ? null : page.next,
         };
+      }),
+
+      currentScope: Effect.fn("GitCafeIssueTracker.currentScope")(function* (input) {
+        yield* requireRepository("currentScope", input);
+        return yield* GitCafeApi.currentRepository(api, {
+          host: input.host,
+          operation: "currentScope",
+          repository: input.scope,
+        }).pipe(
+          Effect.mapError((error) => failure("currentScope", error.reason, error.detail, error)),
+        );
       }),
 
       getIssue: Effect.fn("GitCafeIssueTracker.getIssue")(function* (input) {

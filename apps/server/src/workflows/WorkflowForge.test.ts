@@ -23,8 +23,10 @@ const forge = WorkflowForge.layer.pipe(
     Layer.mergeAll(
       Layer.mock(IssueService.IssueService)({ comment: () => Effect.void }),
       Layer.mock(PullRequestService.PullRequestService)({
-        ownsRepository: (_projectId, host, repository) =>
-          Effect.succeed(host === "github.com" && repository.toLowerCase() === "me/app"),
+        ownRepository: (_projectId, host, repository) =>
+          Effect.succeed(
+            host === "github.com" && repository.toLowerCase() === "me/app" ? "Me/App" : null,
+          ),
         runAction: () => Effect.void as never,
         detail: () =>
           Effect.succeed({
@@ -429,7 +431,7 @@ it.effect("reads an issue or a pull request anew when asked, past the copy held"
             }),
         }),
         Layer.mock(PullRequestService.PullRequestService)({
-          ownsRepository: () => Effect.succeed(true),
+          ownRepository: () => Effect.succeed("me/app"),
           invalidate: ({ reference }) =>
             Effect.sync(() => void asked.push(`forget ${reference?.number}`)),
           detail: () =>

@@ -10771,7 +10771,7 @@
   "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
   "40fc7281be218f43": "keine App mit dem Projekt verbunden",
   "4e5d11053839eb30": "das Projekt existiert nicht mehr",
-  "a0587e617106b132": "das Issue oder der Pull Request existiert nicht mehr",
+  "eab6f4cffa02b820": "das Issue oder der Pull Request wurde nicht gefunden",
   "0fb02f578def3218": ["der Status „", ["state"], "“ existiert nicht mehr"],
   "1644b974a74f0209": ["der Workflow „", ["workflow"], "“ wurde nicht gefunden"],
   "524a3cd508fb343b": [["service"], " lässt dieses Konto nur lesen"],

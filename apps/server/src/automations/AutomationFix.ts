@@ -229,9 +229,12 @@ const make = Effect.gen(function* () {
         [],
       );
     },
-    Effect.catch((error: StepError) =>
-      Effect.succeed(notThere(UNREAD.has(failureOf(error).failure.code) ? "unread" : "notFound")),
-    ),
+    Effect.catch((error: StepError) => {
+      const { code, service } = failureOf(error).failure;
+      // A service that failed in some other way did not say the item is missing.
+      const isUnread = UNREAD.has(code) || (code === "failed" && service !== undefined);
+      return Effect.succeed(notThere(isUnread ? "unread" : "notFound"));
+    }),
   );
 
   const stepToFix = Effect.fn("AutomationFix.stepToFix")(function* (

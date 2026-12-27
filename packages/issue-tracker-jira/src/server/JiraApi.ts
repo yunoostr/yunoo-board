@@ -276,13 +276,15 @@ export const make = Effect.gen(function* () {
   ): Effect.fn.Return<never, IssueTrackerError> {
     const now = yield* Clock.currentTimeMillis;
     const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
-    const said = Option.match(decodeErrorBody(body), {
-      onNone: () => undefined,
-      onSome: (error) =>
-        [...(error.errorMessages ?? []), ...Object.values(error.errors ?? {}), error.message]
-          .find((message) => message != null && message.trim().length > 0)
-          ?.trim(),
-    });
+    const error = Option.getOrUndefined(decodeErrorBody(body));
+    const firstOf = (messages: ReadonlyArray<string | null | undefined>) =>
+      messages.find((message) => message != null && message.trim().length > 0)?.trim();
+    // The two fields Jira answers a missing issue with; a gateway's own 404 has a `message`.
+    const saidByJira = firstOf([
+      ...(error?.errorMessages ?? []),
+      ...Object.values(error?.errors ?? {}),
+    ]);
+    const said = saidByJira ?? firstOf([error?.message]);
     if (response.status === 429) {
       return yield* fail(operation, "rate-limited", "Jira's rate limit was reached.", {
         retryAt: retryAt(response.headers["retry-after"], now),
@@ -295,7 +297,7 @@ export const make = Effect.gen(function* () {
       // Without Jira's own words, what is missing may be the site, not the issue.
       return yield* fail(
         operation,
-        said === undefined ? "failed" : "not-found",
+        saidByJira === undefined ? "failed" : "not-found",
         said ?? "Jira has nothing at that address.",
       );
     }

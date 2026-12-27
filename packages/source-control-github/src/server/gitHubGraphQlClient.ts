@@ -225,7 +225,7 @@ const refused = Effect.fn("gitHubGraphQlClient.refused")(function* (
     ? "RateLimited"
     : status === 401
       ? "Unauthorized"
-      : status === 404
+      : status === 404 && GitHubRequestPolicy.isNotFoundBody(body)
         ? "NotFound"
         : "Failed";
   return { _tag: tag, status: status ?? 200, headers } as const;
