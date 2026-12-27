@@ -17,11 +17,10 @@ import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDeta
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentDisconnectDelay,
-  useEnvironmentStateHeldFor,
+  useEnvironmentOutOfReach,
 } from "../../hooks/useEnvironmentDisconnectDelay";
 import { type EnvironmentPresentation } from "../../state/environments";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 export type EnvironmentUnavailableState = {
@@ -49,17 +48,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
     reportFailure: false,
   });
-  const activeEnvironmentConnectionPhase = activeEnvironment?.connection.phase ?? "available";
-  const activeReconnectingEnvironmentId =
-    activeEnvironmentConnectionPhase === "connecting" ||
-    activeEnvironmentConnectionPhase === "reconnecting"
-      ? (activeEnvironment?.environmentId ?? null)
-      : null;
-  // Each reconnect attempt gets its own grace period, including a later one to
-  // the same environment.
-  const reconnectWarningGraceElapsed = useEnvironmentStateHeldFor(
-    activeReconnectingEnvironmentId,
-    ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
+  const outOfReach = useEnvironmentOutOfReach(
+    activeEnvironment?.environmentId ?? null,
+    activeEnvironment?.connection.phase ?? "available",
   );
   const handleReconnectActiveEnvironment = async (environmentId: EnvironmentId) => {
     // A retry does nothing while the environment is switched off.
@@ -138,11 +129,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       unavailableConnection !== null &&
       (unavailableConnection.phase === "connecting" ||
         unavailableConnection.phase === "reconnecting");
-    const suppressUnavailableBanner = environmentReconnecting && !reconnectWarningGraceElapsed;
     const showUnavailableBanner =
-      activeEnvironmentUnavailableState !== null &&
-      unavailableConnection !== null &&
-      !suppressUnavailableBanner;
+      activeEnvironmentUnavailableState !== null && unavailableConnection !== null && outOfReach;
     if (showUnavailableBanner) {
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,

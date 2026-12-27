@@ -1904,6 +1904,7 @@ describe("an address open to the Internet", () => {
   });
   const CLOSED = { isOpen: false, allowsUnsigned: false };
   const OPEN = { isOpen: true, allowsUnsigned: false };
+  const signedOpen = (id: AutomationId) => ({ id, allowsUnsigned: false });
   /** Publishes a draft whose trigger is `trigger`, as a person or a bot's proposal does. */
   const republish = Effect.fnUntraced(function* (
     id: AutomationId,
@@ -2013,14 +2014,23 @@ describe("an address open to the Internet", () => {
 
   it.effect("closes with its owner's word where it was not opened, and says so", () =>
     Effect.gen(function* () {
-      const { server } = yield* setup();
+      const { server, sql } = yield* setup();
       yield* Effect.gen(function* () {
         const hooks = yield* AutomationHooks.AutomationHooks;
         const copied = yield* live();
         const kept = yield* live({ verifySignature: true });
         yield* hooks.setInternet({ id: copied, isOpen: true, allowsUnsigned: true });
         yield* hooks.setInternet({ id: kept, isOpen: true });
-        yield* hooks.closeCopied([copied]);
+        // Agreed to in an older backup: one is signed since, as it was here, and one is not.
+        const [signedSince, unsigned] = [yield* live({ verifySignature: true }), yield* live()];
+        yield* hooks.setInternet({ id: signedSince, isOpen: true });
+        yield* sql`UPDATE automation_hooks SET allows_unsigned = 1 WHERE automation_id = ${signedSince}`;
+        yield* hooks.setInternet({ id: unsigned, isOpen: true, allowsUnsigned: true });
+        yield* hooks.closeCopied([copied], [signedSince, unsigned]);
+        assert.deepStrictEqual(yield* internet(signedSince), OPEN);
+        assert.deepStrictEqual(yield* causes(signedSince), []);
+        assert.deepStrictEqual(yield* internet(unsigned), CLOSED);
+        assert.deepStrictEqual(yield* causes(unsigned), [{ code: "closedCopied" }]);
         assert.deepStrictEqual(yield* internet(copied), CLOSED);
         assert.deepStrictEqual(yield* causes(copied), [{ code: "closedCopied" }]);
         assert.strictEqual(yield* send(copied, fromInternet()), "not_found");
@@ -2064,7 +2074,10 @@ describe("an address open to the Internet", () => {
         assert.isTrue(yield* takes);
         yield* automations.setEnabled({ id, enabled: true });
         yield* runs.setEnabled({ id, enabled: false });
-        assert.deepStrictEqual(yield* hooks.internet, { open: [id], takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, {
+          open: [signedOpen(id)],
+          takesCalls: false,
+        });
         assert.isFalse(yield* hooks.takesFromInternet(`auto-${id}`));
         const screen = yield* listen(id);
         assert.isTrue(yield* takes);
@@ -2077,7 +2090,10 @@ describe("an address open to the Internet", () => {
       yield* Effect.gen(function* () {
         const hooks = yield* AutomationHooks.AutomationHooks;
         const runs = yield* AutomationRuns.AutomationRuns;
-        assert.deepStrictEqual(yield* hooks.internet, { open: [first], takesCalls: false });
+        assert.deepStrictEqual(yield* hooks.internet, {
+          open: [signedOpen(first)],
+          takesCalls: false,
+        });
         yield* runs.setEnabled({ id: first, enabled: true });
         assert.isTrue((yield* hooks.internet).takesCalls);
         yield* runs.delete({ id: first });

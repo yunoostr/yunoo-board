@@ -10504,6 +10504,8 @@
   "834eedadb9ad7fcd": "Inna usługa wywołuje ten adres, gdy coś się w niej wydarzy, i automatyzacja się uruchamia.",
   "4d8d46175c42d6e8": "To urządzenie nie widzi adresu: może przeglądać automatyzacje, ale nie może ich zmieniać.",
   "dbe53bc165c60212": "Nie udało się odczytać adresu.",
+  "5b17caafe690dd98": "To jest jej adres w Internecie: podaj go swojej usłudze.",
+  "d79fda164a72c4b1": "Ten jest dla Twoich urządzeń. Jej adres w Internecie pojawia się tutaj, dopóki jest osiągalny.",
   "c0d8a8d35995533f": "Adres nie został skopiowany: przeglądarka odmówiła.",
   "e3a08b14007e4032": "Adres się zmienił. Skopiuj go i podaj swojej usłudze.",
   "e50155092537f825": "Nie udało się zmienić adresu: stary nadal działa.",
@@ -10796,6 +10798,103 @@
   "525d322b7d640dc7": "Jeszcze się nie uruchomiła. Każde uruchomienie pojawi się tutaj wraz z tym, co zrobiła.",
   "72a60e13f5c8ce59": "Pokaż starsze",
   "5d6dcaba35aea90b": "Każde jej uruchomienie",
+  "ba7fb33240cf5cd5": [
+    "Yunoo otwiera adres za pomocą Tailscale, którego nie ma na ",
+    ["machine"],
+    ". Zainstaluj go tam i zaloguj się."
+  ],
+  "342503407703390a": "Pobierz Tailscale",
+  "01a33f6b1f628caf": [
+    "Tailscale jest zatrzymany lub wylogowany na ",
+    ["machine"],
+    ". Uruchom go tam i zaloguj się."
+  ],
+  "e363c99b1943af86": [
+    "Tailscale jest za stary na ",
+    ["machine"],
+    ". Zaktualizuj go tam do wersji 1.102 lub nowszej."
+  ],
+  "e129815787b9f218": [
+    "Tailscale nie ma bezpiecznego adresu dla ",
+    ["machine"],
+    ". Na swoim koncie Tailscale włącz MagicDNS i certyfikaty HTTPS."
+  ],
+  "6f86df401b1cadeb": "Otwórz te ustawienia",
+  "078a1ce9ed1680a3": [
+    "Twoje konto Tailscale nie pozwala ",
+    ["machine"],
+    " otworzyć adresu na Internet. Zezwól na to na tym koncie: Tailscale nazywa to Funnel."
+  ],
+  "c7c4799482113c88": "Jak na to zezwolić",
+  "d78432e42ee05abb": [
+    "Tailscale nie przyjmuje poleceń od Yunoo na ",
+    ["machine"],
+    ". Uruchom to tam jako administrator, z nazwą konta, na którym działa Yunoo:"
+  ],
+  "ad85f133d6d4c8d1": [
+    "Tailscale nie przyjmuje poleceń od Yunoo na ",
+    ["machine"],
+    ". Uruchom tam Yunoo na koncie administratora."
+  ],
+  "aa66be7c6e4b7eb2": [
+    "Tailscale używa już portów 8443 i 10000 na ",
+    ["machine"],
+    " do czegoś innego. Zwolnij tam jeden z nich."
+  ],
+  "538347fea26ef030": [
+    "Coś innego na ",
+    ["machine"],
+    " zajęło port tego adresu. Zwolnij go tam. Albo zamknij wszystkie adresy otwarte na Internet, a potem otwórz je ponownie: zmienią się."
+  ],
+  "6cb9e5d9969b6aba": [
+    "Całe Yunoo na ",
+    ["machine"],
+    " jest już otwarte na Internet przez Tailscale. Najpierw to zamknij: tutaj otwarty byłby tylko ten adres."
+  ],
+  "aa1930ff70108136": "To, co Yunoo zapisało z tej automatyzacji, nie uruchamia się jeszcze po wywołaniu. Spróbuj ponownie za chwilę.",
+  "e562f95c5c8eaf89": [["organization"], " nie pozwala na to na ", ["machine"], "."],
+  "b5d8df7c85ac0417": "Twoja organizacja",
+  "465d18f7ce7723be": "Nie udało się otworzyć adresu na Internet.",
+  "41c7b1e934c9fc40": "Otworzyć ten adres na Internet?",
+  "863747d12f7b6db8": "Każda usługa online będzie mogła go wywołać. Pozostaje tajny, a automatyzację uruchamiają tylko wywołania podpisane przez Twoją usługę.",
+  "7f5fcf2883e94cc9": "Każda usługa online będzie mogła go wywołać. Pozostaje tajny, ale kto go pozna, może uruchomić automatyzację: wywołania nie są podpisane.",
+  "72ed675c5f85f4df": "Otwierany jest tylko ten adres, a nie reszta Yunoo.",
+  "7e5ff3a9f251b88f": "Nazwa komputera staje się publiczna: jest w adresie i na publicznych listach certyfikatów.",
+  "b091368063f9ed70": "Adres pozostaje otwarty także po zmianach zastosowanych później, dopóki go nie zamkniesz.",
+  "40e66c62c35adf3a": "Lepiej: najpierw zastosuj swoje zmiany. Sprawdzają podpis wywołań, a działająca wersja tego nie robi.",
+  "01fd9b5984ac4b89": "Lepiej: sprawdzaj podpis wywołań, w opcjach zaawansowanych, jeśli Twoja usługa je podpisuje.",
+  "7238814f92f78c17": "Zgadzam się, aby wywołania bez podpisu uruchamiały tę automatyzację",
+  "49035d9b3ea350d8": "Nie nadeszła odpowiedź, a adres nie jest otwarty. Spróbuj ponownie.",
+  "8032a383d2052f36": "Otwórz na Internet",
+  "f5591903c47b9e5c": "Zamknąć ten adres na Internet?",
+  "d58f7becc3934975": "Usługi online nie będą już mogły go wywołać. Twoje urządzenia nadal tak.",
+  "2753f9e924d71656": "Zamknij na Internet",
+  "032a9775bac866b1": [
+    "Brak połączenia z ",
+    ["machine"],
+    ": nie wiadomo, czy ten adres jest otwarty na Internet."
+  ],
+  "ea6f88ffa83196a2": "Nie nadeszła odpowiedź: ten adres może być otwarty na Internet.",
+  "f1527ae40a1f99aa": "Tylko Twoje urządzenia. Usługa online, taka jak Stripe, potrzebuje Internetu.",
+  "c87a4df0c539351b": "Otwarty na Internet, gdy tylko automatyzacja będzie włączona. Aby wcześniej otrzymać adres dla swojej usługi, poczekaj powyżej na wywołanie.",
+  "f6f69003df24e8b1": "Wywołania z Internetu nie docierają: ten adres przyjmuje tylko podpisane, a Twoje zmiany nie sprawdzają już podpisu. Włącz to sprawdzanie ponownie w opcjach zaawansowanych.",
+  "a555fffc89f52c59": "Adres jest przez Ciebie otwarty na Internet. Na razie nie wiadomo, czy jest osiągalny.",
+  "4e49fc87ce6b7727": "Otwieranie na Internet…",
+  "ac178d809f15e296": "Otwarty na Internet. Kto zna adres, może uruchomić automatyzację: wywołania nie wymagają podpisu.",
+  "c078233cb85097b6": "Otwarty na Internet. Automatyzację uruchamiają tylko wywołania podpisane przez Twoją usługę.",
+  "2d3e6c3729727408": "Adres jest przez Ciebie otwarty na Internet, ale nie jest osiągalny.",
+  "82bae19370780d87": "Sprawdź ponownie",
+  "7e2c4199fe2dd3ee": "Yunoo samo próbuje ponownie co minutę.",
+  "0a51c0468a2b30f2": "Za pierwszym razem może minąć dziesięć minut, zanim usługi online go znajdą.",
+  "e9f6a362518065fd": [
+    ["machine"],
+    " niczego nie odbiera, gdy jest uśpiony lub wyłączony. Aby odbierać wywołania o każdej porze, użyj maszyny, która pozostaje włączona, na przykład VPS."
+  ],
+  "4b3dc75cdf6a585c": "Nie udało się go zamknąć: nadal jest otwarty na Internet. Spróbuj ponownie.",
+  "b4c75b9ab00de82f": "To urządzenie nie może go otworzyć na Internet ani zamknąć: nie może zarządzać dostępem do Yunoo.",
+  "7cb8fffa83af04d9": "Jej adres zostanie zamknięty na Internet, ponieważ wywołania nie są już podpisywane: usługi online nie będą mogły go wywołać. Potem możesz go ponownie otworzyć.",
+  "328bb0fd1ea6360e": "Jej adres zostanie zamknięty na Internet, ponieważ wywołanie już jej nie uruchamia: usługi online nie będą mogły go wywołać.",
+  "84055aeca58f63a8": "Jej adres jest otwarty na Internet, a wywołania bez podpisu są przez Ciebie zaakceptowane: kto go zna, uruchomi tę nową wersję.",
   "ad12bb645ac898c8": "Nie było czego zapisać: tekst był pusty",
   "0b3aa9010662430d": ["Komentarz w ", ["item"], " oznaczony jako już opublikowany"],
   "8d5bf9548766c607": [["name"], ": gotowe"],
@@ -11981,6 +12080,9 @@
   "48560f12e066a594": "nie znaleziono jej projektu",
   "00e51da6c85eeb2a": "wywołanie odrzucone, zbyt wiele nadeszło naraz",
   "2ad0814846884156": "wywołanie odrzucone, jego podpis jest nieprawidłowy",
+  "a5156427dc123b15": "jej adres został zamknięty na Internet: nie sprawdza już podpisu wywołań",
+  "c689a57327001084": "jej adres został zamknięty na Internet: nie uruchamia się już po wywołaniu",
+  "42263298bbe1b53d": "jej adres został zamknięty na Internet: Yunoo nie mogło ustalić, czy został otwarty tutaj, na przykład dlatego, że jego dane skopiowano lub przywrócono. Otwórz go ponownie, jeśli go potrzebujesz",
   "04e266066a888e92": "wywołanie odrzucone, automatyzacja była wyłączona",
   "b4741376acbaa2d7": "wywołanie odebrane, ale uruchomienie nie mogło się rozpocząć",
   "da600724d396fe18": "zignorowano, to samo wywołanie nadeszło ponownie",
@@ -13921,7 +14023,6 @@
   "ab3eb29c2afd79f9": "Wymaga odpowiedzi",
   "bb587c71ad619254": "Nie udało się załadować subagentów",
   "56a3cb02e961194c": "Brak subagentów",
-  "82bae19370780d87": "Sprawdź ponownie",
   "16a8dea865f34121": "Projekt docelowy",
   "0ee67c40e79362f8": "Brak folderu roboczego",
   "32cfc1bf9dd250a7": "Zmień folder projektu",

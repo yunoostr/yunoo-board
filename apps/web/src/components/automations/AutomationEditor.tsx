@@ -93,6 +93,7 @@ import {
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { useInternetText } from "./AutomationInternet";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import {
@@ -306,6 +307,7 @@ const publishedOf = (automation: Automation) => ({
   version: automation.publishedVersion,
   graph: automation.published,
   enabled: automation.enabled,
+  internet: automation.internet,
 });
 
 /** Undo and redo over the graphs it was, newest last. */
@@ -414,6 +416,7 @@ export function Editor(props: {
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
   const lostText = useLostText();
+  const internetText = useInternetText(environmentId);
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -1140,11 +1143,14 @@ export function Editor(props: {
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy) return null;
-    if (lost !== null) {
+    setBusy(true);
+    const reach = await internetText({ id, internet: published.internet }, graph);
+    setBusy(false);
+    if (lost !== null || reach !== null) {
       // Over a version nobody can read, there are no changes to tell: it is published again.
       const isAgain = published.graph === null;
       const asks = isAgain ? gt`Publish it again?` : gt`Apply the changes?`;
-      const goes = await (requestConfirmDialog(`${asks}\n${lost}`, {
+      const goes = await (requestConfirmDialog([asks, lost, reach].filter(Boolean).join("\n"), {
         variant: "destructive",
         confirmLabel: isAgain ? gt`Publish` : gt`Apply the changes`,
       }) ?? Promise.resolve(false));
@@ -1998,6 +2004,8 @@ export function Editor(props: {
                       published.graph?.trigger?.type === "webhook"
                         ? published.graph.trigger.verifySignature === true
                         : null,
+                    version: published.version,
+                    internet: published.internet,
                     onHistory: () => props.onHistory(true),
                     onKeySaved: () => {
                       setRefused(refused.filter((problem) => problem.code !== "missingKey"));

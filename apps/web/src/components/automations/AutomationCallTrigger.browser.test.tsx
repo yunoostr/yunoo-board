@@ -4,12 +4,20 @@ import {
   type AutomationGraph,
   AutomationGraphError,
   AutomationId,
+  type AutomationInternet,
+  type AutomationInternetDoor,
+  AutomationInternetError,
   type AutomationListResult,
+  AuthAccessWriteScope,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import type {
+  EnvironmentConnectionPhase,
+  EnvironmentPresentation,
+} from "@yunoo/client-runtime/connection";
 import * as Cause from "effect/Cause";
 import type * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -36,6 +44,43 @@ const server = vi.hoisted(() => ({
   heldStarts: 0,
   pausedByPerson: false,
   mayWrite: true,
+  /** Whether this device may open an address to the Internet. */
+  mayOpen: true,
+  /** Who may call it; absent from an older server. */
+  internet: undefined as AutomationInternet | undefined,
+  door: null as AutomationInternetDoor | null,
+  /** Why the next opening or closing is refused, or that its answer is lost, made or not. */
+  internetFails: null as
+    | { readonly problem: string; readonly organization?: string }
+    | "lost"
+    | "notMade"
+    | null,
+  internetAsked: [] as Array<object>,
+  /** Another automation's address, open too. */
+  isOtherOpen: false,
+  /** The connection is lost: nothing is heard until the next one. */
+  isCut: false,
+  /** Only goes up, as in the app, from one test to the next too. */
+  connections: 1,
+  /** How the app stands with the machine; null for the one it runs on, which is always there. */
+  phase: null as EnvironmentConnectionPhase | null,
+  heard: null as AutomationInternetDoor | null,
+  /** What the door's subscription last brought: the same thing said again is no news. */
+  hear() {
+    const { door, internet } = this;
+    if (this.isCut) return this.heard;
+    const now = door && {
+      ...door,
+      addresses: [
+        ...(internet?.isOpen === true ? [{ id: "a1", ...internet }] : []),
+        ...(this.isOtherOpen ? [{ id: "a2", allowsUnsigned: false }] : []),
+      ],
+    };
+    if (JSON.stringify(now) !== JSON.stringify(this.heard)) {
+      this.heard = now as AutomationInternetDoor | null;
+    }
+    return this.heard;
+  },
   tokens: 1,
   /** How the next change of address goes wrong: before it is made, or once it is. */
   changeLost: null as "before" | "after" | null,
@@ -73,10 +118,12 @@ const automation = (): Automation => ({
   },
   published: server.published,
   services: {},
+  ...(server.internet === undefined ? {} : { internet: server.internet }),
 });
 const hook = () => ({
   path: `/api/hooks/auto-a1/not-a-real-address-${server.tokens}`,
   hasKey: server.key !== null,
+  ...(server.internet === undefined ? {} : { internet: server.internet }),
 });
 
 vi.mock(import("~/state/environments"), async (original) => ({
@@ -86,8 +133,32 @@ vi.mock(import("~/state/environments"), async (original) => ({
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScopeDenied: () => !server.mayWrite,
+  useEnvironmentScopeDenied: (_environmentId, scope) =>
+    !(scope === AuthAccessWriteScope ? server.mayOpen : server.mayWrite),
 }));
+vi.mock(import("~/state/presentation"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    server.listeners.add(listener);
+    return () => server.listeners.delete(listener);
+  };
+  return {
+    ...(await original()),
+    useEnvironmentPresentation: () => {
+      const phase = useSyncExternalStore(subscribe, () => server.phase);
+      const presentation = {
+        entry: { target: { label: "Studio" } },
+        connection: { phase, error: null, traceId: null },
+        serverConfig: null,
+        refusedRouteIds: [],
+      };
+      return {
+        isReady: true,
+        presentation: phase === null ? null : (presentation as object as EnvironmentPresentation),
+      };
+    },
+  };
+});
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useBotsOf: (environmentId) => ({ environmentId, bots: [], loaded: true }),
@@ -129,6 +200,7 @@ vi.mock(import("~/state/query"), async (original) => {
         });
       return { ...answer(server.wait, refresh), error: server.waitFails ? "closed" : null };
     }
+    if (label.includes("automations:internet-door")) return answer(server.hear());
     if (label.includes("automations:examples")) {
       return answer({ results: server.example === null ? {} : { trigger: server.example } });
     }
@@ -156,6 +228,19 @@ vi.mock(import("~/state/query"), async (original) => {
   return { ...real, useEnvironmentQuery };
 });
 
+vi.mock(import("~/connection/catalog"), async (original) => {
+  const { environmentCatalog } = await original();
+  const connections = Atom.make((get) => {
+    const listener = () => get.setSelf(server.connections);
+    server.listeners.add(listener);
+    get.addFinalizer(() => server.listeners.delete(listener));
+    return server.connections;
+  });
+  return {
+    environmentCatalog: { ...environmentCatalog, sessionGenerationAtom: () => connections },
+  };
+});
+
 vi.mock("~/state/use-atom-command", () => {
   const run =
     (label: string) =>
@@ -164,6 +249,8 @@ vi.mock("~/state/use-atom-command", () => {
         readonly graph?: AutomationGraph;
         readonly key?: string | null;
         readonly callId?: string;
+        readonly isOpen?: boolean;
+        readonly allowsUnsigned?: boolean;
       };
     }) => {
       const { input } = call;
@@ -181,6 +268,22 @@ vi.mock("~/state/use-atom-command", () => {
           if (server.changeLost !== "before") server.tokens += 1;
           if (server.changeLost !== null) return AsyncResult.failure(Cause.die("closed"));
           return AsyncResult.success(hook());
+        case "set-hook-internet": {
+          server.internetAsked.push(input);
+          const fails = server.internetFails;
+          if (fails === "notMade") return AsyncResult.failure(Cause.die("closed"));
+          if (fails !== null && fails !== "lost") {
+            return AsyncResult.failure(Cause.fail(new AutomationInternetError(fails)));
+          }
+          server.set(() => {
+            server.internet = {
+              isOpen: input.isOpen === true,
+              allowsUnsigned: input.allowsUnsigned === true,
+            };
+          });
+          if (fails === "lost") return AsyncResult.failure(Cause.die("closed"));
+          return AsyncResult.success(hook());
+        }
         case "set-hook-key":
           server.key = input.key ?? null;
           return AsyncResult.success(hook());
@@ -224,6 +327,15 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     heldStarts: 0,
     pausedByPerson: false,
     mayWrite: true,
+    mayOpen: true,
+    internet: undefined,
+    door: null,
+    internetFails: null,
+    internetAsked: [],
+    isOtherOpen: false,
+    isCut: false,
+    phase: null,
+    heard: null,
     tokens: 1,
     changeLost: null,
     readsFail: false,
@@ -528,4 +640,426 @@ it("sends to the history for a call refused for another reason", async () => {
   await expect.element(screen.getByText("Refused: the history says why.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "See the history" }));
   await expect.element(screen.getByRole("complementary", { name: "History" })).toBeVisible();
+});
+
+const SIGNED: AutomationGraph = { ...CALLED, trigger: { type: "webhook", verifySignature: true } };
+const PRIVATE: AutomationInternet = { isOpen: false, allowsUnsigned: false };
+const OPENED: AutomationInternet = { isOpen: true, allowsUnsigned: false };
+const REACHED: AutomationInternetDoor = {
+  state: "open",
+  origin: "https://box.tail1234.ts.net:8443",
+};
+/** An automation that is on, with the address `internet` says. */
+const running = (graph: AutomationGraph, internet: AutomationInternet | undefined) => {
+  freshServer(graph);
+  Object.assign(server, { published: graph, enabled: true, key: "k", internet });
+};
+const says = (text: string | RegExp) => expect.element(page.getByText(text)).toBeVisible();
+const never = (text: string | RegExp) =>
+  expect.element(page.getByText(text)).not.toBeInTheDocument();
+const openButton = () => page.getByRole("button", { name: "Open to the Internet" });
+/** The button of the dialog, which has the name of the one that opened it. */
+const goAhead = () =>
+  page.getByRole("dialog").getByRole("button", { name: "Open to the Internet" });
+
+it("opens an address only once told what becomes public, and gives it once it is reached", async () => {
+  running(SIGNED, PRIVATE);
+  await using screen = await render(editor);
+  await openTrigger();
+  await says(/^Your devices only/);
+  await userEvent.click(openButton());
+  await says(/only calls signed by your service start the automation/);
+  await says("Only this address is opened, not the rest of Yunoo.");
+  await says(/^The name of the machine becomes public/);
+  await expect.element(page.getByRole("checkbox")).not.toBeInTheDocument();
+  expect(server.internetAsked).toEqual([]);
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  expect(server.internetAsked).toEqual([]);
+  await userEvent.click(openButton());
+  await userEvent.click(goAhead());
+  await vi.waitFor(() => expect(server.internetAsked).toEqual([{ id: "a1", isOpen: true }]));
+  await says(/Whether it can be reached is not known/);
+  server.set(() => (server.door = { state: "opening" }));
+  await says("Opening to the Internet…");
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  server.set(() => (server.door = REACHED));
+  await says("This is its address on the Internet: give it to your service.");
+  await says(/receives nothing while it sleeps or is off/);
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  const path = "/api/hooks/auto-a1/not-a-real-address-1";
+  expect(server.copied).toEqual([`https://home.example${path}`, `${REACHED.origin}${path}`]);
+  expect(document.documentElement.outerHTML).not.toContain("not-a-real-address");
+});
+
+it("asks apart for calls without a signature, never agreed to in advance", async () => {
+  running(CALLED, PRIVATE);
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await says(/whoever learns it can start the automation/);
+  const agrees = page.getByRole("checkbox");
+  await expect.element(agrees).not.toBeChecked();
+  await expect.element(goAhead()).toBeDisabled();
+  await userEvent.click(agrees);
+  await userEvent.click(goAhead());
+  await vi.waitFor(() =>
+    expect(server.internetAsked).toEqual([{ id: "a1", isOpen: true, allowsUnsigned: true }]),
+  );
+  server.set(() => (server.door = REACHED));
+  await says(/Whoever knows the address can start the automation/);
+});
+
+it("asks for the agreement when what runs changed meanwhile, and says a lost answer is one", async () => {
+  running(SIGNED, PRIVATE);
+  server.internetFails = { problem: "needsSignature" };
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await userEvent.click(goAhead());
+  await expect.element(page.getByRole("checkbox")).not.toBeChecked();
+  await expect.element(goAhead()).toBeDisabled();
+  // Made, though its answer never came: read again, it is open.
+  server.internetFails = "lost";
+  await userEvent.click(page.getByRole("checkbox"));
+  await userEvent.click(goAhead());
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Close to the Internet" })).toBeVisible();
+});
+
+it.each([
+  ["tailscaleMissing", /which .* does not have\. Install it there/],
+  ["tailscaleStopped", /stopped or signed out/],
+  ["tailscaleTooOld", /version 1\.102 or newer/],
+  ["httpsOff", /turn on MagicDNS and HTTPS certificates/],
+  ["funnelNotAllowed", /does not let .* open an address/],
+  ["notPermitted", /does not take orders from Yunoo/],
+  ["portsTaken", /Free one of them there/],
+  ["portLost", /took the port of this address/],
+  ["alreadyPublic", /is already open to the Internet, through Tailscale/],
+  ["startsOnNoCall", /does not start on a call yet/],
+  ["blockedByPolicy", /^Acme does not allow it/],
+  ["fromANewerServer", "The address could not be opened to the Internet."],
+])("says what keeps it closed and what to do: %s", async (problem, said) => {
+  running(SIGNED, PRIVATE);
+  server.internetFails = { problem, organization: "Acme" };
+  await using _screen = await render(editor);
+  await openTrigger();
+  await never(/Tailscale/);
+  await userEvent.click(openButton());
+  await never(/Tailscale/);
+  await userEvent.click(goAhead());
+  await says(said);
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await never(said);
+});
+
+it("opened but out of reach, says why and does not give its address as public", async () => {
+  running(SIGNED, OPENED);
+  server.door = { ...REACHED, state: "blocked", problem: "tailscaleStopped" };
+  await using screen = await render(editor);
+  await openTrigger();
+  await says("You opened it to the Internet, but it cannot be reached.");
+  await says(/stopped or signed out/);
+  await says(/^This one is for your devices/);
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(server.copied[0]).toMatch(/^https:\/\/home\.example\//);
+});
+
+it("closes once confirmed, and never says it is closed when it may not be", async () => {
+  running(SIGNED, OPENED);
+  server.door = REACHED;
+  server.internetFails = { problem: "failed" };
+  using _host = confirming();
+  await using _screen = await render(editor);
+  await openTrigger();
+  const close = page.getByRole("button", { name: "Close to the Internet" });
+  await userEvent.click(close);
+  await says(/^It could not be closed: it is still open/);
+  server.internetFails = null;
+  await userEvent.click(close);
+  await says(/^Your devices only/);
+  await never(/^It could not be closed/);
+  // Opened again elsewhere, it says nothing of a closing that is long past.
+  server.set(() => (server.internet = OPENED));
+  await says(/^Open to the Internet\. Only calls signed/);
+  await never(/^It could not be closed/);
+});
+
+const lose = (fails: "lost" | "notMade") =>
+  server.set(() => Object.assign(server, { isCut: true, readsFail: true, internetFails: fails }));
+const connectAgain = () =>
+  server.set(() => {
+    Object.assign(server, { isCut: false, readsFail: false, internetFails: null });
+    server.connections += 1;
+  });
+const MAY_BE_OPEN = "No answer came: this address may be open to the Internet.";
+
+it.each([
+  ["was made", "lost" as const, /^Open to the Internet\. Only calls signed/],
+  ["was not made", "notMade" as const, /^Your devices only/],
+])(
+  "an opening whose answer is lost with the connection may be open, until it is back: it %s",
+  async (_, fails, then) => {
+    running(SIGNED, PRIVATE);
+    server.door = { state: "closed" };
+    await using _screen = await render(editor);
+    await openTrigger();
+    await userEvent.click(openButton());
+    lose(fails);
+    await userEvent.click(goAhead());
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+    await says(MAY_BE_OPEN);
+    await never(/^Your devices only/);
+    const read = server.hooksRead;
+    await userEvent.click(page.getByRole("button", { name: "Check again" }));
+    await vi.waitFor(() => expect(server.hooksRead).toBe(read + 1));
+    await says(MAY_BE_OPEN);
+    // Nor does the panel forget it once closed.
+    await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+    await never(MAY_BE_OPEN);
+    await openTrigger();
+    await says(MAY_BE_OPEN);
+    if (fails === "lost") server.door = REACHED;
+    connectAgain();
+    await says(then);
+    await never(MAY_BE_OPEN);
+  },
+);
+
+const cut = (phase: EnvironmentConnectionPhase) =>
+  server.set(() => Object.assign(server, { isCut: true, readsFail: true, phase }));
+const comeBack = (change: object = {}) =>
+  server.set(() => {
+    Object.assign(server, { isCut: false, readsFail: false, phase: "connected", ...change });
+    server.connections += 1;
+  });
+const NOT_KNOWN =
+  "No connection to Studio: whether this address is open to the Internet is not known.";
+const IS_OPEN = /^Open to the Internet\. Only calls signed/;
+const IS_CLOSED = /^Your devices only/;
+
+it.each([
+  ["closed, then opened elsewhere", PRIVATE, OPENED, IS_CLOSED, IS_OPEN],
+  ["open, then closed elsewhere", OPENED, PRIVATE, IS_OPEN, IS_CLOSED],
+  ["closed, and still so", PRIVATE, PRIVATE, IS_CLOSED, IS_CLOSED],
+])(
+  "claims nothing of an address while its machine is out of reach: %s",
+  async (_, before, after, saidBefore, saidAfter) => {
+    running(SIGNED, before);
+    Object.assign(server, { phase: "connected", door: REACHED });
+    await using _screen = await render(editor);
+    await openTrigger();
+    await says(saidBefore);
+    cut("reconnecting");
+    await says(NOT_KNOWN);
+    await never(saidBefore);
+    await never(/receives nothing while it sleeps/);
+    await never(/Its address on the Internet/);
+    await expect
+      .element(page.getByRole("button", { name: /to the Internet$|^Check again$/ }))
+      .not.toBeInTheDocument();
+    comeBack({ internet: after });
+    await says(saidAfter);
+    await never(NOT_KNOWN);
+  },
+);
+
+it("a device that may only look claims nothing either while the machine is out of reach", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { mayWrite: false, phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  cut("offline");
+  await says(NOT_KNOWN);
+  comeBack({ internet: OPENED });
+  await says(IS_OPEN);
+});
+
+it("a short cut changes nothing on the screen", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  const said: Array<string> = [];
+  const seen = new MutationObserver(() => said.push(document.body.textContent));
+  seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+  cut("reconnecting");
+  await expect.element(openButton()).toBeVisible();
+  comeBack();
+  await vi.waitFor(() => expect(server.hooksRead).toBe(2));
+  await says(IS_CLOSED);
+  seen.disconnect();
+  expect(said.filter((each) => each.includes(NOT_KNOWN))).toEqual([]);
+});
+
+it("the machine is back but the address cannot be read: it may be open", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  cut("offline");
+  await says(NOT_KNOWN);
+  comeBack({ readsFail: true });
+  await says(MAY_BE_OPEN);
+  server.readsFail = false;
+  await userEvent.click(page.getByRole("button", { name: "Check again" }));
+  await says(IS_CLOSED);
+});
+
+it("an answer lost with the machine keeps saying that the address may be open", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: { state: "closed" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  lose("lost");
+  await userEvent.click(goAhead());
+  await says(MAY_BE_OPEN);
+  cut("offline");
+  await expect.element(page.getByRole("button", { name: "Check again" })).toBeVisible();
+  await says(MAY_BE_OPEN);
+  await never(NOT_KNOWN);
+});
+
+it("puts the question away once the machine is out of reach", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: { state: "closed" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await expect.element(goAhead()).toBeVisible();
+  cut("offline");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await says(NOT_KNOWN);
+});
+
+it("a change of address without an answer never brings back what the editor was loaded with", async () => {
+  running(SIGNED, PRIVATE);
+  server.door = REACHED;
+  using _host = confirming();
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await userEvent.click(goAhead());
+  await says(IS_OPEN);
+  await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+  await openTrigger();
+  await says(IS_OPEN);
+  await userEvent.click(page.getByRole("button", { name: "Advanced options" }));
+  lose("lost");
+  server.changeLost = "after";
+  await userEvent.click(page.getByRole("button", { name: "Change the address" }));
+  await says(MAY_BE_OPEN);
+  await never(IS_CLOSED);
+  server.changeLost = null;
+  connectAgain();
+  await says(IS_OPEN);
+});
+
+it("a closing whose answer is lost may still be open, until it is read again", async () => {
+  running(SIGNED, OPENED);
+  server.door = REACHED;
+  using _host = confirming();
+  await using _screen = await render(editor);
+  await openTrigger();
+  lose("lost");
+  await userEvent.click(page.getByRole("button", { name: "Close to the Internet" }));
+  await says(MAY_BE_OPEN);
+  server.readsFail = false;
+  await userEvent.click(page.getByRole("button", { name: "Check again" }));
+  await says(/^Your devices only/);
+  await never(MAY_BE_OPEN);
+});
+
+it.each([
+  ["alone", false],
+  ["while another address is open", true],
+])("follows what another window opens and closes, %s", async (_, isOtherOpen) => {
+  running(SIGNED, PRIVATE);
+  const closed: AutomationInternetDoor = isOtherOpen ? REACHED : { state: "closed" };
+  Object.assign(server, { isOtherOpen, door: closed });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(/^Your devices only/);
+  server.set(() => Object.assign(server, { internet: OPENED, door: REACHED }));
+  await says(/^Open to the Internet\. Only calls signed/);
+  await says("This is its address on the Internet: give it to your service.");
+  server.set(() => Object.assign(server, { internet: PRIVATE, door: closed }));
+  await says(/^Your devices only/);
+  // The list says it all: the secret address is not read again each time.
+  expect(server.hooksRead).toBe(1);
+});
+
+it("a device that may only look follows what others open and close", async () => {
+  running(SIGNED, OPENED);
+  Object.assign(server, { mayWrite: false, isOtherOpen: true, door: { state: "opening" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says("Opening to the Internet…");
+  server.set(() => (server.internet = PRIVATE));
+  await says(/^Your devices only/);
+  server.set(() => Object.assign(server, { internet: OPENED, door: REACHED }));
+  await says(/^Open to the Internet\. Only calls signed/);
+  expect(server.hooksRead).toBe(0);
+});
+
+it("says that calls from the Internet do not come in once the draft waits for unsigned ones", async () => {
+  freshServer(CALLED);
+  Object.assign(server, { internet: OPENED, door: REACHED });
+  server.wait = { kind: "waiting", until: "2026-12-24T15:44:00.000Z" };
+  await using screen = await render(editor);
+  await openTrigger();
+  await says(/^Open to the Internet once the automation is on/);
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  await says(/^Calls from the Internet do not come in/);
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(server.copied[0]).toMatch(/^https:\/\/home\.example\//);
+});
+
+it("a device that may not manage access sees how it stands, and has no button that fails", async () => {
+  running(SIGNED, OPENED);
+  server.door = REACHED;
+  server.mayOpen = false;
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says("Open to the Internet. Only calls signed by your service start the automation.");
+  await says(/^This device cannot open it/);
+  await expect
+    .element(page.getByRole("button", { name: /to the Internet$/ }))
+    .not.toBeInTheDocument();
+});
+
+it("an older server is offered nothing it cannot do", async () => {
+  running(SIGNED, undefined);
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(/^Any device that can reach/);
+  await expect.element(openButton()).not.toBeInTheDocument();
+});
+
+it("says before the changes are applied that they close the address", async () => {
+  running(SIGNED, OPENED);
+  server.door = REACHED;
+  const asked: Array<string> = [];
+  const unsubscribe = subscribeConfirmDialogHost(() => {
+    const state = readConfirmDialogState();
+    if (state.status === "confirming") {
+      asked.push(state.message);
+      queueMicrotask(() => respondToConfirmDialog(false));
+    } else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
+  });
+  using _host = { [Symbol.dispose]: unsubscribe };
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  await userEvent.click(screen.getByRole("switch", { name: "Check the signature of calls" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Apply/ }));
+  await vi.waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toContain(
+    "Its address closes to the Internet, because calls are no longer signed",
+  );
+  expect(server.published).toEqual(SIGNED);
 });

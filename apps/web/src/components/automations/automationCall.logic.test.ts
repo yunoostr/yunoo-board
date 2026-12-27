@@ -1,9 +1,17 @@
-import type { AutomationCall, ServerAuthPolicy } from "@yunoo/contracts";
+import {
+  type AutomationCall,
+  AutomationId,
+  type AutomationInternetDoor,
+  type ServerAuthPolicy,
+} from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
 import {
+  type AddressKnown,
   callInfoName,
   callPaths,
+  internetStanding,
+  learnAddress,
   onlyItsComputerCalls,
   shownAddress,
 } from "./automationCall.logic";
@@ -109,4 +117,88 @@ it("promises nothing over SSH, from another address, or before it is connected",
   expect(onlyItsComputerCalls({ baseUrl: "https://home.example/", target, config })).toBe(false);
   expect(onlyItsComputerCalls({ baseUrl: null, target, config })).toBe(false);
   expect(onlyItsComputerCalls({ baseUrl: LOOPBACK, target: undefined, config })).toBe(false);
+});
+
+const ID = AutomationId.make("a1");
+const OPEN = { isOpen: true, allowsUnsigned: false };
+const CLOSED = { isOpen: false, allowsUnsigned: false };
+const list = (...ids: ReadonlyArray<string>): AutomationInternetDoor => ({
+  state: "open",
+  origin: "https://box.tail1234.ts.net:8443",
+  addresses: ids.map((id) => ({ id: AutomationId.make(id), allowsUnsigned: false })),
+});
+const NONE = list("a2");
+const LISTED = list("a1", "a2");
+type News = Parameters<typeof learnAddress>[2];
+const listed = (door: AutomationInternetDoor): News => ({ kind: "listed", door });
+/** An answer to what was asked while `since` was the last list. */
+const answered = (
+  internet: AddressKnown["internet"],
+  since: AutomationInternetDoor | null = null,
+): News => ({ kind: "answered", internet, since });
+const unanswered: News = { kind: "unanswered" };
+const lost: News = { kind: "lost" };
+
+it.each<
+  readonly [
+    said: string,
+    editor: AddressKnown["internet"],
+    news: ReadonlyArray<News>,
+    ReturnType<typeof internetStanding>,
+  ]
+>([
+  ["what the editor was loaded with, at first", CLOSED, [], "devices"],
+  ["a first reading, newer than the editor", CLOSED, [answered(OPEN)], "open"],
+  ["a first reading that fails", CLOSED, [unanswered], "unanswered"],
+  ["a list, newer than the editor", CLOSED, [listed(LISTED)], "open"],
+  ["the list, when only another address is open", OPEN, [listed(NONE)], "devices"],
+  ["another window opens it", CLOSED, [answered(CLOSED), listed(LISTED)], "open"],
+  ["another window closes it", OPEN, [answered(OPEN), listed(NONE)], "devices"],
+  [
+    "opened here, before the list says so",
+    CLOSED,
+    [listed(NONE), answered(OPEN, NONE), listed(NONE)],
+    "open",
+  ],
+  [
+    "a list that came after the question was asked",
+    CLOSED,
+    [listed(NONE), listed(LISTED), answered(CLOSED, NONE)],
+    "open",
+  ],
+  ["an opening without an answer", CLOSED, [listed(NONE), unanswered], "unanswered"],
+  ["the same list again after it", CLOSED, [listed(NONE), unanswered, listed(NONE)], "unanswered"],
+  ["a new list after it", CLOSED, [listed(NONE), unanswered, listed(LISTED)], "open"],
+  ["a closing without an answer", OPEN, [listed(LISTED), unanswered], "unanswered"],
+  [
+    "a closing read again as made",
+    OPEN,
+    [listed(LISTED), unanswered, answered(CLOSED, LISTED)],
+    "devices",
+  ],
+  [
+    "a change of address without an answer, opened since the editor was loaded",
+    CLOSED,
+    [answered(OPEN), unanswered],
+    "unanswered",
+  ],
+  ["that change read again", CLOSED, [answered(OPEN), unanswered, answered(OPEN)], "open"],
+  ["the connection lost while closed", CLOSED, [answered(CLOSED), lost], "lost"],
+  ["the connection lost while open", OPEN, [answered(OPEN), lost], "lost"],
+  ["lost before anything was read", CLOSED, [lost], "lost"],
+  ["lost with an answer", CLOSED, [unanswered, lost], "unanswered"],
+  ["back, and read", CLOSED, [answered(CLOSED), lost, answered(OPEN)], "open"],
+  ["back, and nothing changed", CLOSED, [answered(CLOSED), lost, answered(CLOSED)], "devices"],
+  ["back, with a new list", CLOSED, [listed(NONE), lost, listed(LISTED)], "open"],
+  ["back, but not read", CLOSED, [answered(CLOSED), lost, unanswered], "unanswered"],
+  ["a server that cannot open one", undefined, [answered(undefined), lost], null],
+])("says of an address only what the server said last: %s", (_, internet, news, expected) => {
+  const known = news.reduce<AddressKnown>((now, each) => learnAddress(ID, now, each), {
+    internet,
+    list: null,
+    doubt: null,
+  });
+  expect(internetStanding({ known, door: LISTED, takesCalls: true, showsUnsigned: false })).toBe(
+    expected,
+  );
 });

@@ -1,4 +1,5 @@
 import {
+  type Automation,
   AutomationCall,
   type AutomationCallWait,
   type AutomationGraph,
@@ -110,13 +111,25 @@ export class AutomationHooks extends Context.Service<
     ) => Effect.Effect<AutomationHook, Automations.AutomationError | AutomationInternetError>;
     /** Whose address is open to the Internet, and whether one of those can take a call now. */
     readonly internet: Effect.Effect<
-      { readonly open: ReadonlyArray<AutomationId>; readonly takesCalls: boolean },
+      {
+        readonly open: ReadonlyArray<{
+          readonly id: AutomationId;
+          readonly allowsUnsigned: boolean;
+        }>;
+        readonly takesCalls: boolean;
+      },
       AutomationStorageError
     >;
     /** Whether the address `hookId` is open to the Internet and can take a call now. */
     readonly takesFromInternet: (hookId: string) => Effect.Effect<boolean, AutomationStorageError>;
-    /** Closes the addresses that are open in the database, but were not opened on this server. */
-    readonly closeCopied: AutomationRuns.AutomationRuns["Service"]["closeCopied"];
+    /**
+     * Closes `strangers`, open in the database but not opened on this server, and takes back the
+     * agreement of `unagreed`, not given here. Those close too, unless their calls are signed.
+     */
+    readonly closeCopied: (
+      strangers: ReadonlyArray<AutomationId>,
+      unagreed: ReadonlyArray<AutomationId>,
+    ) => Effect.Effect<void, AutomationStorageError>;
     /** Says that `internet` may have changed, beside what `Automations.touches` says. */
     readonly internetChanges: Stream.Stream<void>;
     readonly deliver: (request: HookRequest) => Effect.Effect<HookAnswer>;
@@ -230,6 +243,10 @@ const callOf = (
     }),
   };
 };
+
+/** What starts it now, or what is about to when no call does yet. */
+const triggerOf = ({ published, draft }: Pick<Automation, "published" | "draft">) =>
+  published?.trigger?.type === "webhook" ? published.trigger : draft.graph.trigger;
 
 /** What a screen that waits for a call is told of it. */
 const SHOWN_AS = {
@@ -695,10 +712,7 @@ const make = Effect.gen(function* () {
     setInternet: Effect.fn("AutomationHooks.setInternet")(function* (input) {
       yield* address(input);
       yield* Effect.gen(function* () {
-        const { published, draft } = yield* automations.find(input);
-        // What starts now, or what is about to when nothing does yet.
-        const trigger =
-          published?.trigger?.type === "webhook" ? published.trigger : draft.graph.trigger;
+        const trigger = triggerOf(yield* automations.find(input));
         // Its owner would agree to unsigned calls before anything takes them.
         if (input.isOpen && trigger?.type !== "webhook") {
           return yield* new AutomationInternetError({ problem: "startsOnNoCall" });
@@ -722,15 +736,16 @@ const make = Effect.gen(function* () {
     }),
 
     internet: Effect.gen(function* () {
-      const rows = yield* sql<{ readonly id: AutomationId }>`
-        SELECT automation_id AS "id" FROM automation_hooks WHERE is_public = 1
+      const rows = yield* sql<{ readonly id: AutomationId; readonly allowsUnsigned: number }>`
+        SELECT automation_id AS "id", allows_unsigned AS "allowsUnsigned"
+        FROM automation_hooks WHERE is_public = 1
       `.pipe(Effect.mapError(readFailed));
-      const open = rows.map(({ id }) => id);
+      const open = rows.map((row) => ({ id: row.id, allowsUnsigned: row.allowsUnsigned === 1 }));
       if (open.length === 0) return { open, takesCalls: false };
       const taking = new Set((yield* automations.watching(["webhook"])).map(({ id }) => id));
       return {
         open,
-        takesCalls: (yield* isOn) && open.some((id) => taking.has(id) || waiting.has(id)),
+        takesCalls: (yield* isOn) && open.some(({ id }) => taking.has(id) || waiting.has(id)),
       };
     }).pipe(Effect.withSpan("AutomationHooks.internet")),
 
@@ -743,7 +758,26 @@ const make = Effect.gen(function* () {
       return waiting.has(row.id) || AutomationRuns.takesCalls(yield* automations.newest(row.id));
     }),
 
-    closeCopied: runs.closeCopied,
+    closeCopied: Effect.fn("AutomationHooks.closeCopied")(function* (strangers, unagreed) {
+      const unsigned = yield* Effect.filter(unagreed, (id) =>
+        automations.find({ id }).pipe(
+          Effect.map((automation) => {
+            const trigger = triggerOf(automation);
+            return trigger?.type !== "webhook" || trigger.verifySignature !== true;
+          }),
+          // Nobody can say that its calls are signed.
+          Effect.orElseSucceed(() => true),
+        ),
+      );
+      // Closed first: without its agreement, an address that is left open is not found again.
+      yield* runs.closeCopied([...strangers, ...unsigned]);
+      if (unagreed.length > 0) {
+        yield* sql`
+          UPDATE automation_hooks SET allows_unsigned = 0
+          WHERE automation_id IN ${sql.in(unagreed)}
+        `.pipe(Effect.mapError(writeFailed));
+      }
+    }),
 
     internetChanges: Stream.fromPubSub(internetTouches),
 

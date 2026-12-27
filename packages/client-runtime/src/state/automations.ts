@@ -104,6 +104,15 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       label: "environment-command:automations:set-hook-key",
       tag: WS_METHODS.automationsSetHookKey,
     }),
+    setHookInternet: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:set-hook-internet",
+      tag: WS_METHODS.automationsSetHookInternet,
+    }),
+    /** Whether the Internet reaches the addresses open to it. Only a server that opens some says. */
+    internetDoor: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:automations:internet-door",
+      tag: WS_METHODS.automationsInternetSubscribe,
+    }),
     // Listens while its screen is open, and for one call: a new connection does not ask again.
     waitForCall: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:automations:wait-for-call",

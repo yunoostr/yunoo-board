@@ -1303,6 +1303,14 @@ export const AutomationProjectServices = Schema.Record(
 );
 export type AutomationProjectServices = typeof AutomationProjectServices.Type;
 
+/** Who may call an automation's address beside its owner's devices. */
+export const AutomationInternet = Schema.Struct({
+  isOpen: Schema.Boolean,
+  /** The owner agreed that calls start it without a signature. */
+  allowsUnsigned: Schema.Boolean,
+});
+export type AutomationInternet = typeof AutomationInternet.Type;
+
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
@@ -1313,6 +1321,8 @@ export const Automation = Schema.Struct({
    * `github`): the apps it can use, and their logos. A project with none is left out.
    */
   services: Schema.optionalKey(AutomationProjectServices),
+  /** For a device that may not read the address too. Absent from a server that cannot open one. */
+  internet: Schema.optionalKey(AutomationInternet),
 });
 export type Automation = typeof Automation.Type;
 
@@ -1607,13 +1617,7 @@ export const AutomationHook = Schema.Struct({
   /** Whether a signing key is kept. The key itself is never given back. */
   hasKey: Schema.Boolean,
   /** Whether it is open to the Internet. Absent from a server that cannot open one. */
-  internet: Schema.optionalKey(
-    Schema.Struct({
-      isOpen: Schema.Boolean,
-      /** The owner agreed that calls start it without a signature. */
-      allowsUnsigned: Schema.Boolean,
-    }),
-  ),
+  internet: Schema.optionalKey(AutomationInternet),
 });
 export type AutomationHook = typeof AutomationHook.Type;
 
@@ -1638,11 +1642,18 @@ export const AutomationInternetDoor = Schema.Struct({
   state: Schema.Literals(["closed", "opening", "open", "blocked"]),
   /**
    * `tailscaleMissing`, `tailscaleStopped`, `tailscaleTooOld`, `httpsOff`, `funnelNotAllowed`,
-   * `notPermitted`, `portsTaken`, `portLost` or `failed`. Read as text: a newer server may add one.
+   * `notPermitted`, `portsTaken`, `portLost`, `alreadyPublic` (Tailscale opens the whole of this
+   * server), `blockedByPolicy` or `failed`. Read as text: a newer server may add one.
    */
   problem: Schema.optionalKey(Schema.String),
+  /** Whose policy forbids it. */
+  organization: Schema.optionalKey(Schema.String),
   /** What goes before an open address's path: `https://name:port`. Kept while it is blocked. */
   origin: Schema.optionalKey(Schema.String),
+  /** The addresses their owner opened, reached or not. Absent until the server has read them. */
+  addresses: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: AutomationId, allowsUnsigned: Schema.Boolean })),
+  ),
 });
 export type AutomationInternetDoor = typeof AutomationInternetDoor.Type;
 
@@ -2394,9 +2405,8 @@ export class AutomationInternetError extends Schema.TaggedError<AutomationIntern
   "AutomationInternetError",
   {
     /**
-     * A problem of `AutomationInternetDoor`, or `needsSignature`, `startsOnNoCall` (nothing for the
-     * address to start), `alreadyPublic` (Tailscale opens the whole of this server) and
-     * `blockedByPolicy`. Read as text: a newer server may add one.
+     * A problem of `AutomationInternetDoor`, or `needsSignature` and `startsOnNoCall` (nothing for
+     * the address to start). Read as text: a newer server may add one.
      */
     problem: Schema.String,
     /** Whose policy forbids it. */
