@@ -621,6 +621,7 @@ export const layer = Layer.effect(
       readonly status: "succeeded" | "failed";
       readonly error: string | null;
       readonly startedAtIso: string;
+      readonly isCounted: boolean;
       readonly pendingOutcome: {
         readonly threadId: ThreadId;
         readonly messageId: MessageId;
@@ -637,7 +638,7 @@ export const layer = Layer.effect(
               last_run_error: input.error,
               pending_outcome_thread_id: input.pendingOutcome?.threadId ?? null,
               pending_outcome_message_id: input.pendingOutcome?.messageId ?? null,
-              run_count: row.run_count + 1,
+              run_count: row.run_count + (input.isCounted ? 1 : 0),
             },
       ).pipe(
         Effect.mapError((cause) =>
@@ -922,7 +923,7 @@ export const layer = Layer.effect(
             : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
           lastRunStatus,
           lastRunError,
-          runCount: scheduleSource.runCount + 1,
+          runCount: scheduleSource.runCount + (isPutOff ? 0 : 1),
         };
         if (current === null) return { recorded: completed, written: false };
         // startedAtIso in the guard ensures this writes only to the row this
@@ -935,6 +936,7 @@ export const layer = Layer.effect(
           status: lastRunStatus,
           error: lastRunError,
           startedAtIso,
+          isCounted: !isPutOff,
           pendingOutcome: threadId === null ? null : { threadId, messageId },
         });
         let written = false;
@@ -1363,8 +1365,8 @@ export const layer = Layer.effect(
             DateTime.toEpochMillis(startedAt.value) < DateTime.toEpochMillis(slot)
               ? iso(slot)
               : nextRunAfterRun(task, now);
-          // A one-time run, or a still-due fixed-time slot inside its grace period, commits
-          // its dispatch with an accepted receipt; without one, run it again.
+          // A one-time run, an interval's, or a still-due fixed-time slot inside its grace period
+          // commits its dispatch with an accepted receipt; without one, run it again.
           const retryAt =
             next === null && task.enabled && task.schedule.type === "once"
               ? DateTime.make(task.schedule.runAt)
@@ -1374,7 +1376,14 @@ export const layer = Layer.effect(
                   Option.isSome(scheduledNext) &&
                   DateTime.toEpochMillis(scheduledNext.value) <= DateTime.toEpochMillis(slot)
                 ? Option.some(slot)
-                : Option.none();
+                : task.enabled && task.schedule.type === "interval" && Option.isSome(startedAt)
+                  ? // Started by hand, its next time is still to come.
+                    Option.filter(
+                      scheduledNext,
+                      (time) =>
+                        DateTime.toEpochMillis(time) <= DateTime.toEpochMillis(startedAt.value),
+                    )
+                  : Option.none();
           const retry =
             Option.isSome(retryAt) &&
             Option.isSome(startedAt) &&
