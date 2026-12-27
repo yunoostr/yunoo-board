@@ -223,6 +223,7 @@ it.effect("writes a draft in a thread of its own, and tries it supervised in a p
       ],
     );
     assert.strictEqual(writing.initialMessage?.text, "A changelog every Friday");
+    assert.strictEqual(String(writing.initialMessage?.messageId), String(writing.threadId));
 
     // Unnamed yet: nothing to try.
     const early = yield* service
@@ -238,6 +239,7 @@ it.effect("writes a draft in a thread of its own, and tries it supervised in a p
       [shop, "approval-required", { type: "root" }, tried.trial?.threadId],
     );
     assert.include(trial.initialMessage?.text, `/bots/hugo/skill-drafts/${draft.id}/SKILL.md`);
+    assert.strictEqual(String(trial.initialMessage?.messageId), String(trial.threadId));
 
     // "Try it" twice at once, as a double click: the trial running stays the only one.
     const twice = yield* Effect.all(
@@ -324,7 +326,9 @@ it.effect("brings a skill's versions together in a draft, from the first one", (
     });
     assert.deepStrictEqual(draft.merge?.versions?.[1]?.files, ["SKILL.md", "scripts/locks.sh"]);
     assert.deepStrictEqual(test.seeded, ["Read the diff."]);
-    const message = test.launches[0]?.initialMessage?.text ?? "";
+    const merging = test.launches[0]!;
+    assert.strictEqual(String(merging.initialMessage?.messageId), String(merging.threadId));
+    const message = merging.initialMessage?.text ?? "";
     // The bot reads each version whole in a copy: a script, and the end of a SKILL.md cut short.
     const copies = path.join(config.attachmentsDir, "skill-merge", draft.id);
     for (const part of [

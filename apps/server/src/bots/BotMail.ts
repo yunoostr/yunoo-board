@@ -36,6 +36,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Inbox from "../inbox/Inbox.ts";
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -106,8 +107,7 @@ const BETWEEN_BOTS_ITEM_PREFIX = "between-bots:";
  * matches. ponytail: the id moves if that oldest message is dropped for a deleted thread.
  */
 const CYCLE_SEPARATOR = "+";
-const OWNER_MESSAGE_PREFIX = "owner:";
-const OWNER_DECISION_PREFIX = `${OWNER_MESSAGE_PREFIX}${BETWEEN_BOTS_ITEM_PREFIX}`;
+const OWNER_DECISION_PREFIX = `${OWN_MESSAGE.ownerDecision}${BETWEEN_BOTS_ITEM_PREFIX}`;
 
 const BODY_PREVIEW_LIMIT = 4000;
 const clip = (text: string, limit: number) =>
@@ -853,9 +853,9 @@ const make = Effect.gen(function* () {
           ? Effect.void
           : threads.sendToThread({
               projectId: shell.projectId,
-              commandId: CommandId.make(`${OWNER_MESSAGE_PREFIX}${itemId}:${threadId}`),
+              commandId: CommandId.make(`${OWN_MESSAGE.ownerDecision}${itemId}:${threadId}`),
               threadId,
-              messageId: MessageId.make(`${OWNER_MESSAGE_PREFIX}${itemId}:${threadId}`),
+              messageId: MessageId.make(`${OWN_MESSAGE.ownerDecision}${itemId}:${threadId}`),
               text,
               attachments: [],
               mode: "auto",

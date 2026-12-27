@@ -534,8 +534,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       }
     }
   }
-  // It reads files other than the ones beside it, so no changed file selects it.
-  if (affected.includes("yunoo")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
+  // They read files other than the ones beside them, so no changed file selects them.
+  if (affected.includes("yunoo")) {
+    tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
+    tests.add("apps/server/src/orchestration-v2/serverWritten.test.ts");
+  }
   const catalogs = catalogApps(files);
   if (catalogs.size > 0) {
     for (const file of yield* lines("ls-files", ...CATALOG_READER_PATHS)) {

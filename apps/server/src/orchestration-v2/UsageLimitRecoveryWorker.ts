@@ -10,6 +10,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { OWN_MESSAGE } from "./ownMessages.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { routineSpan } from "@yunoo/shared/observability";
 
@@ -65,7 +66,7 @@ export function limitRecoveryCommand(
   return {
     type: "message.dispatch",
     commandId: CommandId.make(`limit-resume:${deliveryIdentity}`),
-    messageId: MessageId.make(`limit-resume:${deliveryIdentity}`),
+    messageId: MessageId.make(`${OWN_MESSAGE.limitResume}${deliveryIdentity}`),
     threadId: thread.id,
     usageLimitContinuationOfRunId: thread.latestRunId,
     ...(recovery.requestId === undefined
