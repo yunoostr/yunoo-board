@@ -245,9 +245,11 @@ function StepNews(
     ran.state === "waiting" && step.type === "approval"
       ? written(step.question, props.results)
       : "";
-  const request = useWaitingApprovals(environmentId, props.automationId).find(
-    (item) => item.runId === detail.run.runId && item.step === step.id,
-  );
+  const approvals = useWaitingApprovals(environmentId, props.automationId);
+  const request =
+    ran.state === "waiting"
+      ? approvals.find((item) => item.runId === detail.run.runId && item.step === step.id)
+      : undefined;
   const isOver = ran.state === "done" || ran.state === "cut" || ran.state === "failed";
   if (step.type === "bot" && ran.state === "done") {
     return <BotSaid bots={props.bots} step={step} detail={detail} open={open} />;
@@ -268,7 +270,7 @@ function StepNews(
           {withheld(line.text)}
         </Text>
       ))}
-      {request === undefined || ran.state !== "waiting" ? null : (
+      {request === undefined ? null : (
         <Button
           size="compact"
           label={gt`Reply`}
