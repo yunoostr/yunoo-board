@@ -2,6 +2,7 @@
 import { assert, it } from "@effect/vitest";
 import type { AutomationId, WorkflowStepFailure } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -120,6 +121,78 @@ it.effect("another step, another cause, another automation or an issue has its o
     assert.deepStrictEqual(yield* open, all);
     for (const item of yield* listed) if (item.runId !== "c5") yield* putAway(item.id);
     assert.deepStrictEqual(yield* open, ["c5 x1"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("a step a person must look into has its own message for each run", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    // Each run may have left a bot at work, or a comment, that only a look there can tell.
+    const maybeStarted = { code: "maybeStarted", name: "Mac", unsure: true };
+    yield* stops(id, "h1", { failure: maybeStarted });
+    yield* stops(id, "h2", { failure: maybeStarted });
+    // Yunoo looks by itself before it tries this one again.
+    const checked = { code: "unavailable", service: "github", unsure: true, checkable: true };
+    yield* stops(id, "h3", { failure: checked });
+    yield* stops(id, "h4", { failure: checked });
+    assert.deepStrictEqual(yield* open, ["h4 x2", "h2 x1", "h1 x1"]);
+    yield* putAway("h2::failed");
+    assert.deepStrictEqual(yield* open, ["h4 x2", "h1 x1"]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("a bot that may still be at work is told apart from the failures of its step", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    const sql = yield* SqlClient.SqlClient;
+    const mayStillWork = '{"code":"mayStillWork","name":"Mac","unsure":true}';
+    const longAgo = "1969-12-31T23:00:00.000Z";
+    for (const run of ["i1", "i2"]) {
+      yield* sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status, input_json,
+          started_at, updated_at
+        ) VALUES (
+          ${run}, ${Automations.workflowName(id)}, 1, 'test', ${run}, ${run}, 'cancelled', '{}',
+          ${longAgo}, ${longAgo}
+        )
+      `;
+      yield* sql`
+        INSERT INTO workflow_steps (
+          run_id, name, kind, status, attempts, started_at, ended_at, failure_json
+        ) VALUES (${run}, 'say', 'agent', 'failed', 1, ${longAgo}, ${longAgo}, ${mayStillWork})
+      `;
+    }
+    const look = Effect.flatMap(DateTime.now, (now) =>
+      inbox.waitingForMachines(DateTime.formatIso(now)),
+    );
+    const atWork = Effect.gen(function* () {
+      const [list] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+      return list!.items
+        .flatMap((item) =>
+          item.kind === "message" && item.mayStillWork !== undefined && item.doneAt === null
+            ? [item.id]
+            : [],
+        )
+        .toSorted();
+    });
+    yield* look;
+    yield* stops(id, "i3");
+    yield* stops(id, "i4");
+    assert.deepStrictEqual(yield* atWork, ["i1:say:stop", "i2:say:stop"]);
+    assert.deepStrictEqual(yield* open, ["i4 x2"]);
+
+    // "The bot has stopped" says it of this one, and of nothing else.
+    yield* putAway("i1:say:stop");
+    assert.deepStrictEqual(yield* atWork, ["i2:say:stop"]);
+    assert.deepStrictEqual(yield* open, ["i4 x2"]);
+    assert.deepStrictEqual(yield* sql`SELECT run_id AS "run" FROM workflow_marks`, [{ run: "i1" }]);
+
+    yield* putAway("i3::failed");
+    assert.deepStrictEqual(yield* open, []);
+    assert.deepStrictEqual(yield* atWork, ["i2:say:stop"]);
+    assert.lengthOf(yield* sql`SELECT run_id FROM workflow_marks`, 1);
   }).pipe(Effect.provide(layer)),
 );
 

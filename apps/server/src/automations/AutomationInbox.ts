@@ -277,9 +277,9 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<void, AutomationStorageError>;
     /**
      * Tells the owner of a run that stopped and waits for them, open again if it was put away. Runs
-     * about no issue nor pull request that stop at one step for one cause are one item, which counts
-     * them and stands for the latest. Stored with the pause, it gives what tells the readers once
-     * both are.
+     * that stop at one step for one cause are one item, which counts them and stands for the latest,
+     * but for those about an issue or a pull request and those a person must look into. Stored with
+     * the pause, it gives what tells the readers once both are.
      */
     readonly runFailed: (failed: {
       readonly automationId: AutomationId;
@@ -1222,13 +1222,15 @@ const make = Effect.gen(function* () {
     runFailed: Effect.fn("AutomationInbox.runFailed")(
       function* ({ automationId, runId, step, reason, ...rest }) {
         const mask = yield* secrets;
+        const isInDoubt = rest.failure.unsure === true && rest.failure.checkable !== true;
         const cause = causeOf(KnownSecrets.maskedFailure(mask, rest.failure), mask.text(reason));
         const body = yield* encodeEntry(
           maskedEntry(mask, {
             kind: "runFailed",
             ...rest,
-            // An issue or a pull request is told by itself: each waits for its own answer.
-            ...(rest.about === undefined ? { cause } : {}),
+            // An issue or a pull request is told by itself: each waits for its own answer. So is
+            // what may have gone through, as a person looks there for each run.
+            ...(rest.about === undefined && !isInDoubt ? { cause } : {}),
           }),
         );
         const now = yield* nowIso;
