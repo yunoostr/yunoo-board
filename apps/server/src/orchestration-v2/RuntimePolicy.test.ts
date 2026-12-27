@@ -283,6 +283,33 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
       }),
   );
 
+  it.effect("tells a bot whether its task may add to its memory, by the link it came through", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const link = { sessionId: "laptop", label: "Laptop" };
+      for (const [linkOrigin, mayAdd] of [
+        [undefined, true],
+        [{ ...link, access: "full-access" as const }, true],
+        [{ ...link, access: "auto" as const, adopted: true as const }, true],
+        [{ ...link, access: "auto" as const }, false],
+        [link, false],
+      ] as const) {
+        const { bot } = yield* policy.resolve({
+          thread: {
+            ...makeThread({ now, worktreePath: "/wt" }),
+            botId: BotId.make("arthur"),
+            ...(linkOrigin === undefined ? {} : { linkOrigin }),
+          },
+          modelSelection,
+        });
+        assert.include(bot?.instructions, "Your memory is /bots/arthur/MEMORY.md");
+        assert.equal(bot?.instructions.includes("call the `remember` tool"), mayAdd);
+        assert.equal(bot?.instructions.includes("the `remember` tool refuses"), !mayAdd);
+      }
+    }),
+  );
+
   it.effect("notes for its thread the skills each turn is given, or that none were chosen", () =>
     Effect.gen(function* () {
       const policy = yield* RuntimePolicy.RuntimePolicyV2;

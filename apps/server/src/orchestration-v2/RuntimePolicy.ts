@@ -1,5 +1,6 @@
 import {
   isRuntimeModeAbove,
+  linkOriginIsFenced,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
   OrchestrationV2AppThread,
@@ -360,6 +361,9 @@ export const layerFromProjectStore: Layer.Layer<
                       skillDraft: draftThread?.role === "draft",
                       // Words alone, no right: the thread's id is enough to tell.
                       automationDraft: input.thread.id.startsWith(AUTOMATION_DRAFT_THREAD_PREFIX),
+                      memoryReadOnly:
+                        input.thread.linkOrigin !== undefined &&
+                        linkOriginIsFenced(input.thread.linkOrigin),
                       replacedOwn,
                     },
                   ),
