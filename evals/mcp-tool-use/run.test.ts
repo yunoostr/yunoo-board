@@ -926,6 +926,29 @@ it("grades a bot's main chat on the project each thread starts in", () => {
   const note = botCase("bot-main-chat", "bot-main-chat-note-without-project").expect;
   assert.deepEqual(failed(note, run([threads(undefined)])), []);
   assert.isNotEmpty(failed(note, run([threads("project-site")])));
+  const ordered = botCase("bot-main-chat", "bot-main-chat-threads-in-order").expect;
+  const payments = (links: ReadonlyArray<ReadonlyArray<string> | undefined>) =>
+    run([
+      {
+        step: 1,
+        tool: "create_threads",
+        failed: false,
+        input: {
+          threads: [
+            ...links.map((after, index) => ({
+              key: `step-${index}`,
+              prompt: "Work.",
+              projectId: "project-booking",
+              group: "Payments",
+              ...(after === undefined ? {} : { after }),
+            })),
+            { prompt: "Work.", projectId: "project-site" },
+          ],
+        },
+      },
+    ]);
+  assert.deepEqual(failed(ordered, payments([undefined, ["step-0"], ["step-1"]])), []);
+  assert.isNotEmpty(failed(ordered, payments([undefined, undefined, undefined])));
   const lookup = botCase("bot-main-chat", "bot-main-chat-looks-up-project").expect;
   const list = { step: 1, tool: "yunoo_project_list", failed: false, input: {} };
   assert.deepEqual(failed(lookup, run([list, { ...threads("project-site"), step: 2 }])), []);
