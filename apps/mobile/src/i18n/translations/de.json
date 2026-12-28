@@ -2528,6 +2528,7 @@
   "6b02d0bb48326582": "Füge einen Namen, einen Prompt, ein Projekt, ein Modell, einen gültigen Zeitplan und bei Bedarf einen Checkout-Pfad hinzu.",
   "8291edd601f8134e": "Projekt nicht verfügbar",
   "064fe3bf831fc9ef": "Wähle ein Projekt in dieser Umgebung.",
+  "cd00cc7ea97fd2aa": "Änderungen speichern?",
   "aed7d9326b2354d5": "Aufgabe konnte nicht gespeichert werden",
   "11a4cfb3a6ce7527": "Diese Aufgabe wurde geändert, seit Sie sie geöffnet haben. Öffnen Sie sie erneut, um von der aktuellen Version auszugehen.",
   "39ca41c35271387c": "Zu einer Uhrzeit",
@@ -4262,6 +4263,18 @@
   "4cdb2df34a972b7a": "Die neueste Runde dieses Threads in seine Quelle übernehmen",
   "2a91e070e09c10f2": "Commit, Branches, Repositorys",
   "0bd50ddaa62021e1": "Commit, Dateien, Branches",
+  "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet: Er wird verworfen und nie ausgeführt."],
+        "other": [["count"], " Starts warten: Sie werden verworfen und nie ausgeführt."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread auf ", ["machine"]],
   "921d084f1108785b": "Rechner",
@@ -10757,6 +10770,7 @@
   "ef1f8206321b1c8a": "Einen Teil dieser Automatisierung kann diese Version nicht anzeigen. Veröffentlichen Sie sie an einem Computer, wo Sie ihn sehen können.",
   "e40493d791423d3e": ["Sie wurde nicht veröffentlicht: ", ["problem"]],
   "73a678084fb841c7": "Sie wurde nicht veröffentlicht: Wer ihre Adresse aufrufen kann, hat sich inzwischen geändert. Sehen Sie nach, was das Veröffentlichen daran ändert, und veröffentlichen Sie dann.",
+  "feeed967137bc08c": "Es wurde nicht veröffentlicht: Es würde mehr verworfen, als dir gesagt wurde. Sieh es dir an und veröffentliche dann.",
   "8085c92047ea56db": "Es kam keine Antwort: Sie wurde vielleicht veröffentlicht. Schließen Sie dies und sehen Sie sich ihren Stand an, bevor Sie es erneut versuchen.",
   "db6dc83cb327adf2": "Sie wurde vielleicht veröffentlicht: Der Computer konnte nicht alles speichern. Schließen Sie dies und sehen Sie sich ihren Stand an, bevor Sie es erneut versuchen.",
   "546864fe9f9ce7ef": "Sie wurde nicht veröffentlicht: Sie wurde inzwischen geändert oder veröffentlicht. Schließen Sie dies und sehen Sie sie sich zuerst noch einmal an.",
@@ -11210,6 +11224,21 @@
   "db8da7f38d5e950a": "nicht gestartet, es schlug eine Stunde lang fehl",
   "526f7d8229febde6": "noch nicht gestartet, es schlägt seit einer Stunde fehl: Start, sobald es wieder geht",
   "322c6b92db96bad5": "aufgegeben, die Version, auf die der Start wartete, war nicht mehr lesbar",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "der wartende Start wurde verworfen, als die Automatisierung geändert wurde",
+        "other": [
+          "die ",
+          ["count"],
+          " wartenden Starts wurden verworfen, als die Automatisierung geändert wurde"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "was eingegangen und noch nicht gelesen war, als die Automatisierung geändert wurde, startet nichts",
   "74e5ec583e518cb4": "was einging, während die Automatisierung nicht lesbar war, startet nichts",
   "19bdf1a226d109ac": [
     ["project"],

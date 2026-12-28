@@ -223,6 +223,8 @@ export const fakeTracker = () => {
   /** On, reads fail with this, as a disconnected account or a reached limit does. */
   const failing = {
     reads: null as string | null,
+    /** Why it does not name its states. */
+    names: null as string | null,
     trouble: "disconnected" as ForgeTrouble,
     /** Another service there waits for the owner. */
     isLost: undefined as boolean | undefined,
@@ -405,7 +407,12 @@ export const fakeTracker = () => {
           ),
         ),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
-      stateNames: () => Effect.sync(() => can.states),
+      stateNames: () =>
+        Effect.suspend(() =>
+          failing.names === null
+            ? Effect.succeed(can.states)
+            : Effect.fail(new WorkflowForgeError({ reason: failing.names })),
+        ),
       labelNames: () => Effect.sync(() => can.labels),
       servicesOf: () => Effect.succeed({ issues: "linear", pullRequests: "github" }),
       allServices: Effect.succeed({ "project-1": { issues: "linear", pullRequests: "github" } }),

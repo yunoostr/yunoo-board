@@ -2550,6 +2550,7 @@
   "6b02d0bb48326582": "Lägg till ett namn, en prompt, ett projekt, en modell, ett giltigt schema och vid behov en sökväg till utcheckningen.",
   "8291edd601f8134e": "Projektet är inte tillgängligt",
   "064fe3bf831fc9ef": "Välj ett projekt i den här miljön.",
+  "cd00cc7ea97fd2aa": "Spara ändringarna?",
   "aed7d9326b2354d5": "Kunde inte spara uppgiften",
   "11a4cfb3a6ce7527": "Uppgiften har ändrats sedan du öppnade den. Öppna den igen för att utgå från den aktuella versionen.",
   "39ca41c35271387c": "Vid en tid",
@@ -4266,6 +4267,18 @@
   "4cdb2df34a972b7a": "För in trådens senaste omgång i dess källa",
   "2a91e070e09c10f2": "Commit, grenar, repon",
   "0bd50ddaa62021e1": "Commit, filer, grenar",
+  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
+        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
   "921d084f1108785b": "Dator",
@@ -10675,6 +10688,7 @@
   "ef1f8206321b1c8a": "Den här versionen kan inte visa en del av den här automatiseringen. Publicera den på en dator, där du kan se den.",
   "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
   "73a678084fb841c7": "Den publicerades inte: vem som kan anropa dess adress har ändrats under tiden. Titta på vad publiceringen gör med den och publicera sedan.",
+  "feeed967137bc08c": "Den publicerades inte: mer skulle tas bort än vad du fick veta. Titta på det och publicera sedan.",
   "8085c92047ea56db": "Inget svar kom: den kan ha publicerats. Stäng det här och titta på dess läge innan du försöker igen.",
   "db6dc83cb327adf2": "Den kan ha publicerats: datorn kunde inte spara allt. Stäng det här och titta på dess läge innan du försöker igen.",
   "546864fe9f9ce7ef": "Den publicerades inte: den ändrades eller publicerades under tiden. Stäng det här och titta på den igen först.",
@@ -11099,6 +11113,17 @@
   "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
   "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
   "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "starten som väntade kastades när automatiseringen ändrades",
+        "other": ["de ", ["count"], " starterna som väntade kastades när automatiseringen ändrades"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "det som kommit in men inte lästs när automatiseringen ändrades startar ingenting",
   "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],

@@ -65,6 +65,11 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       label: "environment-command:automations:publish",
       tag: WS_METHODS.automationsPublish,
     }),
+    // A command, not a cached query: what is told is what the server has at that moment.
+    readPublishLoss: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:read-publish-loss",
+      tag: WS_METHODS.automationsPublishLoss,
+    }),
     delete: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:delete",
       tag: WS_METHODS.automationsDelete,

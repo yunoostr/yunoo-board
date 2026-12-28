@@ -10497,6 +10497,17 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
+        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],
@@ -10830,6 +10841,17 @@
   "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
   "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
   "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "starten som väntade kastades när automatiseringen ändrades",
+        "other": ["de ", ["count"], " starterna som väntade kastades när automatiseringen ändrades"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "det som kommit in men inte lästs när automatiseringen ändrades startar ingenting",
   "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],
@@ -21010,6 +21032,8 @@
   "6e6233b42c10bd09": "Den här miljön kör en äldre version av Yunoo. Uppdatera den för att schemalägga en engångsuppgift, eller välj ett annat schema.",
   "99799e968e7056d2": "Sökväg till utcheckningen krävs",
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
+  "cd00cc7ea97fd2aa": "Spara ändringarna?",
+  "e762366777a1fde3": "Spara ändringarna",
   "e9cb2528597b7ea5": "Kunde inte spara den schemalagda uppgiften",
   "11a4cfb3a6ce7527": "Uppgiften har ändrats sedan du öppnade den. Öppna den igen för att utgå från den aktuella versionen.",
   "9c285087ff3b7120": "Redigera uppgift",

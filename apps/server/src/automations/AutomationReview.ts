@@ -6,8 +6,10 @@ import {
   type AutomationGetInput,
   AutomationNotFoundError,
   type AutomationProposal,
+  type AutomationProposalApplyInput,
   type AutomationProposalDecideInput,
   type AutomationProposalList,
+  type AutomationPublishLoss,
   automationProblems,
   AutomationsDisabledError,
   AutomationStorageError,
@@ -47,9 +49,13 @@ export class AutomationReview extends Context.Service<
      * off, and one that was paused stays so. Asked twice for the same, it is applied once.
      */
     readonly apply: (
-      input: AutomationProposalDecideInput,
+      input: AutomationProposalApplyInput,
       mayRunCode: boolean,
     ) => Effect.Effect<Automation, Automations.AutomationError>;
+    /** What applying it would give up of what waits to start the automation. */
+    readonly loss: (
+      input: AutomationProposalDecideInput,
+    ) => Effect.Effect<AutomationPublishLoss, Automations.AutomationError>;
     /** A new one becomes the owner's draft, under the same id. */
     readonly keep: (
       input: AutomationProposalDecideInput,
@@ -194,6 +200,7 @@ const make = Effect.gen(function* () {
             id,
             baseVersion: seen.baseVersion,
             revision: isNew ? 0 : (seen.baseRevision ?? 0) + 1,
+            ...(input.agreed === undefined ? {} : { agreed: input.agreed }),
           },
           mayRunCode,
           {
@@ -226,6 +233,12 @@ const make = Effect.gen(function* () {
         );
       }).pipe(unlessDone(input, "applied")),
     ),
+
+    loss: Effect.fn("AutomationReview.loss")(function* (input) {
+      yield* requireOn;
+      const { baseVersion, graph } = yield* asSeen(input);
+      return yield* runs.publishLoss(input.id, { graph, baseVersion });
+    }),
 
     keep: Effect.fn("AutomationReview.keep")((input) =>
       Effect.gen(function* () {

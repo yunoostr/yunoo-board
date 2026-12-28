@@ -10673,6 +10673,17 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet: Er wird verworfen und nie ausgeführt."],
+        "other": [["count"], " Starts warten: Sie werden verworfen und nie ausgeführt."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -11020,6 +11031,21 @@
   "db8da7f38d5e950a": "nicht gestartet, es schlug eine Stunde lang fehl",
   "526f7d8229febde6": "noch nicht gestartet, es schlägt seit einer Stunde fehl: Start, sobald es wieder geht",
   "322c6b92db96bad5": "aufgegeben, die Version, auf die der Start wartete, war nicht mehr lesbar",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "der wartende Start wurde verworfen, als die Automatisierung geändert wurde",
+        "other": [
+          "die ",
+          ["count"],
+          " wartenden Starts wurden verworfen, als die Automatisierung geändert wurde"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "was eingegangen und noch nicht gelesen war, als die Automatisierung geändert wurde, startet nichts",
   "74e5ec583e518cb4": "was einging, während die Automatisierung nicht lesbar war, startet nichts",
   "19bdf1a226d109ac": [
     ["project"],
@@ -21296,6 +21322,8 @@
   "6e6233b42c10bd09": "Diese Umgebung verwendet eine ältere Version von Yunoo. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
+  "cd00cc7ea97fd2aa": "Änderungen speichern?",
+  "e762366777a1fde3": "Änderungen speichern",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
   "11a4cfb3a6ce7527": "Diese Aufgabe wurde geändert, seit Sie sie geöffnet haben. Öffnen Sie sie erneut, um von der aktuellen Version auszugehen.",
   "9c285087ff3b7120": "Aufgabe bearbeiten",

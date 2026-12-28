@@ -475,6 +475,16 @@ export function useEventLine() {
         return gt`not started yet, it has failed for an hour: it will start once it can`;
       case "givenUpByPublishing":
         return gt`given up, the version it waited on could no longer be read`;
+      case "droppedByPublishing":
+        return gt`${plural(
+          { count },
+          {
+            one: "the start that was waiting was dropped when the automation changed",
+            other: part`the ${{ count }} starts that were waiting were dropped when the automation changed`,
+          },
+        )}`;
+      case "notReadBefore":
+        return gt`what came in and was not read yet when the automation changed starts nothing`;
       case "notReadMeanwhile":
         return gt`what came in while the automation could not be read starts nothing`;
       case "uncheckedLabel":
