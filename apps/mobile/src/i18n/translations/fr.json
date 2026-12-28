@@ -15093,5 +15093,17 @@
   "708b1dde6171c5ee": [["count"], " machines ne peuvent plus enregistrer"],
   "02a2c168c5ae3305": [["name"], " ne peut plus enregistrer"],
   "4a2d1efa2d073d73": "Yunoo ne peut plus enregistrer",
-  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules."
+  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules.",
+  "47dac3444d320d41": "Attend votre réponse",
+  "e76a49b86c75799f": "Échec",
+  "29e84417e605e8b7": "En cours",
+  "96dbf65ec6b89f1e": "En file",
+  "7fe5aba70155eded": "Terminé",
+  "9102cb28311fb590": "En relecture",
+  "f12df4b987296293": "Arrêté",
+  "ee97df78d0ea255d": "A répondu",
+  "b78caf7208c153bf": "Échec : limite d’utilisation atteinte",
+  "74314e937c421c09": "Pas commencé",
+  "81637e5d81ca080e": "Connexion",
+  "290697130e4e1406": "Reconnexion"
 }

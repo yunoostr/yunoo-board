@@ -14892,5 +14892,17 @@
   "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
   "02a2c168c5ae3305": [["name"], " kan inte spara"],
   "4a2d1efa2d073d73": "Yunoo kan inte spara",
-  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva.",
+  "47dac3444d320d41": "Väntar på ditt svar",
+  "e76a49b86c75799f": "Misslyckades",
+  "29e84417e605e8b7": "Arbetar",
+  "96dbf65ec6b89f1e": "I kö",
+  "7fe5aba70155eded": "Klar",
+  "9102cb28311fb590": "Granskas",
+  "f12df4b987296293": "Stoppad",
+  "ee97df78d0ea255d": "Har svarat",
+  "b78caf7208c153bf": "Misslyckades: användningsgränsen har nåtts",
+  "74314e937c421c09": "Inte påbörjad",
+  "81637e5d81ca080e": "Ansluter",
+  "290697130e4e1406": "Återansluter"
 }
