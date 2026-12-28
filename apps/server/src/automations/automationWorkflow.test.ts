@@ -50,6 +50,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -3573,6 +3574,7 @@ const linkedMac = () => {
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+        Layer.mock(ThreadQueue.ThreadQueue)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),

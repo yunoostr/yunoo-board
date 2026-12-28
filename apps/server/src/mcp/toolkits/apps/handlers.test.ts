@@ -27,6 +27,7 @@ import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as Inbox from "../../../inbox/Inbox.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../../../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
@@ -76,6 +77,7 @@ const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
   Layer.provide(
     Layer.mergeAll(
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadQueue.ThreadQueue)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(Inbox.Inbox)({}),
     ),

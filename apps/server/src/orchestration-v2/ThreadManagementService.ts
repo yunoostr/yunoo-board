@@ -41,6 +41,7 @@ import {
   RunId,
   ThreadId,
   type TurnItemId,
+  isThreadQueued,
   messageOrigin,
   type OrchestrationV2MessageOrigin,
 } from "@yunoo/contracts";
@@ -729,6 +730,16 @@ const make = Effect.gen(function* () {
             }),
           ),
         );
+      case "thread.queue.start":
+        return orchestrator.getThreadRecords(command.threadId, []).pipe(
+          Effect.flatMap(({ thread }) =>
+            assertProviderInstanceEnabled({
+              projectId: thread.projectId,
+              commandId: command.commandId,
+              instanceId: thread.modelSelection.instanceId,
+            }),
+          ),
+        );
       case "delegated_task.request":
         return orchestrator.getThreadRecords(command.parentThreadId, []).pipe(
           Effect.flatMap((parent) =>
@@ -1054,6 +1065,10 @@ const make = Effect.gen(function* () {
       steeredIntoRunId = movedTo;
       return yield* readRunsWith([requested.id, movedTo]);
     });
+    // Read before the runs: a thread that starts between the two reads shows its run.
+    const queued =
+      input.runId === undefined &&
+      isThreadQueued((yield* getProjectThreadRecords(input, [])).thread);
     const runs = yield* readRuns;
     const selectedRun =
       input.runId === undefined
@@ -1066,7 +1081,31 @@ const make = Effect.gen(function* () {
       });
     }
     if (selectedRun === undefined) {
-      return { threadId: input.threadId, run: null, timedOut: false };
+      if (!queued) return { threadId: input.threadId, run: null, timedOut: false };
+      // Its turn has not come: the wait covers the queue, then the run it leads to.
+      const [waited, started] = yield* Stream.merge(
+        orchestrator.streamStoredEventsFrom({
+          threadId: input.threadId,
+          afterSequence,
+          eventType: "run.created",
+        }),
+        orchestrator.streamStoredEventsFrom({
+          threadId: input.threadId,
+          afterSequence,
+          eventType: "thread.deleted",
+        }),
+      ).pipe(
+        Stream.mapError(loadError),
+        Stream.runHead,
+        Effect.timeoutOption(Duration.millis(Math.max(1, input.timeoutMs))),
+        Effect.map(Option.flatten),
+        Effect.timed,
+      );
+      if (Option.isNone(started)) return { threadId: input.threadId, run: null, timedOut: true };
+      return yield* waitForThread({
+        ...input,
+        timeoutMs: input.timeoutMs - Duration.toMillis(waited),
+      });
     }
     // A restart cuts a run and continues it as a new run. Follow that chain,
     // so a cut run is not the answer while its continuation is pending.

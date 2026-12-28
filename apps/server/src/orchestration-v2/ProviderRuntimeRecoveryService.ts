@@ -91,6 +91,8 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
 
 function nonterminalRuns(projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
   return projection.runs.filter((run) => {
+    // The queue prepares it again: its start is recorded, and nobody would send it a second time.
+    if (run.status === "preparing" && run.queueStart !== undefined) return false;
     const status: string = run.status;
     return (
       status === "preparing" ||
@@ -446,18 +448,19 @@ export const make = Effect.gen(function* () {
         retryableMessageIds.has(run.userMessageId),
       );
       // Nobody reviews a delegated, agent-sent or scheduled prompt, so it is sent again instead.
-      const unattendedRuns = continueAfterRestart
-        ? unstartedRuns.filter((run) =>
-            queuedMessages.some(
-              (message) =>
-                message.id === run.userMessageId &&
-                !retryableMessageIds.has(message.id) &&
-                message.notification === undefined &&
-                message.delegatedCompletion === undefined &&
-                (message.scheduledTaskId !== undefined || message.creationSource === "mcp"),
-            ),
-          )
-        : [];
+      // The setting is about work a restart cut; a queued thread's first prompt never began.
+      const unattendedRuns = unstartedRuns.filter(
+        (run) =>
+          (continueAfterRestart || run.queueStart !== undefined) &&
+          queuedMessages.some(
+            (message) =>
+              message.id === run.userMessageId &&
+              !retryableMessageIds.has(message.id) &&
+              message.notification === undefined &&
+              message.delegatedCompletion === undefined &&
+              (message.scheduledTaskId !== undefined || message.creationSource === "mcp"),
+          ),
+      );
       const resentRuns: Array<OrchestrationV2ThreadProjection["runs"][number]> = [];
       const resends: Array<EffectOutbox.PendingOrchestrationEffectV2> = [];
       for (const run of unattendedRuns) {

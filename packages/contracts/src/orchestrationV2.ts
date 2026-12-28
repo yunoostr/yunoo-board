@@ -1055,6 +1055,12 @@ export const OrchestrationV2Run = Schema.Struct({
    * the turn started, and their updates must not put an unanswered run back.
    */
   output: Schema.optional(OrchestrationV2RunOutput),
+  /**
+   * The run started a queued thread. A restart prepares or sends it again instead of cancelling
+   * it. `preparations` counts how often its workspace was begun, so one that crashes the server
+   * is not tried forever.
+   */
+  queueStart: Schema.optional(Schema.Struct({ preparations: NonNegativeInt })),
 });
 export type OrchestrationV2Run = typeof OrchestrationV2Run.Type;
 
@@ -4461,6 +4467,24 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  /**
+   * The queue's decision on a thread: its turn has come (`hold` null), or why it still waits.
+   * Changes nothing when the thread left the queue or waits for others than `waitsFor` by now.
+   */
+  Schema.Struct({
+    type: Schema.Literal("thread.queue.advance"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    waitsFor: Schema.Array(ThreadId),
+    hold: Schema.NullOr(OrchestrationV2ThreadQueueHold),
+  }),
+  /** Counts one more preparation of a queued thread's first run, just before it begins. */
+  Schema.Struct({
+    type: Schema.Literal("thread.queue.prepare"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),
