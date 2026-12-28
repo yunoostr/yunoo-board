@@ -687,6 +687,8 @@ export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   status: Schema.Union([
     Schema.Literal("interrupt_requested"),
     Schema.Literal("no_active_run"),
+    /** It waited for its turn and will not start by itself. Its prompt is kept. */
+    Schema.Literal("removed_from_queue"),
     /** Only with `ownTurnOnly`. */
     Schema.Literal("not_own_turn"),
     Schema.Literals(["completed", "failed", "cancelled", "interrupted", "rolled_back"]),

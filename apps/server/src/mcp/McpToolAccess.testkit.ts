@@ -76,6 +76,7 @@ export const idleThreadProjection = (
     hasActionableProposedPlan: _hasActionableProposedPlan,
     itemCount: _itemCount,
     visibleItemCount: _visibleItemCount,
+    queue: _queue,
     lastVisitedAt,
     ...thread
   } = shell;

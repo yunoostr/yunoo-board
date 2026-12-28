@@ -68,6 +68,7 @@ import {
   isProviderNativeSubagentThread,
   isQueuedProviderThreadPlaceholder,
   OrchestrationV2AppThreadJson as OrchestrationV2AppThreadJsonSchema,
+  OrchestrationV2ThreadShellQueue,
   OrchestrationV2CheckpointJson as OrchestrationV2CheckpointJsonSchema,
   OrchestrationV2CheckpointScopeJson as OrchestrationV2CheckpointScopeJsonSchema,
   OrchestrationV2ContextHandoffJson as OrchestrationV2ContextHandoffJsonSchema,
@@ -818,6 +819,16 @@ export interface ProjectionStoreV2Shape {
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, string>, ProjectionStoreV2Error>;
+  /** Threads the queue keeps, removed and settled ones included, in the order they were created. */
+  readonly getQueuedThreads: () => Effect.Effect<
+    ReadonlyArray<typeof QueuedThread.Type>,
+    ProjectionStoreV2Error
+  >;
+  /** First runs of queued threads whose workspace is still to prepare. */
+  readonly getPreparingQueueStarts: () => Effect.Effect<
+    ReadonlyArray<OrchestrationV2Run>,
+    ProjectionStoreV2Error
+  >;
   readonly getThreadWorktreePaths: (options?: {
     readonly includeArchived?: boolean;
   }) => Effect.Effect<
@@ -1624,6 +1635,18 @@ const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
     pullRequests,
   }),
 );
+const QueuedThread = OrchestrationV2AppThreadJsonSchema.mapFields(
+  ({ id, title, botId, archivedAt, settledOverride }) => ({
+    id,
+    title,
+    botId,
+    archivedAt,
+    settledOverride,
+    queue: OrchestrationV2ThreadShellQueue,
+  }),
+);
+const decodeQueuedThread = Schema.decodeUnknownEffect(Schema.fromJsonString(QueuedThread));
+
 const decodePullRequestThread = Schema.decodeUnknownEffect(
   Schema.fromJsonString(PullRequestThread),
 );
@@ -2311,6 +2334,7 @@ export function threadShellFromProjection(
     ...(projection.thread.spawnedBy === undefined
       ? {}
       : { spawnedBy: projection.thread.spawnedBy }),
+    ...shellQueue(projection.thread),
     lastVisitedAt: projection.thread.lastVisitedAt,
     opens: projection.thread.opens ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
@@ -2318,6 +2342,15 @@ export function threadShellFromProjection(
     limitRecovery: projection.thread.limitRecovery ?? null,
     deletedAt: projection.thread.deletedAt,
   };
+}
+
+/** Rows show why a thread waits; only the thread itself carries the prompt it keeps. */
+function shellQueue(
+  thread: Pick<OrchestrationV2AppThread, "queue">,
+): Pick<OrchestrationV2ThreadShell, "queue"> {
+  if (thread.queue == null) return {};
+  const { queuedAt, waitsFor, hold } = thread.queue;
+  return { queue: { queuedAt, waitsFor, hold } };
 }
 
 function providerInstanceHistoryForShell(input: {
@@ -2636,6 +2669,7 @@ function shellFromState(input: {
     ...(input.state.thread.spawnedBy === undefined
       ? {}
       : { spawnedBy: input.state.thread.spawnedBy }),
+    ...shellQueue(input.state.thread),
     lastVisitedAt: input.state.thread.lastVisitedAt,
     opens: input.state.thread.opens ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,
@@ -11121,6 +11155,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND json_extract(t.payload_json, '$.settledOverride') IS NULL
               AND json_extract(t.payload_json, '$.pinnedAt') IS NULL
               AND json_extract(t.payload_json, '$.autoSettleDisabledAt') IS NULL
+              -- Settling a thread that has not started would start the ones that wait for it.
+              AND json_type(t.payload_json, '$.queue') IS NOT 'object'
+              -- So would settling the one they wait for, which may have failed or be mid-way. The
+              -- first two conditions are the index of migration 169.
+              AND t.thread_id NOT IN (
+                SELECT json_extract(link.value, '$.threadId')
+                FROM orchestration_v2_projection_threads waiting,
+                  json_each(waiting.payload_json, '$.queue.waitsFor') link
+                WHERE waiting.deleted_at IS NULL
+                  AND (CASE WHEN json_valid(waiting.payload_json) THEN json_type(waiting.payload_json, '$.queue.hold') END) IS NOT NULL
+                  AND json_extract(waiting.payload_json, '$.queue.hold.type') <> 'removed'
+              )
               AND (
                 json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
                 OR NOT EXISTS (
@@ -12197,6 +12243,36 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       return Object.fromEntries(rows.map((row) => [row.thread_id, row.title]));
     }, Effect.mapError(shellSnapshotReadError));
 
+    const getQueuedThreads: ProjectionStoreV2Shape["getQueuedThreads"] = Effect.fn(
+      "ProjectionStore.getQueuedThreads",
+    )(function* () {
+      // Keep the WHERE identical to migration 169's, so this walks its index: it runs on every
+      // change that can free a place.
+      const rows = yield* sql<PayloadRow>`
+        SELECT payload_json
+        FROM orchestration_v2_projection_threads
+        WHERE deleted_at IS NULL
+          AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.queue.hold') END) IS NOT NULL
+        ORDER BY created_at ASC, rowid ASC
+      `;
+      return yield* Effect.forEach(rows, (row) => decodeQueuedThread(row.payload_json));
+    }, Effect.mapError(shellSnapshotReadError));
+
+    const getPreparingQueueStarts: ProjectionStoreV2Shape["getPreparingQueueStarts"] = Effect.fn(
+      "ProjectionStore.getPreparingQueueStarts",
+    )(function* () {
+      const rows = yield* sql<PayloadRow>`
+        SELECT payload_json
+        FROM orchestration_v2_projection_runs
+        WHERE status = 'preparing'
+          AND CASE WHEN json_valid(payload_json)
+            THEN json_type(payload_json, '$.queueStart') = 'object'
+            ELSE 0 END
+        ORDER BY requested_at ASC, rowid ASC
+      `;
+      return yield* Effect.forEach(rows, (row) => decodeRunPayload(row.payload_json));
+    }, Effect.mapError(shellSnapshotReadError));
+
     const listOlderSettledThreads: ProjectionStoreV2Shape["listOlderSettledThreads"] = Effect.fn(
       "ProjectionStore.listOlderSettledThreads",
     )(function* ({ before, projectIds, limit }) {
@@ -12357,6 +12433,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getSettlementCandidates: readOnReader(getSettlementCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),
       getThreadTitles: readOnReader(getThreadTitles),
+      getQueuedThreads: readOnReader(getQueuedThreads),
+      getPreparingQueueStarts: readOnReader(getPreparingQueueStarts),
       getThreadLinkMetadata: readOnReader(getThreadLinkMetadata),
       getThreadWorktreePaths: readOnReader(getThreadWorktreePaths),
       getOpenRemoteDelegatedTasks: getOpenRemoteDelegatedTasks.pipe(NodeSqliteClient.readOnly),

@@ -182,6 +182,8 @@ function threadIdle(
 ): boolean {
   return (
     thread.activeRunId === null &&
+    // It has not started: its folder and its prompt still have their work ahead.
+    thread.queue == null &&
     (thread.status === "idle" ||
       thread.status === "completed" ||
       thread.status === "interrupted" ||

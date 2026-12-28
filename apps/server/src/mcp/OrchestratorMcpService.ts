@@ -69,6 +69,7 @@ import {
   type ServerProviderModel,
   ThreadId,
   isOrchestrationV2WorkActive,
+  isThreadQueued,
   latestProviderTurnForAttempt,
   resolveProjectProviderInstanceEnabled,
   SECRET_REQUEST_UNSAVED_NOTE,
@@ -126,6 +127,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
@@ -1486,6 +1488,7 @@ const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const projects = yield* ProjectService.ProjectService;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+  const threadQueue = yield* ThreadQueue.ThreadQueue;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
@@ -3891,6 +3894,10 @@ const make = Effect.gen(function* () {
                             ? initialMessage
                             : { ...initialMessage, workspaceStrategy: placement.workspaceStrategy },
                       }),
+                  // A bot works on a few threads at once; the others wait for a place.
+                  ...(botId === undefined || initialMessage === undefined
+                    ? {}
+                    : { queue: { waitsFor: [] } }),
                 })
                 .pipe(
                   Effect.mapError((error) =>
@@ -3904,9 +3911,24 @@ const make = Effect.gen(function* () {
               const resolvedModelSelection = (yield* threadManagement
                 .getThreadRecords(threadId, [])
                 .pipe(Effect.mapError(threadManagementFailure))).thread.modelSelection;
+              // A replay tells what the first call created, which can be older than the queue.
+              const queued = created.storedEvents.some(
+                ({ event }) => event.type === "thread.created" && event.payload.queue != null,
+              );
+              // The queue looks again by itself, so a failure here only delays the start.
+              if (queued)
+                yield* threadQueue.advance.pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("a new thread stays in the queue for now", {
+                      threadId,
+                      cause,
+                    }),
+                  ),
+                );
               // A replayed creation that carried no prompt has no run yet.
               if (
                 initialMessage !== undefined &&
+                !queued &&
                 !created.storedEvents.some(({ event }) => event.type === "run.created")
               ) {
                 const currentParent = (yield* loadThreadRecords(scope.thread.threadId, [])).thread;
@@ -3963,8 +3985,9 @@ const make = Effect.gen(function* () {
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
               const run = projection.runs.at(-1);
               // Only a thread in another project waits on its workspace. A retry schedules again a
-              // preparation the first call never did; one already scheduled is left alone.
-              if (run?.status === "preparing")
+              // preparation the first call never did; one already scheduled is left alone. The queue
+              // prepares what it starts.
+              if (run?.status === "preparing" && !queued)
                 yield* threadLaunch.prepareRun({ commandId, threadId, runId: run.id });
               yield* threadManagement
                 .dispatch({
@@ -4005,7 +4028,7 @@ const make = Effect.gen(function* () {
                   projection.thread.title,
                 ),
                 runId: run?.id ?? null,
-                status: run?.status ?? "idle",
+                status: run?.status ?? (isThreadQueued(projection.thread) ? "queued" : "idle"),
                 title: projection.thread.title,
                 createdBy: projection.thread.createdBy,
                 creationSource: projection.thread.creationSource,
@@ -4452,10 +4475,22 @@ const make = Effect.gen(function* () {
               event.payload.type === "run_interrupt_request" &&
               event.payload.providerTurnId !== null),
         )?.event.runId;
+        const isRemovedFromQueue =
+          target.thread.queue?.hold.type === "removed" ||
+          stopped.storedEvents.some(
+            ({ event }) =>
+              event.type === "thread.metadata-updated" &&
+              event.payload.queue?.hold.type === "removed",
+          );
         return {
           threadId: input.threadId,
           runId: interrupted ?? null,
-          status: interrupted === undefined ? "no_active_run" : "interrupt_requested",
+          status:
+            interrupted !== undefined
+              ? "interrupt_requested"
+              : isRemovedFromQueue
+                ? "removed_from_queue"
+                : "no_active_run",
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       const dispatchLimit = yield* DispatchModeLimit;
@@ -4492,11 +4527,11 @@ const make = Effect.gen(function* () {
                 ),
           ),
         );
-      if (result.type === "no_active_run") {
+      if (result.type === "no_active_run" || result.type === "removed_from_queue") {
         return {
           threadId: input.threadId,
           runId: null,
-          status: "no_active_run",
+          status: result.type,
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       return {
@@ -4548,6 +4583,7 @@ export const layer: Layer.Layer<
   | SecureRandom.SecureRandom
   | ThreadManagementService.ThreadManagementService
   | ThreadLaunchService.ThreadLaunchService
+  | ThreadQueue.ThreadQueue
   | GitVcsDriver.GitVcsDriver
   | ProviderRegistry.ProviderRegistry
   | ProviderAdapterRegistry.ProviderAdapterRegistryV2

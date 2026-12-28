@@ -2086,10 +2086,19 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(written, { permissions: "auto-accept-edits", mergesAlone: false });
       yield* fs.writeFileString(
         file,
-        JSON.stringify({ ...written, permissions: "full-access", mergesAlone: true, projects: [] }),
+        JSON.stringify({
+          ...written,
+          permissions: "full-access",
+          mergesAlone: true,
+          threadsAtOnce: 20,
+          projects: [],
+        }),
       );
       const read = yield* bots.get(bot.id);
       assert.include(read, { permissions: "auto-accept-edits", mergesAlone: false });
+      assert.isUndefined(read.threadsAtOnce);
+      yield* bots.update({ id: bot.id, threadsAtOnce: 5 });
+      assert.strictEqual((yield* bots.get(bot.id)).threadsAtOnce, 5);
       assert.deepStrictEqual(read.projects, [project]);
     }).pipe(Effect.provide(layerBots())),
   );
