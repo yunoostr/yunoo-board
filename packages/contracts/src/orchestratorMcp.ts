@@ -669,10 +669,10 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
     unadvertised: true,
   }),
   /**
-   * Set by a linked environment whose stop comes late: stop only the turn its launch opened, or the
-   * message sent with `sendRequestId`, and only while no person has written in it. Otherwise nothing
-   * is stopped and the status is `not_own_turn`. `runId` is then not used with `sendRequestId`, nor
-   * `stop`. Sent only to a peer with the `ownTurnStop` capability: an older one would ignore it.
+   * Set by a linked environment that stops a step: only the turn its launch opened, or the message
+   * sent with `sendRequestId`, with what that delegated and no person wrote in. `not_own_turn` when
+   * something was left at work. `runId` is not used with `sendRequestId`, nor `stop`. Sent only to a
+   * peer with `ownTurnStop`: the first ones leave the delegated tasks at work.
    */
   ownTurnOnly: Schema.optional(
     Schema.Struct({ sendRequestId: Schema.optional(OrchestratorMcpClientRequestId) }),

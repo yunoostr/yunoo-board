@@ -26708,6 +26708,13 @@
     " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
   ],
   "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ". Po wznowieniu przebieg znów czeka na ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "Wątku tego kroku nie ma już na ",
     ["machine"],
