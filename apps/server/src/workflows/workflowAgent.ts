@@ -8,11 +8,13 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { Activity, DurableDeferred } from "effect/workflow";
 
+import { atWork } from "./liveWaits.ts";
 import { checkOptions } from "./options.ts";
 import { stepReferences } from "./runReferences.ts";
 import {
   claim,
   type InRun,
+  heard,
   journaled,
   jsonSchemaOf,
   type StepFailed,
@@ -223,17 +225,18 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
     off: string,
   ): AgentResult | { readonly lost: string; readonly off: string } => {
     const lost = `${off} could not be reached for more than ${Duration.toDays(AWAY_AT_MOST)} days in all`;
+    // An agent that started may be at work: a step that takes failure as an answer has none yet.
+    if (turn.away === undefined) {
+      return {
+        lost: `${lost}, and the agent may still be at work there. Look there before you resume`,
+        off,
+      };
+    }
     if (watch.onFailure === "pause") {
-      const doubt =
-        turn.away === undefined
-          ? "the agent may still be at work there"
-          : "has not confirmed that the agent got its instructions";
-      return { lost: `${lost}, and ${doubt}`, off };
+      return { lost: `${lost}, and has not confirmed that the agent got its instructions`, off };
     }
     // A turn that was to start was never sent there, or its watch would pause.
-    const detail =
-      turn.away === undefined ? `${lost}, and the agent may still be at work there` : lost;
-    return { ending: "stopped", detail, reply: "" };
+    return { ending: "stopped", detail: lost, reply: "" };
   };
   const settled = Effect.gen(function* () {
     if (turn.away !== undefined) {
@@ -297,13 +300,19 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
     if (typeof result.why === "object") return offTooLong(result.why.off);
     const limit = Duration.millis(timeoutMs);
     // A stop that still fails pauses the run, so resuming tries the stop again. A step that
-    // returns its failure says the turn may still be running.
+    // returns its failure says the turn may still be running, unless a person is in it: what they
+    // do there is not to be done again beside them.
     const stopping = agents
       .interrupt({ ...threadOf, turnId: turn.turnId })
-      .pipe(Effect.retry({ times: 2 }));
+      .pipe(Effect.retry({ times: 2, while: (error) => error.notAsked !== true }));
     const stop: "stopped" | "ended" | "failed" = yield* watch.onFailure === "pause"
       ? stopping
-      : stopping.pipe(Effect.orElseSucceed(() => "failed" as const));
+      : stopping.pipe(
+          Effect.catchIf(
+            (error) => error.notAsked !== true,
+            () => Effect.succeed("failed" as const),
+          ),
+        );
     const late =
       result.why === "unanswered"
         ? "No answer in 24 hours"
@@ -542,7 +551,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         }),
       );
       if (opened.ending !== "watching") return opened;
-      const woke = yield* DurableDeferred.await(wake);
+      const woke = yield* heard(run, wake);
       const end = yield* Effect.orDie(decodeTurnEnd(woke.value));
       yield* Activity.make({ name: `${at}/close`, execute: run.store.waitClosed(run.runId, at) });
       awayLeftMs = end.awayLeftMs ?? awayLeftMs;
@@ -715,7 +724,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             usage: result.usage,
           };
         }
-        misfit = yield* run.store.cut(wholeText(decoded.failure));
+        misfit = yield* atWork(run.store.cut(wholeText(decoded.failure)));
       }
       problem =
         misfit === undefined
@@ -742,7 +751,8 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       turn = corrected;
     }
     // The turn may only be out of sight, not dead: it is stopped before another does its work again.
-    // A stop that does not get through pauses the run unrecorded, or gives up a step that returns.
+    // A stop that does not get through pauses the run unrecorded, or gives up a step that returns,
+    // unless a person is in the turn.
     let lingers = false;
     if (died && turn.failed === undefined) {
       const lost = turn;
@@ -751,13 +761,16 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         name,
         `agent/${name}/${round}/stop`,
         Schema.Boolean,
-        agents
-          .interrupt({ ...threadOf(lost), turnId: lost.turnId })
-          .pipe(
-            Effect.retry({ times: 2 }),
-            Effect.as(true),
-            onFailure === "pause" ? identity : Effect.catch(() => Effect.succeed(false)),
-          ),
+        agents.interrupt({ ...threadOf(lost), turnId: lost.turnId }).pipe(
+          Effect.retry({ times: 2, while: (error) => error.notAsked !== true }),
+          Effect.as(true),
+          onFailure === "pause"
+            ? identity
+            : Effect.catchIf(
+                (error) => error.notAsked !== true,
+                () => Effect.succeed(false),
+              ),
+        ),
       ));
       if (lingers) problem = `${problem}; its turn could not be stopped`;
     }

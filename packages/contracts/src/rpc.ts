@@ -512,6 +512,10 @@ import {
   AutomationListResult,
   AutomationsHeld,
   AutomationsHeldInput,
+  AutomationsPaused,
+  AutomationsPauseAllInput,
+  AutomationsResumeAllInput,
+  AutomationsResumed,
   AutomationPublishInput,
   AutomationPublishLoss,
   AutomationPublishLossInput,
@@ -841,6 +845,8 @@ export const WS_METHODS = {
   automationsPublish: "automations.publish",
   automationsPublishLoss: "automations.publishLoss",
   automationsSetEnabled: "automations.setEnabled",
+  automationsPauseAll: "automations.pauseAll",
+  automationsResumeAll: "automations.resumeAll",
   automationsDelete: "automations.delete",
   automationsRunNow: "automations.runNow",
   automationsNames: "automations.names",
@@ -2942,6 +2948,18 @@ const WsAutomationsSetEnabledRpc = Rpc.make(WS_METHODS.automationsSetEnabled, {
   error: AutomationRpcError,
 });
 
+const WsAutomationsPauseAllRpc = Rpc.make(WS_METHODS.automationsPauseAll, {
+  payload: AutomationsPauseAllInput,
+  success: AutomationsPaused,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsResumeAllRpc = Rpc.make(WS_METHODS.automationsResumeAll, {
+  payload: AutomationsResumeAllInput,
+  success: AutomationsResumed,
+  error: AutomationRpcError,
+});
+
 const WsAutomationsDeleteRpc = Rpc.make(WS_METHODS.automationsDelete, {
   payload: AutomationDeleteInput,
   success: AutomationDeleteResult,
@@ -3698,6 +3716,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsPublishRpc,
   WsAutomationsPublishLossRpc,
   WsAutomationsSetEnabledRpc,
+  WsAutomationsPauseAllRpc,
+  WsAutomationsResumeAllRpc,
   WsAutomationsDeleteRpc,
   WsAutomationsRunNowRpc,
   WsAutomationsNamesRpc,

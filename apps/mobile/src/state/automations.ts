@@ -32,6 +32,12 @@ export const readAutomationList = createEnvironmentRpcCommand(connectionAtomRunt
   tag: WS_METHODS.automationsList,
 });
 
+/** What pausing them all would do as the server has it now, asked for just before it is offered. */
+export const readAutomationsHeld = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "mobile-environment-command:automations:held",
+  tag: WS_METHODS.automationsHeld,
+});
+
 /** The automations of one machine, or why they cannot be shown. */
 export type EnvironmentAutomations = {
   readonly environmentId: EnvironmentId;

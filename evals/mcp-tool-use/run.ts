@@ -1493,12 +1493,34 @@ export const yunooDefault = (
   switch (name) {
     case "yunoo_thread_launch":
       return newThread(input, input.message);
-    case "create_threads":
+    case "create_threads": {
+      const requests = (Array.isArray(input.threads) ? input.threads : []).map((request) =>
+        isRecord(request) ? request : {},
+      );
+      const created = requests.map((request) => newThread(request, request.prompt));
       return {
-        threads: (Array.isArray(input.threads) ? input.threads : []).map((request) => {
-          const target = isRecord(request) && isRecord(request.target) ? request.target : {};
+        threads: requests.map((request, index) => {
+          const target = isRecord(request.target) ? request.target : {};
+          const waitsFor = (Array.isArray(request.after) ? request.after : []).map((name) => {
+            const awaited = created[requests.findIndex(({ key }) => key === name)];
+            return {
+              threadId: awaited?.threadId ?? valueText(name),
+              title: awaited?.title ?? "Earlier thread",
+              state: "unfinished",
+            };
+          });
           return {
-            ...newThread(request, isRecord(request) ? request.prompt : undefined),
+            ...created[index],
+            ...(waitsFor.length === 0
+              ? {}
+              : {
+                  runId: null,
+                  status: "queued",
+                  queue: { reason: "waits_for_threads", waitsFor },
+                }),
+            ...(typeof request.group === "string"
+              ? { group: { id: `group-${request.group}`, name: request.group } }
+              : {}),
             createdBy: "agent",
             creationSource: "mcp",
             providerInstanceId:
@@ -1507,6 +1529,7 @@ export const yunooDefault = (
           };
         }),
       };
+    }
     case "orchestrator_capabilities":
       return {
         inheritedProviderInstanceId: "claudeAgent",

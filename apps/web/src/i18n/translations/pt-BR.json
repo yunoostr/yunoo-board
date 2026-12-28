@@ -3344,6 +3344,8 @@
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",
+  "21827046383a713a": "Não conseguiu começar",
+  "b4d05a8f69b520c7": "Fora da fila",
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
@@ -7571,6 +7573,18 @@
   "98fc8937fe327596": "O título da thread não pode ficar vazio",
   "44d341907571bd4f": "Falha ao renomear a thread",
   "19180f7cff28da58": "Falha ao concluir a thread",
+  "8bede1e2bcf7f4cd": "Falha ao concluir as threads",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread ainda está trabalhando. Ela continua aberta."],
+        "other": [["count"], " threads ainda estão trabalhando. Elas continuam abertas."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["“", ["title"], "” ainda está trabalhando. Ela continua aberta."],
   "a2443e01cb5501bc": "Falha ao reabrir a thread",
   "99b72aeecee88e20": "Falha ao despertar a thread",
   "aaaf9d1c347e7d96": "Falha ao fixar a thread",
@@ -7707,12 +7721,26 @@
   "109d9b2e249f0b3b": "Não foi possível atualizar algumas threads",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
   "e383e5fef833243b": "Renomear grupo",
+  "06d824749013e56a": "Nova thread no grupo",
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Concluir grupo",
+  "215831c1ff3fa4da": "Só o grupo desaparece. As threads dele continuam existindo, e as que estão em andamento seguem trabalhando.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Threads concluídas: ", ["done"], " de ", ["count"]],
+        "other": ["Threads concluídas: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
   "016a8894ec3445da": "Desagrupar threads",
   "3f6d72fd4277b411": "Adicionar ao grupo",
   "1d712cbfb1c36bc6": "Nome do grupo",
   "ab72d114d0d156a9": "Salvar",
   "17a26127d9e6c769": "Criar grupo",
-  "b1d47cb8da547ee1": "As threads permanecem nas listas atuais.",
   "91dd9851247de1ac": "este ambiente",
   "02158996aa76f7f1": "Pesquisando…",
   "4fb8f22ba6bb3b31": "Falha na pesquisa",
@@ -9721,7 +9749,6 @@
   "5720adb7685abf3b": "Não se sabe de antemão",
   "9837760fcc366780": "O teste passou por aqui",
   "f534f0a31bee9139": "Falta algo",
-  "7ecdff2691687619": "Uma informação ficará vazia",
   "e41ca0c0c13ad401": ["Continua com “", ["name"], "”"],
   "18e59ad8bd829de9": "As etapas da automação",
   "d14a69aabac45068": "Diminuir zoom",
@@ -9785,24 +9812,6 @@
     ":"
   ],
   "3947010c65ccb2c6": ["“", ["name"], "”"],
-  "80ff80ab85b40f84": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "A etapa ",
-          ["steps"],
-          " usa algo que o que inicia a automação nunca fornece: não haverá nada no lugar."
-        ],
-        "other": [
-          "As etapas ",
-          ["steps"],
-          " usam algo que o que inicia a automação nunca fornece: não haverá nada no lugar."
-        ]
-      }
-    ]
-  ],
   "dc7e7191d4d0f65e": "nada mais é escrito",
   "4a22f0d1ddcf24d9": "Fazer de verdade?",
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
@@ -9940,7 +9949,6 @@
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
   "9136d176885f47ad": "Testar nele",
-  "24873842ade524da": "Ver a etapa",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
   "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
@@ -10148,7 +10156,6 @@
   "3cbf8b95cfbdd24b": ["Depois de um “Não” para “", ["name"], "”"],
   "7faadb9a3821ed4d": "Nenhuma outra etapa anterior vem em seguida",
   "0951c78daa7555e6": "A automação inteira",
-  "1af1c7b3f044511a": "O que ficará vazio",
   "0bb3477fe4533a5d": [["name"], " propõe uma mudança"],
   "fa61f3c629164368": ["Preparado na conversa dele ", ["when"]],
   "dbce20cd99b17549": "Nada muda sem o seu acordo",
@@ -10487,17 +10494,11 @@
   "e65d38126fed2b8f": "Esta tarefa agendada não pode ser ativada por enquanto.",
   "5ea29d7e4ac2bbc2": "Precisa de uma versão mais recente do Yunoo.",
   "ad5c83b638d8b5a2": "Ela ainda não pode ser ativada assim.",
-  "25ee0b26a1d408a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["O que a inicia nunca fornece ", ["infos"], ": não haverá nada no lugar."],
-        "other": ["O que a inicia nunca fornece ", ["infos"], ": não haverá nada no lugar."]
-      }
-    ]
+  "29a3d216caff1f8d": [
+    "O que a inicia nunca fornece ",
+    ["infos"],
+    ". Remova o que falta ou escolha outro início."
   ],
-  "5f352a60c4b326b7": "Remova o que falta ou escolha outro início.",
   "71498895a7e139b8": ["Remover ", ["infos"]],
   "3c7979e65b20b1be": "Escolha o bot que cuida disso.",
   "c95dfa2abf7e58f8": "Ajustes da etapa",
@@ -10670,6 +10671,42 @@
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "d26ab2b34291d5e5": "Para revisar",
+  "dcd6ea8492b51eed": ["Não foi possível pausar as automações de ", ["machine"]],
+  "27516101033228bb": ["Pausar todas as automações em ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Pausar todas as automações?",
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "Não foi possível reativar as automações",
+  "3ed7c4953374a3f2": "Algumas continuam pausadas",
+  "e9dceac97b0d0567": [
+    "Elas não podem ser executadas como estão: ",
+    ["names"],
+    ". Abra-as para ver por quê."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação foi pausada com “Pausar todas”"],
+        "many": [["count"], " automações foram pausadas com “Pausar todas”"],
+        "other": [["count"], " automações foram pausadas com “Pausar todas”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação foi pausada com “Pausar todas” em ", ["machine"]],
+        "many": [["count"], " automações foram pausadas com “Pausar todas” em ", ["machine"]],
+        "other": [["count"], " automações foram pausadas com “Pausar todas” em ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pausar todas",
+  "9ef358d2c7fe5e72": "As que já estavam pausadas continuam pausadas. O que estava previsto nesse meio-tempo não é recuperado.",
+  "94a355dc1f572c1a": "Reativá-las",
   "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
   "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "bcc97e9d06af2733": [
@@ -10734,6 +10771,10 @@
   "61de31c970e377fb": "Autor",
   "d37430d49c7b81e2": "Responsáveis",
   "543181390566de04": "O que ele retornou",
+  "7fca4f2e7626d5a2": "Horário previsto",
+  "9f4ebe9509570018": "Iniciada com atraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Horário de início",
   "43b09b5c335f7564": "Uma resposta",
   "4e5991e52a293103": "(sua etapa não existe mais)",
   "d3dce76db36f3631": "(ficará vazio)",
@@ -12615,6 +12656,17 @@
   "aceb78595febfcf9": "Enviado pelo Yunoo",
   "ded43a280aed9f20": "Abrir thread",
   "7635dd64bbbe10ec": "Abrir automação",
+  "06223ec519337577": "Inicie esta thread primeiro para escrever nela",
+  "60950eaff77b1222": "Não foi possível iniciar a thread",
+  "50fb32d957ddb309": "Aguarda",
+  "fbf22835aea56cad": "Depois",
+  "ce2793f5cbdab865": "Responder",
+  "d22d2a79a27dcc7b": "Ver a falha",
+  "8406448579abbb62": "Abrir a thread",
+  "bba1e3a22505b87f": "Iniciando…",
+  "3cbe2c0085e80233": "Iniciar agora",
+  "2d11c43556c2108b": "Colocar de volta na fila",
+  "b195bb265ce51ca1": "Alterar",
   "a5f0bcfda41e0b8c": "Retomar leitura",
   "945aec5c9eb93728": "Pausar a leitura",
   "e8390228d598643b": "Ler em voz alta",
@@ -18390,6 +18442,10 @@
   "385b8dd75c6d4c5d": "O quanto o bot pode fazer sem perguntar.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
+  "b24368adedb14af5": "Threads ao mesmo tempo",
+  "67d95b1badf4921d": "Em quantas das threads que abriu o bot trabalha ao mesmo tempo. As outras aguardam na fila e começam sozinhas.",
+  "cafcfcef44d6c97c": "Menos threads ao mesmo tempo",
+  "da583f96e4c5b5b7": "Mais threads ao mesmo tempo",
   "c62bdb086fa144a4": "Pasta de memória",
   "7c755515d2f3b923": "Um arquivo por assunto e data, vinculado em MEMORY.md.",
   "7a239ad2f0a2f18c": [
@@ -19985,8 +20041,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
-  "450a2adc716f74ab": "Mantém threads relacionadas desta máquina juntas na barra lateral, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Enquanto estiver desativado, as threads mantêm seus grupos, mas nada os mostra.",
-  "2f50aa20dc2b1bf0": "Grupos de threads",
   "d15c3375b72fa1de": "Mostra as threads das pastas em duas linhas: o título e, abaixo, os itens que você coloca no cartão de thread da barra lateral em Aparência.",
   "6601877529f4e924": "Linhas de pasta em duas linhas",
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
@@ -21310,6 +21364,11 @@
   "a75a0689bcb3fae9": "Cada execução inicia uma sessão nova nesta thread, sem o contexto das execuções anteriores.",
   "5c4e7c23312b0d86": "Thread de destino",
   "8b479a8cc85ec5d8": "Pesquisar threads",
+  "332189ae2033dfae": "Esta thread começa depois de",
+  "e2a3a4aa27b4d4d9": "Sem nenhuma thread escolhida, ela começa assim que houver uma vaga.",
+  "82199f16002511da": "Ela começa sozinha quando todas terminarem: pull request com merge feito ou, se não houver, thread concluída.",
+  "9dd339243a3740ae": "Não há outra thread para aguardar.",
+  "29c3ff141164c916": "Nenhuma thread corresponde.",
   "93b04434101c9bf1": "Pesquisar em todas as threads...",
   "541e21fa1e96b792": "A tarefa agendada está incompleta",
   "e27927a14d0cbb8a": "Adicione um título, um prompt, um projeto e um modelo.",
@@ -22078,7 +22137,6 @@
   "6d49999f19231b80": "Redefinir",
   "5a0b65cefe9ba43f": "Disposição · arraste os itens para movê-los",
   "7a867ef413c4517b": "Espaçador",
-  "0f7bd4a3bc5eb8e5": "O status de um thread, como Trabalhando ou Concluído, aparece no lugar do tempo. Com o tempo oculto, o status fica no fim da linha de cima.",
   "53943fffe1a49f5a": "Solte um item aqui para ocultá-lo.",
   "a6fdb122dbfc803d": "espaço",
   "fa7abddc6635a0c7": "Pré-visualização",
@@ -23681,7 +23739,6 @@
   "cac7d70a0cd22347": "ocultar agrupar em execução monitoramento threads caixa de entrada barra lateral prateleira",
   "fb5930b624619d64": "bots threads barra lateral lista modo workers subagentes",
   "743dda5e37bdd614": "beta pastas projeto árvore barra lateral clássica",
-  "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral sem graça pasta linhas várias linhas branch pull request detalhes",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
   "87826b0c9c56666e": "ocultar chamadas de ferramentas comandos edições pesquisas registro de trabalho atividade chat silencioso zen só respostas finais",
@@ -24032,16 +24089,7 @@
   ],
   "5b43574dce682f85": "Ocorreu um erro",
   "f923e3ed6cf7fd31": "Adiar thread",
-  "9440a93941cd8f94": "Configurando",
-  "9d97a7f9e1151ede": "Meta",
-  "a64bf8a49e0b84ca": "Trabalhando",
-  "9842880493c5d4b3": "Aguardando",
-  "4e36ecfa529e06a6": "Aprovação",
-  "853f8ef3cf7eddc8": "Resposta",
-  "4e2cda7e59c8b279": "Limitada",
-  "f2c2d92538d121a6": "Falhou",
   "615d2fdc0a93bb24": "Despertou",
-  "3289313a9cc92802": "Pronta",
   "915c92ecde05b381": "Pendente",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -24936,6 +24984,13 @@
     " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
   ],
   "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Verifique em ",
+    ["machine"],
+    " antes de retomar. Ao retomar, volta-se a esperar por ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "A thread desta etapa não está mais em ",
     ["machine"],
@@ -25149,6 +25204,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automação está ativa, incluindo tarefas agendadas. Ela não inicia mais nada até você reativá-la."
+        ],
+        "many": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ],
+        "other": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Nenhuma execução está em andamento.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução está em andamento: ela vai até o fim."],
+        "many": [["count"], " execuções estão em andamento: elas vão até o fim."],
+        "other": [["count"], " execuções estão em andamento: elas vão até o fim."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que espera a vez é descartado."],
+        "many": [["count"], " inícios que esperam a vez são descartados."],
+        "other": [["count"], " inícios que esperam a vez são descartados."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Os arquivos de workflow não são pausados: eles são parados na própria página.",
   "19868a96e1b02400": "Abrir automações",
   "3bfcca6adbe44e9f": "Abrir arquivos de workflow",
   "201d23b39a70d0df": "Retomar",
@@ -25251,5 +25350,75 @@
   ],
   "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
   "0862364f2b7a1c60": "Deixe vazio se o workflow não precisar de nada. Um texto escrito em JSON é passado como JSON.",
-  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina."
+  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina.",
+  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
+  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
+  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas.",
+  "47dac3444d320d41": "Aguarda sua resposta",
+  "e76a49b86c75799f": "Falhou",
+  "1f42f237d92f5e2c": "Excluída",
+  "fc0d41e9fa5039e8": "Pull request fechado",
+  "e7381988a698b3e9": "Sua vez",
+  "29e84417e605e8b7": "Trabalhando",
+  "96dbf65ec6b89f1e": "Na fila",
+  "5dd2b6fc2ff87e3f": "Ela não vai começar sozinha.",
+  "1bdda3557e6beae6": "Ela não vai começar sozinha: está arquivada.",
+  "b6413f018e34bc0b": "Ela não vai começar sozinha: está concluída.",
+  "8801581702bc8a3f": ["“", ["title"], "” aguarda a sua resposta."],
+  "cb80ed10c0faa80e": ["Ela não vai começar enquanto “", ["title"], "” estiver com falha."],
+  "c6ae124a277303a4": ["Ela não vai começar sozinha: “", ["title"], "” foi excluída."],
+  "503ca4f9310e3a9c": [
+    "Ela não vai começar sozinha: o pull request de “",
+    ["title"],
+    "” foi fechado sem merge."
+  ],
+  "3252d3d6c1c37fea": ["Ela não vai começar sozinha: “", ["title"], "” está fora da fila."],
+  "3c191e6656eed394": "Ela começa sozinha assim que houver uma vaga.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " thread."],
+        "other": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " threads."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Ela começa sozinha.",
+  "47b0970bc42e7973": ["Ela começa sozinha depois de “", ["title"], "”."],
+  "998820b1e263786a": ["Ela começa sozinha depois destas ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "Ela começa sozinha quando estas ",
+    ["count"],
+    " threads terminarem: pull request com merge feito ou, se não houver, thread concluída."
+  ],
+  "b9eb994f8b8859d1": ["Ela começa sozinha quando você concluir “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ela começa sozinha quando o merge do pull request de “",
+          ["title"],
+          "” for feito."
+        ],
+        "other": [
+          "Ela começa sozinha quando o merge dos pull requests de “",
+          ["title"],
+          "” for feito."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
+  "7fe5aba70155eded": "Concluído",
+  "9102cb28311fb590": "Em revisão",
+  "f12df4b987296293": "Parado",
+  "ee97df78d0ea255d": "Respondeu",
+  "b78caf7208c153bf": "Falhou: limite de uso atingido",
+  "74314e937c421c09": "Não iniciado",
+  "5e0ee7808bdc1b74": "O estado de um thread é o ponto antes do título. Um thread que voltou de um adiamento, ou com uma alteração ainda por sincronizar, mostra isso no lugar do tempo. Com o tempo oculto, isso fica no fim da linha de cima.",
+  "33db9717f03232b4": "Não lido"
 }

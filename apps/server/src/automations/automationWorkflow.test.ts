@@ -10,6 +10,7 @@ import {
   type AutomationInboxChange,
   type AutomationInboxList,
   type AutomationValue,
+  isAutomationReferencePart,
   EnvironmentId,
   type IssueDetail,
   IssueOperationError,
@@ -50,6 +51,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -58,7 +60,14 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { invoke, step, wait, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
+import {
+  invoke,
+  sleep,
+  step,
+  wait,
+  type WorkflowDefinition,
+  workflow,
+} from "../workflows/workflow.ts";
 import { agent } from "../workflows/workflowAgent.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -3573,6 +3582,7 @@ const linkedMac = () => {
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+        Layer.mock(ThreadQueue.ThreadQueue)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
@@ -4013,6 +4023,68 @@ it.effect("a step that takes failure goes on only without a start that may be at
         }),
       );
     }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step that takes failure waits for a person once its bot was at work for a week", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    const { wentOn, children } = trying();
+    const { boot } = yield* harness(unavailable, layer, undefined, children);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("trying", {}, { idempotencyKey: "trying" });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        mac.on = false;
+        yield* isAway(runId);
+        yield* wasAway(runId, 7);
+        yield* isSaid(runId);
+        assert.deepStrictEqual(wentOn, []);
+        // Resumed, it waits for the same turn.
+        yield* workflows.resume(runId);
+        yield* isAway(runId);
+        Object.assign(mac, { on: true, finished: true });
+        yield* pass(3);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
+        assert.deepStrictEqual(wentOn, ["done"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("stopping a run leaves the turn that a person wrote in, and says to look there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.hasPerson = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.deepStrictEqual(mac.stops, []);
+        const failureOf = Effect.map(
+          workflows.get(runId),
+          ({ steps }) => steps.find((each) => each.name === "study")?.failure,
+        );
+        assert.deepStrictEqual(yield* failureOf, {
+          code: "mayStillWork",
+          name: "Mac",
+          unsure: true,
+          notAsked: true,
+        });
+        // Their exchange is over: the next look closes the step.
+        mac.hasPerson = false;
+        yield* pass(2);
+        assert.lengthOf(mac.stops, 1);
+        assert.isUndefined(yield* failureOf);
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -4600,7 +4672,7 @@ it.effect("a run that starts while its automation is deleted is stopped too", ()
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-/** What a comment step on `target` says, with the title of what started the run in it. */
+/** What a comment step on `target` says; on what started the run, with its title in it. */
 const commentOn = (target: AutomationValue, project = "project-1") =>
   ({
     id: "say",
@@ -4609,7 +4681,9 @@ const commentOn = (target: AutomationValue, project = "project-1") =>
     action: "comment",
     project,
     issue: target,
-    body: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+    body: target.some(isAutomationReferencePart)
+      ? [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }]
+      : text("Bonjour"),
   }) as const;
 
 it.effect.each([
@@ -5737,6 +5811,46 @@ it.effect("a workflow gets the values of earlier steps in their own shape", () =
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a workflow it starts comments once, though a delay beside the comment ends first", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const issue = issueOf({ key: "70", createdAt: "2026-12-22T09:00:00Z" });
+    tracker.issues.push(issue);
+    const { comment } = tracker.service.issues;
+    // The comment is there at once, and its answer long after the delay is over.
+    const slow = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        comment: (...input) => Effect.tap(comment(...input), () => Effect.sleep("2 minutes")),
+      },
+    });
+    const both = workflow("both", { version: 1, payload: Schema.Json }, () =>
+      Effect.all(
+        [
+          step(
+            "comment",
+            { returns: Schema.Void },
+            Effect.flatMap(WorkflowForge, (forge) => forge.issues.comment(issue, "Merci !")),
+          ),
+          sleep("delay", "30 seconds"),
+        ],
+        { concurrency: "unbounded", discard: true },
+      ),
+    );
+    const { boot, storage } = yield* harness(slow, undefined, undefined, [both]);
+    const id = yield* automationWith(runsWorkflow("both")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      }),
+    );
+    assert.lengthOf(tracker.issueComments.get(issue.url) ?? [], 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a step waits for a workflow that is gone, and starts it once when it is back", () =>
   Effect.gen(function* () {
     let started = 0;
@@ -5809,13 +5923,15 @@ it.effect("a workflow is not started on what does not fit, and waits for a perso
     );
     const files: Array<WorkflowDefinition> = [strict as WorkflowDefinition];
     const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
-    const id = yield* automationWith(
-      givesReport([
+    // Started by hand, it has no time it was due at.
+    const id = yield* automationWith({
+      ...givesReport([
         { text: '{"title":' },
-        { ref: { step: "trigger", path: ["title"] } },
+        { ref: { step: "trigger", path: ["scheduledAt"] } },
         { text: ',"count":"hunter2"}' },
       ]),
-    ).pipe(Effect.provide(storage));
+      trigger: { type: "interval", everyMinutes: 527_040 },
+    }).pipe(Effect.provide(storage));
     const runId = yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;

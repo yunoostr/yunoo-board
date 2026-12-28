@@ -25,6 +25,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import {
@@ -185,9 +186,11 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   const pendingSyncAtom = commands.pendingSyncAtom(ENVIRONMENT_ID);
   registry.mount(pendingSyncAtom);
   const reconnect = (status: EnvironmentShellStatus = "live") =>
-    SubscriptionRef.set(session, liveSession).pipe(
-      Effect.andThen(Effect.sync(() => registry.set(statusAtom(ENVIRONMENT_ID), status))),
-    );
+    // Each connection has a session of its own, which a resend waits for.
+    SubscriptionRef.set(
+      session,
+      Option.map(liveSession, (live) => ({ ...live })),
+    ).pipe(Effect.andThen(Effect.sync(() => registry.set(statusAtom(ENVIRONMENT_ID), status))));
   return {
     registry,
     commands,
@@ -196,6 +199,7 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
     history,
     visibleAtom,
     pendingSyncAtom,
+    disconnect: SubscriptionRef.set(session, Option.none<RpcSession>()),
     reconnect,
     store,
     requests,
@@ -269,6 +273,68 @@ describe("history loading", () => {
       expect(first.command).toMatchObject({ type: "message.dispatch", threadId: THREAD_ID });
       expect(second.command).toMatchObject({ type: "run.interrupt", threadId: controlThreadId });
       expect(results.map((value) => value._tag)).toEqual(["Success", "Success", "Success"]);
+    }),
+  );
+});
+
+describe("thread group", () => {
+  it.effect("fails at once behind a command that waits for the network, and never goes out", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const resumed = yield* Effect.forkChild(
+        Effect.exit(
+          h.commands.startTurn.run(h.registry, {
+            environmentId: ENVIRONMENT_ID,
+            input: {
+              threadId: THREAD_ID,
+              message: {
+                messageId: MessageId.make("continue"),
+                role: "user",
+                text: "Continue",
+                attachments: [],
+              },
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              dispatchMode: "start",
+            },
+          }),
+        ),
+        { startImmediately: true },
+      );
+      const lost = yield* Queue.take(h.requests);
+      yield* h.disconnect;
+      yield* Deferred.fail(
+        lost.reply,
+        new RpcClientError.RpcClientError({
+          reason: new RpcClientError.RpcClientDefect({
+            message: "socket closed",
+            cause: new Error("socket closed"),
+          }),
+        }),
+      );
+
+      const setGroup = (threadId: ThreadId) =>
+        Effect.forkChild(
+          Effect.exit(
+            h.commands.setGroup.run(h.registry, {
+              environmentId: ENVIRONMENT_ID,
+              input: { threadId, group: null, expectedGroup: { id: "pay", name: "Payment" } },
+            }),
+          ),
+          { startImmediately: true },
+        );
+      const change = yield* setGroup(THREAD_ID);
+      // Asked after it, on a thread where nothing waits: it has failed by the time this one has.
+      yield* Fiber.join(yield* setGroup(ThreadId.make("idle-thread")));
+      expect(change.pollUnsafe()).toBeDefined();
+      expect((yield* Fiber.join(change))._tag).toBe("Failure");
+
+      yield* h.reconnect();
+      const resent = yield* Queue.take(h.requests);
+      expect(resent.command).toEqual(lost.command);
+      yield* Deferred.succeed(resent.reply, { sequence: 1 });
+      yield* Fiber.join(resumed);
+      expect(yield* Queue.size(h.requests)).toBe(0);
     }),
   );
 });

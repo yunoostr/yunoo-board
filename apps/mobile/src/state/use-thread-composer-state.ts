@@ -73,6 +73,7 @@ import {
 } from "../lib/composerImages";
 import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";
 import { scopedThreadKey } from "../lib/scopedEntities";
+import { queuedThreadMessage } from "@yunoo/client-runtime/state/queued-thread";
 import { buildThreadFeed, createThreadFeedCache } from "@yunoo/client-runtime/work-log/thread-feed";
 import {
   acknowledgedThreadMessagesAtom,
@@ -315,8 +316,14 @@ export function useThreadComposerState(input: {
       !selectedThreadMessages?.some((message) => message.id === pendingCreationMessage.messageId)
         ? [pendingThreadCreationMessage(pendingCreationMessage)]
         : [];
+    // A thread that waits for its turn has no message yet: the server keeps it on the thread.
+    const queued = queuedThreadMessage(selectedThreadProjection?.projection.thread);
+    const anchoredMessages =
+      queued === null || pendingCreation.length > 0
+        ? pendingCreation
+        : [{ ...queued, role: "user", streaming: false, updatedAt: queued.createdAt }];
     const feed = buildThreadFeed(selectedThreadVisibleTurnItems, {
-      anchoredMessages: pendingCreation,
+      anchoredMessages,
       attempts: selectedThreadAttempts,
       nodes: selectedThreadNodes,
       cache: feedCache,

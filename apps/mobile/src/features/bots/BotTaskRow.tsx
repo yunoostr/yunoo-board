@@ -1,69 +1,75 @@
-import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
-import { useGT } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { type BotTask, taskDotThread } from "@yunoo/client-runtime/state/botStatus";
+import { useGT, useMessages } from "gt-react-native";
+import { Platform, Pressable, type PressableProps, View } from "react-native";
 
+import { ThreadDot, useThreadDot } from "../../components/ThreadDot";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
+import { threadGroupChoice, threadGroupMenuActions } from "../threads/thread-group-menu";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
+import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import {
-  type BotTaskState,
   botTaskAccessibilityLabel,
-  botTaskIsDone,
   botTaskMessage,
-  botTaskState,
   botTaskTitle,
+  threadRowIsFaded,
 } from "./bot-page.logic";
 import {
   SelectionCheckbox,
   ThreadGestureRow,
   type ThreadGestureRowInfo,
+  TitleLineSlot,
   useTimeText,
+  useTitleLine,
 } from "./ThreadGestureRow";
 
-const DOT_CLASS: Record<BotTaskState, string> = {
-  working: "bg-adaptive-emerald-600-400",
-  waiting: "bg-amber-400",
-  error: "bg-danger",
-  done: "bg-primary",
-};
+type RowInfo = Pick<ThreadGestureRowInfo, "time" | "settled" | "snoozed">;
 
-/** The task as a screen reader says it, given its state: title, state, flags, last message and time. */
-function useTaskLabel(thread: BotThread) {
+/** The task as a screen reader says it: state, title, flags, last message and time. */
+function useTaskLabel(task: BotTask) {
   const gt = useGT();
-  const flagContext = { context: "a task's flag, read by a screen reader" };
-  const settled = gt(flagContext)`Settled`;
-  const snoozed = gt(flagContext)`Snoozed`;
-  const pinned = gt(flagContext)`Pinned`;
-  const state = {
-    working: gt({ context: "a task's state, read by a screen reader" })`In progress`,
-    waiting: gt({ context: "a task's state, read by a screen reader" })`Decision needed`,
-    error: gt({ context: "a task's state, read by a screen reader" })`Error`,
-    done: gt({ context: "a task's state, read by a screen reader" })`Done`,
-  }[botTaskState(thread)];
-  return (info: Pick<ThreadGestureRowInfo, "time" | "settled" | "snoozed">) =>
+  const { thread } = task;
+  const { label, state } = useThreadDot(taskDotThread(task));
+  const settled = gt({ context: "a task's flag, read by a screen reader" })`Settled`;
+  const snoozed = gt({ context: "a task's flag, read by a screen reader" })`Snoozed`;
+  const pinned = gt({ context: "a task's flag, read by a screen reader" })`Pinned`;
+  return (info: RowInfo) =>
     botTaskAccessibilityLabel({
+      state: label,
       title: botTaskTitle(thread),
-      state,
       flags: [
         ...(info.settled ? [settled] : []),
         ...(info.snoozed ? [snoozed] : []),
         ...(thread.pinnedAt != null ? [pinned] : []),
       ],
       message: botTaskMessage(thread),
-      time: info.time,
+      time: state.dot === "queued" ? "" : info.time,
     });
 }
 
 function TaskBody(props: {
-  readonly thread: BotThread;
-  readonly info: Pick<ThreadGestureRowInfo, "time" | "settled" | "snoozed">;
+  readonly task: BotTask;
+  readonly info: RowInfo;
   readonly input: ThreadRowBodyInput;
+  /** `input.onPress`, or the menu's own around it: iOS drops the press that opened the menu. */
+  readonly onPress: PressableProps["onPress"];
+  /** Set by the iOS menu, to tell a new touch from the one that opened it. */
+  readonly onTouchStart?: PressableProps["onTouchStart"];
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
 }) {
-  const { thread, input } = props;
+  const { info, input } = props;
+  const { thread } = props.task;
+  const { state } = useThreadDot(taskDotThread(props.task));
+  const { dotSize, largeText } = useTitleLine();
   const message = botTaskMessage(thread);
+  // A thread in the queue has not started: it has no time to show.
+  const time =
+    state.dot === "queued" ? null : (
+      <Text className="text-[15px] tabular-nums text-foreground-muted">{info.time}</Text>
+    );
   return (
     <Pressable
       accessibilityRole={input.selection === null ? "button" : "checkbox"}
@@ -74,20 +80,26 @@ function TaskBody(props: {
       onAccessibilityAction={input.onAccessibilityAction}
       className={cn(
         "flex-row items-start gap-3 bg-screen px-5 py-3 active:opacity-70",
-        (botTaskIsDone(thread) || props.info.settled || props.info.snoozed) && "opacity-60",
+        threadRowIsFaded(state.dot, info) && "opacity-60",
       )}
-      onPress={input.onPress}
+      onPress={props.onPress}
+      onTouchStart={props.onTouchStart}
       onLongPress={props.onLongPress}
     >
       {input.selection === null ? null : (
-        <View className="mt-0.5">
+        <TitleLineSlot>
           <SelectionCheckbox checked={input.selection.checked} />
-        </View>
+        </TitleLineSlot>
       )}
-      <View className={cn("mt-2 size-3 rounded-full", DOT_CLASS[botTaskState(thread)])} />
+      <TitleLineSlot>
+        <ThreadDot state={state} size={dotSize} />
+      </TitleLineSlot>
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-baseline gap-3">
-          <Text numberOfLines={1} className="shrink flex-1 text-lg font-yunoo-bold text-foreground">
+          <Text
+            numberOfLines={largeText ? 2 : 1}
+            className="shrink flex-1 text-lg font-yunoo-bold text-foreground"
+          >
             {botTaskTitle(thread)}
           </Text>
           {thread.pinnedAt == null ? null : (
@@ -98,46 +110,59 @@ function TaskBody(props: {
               type="monochrome"
             />
           )}
-          <Text className="text-[15px] tabular-nums text-foreground-muted">{props.info.time}</Text>
+          {largeText ? null : time}
         </View>
         {message === "" ? null : (
           <Text numberOfLines={2} className="text-[15px] text-foreground-muted">
             {message}
           </Text>
         )}
+        {largeText ? time : null}
       </View>
     </Pressable>
   );
 }
 
 /** A task of a bot with the swipe actions, the menu and the selection of the thread list. */
-export function BotTaskRow(props: { readonly thread: BotThread; readonly now: number }) {
-  const label = useTaskLabel(props.thread);
+export function BotTaskRow(props: {
+  readonly task: BotTask;
+  readonly now: number;
+  readonly groupActions: ThreadGroupActions | null;
+}) {
+  const { thread } = props.task;
+  const label = useTaskLabel(props.task);
   return (
     <ThreadGestureRow
       accessibilityLabel={label}
       hideNewThreadOnBranch
-      thread={props.thread}
+      groupActions={props.groupActions}
+      thread={thread}
       now={props.now}
-      timeAt={props.thread.updatedAt}
+      timeAt={thread.updatedAt}
       showEnvironment={false}
-      renderBody={(input, info) => <TaskBody thread={props.thread} info={info} input={input} />}
+      renderBody={(input, info) => (
+        <TaskBody task={props.task} info={info} input={input} onPress={input.onPress} />
+      )}
     />
   );
 }
 
-/** A task of a bot whose machine does not answer: it opens, nothing else. */
+/** A task that only opens: on the page of a bot whose machine does not answer, and on the bot's sheet, where its menu moves it between groups. */
 export function BotTaskReadOnlyRow(props: {
-  readonly thread: BotThread;
+  readonly task: BotTask;
   readonly now: number;
+  readonly groupActions: ThreadGroupActions | null;
   readonly onPress: () => void;
 }) {
-  const time = useTimeText(props.thread.updatedAt, props.now);
-  const label = useTaskLabel(props.thread);
+  const m = useMessages();
+  const { groupActions } = props;
+  const { thread } = props.task;
+  const time = useTimeText(thread.updatedAt, props.now);
+  const label = useTaskLabel(props.task);
   const info = { time, settled: false, snoozed: false };
-  return (
+  const body = (
     <TaskBody
-      thread={props.thread}
+      task={props.task}
       info={info}
       input={{
         accessibilityLabel: label(info),
@@ -145,6 +170,24 @@ export function BotTaskReadOnlyRow(props: {
         selection: null,
         onPress: props.onPress,
       }}
+      onPress={props.onPress}
     />
+  );
+  if (groupActions === null) return body;
+  return (
+    <Menu
+      accessibilityLabel={label(info)}
+      actions={threadGroupMenuActions(
+        { thread, groups: groupActions.groups, inlineSections: Platform.OS === "ios" },
+        m,
+      )}
+      onPressAction={({ nativeEvent }) => {
+        const choice = threadGroupChoice(nativeEvent.event);
+        if (choice !== null) groupActions.changeThread(thread, choice);
+      }}
+      shouldOpenOnLongPress
+    >
+      {body}
+    </Menu>
   );
 }

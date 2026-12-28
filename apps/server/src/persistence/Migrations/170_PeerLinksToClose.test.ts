@@ -7,11 +7,11 @@ import { runMigrations } from "../Migrations.ts";
 
 const layer = it.layer(NodeSqliteClient.layer({ filename: ":memory:" }));
 
-layer("169_PeerLinksToClose", (it) => {
+layer("170_PeerLinksToClose", (it) => {
   it.effect("keeps the links there are, with nothing to close yet", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 168 });
+      yield* runMigrations({ toMigrationInclusive: 169 });
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at
@@ -22,7 +22,7 @@ layer("169_PeerLinksToClose", (it) => {
       `;
       const links = sql`SELECT * FROM peer_environment_links`;
       const before = yield* links;
-      yield* runMigrations({ toMigrationInclusive: 169 });
+      yield* runMigrations({ toMigrationInclusive: 170 });
       assert.deepStrictEqual(yield* links, before);
       assert.deepStrictEqual(yield* sql`SELECT * FROM peer_links_to_close`, []);
     }),

@@ -53,6 +53,7 @@ import {
   setThreadInteractionMode,
   setThreadRuntimeMode,
   setThreadBot,
+  removeThreadFromQueue,
   setThreadGroup,
   setThreadToolOverrides,
   pinThread,
@@ -61,6 +62,7 @@ import {
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
+  startQueuedThread,
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
@@ -70,6 +72,7 @@ import {
   unsettleThread,
   unsnoozeThread,
   updateThreadMetadata,
+  updateThreadQueue,
   withCommandDispatch,
   visitThread,
   watchThreadPullRequest,
@@ -417,11 +420,35 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    startQueued: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:start-queued",
+      execute: startQueuedThread,
+      scheduler,
+      concurrency,
+    }),
+    updateQueue: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:update-queue",
+      execute: updateThreadQueue,
+      scheduler,
+      concurrency,
+    }),
+    removeFromQueue: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:remove-from-queue",
+      execute: removeThreadFromQueue,
+      scheduler,
+      concurrency,
+    }),
+    // Outside the thread's queue: behind a command that waits for the network, a change would go
+    // out once it is back instead of failing. A new thread's group comes with its creation.
     setGroup: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-group",
       execute: setThreadGroup,
       scheduler,
-      concurrency,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) =>
+          `group:${JSON.stringify([environmentId, input.threadId])}`,
+      },
     }),
     setBot: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-bot",

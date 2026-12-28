@@ -1,8 +1,12 @@
-import { type BotThread, botPanelContent } from "@yunoo/client-runtime/state/botStatus";
+import {
+  type BotThread,
+  botPanelContent,
+  summarizeBotThreads,
+} from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
 import type { BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 
-import { botPageTasks, botTaskIsDone, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botPageTasks } from "./bot-page.logic";
 
 const NO_ISSUES: ReadonlyArray<never> = [];
 
@@ -39,9 +43,9 @@ export function botChatDestination(
 }
 
 /**
- * What the bot's sheet and work row show: the threads of its page (a page of them), the inbox
- * items of the bot and its threads, the issues linked to its threads, and whether `threadId` is
- * its main chat (`bot.mainThreadId`).
+ * What the bot's sheet and work row show: the threads of its page, the inbox items of the
+ * bot and its threads, the issues linked to its threads, and whether `threadId` is its main chat
+ * (`bot.mainThreadId`).
  */
 export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly shells: ReadonlyArray<BotThread>;
@@ -51,7 +55,7 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly threadId: string | null;
   readonly mainThreadId: ThreadId | undefined;
 }) {
-  const threads = botPageTasks(
+  const tasks = botPageTasks(
     input.shells,
     input.environmentId,
     input.botId,
@@ -60,13 +64,13 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   );
   // ponytail: the mobile app has no Yunoo issues yet, so the issues assigned to the bot are left out.
   const { inbox, linkedIssues } = botPanelContent({ ...input, issues: NO_ISSUES, home: null });
+  const { running, needsDecision } = summarizeBotThreads(tasks.map(({ thread }) => thread));
   return {
     inbox,
     linkedIssues,
-    threads: threads.slice(0, TASK_PAGE_SIZE),
-    moreThreads: threads.length > TASK_PAGE_SIZE,
+    tasks,
     isHome: input.threadId !== null && input.threadId === input.mainThreadId,
-    atWork: threads.filter((thread) => !botTaskIsDone(thread)).length,
+    atWork: running + needsDecision,
     waiting: inbox.length,
   };
 }

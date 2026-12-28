@@ -151,6 +151,8 @@ function layerProjectionStore(
       getThreadLinkMetadata: () => Effect.die("unused getThreadLinkMetadata"),
       getThread: () => Effect.die("unused getThread"),
       findThread: () => Effect.die("unused findThread"),
+      getQueuedThreads: () => Effect.die("unused getQueuedThreads"),
+      getPreparingQueueStarts: () => Effect.die("unused getPreparingQueueStarts"),
       getSettlementCandidates: () => Effect.die("unused getSettlementCandidates"),
       getThreadsWithPullRequests: () => Effect.die("unused getThreadsWithPullRequests"),
       getThreadWorktreePaths: () => Effect.die("unused getThreadWorktreePaths"),

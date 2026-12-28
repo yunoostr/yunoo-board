@@ -155,7 +155,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
       in them. Absent on servers from before linking, which clients must not
       offer linking for. */
   peerLinks: Schema.optionalKey(Schema.Boolean),
-  /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
+  /** Server has thread groups and the `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
   /** Server's `/mcp` narrows an OAuth client's modes from `yunoo-mode-limit`, so
       a linked environment's calls keep its agent's limits. Another environment
@@ -222,6 +222,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workflowHistory: Schema.optionalKey(Schema.Boolean),
   /** Answers `automations.held`, what goes on once automations that are off run again. */
   automationsHeld: Schema.optionalKey(Schema.Boolean),
+  /** Pauses every automation at once and turns the same ones on again. */
+  automationsPauseAll: Schema.optionalKey(Schema.Boolean),
   /** Answers `workflows.sayStopped`, for a step whose agent may still be at work elsewhere. */
   workflowStepStopped: Schema.optionalKey(Schema.Boolean),
   /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */

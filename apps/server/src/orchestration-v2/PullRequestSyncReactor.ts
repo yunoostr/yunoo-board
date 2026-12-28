@@ -525,10 +525,15 @@ export const make = Effect.gen(function* () {
   // Pause per project and host because credentials are project-specific; leave paused PRs due until reset.
   const pausedUntil = new Map<string, number>();
 
+  // Threads that queued ones wait for: read even once settled, or a later merge would go unseen.
+  let awaited: ReadonlySet<ThreadId> = new Set();
+
   const isDue = (key: string, entries: ReadonlyArray<LinkEntry>, nowMs: number): boolean => {
     if ((failedReads.get(key)?.retryAtMs ?? 0) > nowMs) return false;
     if (requested.has(key)) return true;
-    const active = entries.filter((entry) => isUnsettled(entry.thread));
+    const active = entries.filter(
+      (entry) => isUnsettled(entry.thread) || awaited.has(entry.thread.id),
+    );
     if (active.length === 0) return false;
     const last = lastSyncedAt.get(key);
     const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;
@@ -559,6 +564,11 @@ export const make = Effect.gen(function* () {
 
   const sweep = Effect.fn("PullRequestSyncReactor.sweep")(function* (scope: "all" | "requested") {
     const threads = yield* projections.getThreadsWithPullRequests();
+    awaited = new Set(
+      (yield* projections.getQueuedThreads()).flatMap(({ queue }) =>
+        queue.waitsFor.map((link) => link.threadId),
+      ),
+    );
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
     const nowIso = DateTime.formatIso(now);

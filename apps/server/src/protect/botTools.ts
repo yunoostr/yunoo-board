@@ -53,8 +53,15 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   yunoo_thread_update: threadArgs,
   yunoo_thread_interrupt: { threads: ["threadId"], own: ["runId"] },
   yunoo_thread_force_stop: { threads: ["threadId"], own: ["runId"] },
-  yunoo_thread_organize: { threads: ["threadId", "threadIds"] },
-  yunoo_thread_group: { threads: ["threadId", "threadIds"] },
+  yunoo_thread_organize: { threads: ["threadId", "threadIds", "after"] },
+  yunoo_thread_group: {
+    threads: ["threadId", "threadIds"],
+    refusedIf: {
+      arg: "action",
+      value: "rename",
+      why: "a group can hold threads that run as the owner",
+    },
+  },
   yunoo_queue: { threads: ["threadId"], own: ["queuedRunId", "beforeRunId", "targetRunId"] },
   yunoo_pending_request: { threads: ["threadId"], own: ["requestId"] },
   yunoo_thread_send_attachments: threadArgs,

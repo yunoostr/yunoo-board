@@ -149,6 +149,8 @@ type PreparationInput = Pick<
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
   readonly askedByAgent?: { readonly threadId: ThreadId | undefined };
+  /** Set when the queue started this run, which outlives a stop of the server. */
+  readonly startsQueuedThread?: true;
 };
 
 export interface ThreadLaunchPreparationInput {
@@ -361,7 +363,10 @@ const make = Effect.gen(function* () {
       : Effect.succeed(strategy.branch ?? null);
   const preparationScope = yield* Scope.make("sequential");
   const scheduledLaunches = yield* Ref.make<ReadonlySet<CommandId>>(new Set());
-  yield* Effect.addFinalizer(() => Scope.close(preparationScope, Exit.void));
+  const isClosing = yield* Ref.make(false);
+  yield* Effect.addFinalizer(() =>
+    Effect.andThen(Ref.set(isClosing, true), Scope.close(preparationScope, Exit.void)),
+  );
 
   const mapError =
     (input: PreparationInput, operation: ThreadLaunchError["operation"], threadId?: ThreadId) =>
@@ -1571,12 +1576,17 @@ const make = Effect.gen(function* () {
     });
     yield* preparation.pipe(
       Effect.onError((cause) =>
-        failPreparedRun(
-          input,
-          threadId,
-          runId,
-          Cause.hasInterruptsOnly(cause) ? "Worktree setup cancelled." : Cause.squash(cause),
-        ),
+        Effect.gen(function* () {
+          const cancelled = Cause.hasInterruptsOnly(cause);
+          // Left as preparing, so the next start of the server prepares it again.
+          if (cancelled && input.startsQueuedThread === true && (yield* Ref.get(isClosing))) return;
+          yield* failPreparedRun(
+            input,
+            threadId,
+            runId,
+            cancelled ? "Worktree setup cancelled." : Cause.squash(cause),
+          );
+        }),
       ),
       Effect.ignoreCause,
       Effect.ensuring(Effect.andThen(releaseWorkspace, releasePreparation(reservation))),
@@ -2011,6 +2021,7 @@ const make = Effect.gen(function* () {
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         ...askedByAgent(thread, message),
         ...(reuse === null ? {} : { reusedWorktree: reuse.reusedWorktree }),
+        ...(run.queueStart === undefined ? {} : { startsQueuedThread: true as const }),
         ...(message === undefined
           ? {}
           : {

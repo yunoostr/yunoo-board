@@ -1,3 +1,4 @@
+import { taskDotThread } from "@yunoo/client-runtime/state/botStatus";
 import { presentThreadShell, type EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { BotId, EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
@@ -9,9 +10,12 @@ import {
   botLaunchProjects,
   botPageTasks,
   botTaskAccessibilityLabel,
+  botTaskList,
   botTaskMessage,
-  botTaskState,
   botTaskTitle,
+  botThreadGroupKey,
+  shownBotThreads,
+  threadRowIsFaded,
 } from "./bot-page.logic";
 
 const atelier = EnvironmentId.make("atelier");
@@ -40,14 +44,28 @@ function thread(
   return { ...presentThreadShell(atelier, raw), ...overrides };
 }
 
-describe("botTaskState", () => {
-  it("puts a decision before work, work before a failure, and rests on done", () => {
-    const at = "2026-12-19T09:00:00.000Z";
-    expect(
-      botTaskState(thread("t", at, { hasPendingApprovals: true, runtime: runtime("running") })),
-    ).toBe("waiting");
-    expect(botTaskState(thread("t", at, { runtime: runtime("running") }))).toBe("working");
-    expect(botTaskState(thread("t", at))).toBe("done");
+const failedChild = (parent: EnvironmentThreadShell) =>
+  thread(`${parent.id}-child`, "2026-12-19T09:00:00.000Z", {
+    lineage: { ...parent.lineage, parentThreadId: parent.id, relationshipToParent: "subagent" },
+    source: {
+      ...parent.source,
+      queue: {
+        queuedAt: "2026-12-19T09:00:00.000Z",
+        waitsFor: [],
+        hold: { type: "start_failed", message: "" },
+      },
+    },
+  });
+
+describe("threadRowIsFaded", () => {
+  it("greys what is done or put away, but never a failure", () => {
+    const listed = { settled: false, snoozed: false };
+    const settled = { settled: true, snoozed: false };
+    expect(threadRowIsFaded("done", listed)).toBe(true);
+    expect(threadRowIsFaded("replied", listed)).toBe(false);
+    expect(threadRowIsFaded("replied", settled)).toBe(true);
+    expect(threadRowIsFaded("failed", listed)).toBe(false);
+    expect(threadRowIsFaded("failed", settled)).toBe(false);
   });
 });
 
@@ -62,12 +80,9 @@ describe("botPageTasks", () => {
   ];
 
   it("lists the bot's own tasks, the ones at work first and each group newest first", () => {
-    expect(botPageTasks(shells, atelier, arthur, false, undefined).map((task) => task.id)).toEqual([
-      "working",
-      "waiting",
-      "recent-done",
-      "old-done",
-    ]);
+    expect(
+      botPageTasks(shells, atelier, arthur, false, undefined).map(({ thread }) => thread.id),
+    ).toEqual(["working", "waiting", "recent-done", "old-done"]);
   });
 
   it("lists the threads the bot launched, as its sheet counts them, but not its main chat", () => {
@@ -76,7 +91,9 @@ describe("botPageTasks", () => {
       source: { ...main.source, originBot: { botId: arthur }, spawnedBy: { threadId: main.id } },
     });
     expect(
-      botPageTasks([main, launched], atelier, arthur, false, main.id).map((task) => task.id),
+      botPageTasks([main, launched], atelier, arthur, false, main.id).map(
+        ({ thread }) => thread.id,
+      ),
     ).toEqual(["launched"]);
   });
 
@@ -85,9 +102,37 @@ describe("botPageTasks", () => {
       ...shells,
       thread("pinned-done", "2026-12-10T09:00:00.000Z", { pinnedAt: "2026-12-19T09:00:00.000Z" }),
     ];
-    expect(botPageTasks(pinned, atelier, arthur, false, undefined).map((task) => task.id)[0]).toBe(
-      "pinned-done",
+    expect(
+      botPageTasks(pinned, atelier, arthur, false, undefined).map(({ thread }) => thread.id)[0],
+    ).toBe("pinned-done");
+  });
+
+  it("keeps a settled thread, and gives a thread the failed subagent its dot shows", () => {
+    const settledAt = "2026-12-19T09:00:00.000Z";
+    const parent = thread("parent", "2026-12-19T09:00:00.000Z");
+    const failed = failedChild(parent);
+    const settled = thread("settled", "2026-12-18T09:00:00.000Z", { settledAt });
+    const tasks = botPageTasks([parent, failed, settled], atelier, arthur, false, undefined);
+    expect(tasks.map(({ thread }) => thread.id)).toEqual(["parent", "settled"]);
+    expect(tasks.map((task) => taskDotThread(task).id)).toEqual(["parent-child", "settled"]);
+  });
+
+  it("keeps a thread at work on top when one of its subagents failed", () => {
+    const working = shells.find(({ id }) => id === "working")!;
+    const tasks = botPageTasks(
+      [...shells, failedChild(working)],
+      atelier,
+      arthur,
+      false,
+      undefined,
     );
+    expect(tasks.map(({ thread }) => thread.id)).toEqual([
+      "working",
+      "waiting",
+      "recent-done",
+      "old-done",
+    ]);
+    expect(taskDotThread(tasks[0]!).id).toBe("working-child");
   });
 
   it("shows an offline machine's task as last seen, not as a lost connection", () => {
@@ -99,7 +144,93 @@ describe("botPageTasks", () => {
       true,
       undefined,
     );
-    expect(task?.connectionPhase).toBeUndefined();
+    expect(task?.thread.connectionPhase).toBeUndefined();
+  });
+});
+
+describe("botTaskList", () => {
+  const pay = { id: "pay", name: "Payment" };
+  const site = { id: "site", name: "Site" };
+  const day = (hour: number) => `2026-12-19T${String(hour).padStart(2, "0")}:00:00.000Z`;
+  const done = { settledAt: day(8) };
+  const list = (
+    shells: ReadonlyArray<EnvironmentThreadShell>,
+    input: { openGroups?: Record<string, boolean>; limit?: number; waiting?: string } = {},
+  ) =>
+    botTaskList({
+      tasks: botPageTasks(shells, atelier, arthur, false, undefined),
+      waitsOnBot: (task) => task.thread.id === input.waiting,
+      keyOf: (groupId) => botThreadGroupKey(atelier, arthur, groupId),
+      openGroups: input.openGroups ?? {},
+      limit: input.limit ?? 50,
+    });
+  const ids = (threads: ReadonlyArray<{ readonly id: string }>) => threads.map(({ id }) => id);
+
+  const shells = [
+    thread("site-1", day(1), { group: site, ...done }),
+    thread("site-2", day(2), { group: site, ...done }),
+    thread("pay-done", day(3), { group: pay, ...done }),
+    thread("pay-working", day(4), { group: pay, runtime: runtime("running") }),
+    thread("alone", day(5)),
+  ];
+
+  it("files the threads under their groups, done ones included, and folds a finished group last", () => {
+    const { ungrouped, groups } = list(shells);
+    expect(ids(ungrouped.map(({ thread }) => thread))).toEqual(["alone"]);
+    expect(
+      groups.map(({ group, tasks, doneCount, open }) => [
+        group.name,
+        ids(tasks.map(({ thread }) => thread)).toSorted(),
+        doneCount,
+        open,
+      ]),
+    ).toEqual([
+      ["Payment", ["pay-done", "pay-working"], 1, true],
+      ["Site", ["site-1", "site-2"], 2, false],
+    ]);
+  });
+
+  it("keeps a group open while one of its threads waits for another bot", () => {
+    const { groups } = list(shells, { waiting: "site-1" });
+    expect(groups.find(({ group }) => group.id === "site")).toMatchObject({
+      doneCount: 1,
+      open: true,
+    });
+  });
+
+  it("keeps what the user opened or folded by hand", () => {
+    const openGroups = {
+      [botThreadGroupKey(atelier, arthur, "pay")]: false,
+      [botThreadGroupKey(atelier, arthur, "site")]: true,
+      [botThreadGroupKey(atelier, BotId.make("romane"), "site")]: false,
+    };
+    const shown = list(shells, { openGroups });
+    expect(shown.groups.map(({ group, open }) => [group.id, open])).toEqual([
+      ["pay", false],
+      ["site", true],
+    ]);
+    expect(ids(shownBotThreads(shown)).toSorted()).toEqual(["alone", "site-1", "site-2"]);
+  });
+
+  it("counts a page on the threads in no group, so a group is never cut", () => {
+    const many = [
+      ...Array.from({ length: 60 }, (_, index) => thread(`t${index}`, day(9))),
+      ...Array.from({ length: 55 }, (_, index) =>
+        thread(`g${index}`, day(1), { group: site, ...done }),
+      ),
+    ];
+    const first = list(many);
+    expect(first.ungrouped).toHaveLength(50);
+    expect(first.hasMore).toBe(true);
+    expect(first.groups[0]).toMatchObject({ doneCount: 55, finished: true });
+    expect(first.groups[0]!.tasks).toHaveLength(55);
+    expect(list(many, { limit: 100 }).hasMore).toBe(false);
+  });
+
+  it("lists every thread flat when none has a group", () => {
+    const flat = list(shells.map((shell) => ({ ...shell, group: null })));
+    expect(flat.groups).toEqual([]);
+    expect(flat.ungrouped).toHaveLength(5);
   });
 });
 
@@ -175,7 +306,7 @@ describe("botLaunchProjects", () => {
 });
 
 describe("botTaskAccessibilityLabel", () => {
-  it("keeps the state in the label and skips what is empty", () => {
+  it("says the state before the title and skips what is empty", () => {
     expect(
       botTaskAccessibilityLabel({
         title: "COU-868 · Login",
@@ -184,13 +315,13 @@ describe("botTaskAccessibilityLabel", () => {
         message: "Waiting for review.",
         time: "10:12",
       }),
-    ).toBe("COU-868 · Login, Decision needed, Waiting for review., 10:12");
+    ).toBe("Decision needed, COU-868 · Login, Waiting for review., 10:12");
     expect(
       botTaskAccessibilityLabel({ title: "Task", state: "Done", flags: [], message: "", time: "" }),
-    ).toBe("Task, Done");
+    ).toBe("Done, Task");
   });
 
-  it("says settled, snoozed and pinned after the state", () => {
+  it("says settled, snoozed and pinned after the title", () => {
     expect(
       botTaskAccessibilityLabel({
         title: "Task",
@@ -199,6 +330,6 @@ describe("botTaskAccessibilityLabel", () => {
         message: "Merged.",
         time: "10:12",
       }),
-    ).toBe("Task, Done, Settled, Snoozed, Pinned, Merged., 10:12");
+    ).toBe("Done, Task, Settled, Snoozed, Pinned, Merged., 10:12");
   });
 });

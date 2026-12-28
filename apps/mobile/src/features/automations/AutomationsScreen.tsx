@@ -30,6 +30,7 @@ import { AutomationIcon } from "./AutomationIcon";
 import { useApprovalLine, useAutomationLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
+import { AutomationsPauseAll } from "./AutomationsPauseAll";
 import { CodeWorkflowRows, countOf } from "./CodeWorkflowRows";
 
 type Show = "all" | "active" | "paused";
@@ -217,6 +218,15 @@ function Machine(props: {
             : machine.list.stopped === true
               ? note(gt`Automations are stopped for now. Yunoo tries again by itself.`, true)
               : null}
+          {machine.isAway ? null : (
+            <AutomationsPauseAll
+              environmentId={machine.environmentId}
+              automations={machine.list.automations}
+              machine={props.isNamed ? machine.label : undefined}
+              hasCode={codeCount > 0}
+              onChanged={listed.refresh}
+            />
+          )}
           {shown.map((automation) => (
             <AutomationRow
               key={automation.id}

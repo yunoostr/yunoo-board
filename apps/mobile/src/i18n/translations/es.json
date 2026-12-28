@@ -253,7 +253,7 @@
   "2b90e6673f2ebded": "Imagen en imagen no está disponible.",
   "51a23cd4d7f5e252": "No se pudo leer el portapapeles",
   "4ade356cf0d939f4": "No se pudo iniciar el visor del navegador. Vuelve a conectarte para intentarlo de nuevo.",
-  "297002eb1e342a9e": "El visor del navegador se detuvo inesperadamente.",
+  "b26522cdfeb6586e": "Esta app no pudo iniciar el visor del navegador. Vuelve a conectarte para intentarlo de nuevo. Si sigue ocurriendo, actualiza la app.",
   "4e88f26ae597d49b": "El visor del navegador se detuvo. Vuelve a conectarte para intentarlo de nuevo.",
   "59cdc22ed3bd6bde": "Aceptar",
   "c79c264491fe6fdf": "Nombre de usuario",
@@ -2390,8 +2390,6 @@
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
   "1c1929d5704758d3": "Entornos vinculados",
   "c7bf5f50c9f01bd4": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Actívalo en cada máquina. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
@@ -7637,6 +7635,8 @@
   "f35ed412353e4761": "El entorno no respondió a la solicitud de la PR.",
   "fbd8f6c6e68baa18": "Se eliminó el entorno.",
   "d08ccb18ce9f350f": "La conexión HTTP del entorno no está lista.",
+  "21827046383a713a": "No pudo empezar",
+  "b4d05a8f69b520c7": "Fuera de la cola",
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
@@ -10981,6 +10981,31 @@
   "96b2a252dde3ec7f": "Solo por esta vez. Para las próximas, cambia la automatización en un ordenador.",
   "3873edb6a2c785bc": "Esto ya no es lo que se aprobó antes en esta ejecución. Si la reanuda, el paso corregido se hará sin volver a pedir aprobación.",
   "d8bf52041e4d5dde": ["quizás: ", ["line"]],
+  "8e4277cf7192b12d": "Algo salió mal.",
+  "09d8a44770921cd7": "No se pudieron pausar las automatizaciones",
+  "3fa37f3ea0acee45": "¿Pausar todas las automatizaciones?",
+  "27516101033228bb": ["¿Pausar todas las automatizaciones en ", ["machines"], "?"],
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "No se pudieron volver a activar las automatizaciones",
+  "3ed7c4953374a3f2": "Algunas siguen en pausa",
+  "e9dceac97b0d0567": [
+    "No pueden ejecutarse tal como están: ",
+    ["names"],
+    ". Ábrelas para ver por qué."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización se pausó con «Pausar todas»"],
+        "many": [["count"], " automatizaciones se pausaron con «Pausar todas»"],
+        "other": [["count"], " automatizaciones se pausaron con «Pausar todas»"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Las que ya estaban en pausa siguen en pausa. Lo que tocaba mientras tanto no se recupera.",
+  "ce87715e8adeb654": "Volver a activarlas",
   "71d7be15521c37d8": "No puede iniciarse",
   "0f5b427987aa98b9": "Borrador",
   "bdd70951eef90656": "Activa",
@@ -11008,6 +11033,10 @@
   "83e7fe6401f0176f": "Enlace",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Lo que devolvió",
+  "7fca4f2e7626d5a2": "Hora prevista",
+  "9f4ebe9509570018": "Iniciada con retraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Hora de inicio",
   "43b09b5c335f7564": "Una respuesta",
   "d2d98313911a1fe2": "Lo que ha enviado",
   "7fc107b7cd837e7b": "No ve lo que vigila: su cuenta no está conectada",
@@ -11747,10 +11776,6 @@
   "5ed58f4bd714f5b2": "No se pudo guardar la tarea en la bandeja de salida.",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -11821,10 +11846,6 @@
   "863dfb9980315e7c": "Con un bot",
   "7c3bf162baeac199": "Sin bot",
   "76b93e1b30d08cb9": "Abrir un hilo",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Tu turno",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Hilos",
   "68123866aa78d2ed": [
@@ -14800,6 +14821,13 @@
     " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
   ],
   "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Mira en ",
+    ["machine"],
+    " antes de reanudar. Al reanudar, se vuelve a esperar a ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "El hilo de este paso ya no está en ",
     ["machine"],
@@ -14881,6 +14909,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Ninguna está activa: volver a ponerlas en marcha no inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatización está activa, tareas programadas incluidas. No inicia nada más hasta que la vuelvas a activar."
+        ],
+        "many": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ],
+        "other": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No hay ninguna ejecución en curso.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución está en curso: llega hasta el final."],
+        "many": [["count"], " ejecuciones están en curso: llegan hasta el final."],
+        "other": [["count"], " ejecuciones están en curso: llegan hasta el final."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio que espera su turno se descarta."],
+        "many": [["count"], " inicios que esperan su turno se descartan."],
+        "other": [["count"], " inicios que esperan su turno se descartan."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Los archivos de flujos de trabajo no se pausan: se detienen desde su propia página.",
   "695f89bf972df339": "Las automatizaciones están detenidas",
   "d07e0c35775f1e89": "Nada empieza hasta que vuelvas a ponerlas en marcha. Lo que tocaba mientras tanto no se recupera.",
   "7575262873ed33c2": "Leyendo lo que seguiría…",
@@ -14976,5 +15048,119 @@
   "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
   "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
   "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
-  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
+  "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
+  "02a2c168c5ae3305": [["name"], " no puede guardar"],
+  "4a2d1efa2d073d73": "Yunoo no puede guardar",
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas.",
+  "47dac3444d320d41": "Espera tu respuesta",
+  "e76a49b86c75799f": "Falló",
+  "1f42f237d92f5e2c": "Eliminado",
+  "fc0d41e9fa5039e8": "Pull request cerrada",
+  "e7381988a698b3e9": "Te toca",
+  "29e84417e605e8b7": "En curso",
+  "96dbf65ec6b89f1e": "En cola",
+  "5dd2b6fc2ff87e3f": "No empezará por sí solo.",
+  "1bdda3557e6beae6": "No empezará por sí solo: está archivado.",
+  "b6413f018e34bc0b": "No empezará por sí solo: está resuelto.",
+  "8801581702bc8a3f": ["«", ["title"], "» espera tu respuesta."],
+  "cb80ed10c0faa80e": ["No empezará mientras «", ["title"], "» siga con errores."],
+  "c6ae124a277303a4": ["No empezará por sí solo: «", ["title"], "» se eliminó."],
+  "503ca4f9310e3a9c": [
+    "No empezará por sí solo: la pull request de «",
+    ["title"],
+    "» se cerró sin fusionarse."
+  ],
+  "3252d3d6c1c37fea": ["No empezará por sí solo: «", ["title"], "» está fuera de la cola."],
+  "3c191e6656eed394": "Empezará por sí solo en cuanto haya un lugar libre.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Espera un lugar: ", ["name"], " ya trabaja en ", ["count"], " hilo."],
+        "other": ["Espera un lugar: ", ["name"], " ya trabaja en ", ["count"], " hilos."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Empezará por sí solo.",
+  "47b0970bc42e7973": ["Empezará por sí solo después de «", ["title"], "»."],
+  "998820b1e263786a": ["Empezará por sí solo después de estos ", ["count"], " hilos."],
+  "819c73af4bf26c6c": [
+    "Empezará por sí solo cuando estos ",
+    ["count"],
+    " hilos hayan terminado: pull request fusionada o, si no la hay, hilo resuelto."
+  ],
+  "b9eb994f8b8859d1": ["Empezará por sí solo cuando resuelvas «", ["title"], "»."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Empezará por sí solo cuando se fusione la pull request de «", ["title"], "»."],
+        "other": ["Empezará por sí solo cuando se fusionen las pull requests de «", ["title"], "»."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estos hilos se esperarían unos a otros: ", ["threads"], "."],
+  "7fe5aba70155eded": "Terminado",
+  "9102cb28311fb590": "En revisión",
+  "f12df4b987296293": "Detenido",
+  "ee97df78d0ea255d": "Ha respondido",
+  "b78caf7208c153bf": "Falló: límite de uso alcanzado",
+  "74314e937c421c09": "Sin empezar",
+  "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Hilos terminados: ", ["done"], " de ", ["count"]],
+        "other": ["Hilos terminados: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "e383e5fef833243b": "Cambiar nombre del grupo",
+  "016a8894ec3445da": "Desagrupar hilos",
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
+  "f5abe37d221769d7": "Nuevo grupo…",
+  "c15e52da0ef2e91b": "Mover a un grupo…",
+  "f6781685f0d26730": "Añadir a un grupo…",
+  "acddde18cffaf642": "Mover a un grupo",
+  "3f6d72fd4277b411": "Añadir a un grupo",
+  "78b96e6088c4cb45": "Quitar del grupo",
+  "109d9b2e249f0b3b": "No se pudieron actualizar algunos hilos",
+  "8cb420b682e45210": "Nuevo grupo",
+  "1d712cbfb1c36bc6": "Nombre del grupo",
+  "eb26bc25a3c88d0a": "Crear",
+  "241b018fe3e32d4f": "Cambiar nombre",
+  "5d2aa48d77e7bf58": "Solo desaparece el grupo. Sus hilos se conservan y los que están en marcha continúan.",
+  "8011c2eacf6e2360": "No se pudo cambiar el grupo del hilo",
+  "5636903958eb342a": "No se pudo crear el grupo",
+  "31c3d13236056434": "No se pudo cambiar el nombre del grupo",
+  "81d61ac6aee74e08": "No se pudieron desagrupar los hilos",
+  "9da603fe8e28d694": ["El nombre de un grupo tiene de 1 a ", ["max"], " caracteres."],
+  "63e30d66923c4252": "Desagrupar",
+  "fd3b7f2412b8220b": "Resuelto",
+  "fabbd6762d6c28c9": "Pospuesto",
+  "d709e596dea21f8d": "Fijado",
+  "cc177b00eebef215": "Responder",
+  "4bb4b6aa1543da87": "Ver el error",
+  "f188695fee2dba31": "Abrir el hilo",
+  "be45d6b233901055": "Puede que el hilo no se haya iniciado",
+  "60950eaff77b1222": "No se pudo iniciar el hilo",
+  "fcc33dabec2335ed": "Iniciar ahora",
+  "036aa8adeba0fac7": "Volver a poner en la cola",
+  "beb47892b0e5f336": "Cambiar",
+  "50fb32d957ddb309": "Espera a",
+  "fbf22835aea56cad": "Después",
+  "06223ec519337577": "Inicia primero este hilo para escribir en él",
+  "98b7ade6739bd994": "Tu borrador se conserva hasta entonces.",
+  "40a8c77fe8ac51dc": "Este hilo empieza después de",
+  "f360d11f3719d410": "Si no eliges ningún hilo, empezará en cuanto haya un lugar libre.",
+  "662c6cf70bc1e828": "Empezará por sí solo cuando todos hayan terminado: pull request fusionada o, si no la hay, hilo resuelto.",
+  "5bf87d7339d9c0b0": "No hay ningún otro hilo que esperar.",
+  "02709d3597c31452": "Ningún hilo coincide.",
+  "2eb296cec14ac2f3": "La conexión se perdió antes de recibir la respuesta. Nada se vuelve a enviar solo: mira el hilo cuando vuelva la conexión."
 }

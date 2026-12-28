@@ -120,6 +120,12 @@ export const BotModel = Schema.Struct({
 export const BotSettingsNotice = Schema.Literals(["missing", "damaged", "changed"]);
 export type BotSettingsNotice = typeof BotSettingsNotice.Type;
 
+export const BOT_THREADS_AT_ONCE_DEFAULT = 3;
+export const BOT_THREADS_AT_ONCE_MAX = 20;
+export const BotThreadsAtOnce = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: BOT_THREADS_AT_ONCE_MAX }),
+);
+
 /** What a bot's old settings in `bot.json` would give it, shown before the person takes them. */
 export const BotOldSettings = Schema.Struct({
   permissions: RuntimeMode,
@@ -155,6 +161,11 @@ export const Bot = Schema.Struct({
    * older `bot.json` files, which read as false.
    */
   mergesAlone: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /**
+   * How many of the threads it opened with `create_threads` may be at work at once; the others
+   * wait in the queue. Absent: `BOT_THREADS_AT_ONCE_DEFAULT`.
+   */
+  threadsAtOnce: Schema.optionalKey(BotThreadsAtOnce),
   /**
    * The bot's main chat: a No project thread that runs in the bot's folder. Set by the server
    * when the chat is first opened (`bots.openMainThread`); absent until then.
@@ -211,6 +222,7 @@ export const BotUpdateInput = Schema.Struct({
   skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   /** Only through `bots.update`, which takes `settings:write`: no agent token carries it. */
   mergesAlone: Schema.optionalKey(Schema.Boolean),
+  threadsAtOnce: Schema.optionalKey(BotThreadsAtOnce),
   // Applied to the list as the server holds it, so two quick clicks never overwrite each other.
   addProjects: Schema.optionalKey(Schema.Array(ProjectId)),
   removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),

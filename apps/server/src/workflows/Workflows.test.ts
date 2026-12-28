@@ -1112,6 +1112,8 @@ const harness = Effect.fnUntraced(function* (
   agentService: (agents: ReturnType<typeof fakeAgents>) => WorkflowAgents["Service"] = (agents) =>
     agents.service,
   secrets: ReadonlyArray<string> = [],
+  /** What reading the secrets takes first. */
+  reading: Effect.Effect<void> = Effect.void,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1164,7 +1166,7 @@ const harness = Effect.fnUntraced(function* (
       Layer.provide(NodeCrypto.layer),
       Layer.provide(
         Layer.succeed(KnownSecrets.KnownSecrets, {
-          mask: Effect.succeed(KnownSecrets.maskOf(secretMask(secrets))),
+          mask: Effect.as(reading, KnownSecrets.maskOf(secretMask(secrets))),
         }),
       ),
     );
@@ -1350,8 +1352,9 @@ it.effect("a signal to a paused run is kept for the resume and does not run the 
           "delivered",
         );
         yield* workflows.resume(runId);
-        const again = yield* workflows.waitFor(runId, (run) => run.pauses === 2);
-        assert.equal(again.status, "paused");
+        // Not by its count of pauses in a row: the wait ends beside the step, and starts it again.
+        yield* workflows.waitFor(runId, status("paused"));
+        assert.equal((yield* Ref.get(counts))["bad tries"], 2);
         yield* workflows.resume(runId);
         const done = yield* workflows.waitFor(runId, status("completed", "paused"));
         assert.deepStrictEqual([done.status, done.result], ["completed", "1 x"]);
@@ -2377,6 +2380,36 @@ it.effect("a step that takes failure as an answer has one when its machine is ne
   }),
 );
 
+it.effect("a turn that a person wrote in is not given up at its step's time limit", () =>
+  Effect.gen(function* () {
+    for (const onFailure of ["pause", "return"] as const) {
+      const agents = WorkflowAgents.of({
+        start: () => Effect.die("the agent already started"),
+        uses: () => Effect.succeed({ used: [], unused: [] }),
+        asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
+        result: () => Effect.never,
+        interrupt: () =>
+          Effect.fail(
+            new WorkflowAgentError({ reason: "someone else's", machine: "Mac", notAsked: true }),
+          ),
+      });
+      const settling = yield* settleTurn({
+        agent: {
+          step: "write",
+          turn: { threadId: "thread-1", turnId: "turn-1", environment: "mac", bot: "hugo" },
+          startedAt: yield* Clock.currentTimeMillis,
+          timeoutMs: 60 * 60_000,
+          owesOutput: false,
+          onFailure,
+        },
+      }).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+      yield* TestClock.adjust("2 hours");
+      // It pauses the run: a step that takes failure as an answer would do the work again.
+      assert.deepStrictEqual(yield* Fiber.join(settling), { lost: "someone else's" });
+    }
+  }),
+);
+
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -2406,6 +2439,76 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
           ["right", "failed"],
         ]);
       }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step goes on as the turn of an agent beside it ends", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    const did: Array<string> = [];
+    const say = (what: string) => Effect.sync(() => (did.push(what), ""));
+    const beside = workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          step(
+            "work",
+            { returns: Schema.String },
+            say("work begins").pipe(
+              Effect.andThen(Effect.sleep("5 minutes")),
+              Effect.andThen(say("work ends")),
+            ),
+          ),
+          Effect.andThen(
+            agent("write", { brief: "Write.", project: "p1" }),
+            step("next", { returns: Schema.String }, say("next")),
+          ),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "b" });
+        yield* agents.started(runId, "write/0");
+        yield* agents.end(runId, "write/0", { reply: "done" });
+        const run = yield* workflows.waitFor(runId, (each) => each.endedAt !== null);
+        assert.equal(run.status, "completed");
+        assert.deepStrictEqual(did, ["work begins", "next", "work ends"]);
+      }),
+      [beside],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an agent whose result does not fit is told at once, beside a sleep", () =>
+  Effect.gen(function* () {
+    const reading = Effect.yieldNow.pipe(Effect.repeat({ times: 50 }), Effect.asVoid);
+    const { boot, agents } = yield* harness(undefined, undefined, [], reading);
+    // So long that what the agent is told of it is cut, which reads the secrets first.
+    const misfit = Schema.String.check(Schema.makeFilter(() => "no ".repeat(1_000)));
+    const beside = workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          agent("write", { brief: "Write.", project: "p1", returns: misfit }),
+          sleep("long", "1 day"),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "b" });
+        yield* agents.started(runId, "write/0");
+        yield* agents.end(runId, "write/0", { output: "done" });
+        const told = yield* agents
+          .started(runId, "write/0/correct/0")
+          .pipe(Effect.timeoutOption("10 minutes"));
+        assert.include(Option.getOrUndefined(told)?.prompt, "no no no");
+      }),
+      [beside],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

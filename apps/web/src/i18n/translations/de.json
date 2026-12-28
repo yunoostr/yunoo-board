@@ -3371,6 +3371,8 @@
   "f35ed412353e4761": "Die Umgebung hat nicht auf die PR-Anfrage geantwortet.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "d08ccb18ce9f350f": "Die HTTP-Verbindung der Umgebung ist nicht bereit.",
+  "21827046383a713a": "Konnte nicht starten",
+  "b4d05a8f69b520c7": "Nicht mehr in der Warteschlange",
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
@@ -7615,6 +7617,18 @@
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
   "44d341907571bd4f": "Thread konnte nicht umbenannt werden",
   "19180f7cff28da58": "Thread konnte nicht erledigt werden",
+  "8bede1e2bcf7f4cd": "Threads konnten nicht erledigt werden",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread arbeitet noch. Er bleibt offen."],
+        "other": [["count"], " Threads arbeiten noch. Sie bleiben offen."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["„", ["title"], "“ arbeitet noch. Er bleibt offen."],
   "a2443e01cb5501bc": "Erledigt-Status konnte nicht aufgehoben werden",
   "99b72aeecee88e20": "Thread konnte nicht geweckt werden",
   "aaaf9d1c347e7d96": "Thread konnte nicht angeheftet werden",
@@ -7752,12 +7766,26 @@
   "109d9b2e249f0b3b": "Einige Threads konnten nicht aktualisiert werden",
   "69b4919df47f81df": "Prüfe die Verbindung und versuche es erneut.",
   "e383e5fef833243b": "Gruppe umbenennen",
+  "06d824749013e56a": "Neuer Thread in Gruppe",
+  "11808094777900f8": "Gruppe wieder öffnen",
+  "6e8a03b314b28718": "Gruppe abschließen",
+  "215831c1ff3fa4da": "Nur die Gruppe verschwindet. Ihre Threads bleiben erhalten, und laufende arbeiten weiter.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Fertige Threads: ", ["done"], " von ", ["count"]],
+        "other": ["Fertige Threads: ", ["done"], " von ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " von ", ["count"]],
   "016a8894ec3445da": "Gruppierung aufheben",
   "3f6d72fd4277b411": "Zur Gruppe hinzufügen",
   "1d712cbfb1c36bc6": "Gruppenname",
   "ab72d114d0d156a9": "Speichern",
   "17a26127d9e6c769": "Gruppe erstellen",
-  "b1d47cb8da547ee1": "Threads bleiben in ihren aktuellen Listen.",
   "91dd9851247de1ac": "diese Umgebung",
   "02158996aa76f7f1": "Wird gesucht…",
   "4fb8f22ba6bb3b31": "Suche fehlgeschlagen",
@@ -9759,7 +9787,6 @@
   "5720adb7685abf3b": "Vorab nicht bekannt",
   "9837760fcc366780": "Der Test lief hier durch",
   "f534f0a31bee9139": "Etwas fehlt",
-  "7ecdff2691687619": "Eine Angabe bleibt leer",
   "e41ca0c0c13ad401": ["Geht weiter mit „", ["name"], "“"],
   "18e59ad8bd829de9": "Die Schritte der Automatisierung",
   "d14a69aabac45068": "Verkleinern",
@@ -9819,24 +9846,6 @@
     ":"
   ],
   "3947010c65ccb2c6": ["„", ["name"], "“"],
-  "80ff80ab85b40f84": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Der Schritt ",
-          ["steps"],
-          " verwendet etwas, das der Auslöser der Automatisierung nie liefert: An dieser Stelle steht dann nichts."
-        ],
-        "other": [
-          "Die Schritte ",
-          ["steps"],
-          " verwenden etwas, das der Auslöser der Automatisierung nie liefert: An dieser Stelle steht dann nichts."
-        ]
-      }
-    ]
-  ],
   "dc7e7191d4d0f65e": "es wird nichts weiter geschrieben",
   "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
@@ -9983,7 +9992,6 @@
   "9dc22774232e58d9": "Diese Automatisierung konnte nicht gelesen werden.",
   "f65a5f58a1a1ca3d": "An einem anderen testen",
   "9136d176885f47ad": "Daran testen",
-  "24873842ade524da": "Schritt ansehen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
@@ -10195,7 +10203,6 @@
   "3cbf8b95cfbdd24b": ["Nach einem „Nein“ zu „", ["name"], "“"],
   "7faadb9a3821ed4d": "Kein anderer bisheriger Schritt folgt",
   "0951c78daa7555e6": "Die ganze Automatisierung",
-  "1af1c7b3f044511a": "Was leer bleibt",
   "0bb3477fe4533a5d": [["name"], " schlägt eine Änderung vor"],
   "fa61f3c629164368": ["Im eigenen Thread vorbereitet, ", ["when"]],
   "dbce20cd99b17549": "Ohne Ihre Zustimmung ändert sich nichts",
@@ -10542,17 +10549,11 @@
   "e65d38126fed2b8f": "Diese geplante Aufgabe kann vorerst nicht eingeschaltet werden.",
   "5ea29d7e4ac2bbc2": "Dafür ist eine neuere Yunoo-Version nötig.",
   "ad5c83b638d8b5a2": "Sie kann so noch nicht eingeschaltet werden.",
-  "25ee0b26a1d408a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Der Auslöser liefert ", ["infos"], " nie: An dieser Stelle steht dann nichts."],
-        "other": ["Der Auslöser liefert ", ["infos"], " nie: An diesen Stellen steht dann nichts."]
-      }
-    ]
+  "29a3d216caff1f8d": [
+    "Der Auslöser liefert ",
+    ["infos"],
+    " nie. Entfernen Sie, was fehlt, oder wählen Sie einen anderen Auslöser."
   ],
-  "5f352a60c4b326b7": "Entfernen Sie, was fehlt, oder wählen Sie einen anderen Auslöser.",
   "71498895a7e139b8": [["infos"], " entfernen"],
   "3c7979e65b20b1be": "Wählen Sie den Bot, der das übernimmt.",
   "c95dfa2abf7e58f8": "Einstellungen des Schritts",
@@ -10748,6 +10749,50 @@
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "d26ab2b34291d5e5": "Zu prüfen",
+  "dcd6ea8492b51eed": ["Die Automatisierungen von ", ["machine"], " konnten nicht pausiert werden"],
+  "27516101033228bb": ["Alle Automatisierungen auf ", ["machines"], " pausieren?"],
+  "3fa37f3ea0acee45": "Alle Automatisierungen pausieren?",
+  "26ba30007ee1bc28": "Alle pausieren",
+  "d1d3ec6097e271ae": "Die Automatisierungen konnten nicht wieder eingeschaltet werden",
+  "3ed7c4953374a3f2": "Einige bleiben pausiert",
+  "e9dceac97b0d0567": [
+    "So, wie sie sind, können sie nicht laufen: ",
+    ["names"],
+    ". Der Grund steht auf ihrer Seite."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung wurde mit „Alle pausieren“ pausiert"],
+        "other": [["count"], " Automatisierungen wurden mit „Alle pausieren“ pausiert"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Automatisierung wurde mit „Alle pausieren“ auf ",
+          ["machine"],
+          " pausiert"
+        ],
+        "other": [
+          ["count"],
+          " Automatisierungen wurden mit „Alle pausieren“ auf ",
+          ["machine"],
+          " pausiert"
+        ]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Alle pausieren",
+  "9ef358d2c7fe5e72": "Was vorher schon pausiert war, bleibt pausiert. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
+  "94a355dc1f572c1a": "Wieder einschalten",
   "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
   "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "bcc97e9d06af2733": [
@@ -10822,6 +10867,10 @@
   "61de31c970e377fb": "Autor",
   "d37430d49c7b81e2": "Zugewiesene Personen",
   "543181390566de04": "Was er zurückgab",
+  "7fca4f2e7626d5a2": "Geplante Zeit",
+  "9f4ebe9509570018": "Verspätet gestartet",
+  "ccdca51f0b3f2031": "Gestartet von",
+  "b8015854d3985163": "Startzeit",
   "43b09b5c335f7564": "Eine Antwort",
   "4e5991e52a293103": "(sein Schritt ist nicht mehr da)",
   "d3dce76db36f3631": "(bleibt leer)",
@@ -12731,6 +12780,17 @@
   "aceb78595febfcf9": "Von Yunoo gesendet",
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
+  "06223ec519337577": "Starte diesen Thread zuerst, um darin zu schreiben",
+  "60950eaff77b1222": "Der Thread konnte nicht gestartet werden",
+  "50fb32d957ddb309": "Wartet auf",
+  "fbf22835aea56cad": "Danach",
+  "ce2793f5cbdab865": "Antworten",
+  "d22d2a79a27dcc7b": "Fehler ansehen",
+  "8406448579abbb62": "Thread öffnen",
+  "bba1e3a22505b87f": "Wird gestartet …",
+  "3cbe2c0085e80233": "Jetzt starten",
+  "2d11c43556c2108b": "Wieder einreihen",
+  "b195bb265ce51ca1": "Ändern",
   "a5f0bcfda41e0b8c": "Vorlesen fortsetzen",
   "945aec5c9eb93728": "Vorlesen pausieren",
   "e8390228d598643b": "Vorlesen",
@@ -18479,6 +18539,10 @@
   "385b8dd75c6d4c5d": "Wie viel der Bot ohne Nachfrage tun darf.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
+  "b24368adedb14af5": "Threads gleichzeitig",
+  "67d95b1badf4921d": "An wie vielen der von ihm geöffneten Threads der Bot gleichzeitig arbeitet. Die anderen warten in der Warteschlange und starten von selbst.",
+  "cafcfcef44d6c97c": "Weniger Threads gleichzeitig",
+  "da583f96e4c5b5b7": "Mehr Threads gleichzeitig",
   "c62bdb086fa144a4": "Speicherordner",
   "7c755515d2f3b923": "Eine Datei pro Thema und Datum, verlinkt aus MEMORY.md.",
   "7a239ad2f0a2f18c": [
@@ -20095,8 +20159,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
-  "450a2adc716f74ab": "Hält zusammengehörige Threads dieses Rechners in der Seitenleiste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Solange es aus ist, behalten seine Threads ihre Gruppen, aber nichts zeigt sie an.",
-  "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "d15c3375b72fa1de": "Ordner-Threads in zwei Zeilen anzeigen: der Titel, darunter die Elemente, die du in „Darstellung“ auf der Thread-Karte der Seitenleiste platzierst.",
   "6601877529f4e924": "Zweizeilige Ordnerzeilen",
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
@@ -21429,6 +21491,11 @@
   "a75a0689bcb3fae9": "Jede Ausführung startet eine neue Sitzung in diesem Thread, ohne den Kontext früherer Ausführungen.",
   "5c4e7c23312b0d86": "Ziel-Thread",
   "8b479a8cc85ec5d8": "Threads durchsuchen",
+  "332189ae2033dfae": "Dieser Thread startet nach",
+  "e2a3a4aa27b4d4d9": "Ohne ausgewählten Thread startet er, sobald ein Platz frei ist.",
+  "82199f16002511da": "Er startet von selbst, sobald alle fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt.",
+  "9dd339243a3740ae": "Es gibt keinen anderen Thread, auf den er warten könnte.",
+  "29c3ff141164c916": "Kein passender Thread.",
   "93b04434101c9bf1": "Alle Threads durchsuchen...",
   "541e21fa1e96b792": "Geplante Aufgabe ist unvollständig",
   "e27927a14d0cbb8a": "Füge einen Titel, einen Prompt, ein Projekt und ein Modell hinzu.",
@@ -22189,7 +22256,6 @@
   "6d49999f19231b80": "Zurücksetzen",
   "5a0b65cefe9ba43f": "Anordnung · Elemente zum Verschieben ziehen",
   "7a867ef413c4517b": "Abstand",
-  "0f7bd4a3bc5eb8e5": "Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
   "53943fffe1a49f5a": "Lege ein Element hier ab, um es auszublenden.",
   "a6fdb122dbfc803d": "Abstand",
   "fa7abddc6635a0c7": "Vorschau",
@@ -23800,7 +23866,6 @@
   "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "fb5930b624619d64": "Bots Threads Seitenleiste Liste Modus Worker Subagenten",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
-  "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
   "43eeee8c6cc810b8": "beta schlichte seitenleiste ordner zeilen mehrzeilig branch pull request details",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",
@@ -24157,16 +24222,7 @@
   ],
   "5b43574dce682f85": "Fehler aufgetreten",
   "f923e3ed6cf7fd31": "Thread zurückstellen",
-  "9440a93941cd8f94": "Wird eingerichtet",
-  "9d97a7f9e1151ede": "Ziel",
-  "a64bf8a49e0b84ca": "Arbeitet",
-  "9842880493c5d4b3": "Wartet",
-  "4e36ecfa529e06a6": "Genehmigung",
-  "853f8ef3cf7eddc8": "Eingabe",
-  "4e2cda7e59c8b279": "Limitiert",
-  "f2c2d92538d121a6": "Fehlgeschlagen",
   "615d2fdc0a93bb24": "Aufgeweckt",
-  "3289313a9cc92802": "Fertig",
   "915c92ecde05b381": "Ausstehend",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -25062,6 +25118,13 @@
     " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
   ],
   "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "358b0e4fc863e253": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt. Danach wird wieder auf ",
+    ["machine"],
+    " gewartet."
+  ],
   "ec3dfc92e5d64016": [
     "Der Thread dieses Schritts ist nicht mehr auf ",
     ["machine"],
@@ -25273,6 +25336,44 @@
     ]
   ],
   "7d8de0e6389c117d": "Keine ist aktiv: Beim Neustart wird nichts gestartet.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Automatisierung ist aktiv, geplante Aufgaben eingeschlossen. Sie startet nichts mehr, bis sie wieder eingeschaltet wird."
+        ],
+        "other": [
+          ["count"],
+          " Automatisierungen sind aktiv, geplante Aufgaben eingeschlossen. Sie starten nichts mehr, bis sie wieder eingeschaltet werden."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Es läuft gerade kein Durchlauf.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Durchlauf ist im Gange: Er läuft bis zum Ende."],
+        "other": [["count"], " Durchläufe sind im Gange: Sie laufen bis zum Ende."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Start wird verworfen."],
+        "other": [["count"], " wartende Starts werden verworfen."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow-Dateien werden nicht pausiert: Sie werden auf ihrer eigenen Seite gestoppt.",
   "19868a96e1b02400": "Automatisierungen öffnen",
   "3bfcca6adbe44e9f": "Workflow-Dateien öffnen",
   "201d23b39a70d0df": "Fortsetzen",
@@ -25370,5 +25471,91 @@
   ],
   "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut.",
   "0862364f2b7a1c60": "Lass es leer, wenn der Workflow nichts braucht. Als JSON geschriebener Text wird als JSON übergeben.",
-  "fb7f4b31e9699a56": "Auf diesem Rechner läuft kein als Code geschriebener Workflow."
+  "fb7f4b31e9699a56": "Auf diesem Rechner läuft kein als Code geschriebener Workflow.",
+  "708b1dde6171c5ee": [["count"], " Rechner können nicht speichern"],
+  "02a2c168c5ae3305": [["name"], " kann nicht speichern"],
+  "4a2d1efa2d073d73": "Yunoo kann nicht speichern",
+  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter.",
+  "47dac3444d320d41": "Wartet auf Ihre Antwort",
+  "e76a49b86c75799f": "Fehlgeschlagen",
+  "1f42f237d92f5e2c": "Gelöscht",
+  "fc0d41e9fa5039e8": "Pull Request geschlossen",
+  "e7381988a698b3e9": "Du bist dran",
+  "29e84417e605e8b7": "In Arbeit",
+  "96dbf65ec6b89f1e": "In der Warteschlange",
+  "5dd2b6fc2ff87e3f": "Er startet nicht von selbst.",
+  "1bdda3557e6beae6": "Er startet nicht von selbst: Er ist archiviert.",
+  "b6413f018e34bc0b": "Er startet nicht von selbst: Er ist erledigt.",
+  "8801581702bc8a3f": ["„", ["title"], "“ wartet auf deine Antwort."],
+  "cb80ed10c0faa80e": ["Er startet nicht, solange „", ["title"], "“ fehlgeschlagen ist."],
+  "c6ae124a277303a4": ["Er startet nicht von selbst: „", ["title"], "“ wurde gelöscht."],
+  "503ca4f9310e3a9c": [
+    "Er startet nicht von selbst: Der Pull Request von „",
+    ["title"],
+    "“ wurde geschlossen, ohne gemergt zu werden."
+  ],
+  "3252d3d6c1c37fea": [
+    "Er startet nicht von selbst: „",
+    ["title"],
+    "“ ist nicht mehr in der Warteschlange."
+  ],
+  "3c191e6656eed394": "Er startet von selbst, sobald ein Platz frei ist.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Thread."
+        ],
+        "other": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Threads."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Er startet von selbst.",
+  "47b0970bc42e7973": ["Er startet von selbst nach „", ["title"], "“."],
+  "998820b1e263786a": ["Er startet von selbst nach diesen ", ["count"], " Threads."],
+  "819c73af4bf26c6c": [
+    "Er startet von selbst, sobald diese ",
+    ["count"],
+    " Threads fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt."
+  ],
+  "b9eb994f8b8859d1": ["Er startet von selbst, sobald du „", ["title"], "“ erledigst."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er startet von selbst, sobald der Pull Request von „",
+          ["title"],
+          "“ gemergt ist."
+        ],
+        "other": [
+          "Er startet von selbst, sobald die Pull Requests von „",
+          ["title"],
+          "“ gemergt sind."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Diese Threads würden aufeinander warten: ", ["threads"], "."],
+  "7fe5aba70155eded": "Fertig",
+  "9102cb28311fb590": "Im Review",
+  "f12df4b987296293": "Gestoppt",
+  "ee97df78d0ea255d": "Hat geantwortet",
+  "b78caf7208c153bf": "Fehlgeschlagen: Nutzungslimit erreicht",
+  "74314e937c421c09": "Nicht gestartet",
+  "5e0ee7808bdc1b74": "Der Zustand eines Threads ist der Punkt vor seinem Titel. Ein Thread, der zurückgestellt war und wieder da ist oder dessen Änderung noch synchronisiert werden muss, zeigt das anstelle der Zeit. Ist die Zeit ausgeblendet, steht es am Ende der oberen Zeile.",
+  "33db9717f03232b4": "Ungelesen"
 }

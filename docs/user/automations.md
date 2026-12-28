@@ -10,6 +10,16 @@ A run already started is not stopped by a pause.
 
 A workflow written in code cannot be paused alone. To stop all those of a machine, see [Workflows](./workflows.md#enable-workflows).
 
+## Pause them all
+
+**Pause all**, at the top of the **Automations** page, pauses every automation that is on, [scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) included. On the web and on desktop it covers the machines the page shows; on the phone app each machine has its own button. It first says how many are on and how many runs are under way. Those runs go to their end, and nothing new starts. A start that waits its turn, for instance behind a run, is dropped: it does not start later either, once they are back on. So is a call to a scheduled task that waits for its group. The service can send that call again after that.
+
+The page then says how many were paused this way. **Turn them back on** brings back those, and only those: an automation you had paused before stays paused, and so does one you paused or turned on by yourself in between. The machine remembers them, so you can do it later, from another device, or after a restart. What came due in the meantime is not caught up.
+
+An automation that can no longer be on, such as a one-time task whose date has passed, stays paused, and the page names it.
+
+Workflows written in code are not paused: see [Workflows](./workflows.md#enable-workflows). An automation or a scheduled task created after the pause starts as usual.
+
 ## Start a workflow from an automation
 
 **Add a step**, then **Run a workflow** starts a [workflow written in code](./workflows.md) of the same machine and waits for its end. Choose it in the list, and write what it needs under **What it gives the workflow**: text written as JSON is given as such. The next steps can use what it returned.
@@ -29,9 +39,13 @@ Before it starts the workflow, the automation checks what it gives against what 
 
 While the workflow waits for an answer, the page of the automation's run says so, on the phone app too, and **Reply** opens the question. When two workflows wait, the banner at the top of the page on the web leads to the first one; each step has its own **Reply**. On a machine with many runs, the oldest are left out and the page then shows the step as running. That happens when more than 500 runs wait for a person. It happens sooner, once the run is no longer among the 500 most recent, when an agent asks in its thread, or when the question comes from a workflow that your workflow started.
 
-## An info will be empty
+## A step uses an info its start never gives
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. It happens when you change the start after you drew the steps. The step has a triangle on the canvas, and says which info is missing. Take the info out, or choose a start that gives it: until then, the automation cannot be turned on, nor your changes applied. A setting that held only that info is empty once you take it out, and the editor says so if the step cannot do without it.
+
+An automation published before this rule keeps running, with nothing in place of that info. You can also pause it and turn it back on. You only have to correct it the next time you apply a change.
+
+A step with a triangle is always one that keeps the automation from being turned on: **Turn on** names each one, with what it lacks. Yunoo does not check the infos of a call beyond what every call has, nor those of a scheduled task.
 
 ## Automations are stopped
 

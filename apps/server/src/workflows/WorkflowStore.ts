@@ -437,8 +437,11 @@ export class WorkflowStore extends Context.Service<
       readonly deadline: string | null;
     }) => Effect.Effect<void>;
     readonly waitClosed: (runId: string, name: string) => Effect.Effect<void>;
-    /** The wait takes signals again, under a fresh wake: what woke it was not for it. */
-    readonly waitReopened: (runId: string, name: string, token: string) => Effect.Effect<void>;
+    /**
+     * The wait takes signals again, under a fresh wake: what woke it was not for it. False for one
+     * that is closed, which has to be opened anew.
+     */
+    readonly waitReopened: (runId: string, name: string, token: string) => Effect.Effect<boolean>;
     /** Takes the wait for one signal. False when another signal already has it. */
     /**
      * Claims an open wait for one wake and keeps what it is woken with. False when something else
@@ -703,6 +706,11 @@ export class WorkflowStore extends Context.Service<
     /** The hook's token: the one kept for it, or `fresh` from now on. */
     readonly hookToken: (hookId: string, fresh: string) => Effect.Effect<string>;
     readonly steps: (runId: string) => Effect.Effect<ReadonlyArray<StepRow>>;
+    /** The actions the engine has a result of, in the order it stored them. */
+    readonly actionsDone: (
+      engineTag: string,
+      runId: string,
+    ) => Effect.Effect<ReadonlyArray<string>>;
     /** Whether the run's step of that name waits for a place in a pool. */
     readonly queuesForPlace: (runId: string, name: string) => Effect.Effect<boolean>;
     /**
@@ -1513,13 +1521,13 @@ export const make = Effect.gen(function* () {
       );
     }),
     waitReopened: Effect.fn("WorkflowStore.waitReopened")(function* (runId, name, token) {
-      yield* write(
-        runId,
-        sql`
-          UPDATE workflow_waits SET token = ${token}, signalled_at = NULL, woke_json = NULL
-          WHERE run_id = ${runId} AND name = ${name}
-        `,
-      );
+      const open = yield* sql`
+        UPDATE workflow_waits SET token = ${token}, signalled_at = NULL, woke_json = NULL
+        WHERE run_id = ${runId} AND name = ${name}
+        RETURNING name
+      `.pipe(stored, Effect.orDie);
+      yield* PubSub.publish(changes, runId);
+      return open.length > 0;
     }),
     waitSignalled: Effect.fn("WorkflowStore.waitSignalled")(
       function* (runId, name, woke, signalId) {
@@ -2535,11 +2543,10 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("WorkflowStore.triggerIds"),
     ),
     triggersKeep: Effect.fn("WorkflowStore.triggersKeep")(function* (triggerIds) {
-      const kept = yield* sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers`;
-      for (const { trigger_id } of kept) {
-        if (triggerIds.includes(trigger_id)) continue;
-        yield* sql`DELETE FROM workflow_triggers WHERE trigger_id = ${trigger_id}`;
-      }
+      yield* sql`
+        DELETE FROM workflow_triggers
+        WHERE trigger_id NOT IN (SELECT value FROM json_each(${jsonText(triggerIds)}))
+      `;
     }, Effect.orDie),
     hookToken: Effect.fn("WorkflowStore.hookToken")(function* (hookId, fresh) {
       yield* sql`
@@ -2557,6 +2564,16 @@ export const make = Effect.gen(function* () {
         SELECT 1 FROM workflow_steps WHERE run_id = ${runId} AND name = ${name} AND kind = 'queue'
       `.pipe(Effect.orDie);
       return rows.length > 0;
+    }),
+    actionsDone: Effect.fn("WorkflowStore.actionsDone")(function* (engineTag, runId) {
+      // The engine's own table: it tells a result by its action, but not when it was stored.
+      const rows = yield* sql<{ name: string }>`
+        SELECT payload ->> '$.name' AS name FROM cluster_messages
+        WHERE entity_type = ${`Workflow/${engineTag}`} AND entity_id = ${runId}
+          AND tag = 'activity' AND last_reply_id IS NOT NULL
+        ORDER BY last_reply_id
+      `.pipe(Effect.orDie);
+      return rows.map(({ name }) => name);
     }),
     steps: Effect.fn("WorkflowStore.steps")(function* (runId) {
       // A resumed run waiting to take back a held place is queued at that step again, but the

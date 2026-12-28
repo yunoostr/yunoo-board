@@ -14,6 +14,8 @@ import {
 } from "./thread-list-v2-row-appearance";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { threadGroupChoice, threadGroupMenuActions } from "./thread-group-menu";
+import type { ThreadGroupActions } from "./useThreadGroupActions";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
@@ -1146,6 +1148,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly hideArrange?: boolean;
   /** A list whose new threads cannot start on this thread's branch leaves that item out. */
   readonly hideNewThreadOnBranch?: boolean;
+  /** Set by a list that shows thread groups: the menu then moves the thread between them. */
+  readonly groupActions?: ThreadGroupActions | null;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1164,6 +1168,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
   /** What a screen reader says for the row, in place of the thread list's own. */
   readonly accessibilityLabel?: string;
+  /** The name of the dot `renderBody` draws, said before the title in place of the status. */
+  readonly dotLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1295,6 +1301,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       providerNameLabel,
       hasQueuedMessages: props.hasQueuedMessages === true,
       regeneratingTitle: isRegeneratingTitle,
+      dot:
+        props.dotLabel === undefined
+          ? undefined
+          : { label: props.dotLabel, unread: threadHasUnseenCompletion(thread) },
     },
     m,
   );
@@ -1505,6 +1515,21 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         : [],
     [gt, props.autoSettleOptOutSupported, thread.autoSettleDisabledAt],
   );
+  const threadGroupActions = props.groupActions ?? null;
+  const groupMenuItems = useMemo<MenuAction[]>(
+    () =>
+      threadGroupActions === null
+        ? []
+        : threadGroupMenuActions(
+            {
+              thread,
+              groups: threadGroupActions.groups,
+              inlineSections: Platform.OS === "ios",
+            },
+            m,
+          ),
+    [m, thread, threadGroupActions],
+  );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
   const titleMenuItems = useMemo<MenuAction[]>(
     () => [
@@ -1569,6 +1594,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             },
           ]
         : []),
+      ...groupMenuItems,
       { id: "copy-thread", title: gt`Copy thread`, image: "text.bubble" },
       { id: "copy-thread-id", title: gt`Copy thread ID`, image: "doc.on.doc" },
       ...(canMoveWorkspace
@@ -1671,6 +1697,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
   }, [
     autoSettleMenuItems,
+    groupMenuItems,
     canContinueElsewhere,
     canMoveWorkspace,
     onStartMultiSelect,
@@ -1694,6 +1721,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         onStartMultiSelect?.(thread);
         return;
       }
+      const groupChoice = threadGroupChoice(nativeEvent.event);
+      if (groupChoice !== null) threadGroupActions?.changeThread(thread, groupChoice);
       if (nativeEvent.event === "new-thread-on-branch") onNewThreadOnBranch(thread);
       if (nativeEvent.event === "settle") handleSettle();
       if (nativeEvent.event === "unsettle") handleUnsettle();
@@ -1768,6 +1797,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       onNewThreadOnBranch,
       onStartMultiSelect,
       thread,
+      threadGroupActions,
       navigation,
       handleArchive,
       handleDelete,

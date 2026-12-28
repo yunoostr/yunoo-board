@@ -257,7 +257,7 @@
   "2b90e6673f2ebded": "Obraz w obrazie jest niedostępny.",
   "51a23cd4d7f5e252": "Nie udało się odczytać schowka",
   "4ade356cf0d939f4": "Nie udało się uruchomić przeglądarki podglądu. Połącz się ponownie i spróbuj ponownie.",
-  "297002eb1e342a9e": "Przeglądarka podglądu zatrzymała się nieoczekiwanie.",
+  "b26522cdfeb6586e": "Ta aplikacja nie mogła uruchomić przeglądarki podglądu. Połącz się ponownie i spróbuj ponownie. Jeśli problem się powtarza, zaktualizuj aplikację.",
   "4e88f26ae597d49b": "Przeglądarka podglądu została zatrzymana. Połącz się ponownie i spróbuj ponownie.",
   "59cdc22ed3bd6bde": "Zaakceptuj",
   "c79c264491fe6fdf": "Nazwa użytkownika",
@@ -2517,8 +2517,6 @@
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Grupy wątków",
-  "af6b4f3907152a1f": "Trzymaj powiązane wątki komputera razem na liście wątków, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Grupy twórz i edytuj w wersji internetowej lub na komputerze.",
   "1c1929d5704758d3": "Powiązane środowiska",
   "c7bf5f50c9f01bd4": "Pozwól agentom na maszynie pracować na Twoich innych maszynach, a ich agentom na niej. Włącz to dla każdej maszyny. Gdy wyłączone, nic nowego nie startuje przez łącze; działające zadania się kończą.",
   "eaa192350a5a77de": "Szybki checkout worktree",
@@ -8383,6 +8381,8 @@
   "f35ed412353e4761": "Środowisko nie odpowiedziało na żądanie PR.",
   "fbd8f6c6e68baa18": "Środowisko zostało usunięte.",
   "d08ccb18ce9f350f": "Połączenie HTTP środowiska nie jest gotowe.",
+  "21827046383a713a": "Nie udało się uruchomić",
+  "b4d05a8f69b520c7": "Poza kolejką",
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
@@ -11969,6 +11969,32 @@
   "96b2a252dde3ec7f": "Tylko tym razem. Na przyszłość zmień automatyzację na komputerze.",
   "3873edb6a2c785bc": "To nie jest już to, co wcześniej zatwierdzono w tym uruchomieniu. Po wznowieniu poprawiony krok zostanie wykonany bez ponownej prośby o zatwierdzenie.",
   "d8bf52041e4d5dde": ["być może: ", ["line"]],
+  "8e4277cf7192b12d": "Coś poszło nie tak.",
+  "09d8a44770921cd7": "Nie udało się wstrzymać automatyzacji",
+  "3fa37f3ea0acee45": "Wstrzymać wszystkie automatyzacje?",
+  "27516101033228bb": ["Wstrzymać wszystkie automatyzacje na ", ["machines"], "?"],
+  "26ba30007ee1bc28": "Wstrzymaj wszystkie",
+  "d1d3ec6097e271ae": "Nie udało się ponownie włączyć automatyzacji",
+  "3ed7c4953374a3f2": "Niektóre pozostają wstrzymane",
+  "e9dceac97b0d0567": [
+    "W obecnej postaci nie mogą działać: ",
+    ["names"],
+    ". Otwórz je, aby zobaczyć dlaczego."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatyzacja została wstrzymana przez „Wstrzymaj wszystkie”"],
+        "few": [["count"], " automatyzacje zostały wstrzymane przez „Wstrzymaj wszystkie”"],
+        "many": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"],
+        "other": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Te, które były wstrzymane wcześniej, pozostają wstrzymane. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
+  "ce87715e8adeb654": "Włącz je ponownie",
   "71d7be15521c37d8": "Nie może się uruchomić",
   "0f5b427987aa98b9": "Szkic",
   "bdd70951eef90656": "Aktywna",
@@ -11998,6 +12024,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Co zwrócił",
+  "7fca4f2e7626d5a2": "Planowana godzina",
+  "9f4ebe9509570018": "Uruchomiono z opóźnieniem",
+  "ccdca51f0b3f2031": "Uruchomione przez",
+  "b8015854d3985163": "Godzina uruchomienia",
   "43b09b5c335f7564": "Odpowiedź",
   "d2d98313911a1fe2": "Co przysłało",
   "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
@@ -12846,10 +12876,6 @@
   "5ed58f4bd714f5b2": "Nie udało się zapisać zadania do skrzynki nadawczej.",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -12924,10 +12950,6 @@
   "863dfb9980315e7c": "Z botem",
   "7c3bf162baeac199": "Bez bota",
   "76b93e1b30d08cb9": "Otwórz wątek",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Twoja kolej",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Wątki",
   "68123866aa78d2ed": [
@@ -16018,6 +16040,13 @@
     " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
   ],
   "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ". Po wznowieniu przebieg znów czeka na ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "Wątku tego kroku nie ma już na ",
     ["machine"],
@@ -16111,6 +16140,56 @@
     ]
   ],
   "7d8de0e6389c117d": "Żadna nie jest włączona: ponowne uruchomienie niczego nie zacznie.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatyzacja jest włączona, wliczając zaplanowane zadania. Nie uruchomi nic więcej, dopóki nie włączysz jej ponownie."
+        ],
+        "few": [
+          ["count"],
+          " automatyzacje są włączone, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "many": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "other": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Żadne uruchomienie nie jest w toku.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie jest w toku: dobiegnie do końca."],
+        "few": [["count"], " uruchomienia są w toku: dobiegną do końca."],
+        "many": [["count"], " uruchomień jest w toku: dobiegną do końca."],
+        "other": [["count"], " uruchomienia jest w toku: dobiegną do końca."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czekający na swoją kolej zostanie porzucony."],
+        "few": [["count"], " starty czekające na swoją kolej zostaną porzucone."],
+        "many": [["count"], " startów czekających na swoją kolej zostanie porzuconych."],
+        "other": [["count"], " startu czekającego na swoją kolej zostanie porzucone."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Pliki workflowów nie są wstrzymywane: zatrzymuje się je na ich własnej stronie.",
   "695f89bf972df339": "Automatyzacje są zatrzymane",
   "d07e0c35775f1e89": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
   "7575262873ed33c2": "Odczytywanie, co ruszyłoby dalej…",
@@ -16210,5 +16289,134 @@
   "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
   "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
   "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
-  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."]
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
+  "708b1dde6171c5ee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Na ", ["count"], " maszynie nie można zapisywać"],
+        "other": ["Na ", ["count"], " maszynach nie można zapisywać"]
+      }
+    ]
+  ],
+  "02a2c168c5ae3305": ["Na ", ["name"], " nie można zapisywać"],
+  "4a2d1efa2d073d73": "Yunoo nie może zapisywać",
+  "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same.",
+  "47dac3444d320d41": "Czeka na Twoją odpowiedź",
+  "e76a49b86c75799f": "Niepowodzenie",
+  "1f42f237d92f5e2c": "Usunięty",
+  "fc0d41e9fa5039e8": "Pull request zamknięty",
+  "e7381988a698b3e9": "Twoja kolej",
+  "29e84417e605e8b7": "W toku",
+  "96dbf65ec6b89f1e": "W kolejce",
+  "5dd2b6fc2ff87e3f": "Nie uruchomi się sam.",
+  "1bdda3557e6beae6": "Nie uruchomi się sam: jest zarchiwizowany.",
+  "b6413f018e34bc0b": "Nie uruchomi się sam: jest dokończony.",
+  "8801581702bc8a3f": ["„", ["title"], "” czeka na Twoją odpowiedź."],
+  "cb80ed10c0faa80e": ["Nie uruchomi się, dopóki „", ["title"], "” ma błąd."],
+  "c6ae124a277303a4": ["Nie uruchomi się sam: „", ["title"], "” został usunięty."],
+  "503ca4f9310e3a9c": [
+    "Nie uruchomi się sam: pull request wątku „",
+    ["title"],
+    "” zamknięto bez scalenia."
+  ],
+  "3252d3d6c1c37fea": ["Nie uruchomi się sam: „", ["title"], "” jest poza kolejką."],
+  "3c191e6656eed394": "Uruchomi się sam, gdy tylko zwolni się miejsce.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."],
+        "many": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."],
+        "one": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkiem."],
+        "other": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Uruchomi się sam.",
+  "47b0970bc42e7973": ["Uruchomi się sam po „", ["title"], "”."],
+  "998820b1e263786a": ["Uruchomi się sam po tych wątkach (", ["count"], ")."],
+  "819c73af4bf26c6c": [
+    "Uruchomi się sam, gdy te wątki (",
+    ["count"],
+    ") będą gotowe: pull request scalony lub, jeśli go nie ma, wątek dokończony."
+  ],
+  "b9eb994f8b8859d1": ["Uruchomi się sam, gdy dokończysz „", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."],
+        "many": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."],
+        "one": ["Uruchomi się sam, gdy pull request wątku „", ["title"], "” zostanie scalony."],
+        "other": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Te wątki czekałyby na siebie nawzajem: ", ["threads"], "."],
+  "7fe5aba70155eded": "Gotowe",
+  "9102cb28311fb590": "W recenzji",
+  "f12df4b987296293": "Zatrzymano",
+  "ee97df78d0ea255d": "Odpowiedziano",
+  "b78caf7208c153bf": "Niepowodzenie: osiągnięto limit użycia",
+  "74314e937c421c09": "Nie rozpoczęto",
+  "81637e5d81ca080e": "Łączenie",
+  "290697130e4e1406": "Ponowne łączenie",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zakończone wątki: ", ["done"], " z ", ["count"]],
+        "few": ["Zakończone wątki: ", ["done"], " z ", ["count"]],
+        "many": ["Zakończone wątki: ", ["done"], " z ", ["count"]],
+        "other": ["Zakończone wątki: ", ["done"], " z ", ["count"]]
+      }
+    ]
+  ],
+  "e383e5fef833243b": "Zmień nazwę grupy",
+  "016a8894ec3445da": "Rozgrupuj wątki",
+  "0a607bdf01d6361a": [["done"], " z ", ["count"]],
+  "f5abe37d221769d7": "Nowa grupa…",
+  "c15e52da0ef2e91b": "Przenieś do grupy…",
+  "f6781685f0d26730": "Dodaj do grupy…",
+  "acddde18cffaf642": "Przenieś do grupy",
+  "3f6d72fd4277b411": "Dodaj do grupy",
+  "78b96e6088c4cb45": "Usuń z grupy",
+  "109d9b2e249f0b3b": "Nie udało się zaktualizować części wątków",
+  "8cb420b682e45210": "Nowa grupa",
+  "1d712cbfb1c36bc6": "Nazwa grupy",
+  "eb26bc25a3c88d0a": "Utwórz",
+  "241b018fe3e32d4f": "Zmień nazwę",
+  "5d2aa48d77e7bf58": "Znika tylko grupa. Jej wątki pozostają, a te w toku działają dalej.",
+  "8011c2eacf6e2360": "Nie udało się zmienić grupy wątku",
+  "5636903958eb342a": "Nie udało się utworzyć grupy",
+  "31c3d13236056434": "Nie udało się zmienić nazwy grupy",
+  "81d61ac6aee74e08": "Nie udało się rozgrupować wątków",
+  "9da603fe8e28d694": ["Nazwa grupy ma od 1 do ", ["max"], " znaków."],
+  "63e30d66923c4252": "Rozgrupuj",
+  "fd3b7f2412b8220b": "Dokończony",
+  "fabbd6762d6c28c9": "Uśpiony",
+  "d709e596dea21f8d": "Przypięty",
+  "cc177b00eebef215": "Odpowiedz",
+  "4bb4b6aa1543da87": "Zobacz błąd",
+  "f188695fee2dba31": "Otwórz wątek",
+  "be45d6b233901055": "Wątek mógł się nie rozpocząć",
+  "60950eaff77b1222": "Nie udało się uruchomić wątku",
+  "fcc33dabec2335ed": "Uruchom teraz",
+  "036aa8adeba0fac7": "Przywróć do kolejki",
+  "beb47892b0e5f336": "Zmień",
+  "50fb32d957ddb309": "Czeka na",
+  "fbf22835aea56cad": "Potem",
+  "06223ec519337577": "Najpierw uruchom ten wątek, aby w nim pisać",
+  "98b7ade6739bd994": "Do tego czasu szkic zostanie zachowany.",
+  "40a8c77fe8ac51dc": "Ten wątek uruchomi się po",
+  "f360d11f3719d410": "Bez wybranego wątku uruchomi się, gdy tylko zwolni się miejsce.",
+  "662c6cf70bc1e828": "Uruchomi się sam, gdy wszystkie będą gotowe: pull request scalony lub, jeśli go nie ma, wątek dokończony.",
+  "5bf87d7339d9c0b0": "Nie ma innego wątku, na który można czekać.",
+  "02709d3597c31452": "Brak pasujących wątków.",
+  "2eb296cec14ac2f3": "Połączenie zostało przerwane, zanim nadeszła odpowiedź. Nic nie zostanie wysłane ponownie samo: sprawdź wątek, gdy połączenie wróci."
 }

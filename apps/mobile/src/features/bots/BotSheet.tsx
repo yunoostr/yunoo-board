@@ -1,4 +1,5 @@
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import type { BotTask } from "@yunoo/client-runtime/state/botStatus";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -18,9 +19,13 @@ import { InboxRow } from "../inbox/InboxRow";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { WorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
+import { useThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useBotHomeContent } from "./bot-home";
 import type { BotPageParams } from "./BotPageScreen";
+import { TASK_PAGE_SIZE } from "./bot-page.logic";
+import { BotTaskGroups } from "./BotTaskGroups";
 import { BotTaskReadOnlyRow } from "./BotTaskRow";
+import { useBotTaskList } from "./useBotTaskList";
 
 type BotSheetTab = "threads" | "for-you" | "issues";
 
@@ -46,7 +51,26 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
   const name = entry.bot.name;
   const role = entry.bot.role.trim();
   const content = useBotHomeContent(environmentId, entry.bot.id);
+  const list = useBotTaskList(entry, content.tasks, TASK_PAGE_SIZE);
+  const groupActions = useThreadGroupActions(environmentId);
   const [tab, setTab] = useState<BotSheetTab>("threads");
+  const renderTask = (task: BotTask) => (
+    <BotTaskReadOnlyRow
+      key={task.thread.id}
+      task={task}
+      now={now}
+      groupActions={groupActions}
+      onPress={() =>
+        open({
+          name: "Thread",
+          params: {
+            environmentId: String(task.thread.environmentId),
+            threadId: String(task.thread.id),
+          },
+        })
+      }
+    />
+  );
   return (
     <>
       <View className="flex-row items-center gap-3 pb-4">
@@ -82,30 +106,16 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
       />
       <View className="mt-2">
         {tab === "threads" ? (
-          content.threads.length === 0 ? (
+          list.ungrouped.length === 0 && list.groups.length === 0 ? (
             <Empty text={gt`${{ name }} has no other thread yet.`} />
           ) : (
-            <>
-              {content.threads.map((thread) => (
-                <BotTaskReadOnlyRow
-                  key={thread.id}
-                  thread={thread}
-                  now={now}
-                  onPress={() =>
-                    open({
-                      name: "Thread",
-                      params: {
-                        environmentId: String(thread.environmentId),
-                        threadId: String(thread.id),
-                      },
-                    })
-                  }
-                />
-              ))}
-              {content.moreThreads ? (
+            // The rows bring the screen's side margins with them.
+            <View className="-mx-5">
+              {list.ungrouped.map(renderTask)}
+              {list.hasMore ? (
                 <Pressable
                   accessibilityRole="link"
-                  className="py-3 active:opacity-60"
+                  className="px-5 py-3 active:opacity-60"
                   onPress={() =>
                     open({
                       name: "Bot",
@@ -118,7 +128,13 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
                   </Text>
                 </Pressable>
               ) : null}
-            </>
+              <BotTaskGroups
+                groups={list.groups}
+                actions={groupActions}
+                onSetOpen={list.setGroupOpen}
+                renderTask={renderTask}
+              />
+            </View>
           )
         ) : tab === "for-you" ? (
           content.inbox.length === 0 ? (

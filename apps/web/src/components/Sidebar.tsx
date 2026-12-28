@@ -148,6 +148,7 @@ import {
 } from "../threadSelectionStore";
 import {
   canTurnThreadIntoProject,
+  isThreadStillWorkingError,
   useAcknowledgeThreadWoke,
   useThreadActions,
 } from "../hooks/useThreadActions";
@@ -207,6 +208,7 @@ import {
   botForMenuAction,
   buildDraftActionMenuItems,
   buildGroupMenuItems,
+  buildThreadGroupMenuItems,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
@@ -297,7 +299,11 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
-import { type BotThreadProject, SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import {
+  type BotThreadActions,
+  type BotThreadProject,
+  SidebarBotsSection,
+} from "./sidebar/SidebarBotsSection";
 import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
 import {
   joinableGroups,
@@ -1912,47 +1918,64 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   };
 
-  const attemptSettle = (
-    threadRef: ScopedThreadRef,
-    opts: { coSettlingKeys?: ReadonlySet<string> } = {},
-  ) => {
-    void (async () => {
-      const threadKey = scopedThreadKey(threadRef);
-      if (settlingThreadKeysRef.current.has(threadKey)) return;
-      settlingThreadKeysRef.current.add(threadKey);
-      const navigateAfterSettle = planForwardNavigation(threadKey, opts.coSettlingKeys);
-      if (navigateAfterSettle) departRouteThread(threadKey);
-      const result = await settleThread(threadRef);
-      settlingThreadKeysRef.current.delete(threadKey);
-      if (result._tag === "Failure") {
-        stayOnRouteThread(threadKey);
-        if (!isAtomCommandInterrupted(result)) {
-          const error = squashAtomCommandFailure(result);
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Failed to settle thread`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-            }),
-          );
-        }
-        return;
-      }
-      if (
-        shouldNavigateAfterThreadPark({
-          threadKey,
-          currentThreadKey: readRouteThreadKey(router),
-          action: "settle",
-          now: new Date().toISOString(),
-          thread: readThreadShell(threadRef),
-        })
-      ) {
-        navigateAfterSettle?.();
-      } else {
-        stayOnRouteThread(threadKey);
-      }
-    })();
+  const reportSettleFailure = (title: string, description: string) =>
+    toastManager.add(stackedThreadToast({ type: "error", title, description }));
+  /** Settles one thread and reports a failure, but returns that it still works for the caller to. */
+  const settleOne = async (threadRef: ScopedThreadRef, coSettlingKeys: ReadonlySet<string>) => {
+    const threadKey = scopedThreadKey(threadRef);
+    if (settlingThreadKeysRef.current.has(threadKey)) return null;
+    settlingThreadKeysRef.current.add(threadKey);
+    const navigateAfterSettle = planForwardNavigation(threadKey, coSettlingKeys);
+    if (navigateAfterSettle) departRouteThread(threadKey);
+    const result = await settleThread(threadRef);
+    settlingThreadKeysRef.current.delete(threadKey);
+    if (result._tag === "Failure") {
+      stayOnRouteThread(threadKey);
+      if (isAtomCommandInterrupted(result)) return null;
+      const error = squashAtomCommandFailure(result);
+      if (isThreadStillWorkingError(error)) return error;
+      reportSettleFailure(
+        gt`Failed to settle thread`,
+        thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+      );
+      return null;
+    }
+    if (
+      shouldNavigateAfterThreadPark({
+        threadKey,
+        currentThreadKey: readRouteThreadKey(router),
+        action: "settle",
+        now: new Date().toISOString(),
+        thread: readThreadShell(threadRef),
+      })
+    ) {
+      navigateAfterSettle?.();
+    } else {
+      stayOnRouteThread(threadKey);
+    }
+    return null;
   };
+  const settleTogether = async (threadRefs: ReadonlyArray<ScopedThreadRef>) => {
+    const coSettlingKeys = new Set(threadRefs.map(scopedThreadKey));
+    const working = (
+      await Promise.all(threadRefs.map((threadRef) => settleOne(threadRef, coSettlingKeys)))
+    ).filter((error) => error !== null);
+    const count = working.length;
+    if (count === 1) reportSettleFailure(gt`Failed to settle thread`, working[0]!.message);
+    if (count > 1) {
+      reportSettleFailure(
+        gt`Failed to settle threads`,
+        gt`${plural(
+          { count },
+          {
+            one: part`${{ count }} thread is still working. It stays open.`,
+            other: part`${{ count }} threads are still working. They stay open.`,
+          },
+        )}`,
+      );
+    }
+  };
+  const attemptSettle = (threadRef: ScopedThreadRef) => void settleTogether([threadRef]);
   const attemptSettleStable = useStableCallback(attemptSettle);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level settleAndAdvance registry
   useEffect(() => registerSettleAndAdvance(attemptSettleStable), [attemptSettleStable]);
@@ -1964,12 +1987,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- registers this sidebar's list order in the module-level advanceToNextThread registry
   useEffect(() => registerAdvanceToNextThread(planNextThreadStable), [planNextThreadStable]);
   const settleThreads = (threadKeys: readonly string[]) => {
-    const coSettlingKeys = new Set(threadKeys);
-    for (const threadKey of threadKeys) {
-      const thread = threadByKeyRef.current.get(threadKey);
-      if (!thread || thread.settledOverride === "settled") continue;
-      attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
-    }
+    void settleTogether(
+      threadKeys.flatMap((threadKey) => {
+        const thread = threadByKeyRef.current.get(threadKey);
+        return thread && thread.settledOverride !== "settled"
+          ? [scopeThreadRef(thread.environmentId, thread.id)]
+          : [];
+      }),
+    );
   };
   const attemptUnsettle = (threadRef: ScopedThreadRef) => {
     void (async () => {
@@ -3624,6 +3649,90 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>
       handleThreadContextMenu(threadRef, position, source, "bot"),
   );
+  const newThreadDestinationsOf = (members: readonly EnvironmentThreadShell[]) =>
+    threadGroupDestinations({
+      members,
+      projectLabel: (projectRef) => {
+        const key = `${projectRef.environmentId}:${projectRef.projectId}` as const;
+        const project = projectByKey.get(key);
+        return project &&
+          project.archivedAt == null &&
+          connectedEnvironmentIds.includes(projectRef.environmentId) &&
+          readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
+          readEnvironmentScope(projectRef.environmentId, AuthOrchestrationOperateScope)
+          ? (projectDisplayNameByKey.get(key) ?? project.title)
+          : null;
+      },
+      environmentLabel: (environmentId) => environmentLabelById.get(environmentId) ?? null,
+    });
+  const handleBotGroupContextMenu = useStableCallback(
+    (
+      ...[{ group, bot, threads: members }, position, source]: Parameters<
+        BotThreadActions["onGroupContextMenu"]
+      >
+    ) => {
+      void (async () => {
+        const api = readLocalApi();
+        if (!api) return;
+        const destinations = newThreadDestinationsOf(members);
+        const clicked = await settlePromise(() =>
+          api.contextMenu.show(
+            buildThreadGroupMenuItems({
+              destinations,
+              settled: members.every((thread) => thread.settledOverride === "settled"),
+              canEdit: canOperateThreads(members),
+              canSettle: canOperateThreads(members, true),
+            }),
+            position,
+            source,
+          ),
+        );
+        if (clicked._tag === "Failure" || clicked.value === null) return;
+        // Read again: threads can settle, join or leave while the menu is open.
+        const current = members.flatMap((member) => {
+          const thread = readThreadShell(scopeThreadRef(member.environmentId, member.id));
+          return thread?.group?.id === group.id ? [thread] : [];
+        });
+        switch (clicked.value) {
+          case "settle":
+          case "unsettle": {
+            const settles = clicked.value === "settle";
+            const targets = current.filter(
+              (thread) => (thread.settledOverride === "settled") !== settles,
+            );
+            if (!checkThreadOperations(targets, true)) return;
+            const refs = targets.map((thread) => scopeThreadRef(thread.environmentId, thread.id));
+            if (settles) void settleTogether(refs);
+            else refs.forEach(attemptUnsettle);
+            return;
+          }
+          case "rename":
+          case "dissolve":
+            if (checkThreadOperations(current))
+              openThreadGroupDialog({
+                kind: clicked.value,
+                group: current[0]?.group ?? group,
+                threads: current,
+              });
+            return;
+          case "new-threads":
+            return;
+          default: {
+            const destination = destinations[Number(clicked.value.slice("new-thread:".length))];
+            if (!destination) return;
+            if (isMobile) setOpenMobile(false);
+            // Started from a bot's list, it is that bot's: else it would not show under the heading.
+            const started = await handleNewThread(destination.projectRef, { group });
+            if (started) {
+              useComposerDraftStore
+                .getState()
+                .setDraftThreadContext(started.draftId, { botId: bot.id });
+            }
+          }
+        }
+      })();
+    },
+  );
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
@@ -4049,6 +4158,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onOpenThread={(threadRef) => void navigateToThread(threadRef)}
               threadActions={{
                 onContextMenu: handleBotThreadContextMenu,
+                onGroupContextMenu: handleBotGroupContextMenu,
                 renamingThreadKey: renamingInBots ? renamingThreadKey : null,
                 renamingTitle,
                 onRenameTitleChange: setRenamingTitle,
@@ -4450,28 +4560,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               }
                             }}
                             newThreadDestinations={() =>
-                              threadGroupDestinations({
-                                members: threads.filter(
+                              newThreadDestinationsOf(
+                                threads.filter(
                                   (t) => t.group?.id === outline.group.id && t.archivedAt === null,
                                 ),
-                                projectLabel: (projectRef) => {
-                                  const key =
-                                    `${projectRef.environmentId}:${projectRef.projectId}` as const;
-                                  const project = projectByKey.get(key);
-                                  return project &&
-                                    project.archivedAt == null &&
-                                    connectedEnvironmentIds.includes(projectRef.environmentId) &&
-                                    readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
-                                    readEnvironmentScope(
-                                      projectRef.environmentId,
-                                      AuthOrchestrationOperateScope,
-                                    )
-                                    ? (projectDisplayNameByKey.get(key) ?? project.title)
-                                    : null;
-                                },
-                                environmentLabel: (environmentId) =>
-                                  environmentLabelById.get(environmentId) ?? null,
-                              })
+                              )
                             }
                             onNewThread={(projectRef) => {
                               if (isMobile) setOpenMobile(false);

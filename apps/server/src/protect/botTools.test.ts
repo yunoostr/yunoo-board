@@ -37,6 +37,28 @@ it.effect("keeps a protected bot off the owner's threads, and says why", () =>
   }),
 );
 
+it.effect("checks every thread that organizing or grouping would change", () =>
+  Effect.gen(function* () {
+    const setAfter = { action: "set_after", threadId: "bot-thread" };
+    assert.isUndefined(
+      yield* refusal("yunoo_thread_organize", { ...setAfter, after: ["bot-thread"] }),
+    );
+    for (const args of [
+      { ...setAfter, threadId: "owner-thread", after: [] },
+      { ...setAfter, after: ["bot-thread", "owner-thread"] },
+    ])
+      assert.include(yield* refusal("yunoo_thread_organize", args), "runs as the owner");
+    const group = { id: "payment", name: "Payment" };
+    assert.isUndefined(
+      yield* refusal("yunoo_thread_group", { action: "group", threadId: "bot-thread", group }),
+    );
+    assert.include(
+      yield* refusal("yunoo_thread_group", { action: "rename", group }),
+      "threads that run as the owner",
+    );
+  }),
+);
+
 it.effect("refuses another environment at any depth, read as the tool's schema reads it", () =>
   Effect.gen(function* () {
     for (const args of [

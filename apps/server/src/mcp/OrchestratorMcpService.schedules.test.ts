@@ -20,6 +20,7 @@ import * as Automations from "../automations/Automations.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapters from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
@@ -124,6 +125,7 @@ const dependencies = Layer.mergeAll(
     },
   }),
   Layer.mock(Launch.ThreadLaunchService)({}),
+  Layer.mock(ThreadQueue.ThreadQueue)({}),
   Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),

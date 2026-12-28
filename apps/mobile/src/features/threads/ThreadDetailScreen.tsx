@@ -29,6 +29,8 @@ import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@yunoo/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
+import { isThreadHeldInQueue } from "@yunoo/client-runtime/state/queued-thread";
+import { QueuedThreadCard, QueuedThreadComposerBar } from "./QueuedThreadCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useAppActive } from "../../lib/appState";
 import {
@@ -406,6 +408,7 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
   );
 }
 const USAGE_LIMITS_PANEL_GAP = 12;
+const QUEUED_CARD_MIN_HEIGHT = 200;
 const FEED_END_GAP = 12;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
@@ -1121,6 +1124,8 @@ function ThreadDetailBody(
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
     threadHandoffClosesComposer(props.selectedThread.handoff);
+  // It takes no message before it starts: a bar stands where the composer would.
+  const heldInQueue = !props.draftMode && isThreadHeldInQueue(props.selectedThread);
   const pendingMessageEditBlocked =
     composerSlotHidden ||
     queuedRunEditBlockedReason(
@@ -1210,6 +1215,11 @@ function ThreadDetailBody(
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
   const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
+  // Leaves room above the card for the message the thread will start with.
+  const queuedCardMaxHeight = Math.max(
+    QUEUED_CARD_MIN_HEIGHT,
+    Math.round((screenAreaHeight - navigationHeaderHeight - composerOverlapHeight) * 0.75),
+  );
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
@@ -1549,6 +1559,7 @@ function ThreadDetailBody(
     props.composerDraftKey !== null &&
     !isProviderSubagent &&
     !composerSlotHidden &&
+    !heldInQueue &&
     !props.isSavingQueuedEdit &&
     !props.draftMode?.interactionLocked &&
     !(
@@ -1770,6 +1781,7 @@ function ThreadDetailBody(
                       props.canOperateThread &&
                       !isProviderSubagent &&
                       !composerSlotHidden &&
+                      !heldInQueue &&
                       !props.isSavingQueuedEdit &&
                       props.composerDraftKey !== null
                         ? props.onAttachPreviewFile
@@ -1930,6 +1942,12 @@ function ThreadDetailBody(
                     >
                       <ThreadHandoffCard thread={props.selectedThread} />
                     </View>
+                    {heldInQueue ? (
+                      <QueuedThreadCard
+                        thread={props.selectedThread}
+                        maxHeight={queuedCardMaxHeight}
+                      />
+                    ) : null}
                     <UsageLimitRecoveryCard
                       key={props.selectedThread.latestRun?.runId}
                       thread={props.selectedThread}
@@ -2123,6 +2141,13 @@ function ThreadDetailBody(
                     <EnvironmentOfflineComposerBar
                       environmentId={props.environmentId}
                       label={props.environmentLabel}
+                      contentMaxWidth={contentMaxWidth}
+                      bottomInset={composerBottomInset}
+                      queued={heldInQueue}
+                    />
+                  ) : heldInQueue ? (
+                    <QueuedThreadComposerBar
+                      thread={props.selectedThread}
                       contentMaxWidth={contentMaxWidth}
                       bottomInset={composerBottomInset}
                     />

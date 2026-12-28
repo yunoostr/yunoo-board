@@ -14,6 +14,8 @@ export function EnvironmentOfflineComposerBar(props: {
   readonly label: string | null;
   readonly contentMaxWidth: number | undefined;
   readonly bottomInset: number;
+  /** The thread has not started: nothing can be written in it even once the machine answers. */
+  readonly queued?: boolean;
 }) {
   const gt = useGT();
   const retry = useRetryEnvironment();
@@ -30,7 +32,9 @@ export function EnvironmentOfflineComposerBar(props: {
     >
       <ReadOnlyComposerBar>
         <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
-          {gt`${{ label }} is offline. You will be able to write when it answers.`}
+          {props.queued
+            ? gt`${{ machine: label }} is offline.`
+            : gt`${{ label }} is offline. You will be able to write when it answers.`}
         </Text>
         <Button
           label={gt`Retry`}

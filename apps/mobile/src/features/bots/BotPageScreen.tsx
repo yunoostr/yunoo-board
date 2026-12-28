@@ -5,7 +5,7 @@ import {
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
-import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import type { BotTask, BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
@@ -40,12 +40,15 @@ import { NewTaskFlowProvider } from "../threads/new-task-flow-provider";
 import { botTaskFlowKey } from "../threads/new-task-flow-state";
 import { ReadOnlyComposerBar } from "../threads/ReadOnlyComposerBar";
 import { ThreadScreenHost } from "../threads/ThreadScreenHost";
+import { type ThreadGroupActions, useThreadGroupActions } from "../threads/useThreadGroupActions";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
+import { BotTaskGroups } from "./BotTaskGroups";
 import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
 import { botMainThread, settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
-import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botPageTasks, shownBotThreads, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
+import { useBotTaskList } from "./useBotTaskList";
 import {
   ThreadRowActionsContext,
   ThreadRowSelectionContext,
@@ -136,7 +139,7 @@ function Header(props: { readonly entry: DirectoryBot; readonly onNewTask: (() =
   );
 }
 
-/** The bot's tasks, those at work first, a page at a time. */
+/** The bot's tasks, those at work first, a page at a time, then its thread groups. */
 function useBotPageTasks(entry: DirectoryBot) {
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const [showAll, setShowAll] = useState(false);
@@ -147,12 +150,8 @@ function useBotPageTasks(entry: DirectoryBot) {
     entry.offline,
     entry.bot.mainThreadId,
   );
-  const tasks = showAll ? allTasks : allTasks.slice(0, TASK_PAGE_SIZE);
-  return {
-    tasks,
-    hasMore: !showAll && allTasks.length > TASK_PAGE_SIZE,
-    showAll: () => setShowAll(true),
-  };
+  const list = useBotTaskList(entry, allTasks, showAll ? Infinity : TASK_PAGE_SIZE);
+  return { ...list, showAll: () => setShowAll(true) };
 }
 
 /** The face, the actions and the bot's tasks as chats. */
@@ -160,7 +159,8 @@ function BotPageContent(props: {
   readonly entry: DirectoryBot;
   readonly onNewTask: (() => void) | null;
   readonly list: ReturnType<typeof useBotPageTasks>;
-  readonly renderTask: (thread: BotThread) => ReactNode;
+  readonly groupActions: ThreadGroupActions | null;
+  readonly renderTask: (task: BotTask) => ReactNode;
 }) {
   const gt = useGT();
   const { entry, list } = props;
@@ -171,18 +171,24 @@ function BotPageContent(props: {
       <Text accessibilityRole="header" className="px-5 pb-1 text-base text-foreground-muted">
         {gt`Tasks`}
       </Text>
-      {list.tasks.length === 0 ? (
+      {list.ungrouped.length === 0 && list.groups.length === 0 ? (
         <Text className="px-5 py-4 text-base text-foreground-muted">
           {gt`${{ name }} has no task yet.`}
         </Text>
       ) : (
-        list.tasks.map((thread) => <View key={thread.id}>{props.renderTask(thread)}</View>)
+        list.ungrouped.map((task) => <View key={task.thread.id}>{props.renderTask(task)}</View>)
       )}
       {list.hasMore ? (
         <View className="px-5 pt-2">
           <Button label={gt`See older tasks`} onPress={list.showAll} />
         </View>
       ) : null}
+      <BotTaskGroups
+        groups={list.groups}
+        actions={props.groupActions}
+        onSetOpen={list.setGroupOpen}
+        renderTask={props.renderTask}
+      />
     </View>
   );
 }
@@ -202,6 +208,7 @@ function BotPageScroll(props: {
   const navigation = useNavigation();
   const now = useNowMinuteMs();
   const list = useBotPageTasks(props.entry);
+  const groupActions = useThreadGroupActions(props.entry.environmentId);
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const openThread = (params: ThreadRoute) =>
     navigation.dispatch(StackActions.push("Thread", params));
@@ -209,7 +216,7 @@ function BotPageScroll(props: {
   const threadSelection = useWithoutBotSelection({
     selection,
     onSelectionChange: setSelection,
-    threads: list.tasks,
+    threads: shownBotThreads(list),
     visible: props.interactive,
     now,
     actions: rows.actions,
@@ -222,14 +229,16 @@ function BotPageScroll(props: {
           entry={props.entry}
           onNewTask={props.onNewTask}
           list={list}
-          renderTask={(thread) => (
+          groupActions={null}
+          renderTask={(task) => (
             <BotTaskReadOnlyRow
-              thread={thread}
+              task={task}
               now={now}
+              groupActions={null}
               onPress={() =>
                 openThread({
-                  environmentId: String(thread.environmentId),
-                  threadId: String(thread.id),
+                  environmentId: String(task.thread.environmentId),
+                  threadId: String(task.thread.id),
                 })
               }
             />
@@ -253,7 +262,10 @@ function BotPageScroll(props: {
                   entry={props.entry}
                   onNewTask={props.onNewTask}
                   list={list}
-                  renderTask={(thread) => <BotTaskRow thread={thread} now={now} />}
+                  groupActions={groupActions}
+                  renderTask={(task) => (
+                    <BotTaskRow task={task} now={now} groupActions={groupActions} />
+                  )}
                 />
               </ScreenScrollView>
             </GestureDetector>

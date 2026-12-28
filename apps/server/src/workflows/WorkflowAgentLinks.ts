@@ -717,17 +717,17 @@ export const make = Effect.gen(function* () {
       notAsked: true,
     });
     if (isUnknown && sent === undefined) return yield* notOurs;
-    // Late, or without the answer to its start, it leaves only if the machine can check that the
-    // turn is the step's and no person wrote in it. An older one would stop it all the same.
-    const isChecked = options?.late === true || isUnknown || isByRequest;
-    if (isChecked) {
-      const there = yield* links
-        .resolve(environment as EnvironmentId)
-        .pipe(
-          Effect.mapError(({ message }) => new WorkflowAgentError({ reason: message, machine })),
-        );
-      if (there.capabilities.ownTurnStop !== true) return yield* notOurs;
-    }
+    const there = yield* links.resolve(environment as EnvironmentId).pipe(
+      Effect.retry({
+        ...retried,
+        while: ({ reason }) => options?.once !== true && reason === "unreachable",
+      }),
+      Effect.mapError(({ message }) => new WorkflowAgentError({ reason: message, machine })),
+    );
+    // The machine checks that the turn is the step's and that no person wrote in it. An older one
+    // would stop it all the same: only the turn that is known to be the step's, and right away.
+    const isChecked = there.capabilities.ownTurnStop === true;
+    if (!isChecked && (options?.late === true || isUnknown || isByRequest)) return yield* notOurs;
     const linkedAt = link === undefined ? undefined : DateTime.toEpochMillis(link.linkedAt);
     const now = yield* Clock.currentTimeMillis;
     const before = refusedStops.get(turn);

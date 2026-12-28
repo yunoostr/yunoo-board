@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -41,6 +42,8 @@ import {
 } from "./WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
+import { atWork, cutOnceIdle, LiveWaits } from "./liveWaits.ts";
+import { inOrder } from "./replay.ts";
 import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -94,6 +97,10 @@ export class RunContext extends Context.Service<
     readonly secrets: Effect.Effect<KnownSecrets.Mask>;
     /** The steps running now, which a cancelled run's cleanup waits for. */
     readonly inFlight: InFlight;
+    /** What its body waits for, without the steps beside the wait being cut when it ends. */
+    readonly waits: LiveWaits["Service"];
+    /** What the body runs in, for a wait to end all of it. */
+    readonly body: Fiber.Fiber<unknown, unknown>;
     /** Have the engine see the agent turn behind the open wait `wait` through, and wake it. */
     readonly watchTurn: (wait: string) => Effect.Effect<void>;
     /** Queue the wait `name` for a place in `pool`, which wakes it once it has one. */
@@ -108,8 +115,15 @@ export class RunContext extends Context.Service<
     ) => Effect.Effect<void>;
     /** Hands out the places a pause gave back. */
     readonly placesFreed: Effect.Effect<void>;
+    /**
+     * Before all that a body begins: once its version was replaced, the run begins its body again on
+     * the new one.
+     */
+    readonly onNewest: OnNewest;
   }
 >()("yunoo/workflows/workflow/RunContext") {}
+/** What is done already is read back, so only the steps to come differ. */
+export type OnNewest = Effect.Effect<void, never, WorkflowEngine.WorkflowInstance>;
 
 /** What a workflow body may require: the run it is in, the engine, and somewhere to run agents. */
 export type InRun =
@@ -118,7 +132,10 @@ export type InRun =
   | WorkflowEngine.WorkflowEngine
   | WorkflowEngine.WorkflowInstance;
 
-/** Takes `name` for one step of the run. Step results and the step list are both kept by name. */
+/**
+ * Takes `name` for one step of the run. Step results and the step list are both kept by name. All
+ * that a body begins comes through here, so nothing begins on a version that was replaced.
+ */
 export const claim = (name: string, internal = false) =>
   Effect.flatMap(RunContext, (run) => {
     // The cleanup step's name is its own, or a body step would take it and cleanup never run.
@@ -145,7 +162,7 @@ export const claim = (name: string, internal = false) =>
       );
     }
     run.names.add(name);
-    return Effect.succeed(run);
+    return Effect.as(run.onNewest, run);
   });
 
 /** An error as one line for a person, with what caused it when the error only wraps something. */
@@ -244,14 +261,14 @@ export const journaled = <A, I, E>(
 ) => {
   const codec = Schema.toCodecJson(returns);
   const encodable = Schema.encodeEffect(codec);
-  // A wake can preempt the run while a failed step is still finishing, and the engine then
-  // replays the paused run and runs the step again. Only a resume, which unpauses first, may.
+  // A failed step runs again only on a resume, which unpauses first, whatever else has the engine
+  // replay the paused run.
   const unlessPaused = Effect.flatMap(run.store.run(run.runId), (row) =>
     row?.status === "paused"
       ? Effect.fail(new StepFailed({ step: name, reason: "The run is paused." }))
       : Effect.void,
   );
-  return Activity.make({
+  const activity = Activity.make({
     name: action,
     success: returns,
     error: StepFailed,
@@ -269,6 +286,7 @@ export const journaled = <A, I, E>(
       (attempt) => Effect.andThen(unlessPaused, attempt),
     ),
   });
+  return Effect.andThen(run.onNewest, run.inFlight.storing(run.runId, activity));
 };
 
 /** How an invoked run ended, as its parent's wait receives it. */
@@ -437,12 +455,37 @@ export const stepLookingAgain = Effect.fn("workflow.stepLookingAgain")(function*
     (tried) => Effect.catchIf(tried, when, () => Effect.succeed(LOOK_AGAIN)),
   ).pipe(Effect.orDie);
   if (!isLookAgain(first)) return first;
-  yield* DurableClock.sleep({
-    name: `again/${name}`,
-    duration: after,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(yield* RunContext, `again/${name}`, Duration.fromInputUnsafe(after));
   return yield* Effect.orDie(stepAs(claimed, name, { returns }, code, undefined, `again/${name}`));
+});
+
+/**
+ * What ended a wait of the run. Never `DurableDeferred.await` or `DurableClock.sleep`: those cut
+ * the steps beside them (see `liveWaits.ts`). A run stopped meanwhile goes no further, and what it
+ * has under way is cut.
+ */
+export const heard = <A extends Schema.Constraint, E extends Schema.Constraint>(
+  run: RunContext["Service"],
+  deferred: DurableDeferred.DurableDeferred<A, E>,
+) =>
+  run.waits.until(
+    deferred,
+    Effect.map(run.store.run(run.runId), (row) => row?.ended_at != null),
+    run.body,
+  );
+
+const sleptFor = Effect.fnUntraced(function* (
+  run: RunContext["Service"],
+  name: string,
+  duration: Duration.Duration,
+) {
+  if (Duration.isZero(duration)) return;
+  const engine = yield* WorkflowEngine.WorkflowEngine;
+  const { executionId, workflow } = yield* WorkflowEngine.WorkflowInstance;
+  const clock = DurableClock.make({ name, duration });
+  // `DurableClock.sleep` keeps a short one in memory, where a restart would start it over.
+  yield* atWork(engine.scheduleClock(workflow, { executionId, clock }));
+  yield* heard(run, clock.deferred);
 });
 
 /** A sleep that survives a restart. */
@@ -467,12 +510,7 @@ export const sleep = Effect.fn("workflow.sleep")(function* (
       yield* run.store.runStatus(run.runId, "waiting", `sleep ${name}`);
     }),
   });
-  // Effect keeps a short sleep in memory, where a restart would start it over.
-  yield* DurableClock.sleep({
-    name: `sleep/${name}`,
-    duration: length,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(run, `sleep/${name}`, length);
   yield* Activity.make({
     name: `sleep/${name}/close`,
     execute: Effect.andThen(
@@ -653,6 +691,8 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
   name: string,
   options: WaitOptions<A, I>,
 ): Effect.fn.Return<Option.Option<A>, StepFailed, InRun> {
+  // Also here, for a wait that comes after a step of the same name, as an invoked run's does.
+  yield* run.onNewest;
   const here: WorkflowStore.SignalAddress = { runId: run.runId, wait: name };
   const schema = jsonSchemaOf(options.returns);
   const question = {
@@ -707,70 +747,74 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
       return;
     }
   });
+  const opened = Effect.fnUntraced(function* (
+    wake: ReturnType<typeof wakeOf>,
+    token: DurableDeferred.Token,
+  ) {
+    const timeout =
+      options.timeout === undefined ? undefined : Duration.fromInputUnsafe(options.timeout);
+    yield* run.store.stepStarted(run.runId, name, kind);
+    // Its time counts from when it can be answered.
+    yield* stored(
+      Effect.flatMap(DateTime.now, (at) =>
+        run.store.waitOpened({
+          runId: run.runId,
+          name,
+          workflow: run.workflow,
+          key: options.channel,
+          token,
+          schemaJson: question.schemaJson,
+          requestJson:
+            options.request === undefined ? null : WorkflowStore.jsonText(options.request),
+          watchJson: options.watch === undefined ? null : WorkflowStore.jsonText(options.watch),
+          deadline:
+            timeout === undefined || !Duration.isFinite(timeout)
+              ? null
+              : DateTime.formatIso(DateTime.addDuration(at, timeout)),
+        }),
+      ),
+    );
+    if (options.pool !== undefined) {
+      yield* run.store.stepDetail(run.runId, name, options.pool.name);
+      yield* run.placeAsked(name, options.pool.name, options.pool.size);
+    }
+    yield* run.store.runStatus(
+      run.runId,
+      "waiting",
+      options.pool === undefined ? name : `queue ${options.pool.name}`,
+    );
+    // Only the pool lets a queued step in, so no signal kept for its name is delivered.
+    if (options.pool === undefined) yield* deliverEarly(wake, token);
+  });
   const first = wakeOf(name);
   const firstToken = yield* DurableDeferred.token(first);
-  yield* Activity.make({
-    name: `wait/${name}/open`,
-    execute: Effect.gen(function* () {
-      const timeout =
-        options.timeout === undefined ? undefined : Duration.fromInputUnsafe(options.timeout);
-      yield* run.store.stepStarted(run.runId, name, kind);
-      // Its time counts from when it can be answered.
-      yield* stored(
-        Effect.flatMap(DateTime.now, (at) =>
-          run.store.waitOpened({
-            runId: run.runId,
-            name,
-            workflow: run.workflow,
-            key: options.channel,
-            token: firstToken,
-            schemaJson: question.schemaJson,
-            requestJson:
-              options.request === undefined ? null : WorkflowStore.jsonText(options.request),
-            watchJson: options.watch === undefined ? null : WorkflowStore.jsonText(options.watch),
-            deadline:
-              timeout === undefined || !Duration.isFinite(timeout)
-                ? null
-                : DateTime.formatIso(DateTime.addDuration(at, timeout)),
-          }),
-        ),
-      );
-      if (options.pool !== undefined) {
-        yield* run.store.stepDetail(run.runId, name, options.pool.name);
-        yield* run.placeAsked(name, options.pool.name, options.pool.size);
-      }
-      yield* run.store.runStatus(
-        run.runId,
-        "waiting",
-        options.pool === undefined ? name : `queue ${options.pool.name}`,
-      );
-      // Only the pool lets a queued step in, so no signal kept for its name is delivered.
-      if (options.pool === undefined) yield* deliverEarly(first, firstToken);
-    }),
-  });
+  yield* Activity.make({ name: `wait/${name}/open`, execute: opened(first, firstToken) });
   // A value that fit the wait's JSON Schema can still fail its codec. It was not for this wait,
   // so the wait opens again under a fresh wake instead of breaking the run on every replay.
   let wake = first;
   for (let again = 1; ; again++) {
-    const woke = yield* DurableDeferred.await(wake);
+    const woke = yield* heard(run, wake);
     const value = woke.expired ? undefined : yield* fits(woke.value);
     if (value !== undefined && Result.isFailure(value)) {
       const problem = `It was signalled with a value it cannot read, and waits again: ${wholeText(value.failure)}`;
       wake = wakeOf(`${name}/again/${again}`);
       const token = yield* DurableDeferred.token(wake);
       const next = wake;
+      yield* run.onNewest;
       yield* Activity.make({
         name: `wait/${name}/again/${again}`,
         execute: Effect.gen(function* () {
-          yield* run.store.waitReopened(run.runId, name, token);
+          const isOpen = yield* run.store.waitReopened(run.runId, name, token);
+          // A version since replaced could read that value, and went past the wait.
+          if (!isOpen) yield* opened(next, token);
           yield* run.store.stepDetail(run.runId, name, problem);
-          yield* deliverEarly(next, token);
+          if (isOpen) yield* deliverEarly(next, token);
         }),
       });
       continue;
     }
     yield* Activity.make({
-      name: `wait/${name}/close`,
+      name: `wait/${name}/close${again === 1 ? "" : `/${again - 1}`}`,
       execute: Effect.gen(function* () {
         // The wait goes last: until then it says what woke it, and after that its step does.
         if (!woke.expired) yield* run.store.stepResult(run.runId, name, woke.value);
@@ -855,7 +899,11 @@ const holding = Effect.fn("workflow.within")(function* <A, E, R>(
   if (untilRunEnds) return yield* inside;
   // A run that pauses or ends inside gives its place back there; this is the body finishing,
   // or failing in a way its caller may catch and carry on from.
-  const leave = Activity.make({ name: `${name}/leave`, execute: run.placeLeft(name) });
+  // The new code may have more to do in here, with the place this run has: it is not given back yet.
+  const leave = Effect.andThen(
+    run.onNewest,
+    Activity.make({ name: `${name}/leave`, execute: run.placeLeft(name) }),
+  );
   const value = yield* inside.pipe(
     Effect.tapError((error) => (Predicate.isTagged(error, "StepFailed") ? Effect.void : leave)),
   );
@@ -1063,6 +1111,8 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly onCancel?: (runId: string) => WorkflowStore.Beside;
   /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
   readonly parked?: true;
+  /** What it does never changes, however often it is made: a run under way has nothing to take. */
+  readonly fixed?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.
   readonly body: (
     payload: never,
@@ -1152,7 +1202,7 @@ const invokeAs = Effect.fn("workflow.invoke")(function* <P, A>(
   const decode = Schema.decodeEffect(returnsCodec);
   const value = yield* decode(ended.value.value).pipe(
     Effect.catch((error) =>
-      Effect.flatMap(run.store.cut(wholeText(error)), (reason) =>
+      Effect.flatMap(atWork(run.store.cut(wholeText(error))), (reason) =>
         Effect.fail(new StepFailed({ step: name, reason })),
       ),
     ),
@@ -1291,7 +1341,8 @@ export const unsound = (definition: WorkflowDefinition): string | null => {
     for (const rest of definition.resumeAfter) {
       durationOf(`workflow("${definition.name}")'s resumeAfter`, rest);
     }
-    layerDefinition(definition, engineWorkflow(definition));
+    engineWorkflow(definition);
+    runnerOf(definition);
     return null;
   } catch (error) {
     return wholeText(error);
@@ -1394,22 +1445,33 @@ export const pauseAt = Effect.fn("workflow.pauseAt")(function* (
   if (!isSaid && beside !== undefined) link.unsaid.set(runId, beside);
 });
 
-/** At once: an engine that stops waits for every run under way. */
-const rest = Effect.flatMap(WorkflowEngine.WorkflowInstance, (instance) => {
-  // Marked as a failure, so what comes for the run is kept without waking it each time.
+/** Marked as a failure, so what comes for the run is kept without waking it each time. */
+const atRest = Effect.map(WorkflowEngine.WorkflowInstance, (instance) => {
   instance.failed = true;
   instance.cause = Cause.die(AT_REST);
-  return Workflow.suspend(instance);
+  return instance;
 });
+/** At once: an engine that stops waits for every run under way. */
+export const rest = Effect.flatMap(atRest, Workflow.suspend);
+/** Once no step of the run is under way: one beside it would be cut, and run again. */
+const restAfterSteps = (body: Fiber.Fiber<unknown, unknown>) =>
+  Effect.flatMap(atRest, (instance) => cutOnceIdle(instance, body));
 
-export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWorkflow) => {
-  if (definition.parked) return engine.toLayer(() => rest);
+/** What the engine does with each run of `definition`. Throws for one no engine can run. */
+export const runnerOf = (definition: WorkflowDefinition) => {
   const payloadCodec = Schema.toCodecJson(definition.payload);
   const decodePayload = Schema.decodeEffect(payloadCodec);
   const returnsCodec = Schema.toCodecJson(definition.returns);
   const encodeResult = Schema.encodeUnknownEffect(returnsCodec);
-  return engine.toLayer((payload, runId) =>
-    Effect.gen(function* () {
+  return (
+    payload: EngineWorkflow["payloadSchema"]["Type"],
+    runId: string,
+    isOld: () => boolean,
+  ) => {
+    if (definition.parked) return rest;
+    return Effect.gen(function* () {
+      const fiber = yield* Effect.withFiber((self) => Effect.succeed(self));
+      const onNewest = Effect.suspend(() => (isOld() ? restAfterSteps(fiber) : Effect.void));
       const store = yield* WorkflowStore.WorkflowStore;
       const keyValues = yield* KeyValues;
       const link = yield* EngineLink;
@@ -1465,6 +1527,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               reason: stopped.reason,
             }),
         }),
+        Effect.tap(() => onNewest),
         // A step like any other: a cleanup that fails pauses the run, and resuming tries it again.
         Effect.tap((ended) =>
           definition.onEnd === undefined
@@ -1491,6 +1554,8 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             forStep: (name) => forStep(store, keyValues, link, forge, runId, name),
             secrets,
             inFlight: link.inFlight,
+            waits: yield* LiveWaits,
+            body: fiber,
             watchTurn: Effect.fn("RunContext.watchTurn")(function* (wait: string) {
               if (link.current !== undefined) yield* link.current.watchTurn(runId, wait);
             }),
@@ -1514,6 +1579,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               yield* placesFreed;
             }),
             placesFreed,
+            onNewest,
           }),
         ),
       );
@@ -1531,6 +1597,14 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
       });
       return outcome;
     }).pipe(
+      (run) =>
+        Effect.gen(function* () {
+          const store = yield* WorkflowStore.WorkflowStore;
+          const done = yield* store.actionsDone(engineTag(definition), runId);
+          return yield* Effect.updateService(run, WorkflowEngine.WorkflowEngine, (engine) =>
+            inOrder(engine, done),
+          );
+        }),
       // A failing step marked the run paused itself. What reaches here otherwise is the body
       // breaking outside a step: a duplicate name, a payload that no longer decodes.
       Effect.tapCause((cause) =>
@@ -1547,6 +1621,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
         Effect.flatMap(StorageWaits, ({ through }) =>
           Effect.provideService(run, StorageWait, through),
         ),
-    ),
-  );
+    );
+  };
 };
+export type Runner = ReturnType<typeof runnerOf>;

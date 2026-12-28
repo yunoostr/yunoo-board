@@ -4,8 +4,12 @@ import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
 const reactTests = [
+  "src/features/bots/BotTaskGroups.test.tsx",
+  "src/features/bots/WithoutBotRows.test.tsx",
+  "src/features/threads/useThreadGroupActions.test.tsx",
   "src/components/badgePop.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
+  "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
   "src/features/inbox/InboxDecision.test.tsx",
   "src/features/inbox/InboxDecisionView.test.tsx",
@@ -17,6 +21,7 @@ const reactTests = [
   "src/features/automations/AutomationRunNow.test.tsx",
   "src/features/automations/AutomationRunScreen.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
+  "src/features/browser/PreviewStreamWebView.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
   "src/features/keyboard/hardwareKeyboardCommands.test.tsx",
@@ -54,6 +59,7 @@ const reactTests = [
   "src/components/ui/FilePreviewSession.test.tsx",
   "src/features/threads/UsageLimitRecoveryCard.test.tsx",
   "src/features/threads/ChildThreadReport.test.tsx",
+  "src/features/threads/QueuedThreadCard.test.tsx",
   "src/features/threads/NewTaskDraftRouteScreen.test.tsx",
   "src/native/NativeHeaderToolbar.test.tsx",
   "src/components/ComposerEditor.ios.test.tsx",
@@ -113,6 +119,13 @@ export default defineConfig({
       {
         extends: true,
         plugins: [
+          {
+            // Metro builds this script; generate-device-stream.test.mjs runs the real one.
+            name: "mobile-preview-stream-script",
+            resolveId: (id) => (id === "@yunoo/mobile-preview-stream" ? `\0${id}` : undefined),
+            load: (id) =>
+              id === "\0@yunoo/mobile-preview-stream" ? 'export default "";' : undefined,
+          },
           {
             name: `mobile-release-react-compiler-${testPlatform}`,
             enforce: "pre",

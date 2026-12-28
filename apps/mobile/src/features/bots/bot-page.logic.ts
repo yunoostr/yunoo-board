@@ -1,10 +1,13 @@
 import {
+  type BotTask,
+  type BotTaskGroup,
   type BotThread,
+  botTasks,
   botThreads,
-  needsDecision,
-  summarizeBotThreads,
+  groupBotTasks,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
+import { resolveThreadDot, type ThreadDot } from "@yunoo/client-runtime/state/thread-dot";
 import {
   type BotId,
   type EnvironmentId,
@@ -15,26 +18,17 @@ import {
 
 import { lastKnown } from "../../state/bot-directory.logic";
 
-export type BotTaskState = "working" | "waiting" | "error" | "done";
-
-/** What a task's dot shows: a decision before work, work before a failure, then done. */
-export function botTaskState(thread: BotThread): BotTaskState {
-  if (needsDecision(thread)) return "waiting";
-  if (summarizeBotThreads([thread]).running > 0) return "working";
-  return thread.latestRun?.status === "failed" ? "error" : "done";
-}
-
-/** Settled work: the task neither runs nor waits for a decision; it is shown grey. */
-export const botTaskIsDone = (thread: BotThread) => {
-  const state = botTaskState(thread);
-  return state === "done" || state === "error";
-};
+/** Whether a row is grey: the thread is done or put away. A failure never is, so it always shows. */
+export const threadRowIsFaded = (
+  dot: ThreadDot,
+  info: { readonly settled: boolean; readonly snoozed: boolean },
+): boolean => dot === "done" || (dot !== "failed" && (info.settled || info.snoozed));
 
 /**
  * The bot's threads besides its main chat, those it launched included, as its page and its sheet
- * list them: no subagents or side chats, the pinned ones first, then those at work or waiting,
- * then the finished ones, each group newest first.
- * An environment that is not connected shows each task as it was last seen.
+ * list them: the pinned ones first, then those at work or waiting for you, then the others, each
+ * part newest first. No side chats; a subagent comes with the thread it works for, whose dot it can
+ * change. An environment that is not connected shows each thread as it was last seen.
  */
 export function botPageTasks(
   shells: ReadonlyArray<BotThread>,
@@ -42,23 +36,30 @@ export function botPageTasks(
   botId: BotId,
   offline: boolean,
   mainThreadId: ThreadId | undefined,
-): ReadonlyArray<BotThread> {
-  const own = botThreads(shells, environmentId, botId).filter(
-    (thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage),
+): ReadonlyArray<BotTask> {
+  const known = offline ? shells.map(lastKnown) : shells;
+  // The sidebar's tasks leave out settled threads, which this list keeps.
+  const tasks = new Map(
+    botTasks(known, environmentId, botId, mainThreadId).map((task) => [task.thread.id, task]),
   );
-  return sortBotTasks(offline ? own.map(lastKnown) : own);
-}
-
-/** The bot page's order: the pinned tasks first, then those at work or waiting, then the finished ones, each group newest first. */
-export function sortBotTasks<Thread extends BotThread>(
-  threads: ReadonlyArray<Thread>,
-): ReadonlyArray<Thread> {
-  return [...threads].sort(
-    (left, right) =>
-      Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
-      Number(botTaskIsDone(left)) - Number(botTaskIsDone(right)) ||
-      right.updatedAt.localeCompare(left.updatedAt),
-  );
+  return botThreads(known, environmentId, botId)
+    .filter((thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage))
+    .map((thread) => {
+      const task = tasks.get(thread.id) ?? { thread, children: [], dimmed: false, orphan: null };
+      // Any of its threads counts: a failed subagent takes the dot of a thread still at work.
+      const isMoving = [task.thread, ...task.children].some((member) => {
+        const { dot } = resolveThreadDot(member);
+        return dot === "input" || dot === "working";
+      });
+      return { task, isMoving };
+    })
+    .sort(
+      (left, right) =>
+        Number(right.task.thread.pinnedAt != null) - Number(left.task.thread.pinnedAt != null) ||
+        Number(right.isMoving) - Number(left.isMoving) ||
+        right.task.thread.updatedAt.localeCompare(left.task.thread.updatedAt),
+    )
+    .map(({ task }) => task);
 }
 
 /** The ticket's key, then the title: "COU-859 · Date picker". */
@@ -71,8 +72,51 @@ export function botTaskTitle(thread: Pick<BotThread, "title" | "issues">): strin
 export const botTaskMessage = (thread: Pick<BotThread, "source">): string =>
   thread.source.latestVisibleMessage?.text.trim().replace(/\s+/g, " ") ?? "";
 
-/** Rows shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
+/** Rows in no group shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
 export const TASK_PAGE_SIZE = 50;
+
+/** A group with threads of two bots lists under each, and folds under each on its own. */
+export const botThreadGroupKey = (environmentId: EnvironmentId, botId: BotId, groupId: string) =>
+  `${environmentId}:${botId}:${groupId}`;
+
+export interface ShownBotTaskGroup extends BotTaskGroup {
+  readonly key: string;
+  readonly open: boolean;
+}
+
+/** What a bot's page and its sheet list: the threads in no group, then the thread groups. */
+export interface BotTaskList {
+  readonly ungrouped: ReadonlyArray<BotTask>;
+  /** More threads in no group than `limit` lets through. */
+  readonly hasMore: boolean;
+  readonly groups: ReadonlyArray<ShownBotTaskGroup>;
+}
+
+/** `limit` counts the threads in no group: a group counts and shows all of its own. */
+export function botTaskList(input: {
+  readonly tasks: ReadonlyArray<BotTask>;
+  readonly waitsOnBot: (task: BotTask) => boolean;
+  readonly keyOf: (groupId: string) => string;
+  /** What the user chose, by key; a group with no choice is open until it is finished. */
+  readonly openGroups: Readonly<Record<string, boolean>>;
+  readonly limit: number;
+}): BotTaskList {
+  const { ungrouped, groups } = groupBotTasks(input.tasks, input.waitsOnBot);
+  return {
+    ungrouped: ungrouped.slice(0, input.limit),
+    hasMore: ungrouped.length > input.limit,
+    groups: groups.map((tasks) => {
+      const key = input.keyOf(tasks.group.id);
+      return { ...tasks, key, open: input.openGroups[key] ?? !tasks.finished };
+    }),
+  };
+}
+
+/** The threads whose rows are on screen: a folded group shows none. */
+export const shownBotThreads = (list: BotTaskList): ReadonlyArray<BotThread> =>
+  [...list.ungrouped, ...list.groups.flatMap((group) => (group.open ? group.tasks : []))].map(
+    ({ thread }) => thread,
+  );
 
 type LaunchProject = Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt" | "isScratch">;
 
@@ -104,16 +148,16 @@ export function botLaunchProject<P extends Pick<EnvironmentProject, "id">>(
 }
 
 /**
- * What a screen reads for a task: its title, state, flags (settled, snoozed, pinned), last
+ * What a screen reader says for a task: its state, title, flags (settled, snoozed, pinned), last
  * message and time, without the empty ones.
  */
 export const botTaskAccessibilityLabel = (parts: {
-  readonly title: string;
   readonly state: string;
+  readonly title: string;
   readonly flags: ReadonlyArray<string>;
   readonly message: string;
   readonly time: string;
 }): string =>
-  [parts.title, parts.state, ...parts.flags, parts.message, parts.time]
+  [parts.state, parts.title, ...parts.flags, parts.message, parts.time]
     .filter((part) => part !== "")
     .join(", ");

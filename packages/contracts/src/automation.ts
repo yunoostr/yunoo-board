@@ -617,6 +617,7 @@ const PROBLEM_CODES = [
   "mergeNeedsApproval",
   "cannotWatch",
   "triggerGivesNoItem",
+  "triggerGivesNoInfo",
   "badAnswer",
   "unknownBot",
   "notBotProject",
@@ -635,10 +636,9 @@ export const AutomationProblem = Schema.Struct({
   /** The step, or `trigger`. */
   step: Schema.String,
   /**
-   * The setting, for `required`; the step referred to, for the reference problems. For
-   * `taskRefused`, why a scheduled task cannot be turned on or published: `past` when its time is
-   * over, `access` when the organization does not allow the access it has, `address` when calls
-   * start it and it has no address or no key, `tooOften` when it would start more than once a minute.
+   * The setting, for `required`; the step referred to, for the reference problems; the infos' paths
+   * as JSON, for `triggerGivesNoInfo`. For `taskRefused`: `past` (its time is over), `access` (its
+   * organization refuses it), `address` (no address or key), `tooOften` (over once a minute).
    */
   detail: Schema.optionalKey(Schema.String),
   message: Schema.String,
@@ -1183,30 +1183,22 @@ export const automationProblems = (
         }
       }
     }
-    // "The one that started it" needs a trigger that brings an item of that kind.
-    const target =
-      step.type === "issue"
-        ? step.issue
-        : step.type === "pullRequest"
-          ? step.pullRequest
-          : undefined;
-    const brings =
-      graph.trigger?.type === "pullRequestOpened"
-        ? "pullRequest"
-        : graph.trigger?.type === "issueOpened" || graph.trigger?.type === "issueChanged"
-          ? "issue"
-          : null;
-    if (
-      (step.type === "issue" || step.type === "pullRequest") &&
-      graph.trigger !== null &&
-      referencesOf(target).some((reference) => reference.step === TRIGGER_ID) &&
-      brings !== step.type
-    ) {
+    if (graph.trigger !== null && lacksItem(graph.trigger, step)) {
       add(
         "triggerGivesNoItem",
         step.id,
         `"${named(step.id)}" acts on what started the run, which is not ${step.type === "issue" ? "an issue" : "a pull request"}.`,
         step.type,
+      );
+    }
+    const lacking = lacksOf(graph.trigger, step);
+    if (lacking.length > 0) {
+      const infos = lacking.map((path) => path.join(".")).join(", ");
+      add(
+        "triggerGivesNoInfo",
+        step.id,
+        `"${named(step.id)}" uses ${infos}, which the trigger never gives: take it out, or choose another trigger.`,
+        JSON.stringify(lacking),
       );
     }
     for (const reference of automationStepValues(step).flatMap(referencesOf)) {
@@ -1248,9 +1240,13 @@ const GIVEN_BY_PULL_REQUEST = {
   names: namesOf({ ...PullRequestListEntry.fields, body: true }),
   withMore: new Set(["stack", "author", "labels"]),
 };
-/** When it was to start or who started it: any of them may be run by hand. */
-const GIVEN_BY_ITSELF = {
-  names: new Set(["scheduledAt", "late", "startedBy", "startedAt"]),
+const GIVEN_BY_HAND = {
+  names: new Set(["startedBy", "startedAt"]),
+  withMore: new Set<string>(),
+};
+/** When it was to start; or who started it, as it may be run by hand. */
+const GIVEN_BY_CLOCK = {
+  names: new Set(["scheduledAt", "late", ...GIVEN_BY_HAND.names]),
   withMore: new Set<string>(),
 };
 
@@ -1272,9 +1268,10 @@ export const isAutomationStartInfo = (
       case "pullRequestOpened":
         return GIVEN_BY_PULL_REQUEST;
       case "manual":
+        return GIVEN_BY_HAND;
       case "interval":
       case "time":
-        return GIVEN_BY_ITSELF;
+        return GIVEN_BY_CLOCK;
       case "webhook":
         // What its service puts in a call is not known here.
         return { names: CALL_FIELDS, withMore: CALL_FIELDS };
@@ -1287,32 +1284,55 @@ export const isAutomationStartInfo = (
 };
 
 /**
- * The infos of what starts `graph` that no run will have, by the step that uses them: each shows as
- * nothing. Not a problem, as one may be left empty on purpose: publishing goes on. The issue or the
- * pull request a step acts on is left out, which `triggerGivesNoItem` tells.
+ * Whether a step acts on what started the run, when that is no item of its kind: "the one that
+ * started it" needs a trigger that brings one.
+ */
+export const lacksItem = (trigger: AutomationTrigger | null, step: AutomationStep): boolean => {
+  if (step.type !== "issue" && step.type !== "pullRequest") return false;
+  const brings =
+    trigger?.type === "pullRequestOpened"
+      ? "pullRequest"
+      : trigger?.type === "issueOpened" || trigger?.type === "issueChanged"
+        ? "issue"
+        : null;
+  const target = step.type === "issue" ? step.issue : step.pullRequest;
+  return (
+    brings !== step.type && referencesOf(target).some((reference) => reference.step === TRIGGER_ID)
+  );
+};
+
+/** The infos of `trigger` that `step` uses and no run will have, each once. */
+const lacksOf = (
+  trigger: AutomationTrigger | null,
+  step: AutomationStep,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  // The item it acts on is told by `triggerGivesNoItem`, as a whole.
+  const told = !lacksItem(trigger, step)
+    ? undefined
+    : step.type === "issue"
+      ? step.issue
+      : step.type === "pullRequest"
+        ? step.pullRequest
+        : undefined;
+  const paths = automationUsedValues(step)
+    .filter((value) => value !== told)
+    .flatMap(referencesOf)
+    .filter(({ step: from, path }) => from === TRIGGER_ID && !isAutomationStartInfo(trigger, path))
+    .map(({ path }) => [JSON.stringify(path), path] as const);
+  return [...new Map(paths).values()];
+};
+
+/**
+ * The infos of what starts `graph` that no run will have, by the step that uses them: each would
+ * show as nothing, so publishing refuses them. What was published before goes on as it is.
  */
 export const automationEmptyInfos = (
   graph: AutomationGraph,
 ): ReadonlyArray<{ readonly step: string; readonly paths: ReadonlyArray<ReadonlyArray<string>> }> =>
   graph.steps.flatMap((step) => {
-    const paths = new Map(
-      automationUsedValues(withoutTarget(step))
-        .flatMap(referencesOf)
-        .filter(
-          ({ step: from, path }) =>
-            from === TRIGGER_ID && !isAutomationStartInfo(graph.trigger, path),
-        )
-        .map(({ path }) => [JSON.stringify(path), path] as const),
-    );
-    return paths.size === 0 ? [] : [{ step: step.id, paths: [...paths.values()] }];
+    const paths = lacksOf(graph.trigger, step);
+    return paths.length === 0 ? [] : [{ step: step.id, paths }];
   });
-
-const withoutTarget = (step: AutomationStep): AutomationStep =>
-  step.type === "issue"
-    ? { ...step, issue: [] }
-    : step.type === "pullRequest"
-      ? { ...step, pullRequest: [] }
-      : step;
 
 export const AutomationName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AUTOMATION_LIMITS.name),
@@ -1427,6 +1447,8 @@ export const AutomationSummary = Schema.Struct({
   ),
   /** A person paused it, not itself: said while starts it kept wait. */
   pausedByPerson: Schema.optionalKey(Schema.Boolean),
+  /** Paused with all the others: `automations.resumeAll` turns it on again. */
+  pausedTogether: Schema.optionalKey(Schema.Boolean),
   /** Calls its scheduled task accepted and has not sent yet: another start drops them. */
   waitingCalls: Schema.optionalKey(NonNegativeInt),
 });
@@ -1517,8 +1539,32 @@ export const AutomationsHeld = Schema.Struct({
   pausedRuns: NonNegativeInt,
   /** What had already come in and waited its turn. */
   waitingStarts: NonNegativeInt,
+  /** What pausing all of them now does, scheduled tasks included. Absent from older servers. */
+  pausing: Schema.optionalKey(
+    Schema.Struct({
+      /** How many are on. */
+      active: NonNegativeInt,
+      /** The runs under way: they go to their end. */
+      underWay: NonNegativeInt,
+      /** What waits its turn, runs and calls: it never starts. */
+      waiting: NonNegativeInt,
+    }),
+  ),
 });
 export type AutomationsHeld = typeof AutomationsHeld.Type;
+
+export const AutomationsPauseAllInput = Schema.Struct({});
+/** How many were on and are paused now: none when they all were already. */
+export const AutomationsPaused = Schema.Struct({ paused: NonNegativeInt });
+export type AutomationsPaused = typeof AutomationsPaused.Type;
+
+export const AutomationsResumeAllInput = Schema.Struct({});
+export const AutomationsResumed = Schema.Struct({
+  resumed: NonNegativeInt,
+  /** Those that cannot be on any more, such as a one-time task whose date is over: still paused. */
+  refused: Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String })),
+});
+export type AutomationsResumed = typeof AutomationsResumed.Type;
 
 export const AutomationUpdateDraftInput = Schema.Struct({
   id: AutomationId,

@@ -24,11 +24,13 @@ import {
   isWaiting,
   rootBotThreads,
   summarizeBotThreads,
+  taskDotThread,
   taskStatusThread,
   withoutBotMainChats,
   botLine,
   botLineMessage,
   formatBotTime,
+  groupBotTasks,
   isTaskOngoing,
   latestBotMessage,
   withoutBotThreads,
@@ -412,6 +414,18 @@ describe("botTasks", () => {
     expect(tasks([sub("a", "gone")])[0]?.orphan).toEqual({ parentTitle: null });
   });
 
+  it("lists a settled thread only in a group, and only where groups show", () => {
+    const settledAt = "2026-12-10T10:00:00.000Z";
+    const shells = [
+      shell("alone", { settledAt }),
+      shell("grouped", { settledAt, group: { id: "g", name: "Payment" } }),
+    ];
+    expect(tasks(shells)).toEqual([]);
+    expect(
+      botTasks(shells as never, environmentId, arthur, undefined, { settledInGroups: true }),
+    ).toEqual([{ thread: shells[1], children: [], dimmed: false, orphan: null }]);
+  });
+
   it("nests a subagent under its orphan parent, in the order of the threads", () => {
     const archived = shell("p", { archivedAt: "2026-12-10T10:00:00.000Z" });
     expect(tasks([shell("x"), sub("a", "p"), sub("b", "a"), shell("y")], arthur)).toEqual([
@@ -772,9 +786,12 @@ describe("isTaskOngoing", () => {
     ({
       hasPendingApprovals: false,
       hasPendingUserInput: false,
-      pendingSubagentRequest: false,
-      latestRun: null,
+      pendingSubagentRequest: null,
+      latestRun: { status: "completed" },
       runtime: null,
+      pullRequests: [],
+      settledOverride: null,
+      source: { archivedAt: null, deletedAt: null, status: "completed" },
       ...fields,
     }) as never;
   const task = (main: object, ...children: object[]) =>
@@ -784,12 +801,140 @@ describe("isTaskOngoing", () => {
       dimmed: false,
       orphan: null,
     }) as never;
+  const pullRequest = (state: "open" | "merged") => ({
+    pullRequests: [
+      {
+        source: "agent",
+        linkedAt: "2026-12-28T09:00:00.000Z",
+        snapshot: { state, isDraft: false, mergedAt: "2026-12-28T10:00:00.000Z" },
+      },
+    ],
+  });
+  const settled = { settledOverride: "settled" };
 
-  it("keeps a task that waits, fails or waits on a bot, and folds one that finished", () => {
-    expect(isTaskOngoing(task({ hasPendingApprovals: true }), false)).toBe(true);
+  it("folds only what is merged or settled", () => {
+    expect(isTaskOngoing(task(pullRequest("merged")), false)).toBe(false);
+    expect(isTaskOngoing(task(settled), false)).toBe(false);
+    expect(isTaskOngoing(task({}), false)).toBe(true);
+    expect(isTaskOngoing(task({ latestRun: { status: "interrupted" } }), false)).toBe(true);
     expect(isTaskOngoing(task({ latestRun: { status: "failed" } }), false)).toBe(true);
-    expect(isTaskOngoing(task({}, { hasPendingUserInput: true }), false)).toBe(true);
-    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), true)).toBe(true);
-    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), false)).toBe(false);
+  });
+
+  // regression: a pull request to review was counted with the finished threads
+  it("keeps a pull request in review", () => {
+    expect(isTaskOngoing(task(pullRequest("open")), false)).toBe(true);
+  });
+
+  it("keeps a done task that waits on a bot, or has a subagent that is not through", () => {
+    expect(isTaskOngoing(task(settled), true)).toBe(true);
+    expect(isTaskOngoing(task(settled, { hasPendingUserInput: true }), false)).toBe(true);
+    expect(isTaskOngoing(task(settled, { latestRun: { status: "failed" } }), false)).toBe(true);
+    expect(isTaskOngoing(task(settled, { runtime: { status: "running" } }), false)).toBe(true);
+    // A subagent that answered never settles by itself.
+    expect(isTaskOngoing(task(settled, {}), false)).toBe(false);
+  });
+
+  it("shows on a folded task its most urgent thread, itself when nothing under it is", () => {
+    const busy = { runtime: { status: "running" } };
+    const failed = { latestRun: { status: "failed" } };
+    const asking = { hasPendingUserInput: true };
+    const queued = { source: { queue: { hold: { type: "place" } } } };
+    const plan = {
+      interactionMode: "plan",
+      hasActionableProposedPlan: true,
+      latestRun: { runId: "run-1", status: "completed" },
+    };
+    // Which one it picks: 0 is the task itself.
+    const shown = (...threads: ReadonlyArray<object>) => {
+      const [main = {}, ...children] = threads.map((fields, id) => ({ ...fields, id }));
+      return taskDotThread(task(main, ...children)).id;
+    };
+    expect(shown(settled, queued, busy, failed, asking)).toBe(4);
+    expect(shown(settled, queued, busy, failed)).toBe(3);
+    expect(shown(settled, queued, busy)).toBe(2);
+    expect(shown(settled, queued)).toBe(1);
+    expect(shown(plan, asking)).toBe(0);
+    expect(shown(failed, busy)).toBe(0);
+    expect(shown(settled, {})).toBe(0);
+    expect(shown(pullRequest("open"), {})).toBe(0);
+  });
+
+  it("counts a task in the bot's totals by its decision or its work, whatever its dot shows", () => {
+    const failed = { latestRun: { status: "failed" } };
+    const total = (...tasks: ReadonlyArray<never>) =>
+      summarizeBotThreads(tasks.map(taskStatusThread));
+    expect(total(task(failed, { runtime: { status: "running" } }))).toEqual({
+      running: 1,
+      needsDecision: 0,
+    });
+    expect(total(task(failed, { hasPendingApprovals: true }))).toEqual({
+      running: 0,
+      needsDecision: 1,
+    });
+  });
+
+  describe("groupBotTasks", () => {
+    const failed = { latestRun: { status: "failed" } };
+    const closed = { ...settled, settledAt: "2026-12-28T10:00:00.000Z" };
+    let made = 0;
+    const member = (id: string, group: string | null, main: object, ...children: object[]) =>
+      task(
+        {
+          settledAt: null,
+          id,
+          group: group === null ? null : { id: group, name: group },
+          createdAt: `2026-12-28T08:00:${String(++made).padStart(2, "0")}.000Z`,
+          ...main,
+        },
+        ...children,
+      );
+    const grouped = (tasks: ReadonlyArray<never>, waits = false) => {
+      const { ungrouped, groups } = groupBotTasks(tasks, () => waits);
+      return {
+        ungrouped: ungrouped.map(({ thread }) => thread.id),
+        groups: groups.map(({ group, tasks, doneCount, finished, calls }) => ({
+          id: group.id,
+          tasks: tasks.map(({ thread }) => thread.id),
+          doneCount,
+          finished,
+          calls: calls.length,
+        })),
+      };
+    };
+
+    it("puts the finished groups last and keeps each thread at its place", () => {
+      const one = member("one", "first", closed);
+      const two = member("two", "second", {});
+      const three = member("three", "first", pullRequest("merged"));
+      const four = member("four", "second", pullRequest("merged"));
+      const alone = member("alone", null, {});
+      expect(grouped([four, three, alone, two, one])).toEqual({
+        ungrouped: ["alone"],
+        groups: [
+          { id: "second", tasks: ["two", "four"], doneCount: 1, finished: false, calls: 0 },
+          { id: "first", tasks: ["one", "three"], doneCount: 2, finished: true, calls: 0 },
+        ],
+      });
+    });
+
+    it("counts a settled failure as done, and still shows it", () => {
+      expect(grouped([member("a", "g", { ...failed, ...closed })]).groups).toEqual([
+        { id: "g", tasks: ["a"], doneCount: 1, finished: true, calls: 1 },
+      ]);
+      expect(grouped([member("a", "g", failed)]).groups[0]).toMatchObject({
+        doneCount: 0,
+        calls: 1,
+      });
+    });
+
+    it("does not finish a group while something settled still moves, asks or waits on a bot", () => {
+      const running = { runtime: { status: "running" } };
+      const open = [
+        grouped([member("a", "g", closed, running)]),
+        grouped([member("a", "g", { ...closed, hasPendingUserInput: true })]),
+        grouped([member("a", "g", closed)], true),
+      ];
+      expect(open.map(({ groups }) => groups[0]?.finished)).toEqual([false, false, false]);
+    });
   });
 });

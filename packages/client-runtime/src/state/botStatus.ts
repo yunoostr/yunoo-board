@@ -5,6 +5,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2LatestVisibleMessageSummary,
   type OrchestrationV2Notification,
+  type ThreadGroup,
   isListedThreadLineage,
   threadIssueKeyOf,
   type ThreadId,
@@ -16,6 +17,7 @@ import * as DateTime from "effect/DateTime";
 import { unansweredMessagesFrom } from "./botMail.ts";
 import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadDot } from "./threadDot.ts";
 import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
 export type BotThread = EnvironmentThreadShell;
@@ -282,14 +284,15 @@ function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentI
 /**
  * The bot's tasks as the sidebar shows them: subagents under their top ancestor, workers (threads an
  * agent opened with `create_threads`) at the root next to their launcher. No side chats or workflow steps.
- * A child follows its parent even to another bot. The main chat (`mainThreadId`) is not a task: it
- * opens from the bot's row, and its subagents are tasks of their own.
+ * A child follows its parent even to another bot. The main chat is no task, but its subagents are.
  */
 export function botTasks(
   shells: ReadonlyArray<BotThread>,
   environmentId: EnvironmentId | null,
   botId: BotId,
   mainThreadId?: ThreadId,
+  /** Whether the settled threads of a group stay, for a list that shows all a group holds. */
+  options: { readonly settledInGroups?: boolean } = {},
 ): ReadonlyArray<BotTask> {
   const { live, isTask, placeOf, taskOf } = placement(shells, environmentId);
   const roots = new Map<ThreadId, { children: Array<BotThread>; orphan: BotTask["orphan"] }>();
@@ -314,25 +317,105 @@ export function botTasks(
       }));
     }
     const settled = thread.settledAt !== null;
-    if (settled && entry.children.length === 0) return [];
+    if (settled && entry.children.length === 0) {
+      return options.settledInGroups === true && thread.group
+        ? [{ thread, children: [], dimmed: false, orphan: entry.orphan }]
+        : [];
+    }
     return [{ thread, children: entry.children, dimmed: settled, orphan: entry.orphan }];
   });
 }
 
-/**
- * A task the bot's row keeps in view: something runs in it, waits for you or for another bot, or
- * failed. The rest fold away under the row's "N done".
- */
-export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
-  return (
-    waitsOnBot ||
-    [task.thread, ...task.children].some(
-      (thread) => needsDecision(thread) || isBusy(thread) || thread.latestRun?.status === "failed",
-    )
-  );
+/** The states that show through a folded task, most urgent first. */
+const URGENT_DOTS = ["input", "failed", "working", "queued"] as const;
+
+/** The thread whose dot a folded task shows: its most urgent one, the task itself first. */
+export function taskDotThread(task: BotTask): BotThread {
+  const all = [task.thread, ...task.children].map((thread) => ({
+    thread,
+    dot: resolveThreadDot(thread).dot,
+  }));
+  for (const urgent of URGENT_DOTS) {
+    const found = all.find(({ dot }) => dot === urgent);
+    if (found !== undefined) return found.thread;
+  }
+  return task.thread;
 }
 
-/** What a task shows when folded: its most urgent thread, a decision before work before itself. */
+/**
+ * A task the bot's row keeps in view: it is not done, waits for another bot, or something under it
+ * still moves, failed or waits for you. The rest fold away under the row's "N done".
+ */
+export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
+  return waitsOnBot || resolveThreadDot(taskDotThread(task)).dot !== "done";
+}
+
+/** A bot's tasks of one thread group, as its list shows them under one heading. */
+export interface BotTaskGroup {
+  readonly group: ThreadGroup;
+  /** Oldest first, so a thread keeps its place from one state to the next. */
+  readonly tasks: ReadonlyArray<BotTask>;
+  readonly doneCount: number;
+  /** Nothing is left to do in it: it folds and goes last. */
+  readonly finished: boolean;
+  /** The threads whose dots show on the folded heading: one that waits for the user, one that failed. */
+  readonly calls: ReadonlyArray<BotThread>;
+}
+
+const olderFirst = (left: BotThread, right: BotThread) =>
+  left.createdAt < right.createdAt || (left.createdAt === right.createdAt && left.id < right.id)
+    ? -1
+    : 1;
+
+/**
+ * The tasks by thread group, the finished groups last, and those in no group in their own order.
+ * A task is done when `isTaskOngoing` says so. A settled one is too, even after a failure: the user
+ * is through with it, though its failure still shows on the heading.
+ */
+export function groupBotTasks(
+  tasks: ReadonlyArray<BotTask>,
+  waitsOnBot: (task: BotTask) => boolean,
+): { readonly ungrouped: ReadonlyArray<BotTask>; readonly groups: ReadonlyArray<BotTaskGroup> } {
+  const byId = new Map<string, Array<BotTask>>();
+  for (const task of tasks) {
+    const { group } = task.thread;
+    if (!group) continue;
+    const members = byId.get(group.id);
+    if (members === undefined) byId.set(group.id, [task]);
+    else members.push(task);
+  }
+  const isDone = (task: BotTask) => {
+    const waits = waitsOnBot(task);
+    if (!isTaskOngoing(task, waits)) return true;
+    if (waits || task.thread.settledAt === null) return false;
+    const { dot } = resolveThreadDot(taskDotThread(task));
+    return dot !== "input" && dot !== "working" && task.children.length === 0;
+  };
+  const groups = Array.from(byId.values(), (members): BotTaskGroup => {
+    const sorted = [...members].sort((left, right) => olderFirst(left.thread, right.thread));
+    const doneCount = sorted.filter(isDone).length;
+    const threads = sorted.flatMap((task) => [task.thread, ...task.children]);
+    return {
+      group: sorted[0]!.thread.group!,
+      tasks: sorted,
+      doneCount,
+      finished: doneCount === sorted.length,
+      calls: (["input", "failed"] as const).flatMap(
+        (call) => threads.find((thread) => resolveThreadDot(thread).dot === call) ?? [],
+      ),
+    };
+  }).sort(
+    (left, right) =>
+      Number(left.finished) - Number(right.finished) ||
+      olderFirst(left.tasks[0]!.thread, right.tasks[0]!.thread),
+  );
+  return { ungrouped: tasks.filter((task) => !task.thread.group), groups };
+}
+
+/**
+ * The thread a task counts as in its bot's totals: a decision before work before itself. Its dot is
+ * `taskDotThread`'s, which also knows plans, failures and the queue.
+ */
 export function taskStatusThread(task: BotTask): BotThread {
   const all = [task.thread, ...task.children];
   return all.find(needsDecision) ?? all.find(isBusy) ?? task.thread;

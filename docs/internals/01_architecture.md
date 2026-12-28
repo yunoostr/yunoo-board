@@ -46,6 +46,30 @@ The event log retains only a bounded replay window, so projections cannot be reb
 from the log. Retained events must remain decodable across upgrades: schema changes affect stored
 history at startup, not just live RPC traffic.
 
+## Threads that wait for their turn
+
+A bot's `create_threads` call commits each thread with its prompt and no run: the thread's `queue`
+holds the prompt, the threads it waits for and why it still waits.
+[ThreadQueue](../../apps/server/src/orchestration-v2/ThreadQueue.ts) starts it once those threads
+are finished and its bot has a place free, in the order the threads were created.
+
+- `threadOutcome` in [threadQueue](../../packages/shared/src/threadQueue.ts) is the only rule for
+  "finished": its pull requests are merged or, without one, the thread is settled or archived.
+  Nothing else may decide it, clients included.
+- The queue decides from stored state on every pass, never from the event that woke it, so a missed
+  event or a restart only delays a start.
+- One command removes `queue` and creates the run, so a thread starts once or not at all. The run
+  keeps `queueStart` until its workspace is ready: recovery leaves such a run alone and the queue
+  prepares it again, at most three times.
+- A thread whose turn a restart cut keeps its place while its continuation is unsettled in the effect
+  outbox. One given up writes no event, so the queue waits for it to settle.
+- One call can link the threads it creates. Everything it can be refused for is checked first, then
+  each thread is committed after those it waits for, so a failure on the way never leaves a thread
+  waiting for one that does not exist. The same call again replays the committed ones.
+- Stopping a waiting thread takes it out of the queue (`hold.type` is `removed`) and keeps its prompt.
+- A thread that a queued one waits for never settles automatically, since that would start the
+  waiting one after a failure or an unfinished turn. Settled by hand, it counts as finished.
+
 ## Turn completion and checkpoints
 
 A provider turn ending and follow-up work settling (checkpoints, diffs, PR sync) are separate

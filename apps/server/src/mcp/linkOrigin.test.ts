@@ -28,10 +28,8 @@ import {
   RunId,
   type ServerProvider,
   ThreadId,
-  type ThreadGroup,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -53,6 +51,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import { makeSubagentChildThread } from "@yunoo/provider-core/server/subagentProjection";
 import * as ThreadForkService from "../orchestration-v2/ThreadForkService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -69,7 +68,6 @@ import * as SourceControlRepositoryService from "../sourceControl/SourceControlR
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
-import * as SpawnGroup from "./spawnGroup.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
@@ -356,7 +354,7 @@ const layerTools = Layer.mergeAll(
       Layer.mock(YunooIssues.YunooIssues)({ list: () => Effect.succeed([]) }),
     ),
   ),
-  Layer.provide(Layer.merge(layerLaunches, layerBots)),
+  Layer.provide(Layer.mergeAll(layerLaunches, layerBots, Layer.mock(ThreadQueue.ThreadQueue)({}))),
   Layer.provide(NodeCrypto.layer),
   Layer.provide(
     Layer.mock(ProviderRegistry.ProviderRegistry)({
@@ -1072,7 +1070,7 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
           Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
         );
 
-      // Off: no offered tool names groups, a direct call finds no tool, and a launch groups nothing.
+      // Off: only `create_threads` names groups, and it refuses one. A direct call finds no tool.
       const whileOff = yield* offered(agent(false));
       assert.isTrue(whileOff.some((tool) => tool.name === "yunoo_thread_organize"));
       assert.deepEqual(
@@ -1081,166 +1079,160 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
             /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
-        [],
+        ["create_threads"],
       );
       const direct = yield* call(agent(false), "yunoo_thread_group", {
         action: "group",
         group: { id: "sneaky", name: "Sneaky" },
       }).pipe(Effect.flip);
       assert.include(String(direct), "not found");
-      const offRetry = { clientRequestId: "launched-while-off" };
-      const ungrouped = yield* launch(agent(false), "Launched while off", offRetry);
-      assert.equal(yield* groupOf(ungrouped), null);
-      assert.equal(yield* groupOf(parent), null);
-      let commands = 0;
-      const setGroup = (
-        threadId: ThreadId,
-        group: { readonly id: string; readonly name: string } | null,
-      ) =>
-        orchestrator.dispatch({
-          type: "thread.group.set",
-          commandId: CommandId.make(`groups-test:${commands++}`),
-          threadId,
-          group,
-        });
-
-      // On: a launch puts the parent and the new thread in one group named after the parent.
       assert.isTrue(
         (yield* offered(agent(true))).some((tool) => tool.name === "yunoo_thread_group"),
       );
-      const retry = { clientRequestId: "first-worker" };
-      const first = yield* launch(agent(true), "First worker", retry);
-      const group = yield* groupOf(parent);
-      assert.equal(group?.name, "Ship the importer");
-      assert.deepEqual(yield* groupOf(first), group);
-      assert.deepEqual(yield* groupOf(yield* launch(agent(true), "Second worker")), group);
-      assert.deepEqual((yield* listed(agent(true))).group, group);
 
-      // A retry groups nothing: not a thread launched while off, nor one the user took out.
-      assert.equal(yield* launch(agent(true), "Launched while off", offRetry), ungrouped);
-      assert.equal(yield* groupOf(ungrouped), null);
-      yield* setGroup(first, null);
-      assert.equal(yield* launch(agent(true), "First worker", retry), first);
-      assert.equal(yield* groupOf(first), null);
-      const moved = { id: "moved", name: "Moved" };
-      yield* setGroup(parent, moved);
-      assert.equal(yield* launch(agent(true), "First worker", retry), first);
-      assert.equal(yield* groupOf(first), null);
-
-      // An ungrouped parent joins a new group with its next launch. Earlier ones stay put.
-      yield* setGroup(parent, null);
-      yield* setGroup(first, group);
-      const later = yield* launch(agent(true), "Later worker");
-      const fresh = yield* groupOf(parent);
-      assert.isNotNull(fresh);
-      assert.notEqual(fresh?.id, group?.id);
-      assert.deepEqual(yield* groupOf(later), fresh);
-      assert.deepEqual(yield* groupOf(first), group);
-
-      // Launches that race from an ungrouped parent share one new group.
-      yield* setGroup(parent, null);
-      const raced = yield* Effect.all(
-        [launch(agent(true), "Racing worker A"), launch(agent(true), "Racing worker B")],
-        { concurrency: "unbounded" },
-      );
-      const shared = yield* groupOf(parent);
-      assert.isNotNull(shared);
-      assert.notEqual(shared?.id, fresh?.id);
-      assert.deepEqual(yield* Effect.forEach(raced, groupOf), [shared, shared]);
-      assert.deepEqual(yield* groupOf(later), fresh);
-
-      // A linked launch runs its group step once per launched thread, so its retry changes nothing.
-      const threads = yield* ThreadManagement.ThreadManagementService;
-      let joins = 0;
-      const linked = (join: Effect.Effect<void, string>) =>
-        SpawnGroup.groupSpawnedThread(
-          agent(true),
-          threads,
-          parent,
-          () => Effect.suspend(() => (joins++, join)),
-          "environment:laptop:thread:remote",
-        );
-      yield* linked(Effect.void);
-      yield* linked(Effect.void);
-      assert.equal(joins, 1);
-      // A machine that cannot group the new thread leaves an ungrouped parent ungrouped.
-      yield* setGroup(parent, null);
-      yield* SpawnGroup.groupSpawnedThread(
-        agent(true),
-        threads,
-        parent,
-        () => Effect.fail("unsupported"),
-        "environment:laptop:thread:old-peer",
-      );
+      // A launched thread joins no group by itself, neither its launcher's nor a new one.
+      assert.equal(yield* groupOf(yield* launch(agent(true), "From an ungrouped thread")), null);
       assert.equal(yield* groupOf(parent), null);
-      // A launch that joins the new group while the refusal is on its way keeps the parent in it.
-      const asked = yield* Deferred.make<void>();
-      const refusal = yield* Deferred.make<void, string>();
-      const refused = yield* SpawnGroup.groupSpawnedThread(
-        agent(true),
-        threads,
-        parent,
-        () => Deferred.succeed(asked, undefined).pipe(Effect.andThen(Deferred.await(refusal))),
-        "environment:laptop:thread:slow-peer",
-      ).pipe(Effect.forkChild);
-      yield* Deferred.await(asked);
-      const beside = yield* launch(agent(true), "Worker beside a refusal");
-      yield* Deferred.fail(refusal, "unsupported");
-      yield* Fiber.join(refused);
-      assert.isNotNull(yield* groupOf(parent));
-      assert.deepEqual(yield* groupOf(beside), yield* groupOf(parent));
-      // So does a linked launch whose claim is still on its way when the refusal lands.
-      yield* setGroup(parent, null);
-      const askedAgain = yield* Deferred.make<void>();
-      const refusalAgain = yield* Deferred.make<void, string>();
-      const claimed = yield* Deferred.make<void>();
-      const replied = yield* Deferred.make<void>();
-      const slowToReply: typeof threads = {
-        ...threads,
-        dispatch: (command) =>
-          threads
-            .dispatch(command)
-            .pipe(
-              Effect.tap(() =>
-                command.commandId.endsWith("late-claim")
-                  ? Deferred.succeed(claimed, undefined).pipe(
-                      Effect.andThen(Deferred.await(replied)),
-                    )
-                  : Effect.void,
-              ),
-            ),
-      };
-      const refusedAgain = yield* SpawnGroup.groupSpawnedThread(
-        agent(true),
-        threads,
-        parent,
-        () =>
-          Deferred.succeed(askedAgain, undefined).pipe(
-            Effect.andThen(Deferred.await(refusalAgain)),
-          ),
-        "environment:laptop:thread:slow-peer-again",
-      ).pipe(Effect.forkChild);
-      yield* Deferred.await(askedAgain);
-      let joinedGroup: ThreadGroup | undefined;
-      const lateClaim = yield* SpawnGroup.groupSpawnedThread(
-        agent(true),
-        slowToReply,
-        parent,
-        (group) => Effect.sync(() => void (joinedGroup = group)),
-        "environment:laptop:thread:late-claim",
-      ).pipe(Effect.forkChild);
-      yield* Deferred.await(claimed);
-      yield* Deferred.fail(refusalAgain, "unsupported");
-      yield* Fiber.join(refusedAgain);
-      yield* Deferred.succeed(replied, undefined);
-      yield* Fiber.join(lateClaim);
-      assert.isDefined(joinedGroup);
-      assert.deepEqual(yield* groupOf(parent), joinedGroup);
-      yield* setGroup(parent, shared);
+      const grouping = (
+        scope: McpInvocationContext.McpInvocationScope,
+        args: Record<string, unknown>,
+      ) => call(scope, "yunoo_thread_group", args);
+      const payment = { id: "payment", name: "Payment" };
+      yield* grouping(agent(true), { action: "group", group: payment });
+      const worker = yield* launch(agent(true), "From a grouped thread");
+      assert.equal(yield* groupOf(worker), null);
+      assert.deepEqual(yield* groupOf(parent), payment);
+      assert.deepEqual((yield* listed(agent(true))).group, payment);
+
+      // A rename reaches every thread of the group.
+      yield* grouping(agent(true), { action: "group", threadId: worker, group: payment });
+      const checkout = { ...payment, name: "Checkout" };
+      yield* grouping(agent(true), { action: "rename", group: checkout });
+      assert.deepEqual(yield* Effect.forEach([parent, worker], groupOf), [checkout, checkout]);
+      // One that its caller may not change in full changes nothing.
+      const linked = { ...laptop, threadGroups: true };
+      const own = yield* launch(linked, "The laptop's own");
+      yield* grouping(agent(true), { action: "group", threadId: own, group: checkout });
+      const fenced = yield* grouping(linked, { action: "rename", group: payment });
+      assert.isDefined(failureCode(fenced));
+      assert.deepEqual(yield* Effect.forEach([parent, worker, own], groupOf), [
+        checkout,
+        checkout,
+        checkout,
+      ]);
+      const unknown = yield* grouping(agent(true), {
+        action: "rename",
+        group: { id: "nobody", name: "Nobody" },
+      });
+      assert.equal(failureCode(unknown), "invalid_request");
 
       // Off again: the threads keep their group, and no result shows it.
       assert.isFalse("group" in (yield* listed(agent(false))));
-      assert.deepEqual(yield* groupOf(parent), shared);
+      assert.deepEqual(yield* groupOf(parent), checkout);
+    }),
+  );
+
+  it.effect("an agent changes what a queued thread waits for, within its rights", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const create = (
+        name: string,
+        runtimeMode: "auto" | "full-access",
+        waitsFor?: ReadonlyArray<ThreadId>,
+      ) => {
+        const threadId = ThreadId.make(`thread:after-${name}`);
+        return orchestrator
+          .dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`create:after-${name}`),
+            threadId,
+            projectId,
+            title: name,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode,
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "agent",
+            creationSource: "mcp",
+            ...(waitsFor === undefined
+              ? {}
+              : {
+                  queue: { waitsFor },
+                  initialMessage: {
+                    messageId: MessageId.make(`message:after-${name}`),
+                    text: name,
+                    attachments: [],
+                  },
+                }),
+          })
+          .pipe(Effect.as(threadId));
+      };
+      const caller = clientScope("after", false, "auto");
+      const base = yield* create("base", "auto");
+      const other = yield* create("other", "auto");
+      const above = yield* create("above", "full-access");
+      const queued = yield* create("queued", "auto", [base]);
+      const next = yield* create("next", "auto", [queued]);
+      const setAfter = (threadId: ThreadId, after?: ReadonlyArray<ThreadId>) =>
+        call(caller, "yunoo_thread_organize", {
+          action: "set_after",
+          threadId,
+          ...(after === undefined ? {} : { after }),
+        });
+      const waitsFor = projections
+        .getThreadShell(queued)
+        .pipe(Effect.map((shell) => shell?.queue?.waitsFor.map((link) => link.threadId)));
+
+      assert.isFalse((yield* setAfter(queued, [base, other])).isError);
+      assert.deepEqual(yield* waitsFor, [base, other]);
+      const reasons = yield* Effect.forEach(
+        [undefined, [next], [above], [ThreadId.make("thread:nobody")]],
+        (after) =>
+          setAfter(queued, after).pipe(
+            Effect.map(({ content: [text] }) => (text?.type === "text" ? text.text : "")),
+          ),
+      );
+      for (const [index, why] of [
+        "needs `after`",
+        "wait for each other",
+        "above this caller's",
+        "was not found",
+      ].entries())
+        assert.include(reasons[index]!, why);
+      assert.include(
+        JSON.stringify((yield* setAfter(base, [other])).content),
+        "no longer in the queue",
+      );
+      assert.deepEqual(yield* waitsFor, [base, other]);
+
+      // What a person chose stays, and only a person changes it.
+      const choose = (id: string, after: ReadonlyArray<ThreadId>) =>
+        orchestrator.dispatch({
+          type: "thread.queue.update",
+          commandId: CommandId.make(`after:choose-${id}`),
+          threadId: queued,
+          waitsFor: after,
+        });
+      yield* choose("other", [other]);
+      for (const after of [[], [base]])
+        assert.include(JSON.stringify((yield* setAfter(queued, after)).content), "Ask them");
+      assert.deepEqual(yield* waitsFor, [other]);
+      yield* choose("base", [base]);
+      assert.deepEqual(yield* waitsFor, [base]);
+
+      // What a person took out of the queue stays out.
+      yield* orchestrator.dispatch({
+        type: "thread.queue.remove",
+        commandId: CommandId.make("after:remove"),
+        threadId: queued,
+      });
+      assert.include(JSON.stringify((yield* setAfter(queued, [])).content), "Only a person");
+      const read = (yield* call(caller, "yunoo_thread_read", { threadId: queued }))
+        .structuredContent as { thread: { status: string; queue: { reason: string } } };
+      assert.equal(read.thread.status, "idle");
+      assert.equal(read.thread.queue.reason, "removed");
     }),
   );
 
@@ -1277,7 +1269,7 @@ it.layer(
     layerTools,
     orchestrationOf(running(instanceId, true), running(restartsId, false)),
   ),
-)("a stop that comes late", (it) => {
+)("a stop of a step's own turn", (it) => {
   const engine = engineOf(trusted);
   const projections = ProjectionStore.ProjectionStoreV2;
   const runsOf = (threadId: ThreadId) =>
@@ -1355,6 +1347,12 @@ it.layer(
     launch(engine, name, {
       clientRequestId: `workflow:${name}`,
       modelSelection: { instanceId: on, model: "gpt-5" },
+      workflowRun: {
+        environmentId: EnvironmentId.make("environment:laptop"),
+        runId: "run-1",
+        workflow: "nightly",
+        step: name,
+      },
     });
   /** The step's own message. */
   const send = (threadId: ThreadId, name: string) =>
@@ -1381,7 +1379,7 @@ it.layer(
     });
   const end = (threadId: ThreadId) =>
     Effect.suspend(() => turnsOf.get(threadId)!.at(-1)!.end("completed"));
-  /** The late stop, as the engine asks for it with or without the turn it was told of. */
+  /** The stop, as the engine asks for it with or without the turn it was told of. */
   const stop = (args: Record<string, unknown>) =>
     Effect.map(call(engine, "yunoo_thread_interrupt", args), (result) => {
       assert.equal(result.isError, false, JSON.stringify(result.content));
@@ -1483,7 +1481,7 @@ it.layer(
       for (const late of Object.values(ways(name, threadId, runId))) {
         assert.equal(yield* stop(late), "not_own_turn");
       }
-      // At the cancel itself nothing is checked.
+      // An older server asks for no check at the cancel itself.
       assert.equal(yield* stop({ threadId, runId }), "interrupt_requested");
     }),
   );
@@ -1552,6 +1550,71 @@ it.layer(
     }),
   );
 
+  /** A task that the last turn of `parentThreadId` gives to a thread of its own, once that is at work. */
+  const delegate = (parentThreadId: ThreadId) =>
+    Effect.gen(function* () {
+      count += 1;
+      const task = `task ${count}`;
+      const run = (yield* runsOf(parentThreadId)).at(-1)!;
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "delegated_task.request",
+        commandId: CommandId.make(`delegate:${count}`),
+        parentThreadId,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task,
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        completionWake: "always",
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const { subagents } = yield* (yield* projections).getThreadRecords(parentThreadId, [
+        "subagents",
+      ]);
+      const child = subagents.find(({ prompt }) => prompt === task)!.childThreadId!;
+      yield* until(child, ["running"], Effect.void);
+      return child;
+    });
+  const statuses = (threadId: ThreadId) =>
+    Effect.map(runsOf(threadId), (runs) => runs.map(({ status }) => status));
+  /** The turn that the results of `of`'s tasks open in its thread, once they are due. */
+  const wake = (
+    threadId: ThreadId,
+    of: number,
+    expected: ReadonlyArray<OrchestrationV2Run["status"]>,
+  ) =>
+    Effect.gen(function* () {
+      const parent = (yield* runsOf(threadId))[of]!;
+      const delivery = parent.delegatedCompletion!.delivery!;
+      return yield* until(
+        threadId,
+        expected,
+        (yield* Orchestrator.OrchestratorV2).dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`wake:${threadId}:${delivery.generation}`),
+          threadId,
+          messageId: delivery.messageId,
+          text: "Delegated tasks completed.",
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "server",
+          delegatedCompletion: {
+            parentRunId: parent.id,
+            generation: delivery.generation,
+            taskIds: delivery.taskIds,
+          },
+        }),
+      );
+    });
+  /** How far the results of the thread's tasks have come, in the order they were given. */
+  const deliveries = (threadId: ThreadId) =>
+    Effect.map(
+      Effect.flatMap(projections, (store) => store.getThreadRecords(threadId, ["subagents"])),
+      ({ subagents }) => subagents.map((task) => task.completionDelivery?.state),
+    );
   /** What a restart of the server leaves of a turn that it cut. */
   const cut = (threadId: ThreadId, run: OrchestrationV2Run) =>
     Effect.gen(function* () {
@@ -1575,6 +1638,351 @@ it.layer(
         payload: { ...run, status: "cancelled", completedAt: now },
       });
     });
+  /** The turn in which the server takes up `run` again. */
+  const takeUp = (threadId: ThreadId, run: OrchestrationV2Run) =>
+    write(threadId, "bot", { type: "start_immediately" }, { restartContinuationOfRunId: run.id });
+  const owe = (threadId: ThreadId, run: OrchestrationV2Run) =>
+    Effect.flatMap(EffectOutbox.EffectOutboxV2, (outbox) =>
+      outbox.enqueue([
+        {
+          id: `effect:restart-continuation:${run.id}`,
+          commandId: CommandId.make(`continue:${run.id}`),
+          threadId,
+          request: { type: "provider-runtime.continue", sourceRunId: run.id },
+        },
+      ]),
+    );
+
+  it.effect("stops all that the step's turn delegated, and nothing that another turn did", () =>
+    Effect.gen(function* () {
+      const name = "delegates";
+      const threadId = yield* open(name, instanceId);
+      yield* until(threadId, ["running"], write(threadId, "person", { type: "start_immediately" }));
+      const theirs = yield* delegate(threadId);
+      yield* until(threadId, ["completed"], end(threadId));
+      const { id: runId } = yield* until(threadId, ["completed", "running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      const below = yield* delegate(child);
+
+      const late = ways(name, threadId, runId)["its message and turn"];
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "interrupt_requested"));
+      yield* until(threadId, ["completed", "interrupted"], asked);
+      assert.deepEqual(yield* statuses(child), ["interrupted"]);
+      assert.deepEqual(yield* statuses(below), ["interrupted"]);
+      assert.deepEqual(yield* statuses(theirs), ["running"]);
+      // What stopped wakes nobody.
+      assert.deepEqual(yield* statuses(threadId), ["completed", "interrupted"]);
+      assert.equal(yield* stop(late), "interrupted");
+      assert.deepEqual(yield* statuses(theirs), ["running"]);
+    }),
+  );
+
+  it.effect("stops what a turn that has ended still has at work", () =>
+    Effect.gen(function* () {
+      const name = "waits for its tasks";
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const first = yield* delegate(threadId);
+      const second = yield* delegate(threadId);
+      yield* until(threadId, ["completed"], end(threadId));
+      // A result wakes the bot, which delegates again.
+      yield* until(first, ["completed"], end(first));
+      yield* wake(threadId, 0, ["completed", "running"]);
+      const third = yield* delegate(threadId);
+
+      const late = ways(name, threadId, runId)["its launch and turn"];
+      yield* until(
+        threadId,
+        ["completed", "interrupted"],
+        Effect.map(stop(late), (status) => assert.equal(status, "completed")),
+      );
+      assert.deepEqual(yield* statuses(second), ["interrupted"]);
+      assert.deepEqual(yield* statuses(third), ["interrupted"]);
+      assert.deepEqual(yield* statuses(threadId), ["completed", "interrupted"]);
+    }),
+  );
+
+  it.effect("spares a delegated thread that a person writes in, and says so until they end", () =>
+    Effect.gen(function* () {
+      const name = "person below";
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      const other = yield* delegate(threadId);
+      const childRun = (yield* runsOf(child))[0]!.id;
+      yield* until(
+        child,
+        ["running"],
+        write(child, "person", { type: "steer_active", targetRunId: childRun }),
+      );
+      const late = ways(name, threadId, runId)["its launch and turn"];
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "not_own_turn"));
+      yield* until(threadId, ["interrupted"], asked);
+      assert.deepEqual(yield* statuses(child), ["running"]);
+      assert.deepEqual(yield* statuses(other), ["interrupted"]);
+      yield* until(child, ["completed"], end(child));
+      assert.equal(yield* stop(late), "interrupted");
+      assert.deepEqual(yield* statuses(threadId), ["interrupted"]);
+    }),
+  );
+
+  it.effect("leaves the tasks of a turn that a person wrote in, and says so until they end", () =>
+    Effect.gen(function* () {
+      const name = "keeps its tasks";
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      yield* until(
+        threadId,
+        ["running"],
+        write(threadId, "person", { type: "steer_active", targetRunId: runId }),
+      );
+      const late = ways(name, threadId, runId)["its launch and turn"];
+      assert.equal(yield* stop(late), "not_own_turn");
+      assert.deepEqual(yield* statuses(child), ["running"]);
+      // Its end does not tell whose task that is.
+      yield* until(threadId, ["completed"], end(threadId));
+      assert.equal(yield* stop(late), "not_own_turn");
+      assert.deepEqual(yield* statuses(child), ["running"]);
+      yield* until(child, ["completed"], end(child));
+      assert.equal(yield* stop(late), "not_own_turn");
+      yield* wake(threadId, 0, ["completed", "running"]);
+      yield* until(threadId, ["completed", "completed"], end(threadId));
+      assert.equal(yield* stop(late), "completed");
+    }),
+  );
+
+  it.effect.each([
+    { wrote: "in its turn", own: false, due: false },
+    { wrote: "in its turn", own: false, due: true },
+    { wrote: "in a turn of their own", own: true, due: false },
+    { wrote: "in a turn of their own", own: true, due: true },
+  ])(
+    "spares a delegated thread over a restart, a person having written $wrote, still due: $due",
+    ({ own, due }) =>
+      Effect.gen(function* () {
+        const name = `person below ${own} ${due}`;
+        const threadId = yield* open(name, instanceId);
+        const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+        const child = yield* delegate(threadId);
+        const before = own ? (["completed"] as const) : [];
+        const { id: targetRunId } = (yield* runsOf(child))[0]!;
+        // Theirs waits for the task's turn, which then ends.
+        if (own) {
+          yield* until(
+            child,
+            ["running", "queued"],
+            write(child, "person", { type: "queue_after_active" }),
+          );
+        }
+        const theirs = yield* until(
+          child,
+          [...before, "running"],
+          own ? end(child) : write(child, "person", { type: "steer_active", targetRunId }),
+        );
+        yield* cut(child, theirs);
+        if (due) yield* owe(child, theirs);
+        else yield* until(child, [...before, "cancelled", "running"], takeUp(child, theirs));
+
+        const late = ways(name, threadId, runId)["its launch and turn"];
+        const again = [...before, "cancelled", "running"] as const;
+        const asked = Effect.map(stop(late), (status) => assert.equal(status, "not_own_turn"));
+        // Listens for the child's turn from before the stop, which can let it start.
+        yield* until(child, again, until(threadId, ["interrupted"], asked));
+        assert.equal(yield* stop(late), "not_own_turn");
+        assert.deepEqual(yield* statuses(child), [...again]);
+        yield* until(child, [...before, "cancelled", "completed"], end(child));
+        assert.equal(yield* stop(late), "interrupted");
+      }),
+  );
+
+  it.effect("leaves the tasks that a person's turn below still has at work", () =>
+    Effect.gen(function* () {
+      const name = "person's tasks below";
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      const below = yield* delegate(child);
+      const targetRunId = (yield* runsOf(child))[0]!.id;
+      yield* until(
+        child,
+        ["running"],
+        write(child, "person", { type: "steer_active", targetRunId }),
+      );
+      yield* until(child, ["completed"], end(child));
+      const late = ways(name, threadId, runId)["its launch and turn"];
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "not_own_turn"));
+      yield* until(threadId, ["interrupted"], asked);
+      assert.deepEqual(yield* statuses(below), ["running"]);
+      assert.notInclude(yield* deliveries(child), "disposed");
+    }),
+  );
+
+  it.effect.each(restarts)(
+    "leaves the tasks that a turn waits for once a person wrote in it by $how",
+    (row) =>
+      Effect.gen(function* () {
+        const name = `person after a result ${row.type}`;
+        const threadId = yield* open(name, row.on);
+        const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+        const first = yield* delegate(threadId);
+        const second = yield* delegate(threadId);
+        yield* until(threadId, ["completed"], end(threadId));
+        yield* until(first, ["completed"], end(first));
+        const woken = yield* wake(threadId, 0, ["completed", "running"]);
+        yield* until(
+          threadId,
+          ["completed", "running"],
+          write(threadId, "person", { type: row.type, targetRunId: woken.id }),
+        );
+        const late = ways(name, threadId, runId)["its launch and turn"];
+        const isLeft = Effect.gen(function* () {
+          assert.equal(yield* stop(late), "not_own_turn");
+          assert.notInclude(yield* deliveries(threadId), "disposed");
+        });
+        yield* isLeft;
+        assert.deepEqual(yield* statuses(second), ["running"]);
+        yield* until(threadId, ["completed", "completed"], end(threadId));
+        yield* isLeft;
+        assert.deepEqual(yield* statuses(second), ["running"]);
+        // Its result is still to be given to the bot, then the bot is at work on it.
+        yield* until(second, ["completed"], end(second));
+        yield* isLeft;
+        yield* wake(threadId, 0, ["completed", "completed", "running"]);
+        yield* isLeft;
+        yield* until(threadId, ["completed", "completed", "completed"], end(threadId));
+        assert.equal(yield* stop(late), "completed");
+      }),
+  );
+
+  it.effect("leaves the tasks from before a restart once a person wrote after it", () =>
+    Effect.gen(function* () {
+      const name = "person after a restart";
+      const threadId = yield* open(name, instanceId);
+      const run = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      yield* cut(threadId, run);
+      const again = yield* until(threadId, ["cancelled", "running"], takeUp(threadId, run));
+      yield* until(
+        threadId,
+        ["cancelled", "running"],
+        write(threadId, "person", { type: "steer_active", targetRunId: again.id }),
+      );
+      const late = ways(name, threadId, run.id)["its launch and turn"];
+      assert.equal(yield* stop(late), "not_own_turn");
+      yield* until(threadId, ["cancelled", "completed"], end(threadId));
+      assert.equal(yield* stop(late), "not_own_turn");
+      assert.deepEqual(yield* statuses(child), ["running"]);
+      assert.notInclude(yield* deliveries(threadId), "disposed");
+    }),
+  );
+
+  it.effect.each([
+    { result: "a result", read: false },
+    { result: "a result, read since,", read: true },
+  ])("stops a turn that $result woke and that a restart is still to take up", ({ read }) =>
+    Effect.gen(function* () {
+      const name = `woken and cut ${read}`;
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      yield* until(threadId, ["completed"], end(threadId));
+      yield* until(child, ["completed"], end(child));
+      const woken = yield* wake(threadId, 0, ["completed", "running"]);
+      if (read) {
+        const { subagents } = yield* (yield* projections).getThreadRecords(threadId, ["subagents"]);
+        yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+          type: "delegated_task.completion-delivery.acknowledge",
+          commandId: CommandId.make(`read:${name}`),
+          parentThreadId: threadId,
+          taskId: subagents[0]!.id,
+          observedByRunId: woken.id,
+        });
+      }
+      yield* cut(threadId, woken);
+      yield* owe(threadId, woken);
+      const late = ways(name, threadId, runId)["its launch and turn"];
+      yield* stop(late);
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+      // Nothing takes it up again.
+      assert.deepEqual(yield* statuses(threadId), ["completed", "cancelled"]);
+    }),
+  );
+
+  it.effect.each([
+    { turn: "a turn at work", ended: false },
+    { turn: "a turn that has ended", ended: true },
+  ])("leaves a task that $turn gave to yet another machine, until it ends", ({ ended }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const name = `third machine ${ended}`;
+      const threadId = yield* open(name, instanceId);
+      const run = yield* until(threadId, ["running"], send(threadId, name));
+      const child = yield* delegate(threadId);
+      yield* orchestrator.dispatch({
+        type: "delegated_task.remote.request",
+        commandId: CommandId.make(`delegate:${name}`),
+        parentThreadId: threadId,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Do it there.",
+        driver: adapter.driver,
+        modelSelection: { instanceId, model: "gpt-5" },
+        remoteChild: {
+          environmentId: EnvironmentId.make("env-third"),
+          threadId: ThreadId.make("thread:third"),
+          label: "Third",
+        },
+        completionWake: "always",
+      });
+      const there = Effect.map(
+        Effect.flatMap(projections, (store) => store.getThreadRecords(threadId, ["subagents"])),
+        ({ subagents }) => subagents.find(({ remoteChild }) => remoteChild !== undefined)!,
+      );
+      const late = ways(name, threadId, run.id)["its launch and turn"];
+      const after = ended ? "completed" : "interrupted";
+      if (ended) yield* until(threadId, [after], end(threadId));
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "not_own_turn"));
+      yield* until(threadId, [after], asked);
+      assert.deepEqual(yield* statuses(child), ["interrupted"]);
+      const task = yield* there;
+      assert.equal(task.status, "running");
+      assert.isUndefined(task.remoteChild?.stoppedThere);
+      yield* orchestrator.dispatch({
+        type: "delegated_task.remote.complete",
+        commandId: CommandId.make(`complete:${name}`),
+        parentThreadId: threadId,
+        taskId: task.id,
+        status: "completed",
+        result: "Done there.",
+        stoppedThere: "ran-out",
+      });
+      const done = yield* there;
+      assert.deepEqual([done.status, done.result], ["completed", "Done there."]);
+      if (ended) {
+        // Its result wakes the bot, in a turn that is still the step's.
+        assert.equal(yield* stop(late), "not_own_turn");
+        yield* wake(threadId, 0, [after, "running"]);
+        yield* until(threadId, [after, "interrupted"], stop(late));
+      }
+      assert.equal(yield* stop(late), after);
+    }),
+  );
+
+  it.effect("leaves the tasks of a turn that an older server stops", () =>
+    Effect.gen(function* () {
+      const threadId = yield* open("older server", instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, "older server"));
+      const child = yield* delegate(threadId);
+      // One from before `ownTurnOnly` gets what it always did.
+      const asked = Effect.map(stop({ threadId, runId }), (status) =>
+        assert.equal(status, "interrupt_requested"),
+      );
+      yield* until(threadId, ["interrupted"], asked);
+      assert.deepEqual(yield* statuses(child), ["running"]);
+    }),
+  );
+
   const byWhom = [
     { by: "bot", answer: "interrupt_requested" },
     { by: "person", answer: "not_own_turn" },

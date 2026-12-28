@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
 import { useGT } from "gt-react-native";
-import type { ReactElement } from "react";
-import { View } from "react-native";
+import type { ReactElement, ReactNode } from "react";
+import { useWindowDimensions, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -17,9 +17,11 @@ import {
   type ThreadRowPermissions,
 } from "../../state/thread-row-permissions";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import { ThreadListV2Row } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
+import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
@@ -47,6 +49,32 @@ export function useTimeText(at: string | null, now: number) {
         locale,
         yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
       });
+}
+
+/** From here on the time goes under the title: next to it, it would leave the title a few letters. */
+const LARGE_TEXT_SCALE = 1.5;
+
+/** The title's line at the text size on screen, for what stands before the title. */
+export function useTitleLine() {
+  const { fontScale } = useWindowDimensions();
+  const { lineHeight } = useScaledTextRole("headline");
+  const height = lineHeight * fontScale;
+  return {
+    height,
+    /** 18 at the default text size, and it stops growing where it would take the title's place. */
+    dotSize: Math.min(36, (height * 18) / 23),
+    largeText: fontScale >= LARGE_TEXT_SCALE,
+  };
+}
+
+/** What stands before the title, centred on its first line at any text size. */
+export function TitleLineSlot(props: { readonly children: ReactNode }) {
+  const { height } = useTitleLine();
+  return (
+    <View className="shrink-0 justify-center" style={{ height }}>
+      {props.children}
+    </View>
+  );
 }
 
 /** The round check of a row while threads are being selected. */
@@ -84,12 +112,16 @@ export function ThreadGestureRow(props: {
   readonly showEnvironment: boolean;
   /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
   readonly hideNewThreadOnBranch?: boolean;
+  /** Set by a list that shows thread groups: the menu then moves the thread between them. */
+  readonly groupActions?: ThreadGroupActions | null;
   /** The thread open next to the list (a wide screen), whose row is highlighted. */
   readonly selected?: boolean;
   /** Opens the thread; the list's own when absent. */
   readonly onSelectThread?: (thread: EnvironmentThreadShell) => void;
   /** What a screen reader says for the row, given its state; the thread list's own when absent. */
   readonly accessibilityLabel?: (info: ThreadGestureRowInfo) => string;
+  /** The name of the dot before the title, for a row that keeps the thread list's own label. */
+  readonly dotLabel?: string;
   readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
 }) {
   const { thread, now } = props;
@@ -187,7 +219,9 @@ export function ThreadGestureRow(props: {
       onSwipeableClose={actions.onSwipeableClose}
       simultaneousSwipeGesture={actions.scrollGesture}
       accessibilityLabel={props.accessibilityLabel?.(info)}
+      dotLabel={props.dotLabel}
       hideNewThreadOnBranch={props.hideNewThreadOnBranch}
+      groupActions={props.groupActions}
       renderBody={(input) => props.renderBody(input, info)}
     />
   );

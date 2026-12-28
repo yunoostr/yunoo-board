@@ -456,6 +456,8 @@ export interface ChatComposerProps {
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
+  /** Why nothing can be written here, shown in place of the prompt. Null: the composer is open. */
+  closedReason: string | null;
 
   phase: SessionPhase;
   canInterrupt: boolean;
@@ -646,6 +648,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     readPromptHistory,
     forceExpandedOnMobile,
     projectSelectionRequired,
+    closedReason,
     phase,
     canInterrupt,
     isSendBusy,
@@ -1167,6 +1170,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     m,
   );
   const sendDisabledReason =
+    closedReason ??
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
     (activePendingProgress
@@ -2143,6 +2147,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !canOperateThread ||
     environmentUnavailable !== null ||
     projectSelectionRequired ||
+    closedReason !== null ||
     isComposerApprovalState ||
     activePendingIsResponding ||
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
@@ -2800,6 +2805,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
+    closedReason === null &&
     !showProviderUnavailable
       ? promptSuggestion
       : null;
@@ -2886,7 +2892,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }),
     readTerminalContexts: () => composerTerminalContextsRef.current,
     routeThreadRef,
-    projectSelectionRequired,
+    projectSelectionRequired: projectSelectionRequired || closedReason !== null,
     pendingUserInputs,
     activePendingProgress,
     prompt,
@@ -3105,6 +3111,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isChoiceOnlyPendingQuestion &&
     (pendingUserInputs.length === 0 || Boolean(activePendingProgress?.activeQuestion)) &&
     !projectSelectionRequired &&
+    closedReason === null &&
     !speechInput.freezesEditor;
 
   const readLiveComposerSelection = (): { start: number; end: number } => {
@@ -3370,6 +3377,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       supportsQuestionAttachments,
       isLiteralPendingAnswer,
       projectSelectionRequired,
+      composerClosed: closedReason !== null,
       questionAttachmentTarget,
       attachmentTargetKey,
       fileStagingLimit,
@@ -3901,7 +3909,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ),
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
-        if (pendingUserInputs.length > 0 || projectSelectionRequired) return false;
+        if (pendingUserInputs.length > 0 || projectSelectionRequired || closedReason !== null) {
+          return false;
+        }
         setComposerDraftReplyTo(composerDraftTarget, response);
         focusComposer();
         return true;
@@ -4136,6 +4146,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isLiteralPendingAnswer,
       pendingUserInputs.length,
       projectSelectionRequired,
+      closedReason,
       speechInput.freezesEditor,
       voiceInputActive,
       applyPromptReplacementStable,
@@ -4207,6 +4218,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) : null;
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton
+      disabled={closedReason !== null}
       onOpenPicker={() => composerAttachInputRef.current?.click()}
       onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
     />
@@ -4346,7 +4358,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               "rounded-2xl transition-[background-color] duration-200",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
-              projectSelectionRequired ? "opacity-75" : null,
+              projectSelectionRequired || closedReason !== null ? "opacity-75" : null,
               composerProviderState.composerSurfaceClassName,
             )}
           >
@@ -4370,6 +4382,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
+                  ) : closedReason !== null ? (
+                    closedReason
                   ) : showProviderUnavailable ? (
                     gt`Enable a provider in Settings`
                   ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
@@ -4575,11 +4589,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : activePendingProgress.activeQuestion?.options.length === 0
                               ? gt`Type your answer`
                               : gt`Type your own answer, or leave this blank to use the selected option`
-                          : projectSelectionRequired
-                            ? gt`Choose a project above to start a thread`
-                            : showProviderUnavailable
-                              ? gt`Enable a provider in Settings to send a message`
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                          : closedReason !== null
+                            ? closedReason
+                            : projectSelectionRequired
+                              ? gt`Choose a project above to start a thread`
+                              : showProviderUnavailable
+                                ? gt`Enable a provider in Settings to send a message`
+                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (
@@ -4614,6 +4630,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     }
                     disabled={
                       projectSelectionRequired ||
+                      closedReason !== null ||
                       isChoiceOnlyPendingQuestion ||
                       activePendingIsResponding ||
                       speechInput.freezesEditor

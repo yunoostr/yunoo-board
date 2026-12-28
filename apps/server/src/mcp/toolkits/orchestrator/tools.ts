@@ -232,7 +232,7 @@ const RequestSecretTool = Tool.make("request_secret", {
 
 const CreateThreadsTool = Tool.make("create_threads", {
   description:
-    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `yunoo_thread_launch`. Project, branch, and worktree inherit, unless a thread names `projectId`.",
+    "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `yunoo_thread_launch`. Project, branch, and worktree inherit, unless a thread names `projectId`. A bot's threads past its limit, and those with `after`, are `queued` and start by themselves.",
   parameters: OrchestratorMcpCreateThreadsInput,
   success: OrchestratorMcpCreateThreadsResult,
   failure: OrchestratorMcpFailure,

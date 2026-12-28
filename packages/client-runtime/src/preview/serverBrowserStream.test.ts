@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@yunoo/contracts";
 
-import { createPreviewStreamClient, type PreviewStreamControl } from "./serverBrowserStream.ts";
+import {
+  createPreviewStreamClient,
+  previewStreamFailureReason,
+  type PreviewStreamControl,
+} from "./serverBrowserStream.ts";
 
 class FakeSocket extends EventTarget {
   static readonly OPEN = 1;
@@ -235,5 +239,22 @@ describe("preview stream downloads", () => {
       sizeBytes: 3,
       url: "http://preview.test/api/preview-stream/download?threadId=thread&tabId=tab&id=d1&wsTicket=ticket",
     });
+  });
+});
+
+describe("previewStreamFailureReason", () => {
+  it("keeps the error and drops addresses, tickets and page text", () => {
+    expect(previewStreamFailureReason("ReferenceError: Can't find variable: Viewer")).toBe(
+      "ReferenceError: Can't find variable: Viewer",
+    );
+    expect(
+      previewStreamFailureReason(
+        "SyntaxError: The URL 'wss://host.test:3773/api/ws?wsTicket=secret' is invalid.",
+      ),
+    ).toBe("SyntaxError: The URL '<url>' is invalid.");
+    expect(
+      previewStreamFailureReason('SyntaxError: Unexpected token, "private page text" is not JSON'),
+    ).toBe("SyntaxError: Unexpected token, <text> is not JSON");
+    expect(previewStreamFailureReason(`Error: ${"x".repeat(5_000)}`)).toHaveLength(200);
   });
 });

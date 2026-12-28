@@ -3269,6 +3269,8 @@
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
+  "21827046383a713a": "Could not start",
+  "b4d05a8f69b520c7": "Out of the queue",
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
@@ -7450,6 +7452,18 @@
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
+  "8bede1e2bcf7f4cd": "Failed to settle threads",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread is still working. It stays open."],
+        "other": [["count"], " threads are still working. They stay open."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["“", ["title"], "” is still working. It stays open."],
   "a2443e01cb5501bc": "Failed to un-settle thread",
   "99b72aeecee88e20": "Failed to wake thread",
   "aaaf9d1c347e7d96": "Failed to pin thread",
@@ -7586,12 +7600,26 @@
   "109d9b2e249f0b3b": "Some threads could not be updated",
   "69b4919df47f81df": "Check the connection and try again.",
   "e383e5fef833243b": "Rename group",
+  "06d824749013e56a": "New thread in group",
+  "11808094777900f8": "Reopen group",
+  "6e8a03b314b28718": "Settle group",
+  "215831c1ff3fa4da": "Only the group goes away. Its threads stay, and those at work go on.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["done"], " of ", ["count"], " thread done"],
+        "other": [["done"], " of ", ["count"], " threads done"]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " of ", ["count"]],
   "016a8894ec3445da": "Ungroup threads",
   "3f6d72fd4277b411": "Add to group",
   "1d712cbfb1c36bc6": "Group name",
   "ab72d114d0d156a9": "Save",
   "17a26127d9e6c769": "Create group",
-  "b1d47cb8da547ee1": "Threads stay in their current lists.",
   "91dd9851247de1ac": "this environment",
   "02158996aa76f7f1": "Searching…",
   "4fb8f22ba6bb3b31": "Search failed",
@@ -9556,7 +9584,6 @@
   "5720adb7685abf3b": "Not known in advance",
   "9837760fcc366780": "The try went through it",
   "f534f0a31bee9139": "Something is missing",
-  "7ecdff2691687619": "An info will be empty",
   "e41ca0c0c13ad401": ["Goes on with “", ["name"], "”"],
   "18e59ad8bd829de9": "The automation's steps",
   "d14a69aabac45068": "Zoom out",
@@ -9610,24 +9637,6 @@
   "6c1317c06aa5ee85": ["If you say no to “", ["name"], "”:"],
   "60266775bb030e46": ["If you say no to “", ["name"], "”, after a no to ", ["names"], ":"],
   "3947010c65ccb2c6": ["“", ["name"], "”"],
-  "80ff80ab85b40f84": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "The step ",
-          ["steps"],
-          " uses something that what starts the automation never gives: there will be nothing in its place."
-        ],
-        "other": [
-          "The steps ",
-          ["steps"],
-          " use something that what starts the automation never gives: there will be nothing in its place."
-        ]
-      }
-    ]
-  ],
   "dc7e7191d4d0f65e": "nothing more is written",
   "4a22f0d1ddcf24d9": "Do it for real?",
   "aa64c127765f0573": "It runs the automation as it is turned on. Nothing it does writes.",
@@ -9756,7 +9765,6 @@
   "9dc22774232e58d9": "This automation could not be read.",
   "f65a5f58a1a1ca3d": "Try on another one",
   "9136d176885f47ad": "Try on it",
-  "24873842ade524da": "See the step",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
   "e20c131d6ea42c01": "Your changes do not run yet",
@@ -9961,7 +9969,6 @@
   "3cbf8b95cfbdd24b": ["After a “No” to “", ["name"], "”"],
   "7faadb9a3821ed4d": "No other step it had comes next",
   "0951c78daa7555e6": "The whole automation",
-  "1af1c7b3f044511a": "What will be empty",
   "0bb3477fe4533a5d": [["name"], " proposes a change"],
   "fa61f3c629164368": ["Prepared in its thread ", ["when"]],
   "dbce20cd99b17549": "Nothing changes before you agree",
@@ -10297,21 +10304,11 @@
   "e65d38126fed2b8f": "This scheduled task cannot be turned on for now.",
   "5ea29d7e4ac2bbc2": "It needs a newer version of Yunoo.",
   "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
-  "25ee0b26a1d408a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["What starts it never gives ", ["infos"], ": there will be nothing in its place."],
-        "other": [
-          "What starts it never gives ",
-          ["infos"],
-          ": there will be nothing in their place."
-        ]
-      }
-    ]
+  "29a3d216caff1f8d": [
+    "What starts it never gives ",
+    ["infos"],
+    ". Remove what is missing, or choose another start."
   ],
-  "5f352a60c4b326b7": "Remove what is missing, or choose another start.",
   "71498895a7e139b8": ["Take out ", ["infos"]],
   "3c7979e65b20b1be": "Choose the bot that does it.",
   "c95dfa2abf7e58f8": "Settings of the step",
@@ -10484,6 +10481,36 @@
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
+  "dcd6ea8492b51eed": ["The automations of ", ["machine"], " could not be paused"],
+  "27516101033228bb": ["Pause all automations on ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Pause all automations?",
+  "26ba30007ee1bc28": "Pause all",
+  "d1d3ec6097e271ae": "The automations could not be turned back on",
+  "3ed7c4953374a3f2": "Some stay paused",
+  "e9dceac97b0d0567": ["They cannot run as they are: ", ["names"], ". Open them to see why."],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation was paused with “Pause all”"],
+        "other": [["count"], " automations were paused with “Pause all”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation was paused with “Pause all” on ", ["machine"]],
+        "other": [["count"], " automations were paused with “Pause all” on ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pause all",
+  "9ef358d2c7fe5e72": "Those that were paused before stay paused. What came due in the meantime is not caught up.",
+  "94a355dc1f572c1a": "Turn them back on",
   "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "bcc97e9d06af2733": [
@@ -10556,6 +10583,10 @@
   "61de31c970e377fb": "Author",
   "d37430d49c7b81e2": "Assignees",
   "543181390566de04": "What it returned",
+  "7fca4f2e7626d5a2": "Planned time",
+  "9f4ebe9509570018": "Started late",
+  "ccdca51f0b3f2031": "Started by",
+  "b8015854d3985163": "Start time",
   "43b09b5c335f7564": "An answer",
   "4e5991e52a293103": "(its step is gone)",
   "d3dce76db36f3631": "(it will be empty)",
@@ -12395,6 +12426,17 @@
   "aceb78595febfcf9": "Sent by Yunoo",
   "ded43a280aed9f20": "Open thread",
   "7635dd64bbbe10ec": "Open automation",
+  "06223ec519337577": "Start this thread first to write in it",
+  "60950eaff77b1222": "Could not start the thread",
+  "50fb32d957ddb309": "Waits for",
+  "fbf22835aea56cad": "Next",
+  "ce2793f5cbdab865": "Answer",
+  "d22d2a79a27dcc7b": "See the failure",
+  "8406448579abbb62": "Open the thread",
+  "bba1e3a22505b87f": "Starting…",
+  "3cbe2c0085e80233": "Start now",
+  "2d11c43556c2108b": "Put back in the queue",
+  "b195bb265ce51ca1": "Change",
   "a5f0bcfda41e0b8c": "Resume reading",
   "945aec5c9eb93728": "Pause reading",
   "e8390228d598643b": "Read aloud",
@@ -18123,6 +18165,10 @@
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
+  "b24368adedb14af5": "Threads at once",
+  "67d95b1badf4921d": "How many of the threads it opened the bot works on at the same time. The others wait in the queue and start by themselves.",
+  "cafcfcef44d6c97c": "Fewer threads at once",
+  "da583f96e4c5b5b7": "More threads at once",
   "c62bdb086fa144a4": "Memory folder",
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",
   "7a239ad2f0a2f18c": [["path"], " holds one file per topic and date. MEMORY.md links each file."],
@@ -19701,8 +19747,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
-  "450a2adc716f74ab": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.",
-  "2f50aa20dc2b1bf0": "Thread groups",
   "d15c3375b72fa1de": "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
   "6601877529f4e924": "Two-line folder rows",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
@@ -21021,6 +21065,11 @@
   "a75a0689bcb3fae9": "Each run starts a fresh session in this thread, without earlier runs' context.",
   "5c4e7c23312b0d86": "Destination thread",
   "8b479a8cc85ec5d8": "Search threads",
+  "332189ae2033dfae": "This thread starts after",
+  "e2a3a4aa27b4d4d9": "With no thread chosen, it starts as soon as a place is free.",
+  "82199f16002511da": "It starts by itself once they are all done: pull request merged or, without one, thread settled.",
+  "9dd339243a3740ae": "There is no other thread to wait for.",
+  "29c3ff141164c916": "No thread matches.",
   "93b04434101c9bf1": "Search all threads...",
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
@@ -21773,7 +21822,6 @@
   "6d49999f19231b80": "Reset",
   "5a0b65cefe9ba43f": "Layout · drag items to move them",
   "7a867ef413c4517b": "Spacer",
-  "0f7bd4a3bc5eb8e5": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.",
   "53943fffe1a49f5a": "Drop an item here to hide it.",
   "a6fdb122dbfc803d": "space",
   "fa7abddc6635a0c7": "Preview",
@@ -23339,7 +23387,6 @@
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "fb5930b624619d64": "bots threads sidebar list mode workers subagents",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
-  "cb6e8342b756a092": "beta group related threads sidebar machines",
   "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
@@ -23685,16 +23732,7 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "9440a93941cd8f94": "Setting up",
-  "9d97a7f9e1151ede": "Goal",
-  "a64bf8a49e0b84ca": "Working",
-  "9842880493c5d4b3": "Waiting",
-  "4e36ecfa529e06a6": "Approval",
-  "853f8ef3cf7eddc8": "Input",
-  "4e2cda7e59c8b279": "Limited",
-  "f2c2d92538d121a6": "Failed",
   "615d2fdc0a93bb24": "Woke",
-  "3289313a9cc92802": "Done",
   "915c92ecde05b381": "Pending",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -24582,6 +24620,13 @@
     " could not be reached for more than 7 days in all, and this step may still be running there."
   ],
   "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
+  "358b0e4fc863e253": [
+    "Look on ",
+    ["machine"],
+    " before you resume. Resuming then waits for ",
+    ["machine"],
+    " again."
+  ],
   "ec3dfc92e5d64016": [
     "The thread of this step is no longer on ",
     ["machine"],
@@ -24776,6 +24821,44 @@
     ]
   ],
   "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automation is on, scheduled tasks included. It starts nothing more until you turn it back on."
+        ],
+        "other": [
+          ["count"],
+          " automations are on, scheduled tasks included. They start nothing more until you turn them back on."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No run is under way.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run is under way: it goes to its end."],
+        "other": [["count"], " runs are under way: they go to their end."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that waits its turn is dropped."],
+        "other": [["count"], " starts that wait their turn are dropped."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
   "19868a96e1b02400": "Open automations",
   "3bfcca6adbe44e9f": "Open workflow files",
   "201d23b39a70d0df": "Resume",
@@ -24865,5 +24948,67 @@
   "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
   "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
   "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
-  "fb7f4b31e9699a56": "No workflow written in code runs on this machine."
+  "fb7f4b31e9699a56": "No workflow written in code runs on this machine.",
+  "708b1dde6171c5ee": [["count"], " machines cannot save"],
+  "02a2c168c5ae3305": [["name"], " cannot save"],
+  "4a2d1efa2d073d73": "Yunoo cannot save",
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
+  "47dac3444d320d41": "Waiting for your answer",
+  "e76a49b86c75799f": "Failed",
+  "1f42f237d92f5e2c": "Deleted",
+  "fc0d41e9fa5039e8": "Pull request closed",
+  "e7381988a698b3e9": "Your turn",
+  "29e84417e605e8b7": "Working",
+  "96dbf65ec6b89f1e": "Queued",
+  "5dd2b6fc2ff87e3f": "It will not start by itself.",
+  "1bdda3557e6beae6": "It will not start by itself: it is archived.",
+  "b6413f018e34bc0b": "It will not start by itself: it is settled.",
+  "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
+  "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
+  "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
+  "503ca4f9310e3a9c": [
+    "It will not start by itself: the pull request of “",
+    ["title"],
+    "” was closed without being merged."
+  ],
+  "3252d3d6c1c37fea": ["It will not start by itself: “", ["title"], "” is out of the queue."],
+  "3c191e6656eed394": "It starts by itself as soon as a place is free.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It waits for a place: ", ["name"], " already works on ", ["count"], " thread."],
+        "other": ["It waits for a place: ", ["name"], " already works on ", ["count"], " threads."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "It starts by itself.",
+  "47b0970bc42e7973": ["It starts by itself after “", ["title"], "”."],
+  "998820b1e263786a": ["It starts by itself after these ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "It starts by itself once these ",
+    ["count"],
+    " threads are done: pull request merged or, without one, thread settled."
+  ],
+  "b9eb994f8b8859d1": ["It starts by itself once you settle “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It starts by itself once the pull request of “", ["title"], "” is merged."],
+        "other": ["It starts by itself once the pull requests of “", ["title"], "” are merged."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
+  "7fe5aba70155eded": "Done",
+  "9102cb28311fb590": "In review",
+  "f12df4b987296293": "Stopped",
+  "ee97df78d0ea255d": "Replied",
+  "b78caf7208c153bf": "Failed: usage limit reached",
+  "74314e937c421c09": "Not started",
+  "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
+  "33db9717f03232b4": "Unread"
 }

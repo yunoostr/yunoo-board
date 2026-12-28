@@ -35,7 +35,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("yunoo_thread_organize", {
   description:
-    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
+    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread. `snooze` needs `snoozedUntil`. `set_after` replaces the threads that a queued thread waits for with `after`; `[]` for none. Settling this thread applies at turn end. A failed turn or queued message leaves it active.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -49,8 +49,10 @@ const ThreadOrganizeTool = Tool.make("yunoo_thread_organize", {
       "archive",
       "unarchive",
       "mark_unread",
+      "set_after",
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
+    after: Schema.optional(Schema.Array(ThreadId).check(Schema.isMaxLength(50))),
   }),
   success: Schema.Union([
     OrchestrationV2DispatchCommandResult,
@@ -82,11 +84,11 @@ const commandTool = {
 const ThreadGroupTool = Tool.make("yunoo_thread_group", {
   ...commandTool,
   description:
-    "Put a thread in a group, or take it out. Omit `threadId` for this thread. `group` needs `group` {id, name}: threads that share an id form one group across projects and machines. Reuse a group that `yunoo_thread_list` shows, or use a new UUID and a short topic name. To organize loose threads, list with `allProjects` and group only threads that have no group. A thread in another group needs `ungroup` first.",
+    "Put a thread in a group, or take it out. Omit `threadId` for this thread. `group` needs `group` {id, name}: threads that share an id form one group across projects and machines. Reuse a group that `yunoo_thread_list` shows, or use a new UUID and a short topic name. To organize loose threads, list with `allProjects` and group only threads that have no group. A thread in another group needs `ungroup` first. `rename` gives `group.name` to the threads of `group.id` on this machine, archived ones aside.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
-    action: Schema.Literals(["group", "ungroup"]),
+    action: Schema.Literals(["group", "ungroup", "rename"]),
     group: Schema.optional(ThreadGroup),
   }),
 })

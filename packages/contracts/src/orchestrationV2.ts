@@ -594,6 +594,69 @@ export const ThreadGroup = Schema.Struct({
 });
 export type ThreadGroup = typeof ThreadGroup.Type;
 
+/** A thread another one starts after. The title is as last seen, for once the thread is gone. */
+export const OrchestrationV2ThreadQueueLink = Schema.Struct({
+  threadId: ThreadId,
+  title: Schema.String,
+});
+export type OrchestrationV2ThreadQueueLink = typeof OrchestrationV2ThreadQueueLink.Type;
+
+/** Why an awaited thread will never finish by itself, so nothing that waits for it starts. */
+export const OrchestrationV2ThreadQueueBlocker = Schema.Struct({
+  threadId: ThreadId,
+  reason: Schema.Literals(["failed", "deleted", "pull_request_closed"]),
+});
+export type OrchestrationV2ThreadQueueBlocker = typeof OrchestrationV2ThreadQueueBlocker.Type;
+
+/** Why a queued thread has not started. The server computes and stores it; clients only show it. */
+export const OrchestrationV2ThreadQueueHold = Schema.Union([
+  /** These awaited threads are not finished. */
+  Schema.Struct({ type: Schema.Literal("threads"), threadIds: Schema.Array(ThreadId) }),
+  /** Everything awaited is finished, and the bot has all its threads at work. */
+  Schema.Struct({ type: Schema.Literal("place") }),
+  /** These awaited threads will not finish by themselves. Others may still be going. */
+  Schema.Struct({
+    type: Schema.Literal("blocked"),
+    blockers: Schema.Array(OrchestrationV2ThreadQueueBlocker),
+  }),
+  /** The server refused the start. Starting or changing it by hand tries again. */
+  Schema.Struct({ type: Schema.Literal("start_failed"), message: Schema.String }),
+  /** Taken out of the queue. It keeps its prompt and starts only by hand. */
+  Schema.Struct({ type: Schema.Literal("removed") }),
+]);
+export type OrchestrationV2ThreadQueueHold = typeof OrchestrationV2ThreadQueueHold.Type;
+
+const ThreadQueueFields = {
+  /** ISO text: the thread's JSON form only converts its own top-level dates. */
+  queuedAt: IsoDateTime,
+  /** Threads that must finish first. Empty when it only waits for a place. */
+  waitsFor: Schema.Array(OrchestrationV2ThreadQueueLink),
+  hold: OrchestrationV2ThreadQueueHold,
+};
+
+/** What a thread list knows of a thread's place in the queue. The prompt is on the thread itself. */
+export const OrchestrationV2ThreadShellQueue = Schema.Struct(ThreadQueueFields);
+export type OrchestrationV2ThreadShellQueue = typeof OrchestrationV2ThreadShellQueue.Type;
+
+/**
+ * A thread the server keeps with its prompt and has not started. It has no run and no message yet:
+ * the start clears this and writes both in one commit, so it happens once.
+ */
+export const OrchestrationV2ThreadQueue = Schema.Struct({
+  ...ThreadQueueFields,
+  message: Schema.suspend(() => OrchestrationV2ThreadInitialMessage),
+  /** A person chose `waitsFor`, so an agent cannot change it. */
+  chosenByPerson: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2ThreadQueue = typeof OrchestrationV2ThreadQueue.Type;
+
+/** Whether the server will start this thread at its turn, or says why it cannot. */
+export function isThreadQueued(thread: {
+  readonly queue?: OrchestrationV2ThreadShellQueue | null | undefined;
+}): boolean {
+  return thread.queue != null && thread.queue.hold.type !== "removed";
+}
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -672,6 +735,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
    * opened otherwise and on those written before it existed.
    */
   spawnedBy: Schema.optional(OrchestrationV2SpawnedBy),
+  /** Set while the thread waits for its turn. Absent or null: it was started, or never queued. */
+  queue: Schema.optional(Schema.NullOr(OrchestrationV2ThreadQueue)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -992,6 +1057,12 @@ export const OrchestrationV2Run = Schema.Struct({
    * the turn started, and their updates must not put an unanswered run back.
    */
   output: Schema.optional(OrchestrationV2RunOutput),
+  /**
+   * The run started a queued thread. A restart prepares or sends it again instead of cancelling
+   * it. `preparations` counts how often its workspace was begun, so one that crashes the server
+   * is not tried forever.
+   */
+  queueStart: Schema.optional(Schema.Struct({ preparations: NonNegativeInt })),
 });
 export type OrchestrationV2Run = typeof OrchestrationV2Run.Type;
 
@@ -1766,6 +1837,20 @@ export const OrchestrationV2MessageOriginFields = {
     "delegatedCompletion",
   ]),
 };
+
+/** A new thread's first message, sent with it or kept while the thread waits for its turn. */
+export const OrchestrationV2ThreadInitialMessage = Schema.Struct({
+  messageId: MessageId,
+  text: Schema.String,
+  attachments: Schema.Array(ChatAttachment),
+  context: Schema.optional(OrchestrationMessageContext),
+  titleSeed: Schema.optional(TrimmedNonEmptyString),
+  ...OrchestrationV2MessageOriginFields.launch,
+  outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
+  workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
+});
+export type OrchestrationV2ThreadInitialMessage = typeof OrchestrationV2ThreadInitialMessage.Type;
+
 type MessageOrigins = {
   readonly [Copy in keyof typeof OrchestrationV2MessageOriginFields]: Schema.Struct.Type<
     (typeof OrchestrationV2MessageOriginFields)[Copy]
@@ -2818,6 +2903,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
    * opened otherwise and on those written before it existed.
    */
   spawnedBy: Schema.optional(OrchestrationV2SpawnedBy),
+  /** Set while the thread waits for its turn. `status` stays `idle` until it starts. */
+  queue: Schema.optional(Schema.NullOr(OrchestrationV2ThreadShellQueue)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2908,6 +2995,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   botId: OrchestrationV2ThreadShell.fields.botId,
   originBot: OrchestrationV2ThreadShell.fields.originBot,
   spawnedBy: OrchestrationV2ThreadShell.fields.spawnedBy,
+  queue: OrchestrationV2ThreadShell.fields.queue,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3855,18 +3943,12 @@ export const OrchestrationV2Command = Schema.Union([
      * Only the server sets this. The thread and its first run commit together, so no client sees
      * the thread idle before its run exists. The run waits for `workspaceStrategy` when given one.
      */
-    initialMessage: Schema.optional(
-      Schema.Struct({
-        messageId: MessageId,
-        text: Schema.String,
-        attachments: Schema.Array(ChatAttachment),
-        context: Schema.optional(OrchestrationMessageContext),
-        titleSeed: Schema.optional(TrimmedNonEmptyString),
-        ...OrchestrationV2MessageOriginFields.launch,
-        outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
-        workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
-      }),
-    ),
+    initialMessage: Schema.optional(OrchestrationV2ThreadInitialMessage),
+    /**
+     * Only the server sets this, with `initialMessage`. The thread keeps that message and starts
+     * once these threads are finished and its bot has a place free.
+     */
+    queue: Schema.optional(Schema.Struct({ waitsFor: Schema.Array(ThreadId) })),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.archive"),
@@ -3951,6 +4033,33 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     group: Schema.NullOr(ThreadGroup),
     expectedGroup: Schema.optional(Schema.NullOr(ThreadGroup)),
+  }),
+  Schema.Struct({
+    /**
+     * Starts a queued thread now, whatever it waits for and however many are at work. Already
+     * started, also by the queue at the same moment: succeeds without a second start.
+     */
+    type: Schema.Literal("thread.queue.start"),
+    commandId: CommandId,
+    threadId: ThreadId,
+  }),
+  Schema.Struct({
+    /**
+     * Replaces the threads a queued thread waits for, and puts back in the queue one that was
+     * removed. Rejected when it would make threads wait for each other, with their names.
+     */
+    type: Schema.Literal("thread.queue.update"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    waitsFor: Schema.Array(ThreadId),
+    /** An agent asks. Rejected when a person removed the thread or chose what it waits for. */
+    byAgent: Schema.optional(Schema.Boolean),
+  }),
+  Schema.Struct({
+    /** Takes a thread out of the queue. It keeps its prompt, and only `thread.queue.start` starts it. */
+    type: Schema.Literal("thread.queue.remove"),
+    commandId: CommandId,
+    threadId: ThreadId,
   }),
   Schema.Struct({
     /** Replaces the thread's tool switches; the next turn starts a session with them. */
@@ -4362,6 +4471,24 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  /**
+   * The queue's decision on a thread: its turn has come (`hold` null), or why it still waits.
+   * Changes nothing when the thread left the queue or waits for others than `waitsFor` by now.
+   */
+  Schema.Struct({
+    type: Schema.Literal("thread.queue.advance"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    waitsFor: Schema.Array(ThreadId),
+    hold: Schema.NullOr(OrchestrationV2ThreadQueueHold),
+  }),
+  /** Counts one more preparation of a queued thread's first run, just before it begins. */
+  Schema.Struct({
+    type: Schema.Literal("thread.queue.prepare"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),
