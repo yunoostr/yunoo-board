@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -41,6 +42,7 @@ import {
 } from "./WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
+import { atWork, LiveWaits } from "./liveWaits.ts";
 import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -94,6 +96,10 @@ export class RunContext extends Context.Service<
     readonly secrets: Effect.Effect<KnownSecrets.Mask>;
     /** The steps running now, which a cancelled run's cleanup waits for. */
     readonly inFlight: InFlight;
+    /** What its body waits for, without the steps beside the wait being cut when it ends. */
+    readonly waits: LiveWaits["Service"];
+    /** What the body runs in, for a wait to end all of it. */
+    readonly body: Fiber.Fiber<unknown, unknown>;
     /** Have the engine see the agent turn behind the open wait `wait` through, and wake it. */
     readonly watchTurn: (wait: string) => Effect.Effect<void>;
     /** Queue the wait `name` for a place in `pool`, which wakes it once it has one. */
@@ -254,8 +260,8 @@ export const journaled = <A, I, E>(
 ) => {
   const codec = Schema.toCodecJson(returns);
   const encodable = Schema.encodeEffect(codec);
-  // A wake can preempt the run while a failed step is still finishing, and the engine then
-  // replays the paused run and runs the step again. Only a resume, which unpauses first, may.
+  // A failed step runs again only on a resume, which unpauses first, whatever else has the engine
+  // replay the paused run.
   const unlessPaused = Effect.flatMap(run.store.run(run.runId), (row) =>
     row?.status === "paused"
       ? Effect.fail(new StepFailed({ step: name, reason: "The run is paused." }))
@@ -279,7 +285,7 @@ export const journaled = <A, I, E>(
       (attempt) => Effect.andThen(unlessPaused, attempt),
     ),
   });
-  return Effect.andThen(run.onNewest, activity);
+  return Effect.andThen(run.onNewest, run.inFlight.storing(run.runId, activity));
 };
 
 /** How an invoked run ended, as its parent's wait receives it. */
@@ -448,12 +454,37 @@ export const stepLookingAgain = Effect.fn("workflow.stepLookingAgain")(function*
     (tried) => Effect.catchIf(tried, when, () => Effect.succeed(LOOK_AGAIN)),
   ).pipe(Effect.orDie);
   if (!isLookAgain(first)) return first;
-  yield* DurableClock.sleep({
-    name: `again/${name}`,
-    duration: after,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(yield* RunContext, `again/${name}`, Duration.fromInputUnsafe(after));
   return yield* Effect.orDie(stepAs(claimed, name, { returns }, code, undefined, `again/${name}`));
+});
+
+/**
+ * What ended a wait of the run. Never `DurableDeferred.await` or `DurableClock.sleep`: those cut
+ * the steps beside them (see `liveWaits.ts`). A run stopped meanwhile goes no further, and what it
+ * has under way is cut.
+ */
+export const heard = <A extends Schema.Constraint, E extends Schema.Constraint>(
+  run: RunContext["Service"],
+  deferred: DurableDeferred.DurableDeferred<A, E>,
+) =>
+  run.waits.until(
+    deferred,
+    Effect.map(run.store.run(run.runId), (row) => row?.ended_at != null),
+    run.body,
+  );
+
+const sleptFor = Effect.fnUntraced(function* (
+  run: RunContext["Service"],
+  name: string,
+  duration: Duration.Duration,
+) {
+  if (Duration.isZero(duration)) return;
+  const engine = yield* WorkflowEngine.WorkflowEngine;
+  const { executionId, workflow } = yield* WorkflowEngine.WorkflowInstance;
+  const clock = DurableClock.make({ name, duration });
+  // `DurableClock.sleep` keeps a short one in memory, where a restart would start it over.
+  yield* atWork(engine.scheduleClock(workflow, { executionId, clock }));
+  yield* heard(run, clock.deferred);
 });
 
 /** A sleep that survives a restart. */
@@ -478,12 +509,7 @@ export const sleep = Effect.fn("workflow.sleep")(function* (
       yield* run.store.runStatus(run.runId, "waiting", `sleep ${name}`);
     }),
   });
-  // Effect keeps a short sleep in memory, where a restart would start it over.
-  yield* DurableClock.sleep({
-    name: `sleep/${name}`,
-    duration: length,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(run, `sleep/${name}`, length);
   yield* Activity.make({
     name: `sleep/${name}/close`,
     execute: Effect.andThen(
@@ -765,7 +791,7 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
   // so the wait opens again under a fresh wake instead of breaking the run on every replay.
   let wake = first;
   for (let again = 1; ; again++) {
-    const woke = yield* DurableDeferred.await(wake);
+    const woke = yield* heard(run, wake);
     const value = woke.expired ? undefined : yield* fits(woke.value);
     if (value !== undefined && Result.isFailure(value)) {
       const problem = `It was signalled with a value it cannot read, and waits again: ${wholeText(value.failure)}`;
@@ -1171,7 +1197,7 @@ const invokeAs = Effect.fn("workflow.invoke")(function* <P, A>(
   const decode = Schema.decodeEffect(returnsCodec);
   const value = yield* decode(ended.value.value).pipe(
     Effect.catch((error) =>
-      Effect.flatMap(run.store.cut(wholeText(error)), (reason) =>
+      Effect.flatMap(atWork(run.store.cut(wholeText(error))), (reason) =>
         Effect.fail(new StepFailed({ step: name, reason })),
       ),
     ),
@@ -1521,6 +1547,8 @@ export const runnerOf = (definition: WorkflowDefinition) => {
             forStep: (name) => forStep(store, keyValues, link, forge, runId, name),
             secrets,
             inFlight: link.inFlight,
+            waits: yield* LiveWaits,
+            body: yield* Effect.withFiber((fiber) => Effect.succeed(fiber)),
             watchTurn: Effect.fn("RunContext.watchTurn")(function* (wait: string) {
               if (link.current !== undefined) yield* link.current.watchTurn(runId, wait);
             }),

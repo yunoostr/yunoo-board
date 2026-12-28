@@ -175,35 +175,52 @@ export interface InFlight {
     step: string,
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E, R>;
+  /** Around a step and the storing of its result, which `settled` waits for too. */
+  readonly storing: <A, E, R>(
+    runId: string,
+    effect: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
   /** Whether a step of `runId`, or that `step` of it, is running now. */
   readonly busy: (runId: string, step?: string) => boolean;
-  /** Waits until no step of `runId` is running. */
+  /** Waits until no step of `runId` is running, nor has a result the engine has yet to store. */
   readonly settled: (runId: string) => Effect.Effect<void>;
 }
 
+const STORING = Symbol("storing");
 // A step cannot be interrupted, so whatever cleans up after a cancelled run waits for it here.
 const makeInFlight = (): InFlight => {
-  const running = new Map<string, { steps: Array<string>; idle: Deferred.Deferred<void> }>();
-  return {
-    track: (runId, step, effect) =>
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const entry = running.get(runId) ?? { steps: [], idle: Deferred.makeUnsafe<void>() };
-          entry.steps.push(step);
-          running.set(runId, entry);
-          return entry;
+  const running = new Map<
+    string,
+    { under: Array<string | typeof STORING>; idle: Deferred.Deferred<void> }
+  >();
+  const during = <A, E, R>(
+    runId: string,
+    what: string | typeof STORING,
+    effect: Effect.Effect<A, E, R>,
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const entry = running.get(runId) ?? { under: [], idle: Deferred.makeUnsafe<void>() };
+        entry.under.push(what);
+        running.set(runId, entry);
+        return entry;
+      }),
+      () => effect,
+      (entry) =>
+        Effect.suspend(() => {
+          entry.under.splice(entry.under.indexOf(what), 1);
+          if (entry.under.length > 0) return Effect.void;
+          running.delete(runId);
+          return Deferred.succeed(entry.idle, undefined);
         }),
-        () => effect,
-        (entry) =>
-          Effect.suspend(() => {
-            entry.steps.splice(entry.steps.indexOf(step), 1);
-            if (entry.steps.length > 0) return Effect.void;
-            running.delete(runId);
-            return Deferred.succeed(entry.idle, undefined);
-          }),
-      ),
+    );
+  return {
+    track: during,
+    storing: (runId, effect) => during(runId, STORING, effect),
     busy: (runId, step) =>
-      step === undefined ? running.has(runId) : running.get(runId)?.steps.includes(step) === true,
+      running
+        .get(runId)
+        ?.under.some((each) => (step === undefined ? each !== STORING : each === step)) === true,
     settled: (runId) =>
       Effect.suspend(() => {
         const entry = running.get(runId);

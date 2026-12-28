@@ -3,6 +3,7 @@ import {
   type AssetCreateUrlResult,
   type AssetImageDimensions,
   AssetResource,
+  BotId,
   EnvironmentId,
   type ProjectCloneSnapshot,
   WS_METHODS,
@@ -24,7 +25,11 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { request } from "../rpc/client.ts";
-import type { ProjectFaviconCache, ProjectFaviconTarget } from "../projectFaviconCache.ts";
+import type {
+  BotPhotoTarget,
+  ProjectFaviconCache,
+  ProjectFaviconTarget,
+} from "../projectFaviconCache.ts";
 import { createEnvironmentQueryAtomFamily } from "./runtime.ts";
 
 const ASSET_URL_REFRESH_INTERVAL_MS = 30 * 60_000;
@@ -396,4 +401,47 @@ export function createProjectFaviconUrlAtomFamily(input: {
   });
   return (target: ProjectFaviconTarget) =>
     family(getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath));
+}
+
+/**
+ * A bot's picture: the copy kept on this device at once, then the server's when it changed.
+ * Null while neither is there.
+ */
+export function createBotPhotoUrlAtomFamily(input: {
+  readonly imageCache: ProjectFaviconCache;
+  readonly createUrl: Parameters<typeof makeRevisionedAssetUrlFamily>[0];
+  readonly preparedConnection: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<Option.Option<{ readonly httpBaseUrl: string }>>;
+}) {
+  const decodeKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, BotId, Schema.String]));
+  const revisionedUrl = makeRevisionedAssetUrlFamily(input.createUrl);
+  const family = Atom.family((key: string) => {
+    const [environmentId, botId, updatedAt] = decodeKey(JSON.parse(key));
+    const target: BotPhotoTarget = { environmentId, botId, updatedAt };
+    const query = revisionedUrl({
+      environmentId,
+      input: { resource: { _tag: "bot-avatar", botId, thumbnail: true } },
+      revision: updatedAt,
+    });
+    const image = Atom.make((get) => {
+      const result = get(query);
+      const connection = get(input.preparedConnection(environmentId));
+      const state = assetUrlStateFromResult(
+        // Being asked again after the bot changed: this URL may name the picture before it.
+        result.waiting ? AsyncResult.initial(true) : result,
+        Option.isSome(connection) ? connection.value.httpBaseUrl : null,
+      );
+      const url = state._tag === "Success" ? state.url : null;
+      return Effect.promise((signal) => input.imageCache.resolve(target, url, signal));
+    }).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+    return Atom.make(
+      (get): string | null =>
+        AsyncResult.getOrElse(get(image), () => input.imageCache.peek(target)) ??
+        // A picture the cache cannot keep stays on screen while its URL is renewed.
+        Option.getOrNull(get.self<string | null>()),
+    ).pipe(Atom.setIdleTTL(ASSET_URL_IDLE_TTL_MS));
+  });
+  return (target: BotPhotoTarget) =>
+    family(JSON.stringify([target.environmentId, target.botId, target.updatedAt]));
 }

@@ -13,6 +13,12 @@ export const primaryEnvironmentIdAtom = Atom.make((get) => {
   return null;
 }).pipe(Atom.withLabel("web-primary-environment-id"));
 
+/** This device must pair again to read the primary. It stays set: pairing reloads the page. */
+export const primarySignedOutAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("web-primary-signed-out"),
+);
+
 export const hostEnvironmentIdAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("web-host-environment-id"),

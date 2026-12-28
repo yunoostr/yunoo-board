@@ -7684,6 +7684,7 @@
   "3fa8f2db539948b2": "Chargement",
   "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
+  "adbc49f0e2d70d23": "Aucun serveur ne répond pour l’instant. Vos fils apparaîtront dès que l’un d’eux répondra.",
   "6392f9e0f61ae70c": "Pas encore de projet",
   "19df05d390e2c3ae": "Afficher tous les projets",
   "84fa7d3765db7e84": "Aucun fil pour l’instant",
@@ -24039,6 +24040,10 @@
     ["project"],
     ". Clic droit sur la liste pour en ajouter."
   ],
+  "cc491b50d2ffddb6": ["Impossible de charger les bots de ", ["label"], "."],
+  "1c7ee0c623d0ef8c": [["label"], " est déconnecté. Voici ses derniers bots connus."],
+  "bf69a6235dc348f5": "Le serveur ne répond pas encore.",
+  "003d9ce105b19e90": [["label"], " ne répond pas encore."],
   "c5e6226412162d60": "Tous les bots",
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
