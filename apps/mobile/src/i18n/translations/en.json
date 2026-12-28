@@ -14479,6 +14479,10 @@
   "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
   "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
   "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " could not be reached for more than 7 days in all, and this step may still be running there."
@@ -14504,6 +14508,10 @@
   "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
   "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
   "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and has not confirmed that the bot got its instructions."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " could not be reached for more than 7 days in all. The bot may still be at work there."

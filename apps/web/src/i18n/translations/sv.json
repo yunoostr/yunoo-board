@@ -24806,6 +24806,10 @@
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
   "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
   "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att agenten fick sina instruktioner."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
@@ -24831,6 +24835,10 @@
   "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
   "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
   "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att boten fick sina instruktioner."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."

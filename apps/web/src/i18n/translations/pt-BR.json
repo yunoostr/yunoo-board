@@ -24983,6 +24983,11 @@
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
   "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
+  "5910e3d8b2c6c044": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o agente recebeu as instruções."
+  ],
   "e57ee016b72b18aa": [
     "Não foi possível acessar ",
     ["machine"],
@@ -25009,6 +25014,11 @@
   "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
   "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
   "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
+  "0764d5b3a7f114a6": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o bot recebeu as instruções."
+  ],
   "550f7f21a563e59d": [
     "Não foi possível acessar ",
     ["machine"],

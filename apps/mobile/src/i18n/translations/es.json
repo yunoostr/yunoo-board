@@ -14704,6 +14704,11 @@
   "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
   "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
   "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "5910e3d8b2c6c044": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y no ha confirmado que el agente recibiera sus instrucciones."
+  ],
   "e57ee016b72b18aa": [
     "No se pudo contactar con ",
     ["machine"],
@@ -14730,6 +14735,11 @@
   "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
   "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
   "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "0764d5b3a7f114a6": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y no ha confirmado que el bot recibiera sus instrucciones."
+  ],
   "550f7f21a563e59d": [
     "No se pudo contactar con ",
     ["machine"],
