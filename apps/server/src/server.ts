@@ -258,6 +258,7 @@ import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
 import { closeNonPrivateNetworkConnections, loopbackUrlHostForAddress } from "./startupAccess.ts";
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
+import * as ThreadQueue from "./orchestration-v2/ThreadQueue.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@yunoo/shared/Net";
 import { manageTailscaleServe } from "@yunoo/tailscale";
@@ -733,6 +734,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* (yield* BotChildReports.BotChildReports).start();
     }),
   ).pipe(Layer.provide(BotChildReports.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(ThreadQueue.ThreadQueue.pipe(Effect.flatMap((queue) => queue.start()))),
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),

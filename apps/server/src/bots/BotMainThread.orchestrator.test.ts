@@ -24,6 +24,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -101,6 +102,7 @@ const layerTest = BotMainThread.layer.pipe(
           }),
       }),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadQueue.ThreadQueue)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         ensureScratchProject: Effect.succeed({ projectId: scratch }),
         namedProjectsRoot: "/home/me/.yunoo/projects",
