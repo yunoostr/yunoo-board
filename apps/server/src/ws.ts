@@ -3216,6 +3216,15 @@ export const layerWsRpc = (
           workflows
             .cancel(input.runId, input.reason, { pausedAt: input.pausedAt })
             .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
+        [WS_METHODS.workflowsSayStopped]: ({ runId, step }) =>
+          workflows.sayStopped(runId, step).pipe(
+            Effect.mapError(toWorkflowRequestError),
+            Effect.filterOrFail(
+              (closed) => closed,
+              () => new WorkflowMovedOnError({}),
+            ),
+            Effect.asVoid,
+          ),
         [WS_METHODS.workflowsGetDefinition]: (_input) => workflowDefinitions.read,
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),

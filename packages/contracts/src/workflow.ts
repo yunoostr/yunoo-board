@@ -532,6 +532,12 @@ export const WorkflowRunCancelInput = Schema.Struct({
   pausedAt: Schema.optional(Schema.String),
 });
 
+/** Its owner says that the agent of this step, which may still be at work, has stopped. */
+export const WorkflowStepStoppedInput = Schema.Struct({
+  runId: Schema.String,
+  step: Schema.String,
+});
+
 /** Nothing was done: the run went on from the pause it was asked for, or ended since. */
 export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnError>()(
   "WorkflowMovedOnError",

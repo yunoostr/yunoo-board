@@ -1,5 +1,9 @@
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { stepPausedLines, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import {
+  isWorkflowAtWork,
+  stepPausedLines,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import {
   AUTOMATION_TRIGGER_ID,
   AutomationId,
@@ -13,7 +17,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -316,6 +320,16 @@ function RunBody(props: BodyProps) {
   const failed = stoppedOn(graph, detail);
   const isOver = hasEnded(run.status);
   const away = workflowWaitsFor(run);
+  const current = steps.find(({ ran }) => ran.state === "running" || ran.state === "waiting")?.step;
+  const isAtWork = isWorkflowAtWork(
+    run,
+    current?.type === "workflow" && !detail.pausedBelow?.some((each) => each.step === current.id),
+  );
+  const latest = useRef(run);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latest.current = run;
+  }, [run]);
   const waits = steps.some(({ step, ran }) => ran.state === "waiting" && step.type !== "wait");
   const state = ((): { readonly text: string; readonly isWrong: boolean } => {
     if (notBegun !== null) return { text: opening(notBegun), isWrong: false };
@@ -468,6 +482,8 @@ function RunBody(props: BodyProps) {
         <StopRun
           environmentId={environmentId}
           run={run}
+          isAtWork={isAtWork}
+          latest={latest}
           isAway={isAway}
           onRefresh={props.onRefresh}
         />

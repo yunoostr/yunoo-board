@@ -4821,6 +4821,7 @@ const workflowTags = [
   WS_METHODS.workflowsAnswer,
   WS_METHODS.workflowsResume,
   WS_METHODS.workflowsCancel,
+  WS_METHODS.workflowsSayStopped,
 ] as const;
 const workflowRpcs = WsRpcGroup.omit(
   ...[...WsRpcGroup.requests.keys()].filter(
@@ -4913,6 +4914,7 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
           ? Effect.fail(new WorkflowDoubtError({ pausedAt: doubtful.pausedAt }))
           : Effect.sync(() => calls.push({ resume: runId, ...at }) < 0),
       cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason }) < 0),
+      sayStopped: (_runId, step) => Effect.succeed(step === "in doubt"),
     }),
   );
   return yield* RpcTest.makeClient(workflowRpcs).pipe(
@@ -5048,10 +5050,13 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       ),
       client[WS_METHODS.workflowsResume]({ runId: "run-1" }).pipe(Effect.flip),
       client[WS_METHODS.workflowsCancel]({ runId: "run-1" }).pipe(Effect.flip),
+      client[WS_METHODS.workflowsSayStopped]({ runId: "run-1", step: "in doubt" }).pipe(
+        Effect.flip,
+      ),
     ]);
     assert.deepEqual(
       refused.map((error) => error._tag),
-      Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
+      Array.from({ length: 4 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
@@ -5252,6 +5257,16 @@ it.effect("who asked about one pause of a run hears that it had moved on, and no
     // A client from before names no pause: its answer is the one it knows.
     assert.isUndefined(yield* client[WS_METHODS.workflowsResume]({ runId: "run-1" }));
     assert.isUndefined(yield* client[WS_METHODS.workflowsCancel]({ runId: "run-1" }));
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("who closes a step that is no longer in doubt hears that nothing was done", () =>
+  Effect.gen(function* () {
+    const client = yield* makeWorkflowClient([AuthOrchestrationOperateScope], []);
+    const close = (step: string) =>
+      client[WS_METHODS.workflowsSayStopped]({ runId: "run-1", step });
+    assert.isUndefined(yield* close("in doubt"));
+    assert.equal((yield* Effect.flip(close("closed")))._tag, "WorkflowMovedOnError");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

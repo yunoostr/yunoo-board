@@ -1874,6 +1874,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       return yield* cancelRun(row, reason, true, { pausedAt: at?.pausedAt });
     },
   );
+  const sayStopped: Workflows["Service"]["sayStopped"] = Effect.fn("Workflows.sayStopped")(
+    function* (runId, step) {
+      yield* requireRun(runId);
+      // A launch still in flight can record its turn yet: the next look closes the step then.
+      return yield* store.stopSaid(runId, step, !link.inFlight.busy(runId));
+    },
+  );
   const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(
     function* (runId, reason) {
       const row = yield* requireRun(runId);
@@ -1965,6 +1972,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     answer,
     resume,
     cancel,
+    sayStopped,
     cancelQueued,
     withdraw,
     get: Effect.fn("Workflows.get")(function* (runId) {

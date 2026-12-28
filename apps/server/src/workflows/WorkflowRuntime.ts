@@ -395,6 +395,7 @@ const stopped = Workflows.Workflows.of({
   answer: refuseStopped,
   resume: refuseStopped,
   cancel: refuseStopped,
+  sayStopped: refuseStopped,
   cancelQueued: refuseStopped,
   withdraw: refuseStopped,
   get: refuseStopped,
@@ -1124,6 +1125,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     cancel: Effect.fn("Workflows.cancel")(function* (...input) {
       return yield* (yield* current).cancel(...input);
     }),
+    sayStopped: Effect.fn("Workflows.sayStopped")(function* (...input) {
+      return yield* (yield* current).sayStopped(...input);
+    }),
     cancelQueued: Effect.fn("Workflows.cancelQueued")(function* (...input) {
       return yield* (yield* current).cancelQueued(...input);
     }),
@@ -1436,6 +1440,9 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     }),
     cancel: Effect.fn("Workflows.cancel")(function* (...input) {
       return yield* (yield* current).cancel(...input);
+    }),
+    sayStopped: Effect.fn("Workflows.sayStopped")(function* (...input) {
+      return yield* (yield* current).sayStopped(...input);
     }),
     cancelQueued: Effect.fn("Workflows.cancelQueued")(function* (...input) {
       return yield* (yield* current).cancelQueued(...input);

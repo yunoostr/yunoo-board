@@ -448,6 +448,7 @@ import {
   WorkflowDefinitionGetInput,
   WorkflowDefinitionSaveInput,
   WorkflowRunCancelInput,
+  WorkflowStepStoppedInput,
   WorkflowRunDetail,
   WorkflowRunGetInput,
   WorkflowRunResumeInput,
@@ -816,6 +817,7 @@ export const WS_METHODS = {
   workflowsAnswer: "workflows.answer",
   workflowsResume: "workflows.resume",
   workflowsCancel: "workflows.cancel",
+  workflowsSayStopped: "workflows.sayStopped",
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
@@ -2825,6 +2827,11 @@ const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
   error: Schema.Union([WorkflowRequestError, WorkflowMovedOnError, EnvironmentAuthorizationError]),
 });
 
+const WsWorkflowsSayStoppedRpc = Rpc.make(WS_METHODS.workflowsSayStopped, {
+  payload: WorkflowStepStoppedInput,
+  error: Schema.Union([WorkflowRequestError, WorkflowMovedOnError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkflowsGetDefinitionRpc = Rpc.make(WS_METHODS.workflowsGetDefinition, {
   payload: WorkflowDefinitionGetInput,
   success: WorkflowDefinitionFiles,
@@ -3639,6 +3646,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsAnswerRpc,
   WsWorkflowsResumeRpc,
   WsWorkflowsCancelRpc,
+  WsWorkflowsSayStoppedRpc,
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,

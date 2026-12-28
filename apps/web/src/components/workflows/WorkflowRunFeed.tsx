@@ -41,7 +41,7 @@ import {
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { type MessageResolver } from "../../i18n/messages";
@@ -63,6 +63,7 @@ import {
   readWorkflowQuestion,
   workflowAgentSummary,
   isOwnWorkflowAnswer,
+  isWorkflowStepInDoubt,
   workflowAnswer,
   workflowChip,
   workflowFlowFocus,
@@ -298,10 +299,19 @@ export function WorkflowRunFeed({
     label: "workflow cancel",
     reportFailure: false,
   });
+  const canClose =
+    useServerConfigs().get(environmentId)?.environment.capabilities.workflowStepStopped === true;
+  const mayClose = useAtomValue(
+    serverEnvironment.sayWorkflowStepStopped.permissionAtom(environmentId),
+  );
+  const sayStopped = useAtomCommand(serverEnvironment.sayWorkflowStepStopped, {
+    label: "workflow step stopped",
+    reportFailure: false,
+  });
   const [busy, setBusy] = useState(false);
   const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
   const reported = (
-    asked: "resume" | "stop",
+    asked: "resume" | "stop" | "close",
     title: string,
     result: AtomCommandResult<unknown, unknown>,
   ) => {
@@ -344,6 +354,13 @@ export function WorkflowRunFeed({
     const result = await cancel({ environmentId, input: workflowRunShown(current) });
     setBusy(false);
     reported("stop", gt`Could not cancel the run`, result);
+  };
+  const closeStep = async (step: string) => {
+    if (busy) return;
+    setBusy(true);
+    const result = await sayStopped({ environmentId, input: { runId: run.runId, step } });
+    setBusy(false);
+    reported("close", gt`Could not close the step`, result);
   };
   const ended = run.endedAt !== null;
   const ranMs = ended
@@ -433,6 +450,19 @@ export function WorkflowRunFeed({
       }
       onSelect={onSelect}
       onOpenThread={onOpenThread}
+      close={
+        canClose && isWorkflowStepInDoubt(current, beat) ? (
+          <Button
+            size="compact"
+            variant="outline"
+            className="mt-3 h-auto min-h-7 self-start whitespace-normal"
+            disabled={busy || !mayClose}
+            onClick={() => void closeStep(beat.name)}
+          >
+            {gt`The work has stopped, close the step`}
+          </Button>
+        ) : null
+      }
     />
   );
   // A list sends a large result cut short; the run itself has all of it.
@@ -460,10 +490,13 @@ export function WorkflowRunFeed({
   const lastAgent = latest(
     beats.filter((beat) => beat.kind === "agent" && beat.status === "completed"),
   );
+  const doubtful = beats.find((beat) => isWorkflowStepInDoubt(current, beat));
   const finishedFocus =
-    run.status !== "completed" || resultSaysMore || lastAgent === undefined
-      ? "end"
-      : `step:${lastAgent.name}`;
+    doubtful !== undefined
+      ? `step:${doubtful.name}`
+      : run.status !== "completed" || resultSaysMore || lastAgent === undefined
+        ? "end"
+        : `step:${lastAgent.name}`;
   const focus =
     picked !== null && keys.has(picked)
       ? picked
@@ -1581,6 +1614,7 @@ function WorkflowBeatCard({
   open,
   onSelect,
   onOpenThread,
+  close,
 }: {
   readonly environmentId: EnvironmentId;
   readonly beat: WorkflowBeat;
@@ -1589,6 +1623,8 @@ function WorkflowBeatCard({
   readonly open: boolean;
   readonly onSelect: (runId: string | null) => void;
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
+  /** Closes the step, when its bot may still be at work. */
+  readonly close: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1604,6 +1640,7 @@ function WorkflowBeatCard({
           beat={beat}
           open={open}
           onOpenThread={onOpenThread}
+          close={close}
         />
       );
     case "ask": {
@@ -1772,11 +1809,13 @@ function WorkflowAgentCard({
   beat,
   open,
   onOpenThread,
+  close,
 }: {
   readonly environmentId: EnvironmentId;
   readonly beat: WorkflowBeat;
   readonly open: boolean;
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
+  readonly close: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1866,6 +1905,7 @@ function WorkflowAgentCard({
           <span className="break-words whitespace-pre-wrap">{problem}</span>
         </p>
       ) : null}
+      {close}
       {summary.said === null ? null : (
         // Set off from the head, so headings in the reply read as the agent's, not the page's.
         <div className="mt-3 border-t border-border/60 pt-3">

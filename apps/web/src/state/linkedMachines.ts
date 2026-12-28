@@ -19,6 +19,8 @@ export interface LinkedMachine {
   readonly name: string | null;
   /** The automation's machine could not reach it when it last looked. */
   readonly isOff: boolean;
+  /** Its link was removed or has expired: a step there fails instead of waiting. */
+  readonly isUnlinked: boolean;
   /** Its bots, as it sends them now; null while this app is not connected to it. */
   readonly bots: ReadonlyArray<Bot> | null;
 }
@@ -58,18 +60,27 @@ export function useLinkedMachines(
       link.status === "unreachable" ? [link.environmentId] : [],
     ),
   );
-  const isAnyOff = ids.some((id) => off.has(id));
+  const linked = links.data?.links.flatMap((link) =>
+    link.status === "expired" ? [] : [link.environmentId],
+  );
+  const isUnlinked = (id: EnvironmentId) => linked?.includes(id) === false;
+  const isAnyMissing = ids.some((id) => off.has(id) || isUnlinked(id));
   const lookAgain = useEffectEvent(links.refresh);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a machine that comes back is not pushed, so one said to be off is looked for again
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a machine that comes back is not pushed, so one that is off or not linked is looked for again
   useEffect(() => {
-    if (!isAnyOff) return;
+    if (!isAnyMissing) return;
     const timer = setInterval(lookAgain, LOOK_AGAIN_MS);
     return () => clearInterval(timer);
-  }, [isAnyOff]);
+  }, [isAnyMissing]);
   return new Map(
     ids.map((id, at) => [
       id,
-      { name: names.get(id) ?? null, isOff: off.has(id), bots: bots[at] ?? null },
+      {
+        name: names.get(id) ?? null,
+        isOff: off.has(id),
+        isUnlinked: isUnlinked(id),
+        bots: bots[at] ?? null,
+      },
     ]),
   );
 }

@@ -99,7 +99,8 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
     an automation or a workflow that one started. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
-    says that the bot has stopped. A stop that leaves after the cancel, or for a start without an
+    says that the bot has stopped, in the Inbox or on the workflow's run (`workflows.sayStopped`).
+    That closes the step, and only while it is in doubt. A stop that leaves after the cancel, or for a start without an
     answer, is late: a person may be in that turn by then. It carries `ownTurnOnly`, and the target
     checks under the thread's lock that the launch or the message (found by its request) opened the
     turn, and that no person wrote in it. The message that opened a turn is the first one the turn

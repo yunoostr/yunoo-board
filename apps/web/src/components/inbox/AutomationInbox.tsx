@@ -57,7 +57,9 @@ function useOutcomeText(item: AutomationInboxItem) {
         : gt`This message is put away: its run went on or was stopped, or you put it away.`;
   }
   if (item.kind === "message" && item.mayStillWork !== undefined) {
-    return item.doneAt === null ? null : gt`The bot has stopped, or you said it has.`;
+    return item.doneAt === null
+      ? null
+      : gt`The step is closed: the bot has stopped, or you said it has.`;
   }
   // Its run went on or ended: nobody put it away.
   if (
@@ -623,7 +625,7 @@ export function AutomationInboxDetail(props: {
               }
             >
               {item.kind === "message" && item.mayStillWork !== undefined
-                ? gt`The bot has stopped`
+                ? gt`The bot has stopped, close the step`
                 : gt`Put away`}
             </Button>
           </div>

@@ -1,10 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { workflowRunShown, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import {
+  workflowMovedOnText,
+  workflowRunShown,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId, WorkflowRunDetail } from "@yunoo/contracts";
-import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useGT, useMessages } from "gt-react-native";
+import { type RefObject, useRef, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAskStop, useNotDoneAlert } from "./automationRunAsk";
@@ -13,12 +18,17 @@ import { useAskStop, useNotDoneAlert } from "./automationRunAsk";
 export function StopRun(props: {
   readonly environmentId: EnvironmentId;
   readonly run: WorkflowRunDetail["run"];
+  /** Something of the run is at work now. */
+  readonly isAtWork: boolean;
+  /** The run as it is by the time the question is answered. */
+  readonly latest: RefObject<WorkflowRunDetail["run"]>;
   /** The machine does not answer: nothing can be sent to it. */
   readonly isAway: boolean;
   /** Reads the run again. */
   readonly onRefresh: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { environmentId, run } = props;
   const mayStop = useAtomValue(serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId));
   const stop = useAtomCommand(serverEnvironment.cancelWorkflowRun, { reportFailure: false });
@@ -35,11 +45,14 @@ export function StopRun(props: {
     const sure = await askStop(
       away !== null
         ? gt`Its bot may still be at work on ${{ machine: away.machine }}, which is off.`
-        : run.status === "paused"
-          ? null
-          : gt`What it is doing now may be done all the same.`,
+        : props.isAtWork
+          ? gt`What it is doing now may be done all the same.`
+          : null,
     );
-    if (sure) {
+    if (sure && run.status !== "paused" && props.latest.current.status === "paused") {
+      props.onRefresh();
+      Dialog.alert(gt`The run was not stopped`, workflowMovedOnText("stop", m));
+    } else if (sure) {
       const result = await stop({ environmentId, input: workflowRunShown(run) });
       props.onRefresh();
       notDone("stop", result);

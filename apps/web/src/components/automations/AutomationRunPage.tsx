@@ -9,11 +9,15 @@ import {
   type EnvironmentId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import { workflowMovedOnText, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import {
+  isWorkflowAtWork,
+  workflowMovedOnText,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -44,7 +48,7 @@ import {
   stoppedOn,
   waitsForPerson,
 } from "./automationRun.logic";
-import { type Outcome, StopAgain, StopRun } from "./AutomationRunActions";
+import { type Outcome, StopAgain, StopRun, useNoAnswerText } from "./AutomationRunActions";
 import type { StepDraft } from "./AutomationStepFix";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
@@ -94,6 +98,7 @@ function RunCanvas(
   const connection = useServiceConnection(environmentId, failed?.failure, detail.run.pauses);
   const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
+  const noAnswer = useNoAnswerText();
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
   /** What was changed of a step and not sent, by step: a run tried again by itself keeps it. */
   const [drafts, setDrafts] = useState<Readonly<Record<string, StepDraft>>>({});
@@ -109,9 +114,20 @@ function RunCanvas(
     const { state } = ranStep(detail, step);
     return state === "running" || state === "waiting";
   });
-  const onStopped = (outcome: Outcome) => {
+  const isAtWork = isWorkflowAtWork(
+    detail.run,
+    current?.type === "workflow" && !detail.pausedBelow?.some((each) => each.step === current.id),
+  );
+  const latest = useRef(detail.run);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latest.current = detail.run;
+  }, [detail.run]);
+  const onStopped = (outcome: Outcome | "paused") => {
     props.onRefresh();
-    if (outcome === "failed") setMovedOn({ asked: "failed", from: "" });
+    if (outcome === "failed" || outcome === "lost" || outcome === "paused") {
+      setMovedOn({ asked: outcome, from: "" });
+    }
     if (outcome === "movedOn") setMovedOn({ asked: "stop", from: detail.run.updatedAt });
   };
 
@@ -198,7 +214,13 @@ function RunCanvas(
             ].join(" ")}
           </p>
           <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
-          <StopRun environmentId={environmentId} run={detail.run} onOver={onStopped} />
+          <StopRun
+            environmentId={environmentId}
+            run={detail.run}
+            isAtWork={isAtWork}
+            latest={latest}
+            onOver={onStopped}
+          />
         </div>
       ) : detail.run.endedAt === null && failed === null ? (
         <div
@@ -212,7 +234,13 @@ function RunCanvas(
                 ? gt`Waiting for your answer`
                 : gt`Running…`}
           </p>
-          <StopRun environmentId={environmentId} run={detail.run} onOver={onStopped} />
+          <StopRun
+            environmentId={environmentId}
+            run={detail.run}
+            isAtWork={isAtWork}
+            latest={latest}
+            onOver={onStopped}
+          />
         </div>
       ) : null}
       <div className="relative flex min-h-0 flex-1">
@@ -240,23 +268,33 @@ function RunCanvas(
               environmentId={environmentId}
               run={detail.run}
               failure={failed?.failure}
+              isAtWork={isAtWork}
+              latest={latest}
               onOver={(outcome) => {
                 props.onRefresh();
                 const from = detail.run.updatedAt;
                 setMovedOn(
                   outcome === "kept"
                     ? null
-                    : { asked: OVER[outcome], from: outcome === "failed" ? "" : from },
+                    : {
+                        asked: OVER[outcome],
+                        from: outcome === "failed" || outcome === "lost" ? "" : from,
+                      },
                 );
               }}
             />
-          ) : movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped) ? null : (
+          ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
+            (movedOn.asked === "lost" && wasStopped) ? null : (
             <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
-                : movedOn.asked === "resume"
-                  ? workflowMovedOnText("resume", m)
-                  : gt`The run had already ended: there was nothing left to stop.`}
+                : movedOn.asked === "lost"
+                  ? noAnswer
+                  : movedOn.asked === "resume"
+                    ? workflowMovedOnText("resume", m)
+                    : movedOn.asked === "paused"
+                      ? workflowMovedOnText("stop", m)
+                      : gt`The run had already ended: there was nothing left to stop.`}
             </Note>
           )
         ) : resumed === null || wasStopped || hasFailedAgain ? null : (
@@ -328,13 +366,13 @@ interface Resumed {
 
 /** A click that came after the run had left the pause it was about. */
 interface MovedOn {
-  readonly asked: "resume" | "stop" | "stopped" | "failed";
+  readonly asked: "resume" | "stop" | "stopped" | "failed" | "lost" | "paused";
   /** The `updatedAt` it was asked about. */
   readonly from: string;
 }
 
 /** What to look at next, by what came of stopping the run as it went on. */
-const OVER = { done: "stopped", movedOn: "stop", failed: "failed" } as const;
+const OVER = { done: "stopped", movedOn: "stop", failed: "failed", lost: "lost" } as const;
 
 const NOTE_SHOWN_MS = 6_000;
 

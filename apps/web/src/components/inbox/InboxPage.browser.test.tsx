@@ -558,7 +558,7 @@ describe("an automation's request", () => {
       what: "a bot that may still be at work",
       waits: { mayStillWork: { machine: "Mac", stepTitle: "Ship" } },
       title: "The bot of the step “Ship” may still be at work on Mac",
-      button: "The bot has stopped",
+      button: "The bot has stopped, close the step",
     },
   ])("keeps the message on $what once it is left, until it is put away", async (told) => {
     seed();

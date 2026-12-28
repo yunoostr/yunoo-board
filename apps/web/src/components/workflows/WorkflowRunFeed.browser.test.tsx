@@ -23,6 +23,8 @@ const server = vi.hoisted(() => ({
   asked: [] as Array<unknown>,
   refresh: vi.fn(),
   confirm: vi.fn(async () => true),
+  /** Whether it takes its owner's word that a step has stopped. */
+  canClose: true,
 }));
 const allowed = Atom.make(true);
 
@@ -40,9 +42,17 @@ vi.mock(import("../../state/server"), async (original) => {
       workflowRun: (() => "run") as never,
       resumeWorkflowRun: command("resume"),
       cancelWorkflowRun: command("cancel"),
+      sayWorkflowStepStopped: command("close"),
     },
   };
 });
+vi.mock(import("../../state/entities"), async (original) => ({
+  ...(await original()),
+  useServerConfigs: () =>
+    new Map([
+      ["laptop", { environment: { capabilities: { workflowStepStopped: server.canClose } } }],
+    ]) as never,
+}));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: ((asked: string | null) => ({
@@ -250,4 +260,52 @@ it("stops a run at work as it is", async () => {
   });
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
   await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+});
+
+const doubtful = (status: WorkflowRun["status"] = "cancelled") => {
+  const {
+    run: paused,
+    steps,
+    ...rest
+  } = failedOn({
+    code: "mayStillWork",
+    name: "Studio",
+    unsure: true,
+  });
+  const cancelled = { ...paused, status, detail: null, endedAt: PAUSED_AT };
+  const other = { ...steps[0]!, name: "other", failure: undefined };
+  return {
+    detail: { ...rest, run: cancelled, steps: [{ ...steps[0]!, kind: "agent" as const }, other] },
+    shown: cancelled,
+  };
+};
+const CLOSE = { name: "The work has stopped, close the step" };
+
+it("opens on the step in doubt of a cancelled run, and closes that one", async () => {
+  await using screen = await feed(doubtful());
+  await expect
+    .element(screen.getByText(/^Studio has not confirmed that this step stopped/).last())
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", CLOSE));
+  await expect
+    .poll(() => server.asked)
+    .toEqual([{ what: "close", input: { runId: "run-1", step: "ask" } }]);
+});
+
+it("says that the step was closed meanwhile", async () => {
+  await using screen = await feed({ ...doubtful(), hasMovedOn: true });
+  await userEvent.click(screen.getByRole("button", CLOSE));
+  await expect.element(page.getByText(/^This step was closed already/)).toBeVisible();
+  expect(server.refresh).toHaveBeenCalledTimes(1);
+});
+
+it("offers no close to a server that knows none", async () => {
+  server.canClose = false;
+  try {
+    await using screen = await feed(doubtful());
+    await expect.element(screen.getByText(/^Studio has not confirmed/).last()).toBeVisible();
+    await expect.element(screen.getByRole("button", CLOSE)).not.toBeInTheDocument();
+  } finally {
+    server.canClose = true;
+  }
 });

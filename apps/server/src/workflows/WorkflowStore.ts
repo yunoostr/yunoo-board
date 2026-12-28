@@ -513,6 +513,11 @@ export class WorkflowStore extends Context.Service<
       stopped: ReadonlyArray<RunningThread>,
       closeAgentSteps: boolean,
     ) => Effect.Effect<void>;
+    /**
+     * Notes that its owner says the agent of the step has stopped, and closes the step when it
+     * `closes`: false, with nothing done, unless its run was cancelled and it may still be at work.
+     */
+    readonly stopSaid: (runId: string, step: string, closes: boolean) => Effect.Effect<boolean>;
     /** Whether cleanup can start after giving recorded turns a chance to stop. */
     readonly cancelStopReady: (runId: string) => Effect.Effect<boolean>;
     /** Cancelled runs whose `onEnd` has not completed and may still be tried, with its tries. */
@@ -777,6 +782,14 @@ export const make = Effect.gen(function* () {
   const unstopped = sql`(${isOpenStep} OR ${isUnanswered})`;
   /** It had its result, and only an earlier start of it kept it open. */
   const isDone = sql`(result_json IS NOT NULL AND status != 'running')`;
+  /** What becomes of an unstopped step once its agents have stopped. */
+  const closedStep = (at: string) => sql`
+    status = CASE WHEN ${isDone} THEN 'completed' WHEN ${isOpenStep} THEN 'failed' ELSE status END,
+    detail = CASE WHEN ${isDone} THEN NULL WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
+    failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
+    ended_at = CASE WHEN ${isOpenStep} AND NOT ${isDone} THEN ${at} ELSE ended_at END,
+    sent_json = NULL
+  `;
   /** A step that changes once its run has ended moves the run: a screen reads it again on that. */
   const endedRunMoved = (runId: string, at: string) =>
     sql`UPDATE workflow_runs SET updated_at = ${at} WHERE run_id = ${runId} AND ended_at IS NOT NULL`;
@@ -1747,13 +1760,7 @@ export const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const rows = yield* sql`
               UPDATE workflow_steps
-              SET status = CASE WHEN ${isDone} THEN 'completed'
-                  WHEN ${isOpenStep} THEN 'failed' ELSE status END,
-                detail = CASE WHEN ${isDone} THEN NULL
-                  WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
-                failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
-                ended_at = CASE WHEN ${isOpenStep} AND NOT ${isDone} THEN ${at} ELSE ended_at END,
-                sent_json = NULL
+              SET ${closedStep(at)}
               WHERE run_id = ${runId} AND ${unstopped} AND name != ${except}
                 AND (
                   (thread_id IS NULL AND environment_id IS NULL AND NOT ${isUnanswered}
@@ -1787,6 +1794,37 @@ export const make = Effect.gen(function* () {
           );
       },
     ),
+    stopSaid: Effect.fn("WorkflowStore.stopSaid")(function* (runId, step, closes) {
+      const at = yield* now;
+      return yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const said = yield* sql`
+              INSERT INTO workflow_marks (run_id, name, count)
+              SELECT s.run_id, ${stopSaidMark(step)}, 1
+              FROM workflow_steps s JOIN workflow_runs r ON r.run_id = s.run_id
+              WHERE s.run_id = ${runId} AND s.name = ${step} AND r.status = 'cancelled'
+                AND json_extract(s.failure_json, '$.code') = ${MAY_STILL_WORK}
+              ON CONFLICT (run_id, name) DO UPDATE SET count = excluded.count
+              RETURNING name
+            `;
+            if (said.length === 0) return false;
+            if (closes) {
+              yield* sql`
+                UPDATE workflow_steps SET ${closedStep(at)} WHERE run_id = ${runId} AND name = ${step}
+              `;
+              yield* endedRunMoved(runId, at);
+            }
+            return true;
+          }),
+        )
+        .pipe(
+          stored,
+          Effect.orDie,
+          Effect.tap((said) => (said ? PubSub.publish(changes, runId) : Effect.void)),
+          Effect.uninterruptible,
+        );
+    }),
     cancelStopReady: Effect.fn("WorkflowStore.cancelStopReady")(function* (runId) {
       const rows = yield* sql`
         SELECT 1 WHERE EXISTS (

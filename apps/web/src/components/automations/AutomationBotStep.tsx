@@ -103,6 +103,7 @@ export function farBotOf(bots: StepBots, step: AutomationStep) {
   return {
     machine: machine?.name ?? null,
     isOff: machine?.isOff === true,
+    isUnlinked: machine?.isUnlinked === true,
     /** Undefined when it is not known from here. */
     bot: machine?.bots?.find((bot) => bot.id === step.bot),
     // Only its own machine can tell, and only while it answers.
@@ -366,21 +367,30 @@ export function useAnswerText() {
 /** Where a step's bot lives when it is not on the automation's machine, and what comes of that. */
 export function useFarBotText() {
   const gt = useGT();
-  return ({ isGone, isOff, machine }: NonNullable<ReturnType<typeof farBotOf>>) =>
+  return ({ isGone, isOff, isUnlinked, machine }: NonNullable<ReturnType<typeof farBotOf>>) =>
     isGone
       ? { line: gt`This bot was deleted`, note: null }
-      : isOff
+      : isUnlinked
         ? {
-            line: machine === null ? gt`Its machine is off` : gt`${{ machine }} is off`,
+            line:
+              machine === null ? gt`Its machine is not linked` : gt`${{ machine }} is not linked`,
             note:
               machine === null
-                ? gt`The machine of this bot is off. A run waits at this step until it is back.`
-                : gt`${{ machine }} is off. A run waits at this step until it is back.`,
+                ? gt`The link to the machine of this bot has expired or was removed. This step fails until you link it again.`
+                : gt`The link to ${{ machine }} has expired or was removed. This step fails until you link it again.`,
           }
-        : {
-            line: machine === null ? gt`On another machine` : gt`On ${{ machine }}`,
-            note: null,
-          };
+        : isOff
+          ? {
+              line: machine === null ? gt`Its machine is off` : gt`${{ machine }} is off`,
+              note:
+                machine === null
+                  ? gt`The machine of this bot is off. A run waits at this step until it is back.`
+                  : gt`${{ machine }} is off. A run waits at this step until it is back.`,
+            }
+          : {
+              line: machine === null ? gt`On another machine` : gt`On ${{ machine }}`,
+              note: null,
+            };
 }
 
 /** Chooses the step's bot, among those of this machine by group. */

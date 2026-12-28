@@ -199,7 +199,7 @@ function PutAway({
         fullWidth
         label={
           item.kind === "message" && item.mayStillWork !== undefined
-            ? gt`The bot has stopped`
+            ? gt`The bot has stopped, close the step`
             : gt`Put away`
         }
         loading={state === "sending"}

@@ -1,25 +1,34 @@
 import { useAtomValue } from "@effect/atom-react";
+import { runAtomCommand, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowStepInDoubt,
   withWorkflowRun,
+  workflowNotDoneText,
   workflowResultLines,
   workflowRunChildren,
 } from "@yunoo/client-runtime/workflows";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
+import { useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { Button } from "../../ui/Button.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { showAlert } from "../../ui/uikit.ts";
 import {
   BeatCard,
   Card,
   Facts,
+  reportFailure,
   useWorkflowSessionId,
   useWorkflowThreadTarget,
   workflowQueryError,
@@ -127,9 +136,58 @@ export function WorkflowStepScreen() {
               thread === null ? null : () => openThread(thread, beat.childRun?.title ?? beat.name)
             }
             onOpenRun={openRun}
+            close={
+              node !== undefined && isWorkflowStepInDoubt(node.run, beat) ? (
+                <CloseStep environmentId={environmentId} runId={runId} step={beat.name} />
+              ) : null
+            }
           />
         )}
       </ScrollPage>
     </View>
+  );
+}
+
+/** Takes the owner's word that the bot of a step has stopped, which closes the step. */
+function CloseStep(props: {
+  readonly environmentId: EnvironmentId;
+  readonly runId: string;
+  readonly step: string;
+}) {
+  const m = useMessages();
+  const { environmentId, runId, step } = props;
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const mayClose = useAtomValue(
+    serverEnvironment.sayWorkflowStepStopped.permissionAtom(environmentId),
+  );
+  const [busy, setBusy] = useState(false);
+  // Taken in the handler itself: a second tap can land before the busy state renders.
+  const acting = useRef(false);
+  const close = async () => {
+    if (acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      serverEnvironment.sayWorkflowStepStopped,
+      { environmentId, input: { runId, step } },
+      { reportFailure: false },
+    );
+    acting.current = false;
+    setBusy(false);
+    appAtomRegistry.refresh(serverEnvironment.workflowRun({ environmentId, input: { runId } }));
+    if (result._tag === "Success") return;
+    const title = mNow(msg("Could not close the step"));
+    const told = workflowNotDoneText("close", squashAtomCommandFailure(result), mNow);
+    if (told === null) return reportFailure(title, result);
+    void showAlert(title, told);
+  };
+  if (config?.environment.capabilities.workflowStepStopped !== true) return null;
+  return (
+    <Button
+      label={m(msg("The work has stopped, close the step"))}
+      disabled={busy || !mayClose}
+      onPress={() => void close()}
+    />
   );
 }

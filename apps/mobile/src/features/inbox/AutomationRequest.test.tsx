@@ -510,10 +510,10 @@ describe("a message", () => {
       environmentId: "mac",
       runId: "child-1",
     });
-    await screen.tap("The bot has stopped");
+    await screen.tap("The bot has stopped, close the step");
     expect(server.sent).toEqual([{ what: "done", input: { ids: [unstopped.id], putAway: true } }]);
     await lists({ ...unstopped, doneAt: at(9, 41) });
-    expect(screen.text()).toContain("The bot has stopped, or you said it has.");
+    expect(screen.text()).toContain("The step is closed: the bot has stopped, or you said it has.");
   });
 
   it("names the project of a watch that lost its account, and where to connect it", async () => {
