@@ -3874,6 +3874,102 @@ it("left while the branch of its new project is read, a task is moved all the sa
   });
 });
 
+// The keys, as the panel covers the buttons on a screen as small as this one.
+const pressUndo = () => userEvent.keyboard("{Control>}z{/Control}");
+const pressRedo = () => userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+
+it("undoes nothing while the branch of its new project is read, and all of it after", async () => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  const read = Promise.withResolvers<void>();
+  server.branchesHeld = read.promise;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  const prompt = screen.getByRole("textbox", { name: "Prompt" });
+  await userEvent.fill(prompt, "Typed first.");
+  await choose("Project", "Project q");
+  await pressUndo();
+  await expect.element(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  read.resolve();
+  await vi.waitFor(() =>
+    expect(promptNow()).toMatchObject({ project: "q", prompt: "Typed first." }),
+  );
+  await pressUndo();
+  await vi.waitFor(() =>
+    expect(promptNow()).toMatchObject({
+      project: "p",
+      prompt: "Typed first.",
+      workspaceStrategy: RELEASE,
+    }),
+  );
+  // Undone, it can be done again, but not while another one is read.
+  const again = Promise.withResolvers<void>();
+  server.branchesHeld = again.promise;
+  await choose("Project", "Project q");
+  await expect.element(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
+  await pressRedo();
+  again.resolve();
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ project: "q" }));
+  await pressUndo();
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ project: "p" }));
+});
+
+it("never gives the branch of one project to another, undone while it is read", async () => {
+  heldTask({ threadId: "thread-1" });
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ project: "q" }));
+  await choose("Project", "Project p");
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ project: "p" }));
+  const read = Promise.withResolvers<void>();
+  server.branchesHeld = read.promise;
+  server.branches = [{ name: "of-p", isDefault: true }];
+  await choose("Thread", "New thread each run");
+  await pressUndo();
+  read.resolve();
+  await userEvent.click(applyButton());
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(server.branchesOf).toEqual(["/work/q", "/work/p"]);
+  expect(server.published?.steps[0]).toMatchObject({
+    project: "p",
+    threadMode: "new_thread",
+    workspaceStrategy: { type: "worktree", baseRef: "of-p" },
+  });
+  await expect.element(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
+});
+
+it("says so when the branch of its new project never comes, and lets the rest be applied", async () => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  server.branchesHeld = new Promise(() => {});
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await userEvent.fill(screen.getByRole("textbox", { name: "Prompt" }), "Typed first.");
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ prompt: "Typed first." }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+  const option = screen.getByRole("option", { name: "Project q", exact: true }).element();
+  {
+    using _timers = fakeTimers();
+    await act(async () => (option as HTMLElement).click());
+    await act(() => vi.advanceTimersByTimeAsync(14_000));
+    expect((applyButton().element() as HTMLButtonElement).disabled).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+  }
+  const said = screen.getByText(/^The main branch of Project q could not be read/);
+  await expect.element(said).toBeVisible();
+  await expect.element(applyButton()).toBeEnabled();
+  // Undone or done again, another canvas is on screen: what was said of the last change goes.
+  await pressUndo();
+  await expect.element(said).not.toBeInTheDocument();
+  await pressRedo();
+  await userEvent.click(applyButton());
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(server.published?.steps[0]).toMatchObject({
+    project: "p",
+    prompt: "Typed first.",
+    workspaceStrategy: RELEASE,
+  });
+});
+
 it("back in its project with nothing applied, a task has its own branch again", async () => {
   heldTask({ prompt: { workspaceStrategy: RELEASE } });
   await using _screen = await render(editor());

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   accessWhenRun,
   type HeldTask,
+  isInSamePlace,
   movedTo,
   type PromptStep,
   runsWith,
@@ -66,6 +67,15 @@ describe("where a task runs once it is moved", () => {
       next: step(),
       needsBranch: false,
     });
+  });
+
+  it("tells a task moved since from one whose prompt alone changed", () => {
+    const from = step({ workspaceStrategy: { ...RELEASE } });
+    const typed = { ...from, prompt: "Typed since.", workspaceStrategy: { ...RELEASE } };
+    expect(isInSamePlace(from, typed)).toBe(true);
+    expect(isInSamePlace(from, { ...from, project: "q" })).toBe(false);
+    expect(isInSamePlace(from, { ...from, threadMode: "new_thread" })).toBe(false);
+    expect(isInSamePlace(from, { ...from, workspaceStrategy: { type: "root" } })).toBe(false);
   });
 
   it("keeps out of the shared folder once it leaves its thread, and only then", () => {

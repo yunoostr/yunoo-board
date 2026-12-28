@@ -92,6 +92,7 @@ import {
   draftSaver,
 } from "./automationDraftSaves";
 import { AutomationStepPanel, type StepMoving, useProblemText } from "./AutomationStepPanel";
+import { isInSamePlace } from "./automationTask.logic";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
 import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
@@ -592,7 +593,8 @@ export function Editor(props: {
     read,
     unread,
   ) => {
-    if (readOnly) return;
+    const from = graph.steps.find((each) => each.id === stepId);
+    if (readOnly || from?.type !== "prompt") return;
     setMoving({ step: stepId, to });
     setUnmoved(null);
     moveMade.current = (async () => {
@@ -606,7 +608,8 @@ export function Editor(props: {
       // Of the canvas as it is by then, which a page being left saves.
       const before = latest.current;
       const found = before.steps.find((each) => each.id === stepId);
-      if (found?.type !== "prompt") return true;
+      // Moved another way since, what was read is not of where it is now.
+      if (found?.type !== "prompt" || !isInSamePlace(from, found)) return true;
       const next = updateStep(before, { ...found, ...to, workspaceStrategy });
       closeTrial();
       setRefused([]);
@@ -617,7 +620,10 @@ export function Editor(props: {
       return true;
     })();
   };
+  // Not while a task is being moved: its move would land on a canvas it was not made on.
   const undo = () => {
+    if (moving !== null) return;
+    setUnmoved(null);
     lastChange.current = null;
     const previous = history.past.at(-1);
     if (previous === undefined) return;
@@ -626,6 +632,8 @@ export function Editor(props: {
     setGraph(previous);
   };
   const redo = () => {
+    if (moving !== null) return;
+    setUnmoved(null);
     const [next, ...rest] = history.future;
     if (next === undefined) return;
     closeTrial();
@@ -2023,7 +2031,7 @@ export function Editor(props: {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={gt`Undo`}
-                  disabled={history.past.length === 0}
+                  disabled={moving !== null || history.past.length === 0}
                   onClick={undo}
                 >
                   <Undo2Icon />
@@ -2032,7 +2040,7 @@ export function Editor(props: {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={gt`Redo`}
-                  disabled={history.future.length === 0}
+                  disabled={moving !== null || history.future.length === 0}
                   onClick={redo}
                 >
                   <Redo2Icon />

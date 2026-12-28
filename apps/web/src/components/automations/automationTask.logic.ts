@@ -7,6 +7,7 @@ import {
   ScheduledTaskSchedule,
   scheduledTaskScheduleOf,
 } from "@yunoo/contracts";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -63,6 +64,11 @@ export const staysInThread = (task: HeldTask, step: PromptStep) =>
 /** What each run starts from: the branch as its remote has it. */
 export const freshWorktree = (baseRef: string) =>
   ({ type: "worktree", baseRef, startFromOrigin: true }) as const;
+/** Whether a task runs in the same project, thread and workspace in both, whatever it is asked. */
+export const isInSamePlace = (one: PromptStep, other: PromptStep) =>
+  one.project === other.project &&
+  one.threadMode === other.threadMode &&
+  Equal.equals(one.workspaceStrategy, other.workspaceStrategy);
 /** The project or the kind of thread a task is moved to. */
 export type TaskMove = Partial<Pick<PromptStep, "project" | "threadMode">>;
 /**
