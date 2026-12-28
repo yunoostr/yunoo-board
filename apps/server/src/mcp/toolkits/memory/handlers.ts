@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import * as Bots from "../../../bots/Bots.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import { assertNotLinked } from "../../linkOrigin.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
@@ -23,6 +24,8 @@ const handlers = {
           message: "Only a bot's task has a memory to write to.",
         });
       }
+      // The bot reads its notes again in the user's own tasks: a limited link leaves none there.
+      yield* assertNotLinked({ scope, caller: shell }, "write to a bot's memory");
       const bots = yield* Bots.Bots;
       return yield* bots.remember(shell.botId, note).pipe(
         Effect.mapError(
