@@ -1,4 +1,4 @@
-import { CommandId, type RunId } from "@yunoo/contracts";
+import { CommandId, messageOrigin, type RunId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -444,26 +444,7 @@ export const layerExecutor: Layer.Layer<
                         dispatchMode: {
                           type: queued ? "queue_after_active" : "start_immediately",
                         },
-                        createdBy: message.createdBy,
-                        creationSource: message.creationSource,
-                        ...(message.delegatedCompletion === undefined
-                          ? {}
-                          : { delegatedCompletion: message.delegatedCompletion }),
-                        ...(message.notification === undefined
-                          ? {}
-                          : { notification: message.notification }),
-                        ...(message.scheduledTaskId === undefined
-                          ? {}
-                          : { scheduledTaskId: message.scheduledTaskId }),
-                        ...(message.senderThreadId === undefined
-                          ? {}
-                          : { senderThreadId: message.senderThreadId }),
-                        ...(message.linkedSender === undefined
-                          ? {}
-                          : { linkedSender: message.linkedSender }),
-                        ...(message.fromWorkflow === undefined
-                          ? {}
-                          : { fromWorkflow: message.fromWorkflow }),
+                        ...messageOrigin("message", message),
                       })
                       .pipe(
                         // A disabled instance cannot retry this completed turn; its result stands.

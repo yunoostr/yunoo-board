@@ -88,6 +88,8 @@ import {
   TurnItemId,
   TrimmedNonEmptyString,
   managedRuntimeModeCeilingMessage,
+  messageOrigin,
+  type OrchestrationV2MessageOrigin,
 } from "@yunoo/contracts";
 import * as KeyedLock from "@yunoo/shared/KeyedLock";
 import { threadToolOverridesEqual } from "@yunoo/shared/agentTools";
@@ -3407,11 +3409,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...wakeWorkStartedAt(
           projection,
           {
-            createdBy: queuedMessage.createdBy,
-            creationSource: queuedMessage.creationSource,
-            senderThreadId: queuedMessage.senderThreadId,
-            notification: queuedMessage.notification,
-            delegatedCompletion: queuedMessage.delegatedCompletion,
+            ...messageOrigin("message", queuedMessage),
             restartContinuationOfRunId: queuedRun.restartContinuationOfRunId,
           },
           queueDelivery,
@@ -3435,20 +3433,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           text: queuedMessage.text,
           attachments: queuedMessage.attachments,
           ...(queuedMessage.context ? { context: queuedMessage.context } : {}),
-          createdBy: queuedMessage.createdBy,
-          creationSource: queuedMessage.creationSource,
-          ...(queuedMessage.scheduledTaskId === undefined
-            ? {}
-            : { scheduledTaskId: queuedMessage.scheduledTaskId }),
-          ...(queuedMessage.senderThreadId === undefined
-            ? {}
-            : { senderThreadId: queuedMessage.senderThreadId }),
-          ...(queuedMessage.linkedSender === undefined
-            ? {}
-            : { linkedSender: queuedMessage.linkedSender }),
-          ...(queuedMessage.idleCompaction === undefined
-            ? {}
-            : { idleCompaction: queuedMessage.idleCompaction }),
+          ...messageOrigin("item", queuedMessage),
         }),
         ...(freshContext ? { freshContext: true } : {}),
         providerThreadId: queuedProviderThread.id,
@@ -4005,19 +3990,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         text: message.text,
         ...(message.context ? { context: message.context } : {}),
         attachments: message.attachments,
-        ...(message.delegatedCompletion === undefined
-          ? {}
-          : { delegatedCompletion: message.delegatedCompletion }),
-        ...(message.notification === undefined ? {} : { notification: message.notification }),
         dispatchMode: { type: "queue_after_active" },
-        createdBy: message.createdBy,
-        creationSource: message.creationSource,
-        ...(message.scheduledTaskId === undefined
-          ? {}
-          : { scheduledTaskId: message.scheduledTaskId }),
-        ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
-        ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
-        ...(message.fromWorkflow === undefined ? {} : { fromWorkflow: message.fromWorkflow }),
+        ...messageOrigin("message", message),
       }).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("Failed to requeue an unread steer", {
@@ -7089,43 +7063,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
-  const dispatchSteerIntoRun = Effect.fn("Orchestrator.dispatchSteerIntoRun")(function* (input: {
-    readonly command: Extract<
-      OrchestrationV2Command,
-      { readonly type: "message.dispatch" | "queued-message.promote-to-steer" }
-    >;
-    readonly events: Ref.Ref<Array<OrchestrationV2DomainEvent>>;
-    readonly effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>;
-    readonly projection: Pick<
-      OrchestrationV2ThreadProjection,
-      | "runs"
-      | "messages"
-      | "providerSessions"
-      | "providerThreads"
-      | "providerTurns"
-      | "subagents"
-      | "attempts"
-      | "nodes"
-      | "thread"
-      | "turnItems"
-    >;
-    readonly modelSelection: ModelSelection;
-    readonly targetRunId: OrchestrationV2Run["id"];
-    readonly messageId: OrchestrationV2ConversationMessage["id"];
-    readonly text: string;
-    readonly attachments: ReadonlyArray<ChatAttachment>;
-    readonly context?: import("@yunoo/contracts").OrchestrationMessageContext | undefined;
-    readonly createdBy: OrchestrationV2ConversationMessage["createdBy"];
-    readonly creationSource: OrchestrationV2ConversationMessage["creationSource"];
-    readonly scheduledTaskId?: OrchestrationV2ConversationMessage["scheduledTaskId"];
-    readonly senderThreadId?: OrchestrationV2ConversationMessage["senderThreadId"];
-    readonly linkedSender?: OrchestrationV2ConversationMessage["linkedSender"];
-    readonly fromWorkflow?: OrchestrationV2ConversationMessage["fromWorkflow"];
-    readonly idleCompaction?: OrchestrationV2ConversationMessage["idleCompaction"];
-    readonly delegatedCompletion?: OrchestrationV2ConversationMessage["delegatedCompletion"];
-    readonly notification?: OrchestrationV2ConversationMessage["notification"];
-    readonly forceRestart: boolean;
-  }) {
+  const dispatchSteerIntoRun = Effect.fn("Orchestrator.dispatchSteerIntoRun")(function* (
+    input: {
+      readonly command: Extract<
+        OrchestrationV2Command,
+        { readonly type: "message.dispatch" | "queued-message.promote-to-steer" }
+      >;
+      readonly events: Ref.Ref<Array<OrchestrationV2DomainEvent>>;
+      readonly effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>;
+      readonly projection: Pick<
+        OrchestrationV2ThreadProjection,
+        | "runs"
+        | "messages"
+        | "providerSessions"
+        | "providerThreads"
+        | "providerTurns"
+        | "subagents"
+        | "attempts"
+        | "nodes"
+        | "thread"
+        | "turnItems"
+      >;
+      readonly modelSelection: ModelSelection;
+      readonly targetRunId: OrchestrationV2Run["id"];
+      readonly messageId: OrchestrationV2ConversationMessage["id"];
+      readonly text: string;
+      readonly attachments: ReadonlyArray<ChatAttachment>;
+      readonly context?: import("@yunoo/contracts").OrchestrationMessageContext | undefined;
+      readonly forceRestart: boolean;
+    } & OrchestrationV2MessageOrigin,
+  ) {
     const targetRun = input.projection.runs.find((candidate) => candidate.id === input.targetRunId);
     if (targetRun === undefined) {
       return yield* new OrchestratorDispatchError({
@@ -7265,19 +7232,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         readonly ordinal?: number;
       }) {
         const message: OrchestrationV2ConversationMessage = {
-          createdBy: input.createdBy,
-          creationSource: input.creationSource,
-          ...(input.delegatedCompletion === undefined
-            ? {}
-            : { delegatedCompletion: input.delegatedCompletion }),
-          ...(input.notification === undefined ? {} : { notification: input.notification }),
-          ...(input.scheduledTaskId === undefined
-            ? {}
-            : { scheduledTaskId: input.scheduledTaskId }),
-          ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
-          ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
-          ...(input.fromWorkflow === undefined ? {} : { fromWorkflow: input.fromWorkflow }),
-          ...(input.idleCompaction === undefined ? {} : { idleCompaction: input.idleCompaction }),
+          ...messageOrigin("message", input),
           id: input.messageId,
           threadId: input.command.threadId,
           runId: messageInput.runId,
@@ -7291,14 +7246,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           updatedAt: now,
         };
         const turnItem: OrchestrationV2TurnItem = {
-          createdBy: input.createdBy,
-          creationSource: input.creationSource,
-          ...(input.scheduledTaskId === undefined
-            ? {}
-            : { scheduledTaskId: input.scheduledTaskId }),
-          ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
-          ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
-          ...(input.idleCompaction === undefined ? {} : { idleCompaction: input.idleCompaction }),
+          ...messageOrigin("item", input),
           id: idAllocator.derive.userTurnItem({ messageId: input.messageId }),
           threadId: input.command.threadId,
           runId: messageInput.runId,
@@ -8728,22 +8676,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? modelSelection
             : (projection.runs.find((run) => run.id === dispatchMode.targetRunId)?.modelSelection ??
               modelSelection),
-        delegatedCompletion,
-        ...(notification === undefined ? {} : { notification }),
         targetRunId: dispatchMode.targetRunId,
         messageId: command.messageId,
         text: dispatchText,
         ...(command.context ? { context: command.context } : {}),
         attachments: command.attachments,
-        createdBy: command.createdBy,
-        creationSource: command.creationSource,
-        ...(command.scheduledTaskId === undefined
-          ? {}
-          : { scheduledTaskId: command.scheduledTaskId }),
-        ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-        ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-        ...(command.fromWorkflow === undefined ? {} : { fromWorkflow: command.fromWorkflow }),
-        ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+        ...messageOrigin("message", { ...command, delegatedCompletion, notification }),
         forceRestart: dispatchMode.type === "restart_active",
       });
       return;
@@ -9062,15 +9000,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         completedAt: null,
       };
       const message: OrchestrationV2ConversationMessage = {
-        createdBy: command.createdBy,
-        creationSource: command.creationSource,
-        ...(command.scheduledTaskId === undefined
-          ? {}
-          : { scheduledTaskId: command.scheduledTaskId }),
-        ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-        ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-        ...(command.fromWorkflow === undefined ? {} : { fromWorkflow: command.fromWorkflow }),
-        ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+        ...messageOrigin("message", { ...command, delegatedCompletion, notification }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
         id: command.messageId,
         threadId: command.threadId,
@@ -9083,8 +9013,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         streaming: false,
         createdAt: now,
         updatedAt: now,
-        ...(delegatedCompletion === undefined ? {} : { delegatedCompletion }),
-        ...(notification === undefined ? {} : { notification }),
       };
       const emitEvent = emit(events, command);
       if (targetProviderThread === undefined) {
@@ -9520,15 +9448,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         completedAt: null,
       };
       const message: OrchestrationV2ConversationMessage = {
-        createdBy: command.createdBy,
-        creationSource: command.creationSource,
-        ...(command.scheduledTaskId === undefined
-          ? {}
-          : { scheduledTaskId: command.scheduledTaskId }),
-        ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-        ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-        ...(command.fromWorkflow === undefined ? {} : { fromWorkflow: command.fromWorkflow }),
-        ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+        ...messageOrigin("message", { ...command, delegatedCompletion, notification }),
         ...(followsThreadSelection ? { followsThreadSelection: true as const } : {}),
         id: command.messageId,
         threadId: command.threadId,
@@ -9541,18 +9461,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         streaming: false,
         createdAt: now,
         updatedAt: now,
-        ...(delegatedCompletion === undefined ? {} : { delegatedCompletion }),
-        ...(notification === undefined ? {} : { notification }),
       };
       const turnItem: OrchestrationV2TurnItem = {
-        createdBy: command.createdBy,
-        creationSource: command.creationSource,
-        ...(command.scheduledTaskId === undefined
-          ? {}
-          : { scheduledTaskId: command.scheduledTaskId }),
-        ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-        ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-        ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+        ...messageOrigin("item", command),
         id: idAllocator.derive.userTurnItem({ messageId: command.messageId }),
         threadId: command.threadId,
         runId,
@@ -10376,15 +10287,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       completedAt: null,
     };
     const message: OrchestrationV2ConversationMessage = {
-      createdBy: command.createdBy,
-      creationSource: command.creationSource,
-      ...(command.scheduledTaskId === undefined
-        ? {}
-        : { scheduledTaskId: command.scheduledTaskId }),
-      ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-      ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-      ...(command.fromWorkflow === undefined ? {} : { fromWorkflow: command.fromWorkflow }),
-      ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+      ...messageOrigin("message", { ...command, delegatedCompletion, notification }),
       id: command.messageId,
       threadId: command.threadId,
       runId,
@@ -10396,18 +10299,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       streaming: false,
       createdAt: now,
       updatedAt: now,
-      ...(delegatedCompletion === undefined ? {} : { delegatedCompletion }),
-      ...(notification === undefined ? {} : { notification }),
     };
     const turnItem: OrchestrationV2TurnItem = {
-      createdBy: command.createdBy,
-      creationSource: command.creationSource,
-      ...(command.scheduledTaskId === undefined
-        ? {}
-        : { scheduledTaskId: command.scheduledTaskId }),
-      ...(command.senderThreadId === undefined ? {} : { senderThreadId: command.senderThreadId }),
-      ...(command.linkedSender === undefined ? {} : { linkedSender: command.linkedSender }),
-      ...(command.idleCompaction === undefined ? {} : { idleCompaction: command.idleCompaction }),
+      ...messageOrigin("item", command),
       id: idAllocator.derive.userTurnItem({ messageId: command.messageId }),
       threadId: command.threadId,
       runId,
@@ -13440,23 +13334,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       text: queuedMessage.text,
       attachments: queuedMessage.attachments,
       ...(queuedMessage.context ? { context: queuedMessage.context } : {}),
-      createdBy: queuedMessage.createdBy,
-      creationSource: queuedMessage.creationSource,
-      ...(queuedMessage.scheduledTaskId === undefined
-        ? {}
-        : { scheduledTaskId: queuedMessage.scheduledTaskId }),
-      ...(queuedMessage.senderThreadId === undefined
-        ? {}
-        : { senderThreadId: queuedMessage.senderThreadId }),
-      ...(queuedMessage.linkedSender === undefined
-        ? {}
-        : { linkedSender: queuedMessage.linkedSender }),
-      ...(queuedMessage.fromWorkflow === undefined
-        ? {}
-        : { fromWorkflow: queuedMessage.fromWorkflow }),
-      ...(queuedMessage.idleCompaction === undefined
-        ? {}
-        : { idleCompaction: queuedMessage.idleCompaction }),
+      ...messageOrigin("message", queuedMessage),
       forceRestart: false,
     });
   });

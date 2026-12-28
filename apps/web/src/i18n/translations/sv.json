@@ -10191,9 +10191,10 @@
   "bd44654c31394963": "Sök en tidszon",
   "09fcb908c10cf55d": "Stockholm, New York, Tokyo…",
   "f2a9f9fb8133013b": "Ingen tidszon matchar.",
+  "4c26900b7e4b9819": "Det här är en schemalagd uppgift: ändra den i Inställningar, under Schemalagda uppgifter.",
+  "b5b7b65a9b57ffc6": "Öppna i Inställningar",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
-  "4c26900b7e4b9819": "Det här är en schemalagd uppgift: ändra den i Inställningar, under Schemalagda uppgifter.",
   "3595619162f4901e": "När jag startar den",
   "39ca41c35271387c": "Vid en tid",
   "f796a498fdc97ef0": "Om och om igen",
@@ -10309,6 +10310,7 @@
   "2f98a75909f507f0": "Ta bort dessa uppgifter",
   "e81e88b9f363a0fb": "Stegets namn",
   "ad68c25dac616b51": "Ta bort det här steget",
+  "176e0600d7e520ef": ["Tas bort samtidigt: ", ["names"], "."],
   "43bf8936159fc7ae": "Det en automatisering gör startar ingen annan.",
   "ee0d365eb4330a5f": "Det här testet gick inte igenom det här steget.",
   "0c18dc820b81c77d": "Stegen efter går på svaren från den senaste körningen.",
@@ -12471,6 +12473,7 @@
   "31e1de387cb2bfdf": "Kunde inte köra automatiseringen",
   "78807d2cfb173b59": "Automatiseringar",
   "3077560fdab78024": "Hantera schemalagda uppgifter",
+  "8ecb601325fea12b": ["Öppna ", ["title"]],
   "381a989d1c911bf6": ["Redigera ", ["title"]],
   "c45431083208136c": ["Kör ", ["title"], " nu"],
   "f5c63577e3b049cb": ["Pausa ", ["title"]],
@@ -12980,7 +12983,6 @@
   "1879b8ed43369156": "Användningsgränsen har nåtts.",
   "f6d3932712b66fe8": [["label"], ", verktygsanropet misslyckades"],
   "e294915783acc627": "Verktygsanropet misslyckades",
-  "8ecb601325fea12b": ["Öppna ", ["title"]],
   "bbe34284050132a0": "Öppna skapad tråd",
   "8fb2556815ae2a75": "Öppna subagenttråd",
   "d75cf9ecf4f0be12": [
@@ -14486,6 +14488,7 @@
   "d59ce8b06c9fac47": "Inget ändras: automatiseringen slutar där.",
   "72ebe8d19a29eb03": "Som det är nu stannar automatiseringen där: ett steg går inte att utföra.",
   "b49fd118a0456f5d": "Visa körningen",
+  "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
   "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
   "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
@@ -21056,6 +21059,7 @@
       "i": 1
     }
   ],
+  "ae59b0dfc4656a4a": "Öppna i Automatiseringar",
   "f2a687289f3b3c81": "Leveranser",
   "fdf273ca647a967f": "Ta bort",
   "bb8f728be563f991": [

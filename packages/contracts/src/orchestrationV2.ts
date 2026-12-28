@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct";
 
 import {
   GitRefName,
@@ -1646,7 +1647,11 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       /** The other pull requests one wake covers; outdated ones leave it before it starts. */
       otherPullRequests: Schema.optional(Schema.Array(MonitorPullRequestStamp)),
     }),
-    Schema.Struct({ kind: Schema.Literal("background_task") }),
+    Schema.Struct({
+      kind: Schema.Literal("background_task"),
+      /** One wake covers several kinds of work, a monitor among them. */
+      monitored: Schema.optional(Schema.Literal(true)),
+    }),
     Schema.Struct({ kind: Schema.Literal("system") }),
   ],
   (kind) => Schema.Struct({ kind }),
@@ -1667,17 +1672,32 @@ export type OrchestrationV2Notification = typeof OrchestrationV2Notification.Typ
 export const OrchestrationV2IdleCompaction = Schema.Literals(["beforeCacheExpires", "onReturn"]);
 export type OrchestrationV2IdleCompaction = typeof OrchestrationV2IdleCompaction.Type;
 
-export const OrchestrationV2ConversationMessage = Schema.Struct({
-  notification: Schema.optional(OrchestrationV2Notification),
+/**
+ * Who or what sent a message. A copy of a message takes these with `messageOrigin`, so a field added
+ * here is copied everywhere.
+ */
+const MessageOriginFields = {
   ...OrchestrationV2CreationFields,
   scheduledTaskId: Schema.optional(ScheduledTaskId),
-  /** A message that named no model; it runs on the thread's selection at start. */
-  followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   /** A step of a workflow run sent it into a thread that existed already. */
   fromWorkflow: Schema.optional(Schema.Literal(true)),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
+  notification: Schema.optional(OrchestrationV2Notification),
+  delegatedCompletion: Schema.optional(
+    Schema.Struct({
+      parentRunId: RunId,
+      generation: PositiveInt,
+      taskIds: Schema.Array(NodeId),
+    }),
+  ),
+};
+
+/** The rest of a message, which `messageOrigin` does not copy. */
+const MessageOwnFields = {
+  /** A message that named no model; it runs on the thread's selection at start. */
+  followsThreadSelection: Schema.optional(Schema.Literal(true)),
   /**
    * The message is the script a provider-native workflow run executes, not prose. Clients show
    * the workflow's opening instead and keep the script behind a disclosure.
@@ -1693,25 +1713,79 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   attachments: Schema.Array(ChatAttachment),
   streaming: Schema.Boolean,
   createdAt: Schema.DateTimeUtc,
-  /** When it was first sent, once a promotion or a requeue has moved `createdAt`. */
+  /**
+   * When it was first sent, once a promotion or a requeue has moved `createdAt`. The server keeps
+   * it when it stores the message again.
+   */
   firstSentAt: Schema.optional(Schema.DateTimeUtc),
   /**
    * Agents changed it while it waited in line: each one's thread, null when it is not known, and
-   * when. A person's change neither adds to it nor clears it.
+   * when. A person's change neither adds to it nor clears it. The server keeps it when it stores
+   * the message again.
    */
   editedFrom: Schema.optional(
     Schema.Array(Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtc })),
   ),
   updatedAt: Schema.DateTimeUtc,
-  delegatedCompletion: Schema.optional(
-    Schema.Struct({
-      parentRunId: RunId,
-      generation: PositiveInt,
-      taskIds: Schema.Array(NodeId),
-    }),
-  ),
-});
+};
+
+/** Every field goes in one of the two groups above: one written here does not compile. */
+const MessageFields: typeof MessageOriginFields & typeof MessageOwnFields = {
+  ...MessageOriginFields,
+  ...MessageOwnFields,
+};
+export const OrchestrationV2ConversationMessage = Schema.Struct(MessageFields);
 export type OrchestrationV2ConversationMessage = typeof OrchestrationV2ConversationMessage.Type;
+
+/** What each copy of a message keeps of its origin, and why it leaves the rest. */
+export const OrchestrationV2MessageOriginFields = {
+  /** A message, and the command that writes one: everything. */
+  message: MessageOriginFields,
+  /** Its item on screen. No screen shows a workflow's mark; a notification has an item of its own. */
+  item: Struct.omit(MessageOriginFields, ["fromWorkflow", "notification", "delegatedCompletion"]),
+  /** The prompt a provider gets. Its text names a linked sender; no provider reads the rest. */
+  prompt: Struct.omit(MessageOriginFields, [
+    "linkedSender",
+    "fromWorkflow",
+    "idleCompaction",
+    "notification",
+    "delegatedCompletion",
+  ]),
+  /** What a tool or a schedule sends. Only the server's own commands carry the rest. */
+  send: Struct.omit(MessageOriginFields, ["idleCompaction", "notification", "delegatedCompletion"]),
+  /** A new thread's first message. The thread says who opened it, from which machine or run. */
+  launch: Struct.omit(MessageOriginFields, [
+    "createdBy",
+    "creationSource",
+    "linkedSender",
+    "fromWorkflow",
+    "idleCompaction",
+    "notification",
+    "delegatedCompletion",
+  ]),
+};
+type MessageOrigins = {
+  readonly [Copy in keyof typeof OrchestrationV2MessageOriginFields]: Schema.Struct.Type<
+    (typeof OrchestrationV2MessageOriginFields)[Copy]
+  >;
+};
+export type OrchestrationV2MessageOrigin<Copy extends keyof MessageOrigins = "message"> =
+  MessageOrigins[Copy];
+
+/** What a copy of a message keeps of its origin. A source whose type lacks a field does not compile. */
+export function messageOrigin<
+  Copy extends keyof MessageOrigins,
+  Source extends MessageOrigins[Copy],
+>(
+  copy: Copy,
+  source: keyof MessageOrigins[Copy] extends keyof Source ? Source : never,
+): MessageOrigins[Copy] {
+  const kept = Object.entries(source).filter(
+    ([key, value]) =>
+      value !== undefined && Object.hasOwn(OrchestrationV2MessageOriginFields[copy], key),
+  );
+  return Object.fromEntries(kept) as MessageOrigins[Copy];
+}
 
 export const OrchestrationV2PlanStep = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -2144,13 +2218,9 @@ export const OrchestrationV2TurnItem = Schema.Union([
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
-    ...OrchestrationV2CreationFields,
+    ...OrchestrationV2MessageOriginFields.item,
     type: Schema.Literal("user_message"),
     messageId: MessageId,
-    scheduledTaskId: Schema.optional(ScheduledTaskId),
-    senderThreadId: Schema.optional(ThreadId),
-    linkedSender: Schema.optional(OrchestrationV2LinkedSender),
-    idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
     freshContext: OrchestrationV2Run.fields.freshContext,
     inputIntent: OrchestrationV2UserMessageInputIntent,
@@ -3236,13 +3306,9 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
-    ...OrchestrationV2CreationFields,
+    ...OrchestrationV2MessageOriginFields.item,
     type: Schema.Literal("user_message"),
     messageId: MessageId,
-    scheduledTaskId: Schema.optional(ScheduledTaskId),
-    senderThreadId: Schema.optional(ThreadId),
-    linkedSender: Schema.optional(OrchestrationV2LinkedSender),
-    idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
     freshContext: OrchestrationV2Run.fields.freshContext,
     inputIntent: OrchestrationV2UserMessageInputIntent,
@@ -3794,8 +3860,7 @@ export const OrchestrationV2Command = Schema.Union([
         attachments: Schema.Array(ChatAttachment),
         context: Schema.optional(OrchestrationMessageContext),
         titleSeed: Schema.optional(TrimmedNonEmptyString),
-        scheduledTaskId: Schema.optional(ScheduledTaskId),
-        senderThreadId: Schema.optional(ThreadId),
+        ...OrchestrationV2MessageOriginFields.launch,
         outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
       }),
@@ -4053,13 +4118,7 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("message.dispatch"),
-    notification: Schema.optional(OrchestrationV2Notification),
-    ...OrchestrationV2CreationFields,
-    scheduledTaskId: Schema.optional(ScheduledTaskId),
-    senderThreadId: Schema.optional(ThreadId),
-    linkedSender: Schema.optional(OrchestrationV2LinkedSender),
-    fromWorkflow: OrchestrationV2ConversationMessage.fields.fromWorkflow,
-    idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
+    ...OrchestrationV2MessageOriginFields.message,
     /** Start a new provider session without the thread's earlier context. Never steers. */
     freshContext: Schema.optional(Schema.Boolean),
     /** Asks the run for a result as data matching this JSON Schema. Never steers. */
@@ -4081,13 +4140,6 @@ export const OrchestrationV2Command = Schema.Union([
     usageLimitRecoveryRequestId: Schema.optional(CommandId),
     deliveryIntent: Schema.optional(Schema.Literals(["auto", "steer", "restart"])),
     explicitQueue: Schema.optional(Schema.Literal(true)),
-    delegatedCompletion: Schema.optional(
-      Schema.Struct({
-        parentRunId: RunId,
-        generation: PositiveInt,
-        taskIds: Schema.Array(NodeId),
-      }),
-    ),
     dispatchMode: Schema.Union([
       Schema.Struct({
         type: Schema.Literal("defer_start"),

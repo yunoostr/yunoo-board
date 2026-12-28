@@ -10,6 +10,7 @@ import {
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
+  ScheduledTaskId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -1254,6 +1255,10 @@ export const AutomationSummary = Schema.Struct({
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The types of its steps, each once, in the order of the graph; `bot` for a prompt to a bot. */
   steps: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The bots of this server its steps wake, by id, each once. */
+  bots: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The scheduled task it holds, by id. Absent: it holds none. */
+  task: Schema.optionalKey(ScheduledTaskId),
   /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */
   triggerService: Schema.optionalKey(Schema.String),
   /** The services its issue and pull request steps act on, each once, by kind. */

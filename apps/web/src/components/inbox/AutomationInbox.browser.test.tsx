@@ -1220,6 +1220,12 @@ it("counts the runs one message stands for", async () => {
   await expect
     .element(screen.getByRole("heading", { name: "2 runs stopped at a step that failed." }))
     .toBeVisible();
+  // Put away, it says so of as many runs as it stood for.
+  const doneAt = "2026-12-23T10:00:00.000Z";
+  await screen.rerender(detail({ ...failed, passes: 2, doneAt } as AutomationInboxItem));
+  await expect.element(screen.getByText(/its runs went on or were stopped/)).toBeVisible();
+  await screen.rerender(detail({ ...failed, doneAt } as AutomationInboxItem));
+  await expect.element(screen.getByText(/its run went on or was stopped/)).toBeVisible();
 });
 
 it("leads from a paused workflow to its run, even once it is put away", async () => {

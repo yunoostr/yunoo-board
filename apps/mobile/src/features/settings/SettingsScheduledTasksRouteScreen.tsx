@@ -1681,7 +1681,11 @@ function EnvironmentTasks({
                   {task.blockedByPolicy}
                 </Text>
               ) : null}
-              {task.lastRunError ? (
+              {task.missedWhileOff === true ? (
+                <Text className="text-sm text-warning-foreground" numberOfLines={2}>
+                  {gt`The last planned time was missed: Yunoo was off`}
+                </Text>
+              ) : task.lastRunError ? (
                 <Text className="text-sm text-danger-foreground" numberOfLines={2}>
                   <T>
                     Last run failed: <Var>{task.lastRunError}</Var>

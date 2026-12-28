@@ -28,7 +28,6 @@ import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2CreationSource,
-  type OrchestrationV2LinkedSender,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShellSnapshot,
   type OrchestrationV2ThreadProjection,
@@ -40,9 +39,10 @@ import {
   type ProviderSessionId,
   resolveProjectProviderInstanceEnabled,
   RunId,
-  type ScheduledTaskId,
   ThreadId,
   type TurnItemId,
+  messageOrigin,
+  type OrchestrationV2MessageOrigin,
 } from "@yunoo/contracts";
 import { delegatedTaskProgress } from "@yunoo/provider-core/server/subagentProjection";
 import { derivePendingBackgroundWork } from "@yunoo/shared/orchestrationV2PendingBackgroundWork";
@@ -123,16 +123,11 @@ export type ThreadManagementTerminalRunStatus = Extract<
   "completed" | "failed" | "cancelled" | "interrupted" | "rolled_back"
 >;
 
-export interface ThreadManagementSendInput {
+export interface ThreadManagementSendInput extends OrchestrationV2MessageOrigin<"send"> {
   readonly projectId: ProjectId;
   readonly commandId: CommandId;
   readonly threadId: ThreadId;
   readonly messageId: MessageId;
-  readonly scheduledTaskId?: ScheduledTaskId;
-  readonly senderThreadId?: ThreadId;
-  readonly linkedSender?: OrchestrationV2LinkedSender;
-  /** A step of a workflow run sends it, here or from a linked environment. */
-  readonly fromWorkflow?: true;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly modelSelection?: ModelSelection;
@@ -141,8 +136,6 @@ export interface ThreadManagementSendInput {
   readonly freshContext?: boolean;
   /** Ask the run for a result as data matching this JSON Schema; it is queued, never steered. */
   readonly outputSchema?: Readonly<Record<string, Schema.Json>>;
-  readonly createdBy: OrchestrationV2Actor;
-  readonly creationSource: OrchestrationV2CreationSource;
 }
 
 export interface ThreadManagementSendResult {
@@ -896,10 +889,7 @@ const make = Effect.gen(function* () {
       commandId: input.commandId,
       threadId: input.threadId,
       messageId: input.messageId,
-      ...(input.scheduledTaskId === undefined ? {} : { scheduledTaskId: input.scheduledTaskId }),
-      ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
-      ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
-      ...(input.fromWorkflow === undefined ? {} : { fromWorkflow: input.fromWorkflow }),
+      ...messageOrigin("send", input),
       text: input.text,
       attachments: input.attachments,
       ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
@@ -908,8 +898,6 @@ const make = Effect.gen(function* () {
       dispatchMode,
       ...(mode === "auto" ? { deliveryIntent: "auto" } : {}),
       ...(mode === "queue" ? { explicitQueue: true as const } : {}),
-      createdBy: input.createdBy,
-      creationSource: input.creationSource,
     });
     const projection = yield* getProjectThreadRecords(input, ["runs", "messages", "turnItems"], {
       messageIds: [input.messageId],

@@ -15,6 +15,7 @@ import {
   refusalsTold,
   removeStep,
   sameGraph,
+  takenWith,
 } from "./automationCanvas.logic";
 
 const tell = (id: string): AutomationStep => ({ id, title: "", type: "notify", message: [] });
@@ -76,6 +77,56 @@ it("takes a branching step out with the path only it led to", () => {
     { from: "trigger", to: "yes" },
     { from: "yes", to: "after" },
   ]);
+});
+
+const prompt: AutomationStep = { id: "send", title: "", type: "prompt", prompt: "Hi" };
+const filter: AutomationStep = { id: "if", title: "", type: "condition", rules: [] };
+const filtered = (yes: ReadonlyArray<string>, no: ReadonlyArray<string>): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [filter, ...[...yes, ...no].map((id) => (id === "send" ? prompt : tell(id)))],
+  links: [
+    { from: "trigger", to: "if" },
+    ...(
+      [
+        ["yes", yes],
+        ["no", no],
+      ] as const
+    ).flatMap(([branch, path]) =>
+      path.map((to, at) =>
+        at === 0 ? { from: "if", to, branch } : { from: path[at - 1] ?? "", to },
+      ),
+    ),
+  ],
+});
+
+it.each([
+  { on: "yes", graph: filtered(["send"], []), left: ["send"], gone: [] },
+  { on: "no", graph: filtered([], ["send"]), left: ["send"], gone: [] },
+  {
+    on: "yes, with steps on both",
+    graph: filtered(["before", "send"], ["other", "last"]),
+    left: ["before", "send"],
+    gone: ["other", "last"],
+  },
+  {
+    on: "no, with steps on both",
+    graph: filtered(["other", "last"], ["before", "send", "after"]),
+    left: ["before", "send", "after"],
+    gone: ["other", "last"],
+  },
+])("keeps what a task sends when its condition goes, on $on", ({ graph, left, gone }) => {
+  const next = removeStep(graph, "if");
+  expect(next.steps.map((step) => step.id)).toEqual(left);
+  expect(next.links).toEqual(
+    left.map((to, at) => ({ from: at === 0 ? "trigger" : left[at - 1], to })),
+  );
+  expect(takenWith(graph, "if").map((step) => step.id)).toEqual(gone);
+});
+
+it("keeps what a task sends when both paths of its condition lead there", () => {
+  const both = filtered(["one", "send"], ["other"]);
+  const next = removeStep({ ...both, links: [...both.links, { from: "other", to: "send" }] }, "if");
+  expect(next.steps.map((step) => step.id)).toEqual(["one", "send"]);
 });
 
 it("draws a chain nothing leads to once, from its first step", () => {

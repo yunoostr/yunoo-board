@@ -29,7 +29,11 @@ const isRefusal = Schema.is(AutomationRpcError);
  * What the list said of an automation, with what turning it on or off changed. The server answers
  * with the automation alone: how its last run went and when it runs next are the list's to say.
  */
-const switched = (listed: AutomationSummary, answer: Automation): AutomationSummary => {
+const switched = (
+  // A time it missed is past once it is paused or turned on.
+  { missedWhileOff: _missed, ...listed }: AutomationSummary,
+  answer: Automation,
+): AutomationSummary => {
   const about = { enabled: answer.enabled, updatedAt: answer.updatedAt };
   if (!answer.enabled) {
     // Paused while it makes those it kept, it keeps the rest, and a person paused it. It no longer
@@ -49,6 +53,7 @@ const publishedAgain = (listed: AutomationSummary, answer: Automation): Automati
     publishGivesUp: givesUp,
     publishKeepsHeld: keepsHeld,
     heldStarts,
+    missedWhileOff: _missed,
     ...others
   } = listed;
   return {

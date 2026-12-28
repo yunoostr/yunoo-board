@@ -148,6 +148,18 @@ export function useAutomations() {
   return { ...useAtomValue(automationsAtom), waiting: useAtomValue(waitingApprovalsAtom) };
 }
 
+/**
+ * Finds the automation that holds a scheduled task: none while its server has automations off, or
+ * does not say which one.
+ */
+export function useAutomationOfTask() {
+  const { entries } = useAtomValue(automationsAtom);
+  return (environmentId: EnvironmentId, taskId: string) =>
+    entries.find(
+      (entry) => entry.environmentId === environmentId && entry.automation.task === taskId,
+    )?.automation.id;
+}
+
 /** What bots prepared for their owner to decide on, on every server that has them. */
 export function useAutomationProposals(): ReadonlyArray<EnvironmentProposal> {
   return useAtomValue(proposalsAtom);

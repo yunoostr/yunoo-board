@@ -1,4 +1,10 @@
 import type { EnvironmentPresentation } from "@yunoo/client-runtime/connection";
+import {
+  AutomationId,
+  type AutomationSummary,
+  EnvironmentId,
+  ScheduledTaskId,
+} from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 vi.mock("../connection/runtime", async () => {
@@ -15,7 +21,7 @@ vi.mock("./presentation", async () => {
 });
 vi.mock("./server", () => ({ serverEnvironment: { workflowsLive: () => null } }));
 
-import { automationsWithoutList } from "./automations";
+import { automationOfTask, automationsWithoutList } from "./automations";
 
 const machine = (over: {
   readonly isOn?: boolean;
@@ -44,4 +50,24 @@ it("tells a server that is too old from one that is off, away or not heard from 
   expect(automationsWithoutList(machine({ config: null, mustUpdate: true }))).toBe("outdated");
   expect(automationsWithoutList(machine({ config: null, phase: "offline" }))).toBe("unanswered");
   expect(automationsWithoutList(machine({ config: null, phase: "connecting" }))).toBe("loading");
+});
+
+it("leads from a scheduled task to its automation only on a machine that says which", () => {
+  const about = { environmentId: EnvironmentId.make("mac"), label: "Mac" };
+  const summary = (id: string, extra: Partial<AutomationSummary> = {}): AutomationSummary => ({
+    id: AutomationId.make(id),
+    name: id,
+    enabled: true,
+    publishedVersion: 1,
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+    ...extra,
+  });
+  const listed = (...automations: ReadonlyArray<AutomationSummary>) =>
+    ({ ...about, kind: "listed", list: { automations }, isAway: false }) as const;
+  const held = summary("a1", { task: ScheduledTaskId.make("one") });
+  expect(automationOfTask(listed(summary("a0"), held), "one")).toBe(held);
+  expect(automationOfTask(listed(summary("a0")), "one")).toBeUndefined();
+  expect(automationOfTask({ ...about, kind: "off" }, "one")).toBeUndefined();
+  expect(automationOfTask(null, "one")).toBeUndefined();
 });
