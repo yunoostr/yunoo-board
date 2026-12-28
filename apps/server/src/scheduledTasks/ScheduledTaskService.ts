@@ -81,6 +81,7 @@ import {
   taskError,
   WEBHOOK_ROUTE_PREFIX,
 } from "./taskRow.ts";
+import { isBasedOn, settingsStamp } from "./taskStamp.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -369,10 +370,19 @@ const decodeHeld = Effect.fnUntraced(function* (stored: StoredTask) {
 });
 
 /** The task as it is shown: a time it missed is said in place of how the run before it went. */
-const shownTask = ({ stored, task }: HeldTask): ScheduledTask =>
-  stored.missedWhileOff
-    ? { ...task, lastRunStatus: "failed", lastRunError: MISSED_ERROR, missedWhileOff: true }
-    : task;
+const shownTask = ({ stored, task }: HeldTask): ScheduledTask => ({
+  ...task,
+  settingsStamp: settingsStamp(stored.row),
+  ...(stored.missedWhileOff
+    ? { lastRunStatus: "failed", lastRunError: MISSED_ERROR, missedWhileOff: true }
+    : {}),
+});
+
+const changedSince = (taskId: ScheduledTaskId) =>
+  taskError("This task changed since it was read. Read it again, then change it.", {
+    taskId,
+    reason: "changed",
+  });
 
 /** `row` as `task` has it, for what a person can change of it. */
 const withTask = (
@@ -572,6 +582,8 @@ export const layer = Layer.effect(
       unboundThreadId: ThreadId | null,
       /** The save omitted the bot, so the stored one is kept, even one set since it was read. */
       keepBot: boolean,
+      /** What the save started from; undefined saves over whatever is there. */
+      base: { readonly stamp: string; readonly keepsThread: boolean } | undefined,
       webhook: {
         readonly token: string | null;
         readonly secret: string | null;
@@ -612,7 +624,7 @@ export const layer = Layer.effect(
             (known.schedule_json === saved.schedule_json ||
               known.schedule_json === JSON.stringify(keptSchedule)) &&
             known.enabled === saved.enabled;
-          return Effect.succeed({
+          const next: ScheduledTaskRow = {
             ...known,
             ...saved,
             // A first run may bind the thread while this save is in flight, so a save
@@ -632,7 +644,13 @@ export const layer = Layer.effect(
             // cannot bring the old URL back.
             webhook_token: webhook.token === null ? null : (known.webhook_token ?? webhook.token),
             webhook_secret: webhook.secretChanged ? webhook.secret : known.webhook_secret,
-          });
+          };
+          // Sent again because its answer was lost, a save finds what it wrote: it undoes nothing.
+          return base === undefined ||
+            isBasedOn(base.stamp, known, base.keepsThread) ||
+            settingsStamp(next) === settingsStamp(known)
+            ? Effect.succeed(next)
+            : changedSince(task.id);
         })
         .pipe(
           Effect.mapError((cause) =>
@@ -1650,6 +1668,13 @@ export const layer = Layer.effect(
       // keep their run history, and so real load failures propagate instead
       // of silently resetting an existing row.
       const existingTask = yield* findTask(id);
+      const base =
+        input.basedOn === undefined
+          ? undefined
+          : {
+              stamp: input.basedOn,
+              keepsThread: input.threadId == null && input.unbindThread !== true,
+            };
       const threadMode = resolveThreadMode(input, existingTask);
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
@@ -1722,6 +1747,13 @@ export const layer = Layer.effect(
               // save consumes it, so it cannot be used again. A replay of a
               // save that already used it keeps the secret that save stored.
               const replay = input.commandId !== undefined && existing?.secret != null;
+              // It is spent once: not by a save that is refused.
+              if (signature?.secretRef !== undefined && base !== undefined && !replay) {
+                const stored = yield* findStored(id);
+                if (stored !== undefined && !isBasedOn(base.stamp, stored.row, base.keepsThread)) {
+                  return yield* changedSince(id);
+                }
+              }
               const fromRef =
                 signature?.secretRef === undefined
                   ? undefined
@@ -1801,6 +1833,7 @@ export const layer = Layer.effect(
         scheduleUnchanged ? existingTask.schedule : null,
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
         input.botId === undefined,
+        base,
         webhook,
       );
       yield* notifyChanged;

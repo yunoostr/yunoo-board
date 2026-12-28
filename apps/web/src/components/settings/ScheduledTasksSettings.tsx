@@ -38,6 +38,7 @@ import {
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
 import { scheduleTimeZoneLabel } from "@yunoo/client-runtime/scheduled-task-time-zone";
+import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
@@ -192,6 +193,7 @@ const SCOPE_SUMMARY_TEMPLATES: Record<string, (values: { environments: string })
 
 const EMPTY_DRAFT: DraftState = {
   editingId: null,
+  basedOn: "",
   title: "",
   prompt: "",
   enabled: true,
@@ -1706,6 +1708,7 @@ function ScheduledTaskEditorForm({
             };
     const input: ScheduledTaskUpsertInput = {
       ...(draft.editingId ? { id: draft.editingId as ScheduledTaskId, requireExisting: true } : {}),
+      ...(draft.basedOn === "" ? {} : { basedOn: draft.basedOn }),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       enabled: draft.enabled,
@@ -1732,7 +1735,13 @@ function ScheduledTaskEditorForm({
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not save scheduled task`, squashAtomCommandFailure(result));
+        const error = squashAtomCommandFailure(result);
+        reportFailure(
+          gt`Could not save scheduled task`,
+          isScheduledTaskChanged(error)
+            ? gt`This task changed since you opened it. Open it again to start from its current version.`
+            : error,
+        );
       }
       return;
     }

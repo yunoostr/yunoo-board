@@ -40,6 +40,7 @@ import {
   WEBHOOK_FILTER_OPS,
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
+import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import { scheduleTimeZoneLabel } from "@yunoo/client-runtime/scheduled-task-time-zone";
 import type { MessageResolver } from "../../i18n/messages";
@@ -873,6 +874,7 @@ function TaskForm({
     }
     const input: ScheduledTaskUpsertInput = {
       ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
+      ...(draft.task?.settingsStamp === undefined ? {} : { basedOn: draft.task.settingsStamp }),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       projectId: draft.projectId,
@@ -904,7 +906,12 @@ function TaskForm({
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
-      failure(gt`Could not save task`, result);
+      if (isScheduledTaskChanged(squashAtomCommandFailure(result))) {
+        Dialog.alert(
+          gt`Could not save task`,
+          gt`This task changed since you opened it. Open it again to start from its current version.`,
+        );
+      } else failure(gt`Could not save task`, result);
       return;
     }
     onSaved();

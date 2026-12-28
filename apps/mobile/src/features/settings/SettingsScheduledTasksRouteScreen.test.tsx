@@ -5,7 +5,9 @@ import {
   ProviderInstanceId,
   ScheduledTaskId,
   type ScheduledTask,
+  ScheduledTaskError,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
 import { Atom } from "effect/reactivity";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -259,6 +261,27 @@ describe("scheduled task batched edits", () => {
         schedule: { type: "interval", everyMs: 3_600_000 },
       }),
     });
+  });
+  it("says that the task changed since it was opened, and stays open", async () => {
+    const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
+    const opened = { ...mocks.tasks[0]!, settingsStamp: "opened" };
+    // Changed on another screen: the form still tells what it was opened with.
+    mocks.tasks = [{ ...opened, settingsStamp: "changed" }];
+    mocks.upsert.mockResolvedValue({
+      _tag: "Failure",
+      cause: Cause.fail(new ScheduledTaskError({ message: "Refused", reason: "changed" })),
+    });
+    act(() => startScheduledTaskEditor({ ...editor!, draft: editDraft(opened) }));
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: expect.objectContaining({ id: "task", basedOn: "opened" }),
+    });
+    expect(mocks.alert).toHaveBeenCalledExactlyOnceWith(
+      "Could not save task",
+      "This task changed since you opened it. Open it again to start from its current version.",
+    );
+    expect(button("Save changes")).toBeDefined();
   });
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;

@@ -285,6 +285,11 @@ export const ScheduledTask = Schema.Struct({
   blockedByPolicy: Schema.optionalKey(Schema.String),
   /** How many steps its owner added around the prompt, in its automation. Absent: none. */
   addedSteps: Schema.optionalKey(Schema.Int),
+  /**
+   * Changes with anything a person sets of the task, and not when it runs. A form sends it back in
+   * `basedOn`. Absent from older servers.
+   */
+  settingsStamp: Schema.optionalKey(Schema.String),
 });
 export type ScheduledTask = typeof ScheduledTask.Type;
 
@@ -304,6 +309,11 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
     description:
       "Reject the save if the task no longer exists, for edits based on an earlier read.",
   }),
+  /**
+   * The `settingsStamp` the edit started from: refused when the task was changed since. Omitted, as
+   * by an older client: saved over whatever is there.
+   */
+  basedOn: Schema.optional(Schema.String),
   commandId: Schema.optional(CommandId),
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
@@ -443,6 +453,8 @@ export class ScheduledTaskError extends Schema.TaggedError<ScheduledTaskError>()
   {
     message: Schema.String,
     taskId: Schema.optional(ScheduledTaskId),
+    /** `changed`: the task is no longer the one `basedOn` tells of. Nothing was saved. */
+    reason: Schema.optionalKey(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}

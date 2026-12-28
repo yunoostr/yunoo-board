@@ -1,6 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { type AutomationGraph, type AutomationStep, ThreadId } from "@yunoo/contracts";
+import {
+  type AutomationGraph,
+  type AutomationStep,
+  BotId,
+  ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
+  ThreadId,
+} from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -76,7 +83,11 @@ const layerThreads = (atSend: AtSend) =>
           sendToThread: ({ commandId, text, threadId }) =>
             Effect.as(take(commandId, threadId, text), {} as never),
           getThreadShell: () =>
-            Effect.succeed({ projectId: OLD_TASK.project_id, deletedAt: null } as never),
+            Effect.succeed({
+              projectId: OLD_TASK.project_id,
+              deletedAt: null,
+              archivedAt: null,
+            } as never),
           getThreadRecords: () =>
             Effect.succeed({ runs: [], providerThreads: [], messages: [] } as never),
           getProjectThreadRecords: () => Effect.succeed({ runs: [] } as never),
@@ -956,6 +967,108 @@ it.effect("published, a task has no broader access than the organization allows"
           limits: { maxRuntimeMode: "auto-accept-edits" },
         },
       },
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const settingsForm = Effect.fnUntraced(function* (id: string) {
+  const service = yield* ScheduledTaskService.ScheduledTaskService;
+  const task = (yield* service.list()).tasks.find((listed) => listed.id === id)!;
+  // What a form sends back: all that it shows, as it was when it was opened.
+  return { ...task, basedOn: task.settingsStamp!, requireExisting: true };
+});
+const saveForm = (form: ScheduledTaskUpsertInput) =>
+  Effect.flatMap(ScheduledTaskService.ScheduledTaskService, (service) => service.upsert(form));
+/** One change made on another screen, to a task whose form is open. */
+const elsewhere = (change: Partial<ScheduledTaskUpsertInput>) =>
+  Effect.flatMap(settingsForm("interval"), (form) => saveForm({ ...form, ...change }));
+
+it.effect.each([
+  {
+    changed: "its access, in the tab",
+    change: editTask("interval", { prompt: { runtimeMode: "approval-required" } }),
+  },
+  { changed: "its prompt", change: elsewhere({ prompt: "Autre chose" }) },
+  {
+    changed: "its name, in the tab",
+    change: Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const id = yield* automationOf("interval");
+      const { draft } = yield* automations.get({ id });
+      yield* automations.updateDraft({ id, revision: draft.revision, name: "Autre nom" });
+    }),
+  },
+  { changed: "its bot", change: elsewhere({ botId: BotId.make("hugo") }) },
+  { changed: "its thread", change: elsewhere({ threadId: ThreadId.make("thread:other") }) },
+  { changed: "its thread, left", change: elsewhere({ threadId: null, unbindThread: true }) },
+  {
+    changed: "its pause",
+    change: Effect.flatMap(ScheduledTaskService.ScheduledTaskService, (service) =>
+      service.setEnabled({ id: ScheduledTaskId.make("interval"), enabled: false }),
+    ),
+  },
+])("a form opened before $changed was changed is refused, and writes nothing", ({ change }) =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot } = yield* machine([
+      { ...KINDS.interval, thread_id: "thread:kept", next_run_at: later(3_600) },
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        const form = yield* settingsForm("interval");
+        yield* change;
+        const before = yield* rowOf("interval");
+        const refused = yield* Effect.flip(saveForm({ ...form, title: "Tapé" }));
+        assert.strictEqual(refused.reason, "changed");
+        assert.deepStrictEqual(yield* rowOf("interval"), before);
+        // Opened again, it starts from what is there.
+        const { task } = yield* saveForm({ ...(yield* settingsForm("interval")), title: "Tapé" });
+        assert.strictEqual(task.title, "Tapé");
+        assert.strictEqual(task.runtimeMode, before?.["runtime_mode"]);
+        // A client that tells nothing of what it started from saves as it always did.
+        const { basedOn: _, ...older } = form;
+        const { task: saved } = yield* saveForm(older);
+        assert.deepStrictEqual(
+          [saved.title, saved.prompt, saved.runtimeMode, saved.enabled],
+          [form.title, form.prompt, form.runtimeMode, form.enabled],
+        );
+      }),
+      { isLabsOn: true },
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a form is saved after a run, a new address, and its own save sent twice", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot } = yield* machine([
+      { ...KINDS.interval, next_run_at: later(3_600) },
+      { ...KINDS.webhook, thread_mode: "new_thread", thread_id: null },
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const opened = yield* settingsForm("interval");
+        assert.isNull(opened.threadId);
+        // Its first run starts the thread that the next ones go on in.
+        yield* service.runNow({ id: opened.id });
+        yield* until(rowOf("interval"), (row) => row?.["last_run_status"] === "succeeded");
+        const bound = (yield* rowOf("interval"))?.["thread_id"];
+        assert.isString(bound);
+        const typed = { ...opened, prompt: "Tapé" };
+        const { task } = yield* saveForm(typed);
+        assert.deepStrictEqual([task.prompt, task.threadId], ["Tapé", bound]);
+        // Its answer was lost: it is sent again as it was.
+        assert.strictEqual((yield* saveForm(typed)).task.prompt, "Tapé");
+
+        const called = yield* settingsForm("webhook");
+        yield* service.rotateWebhookToken({ id: called.id });
+        const token = (yield* rowOf("webhook"))?.["webhook_token"];
+        assert.notStrictEqual(token, TOKEN);
+        yield* saveForm({ ...called, title: "Tapé" });
+        assert.strictEqual((yield* rowOf("webhook"))?.["webhook_token"], token);
+      }),
+      { isLabsOn: true },
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
