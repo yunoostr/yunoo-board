@@ -6,7 +6,7 @@ import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
-import type { EnvironmentWorkflowQuestion } from "~/state/codeWorkflows";
+import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/codeWorkflows";
 import { ToastProvider } from "../ui/toast";
 import { InboxPage } from "./InboxPage";
 

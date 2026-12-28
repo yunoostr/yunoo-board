@@ -104,7 +104,7 @@ vi.mock("./WorkflowStepCard", async () => {
       ),
   };
 });
-vi.mock("./WorkflowsScreen", () => ({ WORKFLOW_TONE_CLASS: {}, WorkflowChip: () => null }));
+vi.mock("./WorkflowChip", () => ({ WORKFLOW_TONE_CLASS: {}, WorkflowChip: () => null }));
 vi.mock("./WorkflowSubject", () => ({
   useWorkflowSubjectOpener: () => () => null,
   workflowSubjectLine: () => "",

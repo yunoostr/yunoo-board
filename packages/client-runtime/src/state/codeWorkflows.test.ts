@@ -1,7 +1,7 @@
 import { EnvironmentId, type WorkflowRun, type WorkflowRunsSnapshot } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { readWorkflowQuestions } from "./codeWorkflows";
+import { readWorkflowQuestions } from "./codeWorkflows.ts";
 
 const laptop = EnvironmentId.make("laptop");
 /** What a server sends while no engine runs. */

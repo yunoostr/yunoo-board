@@ -182,12 +182,6 @@ vi.mock("./WorkspaceTabsContext", async () => {
       mocks.state ? select(mocks.state) : undefined,
   };
 });
-vi.mock("./WorkspaceExtraTab", () => ({
-  WorkspaceExtraTab: function UsageProbe() {
-    const [tab, setTab] = useState("Limits");
-    return createElement("button", { onClick: () => setTab("Usage") }, tab);
-  },
-}));
 vi.mock("../../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../WorkspaceEmptyDetail", () => ({ WorkspaceEmptyDetail: () => null }));
@@ -220,7 +214,7 @@ vi.mock("../../../components/ui/WorkspaceAppBar.android", () => ({
   WorkspaceAppBarScope: ({ children }: { children: ReactNode }) => children,
 }));
 
-function setup(split: boolean, floating: boolean, state = selected("workflows")) {
+function setup(split: boolean, floating: boolean, state = selected("more")) {
   mocks.split = split;
   mocks.floating = floating;
   mocks.keyboardShowing = false;
@@ -269,7 +263,7 @@ it("Back from a page More opened returns to More instead of leaving the app", as
 });
 
 it("aligns split-view floating compose FAB with listPaneWidth and avoids doubling bottomClearance when nested disabled", async () => {
-  using _actEnvironment = setup(true, true, selected("workflows"));
+  using _actEnvironment = setup(true, true, selected("more"));
 
   const paneWidth = 300;
   const expectedBarWidth = floatingTabsBarWidth(paneWidth, 0);
@@ -336,7 +330,7 @@ it("aligns split-view floating compose FAB with listPaneWidth and avoids doublin
 });
 
 it("hides the Android compose FAB while the soft keyboard is visible without dropping bottom clearance", async () => {
-  using _actEnvironment = setup(true, true, selected("workflows"));
+  using _actEnvironment = setup(true, true, selected("more"));
   mocks.keyboardShowing = true;
 
   const paneWidth = 300;

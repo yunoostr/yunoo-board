@@ -49,7 +49,7 @@ import {
   stoppedOn,
   touchedBy,
 } from "./automationRun.logic";
-import { StopRun } from "./AutomationRunStop";
+import { ResumeRun, StopRun } from "./AutomationRunStop";
 import { isSaidDone, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import type { StepDraft } from "./AutomationStepFix";
 import { botOf, type StepBots, useStepBots, useStepName } from "./automationStepText";
@@ -376,6 +376,11 @@ function RunBody(props: BodyProps) {
             ...(run.resumesAt === null
               ? []
               : [gt`It tries again by itself ${{ when: moment(run.resumesAt) }}.`]),
+            ...(run.retired
+              ? [
+                  gt`This run cannot be resumed: the version of the automation it follows is not loaded.`,
+                ]
+              : []),
           ].join(" "),
         ]
       : []),
@@ -473,6 +478,14 @@ function RunBody(props: BodyProps) {
           );
         })}
       </View>
+      {run.status !== "paused" || failed !== null ? null : (
+        <ResumeRun
+          environmentId={environmentId}
+          run={run}
+          isAway={isAway}
+          onRefresh={props.onRefresh}
+        />
+      )}
       {isOver || failed !== null ? null : (
         <StopRun
           environmentId={environmentId}
@@ -480,13 +493,6 @@ function RunBody(props: BodyProps) {
           isAway={isAway}
           onStopped={() => setStopAsked(true)}
           onRefresh={props.onRefresh}
-        />
-      )}
-      {run.status !== "paused" || failed !== null ? null : (
-        <Button
-          tone="text"
-          label={gt`Resume or stop it in Workflows`}
-          onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId: run.runId })}
         />
       )}
     </ScreenScrollView>

@@ -23,7 +23,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import type { EnvironmentProposal, WaitingApproval } from "~/state/automations";
-import type { EnvironmentCodeWorkflows } from "~/state/codeWorkflows";
+import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import { render } from "../../../test/render";
 
 const mac = "mac" as EnvironmentId;

@@ -14,7 +14,7 @@ import {
   linesOf,
   withOlder,
   withRead,
-} from "./automationHistory.logic";
+} from "./historyPages.ts";
 
 const PAGE = 50;
 const START = Date.parse("2026-12-23T10:00:00Z");
