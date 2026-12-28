@@ -1,5 +1,6 @@
 import {
   previewStreamControlLabel,
+  previewStreamFailureReason,
   previewStreamHostSetupMessage,
   type PreviewStreamControl,
   type PreviewStreamDownload,
@@ -94,8 +95,6 @@ async function offerDownload(download: PreviewStreamDownload) {
 
 export function PreviewStream(props: StreamProps) {
   const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
-  const theme = useTheme();
-  const m = useMessages();
   if (access && !props.paused) {
     return (
       <AuthorizedPreviewStream
@@ -107,25 +106,48 @@ export function PreviewStream(props: StreamProps) {
     );
   }
   return (
+    <PreviewStreamWaiting
+      compact={props.compact}
+      background={props.background}
+      error={error}
+      onRetry={refresh}
+    />
+  );
+}
+
+function PreviewStreamWaiting({
+  compact,
+  background,
+  error,
+  onRetry,
+}: {
+  readonly compact: boolean | undefined;
+  readonly background: string;
+  readonly error: string | null;
+  readonly onRetry: () => void;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  return (
     <View
       layout={{
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
         gap: 16,
-        paddingLeft: props.compact ? 0 : 24,
-        paddingRight: props.compact ? 0 : 24,
+        paddingLeft: compact ? 0 : 24,
+        paddingRight: compact ? 0 : 24,
       }}
-      style={{ background: props.background }}
+      style={{ background }}
     >
-      {props.compact || !error ? <ActivityIndicator /> : null}
-      {props.compact ? null : (
+      {compact || !error ? <ActivityIndicator /> : null}
+      {compact ? null : (
         <Text fontSize={14} color={theme.muted} textAlign="center" numberOfLines={0}>
           {error || m(msg("Connecting to browser..."))}
         </Text>
       )}
-      {!props.compact && error ? (
-        <Button label={m(msg("Retry"))} tone="secondary" onPress={refresh} />
+      {!compact && error ? (
+        <Button label={m(msg("Retry"))} tone="secondary" onPress={onRetry} />
       ) : null}
     </View>
   );
@@ -141,10 +163,13 @@ function AuthorizedPreviewStream(
   const m = useMessages();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
+  // Reconnect drops the failed viewer at once, then starts a new one with fresh access.
+  const [reconnecting, setReconnecting] = useState(false);
   // Wait for refreshed access, including cookie credentials with unchanged JSON.
   if (props.access !== previousAccess) {
     setPreviousAccess(props.access);
     setAttempt((current) => current + 1);
+    setReconnecting(false);
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
@@ -161,6 +186,16 @@ function AuthorizedPreviewStream(
       pictureInPictureUnavailable: m(msg("Picture in picture is unavailable.")),
     },
   } satisfies PreviewStreamConfiguration);
+  if (reconnecting) {
+    return (
+      <PreviewStreamWaiting
+        compact={props.compact}
+        background={props.background}
+        error={null}
+        onRetry={props.onUnauthorized}
+      />
+    );
+  }
   return (
     <PreviewStreamDocumentView
       key={`${attempt}:${configuration}`}
@@ -175,6 +210,7 @@ function AuthorizedPreviewStream(
       onRetry={() => {
         processRetried.current = false;
         unauthorized.current = 0;
+        setReconnecting(true);
         props.onUnauthorized();
       }}
       onStreaming={() => {
@@ -207,6 +243,7 @@ function PreviewStreamDocumentView(
   const run = useRef<RunScript | null>(null);
   const active = useRef(false);
   const failed = useRef(false);
+  const loggedFailure = useRef<string | null>(null);
   const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
@@ -271,11 +308,7 @@ function PreviewStreamDocumentView(
     };
   }, []);
   const [source] = useState(() => ({
-    html: previewStreamDocument(
-      configuration,
-      previewStreamScript,
-      m(msg("Browser viewer stopped unexpectedly.")),
-    ),
+    html: previewStreamDocument(configuration, previewStreamScript),
   }));
   useImperativeHandle(ref, () => ({
     command,
@@ -354,6 +387,24 @@ function PreviewStreamDocumentView(
           promptDraft.current,
         );
         current.onControl?.(message);
+        return;
+      }
+      case "failure": {
+        const reason = previewStreamFailureReason(message.reason);
+        // A failure can repeat with every frame.
+        if (reason !== loggedFailure.current) {
+          loggedFailure.current = reason;
+          console.error("[browser-viewer]", message.fatal ? "did not start:" : "error:", reason);
+        }
+        if (message.fatal) {
+          fail(
+            m(
+              msg(
+                "This app could not start the browser viewer. Reconnect to try again. If it keeps happening, update the app.",
+              ),
+            ),
+          );
+        }
         return;
       }
       case "unauthorized":
