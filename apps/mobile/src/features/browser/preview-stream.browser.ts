@@ -136,10 +136,14 @@ export function start(configuration: PreviewStreamConfiguration) {
     streaming = status === "streaming";
     post({ type: "status", status });
   };
-  const painter = createPreviewFramePainter(canvas, () => {
-    if (!streaming && !stopped) reportStatus("streaming");
-    sendPictureInPictureFrame();
-  });
+  const painter = createPreviewFramePainter(
+    canvas,
+    () => {
+      if (!streaming && !stopped) reportStatus("streaming");
+      sendPictureInPictureFrame();
+    },
+    (cause) => post({ type: "failure", fatal: false, reason: String(cause) }),
+  );
   const send = (message: PreviewStreamInput) => client?.send(message) ?? false;
   const clearInput = () => {
     if (wheelFrame !== null) cancelAnimationFrame(wheelFrame);
