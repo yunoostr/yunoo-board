@@ -28,6 +28,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as Config from "../config.ts";
+import { StorageHealth } from "../workflows/storageWait.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 
 export class HostResources extends Context.Service<
@@ -281,6 +282,8 @@ export function nextPressureLevels(
 }
 
 const PRESSURE_INTERVAL = "5 seconds";
+// A database that is only busy for a moment is no news.
+const UNSAVED_SAID_AFTER_MS = 60_000;
 // Sampling stops while nobody listens; after a longer gap a problem may have cleared and returned.
 const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
@@ -615,6 +618,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   const agentScope = yield* AgentScope.AgentScope;
   const nativeTelemetry = yield* NativeTelemetryClient.NativeTelemetryClient;
   const config = yield* Config.ServerConfig;
+  const storage = yield* StorageHealth;
   const levels = yield* Ref.make(CALM);
   const severeSince = yield* Ref.make<HostPressureSevereSince>({});
   const lastSampledAt = yield* Ref.make<number | null>(null);
@@ -1020,15 +1024,16 @@ const make = Effect.fn("makeHostResources")(function* () {
       disk: disk === null ? counts.disk + 1 : 0,
     }));
     const graded = nextPressureLevels(previous, sample);
+    const now = yield* Clock.currentTimeMillis;
     // A dead sidecar or a vanished mount must not leave a warning up long after it ended.
     const next = {
       memory: unread.memory >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.memory,
       cpu: unread.cpu >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.cpu,
       io: unread.io >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.io,
       disk: unread.disk >= MAX_UNREAD_PRESSURE_SAMPLES ? "none" : graded.disk,
-    } satisfies PressureLevels;
+      saving: now - (storage.since() ?? now) >= UNSAVED_SAID_AFTER_MS ? "severe" : "none",
+    } satisfies PressureLevels & Pick<HostPressure, "saving">;
     yield* Ref.set(levels, next);
-    const now = yield* Clock.currentTimeMillis;
     const sampledBefore = yield* Ref.getAndSet(lastSampledAt, now);
     const unwatched = sampledBefore === null || now - sampledBefore > EPISODE_GAP_MS;
     const since = yield* Ref.updateAndGet(severeSince, (previous) =>

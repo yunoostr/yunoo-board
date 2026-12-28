@@ -25,7 +25,7 @@ export const HostPressureAgent = Schema.Struct({
 });
 export type HostPressureAgent = typeof HostPressureAgent.Type;
 
-export const HOST_PRESSURE_KINDS = ["memory", "disk", "cpu", "io"] as const;
+export const HOST_PRESSURE_KINDS = ["saving", "memory", "disk", "cpu", "io"] as const;
 export const HostPressureKind = Schema.Literals(HOST_PRESSURE_KINDS);
 export type HostPressureKind = typeof HostPressureKind.Type;
 
@@ -34,6 +34,7 @@ export type HostPressureKind = typeof HostPressureKind.Type;
  * episode, so a client's "hide until it clears" ends when the problem does.
  */
 export const HostPressureSevereSince = Schema.Struct({
+  saving: Schema.optionalKey(NonNegativeInt),
   memory: Schema.optionalKey(NonNegativeInt),
   disk: Schema.optionalKey(NonNegativeInt),
   cpu: Schema.optionalKey(NonNegativeInt),
@@ -43,6 +44,11 @@ export type HostPressureSevereSince = typeof HostPressureSevereSince.Type;
 
 /** Whether work on the machine is stalling, by cause. Busy is not stalling. */
 export const HostPressure = Schema.Struct({
+  /**
+   * `severe` while Yunoo's own database has taken no write for a while: the disk is full, or the
+   * file is locked or read-only. Never `elevated`. Older servers omit it.
+   */
+  saving: Schema.optionalKey(HostPressureLevel),
   memory: HostPressureLevel,
   /** Runnable work waiting for a CPU. */
   cpu: HostPressureLevel,
@@ -71,12 +77,13 @@ export const CALM_HOST_PRESSURE: HostPressure = {
 const HOST_PRESSURE_RANK = { none: 0, elevated: 1, severe: 2 } as const;
 
 export function worstHostPressureLevel(pressure: HostPressure): HostPressureLevel {
-  return [pressure.memory, pressure.cpu, pressure.io, pressure.disk].reduce((worst, level) =>
-    HOST_PRESSURE_RANK[level] > HOST_PRESSURE_RANK[worst] ? level : worst,
-  );
+  return HOST_PRESSURE_KINDS.reduce<HostPressureLevel>((worst, kind) => {
+    const level = pressure[kind] ?? "none";
+    return HOST_PRESSURE_RANK[level] > HOST_PRESSURE_RANK[worst] ? level : worst;
+  }, "none");
 }
 
-/** Most actionable first: memory and disk failures end turns, overload only slows them. */
+/** Most actionable first: unsaved work stops all, memory and disk failures end turns, overload only slows them. */
 export function severeHostPressureKinds(pressure: HostPressure): ReadonlyArray<HostPressureKind> {
   return HOST_PRESSURE_KINDS.filter((kind) => pressure[kind] === "severe");
 }

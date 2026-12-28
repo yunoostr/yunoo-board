@@ -148,6 +148,8 @@ function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
   if (groups.size > 1) return gt`${{ count }} machines need attention`;
   switch ([...groups][0]!) {
+    case "saving":
+      return gt`${{ count }} machines cannot save`;
     case "memory":
       return gt`${{ count }} machines are low on memory`;
     case "disk":
@@ -159,6 +161,8 @@ function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
 
 function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
   switch (kind) {
+    case "saving":
+      return name === null ? gt`Yunoo cannot save` : gt`${{ name }} cannot save`;
     case "memory":
       return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
     case "disk":
@@ -174,6 +178,8 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
 /** Without a single machine's reading, the disk explanation leaves out the free space. */
 function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure | null): string {
   switch (kind) {
+    case "saving":
+      return gt`Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.`;
     case "memory":
       return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
     case "disk":
