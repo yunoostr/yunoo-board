@@ -38,10 +38,15 @@ const state = vi.hoisted(() => ({
   calls: [] as Array<unknown>,
   answer: null as unknown,
   canUseTerminal: true,
+  cannotRead: false,
 }));
 /** What the server says, and what it answers to a click. */
 const given = (over: { review?: WorkflowFilesReview; answer?: unknown } = {}) =>
-  Object.assign(state, { review: reviewOf(), answer: null, calls: [], canUseTerminal: true }, over);
+  Object.assign(
+    state,
+    { review: reviewOf(), answer: null, calls: [], canUseTerminal: true, cannotRead: false },
+    over,
+  );
 
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
@@ -55,6 +60,7 @@ vi.mock(import("../../state/query"), async (original) => ({
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: () => state.canUseTerminal,
+  useEnvironmentScopeDenied: () => state.cannotRead,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ...(await original()),
@@ -128,6 +134,13 @@ it("allows nothing it cannot show, or that this connection or the organization f
   await screen.rerender(<WorkflowFilesConsent environmentId={environmentId} label="Workshop " />);
   await expect.element(allowButton).toBeDisabled();
   await expect.element(page.getByText(/cannot allow workflow files/)).toBeVisible();
+
+  // A connection that may not even read them is told the same, not a server error.
+  state.review = null;
+  state.cannotRead = true;
+  await screen.rerender(<WorkflowFilesConsent environmentId={environmentId} label="Workshop" />);
+  await expect.element(page.getByText(/cannot allow workflow files/)).toBeVisible();
+  state.cannotRead = false;
 
   state.review = reviewOf({ offBy: "Example Corp" });
   await screen.rerender(<WorkflowFilesConsent environmentId={environmentId} label="Workshop" />);

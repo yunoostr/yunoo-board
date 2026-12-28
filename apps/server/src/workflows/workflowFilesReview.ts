@@ -64,11 +64,9 @@ export const readWorkflowFiles = Effect.fn("workflowFilesReview.read")(function*
 
   const read = Effect.fnUntraced(function* (name: string) {
     const at = path.join(directory, name);
-    const isLink = yield* fileSystem.readLink(at).pipe(
-      Effect.as(true),
-      Effect.orElseSucceed(() => false),
-    );
-    const linksTo = isLink ? yield* realPath(at) : null;
+    const link = yield* fileSystem.readLink(at).pipe(Effect.orElseSucceed(() => null));
+    // A link to nothing yet still says where the code would come from.
+    const linksTo = link === null ? null : ((yield* realPath(at)) ?? link);
     const content = yield* Effect.gen(function* () {
       const info = yield* fileSystem.stat(at);
       // Anything else, such as a pipe, could keep a read waiting for good.

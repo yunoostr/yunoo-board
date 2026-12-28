@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
+  AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   type EnvironmentId,
   type WorkflowFilesReview,
@@ -12,7 +13,7 @@ import { useState } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -34,6 +35,7 @@ export function WorkflowFilesConsent({
   );
   const allow = useAtomCommand(serverEnvironment.allowWorkflowFiles, { reportFailure: false });
   const canAllow = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const cannotRead = useEnvironmentScopeDenied(environmentId, AuthFilesystemReadScope);
   // What the server answered in place of what was read: the files as they are since.
   const [changed, setChanged] = useState<WorkflowFilesReview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -60,6 +62,18 @@ export function WorkflowFilesConsent({
     );
   };
 
+  if (cannotRead) {
+    return (
+      <WorkflowsEmpty
+        title={gt`Workflows are off`}
+        description={
+          <T>
+            This connection cannot allow workflow files. Use a client that can use the terminal.
+          </T>
+        }
+      />
+    );
+  }
   if (review === null) {
     return query.error === null ? (
       <p className="p-6 text-sm text-muted-foreground" role="status">

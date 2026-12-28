@@ -242,7 +242,7 @@ it.effect("shows every file as it is, and what it could not read", () =>
       assert.deepStrictEqual(
         shown.files.map((file) => ({ ...file, source: file.source?.length ?? null })),
         [
-          { name: "broken.ts", linksTo: null, source: null, isCut: false },
+          { name: "broken.ts", linksTo: at("nowhere"), source: null, isCut: false },
           { name: "folder.ts", linksTo: null, source: null, isCut: false },
           { name: "huge.ts", linksTo: null, source: 100_000, isCut: true },
           { name: "linked.ts", linksTo: at("..elsewhere"), source: 6, isCut: false },
