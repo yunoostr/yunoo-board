@@ -315,6 +315,24 @@ it.effect("a new one is taken as the owner's draft, a change to an automation is
   ),
 );
 
+it.effect("a new one with no start is read, tried and kept with its links, and not applied", () =>
+  withServer(({ review, proposals }) =>
+    Effect.gen(function* () {
+      const { id, problems } = yield* proposals.create(HUGO, "News", WHOLE.slice(1));
+      assert.deepStrictEqual(
+        problems.map(({ code }) => code),
+        ["noTrigger"],
+      );
+      const { steps } = yield* proposals.tryIt(HUGO, id);
+      assert.deepInclude(steps.at(-1), { step: "tell", outcome: "held" });
+      const { stamp, graph } = yield* review.get({ id }, true);
+      assert.deepStrictEqual([graph.trigger, graph.links.length], [null, WHOLE.length - 2]);
+      assert.strictEqual(yield* why(review.apply({ id, stamp }, true)), "AutomationGraphError");
+      assert.deepStrictEqual((yield* review.keep({ id, stamp })).draft.graph, graph);
+    }),
+  ),
+);
+
 it.effect("a refusal drops the proposal, changes nothing else, and its bot can read it", () =>
   withServer(({ review, proposals, automations }) =>
     Effect.gen(function* () {

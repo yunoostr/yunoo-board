@@ -5,6 +5,7 @@ import {
   AutomationLossError,
   AutomationPausedError,
   type AutomationProblem,
+  automationProblems,
   AutomationRunError,
   AutomationStorageError,
   type AutomationGraph,
@@ -425,6 +426,14 @@ vi.mock("~/state/use-atom-command", () => ({
       if (server.failNext) {
         server.failNext = false;
         return AsyncResult.failure(Cause.fail(new Error("offline")));
+      }
+      // As the server does: what the canvas cannot draw is refused.
+      const problems =
+        call.input.graph === undefined
+          ? []
+          : automationProblems(call.input.graph, { publishing: false });
+      if (problems.length > 0) {
+        return AsyncResult.failure(Cause.fail(new AutomationGraphError({ problems })));
       }
       server.saves.push(call.input.revision);
       if (call.input.revision !== server.revision) {
@@ -1038,6 +1047,35 @@ it("opens a new one without holding anything against it", async () => {
   await expect
     .element(screen.getByRole("img", { name: "Something is missing" }))
     .not.toBeInTheDocument();
+});
+
+it("keeps steps added before the start is chosen, and says the start is missing", async () => {
+  freshServer();
+  server.graph = { trigger: null, steps: [], links: [] };
+  const linked = [{ from: "trigger", to: expect.any(String) }];
+  {
+    await using first = await render(editor());
+    await addNotify();
+    await vi.waitFor(() => expect(server.graph).toMatchObject({ trigger: null, links: linked }));
+    await expect.element(first.getByText("The change was not saved.")).not.toBeInTheDocument();
+    await expect.element(first.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  }
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await expect.element(screen.getByText("Not chosen yet")).toBeVisible();
+  await expect.element(screen.getByText("Choose what starts it.")).toBeVisible();
+  const { steps, links } = server.graph;
+  await choose("What starts it", "When I start it");
+  await expect.element(screen.getByText("Choose what starts it.")).not.toBeInTheDocument();
+  await vi.waitFor(() =>
+    expect(server.graph).toEqual({ trigger: { type: "manual" }, steps, links }),
+  );
+  // Another start, or none again, leaves the steps where they are.
+  await choose("What starts it", "Over and over");
+  await vi.waitFor(() => expect(server.graph.trigger?.type).toBe("interval"));
+  await userEvent.keyboard("{Control>}zz{/Control}");
+  await vi.waitFor(() => expect(server.graph).toEqual({ trigger: null, steps, links }));
+  await expect.element(screen.getByText("Choose what starts it.")).toBeVisible();
 });
 
 it("holds nothing against a step just added, then says under the field what it still needs", async () => {

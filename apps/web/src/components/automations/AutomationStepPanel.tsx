@@ -1350,9 +1350,10 @@ export function AutomationStepPanel(props: {
     props.selected === "trigger"
       ? null
       : (props.graph.steps.find((each) => each.id === props.selected) ?? null);
-  // Nothing is held against a step just added, nor against a trigger not chosen yet.
+  // Nothing is held against a step just added, nor against an empty canvas.
   const mine =
-    props.fresh === true || (step === null && props.graph.trigger === null)
+    props.fresh === true ||
+    (step === null && props.graph.trigger === null && props.graph.steps.length === 0)
       ? []
       : props.problems.filter((problem) => problem.step === props.selected);
   const missing = new Map(

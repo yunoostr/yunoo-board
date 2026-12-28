@@ -909,10 +909,9 @@ const comparesToNoChoice = (graph: AutomationGraph, rule: AutomationRule) => {
 };
 
 /**
- * What is wrong with `graph`. A draft is refused only for what the canvas cannot draw: two steps
- * with one id, a link to a step that is not there, a link a step cannot have, a loop. Publishing
- * also needs a trigger, every step reached from it, every required setting filled, and every
- * reference to a step that runs before on every path to it.
+ * What is wrong with `graph`. A draft is refused only for what the canvas cannot draw: steps linked
+ * to a trigger not chosen yet are kept. Publishing also needs that trigger, every step reached from
+ * it, every required setting, and references only to steps that always run before.
  */
 export const automationProblems = (
   graph: AutomationGraph,
@@ -931,7 +930,8 @@ export const automationProblems = (
     const title = steps.get(id)?.title?.trim();
     return id === TRIGGER_ID ? "the trigger" : title === undefined || title === "" ? id : title;
   };
-  const exists = (id: string) => (id === TRIGGER_ID ? graph.trigger !== null : steps.has(id));
+  // The trigger has its place before one is chosen: "noTrigger" says it is missing.
+  const exists = (id: string) => id === TRIGGER_ID || steps.has(id);
 
   const next = new Map<string, Array<string>>();
   const previous = new Map<string, Array<string>>();
@@ -1002,7 +1002,7 @@ export const automationProblems = (
     order.push(id);
   };
   for (const id of [TRIGGER_ID, ...steps.keys()]) {
-    if (exists(id) && !state.has(id)) visit(id);
+    if (!state.has(id)) visit(id);
   }
   if (!options.publishing || loop) return problems;
 
@@ -1164,6 +1164,7 @@ export const automationProblems = (
           : null;
     if (
       (step.type === "issue" || step.type === "pullRequest") &&
+      graph.trigger !== null &&
       referencesOf(target).some((reference) => reference.step === TRIGGER_ID) &&
       brings !== step.type
     ) {

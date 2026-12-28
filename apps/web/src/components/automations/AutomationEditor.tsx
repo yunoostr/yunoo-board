@@ -1476,7 +1476,7 @@ export function Editor(props: {
       : said;
   };
   const nameOf = (step: AutomationStep) => text.step(step).name;
-  // Nothing is held against a step just added, nor against a trigger not chosen yet.
+  // Nothing is held against a step just added, nor against an empty canvas.
   // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
   const problems = [
     ...automationProblems(graph, { publishing: true }),
@@ -1488,7 +1488,8 @@ export function Editor(props: {
     ),
   ];
   const shown = problems.filter(
-    (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
+    (problem) =>
+      (problem.code !== "noTrigger" || graph.steps.length > 0) && !fresh.has(problem.step),
   );
   const stopped = trial === null ? undefined : stoppedAt(trial);
   const stoppedStep = graph.steps.find((step) => step.id === stopped?.step);
