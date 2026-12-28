@@ -16,7 +16,7 @@ A workflow written in code cannot be paused alone. To stop all those of a machin
 
 The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
 
-If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume from this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
+If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume at this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
 
 ## Automations are stopped
 
