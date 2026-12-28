@@ -970,7 +970,9 @@ it.effect.each([
     Effect.gen(function* () {
       const home = yield* makeHome;
       counts.unknownVersions.failsLeft = failsLeft;
-      const slow = `yunoo.step("slow", { returns: Schema.Void }, Effect.sleep("1 minute"))`;
+      // Not over by the clock, which goes on while the files are read, for longer on a slow machine.
+      counts.unknownVersions.isSlow = true;
+      const slow = `yunoo.step("slow", { returns: Schema.Void }, Effect.asVoid(Effect.repeat(Effect.sleep("1 second"), { until: () => !globalThis.unknownVersions.isSlow })))`;
       yield* home.fileSystem.writeFileString(home.at("ship.ts"), fails("ship", [], slow));
       yield* home.boot(
         Effect.gen(function* () {
@@ -990,8 +992,10 @@ it.effect.each([
             })) {
               assert.deepStrictEqual((yield* definitions.save(name, source)).problems, []);
             }
-            assert.strictEqual((yield* get(runId)).run.status, "running");
           }
+          yield* Effect.sleep("1 minute");
+          assert.strictEqual((yield* get(runId)).run.status, "running");
+          counts.unknownVersions.isSlow = false;
           yield* Effect.sleep("2 minutes");
           const { run, steps } = yield* get(runId);
           if (failsLeft === 1) assert.strictEqual(run.result, isChanged ? "changed" : "done");
@@ -1154,10 +1158,11 @@ it.effect.each([
         if (isFolder) yield* home.fileSystem.remove(home.at("hourly.ts"));
         else home.automations.pop();
         Object.assign(home.mode, { unlisted: false, unreadable: false });
-        yield* Effect.sleep("1 minute");
-        yield* PubSub.publish(home.published, undefined);
-        yield* Effect.sleep("1 minute");
-        assert.deepStrictEqual(yield* home.marks, [isFolder ? "beside hourly" : "hourly"]);
+        assert.deepStrictEqual((yield* definitions.save("triage.ts", TRIAGE)).problems, []);
+        assert.deepStrictEqual(yield* home.marks, [
+          isFolder ? "beside hourly" : "hourly",
+          "triage",
+        ]);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
