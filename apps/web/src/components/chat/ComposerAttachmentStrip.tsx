@@ -771,9 +771,11 @@ export function ComposerAttachInput({
 }
 
 export function ComposerAttachButton({
+  disabled = false,
   onOpenPicker,
   onPickFolder,
 }: {
+  readonly disabled?: boolean;
   readonly onOpenPicker: () => void;
   /** Present when a folder can be attached; the button then opens a Files / Folder menu. */
   readonly onPickFolder?: (() => void) | undefined;
@@ -789,6 +791,7 @@ export function ComposerAttachButton({
             type="button"
             variant="ghost"
             size="icon-sm"
+            disabled={disabled}
             onPointerDown={(event) => event.preventDefault()}
             onClick={onOpenPicker}
             aria-label={gt`Attach files`}
@@ -814,6 +817,7 @@ export function ComposerAttachButton({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                disabled={disabled}
                 aria-label={gt`Attach files or a folder`}
               />
             }

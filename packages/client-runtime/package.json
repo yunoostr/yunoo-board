@@ -528,6 +528,10 @@
       "types": "./src/state/threadSelection.ts",
       "default": "./src/state/threadSelection.ts"
     },
+    "./state/queued-thread": {
+      "types": "./src/state/queuedThread.ts",
+      "default": "./src/state/queuedThread.ts"
+    },
     "./state/thread-dot": {
       "types": "./src/state/threadDot.ts",
       "default": "./src/state/threadDot.ts"

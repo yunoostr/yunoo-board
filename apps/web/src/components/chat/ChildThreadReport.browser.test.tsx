@@ -1,5 +1,11 @@
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import { EnvironmentId, type OrchestrationV2Notification, ThreadId } from "@yunoo/contracts";
+import {
+  EnvironmentId,
+  type OrchestrationV2Notification,
+  type OrchestrationV2ThreadQueueHold,
+  ThreadId,
+} from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -96,6 +102,37 @@ it("stops a launched thread while it runs, and offers no Stop once it ended", as
     expect(state.interrupt).toHaveBeenCalledWith({ environmentId, input: { threadId: child } });
   }
   launched({ runtime: { ...running, status: "completed" } });
+  await using screen = await render(
+    <ChildThreadControls environmentId={environmentId} threadId={child} />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Stop Keyboard" }))
+    .not.toBeInTheDocument();
+});
+
+it("says a launched thread is queued and stops it before it starts", async () => {
+  state.interrupt.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  const queued = (hold: OrchestrationV2ThreadQueueHold) => {
+    launched();
+    state.shell = {
+      ...state.shell!,
+      source: {
+        ...state.shell!.source,
+        queue: { queuedAt: DateTime.makeUnsafe("2026-12-28T10:00:00.000Z"), waitsFor: [], hold },
+      },
+    };
+  };
+  queued({ type: "place" });
+  {
+    await using screen = await render(
+      <ChildThreadControls environmentId={environmentId} threadId={child} />,
+    );
+    await expect.element(screen.getByText("Queued")).toBeVisible();
+    await screen.getByRole("button", { name: "Stop Keyboard" }).click();
+    expect(state.interrupt).toHaveBeenCalledWith({ environmentId, input: { threadId: child } });
+  }
+  // Out of the queue: nothing left to stop.
+  queued({ type: "removed" });
   await using screen = await render(
     <ChildThreadControls environmentId={environmentId} threadId={child} />,
   );
