@@ -80,6 +80,30 @@ async function withStore<A>(
   return request?.result;
 }
 
+/** An icon is tried at two sizes. A photo gets smaller until it fits. */
+function* thumbnailSizes(fit: ThumbnailFit, side: number) {
+  if (fit.side === "long") {
+    yield fit.size;
+    yield fit.size / 2;
+    return;
+  }
+  for (let size = Math.min(fit.size, side); size >= 1; size = Math.floor(size * 0.75)) yield size;
+}
+
+function isOpaque(context: CanvasRenderingContext2D) {
+  const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+  for (let alpha = 3; alpha < data.length; alpha += 4) if (data[alpha] !== 255) return false;
+  return true;
+}
+
+function encodeThumbnail(context: CanvasRenderingContext2D, fit: ThumbnailFit) {
+  const dataUrl = context.canvas.toDataURL("image/webp", 0.85);
+  // Safari does not write WebP and answers with a PNG, too heavy for a photo.
+  return fit.side === "short" && dataUrl.startsWith("data:image/png") && isOpaque(context)
+    ? context.canvas.toDataURL("image/jpeg", 0.85)
+    : dataUrl;
+}
+
 async function downscaleProjectFavicon(
   image: { readonly mimeType: string; readonly bytes: Uint8Array<ArrayBuffer> },
   signal: AbortSignal,
@@ -90,7 +114,7 @@ async function downscaleProjectFavicon(
     signal.throwIfAborted();
     const canvas = document.createElement("canvas");
     const side = Math[fit.side === "short" ? "min" : "max"](bitmap.width, bitmap.height);
-    for (const size of [fit.size, fit.size / 2]) {
+    for (const size of thumbnailSizes(fit, side)) {
       const scale = Math.min(1, size / side);
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -98,8 +122,14 @@ async function downscaleProjectFavicon(
       if (!context) throw new Error("Canvas is unavailable.");
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/webp", 0.85);
-      if (dataUrl.length <= PROJECT_FAVICON_MAX_DATA_URL_LENGTH) return dataUrl;
+      const dataUrl = encodeThumbnail(context, fit);
+      // A canvas the browser finds too large encodes to an empty "data:,".
+      if (
+        dataUrl.startsWith("data:image/") &&
+        dataUrl.length <= PROJECT_FAVICON_MAX_DATA_URL_LENGTH
+      ) {
+        return dataUrl;
+      }
     }
     throw new Error("Project icon thumbnail exceeds the cache limit.");
   } finally {
@@ -107,15 +137,19 @@ async function downscaleProjectFavicon(
   }
 }
 
-export const projectFaviconCache = createProjectFaviconCache({
-  storage: {
-    list: async () => (await withStore("readonly", (store) => store.getAll())) ?? [],
-    put: async (key, entry) => {
-      await withStore("readwrite", (store) => store.put(entry, key));
+/** What one launch of the app holds, over the images kept on the device. */
+export const openProjectFaviconCache = () =>
+  createProjectFaviconCache({
+    storage: {
+      list: async () => (await withStore("readonly", (store) => store.getAll())) ?? [],
+      put: async (key, entry) => {
+        await withStore("readwrite", (store) => store.put(entry, key));
+      },
+      remove: async (key) => {
+        await withStore("readwrite", (store) => store.delete(key));
+      },
     },
-    remove: async (key) => {
-      await withStore("readwrite", (store) => store.delete(key));
-    },
-  },
-  load: createProjectFaviconImageLoader({ downscale: downscaleProjectFavicon }),
-});
+    load: createProjectFaviconImageLoader({ downscale: downscaleProjectFavicon }),
+  });
+
+export const projectFaviconCache = openProjectFaviconCache();

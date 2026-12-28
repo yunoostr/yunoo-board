@@ -4,16 +4,17 @@ import { expect, it, vi } from "vite-plus/test";
 
 const machine = vi.hoisted(() => {
   // The cache takes `fetch` when it loads, so this stands in before any import.
-  const answer = { picture: null as Blob | null };
+  const answer = { picture: null as Blob | null, downloads: 0 };
   const real = globalThis.fetch;
-  globalThis.fetch = (input, init) =>
-    String(input).startsWith("https://machine.test/")
-      ? Promise.resolve(new Response(answer.picture))
-      : real(input, init);
+  globalThis.fetch = (input, init) => {
+    if (!String(input).startsWith("https://machine.test/")) return real(input, init);
+    answer.downloads += 1;
+    return Promise.resolve(new Response(answer.picture));
+  };
   return answer;
 });
 
-import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { openProjectFaviconCache, projectFaviconCache } from "../assets/projectFaviconCache";
 import { startBotPhotoCleanup } from "./botPhotos";
 import { botEnvironment } from "./bots";
 import { environmentSummaries } from "./presentation";
@@ -35,13 +36,15 @@ async function keepPhoto(picture: Blob) {
 }
 
 /** Noise, so that it is too heavy to keep as it is. */
-async function photo(width: number, height: number, type: string) {
+async function photo(width: number, height: number, type: string, alpha = 255) {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, { width, height });
   const context = canvas.getContext("2d")!;
   const noise = context.createImageData(width, height);
+  let seed = 1;
   noise.data.forEach((_, index) => {
-    noise.data[index] = index % 4 === 3 ? 255 : 100 + ((index * 7919) % 41);
+    seed = (seed * 48271) % 2147483647;
+    noise.data[index] = index % 4 === 3 ? alpha : 100 + (seed % 41);
   });
   context.putImageData(noise, 0, 0);
   return new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), type));
@@ -53,6 +56,32 @@ it("keeps a photo that is not square sharp on its short side", async () => {
   expect(kept.kept).toMatch(/^data:/);
   expect(Math.min(kept.width, kept.height)).toBe(192);
   expect(kept.width).toBe(288);
+});
+
+it.each([
+  { name: "opaque", alpha: 255, type: "image/jpeg" },
+  { name: "see-through", alpha: 128, type: "image/png" },
+])("keeps a photo that is $name where the browser writes no WebP", async ({ alpha, type }) => {
+  await using _cache = emptyCache();
+  const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+  using _safari = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(function (
+    this: HTMLCanvasElement,
+    asked,
+    quality,
+  ) {
+    return toDataURL.call(this, asked === "image/webp" ? "image/png" : asked, quality);
+  });
+  const kept = await keepPhoto(await photo(900, 600, "image/png", alpha));
+  expect(kept.kept.slice(5, kept.kept.indexOf(";"))).toBe(type);
+  expect(kept.width / kept.height).toBeCloseTo(1.5, 1);
+  // Noise is the heaviest picture there is: a real one stays larger.
+  expect(kept.height).toBeGreaterThanOrEqual(alpha === 255 ? 192 : 48);
+  await projectFaviconCache.flush();
+
+  const downloads = machine.downloads;
+  const nextLaunch = openProjectFaviconCache();
+  expect(await nextLaunch.resolve(target, "https://machine.test/photo", signal())).toBe(kept.kept);
+  expect(machine.downloads).toBe(downloads);
 });
 
 it("forgets the photo of a bot that shows a drawn character, and of no other", async () => {

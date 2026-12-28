@@ -16,6 +16,7 @@ const target = { environmentId: EnvironmentId.make("remote"), cwd: "/workspace" 
 const url = "https://remote.test/api/assets/token-a/vabc-icon.svg";
 const image = "data:image/png;base64,aWNvbg==";
 const signal = () => new AbortController().signal;
+const png = { headers: { "content-type": "image/png" } };
 
 function fixture() {
   const records = new Map<string, ProjectFaviconEntry>();
@@ -102,6 +103,41 @@ describe("bot photos in the icon cache", () => {
     // The next photo is kept as usual.
     await reopened.resolve(bot, photoUrl("token", "b"), signal());
     expect(reopened.peek(bot)).toBe(image);
+  });
+
+  it("shows a new photo it cannot keep, and drops the old one", async () => {
+    const { storage, records } = fixture();
+    const heavy = async () => new Response("a".repeat(PROJECT_FAVICON_MAX_DATA_URL_LENGTH), png);
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("icon", png));
+    const load = createProjectFaviconImageLoader({
+      fetch,
+      downscale: () => Promise.reject(new Error("Too heavy.")),
+    });
+    const cache = createProjectFaviconCache({ storage, load });
+    expect(await cache.resolve(bot, photoUrl("token", "a"), signal())).toBe(image);
+
+    fetch.mockImplementation(heavy);
+    const next = photoUrl("token", "b");
+    expect(await cache.resolve(bot, next, signal())).toBe(next);
+    expect(cache.peek(bot)).toBeNull();
+    await cache.flush();
+    expect(records.size).toBe(0);
+  });
+
+  it("keeps the old photo when the network fails, before or during the download", async () => {
+    const { storage, records } = fixture();
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("icon", png));
+    const load = createProjectFaviconImageLoader({ fetch, downscale: async () => image });
+    const cache = createProjectFaviconCache({ storage, load });
+    await cache.resolve(bot, photoUrl("token", "a"), signal());
+
+    fetch.mockRejectedValueOnce(new TypeError("Offline."));
+    expect(await cache.resolve(bot, photoUrl("token", "b"), signal())).toBe(image);
+    const cut = new ReadableStream({ pull: (stream) => stream.error(new TypeError("Cut.")) });
+    fetch.mockResolvedValueOnce(new Response(cut, png));
+    expect(await cache.resolve(bot, photoUrl("token", "b"), signal())).toBe(image);
+    await cache.flush();
+    expect(records.size).toBe(1);
   });
 
   it("shows a bot of one environment nowhere else, and forgets it with that environment", async () => {

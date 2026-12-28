@@ -157,7 +157,13 @@ export function createProjectFaviconImageLoader(input: {
     const dataUrl = `data:${mimeType};base64,${Base64.encode(bytes)}`;
     if (isImageDataUrl(dataUrl)) return dataUrl;
     if (mimeType === "image/svg+xml") return null;
-    return input.downscale({ url, mimeType, bytes }, signal, fit);
+    try {
+      return await input.downscale({ url, mimeType, bytes }, signal, fit);
+    } catch (error) {
+      // The new photo arrived, so the kept one is out of date. A project's icon keeps its last copy.
+      if (fit !== BOT_PHOTO_FIT || signal.aborted) throw error;
+      return null;
+    }
   };
 }
 
