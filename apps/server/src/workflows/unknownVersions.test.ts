@@ -584,6 +584,35 @@ it.effect.each(
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a run left for a person keeps the answer given before it is resumed", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const runId = yield* begun(home, ASKS, { settles: false });
+    yield* home.bootBefore;
+    // Killed before the engine kept that the question was open, that is cut off too.
+    yield* home.sql`
+      UPDATE cluster_replies SET payload = (
+        SELECT payload FROM cluster_replies WHERE payload LIKE '%not registered%'
+      ) WHERE request_id = (SELECT id FROM cluster_messages WHERE payload LIKE '%wait/ok/open%')
+    `;
+    assert.deepStrictEqual(yield* cutOff(home), ["activity", "run"]);
+    yield* home.boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* Effect.sleep("1 minute");
+        const { run, questions } = yield* get(runId);
+        assert.deepStrictEqual([run.detail, questions.length], [CUT_OFF, 1]);
+        yield* answer(runId);
+        yield* Effect.sleep("5 minutes");
+        assert.strictEqual((yield* get(runId)).run.status, "paused", "the answer resumed it");
+        assert.isTrue(yield* workflows.resume(runId));
+        assert.strictEqual((yield* ends(runId)).status, "completed");
+      }),
+    );
+    assert.deepInclude(counts.unknownVersions, { before: 1, after: 1 });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a run that failed for good in another way is left as it is", () =>
   Effect.gen(function* () {
     const home = yield* makeHome;
