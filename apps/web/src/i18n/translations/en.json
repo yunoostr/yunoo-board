@@ -10414,7 +10414,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Calls to its address will no longer start it.",
+  "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],

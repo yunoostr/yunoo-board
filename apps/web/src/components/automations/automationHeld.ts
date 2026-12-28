@@ -27,6 +27,19 @@ export function useTimeOf() {
 export const readsLater = (trigger: string | null | undefined) =>
   ["issueOpened", "issueChanged", "pullRequestOpened"].includes(trigger ?? "");
 
+/** What a list tells of the starts an automation has waiting. */
+export type Waiting = Partial<
+  Pick<
+    AutomationSummary,
+    | "cannotStart"
+    | "heldStarts"
+    | "publishGivesUp"
+    | "publishKeepsHeld"
+    | "updatedAt"
+    | "waitingCalls"
+  >
+>;
+
 /**
  * What is given up of what waits to start once `next` runs, in a sentence; null for nothing. What
  * waits was for what started it: a version that looks at something else drops it.
@@ -34,7 +47,7 @@ export const readsLater = (trigger: string | null | undefined) =>
 export function useLostText() {
   const gt = useGT();
   return (props: {
-    readonly summary: AutomationSummary | undefined;
+    readonly summary: Waiting | undefined;
     /** The version that runs; null when there is none, or when nobody can read it. */
     readonly published: AutomationGraph | null;
     /** What started the draft `summary` tells of. */
@@ -67,7 +80,9 @@ export function useLostText() {
             },
           )}`;
     return stopsCalls
-      ? [gt`Calls to its address will no longer start it.`, dropped].filter(Boolean).join(" ")
+      ? [gt`Its address will be deleted: calls to it will no longer start this task.`, dropped]
+          .filter(Boolean)
+          .join(" ")
       : dropped;
   };
 }
