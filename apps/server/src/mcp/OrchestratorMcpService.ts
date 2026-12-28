@@ -4147,18 +4147,27 @@ const make = Effect.gen(function* () {
                 Effect.logWarning("new threads stay in the queue for now", { cause }),
               ),
             );
-          const threads = yield* Effect.forEach(
-            planned.filter(({ index }) => created.has(index)),
-            (plan) => finish(plan, created.get(plan.index)!, isQueued(plan.index)),
-          );
+          // One that cannot be finished holds up no other, and the caller learns that all exist.
+          const threads: Array<OrchestratorMcpCreatedThread> = [];
+          for (const plan of planned.filter(({ index }) => created.has(index))) {
+            const result = yield* Effect.result(
+              finish(plan, created.get(plan.index)!, isQueued(plan.index)),
+            );
+            if (Result.isSuccess(result)) threads.push(result.success);
+            else failed ??= result.failure;
+          }
           if (failed === undefined) return { threads };
-          if (threads.length === 0) return yield* failed;
+          if (created.size === 0) return yield* failed;
           return yield* failure(
             failed.code,
             `${failed.message} These threads were created and stay: ${planned
               .filter(({ index }) => created.has(index))
               .map(({ index, threadId }) => `thread ${index + 1} is "${threadId}"`)
-              .join(", ")}. Create only the others in a new call, with these ids in \`after\`.`,
+              .join(", ")}. ${
+              created.size === planned.length
+                ? "Do not create them again."
+                : "Create only the others in a new call, with these ids in `after`."
+            }`,
           );
         }).pipe(Effect.uninterruptible);
       },

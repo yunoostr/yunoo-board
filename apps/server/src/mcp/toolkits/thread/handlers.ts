@@ -516,7 +516,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
               ...common,
               type: "thread.queue.update",
               waitsFor: yield* required(input.after, "after"),
-              onlyIfQueued: true,
+              byAgent: true,
             };
             break;
           case "pin": {

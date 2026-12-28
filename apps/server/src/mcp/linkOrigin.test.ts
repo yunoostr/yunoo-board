@@ -1207,6 +1207,21 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       );
       assert.deepEqual(yield* waitsFor, [base, other]);
 
+      // What a person chose stays, and only a person changes it.
+      const choose = (id: string, after: ReadonlyArray<ThreadId>) =>
+        orchestrator.dispatch({
+          type: "thread.queue.update",
+          commandId: CommandId.make(`after:choose-${id}`),
+          threadId: queued,
+          waitsFor: after,
+        });
+      yield* choose("other", [other]);
+      for (const after of [[], [base]])
+        assert.include(JSON.stringify((yield* setAfter(queued, after)).content), "Ask them");
+      assert.deepEqual(yield* waitsFor, [other]);
+      yield* choose("base", [base]);
+      assert.deepEqual(yield* waitsFor, [base]);
+
       // What a person took out of the queue stays out.
       yield* orchestrator.dispatch({
         type: "thread.queue.remove",

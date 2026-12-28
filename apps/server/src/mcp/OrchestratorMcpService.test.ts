@@ -3524,6 +3524,45 @@ describe("OrchestratorMcpService provider resolution", () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  it.effect("a failure after the creations names every thread, and leaves none unfinished", () =>
+    Effect.gen(function* () {
+      const cwd = yield* checkpointWorkspace("mcp-unfinished");
+      let records = 0;
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* startCaller(cwd);
+        const failed = yield* service
+          .createThreads(scope, {
+            threads: Array.from({ length: 5 }, () => ({ prompt: "Do it." })),
+          })
+          .pipe(Effect.flip);
+        assert.include(failed.message, "Unable to record thread 1");
+        const { threads } = yield* service.listThreads(scope, { allProjects: true });
+        const created = threads.filter(({ threadId }) => threadId !== parentThreadId);
+        assert.lengthOf(created, 5);
+        for (const { threadId } of created) assert.include(failed.message, `is "${threadId}"`);
+        assert.include(failed.message, "Do not create them again.");
+        // The four after the one that failed are recorded all the same.
+        assert.equal(records, 5);
+        const { turnItems } = yield* orchestrator.getThreadProjection(parentThreadId);
+        assert.lengthOf(
+          turnItems.filter(({ type }) => type === "thread_created"),
+          4,
+        );
+      }).pipe(
+        Effect.provide(
+          layerBotThreads(
+            "mcp-unfinished",
+            cwd,
+            [],
+            (command) => command.type === "thread.created.record" && ++records === 1,
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.effect("a thread that names a project starts there, a bot's in a worktree of its own", () =>
     Effect.gen(function* () {
       const driver = ProviderDriverKind.make("codex");

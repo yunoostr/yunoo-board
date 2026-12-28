@@ -645,6 +645,8 @@ export type OrchestrationV2ThreadShellQueue = typeof OrchestrationV2ThreadShellQ
 export const OrchestrationV2ThreadQueue = Schema.Struct({
   ...ThreadQueueFields,
   message: Schema.suspend(() => OrchestrationV2ThreadInitialMessage),
+  /** A person chose `waitsFor`, so an agent cannot change it. */
+  chosenByPerson: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2ThreadQueue = typeof OrchestrationV2ThreadQueue.Type;
 
@@ -4050,8 +4052,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     waitsFor: Schema.Array(ThreadId),
-    /** Rejected for a thread that was removed: an agent never puts back what a person took out. */
-    onlyIfQueued: Schema.optional(Schema.Boolean),
+    /** An agent asks. Rejected when a person removed the thread or chose what it waits for. */
+    byAgent: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     /** Takes a thread out of the queue. It keeps its prompt, and only `thread.queue.start` starts it. */

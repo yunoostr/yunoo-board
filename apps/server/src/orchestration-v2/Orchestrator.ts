@@ -4564,15 +4564,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (queue.hold.type !== "removed") yield* save({ ...queue, hold: { type: "removed" } });
       return;
     } else if (command.type === "thread.queue.update") {
-      if (command.onlyIfQueued === true && queue.hold.type === "removed") {
+      const byAgent = command.byAgent === true;
+      if (byAgent && queue.hold.type === "removed") {
         return yield* queueRefusal(
           command,
           "This thread was taken out of the queue. Only a person can put it back or start it.",
         );
       }
+      if (byAgent && queue.chosenByPerson === true) {
+        return yield* queueRefusal(
+          command,
+          "A person chose what this thread waits for, so only a person can change it. Ask them.",
+        );
+      }
       yield* refuseQueueLoop(command);
       const waitsFor = yield* queueLinks(command, command.waitsFor, queue.waitsFor);
-      yield* save({ ...queue, waitsFor, hold: waitingHold(waitsFor) });
+      yield* save({
+        ...queue,
+        waitsFor,
+        hold: waitingHold(waitsFor),
+        ...(byAgent ? {} : { chosenByPerson: true }),
+      });
       return;
     }
     if (thread.archivedAt !== null) {
