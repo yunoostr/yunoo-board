@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import { unansweredMessagesFrom } from "./botMail.ts";
 import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadDot } from "./threadDot.ts";
 import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
 export type BotThread = EnvironmentThreadShell;
@@ -320,15 +321,17 @@ export function botTasks(
 }
 
 /**
- * A task the bot's row keeps in view: something runs in it, waits for you or for another bot, or
- * failed. The rest fold away under the row's "N done".
+ * A task the bot's row keeps in view: it is not done, waits for another bot, or something under it
+ * still moves, failed or waits for you. The rest fold away under the row's "N done".
  */
 export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
   return (
     waitsOnBot ||
-    [task.thread, ...task.children].some(
-      (thread) => needsDecision(thread) || isBusy(thread) || thread.latestRun?.status === "failed",
-    )
+    resolveThreadDot(task.thread).dot !== "done" ||
+    task.children.some((child) => {
+      const { dot } = resolveThreadDot(child);
+      return dot === "input" || dot === "failed" || dot === "working" || dot === "queued";
+    })
   );
 }
 

@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   BotId,
+  BotNotFoundError,
   CommandId,
   ContextTransferId,
   EnvironmentId,
@@ -45,6 +46,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import type * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as BotMail from "../bots/BotMail.ts";
@@ -67,6 +69,7 @@ import {
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -81,7 +84,7 @@ import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
-import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
@@ -89,11 +92,26 @@ const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 /** Leaves bot mail to the test, for one that reads which chain a thread joins. */
 const layerOrchestratorServiceNeedingMail = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+  Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
 );
 const layerOrchestratorService = layerOrchestratorServiceNeedingMail.pipe(
   Layer.provide(BotMailTestkit.layerWithoutChains),
 );
+
+/** The real queue, for bots that keep the default number of threads at once. */
+const layerThreadQueue = <E>(layerDatabase: Layer.Layer<SqlClient.SqlClient, E>) =>
+  ThreadQueue.layer.pipe(
+    Layer.provide(
+      Layer.mock(Bots.Bots)({ get: (id) => Effect.fail(new BotNotFoundError({ id })) }),
+    ),
+    Layer.provide(
+      ProjectionStore.layer.pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provide(layerDatabase),
+      ),
+    ),
+  );
 
 describe("OrchestratorMcpService", () => {
   it.effect("retries terminal acknowledgement with a fresh command id", () =>
@@ -1138,7 +1156,9 @@ describe("OrchestratorMcpService", () => {
       const taskId = NodeId.make("node:mcp-cancel-grandchild-task");
       const dispatched = yield* Ref.make<ReadonlyArray<unknown>>([]);
       const stoppedBelow = yield* Ref.make(false);
-      const subagentReads = yield* Ref.make<ReadonlyArray<ProjectionRecordFilter | undefined>>([]);
+      const subagentReads = yield* Ref.make<
+        ReadonlyArray<ProjectionStore.ProjectionRecordFilter | undefined>
+      >([]);
       const appOwnedTask = (
         id: string,
         threadId: ThreadId,
@@ -2475,6 +2495,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             detail: "fatal: not a git repository (or any of the parent directories): .git",
           });
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
           Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -2606,6 +2627,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         }).pipe(
           Effect.provide(
             OrchestratorMcpService.layer.pipe(
+              Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
               Layer.provide(BotMailTestkit.layerWithoutChains),
               Layer.provide(dependencies),
             ),
@@ -2815,6 +2837,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           ServerSettings.layerTest(),
         );
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
           Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -3119,7 +3142,10 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
         Layer.provideMerge(layerSettings),
       );
-      const layerTest = layerOrchestratorServiceNeedingMail.pipe(
+      const layerTest = OrchestratorMcpService.layer.pipe(
+        Layer.provide(layerThreadQueue(layerDatabase)),
+        Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
         Layer.provideMerge(layerThreads),
         Layer.provide(
           Layer.mergeAll(
@@ -3176,11 +3202,24 @@ describe("OrchestratorMcpService provider resolution", () => {
         });
 
         const created = yield* service.createThreads(scope, {
-          threads: [{ prompt: "Bound the year tab." }, { prompt: "Add keyboard support." }],
+          threads: [
+            { prompt: "Bound the year tab." },
+            { prompt: "Add keyboard support." },
+            { prompt: "Write the help page." },
+            { prompt: "Check the contrast." },
+          ],
           clientRequestId: "hugo-threads",
         });
-        assert.equal(created.threads.length, 2);
-        for (const { threadId } of created.threads) {
+        // Three work at once; the fourth keeps its prompt until one of them is done.
+        assert.deepEqual(
+          created.threads.map(({ status }) => status),
+          ["starting", "starting", "starting", "queued"],
+        );
+        assert.isNull(created.threads[3]!.runId);
+        const last = yield* orchestrator.getThreadProjection(created.threads[3]!.threadId);
+        assert.lengthOf(last.runs, 0);
+        assert.equal(last.thread.queue?.message.text, "Check the contrast.");
+        for (const { threadId } of created.threads.slice(0, 3)) {
           const { thread, runs } = yield* orchestrator.getThreadProjection(threadId);
           // His instructions, memory and Inbox face follow `botId`.
           assert.equal(thread.botId, hugo);
@@ -3260,6 +3299,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provideMerge(NodeServices.layer),
       );
       const layerTest = OrchestratorMcpService.layer.pipe(
+        Layer.provide(layerThreadQueue(layerDatabase)),
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             checkWorktreeBase: ({ projectId }) =>
@@ -3958,6 +3998,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       OrchestratorMcpService.layer.pipe(
         Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
         Layer.provide(
           Layer.mock(GitVcsDriver.GitVcsDriver)({
             resolvePrimaryRemoteName: () => Effect.succeed("origin"),
@@ -4133,6 +4174,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       OrchestratorMcpService.layer.pipe(
         Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
         Layer.provide(
           Layer.mergeAll(
@@ -4971,6 +5013,37 @@ describe("OrchestratorMcpService thread stop", () => {
       }),
   });
 
+  const layerStop = (cwd: string) => {
+    const layerAdapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd));
+    const layerDatabase = SqlitePersistence.layerMemory;
+    const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+      { name: "mcp-thread-stop" },
+      layerAdapters,
+      { databaseLayer: layerDatabase, runEffectWorker: false },
+    );
+    const layerThreads = ThreadManagementService.layer.pipe(
+      Layer.provideMerge(layerOrchestrator),
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+    );
+    return layerOrchestratorService.pipe(
+      Layer.provideMerge(layerThreads),
+      Layer.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          layerAdapters,
+          ServerSettings.layerTest(),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        ),
+      ),
+    );
+  };
+
   it.effect.each([
     {
       name: "a running turn with a queued message",
@@ -4980,34 +5053,6 @@ describe("OrchestratorMcpService thread stop", () => {
   ])("yunoo_thread_interrupt stop reports the run it interrupted on $name", ({ queued, stop }) =>
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("mcp-thread-stop");
-      const layerAdapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd));
-      const layerDatabase = SqlitePersistence.layerMemory;
-      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
-        { name: "mcp-thread-stop" },
-        layerAdapters,
-        { databaseLayer: layerDatabase, runEffectWorker: false },
-      );
-      const layerThreads = ThreadManagementService.layer.pipe(
-        Layer.provideMerge(layerOrchestrator),
-        Layer.provide(ServerSettings.layerTest()),
-        Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-      );
-      const layerTest = layerOrchestratorService.pipe(
-        Layer.provideMerge(layerThreads),
-        Layer.provide(
-          Layer.mergeAll(
-            NodeServices.layer,
-            NodeCrypto.layer,
-            layerAdapters,
-            ServerSettings.layerTest(),
-            Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
-            Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
-            Layer.mock(SecretRequests.SecretRequests)({}),
-            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-          ),
-        ),
-      );
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -5108,7 +5153,49 @@ describe("OrchestratorMcpService thread stop", () => {
             );
         assert.deepEqual(yield* interruptMessages(threadId), [stop.message]);
         assert.deepEqual(yield* interruptMessages(childThreadId), [stop.message]);
-      }).pipe(Effect.provide(layerTest));
+      }).pipe(Effect.provide(layerStop(cwd)));
     }),
+  );
+
+  it.effect.each([{ stop: false }, { stop: true }])(
+    "yunoo_thread_interrupt says that a waiting thread left the queue (stop: $stop)",
+    ({ stop }) =>
+      Effect.gen(function* () {
+        const cwd = yield* checkpointWorkspace("mcp-thread-stop");
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("create"),
+            threadId,
+            projectId: ProjectId.make("project:mcp-stop"),
+            title: "Waits",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            createdBy: "agent",
+            creationSource: "mcp",
+            queue: { waitsFor: [] },
+            initialMessage: {
+              messageId: MessageId.make("message:waits"),
+              text: "Do it",
+              attachments: [],
+            },
+          });
+          // Asked again, the answer stays the same.
+          for (const clientRequestId of ["stop", "stop", "again"]) {
+            assert.deepEqual(
+              yield* service.interruptThread(client, { threadId, stop, clientRequestId }),
+              { threadId, runId: null, status: "removed_from_queue" },
+            );
+          }
+          const { thread } = yield* orchestrator.getThreadProjection(threadId);
+          assert.deepEqual(thread.queue?.hold, { type: "removed" });
+          assert.equal(thread.queue?.message.text, "Do it");
+        }).pipe(Effect.provide(layerStop(cwd)));
+      }),
   );
 });

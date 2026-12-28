@@ -538,8 +538,6 @@ describe("sidebar modes", () => {
         vi.mocked(useEnvironmentScope).mockReset();
       });
       const screen = await setup(stack, mode, true, true);
-      // The thread has finished: it waits behind the bot's "1 done".
-      await screen.getByTestId("sidebar-bot-done-arthur").click();
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const items = await botRowMenu(stack, row.element(), "rename");
@@ -579,8 +577,8 @@ describe("sidebar modes", () => {
         vi.mocked(useServerConfigs).mockReset();
       });
       const screen = await setup(stack, "bots", true, true, fields);
-      // The thread has finished: it waits behind the bot's "1 done".
-      await screen.getByTestId("sidebar-bot-done-arthur").click();
+      // A settled thread is done: it waits behind the bot's "1 done".
+      if (expected === "unsettle") await screen.getByTestId("sidebar-bot-done-arthur").click();
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
@@ -657,7 +655,6 @@ describe("sidebar modes", () => {
   it("opens the thread menu on a subagent row under a bot's task", async () => {
     await using stack = new AsyncDisposableStack();
     const screen = await setup(stack, "bots", true, true);
-    await screen.getByTestId("sidebar-bot-done-arthur").click();
     await screen.getByTestId("sidebar-bot-thread-toggle-thread-0").click();
     const row = screen.getByTestId("sidebar-bot-thread-thread-sub");
     await expect.element(row).toBeInTheDocument();
@@ -1398,22 +1395,11 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working") {
-        // The status takes the time's place: on its line, or the top line when the time is hidden.
-        const timeLine =
-          (["middle", "bottom"] as const).find(
-            (line) =>
-              line in layout && (layout as Record<string, string[]>)[line]!.includes("time"),
-          ) ?? "top";
-        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-        let working: Node | null = null;
-        while (working === null && walker.nextNode()) {
-          if (walker.currentNode.textContent === "Working") working = walker.currentNode;
-        }
-        const lines = [...card.children];
-        const statusLine = lines.findIndex((line) => line.contains(working));
-        expect(statusLine, "working: line holding the status").toBe(
-          timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
-        );
+        // The dot says it, right before the title, wherever the layout puts the title.
+        const dot = card.querySelector("[data-thread-dot]");
+        expect(dot?.getAttribute("aria-label")).toBe("Working");
+        expect(dot?.parentElement?.nextElementSibling?.textContent).toBe(thread(state).title);
+        expect(card.textContent).not.toContain("Working");
       }
       // The environment shows wherever the layout places it, as on main, even with one machine.
       const resolved = resolveSidebarRowLayout(layout);

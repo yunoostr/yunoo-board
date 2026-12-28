@@ -1858,6 +1858,77 @@ it.effect("keeps the first message from starting during blocking worktree setup"
   }),
 );
 
+it.effect("leaves a queued thread's first run to prepare when the server closes meanwhile", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "queued-preparation-" });
+    const databaseLayer = SqlitePersistence.layerFromPath(
+      path.join(directory, "statev2.sqlite"),
+    ).pipe(Layer.provide(NodeServices.layer));
+    const setupStarted = yield* Deferred.make<void>();
+    const beforeRestart = makeHarness({
+      databaseLayer,
+      runSetup: () => Deferred.succeed(setupStarted, undefined).pipe(Effect.andThen(Effect.never)),
+    });
+    const threadId = ThreadId.make("thread:queued-preparation");
+    const firstRun = Effect.gen(function* () {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const { runs } = yield* threads.getThreadProjection(threadId);
+      assert.lengthOf(runs, 1);
+      return runs[0]!;
+    });
+    const prepare = (attempt: number) =>
+      Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        yield* launches.prepareRun({
+          commandId: CommandId.make(`command:queued-preparation:${attempt}`),
+          threadId,
+          runId: (yield* firstRun).id,
+        });
+      });
+    yield* Effect.gen(function* () {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      yield* threads.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("command:queued-preparation:create"),
+        threadId,
+        projectId,
+        title: "Queued",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "agent",
+        creationSource: "mcp",
+        initialMessage: {
+          messageId: MessageId.make("message:queued-preparation"),
+          text: "Go",
+          attachments: [],
+          workspaceStrategy: { type: "worktree", baseRef: "main" },
+        },
+        queue: { waitsFor: [] },
+      });
+      yield* threads.dispatch({
+        type: "thread.queue.start",
+        commandId: CommandId.make("command:queued-preparation:start"),
+        threadId,
+      });
+      yield* prepare(1);
+      yield* Deferred.await(setupStarted);
+    }).pipe(Effect.provide(beforeRestart.layer));
+
+    const afterRestart = makeHarness({ databaseLayer });
+    yield* Effect.gen(function* () {
+      assert.equal((yield* firstRun).status, "preparing");
+      yield* prepare(2);
+      yield* preparationSettled(threadId);
+      assert.equal((yield* firstRun).status, "starting");
+    }).pipe(Effect.provide(afterRestart.layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("finishes an empty worktree launch retried after a server restart", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

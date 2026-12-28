@@ -157,6 +157,7 @@ const IMPORTED_FILE = ".imported-from-bot-json";
 const BotSettings = Schema.Struct({
   permissions: Bot.fields.permissions,
   mergesAlone: Schema.Boolean,
+  threadsAtOnce: Bot.fields.threadsAtOnce,
   projects: Bot.fields.projects,
   skills: Bot.fields.skills,
   model: Bot.fields.model,
@@ -190,6 +191,7 @@ const shownOf = (settings: BotSettings, hash: string): BotOldSettings => ({
 const settingsOf = (bot: Bot): BotSettings => ({
   permissions: bot.permissions,
   mergesAlone: bot.mergesAlone,
+  ...(bot.threadsAtOnce === undefined ? {} : { threadsAtOnce: bot.threadsAtOnce }),
   projects: bot.projects,
   skills: bot.skills,
   model: bot.model,
@@ -197,9 +199,11 @@ const settingsOf = (bot: Bot): BotSettings => ({
   createdAt: bot.createdAt,
 });
 const withoutNotice = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot): Bot => bot;
+/** Newer than the settings files, so a bot.json holding it was never one to take it from. */
+const withoutThreadsAtOnce = ({ threadsAtOnce: _threadsAtOnce, ...bot }: Bot): Bot => bot;
 /** The bot with the server's settings, whatever its bot.json says of them. */
 const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
-  ...withoutNotice(bot),
+  ...withoutThreadsAtOnce(withoutNotice(bot)),
   ...settings,
 });
 /**
@@ -207,7 +211,7 @@ const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
  * Supervised, no merging alone, no project, no shared skill, the default model. Nothing is saved.
  */
 const cautious = (bot: Bot, notice: BotSettingsNotice): Bot => ({
-  ...bot,
+  ...withoutThreadsAtOnce(bot),
   permissions: "approval-required",
   mergesAlone: false,
   projects: [],
@@ -224,6 +228,7 @@ const SETTINGS_FIELDS = [
   "permissions",
   "skills",
   "mergesAlone",
+  "threadsAtOnce",
   "removeProjects",
   "addSkills",
   "removeSkills",
@@ -703,7 +708,7 @@ const make = Effect.gen(function* () {
   const oldSettingsOf = (raw: string) =>
     decodeBotJson(raw).pipe(
       Effect.map((bot) => {
-        const settings = settingsOf(bot);
+        const settings = settingsOf(withoutThreadsAtOnce(bot));
         return { settings: Option.some(settings), hash: hashText(settingsJson(settings)) };
       }),
       Effect.orElseSucceed(() => ({

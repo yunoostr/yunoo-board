@@ -121,6 +121,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   botId: "keep",
   originBot: "keep",
   spawnedBy: "keep",
+  queue: "keep",
   lastVisitedAt: "null",
   opens: "null",
   titleRegeneration: "null",

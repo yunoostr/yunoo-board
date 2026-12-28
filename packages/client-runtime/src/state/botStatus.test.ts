@@ -772,9 +772,12 @@ describe("isTaskOngoing", () => {
     ({
       hasPendingApprovals: false,
       hasPendingUserInput: false,
-      pendingSubagentRequest: false,
-      latestRun: null,
+      pendingSubagentRequest: null,
+      latestRun: { status: "completed" },
       runtime: null,
+      pullRequests: [],
+      settledOverride: null,
+      source: { archivedAt: null, deletedAt: null, status: "completed" },
       ...fields,
     }) as never;
   const task = (main: object, ...children: object[]) =>
@@ -784,12 +787,36 @@ describe("isTaskOngoing", () => {
       dimmed: false,
       orphan: null,
     }) as never;
+  const pullRequest = (state: "open" | "merged") => ({
+    pullRequests: [
+      {
+        source: "agent",
+        linkedAt: "2026-12-28T09:00:00.000Z",
+        snapshot: { state, isDraft: false, mergedAt: "2026-12-28T10:00:00.000Z" },
+      },
+    ],
+  });
+  const settled = { settledOverride: "settled" };
 
-  it("keeps a task that waits, fails or waits on a bot, and folds one that finished", () => {
-    expect(isTaskOngoing(task({ hasPendingApprovals: true }), false)).toBe(true);
+  it("folds only what is merged or settled", () => {
+    expect(isTaskOngoing(task(pullRequest("merged")), false)).toBe(false);
+    expect(isTaskOngoing(task(settled), false)).toBe(false);
+    expect(isTaskOngoing(task({}), false)).toBe(true);
+    expect(isTaskOngoing(task({ latestRun: { status: "interrupted" } }), false)).toBe(true);
     expect(isTaskOngoing(task({ latestRun: { status: "failed" } }), false)).toBe(true);
-    expect(isTaskOngoing(task({}, { hasPendingUserInput: true }), false)).toBe(true);
-    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), true)).toBe(true);
-    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), false)).toBe(false);
+  });
+
+  // regression: a pull request to review was counted with the finished threads
+  it("keeps a pull request in review", () => {
+    expect(isTaskOngoing(task(pullRequest("open")), false)).toBe(true);
+  });
+
+  it("keeps a done task that waits on a bot, or has a subagent that is not through", () => {
+    expect(isTaskOngoing(task(settled), true)).toBe(true);
+    expect(isTaskOngoing(task(settled, { hasPendingUserInput: true }), false)).toBe(true);
+    expect(isTaskOngoing(task(settled, { latestRun: { status: "failed" } }), false)).toBe(true);
+    expect(isTaskOngoing(task(settled, { runtime: { status: "running" } }), false)).toBe(true);
+    // A subagent that answered never settles by itself.
+    expect(isTaskOngoing(task(settled, {}), false)).toBe(false);
   });
 });
