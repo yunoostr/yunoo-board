@@ -3780,10 +3780,11 @@ it("on again but unable to start, still says how many starts wait", async () => 
   await using screen = await render(editor());
   await expect
     .element(
-      screen.getByText(/^This automation cannot start\..*back to work\. 3 starts are waiting\./),
+      screen.getByText(
+        /^This automation cannot start: .*update it first: that may be enough\. 3 starts are waiting\./,
+      ),
     )
     .toBeVisible();
-  await expect.element(screen.getByText(UPDATE_FIRST)).toBeVisible();
 });
 
 it("applying steps alone asks nothing: what waits still starts", async () => {
