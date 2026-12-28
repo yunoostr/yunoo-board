@@ -148,7 +148,7 @@ import {
 } from "../threadSelectionStore";
 import {
   canTurnThreadIntoProject,
-  ThreadStillWorkingError,
+  isThreadStillWorkingError,
   useAcknowledgeThreadWoke,
   useThreadActions,
 } from "../hooks/useThreadActions";
@@ -1928,7 +1928,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       stayOnRouteThread(threadKey);
       if (isAtomCommandInterrupted(result)) return null;
       const error = squashAtomCommandFailure(result);
-      if (error instanceof ThreadStillWorkingError) return error;
+      if (isThreadStillWorkingError(error)) return error;
       reportSettleFailure(
         gt`Failed to settle thread`,
         thrownErrorMessage(error, m) ?? gt`An error occurred.`,

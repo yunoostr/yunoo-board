@@ -98,7 +98,7 @@ export class ThreadSettlementUnsupportedError extends Schema.TaggedError<ThreadS
 }
 
 /** The server settles no thread at work, and says so with the thread's id. */
-export class ThreadStillWorkingError extends Schema.TaggedError<ThreadStillWorkingError>()(
+class ThreadStillWorkingError extends Schema.TaggedError<ThreadStillWorkingError>()(
   "ThreadStillWorkingError",
   { title: Schema.String },
 ) {
@@ -106,6 +106,8 @@ export class ThreadStillWorkingError extends Schema.TaggedError<ThreadStillWorki
     return m(msg`“${{ title: this.title }}” is still working. It stays open.`);
   }
 }
+export const isThreadStillWorkingError = Schema.is(ThreadStillWorkingError);
+const isServerRefusal = Schema.is(OrchestrationV2DispatchCommandError);
 
 export class ThreadSnoozeUnsupportedError extends Schema.TaggedError<ThreadSnoozeUnsupportedError>()(
   "ThreadSnoozeUnsupportedError",
@@ -916,7 +918,7 @@ export function useThreadActions() {
       action.finish();
       const thread = readThreadShell(target);
       return thread !== null &&
-        squashAtomCommandFailure(result) instanceof OrchestrationV2DispatchCommandError &&
+        isServerRefusal(squashAtomCommandFailure(result)) &&
         resolveThreadDot(thread).dot === "working"
         ? AsyncResult.failure(Cause.fail(new ThreadStillWorkingError({ title: thread.title })))
         : result;
