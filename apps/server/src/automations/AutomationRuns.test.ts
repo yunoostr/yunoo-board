@@ -7675,10 +7675,12 @@ describe("a start that keeps failing", () => {
           const turnOn = runs.setEnabled({ id, enabled: true, ...held });
           if (how === "given up") yield* turnOn;
           yield* withoutHistory(
-            how === "given up"
-              ? sweepFor("2026-12-23T09:06:00.000Z", 65)
-              : // Dropped, it is not turned on. Else it is, and what it kept waits for the next look.
-                Effect.asVoid(how === "dropped" ? Effect.flip(turnOn) : turnOn),
+            Effect.gen(function* () {
+              if (how === "given up") yield* sweepFor("2026-12-23T09:06:00.000Z", 65);
+              else if (how === "dropped") yield* Effect.flip(turnOn);
+              // Turned on all the same, what it kept waits for the next look.
+              else yield* turnOn;
+            }),
           );
           assert.strictEqual(yield* waitingIn("automation_held_starts"), 1);
           if (how === "given up") yield* sweepFor("2026-12-23T10:12:00.000Z", 1);

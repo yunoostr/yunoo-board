@@ -2216,7 +2216,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     `;
     if (due === undefined) return;
     // Read from the schedule: the version it was made of may be one nobody can read.
-    const next = nextOf(Option.getOrElse(decodeTrigger(due.trigger), () => null), now);
+    const next = nextOf(
+      Option.getOrElse(decodeTrigger(due.trigger), () => null),
+      now,
+    );
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* next === null
@@ -2231,9 +2234,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** Whether a version cannot run now. */
   const isStopped = Effect.fnUntraced(function* (id: AutomationId, version: number) {
     const { aside } = yield* definitions.health;
-    return (
-      aside.has(tagOf(id, version)) || Option.isNone(yield* automations.version(id, version))
-    );
+    return aside.has(tagOf(id, version)) || Option.isNone(yield* automations.version(id, version));
   });
   /** Those that are on, whose time came and whose version cannot run now. */
   const dueButStopped = Effect.fnUntraced(function* (now: DateTime.Utc) {
