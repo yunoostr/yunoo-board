@@ -12,6 +12,7 @@ import {
   messageOrigin,
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
@@ -58,6 +59,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
+import { limitRecoveryCommand } from "../orchestration-v2/UsageLimitRecoveryWorker.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as RestartContinuation from "../orchestration-v2/RestartContinuation.ts";
@@ -67,6 +69,7 @@ import {
 } from "../orchestration-v2/testkit/CapturingCodexAdapter.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import { backgroundWorkNotification } from "@yunoo/provider-core/server/notification";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
@@ -93,7 +96,7 @@ const modelSelection = { instanceId, model: "gpt-5.1-codex" };
 /** What the provider was given, how it ends a turn, and whether it can start one. */
 const provider = {
   given: Ref.makeUnsafe<ReadonlyArray<CapturedTurn>>([]),
-  end: Deferred.makeUnsafe<void>(),
+  end: Deferred.makeUnsafe<void | OrchestrationV2ProviderFailure>(),
   fails: false,
   /** The next turn finds its session gone, and starts again in a new one. */
   lost: false,
@@ -487,29 +490,34 @@ it.effect.each(WAKES)(
     }).pipe(Effect.provide(layerTest)),
 );
 
+/** The turn of `main` hands a task to a thread of its own, and is told when that ends. */
+const delegate = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const run = (yield* runsOf(main)).find(({ completedAt }) => completedAt === null)!;
+  yield* TestClock.adjust("1 minute");
+  yield* orchestrator.dispatch({
+    type: "delegated_task.request",
+    createdBy: "agent",
+    creationSource: "mcp",
+    commandId: CommandId.make("delegate"),
+    parentThreadId: main,
+    parentRunId: run.id,
+    parentNodeId: run.rootNodeId!,
+    task: "Work",
+    modelSelection,
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    completionWake: "always",
+  });
+  const { subagents } = yield* orchestrator.getThreadProjection(main);
+  return subagents[0]!.childThreadId!;
+});
 it.effect.each(WAKES)("the end of a task delegated to a thread $who set to work: $may", (wake) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     yield* open(main);
     yield* say(main);
-    const run = yield* liveRun(main);
-    yield* TestClock.adjust("1 minute");
-    yield* orchestrator.dispatch({
-      type: "delegated_task.request",
-      createdBy: "agent",
-      creationSource: "mcp",
-      commandId: CommandId.make("delegate"),
-      parentThreadId: main,
-      parentRunId: run.id,
-      parentNodeId: run.rootNodeId!,
-      task: "Work",
-      modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      completionWake: "always",
-    });
-    const { subagents } = yield* orchestrator.getThreadProjection(main);
-    const delegated = subagents[0]!.childThreadId!;
+    const delegated = yield* delegate;
     yield* endTurn(main);
     if (wake.woken) {
       yield* say(delegated, SCHEDULED);
@@ -1195,10 +1203,12 @@ const happens = (matches: (event: OrchestrationV2DomainEvent) => boolean) =>
     orchestrator.streamDomainEventsFrom(0).pipe(Stream.filter(matches), Stream.runHead),
   );
 /** The provider runs a turn of `main`, held open: the text it was given, and the turn. */
-const runTurn = (more: Partial<Dispatch>) =>
+const runTurn = (more: Partial<Dispatch>) => runWritten(say(main, more));
+/** The same for the turn that `write` asks for. */
+const runWritten = <E, R>(write: Effect.Effect<void, E, R>) =>
   Effect.gen(function* () {
     provider.end = Deferred.makeUnsafe();
-    yield* say(main, more);
+    yield* write;
     yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
     const running = (yield* runsOf(main)).filter((run) => run.status === "running");
     assert.lengthOf(running, 1);
@@ -1214,7 +1224,7 @@ const runTurn = (more: Partial<Dispatch>) =>
     return { runId, text: turns.at(-1)!.text };
   });
 /** Waits for a turn of `main` to end as `status`. */
-const ends = (runId: RunId, status: "completed" | "interrupted") =>
+const ends = (runId: RunId, status: "completed" | "interrupted" | "failed") =>
   Effect.gen(function* () {
     const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
     yield* worker.drain();
@@ -1645,6 +1655,8 @@ const YUNOO: ReadonlyArray<{
   readonly write: (threadId: ThreadId) => Effect.Effect<void, Error, Needs>;
   /** The turn under way goes on, and is not ended first. */
   readonly during?: true;
+  /** It starts no turn. */
+  readonly turn?: false;
 }> = [
   {
     what: "a restart",
@@ -1762,7 +1774,7 @@ const YUNOO: ReadonlyArray<{
         commandId: CommandId.make("move"),
         threadId,
         branch: "work",
-        worktreePath: "/repo/work",
+        worktreePath: import.meta.dirname,
         continuation: {
           messageId: MessageId.make(`${OWN_MESSAGE.worktreeContinuation}1`),
           text: "Go on",
@@ -1771,6 +1783,7 @@ const YUNOO: ReadonlyArray<{
   },
   {
     what: "what a provider tells its own subagent",
+    turn: false,
     write: Effect.fnUntraced(function* (threadId) {
       const now = yield* DateTime.now;
       yield* play({
@@ -1809,6 +1822,124 @@ it.effect.each(YUNOO.flatMap((message) => WAKES.map((wake) => ({ ...message, ...
       assert.isAbove(messages.length, before.length);
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),
+);
+
+/** What can end a turn that Yunoo then goes on with. */
+type Cut = "a restart" | "a usage limit";
+const cutBy = (cut: Cut, runId: RunId) =>
+  Effect.gen(function* () {
+    if (cut === "a restart") {
+      yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService).recover;
+      return;
+    }
+    yield* Deferred.succeed(
+      provider.end,
+      makeProviderFailure({
+        class: "usage_limit",
+        message: "Usage limit reached",
+        resetAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 1 })),
+      }),
+    );
+    yield* ends(runId, "failed");
+  });
+/** Sends what Yunoo has to send now for a thread at its usage limit. */
+const recoverLimit = Effect.gen(function* () {
+  const now = yield* DateTime.now;
+  const [limited] = yield* (yield* ProjectionStore.ProjectionStoreV2).getLimitRecoveryCandidates({
+    now,
+    autoResume: true,
+    snooze: false,
+  });
+  const command = limitRecoveryCommand(limited!, true, DateTime.toEpochMillis(now));
+  assert.isNotNull(command);
+  yield* dispatch(command);
+});
+const goOnAfter = (cut: Cut, runId: RunId) =>
+  Effect.gen(function* () {
+    if (cut === "a restart") {
+      yield* RestartContinuation.continueRestartedRun({ threadId: main, sourceRunId: runId });
+      return;
+    }
+    yield* recoverLimit;
+    yield* TestClock.adjust("1 hour");
+    yield* recoverLimit;
+  });
+it.effect.each(
+  (["a restart", "a usage limit"] as const).flatMap((cut) => [
+    { cut, first: "person" as const, session: "a new", may: "allowed" },
+    { cut, first: "person" as const, session: "the same", may: "allowed" },
+    { cut, first: "bot" as const, session: "a new", may: "denied" },
+  ]),
+)(
+  "a turn of a $first's that was given a merge goes on after $cut, in $session session: $may",
+  ({ first, cut, session: opened, may: expected }) =>
+    Effect.gen(function* () {
+      const [copy] = yield* openCopies(["schedule"]);
+      yield* mergeBack(copy!);
+      const { runId, text: given } = yield* runTurn(BY[first]);
+      assert.include(given, IN_COPY);
+      assert.strictEqual(yield* may(main), expected);
+      yield* cutBy(cut, runId);
+      provider.lost = opened === "a new";
+      const { text } = yield* runWritten(goOnAfter(cut, runId));
+      assert.strictEqual(text.includes(IN_COPY), opened === "a new");
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("the report of a task, given a merge that a person was given first: allowed", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    const { runId } = yield* runTurn({});
+    const persons = provider.end;
+    const delegated: typeof provider.end = Deferred.makeUnsafe();
+    provider.end = delegated;
+    yield* delegate;
+    yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+    provider.end = persons;
+    yield* cutBy("a usage limit", runId);
+    provider.lost = true;
+    const { text } = yield* runWritten(
+      Effect.gen(function* () {
+        yield* Deferred.succeed(delegated, undefined);
+        yield* happens(
+          (event) =>
+            event.type === "message.updated" && event.payload.delegatedCompletion !== undefined,
+        );
+      }),
+    );
+    assert.include(text, IN_COPY);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+/** What Yunoo writes that starts a turn of its own, which the provider is prompted for. */
+const PROMPTED = YUNOO.filter(({ during, turn }) => during === undefined && turn !== false);
+it.effect.each(
+  PROMPTED.flatMap((message) => [
+    { ...message, first: "a person", may: "allowed" },
+    { ...message, first: "Yunoo", may: "denied" },
+  ]),
+)("$what, given a merge that $first was given first: $may", ({ write, first, may: expected }) =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    if (first === "a person") {
+      const { runId } = yield* runTurn({});
+      yield* dispatch({
+        type: "run.interrupt",
+        commandId: CommandId.make("stop:person"),
+        threadId: main,
+        runId,
+      });
+      yield* ends(runId, "interrupted");
+      provider.lost = true;
+    }
+    const { text } = yield* runWritten(write(main));
+    assert.include(text, IN_COPY);
+    assert.strictEqual(yield* may(main), expected);
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect.each<{

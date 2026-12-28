@@ -1,6 +1,7 @@
 import {
   MessageId,
   type ModelSelection,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   ProviderDriverKind,
@@ -41,8 +42,11 @@ export const makeCapturingCodexAdapter = (
   options: {
     readonly response: string;
     readonly modelSelection: ModelSelection;
-    /** Holds each turn open until this completes or it is interrupted, so a test can act mid-turn. */
-    readonly holdTurn?: Effect.Effect<void>;
+    /**
+     * Holds each turn open until this completes or it is interrupted, so a test can act mid-turn.
+     * The turn fails with what this returns.
+     */
+    readonly holdTurn?: Effect.Effect<void | OrchestrationV2ProviderFailure>;
   },
 ) =>
   ({
@@ -68,7 +72,7 @@ export const makeCapturingCodexAdapter = (
         };
         const providerTurnUpdate = (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
-          status: "running" | "completed" | "interrupted",
+          status: "running" | "completed" | "interrupted" | "failed",
           startedAt: DateTime.Utc,
           completedAt: DateTime.Utc | null,
         ): ProviderAdapter.ProviderAdapterV2Event => ({
@@ -94,6 +98,7 @@ export const makeCapturingCodexAdapter = (
         const finishTurn = (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
           status: "completed" | "interrupted" = "completed",
+          failure: OrchestrationV2ProviderFailure | null = null,
         ) =>
           Effect.gen(function* () {
             const eventTime = yield* DateTime.now;
@@ -101,7 +106,12 @@ export const makeCapturingCodexAdapter = (
               `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
             );
             yield* PubSub.publishAll(events, [
-              providerTurnUpdate(turnInput, status, eventTime, eventTime),
+              providerTurnUpdate(
+                turnInput,
+                failure === null ? status : "failed",
+                eventTime,
+                eventTime,
+              ),
               {
                 type: "turn_item.updated",
                 driver,
@@ -136,8 +146,13 @@ export const makeCapturingCodexAdapter = (
                 providerThreadId: turnInput.providerThread.id,
                 providerTurnId,
                 runOrdinal: turnInput.runOrdinal,
-                status,
-                failure: null,
+                ...(failure === null
+                  ? { status, failure: null }
+                  : {
+                      status: "failed" as const,
+                      failure,
+                      failureItemOrdinal: turnInput.runOrdinal * 100 + 2,
+                    }),
                 threadDisposition: "reusable",
               },
             ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>);
@@ -198,8 +213,10 @@ export const makeCapturingCodexAdapter = (
                 held.set(id, turnInput);
                 yield* Effect.forkDetach(
                   options.holdTurn.pipe(
-                    Effect.andThen(
-                      Effect.suspend(() => (held.delete(id) ? finishTurn(turnInput) : Effect.void)),
+                    Effect.flatMap((failure) =>
+                      held.delete(id)
+                        ? finishTurn(turnInput, "completed", failure ?? null)
+                        : Effect.void,
                     ),
                   ),
                 );
