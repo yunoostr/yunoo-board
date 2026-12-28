@@ -489,12 +489,15 @@ const make = Effect.gen(function* () {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
     }
-    // Only for the screens that show it: one that cannot be read keeps no call from what runs.
+    // Only for the screens that show it: one that cannot be read keeps no call from what runs,
+    // and they check it as the published version does.
     const draft = yield* automations.find({ id }).pipe(
       Effect.map((automation) => automation.draft.graph.trigger),
       Effect.catchTags({
         AutomationStorageError: (error) =>
-          error.unreadable === true ? Effect.succeed(null) : Effect.fail(error),
+          error.unreadable === true
+            ? Effect.succeed(version?.graph.trigger ?? null)
+            : Effect.fail(error),
       }),
     );
     const onScreen: CallTrigger = draft?.type === "webhook" ? draft : { type: "webhook" };
@@ -722,7 +725,8 @@ const make = Effect.gen(function* () {
     setInternet: Effect.fn("AutomationHooks.setInternet")(function* (input) {
       yield* address(input);
       yield* Effect.gen(function* () {
-        const trigger = yield* triggerOf(input.id);
+        // Closed whatever starts it, and whether that can be read or not.
+        const trigger = input.isOpen ? yield* triggerOf(input.id) : null;
         // Its owner would agree to unsigned calls before anything takes them.
         if (input.isOpen && trigger?.type !== "webhook") {
           return yield* new AutomationInternetError({ problem: "startsOnNoCall" });

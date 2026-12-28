@@ -1320,6 +1320,18 @@ export const workflowNotDoneText = (
           )
         : null;
 
+/** An answer was not taken because its run is on a version that cannot run: it can be stopped. */
+export const isAnswerToStuckRun = (error: Parameters<typeof isRunError>[0]) =>
+  isRunError(error) && error.code === "cannotGoOn";
+
+/** Said of that answer, over the way to its run. */
+export const answerToStuckRunText = (resolve: M = mFallback): string =>
+  resolve(
+    msg(
+      "Your answer was not taken: this run cannot go on, because the version of the automation it follows cannot run. If the Yunoo it runs on is not up to date, update it first: that may be enough. Otherwise, open the run to stop it.",
+    ),
+  );
+
 export const isWorkflowRequestError = Schema.is(WorkflowRequestError);
 
 /** Said of an answer the server did not take, once its question `title` takes no other. */

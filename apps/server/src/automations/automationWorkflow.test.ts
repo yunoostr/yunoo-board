@@ -3372,7 +3372,7 @@ it.effect("a run resumes at its failed step on the version it began with, its bo
         graph: asking(" v2"),
         revision: 0,
       });
-      yield* automations.publish({ id, baseVersion: 1, revision: draft.revision });
+      yield* automations.publish({ id, baseVersion: 1, revision: draft?.revision ?? -1 });
       yield* automations.setEnabled({ id, enabled: false });
     }).pipe(Effect.provide(storage));
     tracker.can.comment = true;

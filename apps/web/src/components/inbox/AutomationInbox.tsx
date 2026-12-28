@@ -4,7 +4,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { workflowNotDoneText } from "@yunoo/client-runtime/workflows";
+import {
+  answerToStuckRunText,
+  isAnswerToStuckRun,
+  workflowNotDoneText,
+} from "@yunoo/client-runtime/workflows";
 import {
   AuthOrchestrationOperateScope,
   type AutomationInboxItem,
@@ -454,17 +458,23 @@ export function AutomationInboxDetail(props: {
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** No answer can make its run go on: it is there to be stopped. */
+  const [isStuck, setIsStuck] = useState(false);
   const m = useMessages();
 
   const send = async (run: () => ReturnType<typeof answer>) => {
     if (!canRespond || sending) return;
     setSending(true);
     setError(null);
+    setIsStuck(false);
     const result = await run();
     setSending(false);
     if (result._tag === "Success") return props.onSent();
     const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
     if (failure !== null) {
+      const cannotGoOn = isAnswerToStuckRun(failure);
+      setIsStuck(cannotGoOn);
+      if (cannotGoOn) return setError(answerToStuckRunText(m));
       setError(
         workflowNotDoneText("close", failure, m) ??
           (failure instanceof Error ? failure.message : gt`The answer was not sent`),
@@ -472,6 +482,18 @@ export function AutomationInboxDetail(props: {
     }
   };
   const isOver = item.doneAt !== null || props.closed;
+  const itsRun = (
+    <Button
+      render={
+        <Link
+          to="/automations/$environmentId/$automationId/runs/$runId"
+          params={{ environmentId, automationId: item.automationId, runId: item.runId }}
+        />
+      }
+    >
+      {gt`See the run`}
+    </Button>
+  );
   const workflowRunId =
     item.kind === "message"
       ? (item.pausedWorkflow?.runId ?? item.mayStillWork?.workflow?.runId)
@@ -608,22 +630,9 @@ export function AutomationInboxDetail(props: {
             {item.kind === "runFailed" ||
             (item.kind === "message" &&
               item.mayStillWork !== undefined &&
-              item.mayStillWork.workflow === undefined) ? (
-              <Button
-                render={
-                  <Link
-                    to="/automations/$environmentId/$automationId/runs/$runId"
-                    params={{
-                      environmentId,
-                      automationId: item.automationId,
-                      runId: item.runId,
-                    }}
-                  />
-                }
-              >
-                {gt`See the run`}
-              </Button>
-            ) : null}
+              item.mayStillWork.workflow === undefined)
+              ? itsRun
+              : null}
             <Button
               variant={item.kind === "message" ? "outline" : "ghost"}
               disabled={!canRespond || sending}
@@ -644,6 +653,7 @@ export function AutomationInboxDetail(props: {
             {error}
           </p>
         )}
+        {isStuck && !isOver ? <div className="flex">{itsRun}</div> : null}
       </div>
     </div>
   );

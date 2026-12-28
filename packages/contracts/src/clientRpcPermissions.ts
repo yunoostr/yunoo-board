@@ -153,6 +153,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // thread's credentials are accepted only on /mcp, which has no tool for these.
   [WS_METHODS.automationsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsUpdateDraft]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsRestartDraft]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsPublish]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsDelete]: AuthOrchestrationOperateScope,

@@ -3246,6 +3246,7 @@ export const layerWsRpc = (
         [WS_METHODS.automationsNames]: (input) => automations.names(input),
         [WS_METHODS.automationsCreate]: (input) => automations.create(input),
         [WS_METHODS.automationsUpdateDraft]: (input) => automations.updateDraft(input),
+        [WS_METHODS.automationsRestartDraft]: (input) => automations.restartDraft(input),
         [WS_METHODS.automationsPublish]: (input) =>
           automationRuns.publish(input, currentSession.scopes.includes(AuthTerminalOperateScope)),
         [WS_METHODS.automationsPublishLoss]: ({ id, stamp }) =>

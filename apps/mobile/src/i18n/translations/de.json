@@ -4816,6 +4816,7 @@
   "db288a3e41ae5691": "Solange warten neue Läufe.",
   "519787a8f6955151": "Solange werden neue Starts übersprungen.",
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
+  "677848cdaca8362a": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version der Automatisierung, der er folgt, nicht laufen kann. Wenn das Yunoo, auf dem sie läuft, nicht aktuell ist, aktualisiere es zuerst: Das kann schon reichen. Andernfalls öffne den Lauf, um ihn zu stoppen.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",
     ["title"],
@@ -10903,8 +10904,8 @@
   "cde6955250dd1472": "Andernfalls kannst du sie auf einem Computer löschen und neu erstellen.",
   "d4fd3a61a1912093": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, damit sie wieder läuft.",
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
-  "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
-  "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
+  "0ae0079e2f49c924": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du sie erneut veröffentlichst.",
+  "eacca31652046dff": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du ihre Schritte änderst und sie veröffentlichst.",
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Der Schritt „",

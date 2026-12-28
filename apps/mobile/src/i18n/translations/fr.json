@@ -4857,6 +4857,7 @@
   "db288a3e41ae5691": "Pendant ce temps, les nouvelles exécutions attendent.",
   "519787a8f6955151": "Pendant ce temps, les nouveaux départs sont ignorés.",
   "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
+  "677848cdaca8362a": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version de l'automatisation qu'elle suit ne peut pas tourner. Si le Yunoo sur lequel elle tourne n'est pas à jour, mettez-le d'abord à jour : cela peut suffire. Sinon, ouvrez l'exécution pour l'arrêter.",
   "1d4e445866a39eca": [
     "Une autre réponse à « ",
     ["title"],
@@ -10928,8 +10929,8 @@
   "cde6955250dd1472": "Sinon, vous pouvez la supprimer sur un ordinateur et la refaire.",
   "d4fd3a61a1912093": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau pour la remettre en marche.",
   "3e857ea92e98e44e": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la pour la remettre en marche.",
-  "10d111f3bca5e174": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau avant de l'activer.",
-  "a1ed4b487744fd78": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la avant de l'activer.",
+  "0ae0079e2f49c924": "Cette automatisation ne peut pas démarrer, même activée, tant que vous ne l'avez pas publiée de nouveau.",
+  "eacca31652046dff": "Cette automatisation ne peut pas démarrer, même activée, tant que vous n'avez pas modifié ses étapes puis publié.",
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
     "Elle est active, mais sa dernière exécution s'est arrêtée : l'étape « ",

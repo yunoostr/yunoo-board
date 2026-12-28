@@ -1,10 +1,14 @@
 import {
   AutomationId,
   type AutomationInboxItem,
+  AutomationRunError,
   type Bot,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -33,6 +37,24 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [{ id: "project-1", title: "atelier-velo" }] as never,
 }));
+
+/** What the server gives back to an answer. */
+const answering = vi.hoisted(() => ({ gives: null as (() => object) | null }));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
+vi.mock(import("~/state/use-atom-command"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useAtomCommand: ((...given: Parameters<typeof actual.useAtomCommand>) => {
+      const send = actual.useAtomCommand(...given);
+      return (input: never) =>
+        answering.gives === null ? send(input) : Promise.resolve(answering.gives());
+    }) as never,
+  };
+});
 
 const store = vi.hoisted(() => ({ run: null as object | null, reads: 0 }));
 vi.mock(import("~/state/server"), async (original) => {
@@ -1001,6 +1023,34 @@ it("tells what a step corrected for this run wrote, and where, not what was plan
     .element(rows.nth(2).getByRole("link", { name: "New issue: Suite courte" }))
     .toBeVisible();
   expect(rows.elements()).toHaveLength(3);
+});
+
+it("says that a run nobody can make go on took no answer, and leads to where it is stopped", async () => {
+  const onSent = vi.fn();
+  const refusing = (code: string) => () =>
+    AsyncResult.failure(Cause.fail(new AutomationRunError({ problem: "Not taken.", code })));
+  using _answers = { [Symbol.dispose]: () => void (answering.gives = null) };
+  answering.gives = refusing("cannotGoOn");
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: approval() }}
+      showEnvironment={false}
+      closed={false}
+      onSent={onSent}
+    />,
+  );
+  const run = screen.getByRole("button", { name: "See the run" });
+  await expect.element(run).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Fermer VEL-55" }));
+  const why = /^Your answer was not taken: this run cannot go on.*open the run to stop it/;
+  await expect.element(screen.getByText(why)).toBeVisible();
+  await expect.element(run).toHaveAttribute("href", expect.stringContaining("/runs/run-1"));
+  expect(onSent).not.toHaveBeenCalled();
+  // Another refusal says its own reason, and has nothing to do with that run.
+  answering.gives = refusing("later");
+  await userEvent.click(screen.getByRole("button", { name: "Garder les deux" }));
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("Not taken.");
+  await expect.element(run).not.toBeInTheDocument();
 });
 
 it("keeps the changes of a request that got no answer, and says what was chosen", async () => {

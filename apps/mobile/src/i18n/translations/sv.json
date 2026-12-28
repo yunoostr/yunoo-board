@@ -4807,6 +4807,7 @@
   "db288a3e41ae5691": "Under tiden väntar nya körningar.",
   "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
+  "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
     ["title"],
@@ -10812,8 +10813,8 @@
   "cde6955250dd1472": "Annars kan du ta bort den på en dator och skapa den på nytt.",
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
-  "10d111f3bca5e174": "Den här automatiseringen kan inte starta. Publicera den igen innan du slår på den.",
-  "a1ed4b487744fd78": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den innan du slår på den.",
+  "0ae0079e2f49c924": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du publicerar den igen.",
+  "eacca31652046dff": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du ändrar stegen och publicerar den.",
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
     "Den är på, men den senaste körningen stannade: steget ”",

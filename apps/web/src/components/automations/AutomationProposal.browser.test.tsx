@@ -862,9 +862,11 @@ const listed = (extra: Partial<AutomationSummary> = {}): AutomationSummary => {
 const elsewhere: AutomationTrigger = { type: "issueOpened", project: "q" };
 const dropped =
   "Apply the changes?\nWhat starts it changes: the 3 starts that are waiting will be dropped.";
-const givenUp = "Apply the changes?\nWhat came in meanwhile will start nothing.";
-const stillGoes =
-  "Apply the changes?\nOf what came in meanwhile, only the starts already waiting can still go.";
+// The version it takes the place of may be sound for a newer Yunoo: said each time.
+const overUnread =
+  "Apply the changes?\nIf the Yunoo it runs on is not up to date, update it first: that may be enough.\nThe version that was running can no longer be read: this change takes its place.";
+const givenUp = `${overUnread}\nWhat came in meanwhile will start nothing.`;
+const stillGoes = `${overUnread}\nOf what came in meanwhile, only the starts already waiting can still go.`;
 const called: AutomationTrigger = { type: "webhook" };
 const reached = (allowsUnsigned: boolean) => ({
   ...owned({ ...chain(study), trigger: called }),
@@ -918,7 +920,7 @@ it.each<{
     what: "one that cannot start, which gives up nothing",
     summary: { cannotStart: "publish" },
     proposal: { automation: stuck, graph: chain(notify) },
-    says: null,
+    says: overUnread,
   },
   {
     what: "an address open to the Internet, which it closes",

@@ -924,7 +924,7 @@ const make = Effect.gen(function* () {
     }),
 
     pause: Effect.fn("AutomationProposals.pause")(function* (by, id) {
-      yield* automations.find({ id });
+      yield* automations.findPublished({ id });
       yield* counted(by, "changes", CHANGES_PER_HOUR);
       return yield* runs.pauseForBot(id, yield* nameOf(by.botId));
     }),
