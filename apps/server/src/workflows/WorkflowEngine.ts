@@ -103,6 +103,7 @@ import {
 } from "./WorkflowForge.ts";
 import {
   ANSWERED_ALREADY,
+  QUESTION_CLOSED,
   type AtPause,
   hookId as hookIdOf,
   WorkflowHookBusyError,
@@ -1513,9 +1514,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       isSameAnswer(mask, kept, value)
         ? ("same" as const)
         : new WorkflowInputError({ problem: ANSWERED_ALREADY });
-    const closed = new WorkflowInputError({
-      problem: "This question is closed, so the answer was not taken.",
-    });
+    const closed = new WorkflowInputError({ problem: QUESTION_CLOSED });
     // The wait first: once it is gone, its step says what woke it.
     const claimed = (yield* store.waitsClaimed(runId)).find((wait) => wait.name === name);
     if (claimed !== undefined && claimed.request_json !== null) {

@@ -8,7 +8,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { FileCode2Icon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -66,6 +66,18 @@ function ProblemList({
   readonly title: string;
   readonly problems: ReadonlyArray<WorkflowDefinitionProblem>;
 }) {
+  const gt = useGT();
+  const said = ({ message, neededBy }: WorkflowDefinitionProblem) => {
+    if (neededBy === undefined) return message;
+    const { runs: count, version, workflow } = neededBy;
+    return gt`${plural(
+      { count },
+      {
+        one: part`${{ count }} unfinished run of “${{ workflow }}” still needs its version ${{ version }}. Keep that version until the run is over, or stop the run first.`,
+        other: part`${{ count }} unfinished runs of “${{ workflow }}” still need its version ${{ version }}. Keep that version until they are over, or stop them first.`,
+      },
+    )}`;
+  };
   return (
     <div role="alert" className="shrink-0 border-b bg-destructive/4 px-4 py-2 text-xs">
       <p className="font-medium text-destructive-foreground">{title}</p>
@@ -79,7 +91,7 @@ function ProblemList({
                 </T>{" "}
               </span>
             )}
-            {problem.message}
+            {said(problem)}
           </li>
         ))}
       </ul>

@@ -339,10 +339,11 @@ const definitionProblems = (
       where.set(engineTag(definition), [...(where.get(engineTag(definition)) ?? []), file.name]);
     }
   }
-  const waiting = new Map<string, number>();
-  for (const run of unfinished) {
-    const tag = engineTag({ name: run.workflow, version: run.version });
-    if (!where.has(tag)) waiting.set(tag, (waiting.get(tag) ?? 0) + 1);
+  const waiting = new Map<string, NonNullable<WorkflowDefinitionProblem["neededBy"]>>();
+  for (const { workflow, version } of unfinished) {
+    const tag = engineTag({ name: workflow, version });
+    const runs = (waiting.get(tag)?.runs ?? 0) + 1;
+    if (!where.has(tag)) waiting.set(tag, { workflow, version, runs });
   }
   return [
     ...[...where]
@@ -354,9 +355,10 @@ const definitionProblems = (
         files: [...new Set(names)],
         clash: true,
       })),
-    ...[...waiting].map(([tag, runs]) => ({
+    ...[...waiting].map(([tag, neededBy]) => ({
       problem: {
-        message: `${tag} is no longer defined, and ${runs} of its runs ${runs === 1 ? "has" : "have"} not ended. Keep that version until they end, or cancel them first.`,
+        neededBy,
+        message: `${tag} is no longer defined, and ${neededBy.runs} of its runs ${neededBy.runs === 1 ? "has" : "have"} not ended. Keep that version until they end, or cancel them first.`,
       },
       files: [...before]
         .filter(([, definitions]) =>

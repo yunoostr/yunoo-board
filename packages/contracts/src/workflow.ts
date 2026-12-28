@@ -196,6 +196,10 @@ export const WorkflowDefinitionProblem = Schema.Struct({
   message: Schema.String,
   file: Schema.optional(Schema.String),
   line: Schema.optional(Schema.Number),
+  /** Set when the change would drop a version that so many of its runs still need. */
+  neededBy: Schema.optionalKey(
+    Schema.Struct({ workflow: Schema.String, version: Schema.Number, runs: Schema.Number }),
+  ),
 });
 export type WorkflowDefinitionProblem = typeof WorkflowDefinitionProblem.Type;
 
@@ -560,5 +564,7 @@ export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestErro
     message: Schema.String,
     /** The question took another answer, so this one was not. A server from before never says so. */
     isAnswered: Schema.optional(Schema.Boolean),
+    /** The question ended without an answer, and takes none. A server from before never says so. */
+    isClosed: Schema.optional(Schema.Boolean),
   },
 ) {}

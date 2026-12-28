@@ -24784,5 +24784,29 @@
   "4e8b2faf8be11df7": "This file is no longer there",
   "3ad2b4a2c8623202": [["file"], " was deleted from the workflows folder, or renamed."],
   "20abeaf3ebb5af61": "This connection can read the question, not answer it.",
-  "d4d1d03b08642098": "This question no longer waits for you."
+  "d4d1d03b08642098": "This question no longer waits for you.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " unfinished run of “",
+          ["workflow"],
+          "” still needs its version ",
+          ["version"],
+          ". Keep that version until the run is over, or stop the run first."
+        ],
+        "other": [
+          ["count"],
+          " unfinished runs of “",
+          ["workflow"],
+          "” still need its version ",
+          ["version"],
+          ". Keep that version until they are over, or stop them first."
+        ]
+      }
+    ]
+  ]
 }

@@ -25267,5 +25267,29 @@
   "4e8b2faf8be11df7": "Diese Datei ist nicht mehr da",
   "3ad2b4a2c8623202": [["file"], " wurde aus dem Workflow-Ordner gelöscht oder umbenannt."],
   "20abeaf3ebb5af61": "Diese Verbindung kann die Frage lesen, aber nicht beantworten.",
-  "d4d1d03b08642098": "Diese Frage wartet nicht mehr auf dich."
+  "d4d1d03b08642098": "Diese Frage wartet nicht mehr auf dich.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " nicht abgeschlossener Durchlauf von „",
+          ["workflow"],
+          "“ braucht noch Version ",
+          ["version"],
+          ". Behalte diese Version, bis der Durchlauf beendet ist, oder halte ihn zuerst an."
+        ],
+        "other": [
+          ["count"],
+          " nicht abgeschlossene Durchläufe von „",
+          ["workflow"],
+          "“ brauchen noch Version ",
+          ["version"],
+          ". Behalte diese Version, bis sie beendet sind, oder halte sie zuerst an."
+        ]
+      }
+    ]
+  ]
 }

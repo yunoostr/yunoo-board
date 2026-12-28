@@ -24955,5 +24955,29 @@
   "4e8b2faf8be11df7": "Den här filen finns inte längre",
   "3ad2b4a2c8623202": [["file"], " har tagits bort från arbetsflödesmappen eller bytt namn."],
   "20abeaf3ebb5af61": "Den här anslutningen kan läsa frågan men inte svara på den.",
-  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig."
+  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " oavslutad körning av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills körningen är klar, eller stoppa den först."
+        ],
+        "other": [
+          ["count"],
+          " oavslutade körningar av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills de är klara, eller stoppa dem först."
+        ]
+      }
+    ]
+  ]
 }

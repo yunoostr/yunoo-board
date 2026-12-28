@@ -26864,5 +26864,45 @@
     " został usunięty z folderu workflowów lub zmieniono jego nazwę."
   ],
   "20abeaf3ebb5af61": "To połączenie może odczytać pytanie, ale nie może na nie odpowiedzieć.",
-  "d4d1d03b08642098": "To pytanie już na Ciebie nie czeka."
+  "d4d1d03b08642098": "To pytanie już na Ciebie nie czeka.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " niedokończone uruchomienie „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do jego końca albo najpierw je zatrzymaj."
+        ],
+        "few": [
+          ["count"],
+          " niedokończone uruchomienia „",
+          ["workflow"],
+          "” nadal potrzebują wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ],
+        "many": [
+          ["count"],
+          " niedokończonych uruchomień „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ],
+        "other": [
+          ["count"],
+          " niedokończonego uruchomienia „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ]
+      }
+    ]
+  ]
 }

@@ -25149,5 +25149,37 @@
     " se eliminó de la carpeta de flujos de trabajo o se le cambió el nombre."
   ],
   "20abeaf3ebb5af61": "Esta conexión puede leer la pregunta, pero no responderla.",
-  "d4d1d03b08642098": "Esta pregunta ya no te espera."
+  "d4d1d03b08642098": "Esta pregunta ya no te espera.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución sin terminar de «",
+          ["workflow"],
+          "» aún necesita la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que termine la ejecución o detenla primero."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ]
+      }
+    ]
+  ]
 }

@@ -63,8 +63,8 @@ export function WorkflowQuestionAnswer(props: {
   const [reasonFor, setReasonFor] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<{
     readonly text: string;
-    /** The question took another answer: it takes no other. */
-    readonly isAnswered: boolean;
+    /** The question took another answer or was closed: it takes no other. */
+    readonly isFinal: boolean;
   } | null>(null);
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
@@ -85,21 +85,18 @@ export function WorkflowQuestionAnswer(props: {
 
   const refused = (failure: ReturnType<typeof squashAtomCommandFailure>) => {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
-    const said = failure instanceof Error ? failure.message : String(failure);
-    if (props.outlivesQuestion === true && mounted.current) {
-      const text = isAnswered
-        ? workflowAnswerNotTakenText({ title: view.title, isAnswered }, m)
-        : said;
-      return setRefusal({ text, isAnswered });
-    }
+    const isFinal = isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true);
+    const text = isFinal
+      ? workflowAnswerNotTakenText({ title: view.title, isAnswered }, m)
+      : failure instanceof Error
+        ? failure.message
+        : String(failure);
+    if (props.outlivesQuestion === true && mounted.current) return setRefusal({ text, isFinal });
     toastManager.add(
       stackedThreadToast(
-        isAnswered
-          ? {
-              type: "warning",
-              title: workflowAnswerNotTakenText({ title: view.title, isAnswered }, m),
-            }
-          : { type: "error", title: gt`Could not answer the question`, description: said },
+        isFinal
+          ? { type: "warning", title: text }
+          : { type: "error", title: gt`Could not answer the question`, description: text },
       ),
     );
   };
@@ -133,7 +130,7 @@ export function WorkflowQuestionAnswer(props: {
   };
 
   // The question can close before the reply to its answer is here: that reply says what happened.
-  const isOver = refusal?.isAnswered === true || (props.isClosed === true && !busy);
+  const isOver = refusal?.isFinal === true || (props.isClosed === true && !busy);
   const canChoose = !isOver && !isDenied;
   return (
     <>

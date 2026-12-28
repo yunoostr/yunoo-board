@@ -248,3 +248,22 @@ it("says that what the workflows ask could not be read", async () => {
     .element(screen.getByText("The workflows written in code on Laptop could not be read."))
     .toBeVisible();
 });
+
+it("says that the question was closed, in the app's words", async () => {
+  await seed("g1");
+  store.reply = () =>
+    Promise.resolve(
+      AsyncResult.failure(
+        Cause.fail(
+          new WorkflowRequestError({ message: "This question is closed.", isClosed: true }),
+        ),
+      ),
+    );
+  await using screen = await render(inbox());
+  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  await publish.click();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("The question “Publish g1?” is closed now, and your answer was not taken.");
+  await expect.element(publish).not.toBeInTheDocument();
+});

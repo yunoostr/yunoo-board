@@ -80,6 +80,18 @@ it("names every workflow a file takes with it before it is deleted", async () =>
   ]);
 });
 
+it("says in the app's words that runs still need a version", async () => {
+  seed();
+  const neededBy = { workflow: "release", version: 2, runs: 3 };
+  state.files = [
+    { ...file("release.ts", ["release@2"]), problems: [{ message: "release@2 is…", neededBy }] },
+  ];
+  await using screen = await render(<Editor file="release.ts" isExisting />);
+  await expect
+    .element(screen.getByText(/^3 unfinished runs of “release” still need its version 2\./))
+    .toBeVisible();
+});
+
 it("says that a workflow's file is gone, and keeps the one open when it goes", async () => {
   seed();
   await using screen = await render(<Editor file="old.ts" isExisting />);

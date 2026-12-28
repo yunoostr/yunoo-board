@@ -187,7 +187,9 @@ it.effect(
           'yunoo.workflow("hooks", { version: 1, payload: yunoo.WebhookRequest, triggers: [yunoo.webhook("in"), yunoo.webhook("in")] }, () => Effect.void);\n',
         );
         assert.include(twoHooks.problems[0]?.message ?? "", 'two hooks named "in"');
-        assert.include((yield* definitions.remove("hold.ts")).problems[0]?.message ?? "", "hold@1");
+        const kept = (yield* definitions.remove("hold.ts")).problems[0];
+        assert.include(kept?.message ?? "", "hold@1");
+        assert.deepStrictEqual(kept?.neededBy, { workflow: "hold", version: 1, runs: 1 });
         assert.deepStrictEqual(
           (yield* definitions.read).files.map((file) => file.name),
           ["hold.ts"],

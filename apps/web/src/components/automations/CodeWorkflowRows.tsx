@@ -188,6 +188,7 @@ export function StoppedWorkflowFiles(props: {
       name={gt`Workflow files`}
       note={props.machine}
       wraps
+      stacks
       description={text}
       trailing={
         cannotRead || offBy !== null ? null : (

@@ -25265,5 +25265,37 @@
   "4e8b2faf8be11df7": "Ce fichier n’est plus là",
   "3ad2b4a2c8623202": [["file"], " a été supprimé du dossier des workflows, ou renommé."],
   "20abeaf3ebb5af61": "Cette connexion peut lire la question, pas y répondre.",
-  "d4d1d03b08642098": "Cette question ne vous attend plus."
+  "d4d1d03b08642098": "Cette question ne vous attend plus.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution inachevée de « ",
+          ["workflow"],
+          " » a encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à la fin de l’exécution, ou arrêtez d’abord l’exécution."
+        ],
+        "other": [
+          ["count"],
+          " exécutions inachevées de « ",
+          ["workflow"],
+          " » ont encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à leur fin, ou arrêtez-les d’abord."
+        ],
+        "many": [
+          ["count"],
+          " exécutions inachevées de « ",
+          ["workflow"],
+          " » ont encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à leur fin, ou arrêtez-les d’abord."
+        ]
+      }
+    ]
+  ]
 }

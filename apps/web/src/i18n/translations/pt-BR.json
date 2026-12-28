@@ -25142,5 +25142,37 @@
   "4e8b2faf8be11df7": "Este arquivo não está mais aqui",
   "3ad2b4a2c8623202": [["file"], " foi excluído da pasta de workflows ou renomeado."],
   "20abeaf3ebb5af61": "Esta conexão pode ler a pergunta, mas não respondê-la.",
-  "d4d1d03b08642098": "Esta pergunta não espera mais por você."
+  "d4d1d03b08642098": "Esta pergunta não espera mais por você.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução inacabada de “",
+          ["workflow"],
+          "” ainda precisa da versão ",
+          ["version"],
+          ". Mantenha essa versão até a execução terminar ou pare-a primeiro."
+        ],
+        "other": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ],
+        "many": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ]
+      }
+    ]
+  ]
 }
