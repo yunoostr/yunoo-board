@@ -2549,7 +2549,6 @@
   "0e7073cce8b153c8": "Não foi possível executar a tarefa",
   "a38658ac69f74ec8": "Não foi possível atualizar a tarefa",
   "6ae5ca29f022cd56": "Não foi possível excluir a tarefa",
-  "f8b9525ede6a6bf5": "O último horário previsto foi perdido: o Yunoo estava desligado",
   "b1da843da12c2933": ["A última execução falhou: ", ["error"]],
   "8e922e5211799412": ["Ações de ", ["title"]],
   "201d23b39a70d0df": "Retomar",
@@ -4779,29 +4778,6 @@
     "Verifique em ",
     ["machine"],
     " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
-  ],
-  "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
-  "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
-  "e57ee016b72b18aa": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
-  ],
-  "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "A thread desta etapa não está mais em ",
-    ["machine"],
-    ", então ela não pode continuar lá."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "A thread desta etapa em ",
-    ["machine"],
-    " teve outro turno desde a reinicialização, então o Yunoo não acrescentou nada a ela."
-  ],
-  "1a69931315a84b87": [
-    "Veja em ",
-    ["machine"],
-    " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
   ],
   "62a330c41214d814": [
     "Esta etapa talvez ainda esteja em execução em ",
@@ -10974,6 +10950,7 @@
   "93efe2d31392f93f": "Pausada",
   "f0448589a20f31cc": ["Pausada desde ", ["when"]],
   "a4e59a231ef415b5": "Ainda não foi executada",
+  "f8b9525ede6a6bf5": "O último horário previsto foi perdido: o Yunoo estava desligado",
   "0876f8935209f047": ["Prompt enviado ", ["when"], ", mas o agente não terminou"],
   "b2626189c12d1495": ["Parou ", ["when"], ": uma etapa falhou"],
   "de6c216bb395aaed": ["Parou ", ["when"], ": a etapa “", ["step"], "” falhou"],
@@ -11004,10 +10981,6 @@
   "202b350fb6d6f55c": ["a verificar em ", ["service"], " antes de retomar"],
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
   "55fdee55f7d2bcac": ["o bot talvez já esteja trabalhando em ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
-  "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
-  "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
-  "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
   "87f29839b965cde7": ["o bot talvez ainda esteja trabalhando em ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
   "089b55530c9397e7": [
@@ -11042,20 +11015,6 @@
     "O vínculo com ",
     ["machine"],
     " foi refeito antes de se saber se o bot começou, e o Yunoo não consegue descobrir: o bot talvez já esteja trabalhando lá."
-  ],
-  "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
-  "550f7f21a563e59d": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total. O bot talvez ainda esteja trabalhando lá."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " reiniciou e interrompeu o bot, e a thread dele não está mais lá para continuar."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
   ],
   "21951c03b2eee137": [
     "A execução foi interrompida, mas o bot talvez ainda esteja trabalhando em ",
@@ -12229,14 +12188,6 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
-  "f88372f272018497": [
-    "O bot da etapa “",
-    ["step"],
-    "” do workflow “",
-    ["workflow"],
-    "” talvez ainda esteja trabalhando em ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Um bot talvez ainda esteja trabalhando em ", ["machine"]],
   "07f42b7869e3f59d": [
     "O bot da etapa “",
@@ -14771,5 +14722,54 @@
   "1ab119761e56e578": "Define as aparências clara e escura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Aparência ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
+  "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
+  "e57ee016b72b18aa": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
+  ],
+  "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "A thread desta etapa não está mais em ",
+    ["machine"],
+    ", então ela não pode continuar lá."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "A thread desta etapa em ",
+    ["machine"],
+    " teve outro turno desde a reinicialização, então o Yunoo não acrescentou nada a ela."
+  ],
+  "1a69931315a84b87": [
+    "Veja em ",
+    ["machine"],
+    " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
+  ],
+  "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
+  "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
+  "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
+  "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
+  "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
+  "550f7f21a563e59d": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total. O bot talvez ainda esteja trabalhando lá."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele não está mais lá para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
+  ],
+  "f88372f272018497": [
+    "O bot da etapa “",
+    ["step"],
+    "” do workflow “",
+    ["workflow"],
+    "” talvez ainda esteja trabalhando em ",
+    ["machine"]
+  ]
 }

@@ -2665,7 +2665,6 @@
   "0e7073cce8b153c8": "Nie udało się uruchomić zadania",
   "a38658ac69f74ec8": "Nie udało się zaktualizować zadania",
   "6ae5ca29f022cd56": "Nie udało się usunąć zadania",
-  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
   "b1da843da12c2933": ["Last run failed: ", ["error"]],
   "8e922e5211799412": ["Akcje dla ", ["title"]],
   "201d23b39a70d0df": "Wznów",
@@ -4942,29 +4941,6 @@
     "Zanim wznowisz, sprawdź na ",
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
-  ],
-  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
-  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
-  "e57ee016b72b18aa": [
-    "Z ",
-    ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
-  ],
-  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "Wątku tego kroku nie ma już na ",
-    ["machine"],
-    ", więc nie można go tam kontynuować."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Wątek tego kroku na ",
-    ["machine"],
-    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
-  ],
-  "1a69931315a84b87": [
-    "Zanim wznowisz, sprawdź na ",
-    ["machine"],
-    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
   ],
   "62a330c41214d814": [
     "Ten krok może nadal działać na ",
@@ -11986,6 +11962,7 @@
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
   "a4e59a231ef415b5": "Jeszcze nie działała",
+  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
   "0876f8935209f047": ["Prompt wysłano ", ["when"], ", ale agent nie skończył"],
   "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
   "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
@@ -12019,10 +11996,6 @@
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
   "55fdee55f7d2bcac": ["bot może już pracować na ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
-  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
-  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
-  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
   "87f29839b965cde7": ["bot może nadal pracować na ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
   "089b55530c9397e7": [
@@ -12057,20 +12030,6 @@
     "Połączenie z ",
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
-  ],
-  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
-  "550f7f21a563e59d": [
-    "Z ",
-    ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
   ],
   "21951c03b2eee137": [
     "Przebieg zatrzymano, ale bot może nadal pracować na ",
@@ -13346,14 +13305,6 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
-  "f88372f272018497": [
-    "Bot z kroku „",
-    ["step"],
-    "” workflow „",
-    ["workflow"],
-    "” może nadal pracować na ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
   "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
   "5590d52563aeea73": [
@@ -15986,5 +15937,54 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
+  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
+  "e57ee016b72b18aa": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
+  ],
+  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "Wątku tego kroku nie ma już na ",
+    ["machine"],
+    ", więc nie można go tam kontynuować."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Wątek tego kroku na ",
+    ["machine"],
+    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
+  ],
+  "1a69931315a84b87": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
+  ],
+  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
+  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
+  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
+  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
+  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
+  "550f7f21a563e59d": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
+  ],
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
+  ]
 }

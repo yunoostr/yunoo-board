@@ -2548,7 +2548,6 @@
   "0e7073cce8b153c8": "Impossible d’exécuter la tâche",
   "a38658ac69f74ec8": "Impossible de mettre à jour la tâche",
   "6ae5ca29f022cd56": "Impossible de supprimer la tâche",
-  "f8b9525ede6a6bf5": "La dernière fois prévue a été manquée : Yunoo était éteint",
   "b1da843da12c2933": ["Échec de la dernière exécution : ", ["error"]],
   "8e922e5211799412": ["Actions pour ", ["title"]],
   "201d23b39a70d0df": "Reprendre",
@@ -4801,28 +4800,6 @@
     "Regardez sur ",
     ["machine"],
     " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
-  ],
-  "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
-  "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
-  ],
-  "c3624ddc409d3908": ["La reprise attend ", ["machine"], " à nouveau."],
-  "ec3dfc92e5d64016": [
-    "Le fil de cette étape n’est plus sur ",
-    ["machine"],
-    " : elle ne peut pas y continuer."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Le fil de cette étape sur ",
-    ["machine"],
-    " a eu un autre tour depuis le redémarrage : Yunoo n’y a rien ajouté."
-  ],
-  "1a69931315a84b87": [
-    "Regardez sur ",
-    ["machine"],
-    " ce qui est déjà fait avant de reprendre : la reprise recommence cette étape dans un nouveau fil, et peut faire le même travail une seconde fois."
   ],
   "62a330c41214d814": [
     "Cette étape tourne peut-être encore sur ",
@@ -11020,6 +10997,7 @@
   "93efe2d31392f93f": "En pause",
   "f0448589a20f31cc": ["En pause depuis ", ["when"]],
   "a4e59a231ef415b5": "Pas encore lancée",
+  "f8b9525ede6a6bf5": "La dernière fois prévue a été manquée : Yunoo était éteint",
   "0876f8935209f047": ["Prompt envoyé ", ["when"], ", mais l'agent n'a pas terminé"],
   "b2626189c12d1495": ["Arrêtée ", ["when"], " : une étape a échoué"],
   "de6c216bb395aaed": ["Arrêtée ", ["when"], " : l'étape « ", ["step"], " » a échoué"],
@@ -11053,10 +11031,6 @@
   "202b350fb6d6f55c": ["à vérifier dans ", ["service"], " avant de reprendre"],
   "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
   "55fdee55f7d2bcac": ["le bot travaille peut-être déjà sur ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " a redémarré pendant le travail du bot"],
-  "74842e39e1c36553": [["machine"], " est injoignable depuis des jours"],
-  "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
-  "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
   "87f29839b965cde7": ["le bot travaille peut-être encore sur ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " a refusé l'étape : son compte n'est plus connecté."],
   "089b55530c9397e7": [
@@ -11091,19 +11065,6 @@
     "Le lien vers ",
     ["machine"],
     " a été refait avant de savoir si le bot avait démarré, et Yunoo ne peut pas le vérifier : le bot y travaille peut-être déjà."
-  ],
-  "f22ae03612a00bed": [["machine"], " a redémarré, et le bot a été coupé."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " est restée injoignable plus de 7 jours en tout. Le bot y travaille peut-être encore."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " a redémarré et a coupé le bot, et son fil n’y est plus pour continuer."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " a redémarré et a coupé le bot, et son fil a eu un autre tour depuis. Yunoo n’y a rien ajouté."
   ],
   "21951c03b2eee137": [
     "L’exécution a été arrêtée, mais le bot travaille peut-être encore sur ",
@@ -12279,14 +12240,6 @@
     " »."
   ],
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
-  "f88372f272018497": [
-    "Le bot de l’étape « ",
-    ["step"],
-    " » du workflow « ",
-    ["workflow"],
-    " » travaille peut-être encore sur ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Un bot travaille peut-être encore sur ", ["machine"]],
   "07f42b7869e3f59d": [
     "Le bot de l’étape « ",
@@ -14821,5 +14774,52 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
+  "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
+  ],
+  "c3624ddc409d3908": ["La reprise attend ", ["machine"], " à nouveau."],
+  "ec3dfc92e5d64016": [
+    "Le fil de cette étape n’est plus sur ",
+    ["machine"],
+    " : elle ne peut pas y continuer."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Le fil de cette étape sur ",
+    ["machine"],
+    " a eu un autre tour depuis le redémarrage : Yunoo n’y a rien ajouté."
+  ],
+  "1a69931315a84b87": [
+    "Regardez sur ",
+    ["machine"],
+    " ce qui est déjà fait avant de reprendre : la reprise recommence cette étape dans un nouveau fil, et peut faire le même travail une seconde fois."
+  ],
+  "04f2b5819429b0c7": [["machine"], " a redémarré pendant le travail du bot"],
+  "74842e39e1c36553": [["machine"], " est injoignable depuis des jours"],
+  "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
+  "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
+  "f22ae03612a00bed": [["machine"], " a redémarré, et le bot a été coupé."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout. Le bot y travaille peut-être encore."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " a redémarré et a coupé le bot, et son fil n’y est plus pour continuer."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " a redémarré et a coupé le bot, et son fil a eu un autre tour depuis. Yunoo n’y a rien ajouté."
+  ],
+  "f88372f272018497": [
+    "Le bot de l’étape « ",
+    ["step"],
+    " » du workflow « ",
+    ["workflow"],
+    " » travaille peut-être encore sur ",
+    ["machine"]
+  ]
 }

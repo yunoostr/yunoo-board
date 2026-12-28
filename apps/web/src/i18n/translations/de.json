@@ -1,16 +1,4 @@
 {
-  "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
-  "f69af1154a023063": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Start wartet: Er wird verworfen und nie ausgeführt."],
-        "other": [["count"], " Starts warten: Sie werden verworfen und nie ausgeführt."]
-      }
-    ]
-  ],
-  "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
   "58340a699c9ec941": "Nebenchat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread auf ", ["machine"]],
@@ -518,28 +506,6 @@
     "Sieh auf ",
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
-  ],
-  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
-  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
-  ],
-  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
-  "ec3dfc92e5d64016": [
-    "Der Thread dieses Schritts ist nicht mehr auf ",
-    ["machine"],
-    ", daher kann der Schritt dort nicht weitergehen."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Der Thread dieses Schritts auf ",
-    ["machine"],
-    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
-  ],
-  "1a69931315a84b87": [
-    "Sieh auf ",
-    ["machine"],
-    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
   ],
   "62a330c41214d814": [
     "Dieser Schritt läuft vielleicht noch auf ",
@@ -9867,13 +9833,13 @@
   "9dda7f717294f8d2": ["Einen Schritt nach „", ["name"], "“ hinzufügen"],
   "9dd9256953274e02": ["Einen Schritt auf dem „Ja“-Weg von „", ["name"], "“ hinzufügen"],
   "83c3d51bd5425222": ["Einen Schritt auf dem „Nein“-Weg von „", ["name"], "“ hinzufügen"],
-  "ebda38bf734e98b0": "Testen",
-  "bf4630b0adb59ac6": ["Test mit ", ["item"]],
-  "d46d7eee281b314f": ["Entwurf von ", ["name"]],
   "febd84e62be8d80e": "Über diesen Entwurf wurde inzwischen anderswo entschieden. Was Sie hier geändert haben, ist nicht gespeichert.",
   "ee7c5973a5af3a62": "Brotkrumen der Automatisierung",
   "9265f66f94ed4c66": "Name der Automatisierung",
   "944e2e8c1bcfe80d": ["„", ["name"], "“ umbenennen"],
+  "ebda38bf734e98b0": "Testen",
+  "bf4630b0adb59ac6": ["Test mit ", ["item"]],
+  "d46d7eee281b314f": ["Entwurf von ", ["name"]],
   "2bf4139c9fadba38": [["name"], " hat diesen Entwurf geändert, seit Sie ihn geöffnet haben."],
   "3310304df7775e18": "So wird es installiert",
   "54696ff0d5fe1b8e": "Verbinden",
@@ -9957,11 +9923,11 @@
   "9136d176885f47ad": "Daran testen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
-  "1634284963571239": "Verlauf",
-  "16919c4ea289b112": "Testen",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
   "3c23ca6d10f67270": "Änderungen übernehmen",
   "a3bf9c945c7318bb": "Automatisierungen",
+  "1634284963571239": "Verlauf",
+  "16919c4ea289b112": "Testen",
   "f77d000c0710f066": "Aktivieren",
   "2543655df54b5176": "Aktiv",
   "6e1cf7870eb5af9c": "Pausiert",
@@ -10382,6 +10348,20 @@
   "09fcb908c10cf55d": "Berlin, New York, Tokio…",
   "f2a9f9fb8133013b": "Keine Zeitzone passt.",
   "4c26900b7e4b9819": "Das ist eine geplante Aufgabe: Ändern Sie sie in den Einstellungen unter „Geplante Aufgaben“.",
+  "b5b7b65a9b57ffc6": "In den Einstellungen öffnen",
+  "2b028c697b0e7858": "Einmal",
+  "0e3eec04d94fb300": ["Nach der Uhr seines Servers: ", ["zone"]],
+  "08f84137ff220fcd": "Datum und Uhrzeit",
+  "a865be967af4148c": "Die Adresse und was dort geprüft wird, ändern Sie in den Einstellungen.",
+  "420715a83c9956e8": [
+    "Der Hauptbranch von ",
+    ["project"],
+    " konnte nicht gelesen werden, daher wurde nichts geändert. Versuchen Sie es erneut oder nehmen Sie die Änderung in den Einstellungen vor."
+  ],
+  "6fd7810eac5963f1": "Sie läuft in diesem Thread weiter. Einen anderen wählen Sie in den Einstellungen.",
+  "c71404e40a85ea90": "Nach dem Übernehmen verlässt sie diesen Thread und öffnet einen neuen.",
+  "161e5c93c3b8db97": "Der Thread behält sein eigenes Modell und seine Berechtigungen: Ändern Sie sie in diesem Thread.",
+  "b0287be6ec6a5c05": "Bot und Arbeitsbereich ändern Sie in den Einstellungen.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
   "3595619162f4901e": "Wenn ich sie starte",
@@ -10509,20 +10489,6 @@
   "d356535efd6915eb": ["Leer bei diesem Element: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Eine Info, die sie nutzt, stammt aus einem entfernten Schritt: Sie wurde weggelassen.",
   "b20ecb0c50fbe86d": "Schritt testen",
-  "b5b7b65a9b57ffc6": "In den Einstellungen öffnen",
-  "2b028c697b0e7858": "Einmal",
-  "0e3eec04d94fb300": ["Nach der Uhr seines Servers: ", ["zone"]],
-  "08f84137ff220fcd": "Datum und Uhrzeit",
-  "a865be967af4148c": "Die Adresse und was dort geprüft wird, ändern Sie in den Einstellungen.",
-  "420715a83c9956e8": [
-    "Der Hauptbranch von ",
-    ["project"],
-    " konnte nicht gelesen werden, daher wurde nichts geändert. Versuchen Sie es erneut oder nehmen Sie die Änderung in den Einstellungen vor."
-  ],
-  "6fd7810eac5963f1": "Sie läuft in diesem Thread weiter. Einen anderen wählen Sie in den Einstellungen.",
-  "c71404e40a85ea90": "Nach dem Übernehmen verlässt sie diesen Thread und öffnet einen neuen.",
-  "161e5c93c3b8db97": "Der Thread behält sein eigenes Modell und seine Berechtigungen: Ändern Sie sie in diesem Thread.",
-  "b0287be6ec6a5c05": "Bot und Arbeitsbereich ändern Sie in den Einstellungen.",
   "14b670049af453a7": ["Automatisierung, vorbereitet von ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " arbeitet daran"],
   "979236529d974fd5": "Neue Automatisierung, noch nicht aktiviert",
@@ -10706,6 +10672,18 @@
       }
     ]
   ],
+  "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet: Er wird verworfen und nie ausgeführt."],
+        "other": [["count"], " Starts warten: Sie werden verworfen und nie ausgeführt."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -10843,10 +10821,6 @@
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
   "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
-  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
-  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
-  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
   "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
@@ -10884,19 +10858,6 @@
     "Die Verknüpfung mit ",
     ["machine"],
     " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
-  ],
-  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
   ],
   "21951c03b2eee137": [
     "Der Lauf wurde gestoppt, aber der Bot arbeitet vielleicht noch auf ",
@@ -14844,14 +14805,6 @@
     "“ gewählt."
   ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "f88372f272018497": [
-    "Der Bot des Schritts „",
-    ["step"],
-    "“ im Workflow „",
-    ["workflow"],
-    "“ arbeitet vielleicht noch auf ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
   "07f42b7869e3f59d": [
     "Der Bot des Schritts „",
@@ -20029,7 +19982,7 @@
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "5bf4efb84387d060": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Verzeichnisses dieses Servers aus. Du liest die Dateien, bevor du sie erlaubst. Solange das aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "b43641ed4dc3539a": "Workflows",
   "47f61db9b8e78955": "Führen Sie Schritt für Schritt gebaute Automatisierungen auf diesem Server aus: zu einer Uhrzeit, in einem Intervall oder von Hand. Solange es aus ist, startet keine, und laufende halten beim nächsten Schritt an, bis es wieder an ist.",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
@@ -23524,14 +23477,6 @@
   "1119a2b45988a069": "Auf diesem Mac",
   "625f25278bc683ba": "Gewählte Umgebung (nicht verfügbar)",
   "e69e34d4f44d4136": "Integriert",
-  "2e58eaf7e47c6c64": ["Workflows auf ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Workflow-Dateien von ", ["name"], " prüfen"],
-  "3f09830f031bb8ec": ["Workflows auf ", ["name"], " stoppen"],
-  "ca84e82984e39c3b": ["Workflows auf ", ["name"], " stoppen?"],
-  "5b360fde63e58856": "Dateien prüfen",
-  "332135eef2e0cf8e": "Stoppen…",
-  "34950cb28f0c648e": "Laufende Läufe halten an, wo sie gerade sind, und ein Agent, der schon arbeitet, beendet seinen Zug. Kein Zeitplan startet einen Lauf, und ein Lauf, der auf deine Antwort wartet, kann sie nicht annehmen. Nichts wird gelöscht: Sobald du die Dateien wieder erlaubst, laufen sie weiter, und ein abgebrochener Schritt beginnt von vorn.",
-  "11a0509575e7f5dd": "Workflows stoppen",
   "cddc988a3dec56bf": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
   "16c4d5f3c37666d0": "Neue Worktrees starten vom Remote auf Standard zurücksetzen",
   "d013fecdabd3c75f": "Neue Worktrees standardmäßig vom Remote starten",
@@ -23742,7 +23687,6 @@
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
   "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
-  "b43641ed4dc3539a": "Workflows",
   "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
   "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
   "aa964347df8a65d4": "beta automatisierung canvas schritte auslöser zeitplan freigabe posteingang",
@@ -24563,50 +24507,6 @@
   "8e97cf734b4463e7": "Erstellen",
   "2ec0d5108fd6cebe": "Noch keine Workflows. Erstelle hier die erste Datei oder bitte einen Agenten, eine in diesem Ordner zu schreiben.",
   "5601350626e8cfe9": "Lässt sich nicht laden",
-  "97c2f81dfd3f97c7": "Workflows sind aus",
-  "e59de754be1a0f64": "Die Workflow-Dateien konnten nicht gelesen werden",
-  "519eb91af49f4b60": [["organization"], " hält Workflows auf ", ["name"], " ausgeschaltet."],
-  "4b32b4b541f7fbb0": ["Workflow-Dateien auf ", ["name"], " laufen lassen?"],
-  "fa04db605a873228": "Workflow-Dateien",
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nicht beendeter Lauf geht weiter."],
-        "other": [["count"], " nicht beendete Läufe gehen weiter."]
-      }
-    ]
-  ],
-  "74e8832cc3fdb5a1": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
-  "253bfe21e6570b97": "Diese Dateien sind Code. Sind sie erlaubt, können sie auf diesem Computer alles, was du dort kannst: Dateien lesen und ändern, das Netzwerk nutzen, Agenten starten. Bis dahin läuft keine davon.",
-  "1356656a5931468f": "Die Dateien haben sich geändert, seit du sie gelesen hast",
-  "e7210ef24fe3f63f": "Es wurde nichts erlaubt. Hier sind sie, wie sie jetzt sind: Lies sie noch einmal.",
-  "064c2ca5c5641c92": "Ordner:",
-  "2d63fb4779c9bec9": "Verweist auf:",
-  "3d104a68db55b4da": "Dieser Ordner kann nicht gelesen werden",
-  "c1f2d492bfd39ea0": "Er kann erst erlaubt werden, wenn seine Dateien hier gezeigt werden können.",
-  "43a11d8d2395d91f": "Es gibt noch keine Workflow-Datei.",
-  "f7ed9a0edd1c6810": "Wenn du sie erlaubst",
-  "a040e78a2ed20bce": "Jede Datei, die später in diesen Ordner kommt oder geändert wird, läuft ebenfalls, ohne dass du noch einmal gefragt wirst, auch wenn ein Agent sie geschrieben hat.",
-  "efd5bd4d73c47888": "Eine Datei kann weiteren Code von diesem Computer laden, der hier nicht gezeigt wird.",
-  "b83629296916bee7": "Die Zeitpläne in diesen Dateien starten. Einer, der in der Zwischenzeit fällig war, kann sofort loslaufen.",
-  "e4bd04a6b04b38a4": "Nicht beendete Läufe gehen weiter.",
-  "05919f4ef01d04b9": [
-    "Du kannst sie jederzeit stoppen unter",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Einstellungen → Labs"
-    },
-    "."
-  ],
-  "62a5418abf797a2b": "Diesen Ordner erlauben",
-  "cef1325e8426fc2e": "Diese Dateien erlauben",
-  "fc85329d00b8a7af": "Ordner neu lesen",
-  "59b61e6e807372cb": "Diese Datei kann gerade nicht gelesen werden. Wenn du den Ordner erlaubst, läuft sie, sobald sie lesbar ist.",
-  "c3c3b9b206d61cd9": "Diese Datei ist länger als das, was gezeigt wird. Öffne sie auf diesem Computer, um den Rest zu lesen.",
   "4ac409f8bf70ce6e": "Sonstige",
   "7d6347e616f3d1dd": "Workflow-Ausführungen konnten nicht geladen werden",
   "e9afc8b777d5ad22": "Diesen Lauf gibt es hier nicht",
@@ -24984,6 +24884,7 @@
   "11dd359b78813cb2": "Workflows-Breadcrumb",
   "1cc2901cea59419c": "Anzeige der Workflows",
   "5a91caa9e89d9378": "Definitionen",
+  "97c2f81dfd3f97c7": "Workflows sind aus",
   "6b3d4937bd201f1a": "Keine Umgebung verbunden",
   "1f4cbbe2dbf718ea": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
   "2d6107cb78382d08": "Workflows",
@@ -25230,5 +25131,104 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
+  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
+  ],
+  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "ec3dfc92e5d64016": [
+    "Der Thread dieses Schritts ist nicht mehr auf ",
+    ["machine"],
+    ", daher kann der Schritt dort nicht weitergehen."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Der Thread dieses Schritts auf ",
+    ["machine"],
+    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
+  ],
+  "1a69931315a84b87": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
+  ],
+  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
+  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
+  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
+  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
+  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
+  ],
+  "f88372f272018497": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ im Workflow „",
+    ["workflow"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
+  ],
+  "5bf4efb84387d060": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Verzeichnisses dieses Servers aus. Du liest die Dateien, bevor du sie erlaubst. Solange das aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "2e58eaf7e47c6c64": ["Workflows auf ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Workflow-Dateien von ", ["name"], " prüfen"],
+  "3f09830f031bb8ec": ["Workflows auf ", ["name"], " stoppen"],
+  "ca84e82984e39c3b": ["Workflows auf ", ["name"], " stoppen?"],
+  "5b360fde63e58856": "Dateien prüfen",
+  "332135eef2e0cf8e": "Stoppen…",
+  "34950cb28f0c648e": "Laufende Läufe halten an, wo sie gerade sind, und ein Agent, der schon arbeitet, beendet seinen Zug. Kein Zeitplan startet einen Lauf, und ein Lauf, der auf deine Antwort wartet, kann sie nicht annehmen. Nichts wird gelöscht: Sobald du die Dateien wieder erlaubst, laufen sie weiter, und ein abgebrochener Schritt beginnt von vorn.",
+  "11a0509575e7f5dd": "Workflows stoppen",
+  "e59de754be1a0f64": "Die Workflow-Dateien konnten nicht gelesen werden",
+  "519eb91af49f4b60": [["organization"], " hält Workflows auf ", ["name"], " ausgeschaltet."],
+  "4b32b4b541f7fbb0": ["Workflow-Dateien auf ", ["name"], " laufen lassen?"],
+  "fa04db605a873228": "Workflow-Dateien",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht beendeter Lauf geht weiter."],
+        "other": [["count"], " nicht beendete Läufe gehen weiter."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Diese Dateien sind Code. Sind sie erlaubt, können sie auf diesem Computer alles, was du dort kannst: Dateien lesen und ändern, das Netzwerk nutzen, Agenten starten. Bis dahin läuft keine davon.",
+  "1356656a5931468f": "Die Dateien haben sich geändert, seit du sie gelesen hast",
+  "e7210ef24fe3f63f": "Es wurde nichts erlaubt. Hier sind sie, wie sie jetzt sind: Lies sie noch einmal.",
+  "064c2ca5c5641c92": "Ordner:",
+  "2d63fb4779c9bec9": "Verweist auf:",
+  "3d104a68db55b4da": "Dieser Ordner kann nicht gelesen werden",
+  "c1f2d492bfd39ea0": "Er kann erst erlaubt werden, wenn seine Dateien hier gezeigt werden können.",
+  "43a11d8d2395d91f": "Es gibt noch keine Workflow-Datei.",
+  "f7ed9a0edd1c6810": "Wenn du sie erlaubst",
+  "a040e78a2ed20bce": "Jede Datei, die später in diesen Ordner kommt oder geändert wird, läuft ebenfalls, ohne dass du noch einmal gefragt wirst, auch wenn ein Agent sie geschrieben hat.",
+  "efd5bd4d73c47888": "Eine Datei kann weiteren Code von diesem Computer laden, der hier nicht gezeigt wird.",
+  "b83629296916bee7": "Die Zeitpläne in diesen Dateien starten. Einer, der in der Zwischenzeit fällig war, kann sofort loslaufen.",
+  "e4bd04a6b04b38a4": "Nicht beendete Läufe gehen weiter.",
+  "05919f4ef01d04b9": [
+    "Du kannst sie jederzeit stoppen unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Einstellungen → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
+  "62a5418abf797a2b": "Diesen Ordner erlauben",
+  "cef1325e8426fc2e": "Diese Dateien erlauben",
+  "fc85329d00b8a7af": "Ordner neu lesen",
+  "59b61e6e807372cb": "Diese Datei kann gerade nicht gelesen werden. Wenn du den Ordner erlaubst, läuft sie, sobald sie lesbar ist.",
+  "c3c3b9b206d61cd9": "Diese Datei ist länger als das, was gezeigt wird. Öffne sie auf diesem Computer, um den Rest zu lesen."
 }

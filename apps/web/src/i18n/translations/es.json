@@ -1,16 +1,4 @@
 {
-  "ef6c2af031bc1d5c": "Su dirección se eliminará: las llamadas que reciba ya no iniciarán esta tarea.",
-  "f69af1154a023063": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " inicio está en espera: se descartará y nunca se hará."],
-        "other": [["count"], " inicios están en espera: se descartarán y nunca se harán."]
-      }
-    ]
-  ],
-  "7462418729bde5ae": "Lo que llegó y aún no se ha leído no iniciará nada.",
   "58340a699c9ec941": "Chat lateral",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
@@ -510,29 +498,6 @@
     "Mira en ",
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
-  ],
-  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
-  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
-  "e57ee016b72b18aa": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
-  ],
-  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "El hilo de este paso ya no está en ",
-    ["machine"],
-    ", así que no puede seguir allí."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "El hilo de este paso en ",
-    ["machine"],
-    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
-  ],
-  "1a69931315a84b87": [
-    "Mira en ",
-    ["machine"],
-    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
   ],
   "62a330c41214d814": [
     "Puede que este paso siga ejecutándose en ",
@@ -9786,13 +9751,13 @@
   "9dda7f717294f8d2": ["Añadir un paso después de «", ["name"], "»"],
   "9dd9256953274e02": ["Añadir un paso en el camino «Sí» de «", ["name"], "»"],
   "83c3d51bd5425222": ["Añadir un paso en el camino «No» de «", ["name"], "»"],
-  "ebda38bf734e98b0": "Probar",
-  "bf4630b0adb59ac6": ["Prueba con ", ["item"]],
-  "d46d7eee281b314f": ["El borrador de ", ["name"]],
   "febd84e62be8d80e": "Mientras tanto, este borrador se decidió en otro lugar. Lo que has cambiado aquí no está guardado.",
   "ee7c5973a5af3a62": "Ruta de la automatización",
   "9265f66f94ed4c66": "Nombre de la automatización",
   "944e2e8c1bcfe80d": ["Cambiar el nombre de «", ["name"], "»"],
+  "ebda38bf734e98b0": "Probar",
+  "bf4630b0adb59ac6": ["Prueba con ", ["item"]],
+  "d46d7eee281b314f": ["El borrador de ", ["name"]],
   "2bf4139c9fadba38": [["name"], " cambió este borrador desde que lo abriste."],
   "3310304df7775e18": "Ver cómo instalarla",
   "54696ff0d5fe1b8e": "Conectar",
@@ -9873,11 +9838,11 @@
   "9136d176885f47ad": "Probar con este",
   "d6a2fed7345a37c6": "Hacerlo de verdad",
   "ab8d20793d6873ff": "Cerrar la prueba",
-  "1634284963571239": "Historial",
-  "16919c4ea289b112": "Probar",
   "e20c131d6ea42c01": "Tus cambios aún no se ejecutan",
   "3c23ca6d10f67270": "Aplicar los cambios",
   "a3bf9c945c7318bb": "Automatizaciones",
+  "1634284963571239": "Historial",
+  "16919c4ea289b112": "Probar",
   "f77d000c0710f066": "Activar",
   "2543655df54b5176": "Activa",
   "6e1cf7870eb5af9c": "En pausa",
@@ -10284,6 +10249,20 @@
   "09fcb908c10cf55d": "Madrid, Nueva York, Tokio…",
   "f2a9f9fb8133013b": "Ninguna zona horaria coincide.",
   "4c26900b7e4b9819": "Es una tarea programada: cámbiela en Ajustes, en Tareas programadas.",
+  "b5b7b65a9b57ffc6": "Abrir en Ajustes",
+  "2b028c697b0e7858": "Una vez",
+  "0e3eec04d94fb300": ["Según el reloj de su servidor: ", ["zone"]],
+  "08f84137ff220fcd": "Fecha y hora",
+  "a865be967af4148c": "Su dirección y lo que se comprueba en ella se cambian en Ajustes.",
+  "420715a83c9956e8": [
+    "No se pudo leer la rama principal de ",
+    ["project"],
+    ", así que no se cambió nada. Inténtalo de nuevo o haz este cambio en Ajustes."
+  ],
+  "6fd7810eac5963f1": "Continúa en este hilo. Elija otro en Ajustes.",
+  "c71404e40a85ea90": "Una vez aplicados los cambios, deja este hilo y abre uno nuevo.",
+  "161e5c93c3b8db97": "Su hilo conserva su propio modelo y sus permisos: cámbielos en ese hilo.",
+  "b0287be6ec6a5c05": "Su bot y su espacio de trabajo se cambian en Ajustes.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modelo",
   "3595619162f4901e": "Cuando la lanzo",
@@ -10411,20 +10390,6 @@
   "d356535efd6915eb": ["Vacío en este elemento: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Un dato que usa viene de un paso que ya no existe: se omitió.",
   "b20ecb0c50fbe86d": "Probar el paso",
-  "b5b7b65a9b57ffc6": "Abrir en Ajustes",
-  "2b028c697b0e7858": "Una vez",
-  "0e3eec04d94fb300": ["Según el reloj de su servidor: ", ["zone"]],
-  "08f84137ff220fcd": "Fecha y hora",
-  "a865be967af4148c": "Su dirección y lo que se comprueba en ella se cambian en Ajustes.",
-  "420715a83c9956e8": [
-    "No se pudo leer la rama principal de ",
-    ["project"],
-    ", así que no se cambió nada. Inténtalo de nuevo o haz este cambio en Ajustes."
-  ],
-  "6fd7810eac5963f1": "Continúa en este hilo. Elija otro en Ajustes.",
-  "c71404e40a85ea90": "Una vez aplicados los cambios, deja este hilo y abre uno nuevo.",
-  "161e5c93c3b8db97": "Su hilo conserva su propio modelo y sus permisos: cámbielos en ese hilo.",
-  "b0287be6ec6a5c05": "Su bot y su espacio de trabajo se cambian en Ajustes.",
   "14b670049af453a7": ["Automatización preparada por ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " está trabajando en ella"],
   "979236529d974fd5": "Automatización nueva, sin activar",
@@ -10592,6 +10557,18 @@
       }
     ]
   ],
+  "ef6c2af031bc1d5c": "Su dirección se eliminará: las llamadas que reciba ya no iniciarán esta tarea.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio está en espera: se descartará y nunca se hará."],
+        "other": [["count"], " inicios están en espera: se descartarán y nunca se harán."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Lo que llegó y aún no se ha leído no iniciará nada.",
   "4379c75c7454a452": [["count"], " ejecuciones esperan su turno, es el máximo."],
   "fcd46f3ceeff4934": [["count"], " ejecuciones están bloqueadas por un error, es el máximo."],
   "aed2b9bef990155b": [["count"], " ejecuciones están en espera, es el máximo."],
@@ -10723,10 +10700,6 @@
   "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "55fdee55f7d2bcac": ["puede que el bot ya esté trabajando en ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
-  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
-  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
-  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
   "87f29839b965cde7": ["puede que el bot siga trabajando en ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
   "089b55530c9397e7": [
@@ -10761,20 +10734,6 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
-  ],
-  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
-  "550f7f21a563e59d": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
   ],
   "21951c03b2eee137": [
     "La ejecución se detuvo, pero puede que el bot siga trabajando en ",
@@ -14664,14 +14623,6 @@
     "» por sí misma."
   ],
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
-  "f88372f272018497": [
-    "Puede que el bot del paso «",
-    ["step"],
-    "» del flujo de trabajo «",
-    ["workflow"],
-    "» siga trabajando en ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Puede que un bot siga trabajando en ", ["machine"]],
   "07f42b7869e3f59d": [
     "Puede que el bot del paso «",
@@ -19893,7 +19844,7 @@
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "1c1929d5704758d3": "Entornos vinculados",
-  "5bf4efb84387d060": "Ejecuta flujos de trabajo de varios pasos a partir de los archivos de la carpeta workflows del directorio de Yunoo de este servidor. Lees los archivos antes de permitirlos. Mientras esté desactivado, nada de esa carpeta se ejecuta; las ejecuciones esperan a que se active de nuevo.",
+  "b43641ed4dc3539a": "Flujos de trabajo",
   "47f61db9b8e78955": "Ejecute en este servidor automatizaciones creadas paso a paso: a una hora, cada cierto intervalo o a mano. Mientras está desactivado, ninguna se inicia y las que están en curso se detienen en su siguiente paso hasta que se reactive.",
   "1740c3938dd7faa9": "Cuántas ejecuciones omitidas conserva cada flujo de trabajo en su historial. Las ejecuciones omitidas más antiguas se eliminan; las que hicieron algo se conservan siempre.",
   "a8db80235fa5f820": "Restablecer las ejecuciones omitidas conservadas al valor predeterminado",
@@ -23384,14 +23335,6 @@
   "1119a2b45988a069": "En este Mac",
   "625f25278bc683ba": "Entorno elegido (no disponible)",
   "e69e34d4f44d4136": "Integrado",
-  "2e58eaf7e47c6c64": ["Flujos de trabajo en ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Revisar los archivos de flujos de trabajo de ", ["name"]],
-  "3f09830f031bb8ec": ["Detener los flujos de trabajo en ", ["name"]],
-  "ca84e82984e39c3b": ["¿Detener los flujos de trabajo en ", ["name"], "?"],
-  "5b360fde63e58856": "Revisar archivos",
-  "332135eef2e0cf8e": "Detener…",
-  "34950cb28f0c648e": "Las ejecuciones en curso se detienen donde están, y un agente que ya está trabajando termina su turno. Ninguna programación inicia otra, y una ejecución que espera tu respuesta no puede recibirla. No se elimina nada: cuando vuelvas a permitir los archivos, las ejecuciones continúan, y un paso interrumpido empieza de nuevo.",
-  "11a0509575e7f5dd": "Detener los flujos de trabajo",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
   "16c4d5f3c37666d0": "Restablecer los worktrees nuevos empiezan desde el remoto al valor predeterminado",
   "d013fecdabd3c75f": "Crear los worktrees nuevos desde el remoto por defecto",
@@ -23602,7 +23545,6 @@
   "c5fe746ec731243f": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador voz anunciar leer en voz alta mensajes actividad pasos",
   "6a6e92b79568d715": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador título de ventana título de pestaña alt tab barra de tareas estado del hilo orden en curso aprobación",
   "5100b41c18d510a4": "beta vincular otra máquina vps agentes pares trabajar allí delegar",
-  "b43641ed4dc3539a": "Flujos de trabajo",
   "250a9fc4b7e8bbda": "beta flujo de trabajo workflow ejecuciones duraderas automatización pasos programación webhook carpeta",
   "ad9c3407cab83d7a": "workflow flujo historial retención eliminar antiguas ejecuciones omitidas webhook history retention skipped runs",
   "aa964347df8a65d4": "beta automatización lienzo pasos disparador programación aprobación bandeja de entrada",
@@ -24434,60 +24376,6 @@
   "8e97cf734b4463e7": "Crear",
   "2ec0d5108fd6cebe": "Aún no hay flujos de trabajo. Crea aquí el primer archivo o pide a un agente que escriba uno en esa carpeta.",
   "5601350626e8cfe9": "No se carga",
-  "97c2f81dfd3f97c7": "Los flujos de trabajo están desactivados",
-  "e59de754be1a0f64": "No se pudieron leer los archivos de flujos de trabajo",
-  "519eb91af49f4b60": [
-    ["organization"],
-    " mantiene desactivados los flujos de trabajo en ",
-    ["name"],
-    "."
-  ],
-  "4b32b4b541f7fbb0": [
-    "¿Dejar que los archivos de flujos de trabajo se ejecuten en ",
-    ["name"],
-    "?"
-  ],
-  "fa04db605a873228": "Archivos de flujos de trabajo",
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " ejecución sin terminar continúa."],
-        "many": [["count"], " ejecuciones sin terminar continúan."],
-        "other": [["count"], " ejecuciones sin terminar continúan."]
-      }
-    ]
-  ],
-  "74e8832cc3fdb5a1": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
-  "253bfe21e6570b97": "Estos archivos son código. Una vez permitidos, pueden hacer todo lo que tú puedes hacer en ese ordenador: leer y modificar archivos, usar la red, iniciar agentes. Hasta entonces, ninguno se ejecuta.",
-  "1356656a5931468f": "Los archivos cambiaron desde que los leíste",
-  "e7210ef24fe3f63f": "No se permitió nada. Aquí están como son ahora: léelos de nuevo.",
-  "064c2ca5c5641c92": "Carpeta:",
-  "2d63fb4779c9bec9": "Enlace a:",
-  "3d104a68db55b4da": "No se puede leer esta carpeta",
-  "c1f2d492bfd39ea0": "No se puede permitir hasta que sus archivos se puedan mostrar aquí.",
-  "43a11d8d2395d91f": "Todavía no hay ningún archivo de flujo de trabajo.",
-  "f7ed9a0edd1c6810": "Si los permites",
-  "a040e78a2ed20bce": "Cualquier archivo que se añada a esta carpeta o se modifique más adelante también se ejecuta, sin volver a preguntarte, aunque lo haya escrito un agente.",
-  "efd5bd4d73c47888": "Un archivo puede cargar otro código de ese ordenador, que no se muestra aquí.",
-  "b83629296916bee7": "Las programaciones de estos archivos se ponen en marcha. Una cuya hora pasó mientras estaban desactivados puede iniciarse enseguida.",
-  "e4bd04a6b04b38a4": "Las ejecuciones sin terminar continúan.",
-  "05919f4ef01d04b9": [
-    "Puedes detenerlos en cualquier momento en",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Ajustes → Labs"
-    },
-    "."
-  ],
-  "62a5418abf797a2b": "Permitir esta carpeta",
-  "cef1325e8426fc2e": "Permitir estos archivos",
-  "fc85329d00b8a7af": "Volver a leer la carpeta",
-  "59b61e6e807372cb": "Este archivo no se puede leer ahora. Si permites la carpeta, se ejecuta en cuanto se pueda leer.",
-  "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto.",
   "4ac409f8bf70ce6e": "Otras",
   "7d6347e616f3d1dd": "No se pudieron cargar las ejecuciones de flujos de trabajo",
   "e9afc8b777d5ad22": "Esta ejecución no está aquí",
@@ -24866,6 +24754,7 @@
   "11dd359b78813cb2": "Ruta de navegación de flujos de trabajo",
   "1cc2901cea59419c": "Cómo mostrar los flujos de trabajo",
   "5a91caa9e89d9378": "Definiciones",
+  "97c2f81dfd3f97c7": "Los flujos de trabajo están desactivados",
   "6b3d4937bd201f1a": "Ningún entorno conectado",
   "1f4cbbe2dbf718ea": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
   "2d6107cb78382d08": "Flujos de trabajo",
@@ -25114,5 +25003,116 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
+  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "e57ee016b72b18aa": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
+  ],
+  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "El hilo de este paso ya no está en ",
+    ["machine"],
+    ", así que no puede seguir allí."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "El hilo de este paso en ",
+    ["machine"],
+    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
+  ],
+  "1a69931315a84b87": [
+    "Mira en ",
+    ["machine"],
+    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
+  ],
+  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
+  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
+  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
+  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
+  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "550f7f21a563e59d": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
+  ],
+  "f88372f272018497": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» del flujo de trabajo «",
+    ["workflow"],
+    "» siga trabajando en ",
+    ["machine"]
+  ],
+  "5bf4efb84387d060": "Ejecuta flujos de trabajo de varios pasos a partir de los archivos de la carpeta workflows del directorio de Yunoo de este servidor. Lees los archivos antes de permitirlos. Mientras esté desactivado, nada de esa carpeta se ejecuta; las ejecuciones esperan a que se active de nuevo.",
+  "2e58eaf7e47c6c64": ["Flujos de trabajo en ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Revisar los archivos de flujos de trabajo de ", ["name"]],
+  "3f09830f031bb8ec": ["Detener los flujos de trabajo en ", ["name"]],
+  "ca84e82984e39c3b": ["¿Detener los flujos de trabajo en ", ["name"], "?"],
+  "5b360fde63e58856": "Revisar archivos",
+  "332135eef2e0cf8e": "Detener…",
+  "34950cb28f0c648e": "Las ejecuciones en curso se detienen donde están, y un agente que ya está trabajando termina su turno. Ninguna programación inicia otra, y una ejecución que espera tu respuesta no puede recibirla. No se elimina nada: cuando vuelvas a permitir los archivos, las ejecuciones continúan, y un paso interrumpido empieza de nuevo.",
+  "11a0509575e7f5dd": "Detener los flujos de trabajo",
+  "e59de754be1a0f64": "No se pudieron leer los archivos de flujos de trabajo",
+  "519eb91af49f4b60": [
+    ["organization"],
+    " mantiene desactivados los flujos de trabajo en ",
+    ["name"],
+    "."
+  ],
+  "4b32b4b541f7fbb0": [
+    "¿Dejar que los archivos de flujos de trabajo se ejecuten en ",
+    ["name"],
+    "?"
+  ],
+  "fa04db605a873228": "Archivos de flujos de trabajo",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución sin terminar continúa."],
+        "many": [["count"], " ejecuciones sin terminar continúan."],
+        "other": [["count"], " ejecuciones sin terminar continúan."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Estos archivos son código. Una vez permitidos, pueden hacer todo lo que tú puedes hacer en ese ordenador: leer y modificar archivos, usar la red, iniciar agentes. Hasta entonces, ninguno se ejecuta.",
+  "1356656a5931468f": "Los archivos cambiaron desde que los leíste",
+  "e7210ef24fe3f63f": "No se permitió nada. Aquí están como son ahora: léelos de nuevo.",
+  "064c2ca5c5641c92": "Carpeta:",
+  "2d63fb4779c9bec9": "Enlace a:",
+  "3d104a68db55b4da": "No se puede leer esta carpeta",
+  "c1f2d492bfd39ea0": "No se puede permitir hasta que sus archivos se puedan mostrar aquí.",
+  "43a11d8d2395d91f": "Todavía no hay ningún archivo de flujo de trabajo.",
+  "f7ed9a0edd1c6810": "Si los permites",
+  "a040e78a2ed20bce": "Cualquier archivo que se añada a esta carpeta o se modifique más adelante también se ejecuta, sin volver a preguntarte, aunque lo haya escrito un agente.",
+  "efd5bd4d73c47888": "Un archivo puede cargar otro código de ese ordenador, que no se muestra aquí.",
+  "b83629296916bee7": "Las programaciones de estos archivos se ponen en marcha. Una cuya hora pasó mientras estaban desactivados puede iniciarse enseguida.",
+  "e4bd04a6b04b38a4": "Las ejecuciones sin terminar continúan.",
+  "05919f4ef01d04b9": [
+    "Puedes detenerlos en cualquier momento en",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ajustes → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
+  "62a5418abf797a2b": "Permitir esta carpeta",
+  "cef1325e8426fc2e": "Permitir estos archivos",
+  "fc85329d00b8a7af": "Volver a leer la carpeta",
+  "59b61e6e807372cb": "Este archivo no se puede leer ahora. Si permites la carpeta, se ejecuta en cuanto se pueda leer.",
+  "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto."
 }

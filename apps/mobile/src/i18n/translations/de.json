@@ -2504,7 +2504,6 @@
   "0e7073cce8b153c8": "Aufgabe konnte nicht ausgeführt werden",
   "a38658ac69f74ec8": "Aufgabe konnte nicht aktualisiert werden",
   "6ae5ca29f022cd56": "Aufgabe konnte nicht gelöscht werden",
-  "f8b9525ede6a6bf5": "Der letzte geplante Zeitpunkt wurde verpasst: Yunoo war aus",
   "b1da843da12c2933": ["Letzte Ausführung fehlgeschlagen: ", ["error"]],
   "8e922e5211799412": ["Aktionen für ", ["title"]],
   "201d23b39a70d0df": "Fortsetzen",
@@ -4760,28 +4759,6 @@
     "Sieh auf ",
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
-  ],
-  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
-  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
-  ],
-  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
-  "ec3dfc92e5d64016": [
-    "Der Thread dieses Schritts ist nicht mehr auf ",
-    ["machine"],
-    ", daher kann der Schritt dort nicht weitergehen."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Der Thread dieses Schritts auf ",
-    ["machine"],
-    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
-  ],
-  "1a69931315a84b87": [
-    "Sieh auf ",
-    ["machine"],
-    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
   ],
   "62a330c41214d814": [
     "Dieser Schritt läuft vielleicht noch auf ",
@@ -10995,6 +10972,7 @@
   "93efe2d31392f93f": "Pausiert",
   "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
   "a4e59a231ef415b5": "Noch nicht gelaufen",
+  "f8b9525ede6a6bf5": "Der letzte geplante Zeitpunkt wurde verpasst: Yunoo war aus",
   "0876f8935209f047": ["Prompt ", ["when"], " gesendet, aber der Agent wurde nicht fertig"],
   "b2626189c12d1495": ["Angehalten ", ["when"], ": ein Schritt ist fehlgeschlagen"],
   "de6c216bb395aaed": [
@@ -11037,10 +11015,6 @@
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
   "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
-  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
-  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
-  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
   "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
@@ -11078,19 +11052,6 @@
     "Die Verknüpfung mit ",
     ["machine"],
     " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
-  ],
-  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
   ],
   "21951c03b2eee137": [
     "Der Lauf wurde gestoppt, aber der Bot arbeitet vielleicht noch auf ",
@@ -12274,14 +12235,6 @@
     "“ gewählt."
   ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "f88372f272018497": [
-    "Der Bot des Schritts „",
-    ["step"],
-    "“ im Workflow „",
-    ["workflow"],
-    "“ arbeitet vielleicht noch auf ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
   "07f42b7869e3f59d": [
     "Der Bot des Schritts „",
@@ -14838,5 +14791,52 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
+  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
+  ],
+  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "ec3dfc92e5d64016": [
+    "Der Thread dieses Schritts ist nicht mehr auf ",
+    ["machine"],
+    ", daher kann der Schritt dort nicht weitergehen."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Der Thread dieses Schritts auf ",
+    ["machine"],
+    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
+  ],
+  "1a69931315a84b87": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
+  ],
+  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
+  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
+  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
+  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
+  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
+  ],
+  "f88372f272018497": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ im Workflow „",
+    ["workflow"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
+  ]
 }
