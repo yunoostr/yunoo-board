@@ -1,6 +1,10 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
+import * as TestClock from "effect/testing/TestClock";
 
 import { workflow, type WorkflowDefinition } from "../workflows/workflow.ts";
 import { payloadFailure } from "./workflowPayload.ts";
@@ -53,5 +57,71 @@ it.effect("tells what is not of its shape at all apart, with the fields it takes
       wrong: [],
       takes: [],
     });
+  }),
+);
+
+const nothingNamed = { missing: [], wrong: [], takes: [] };
+const Dates = Schema.Struct({ start: Schema.Number, end: Schema.Number });
+
+it.effect("does not list fields that are all there when a rule on them together is broken", () =>
+  Effect.gen(function* () {
+    const ordered = Dates.check(Schema.makeFilter(({ start, end }) => start < end));
+    const either = Schema.Union([ordered, Schema.Struct({ day: Schema.String })]);
+    for (const payload of [ordered, either]) {
+      assert.deepStrictEqual((yield* told(payload, { start: 2, end: 1 })).misfit, nothingNamed);
+      assert.isNotEmpty((yield* told(payload, "x")).misfit?.takes);
+    }
+    // A rule may say which field it is about.
+    const pointed = Dates.check(
+      Schema.makeFilter(({ start, end }) => start < end || { path: ["end"], issue: "too early" }),
+    );
+    assert.deepStrictEqual((yield* told(pointed, { start: 2, end: 1 })).misfit, {
+      ...nothingNamed,
+      wrong: ["end"],
+    });
+  }),
+);
+
+/** Takes a text, read by code of the workflow's own. */
+const readBy = (read: Effect.Effect<string>) =>
+  Schema.String.pipe(
+    Schema.decodeTo(Schema.String, {
+      decode: SchemaGetter.passthrough(),
+      encode: SchemaGetter.transformEffect(() => read),
+    }),
+  );
+
+it.effect("says it does not fit when the workflow's own code breaks on it", () =>
+  Effect.gen(function* () {
+    const breaks = (): never => {
+      throw new Error("hunter2 is not valid JSON");
+    };
+    const broken = [
+      Schema.String.check(Schema.makeFilter(breaks)),
+      Schema.suspend((): Schema.Codec<string> => breaks()),
+      readBy(Effect.sync(breaks)),
+      readBy(Effect.interrupt),
+    ];
+    for (const payload of broken) {
+      const { misfit, reason } = yield* told(payload, "hunter2");
+      assert.deepStrictEqual(misfit, nothingNamed);
+      assert.strictEqual(
+        reason,
+        'What this step gives does not fit workflow "report", so it was not started.',
+      );
+    }
+  }),
+);
+
+it.effect("does not wait forever for the workflow's own code", () =>
+  Effect.gen(function* () {
+    const check = told(readBy(Effect.never), "x");
+    const late = yield* Effect.forkChild(check, { startImmediately: true });
+    yield* TestClock.adjust("1 minute");
+    assert.deepStrictEqual((yield* Fiber.join(late)).misfit, nothingNamed);
+    // A server that stops meanwhile is not a payload that does not fit.
+    const stopped = yield* Effect.forkChild(check, { startImmediately: true });
+    yield* Fiber.interrupt(stopped);
+    assert.isTrue(Exit.hasInterrupts(yield* Fiber.await(stopped)));
   }),
 );

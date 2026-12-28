@@ -22,6 +22,7 @@ import {
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -31,6 +32,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -5852,47 +5854,106 @@ it.effect("a workflow is not started on what does not fit, and waits for a perso
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect(
-  "a workflow started already is waited for, though its file takes something else now",
-  () =>
-    Effect.gen(function* () {
-      const old = workflow("report", { version: 1, payload: Schema.Json }, () =>
-        Effect.as(wait("go", { returns: Schema.Null }), 1),
-      );
-      const newer = workflow(
-        "report",
-        { version: 2, payload: Schema.Struct({ title: Schema.String }) },
-        () => Effect.succeed(2),
-      );
-      const files: Array<WorkflowDefinition> = [old as WorkflowDefinition];
-      const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
-      const id = yield* automationWith(givesReport(text("{}"))).pipe(Effect.provide(storage));
-      const reports = Effect.flatMap(Workflows.Workflows, (workflows) =>
-        Effect.map(workflows.list(), reportsIn),
-      );
-      const runId = yield* boot(
-        Effect.gen(function* () {
-          const run = yield* launch({ id });
-          yield* reports.pipe(
-            Effect.repeat({
-              until: (runs) => runs.some(({ status }) => status === "waiting"),
-              schedule: Schedule.spaced("1 second"),
-            }),
-          );
-          return run.runId;
-        }),
-      );
-      files.unshift(newer as WorkflowDefinition);
-      yield* boot(
-        Effect.gen(function* () {
-          const workflows = yield* Workflows.Workflows;
-          const [child] = yield* reports;
-          yield* workflows.signal({ runId: child?.runId ?? "", wait: "go" }, null, { id: "go" });
-          yield* workflows.waitFor(runId, ({ status }) => status === "completed");
-          assert.lengthOf(yield* reports, 1);
-        }),
-      );
-    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+it.effect.each([
+  ["takes something else", Schema.Struct({ title: Schema.String })],
+  [
+    "breaks on it",
+    Schema.Struct({ items: Schema.optional(Schema.Array(Schema.String)) }).check(
+      Schema.makeFilter(({ items }) => items!.length > 0),
+    ),
+  ],
+] as const)("a workflow started already is waited for, though its file now %s", ([, takesNow]) =>
+  Effect.gen(function* () {
+    const old = workflow("report", { version: 1, payload: Schema.Json }, () =>
+      Effect.as(wait("go", { returns: Schema.Null }), 1),
+    );
+    const newer = workflow(
+      "report",
+      { version: 2, payload: takesNow as Schema.Codec<Schema.Json> },
+      () => Effect.succeed(2),
+    );
+    const files: Array<WorkflowDefinition> = [old as WorkflowDefinition];
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
+    const id = yield* automationWith(givesReport(text("{}"))).pipe(Effect.provide(storage));
+    const reports = Effect.flatMap(Workflows.Workflows, (workflows) =>
+      Effect.map(workflows.list(), reportsIn),
+    );
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const run = yield* launch({ id });
+        yield* reports.pipe(
+          Effect.repeat({
+            until: (runs) => runs.some(({ status }) => status === "waiting"),
+            schedule: Schedule.spaced("1 second"),
+          }),
+        );
+        return run.runId;
+      }),
+    );
+    files.unshift(newer as WorkflowDefinition);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const [child] = yield* reports;
+        yield* workflows.signal({ runId: child?.runId ?? "", wait: "go" }, null, { id: "go" });
+        yield* workflows.waitFor(runId, ({ status }) => status === "completed");
+        assert.lengthOf(yield* reports, 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflow whose own check breaks is not started, and nothing given is repeated", () =>
+  Effect.gen(function* () {
+    const breaking = workflow(
+      "report",
+      {
+        version: 1,
+        payload: Schema.Struct({ settings: Schema.String }).check(
+          Schema.makeFilter(({ settings }) => JSON.parse(settings) !== null),
+        ),
+      },
+      () => Effect.void,
+    );
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, [breaking as never]);
+    const id = yield* automationWith(givesReport(text('{"settings":"hunter2"}'))).pipe(
+      Effect.provide(storage),
+    );
+    const logged: Array<string> = [];
+    const logger = Logger.make(({ cause, message }) => {
+      logged.push(`${Cause.pretty(cause)} ${JSON.stringify(message)}`);
+    });
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const run = yield* launch({ id });
+        yield* workflows.waitFor(run.runId, ({ status }) => status === "paused");
+        const told = yield* workflows.get(run.runId);
+        const failed = told.steps.find((each) => each.name === "report");
+        assert.deepStrictEqual(failed?.failure, {
+          code: "badPayload",
+          name: "report",
+          misfit: { missing: [], wrong: [], takes: [] },
+        });
+        assert.strictEqual(
+          failed?.detail,
+          'What this step gives does not fit workflow "report", so it was not started.',
+        );
+        assert.notInclude(JSON.stringify(told), "hunter2");
+        assert.lengthOf(reportsIn(yield* workflows.list()), 0);
+        const { items } = yield* inboxWhen((list) => list.items.length > 0);
+        assert.lengthOf(items, 1);
+        assert.notInclude(JSON.stringify(items), "hunter2");
+        // The server put back a run whose pause was not all written: it still waits for a person.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE workflow_runs SET status = 'running', held = 0 WHERE run_id = ${run.runId}`;
+        yield* TestClock.adjust("3 hours");
+        const putBack = yield* workflows.waitFor(run.runId, ({ status }) => status === "paused");
+        assert.deepInclude(putBack, { resumesAt: null, pauses: 2 });
+      }),
+    ).pipe(Effect.provide(Logger.layer([logger])));
+    assert.notInclude(logged.join("\n"), "hunter2");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("what is checked before a workflow starts says the same as its start", () =>

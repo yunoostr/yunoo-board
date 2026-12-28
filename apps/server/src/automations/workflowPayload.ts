@@ -13,6 +13,8 @@ type Misfit = NonNullable<WorkflowStepFailure["misfit"]>;
 type Path = ReadonlyArray<PropertyKey>;
 
 const FIELDS_TOLD = 10;
+/** A workflow may check its payload with code of its own, which may never answer. */
+const CHECKED_WITHIN = "30 seconds";
 
 const membersOf = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.AST> =>
   ast._tag === "Union"
@@ -51,6 +53,12 @@ const faultsOf = (
   }
 };
 
+/** What was given has the shape asked for, and breaks a rule on the whole of it. */
+const breaksRule = (issue: SchemaIssue.Issue): boolean =>
+  issue._tag === "Filter" ||
+  (issue._tag === "Encoding" && breaksRule(issue.issue)) ||
+  ((issue._tag === "Composite" || issue._tag === "AnyOf") && issue.issues.some(breaksRule));
+
 const isNothing = (payload: Schema.Json, path: Path): boolean => {
   const [key, ...rest] = path;
   if (key === undefined) return payload === null;
@@ -74,9 +82,12 @@ const misfitOf = (ast: SchemaAST.AST, issue: SchemaIssue.Issue, payload: Schema.
   return {
     missing: told(missing),
     wrong: told([...wrong].filter((name) => !missing.has(name))),
-    takes: isWhole
-      ? told(new Set(fieldsOf(ast).flatMap(({ name }) => (typeof name === "string" ? [name] : []))))
-      : [],
+    takes:
+      isWhole && !breaksRule(issue)
+        ? told(
+            new Set(fieldsOf(ast).flatMap(({ name }) => (typeof name === "string" ? [name] : []))),
+          )
+        : [],
   };
 };
 
@@ -91,20 +102,26 @@ const reasonOf = (name: string, { missing, wrong, takes }: Misfit) =>
 
 /**
  * Why `definition` cannot be started on `payload`, null when it can: read as the engine reads it at
- * the start, so both say the same.
+ * the start, so both say the same. An error thrown by the workflow's own code may repeat what was
+ * given, so nothing of it is kept.
  */
 export const payloadFailure = (definition: WorkflowDefinition, payload: Schema.Json) => {
-  const payloadCodec = Schema.toCodecJson(definition.payload);
-  const encode = Schema.encodeUnknownEffect(payloadCodec);
-  return encode(payload, { errors: "all" }).pipe(
-    Effect.as(null),
-    Effect.catch(({ issue }) => {
-      const { name } = definition;
-      const misfit = misfitOf(definition.payload.ast, issue, payload);
-      return Effect.succeed(
-        // The same payload would not fit any better: it waits for a person.
-        stepFailure(reasonOf(name, misfit), { code: "badPayload", name, misfit }, { held: true }),
-      );
-    }),
+  const { name } = definition;
+  // The same payload would not fit any better: it waits for a person.
+  const failureOf = (misfit: Misfit) =>
+    stepFailure(reasonOf(name, misfit), { code: "badPayload", name, misfit }, { held: true });
+  const unchecked = Effect.sync(() => failureOf({ missing: [], wrong: [], takes: [] }));
+  return Effect.suspend(() => {
+    const payloadCodec = Schema.toCodecJson(definition.payload);
+    const encode = Schema.encodeUnknownEffect(payloadCodec);
+    return encode(payload, { errors: "all" }).pipe(
+      Effect.as(null),
+      Effect.catch(({ issue }) =>
+        Effect.sync(() => failureOf(misfitOf(definition.payload.ast, issue, payload))),
+      ),
+    );
+  }).pipe(
+    Effect.timeoutOrElse({ duration: CHECKED_WITHIN, orElse: () => unchecked }),
+    Effect.catchCause(() => unchecked),
   );
 };

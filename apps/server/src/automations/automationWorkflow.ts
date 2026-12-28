@@ -1208,9 +1208,11 @@ export const automationDefinition = (input: {
         }
         const payload = payloadOf(each.payload, results);
         return Effect.gen(function* () {
-          const failure = yield* payloadFailure(definition, payload);
           // A workflow started already is waited for, even when its file has changed since.
-          if (failure !== null && !(yield* isStarted(name, each.id))) {
+          const failure = (yield* isStarted(name, each.id))
+            ? null
+            : yield* payloadFailure(definition, payload);
+          if (failure !== null) {
             yield* step(
               each.id,
               { returns: Schema.Null, retry: { times: 0 } },
