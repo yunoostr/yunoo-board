@@ -1862,6 +1862,52 @@ it.effect("goes on with a version that ran when it breaks, and takes in the othe
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect.each([
+  { why: "the database is away", errcode: 5 },
+  { why: "it cannot be made", errcode: undefined },
+])("a change that fails as $why leaves what ran, then goes in by itself", ({ errcode }) =>
+  Effect.gen(function* () {
+    const { fails, store } = changeFails(() =>
+      Object.assign(new Error("It did not go in."), errcode === undefined ? {} : { errcode }),
+    );
+    const logged: Array<string> = [];
+    const logs = Logger.layer([
+      Logger.make(({ message }) => void logged.push([message].flat().map(String).join(" "))),
+    ]);
+    const { publish, runtime } = yield* published({ store });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "a", version: 1 });
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      const problems = yield* Queue.unbounded<string | null>();
+      yield* Workflows.wholeLists(workflows.watch).pipe(
+        Stream.runForEach((at) => Queue.offer(problems, at.definition?.problem ?? null)),
+        Effect.forkScoped,
+      );
+      assert.isNull(yield* Queue.take(problems));
+      fails.next = true;
+      yield* publish(2);
+      const said = yield* Queue.take(problems);
+      if (errcode === undefined) {
+        // Another engine starts with it, as nothing says that trying again would do.
+        assert.isNull(said);
+        assert.isTrue(
+          logged.some((line) => line.startsWith("The workflow engine starts again, as it could")),
+        );
+      } else {
+        assert.include(said ?? "", "The change does not run yet, and what ran before still does.");
+        yield* workflows.start("beside", {}, { idempotencyKey: "b", version: 1 });
+        yield* Queue.take(problems).pipe(Effect.repeat({ until: (problem) => problem === null }));
+        assert.isFalse(logged.some((line) => line.startsWith("The workflow engine starts again")));
+      }
+      assert.isTrue(yield* starts("beside", 2));
+      yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
+      const done = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+      assert.deepStrictEqual([done.version, done.result], [1, "go on"]);
+    }).pipe(Effect.provide(Layer.provideMerge(runtime, logs)), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("starts again by itself after no engine could, and its waiting run goes on", () =>
   Effect.gen(function* () {
     const { down, store } = storeDown(false);
