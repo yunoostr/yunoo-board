@@ -378,7 +378,7 @@ export function AutomationRunPage(props: RunPageProps) {
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">
+              <p className="max-w-lg px-6 text-center text-sm text-muted-foreground">
                 {wasDeleted
                   ? gt`This automation was deleted.`
                   : cannotBeRead

@@ -545,6 +545,32 @@
     ["service"],
     " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " uruchomienie utknęło: starsza wersja, według której działa, nie może już działać."
+        ],
+        "few": [
+          ["count"],
+          " uruchomienia utknęły: starsza wersja, według której działają, nie może już działać."
+        ],
+        "many": [
+          ["count"],
+          " uruchomień utknęło: starsza wersja, według której działają, nie może już działać."
+        ],
+        "other": [
+          ["count"],
+          " uruchomienia utknęło: starsza wersja, według której działają, nie może już działać."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "W tym czasie nowe uruchomienia czekają.",
+  "519787a8f6955151": "W tym czasie nowe starty są pomijane.",
   "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
   "1d4e445866a39eca": [
     "Przyjęto już inną odpowiedź na „",

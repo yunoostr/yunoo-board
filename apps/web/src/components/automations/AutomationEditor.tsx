@@ -1,6 +1,7 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { onceAgreed, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { stuckRunsText } from "@yunoo/client-runtime/workflows";
 import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
@@ -1065,6 +1066,11 @@ export function Editor(props: {
     if (result._tag !== "Success") return tryFailed(result);
     await runForReal(result.value);
   };
+  const openRun = (runId: string) =>
+    void navigate({
+      to: "/automations/$environmentId/$automationId/runs/$runId",
+      params: { environmentId, automationId: automation.id, runId },
+    });
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
     // Not read yet, the list cannot say whether a run is going on: the question says so.
@@ -1426,6 +1432,8 @@ export function Editor(props: {
   const releasing = published.enabled && (summary?.heldStarts ?? 0) > 0;
   // A project is read again later; a call past the most it keeps is refused.
   const readsRestLater = summary?.heldFull === true && readsLater(published.graph?.trigger?.type);
+  const stuck = summary === undefined ? null : stuckRunsText(summary, messages);
+  const stuckRun = summary?.stuckRuns?.runIds[0];
   /**
    * The one thing said at the top of one that is on: what keeps it from starting at all, then
    * what fills it, as it reads nothing meanwhile, then what goes on by itself.
@@ -1436,17 +1444,20 @@ export function Editor(props: {
       ? "cannotStart"
       : summary?.problem === "disconnected" || summary?.problem === "missingTool"
         ? "problem"
-        : summary?.queueFull !== undefined
-          ? "queueFull"
-          : releasing && summary?.heldFull === true
-            ? "releasing"
-            : summary?.problem === "unavailable" || summary?.problem === "waiting"
-              ? "problem"
-              : summary?.lastRun?.status === "stopped"
-                ? "lastRun"
-                : releasing
-                  ? "releasing"
-                  : null;
+        : // What fills it as long as nobody stops them.
+          stuck !== null
+          ? "stuck"
+          : summary?.queueFull !== undefined
+            ? "queueFull"
+            : releasing && summary?.heldFull === true
+              ? "releasing"
+              : summary?.problem === "unavailable" || summary?.problem === "waiting"
+                ? "problem"
+                : summary?.lastRun?.status === "stopped"
+                  ? "lastRun"
+                  : releasing
+                    ? "releasing"
+                    : null;
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) => {
     if (node.step === null) return text.trigger(graph.trigger);
@@ -1995,6 +2006,21 @@ export function Editor(props: {
           ) : null}
         </div>
       ) : null}
+      {/* Paused too: nothing else ends them. */}
+      {(notice === "stuck" || !published.enabled) &&
+      stuck !== null &&
+      stuckRun !== undefined &&
+      error === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 basis-64 text-warning-foreground">{stuck}</span>
+          <Button size="xs" variant="outline" onClick={() => openRun(stuckRun)}>
+            <T>See the run</T>
+          </Button>
+        </div>
+      ) : null}
       {/* On, but with no room for one more run: what waits, and what makes room. */}
       {notice === "queueFull" && summary?.queueFull !== undefined && error === null ? (
         <div
@@ -2069,16 +2095,7 @@ export function Editor(props: {
             <Button
               size="xs"
               variant="outline"
-              onClick={() =>
-                void navigate({
-                  to: "/automations/$environmentId/$automationId/runs/$runId",
-                  params: {
-                    environmentId,
-                    automationId: automation.id,
-                    runId: summary.lastRun?.runId ?? "",
-                  },
-                })
-              }
+              onClick={() => openRun(summary.lastRun?.runId ?? "")}
             >
               <T>See the run</T>
             </Button>

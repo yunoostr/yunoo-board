@@ -502,6 +502,18 @@
     ["service"],
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run is stuck: the older version it follows can no longer run."],
+        "other": [["count"], " runs are stuck: the older version they follow can no longer run."]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Meanwhile, new runs wait.",
+  "519787a8f6955151": "Meanwhile, new starts are skipped.",
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
   "23eaf78cac5dfe48": [

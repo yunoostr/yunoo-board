@@ -531,6 +531,24 @@
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning har fastnat: den äldre versionen som den följer kan inte längre köras."
+        ],
+        "other": [
+          ["count"],
+          " körningar har fastnat: den äldre versionen som de följer kan inte längre köras."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Under tiden väntar nya körningar.",
+  "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",

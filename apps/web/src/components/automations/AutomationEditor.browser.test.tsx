@@ -3692,6 +3692,11 @@ it.each<[string, Partial<AutomationSummary>]>([
     "Its account is not connected: it cannot see what it watches.",
     { ...queued, problem: "disconnected" },
   ],
+  // They fill it: what makes room is said, not that it is full.
+  [
+    "2 runs are stuck: the older version they follow can no longer run. Meanwhile, new runs wait.",
+    { ...queued, stuckRuns: { runIds: ["r1", "r2"], holds: "queue" } },
+  ],
   // Full, it no longer reads: that the service did not answer is what it saw before.
   [TURNS, { ...queued, problem: "unavailable" }],
   [`${KEPT} ${PACE}`, { ...full, problem: "unavailable" }],
@@ -3712,6 +3717,25 @@ it.each<[string, Partial<AutomationSummary>]>([
     if (!said.includes(other))
       await expect.element(screen.getByText(other)).not.toBeInTheDocument();
   }
+});
+
+it("tells of a run stuck on an older version while paused too, a click away", async () => {
+  freshServer();
+  published(onIssue([]));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [{ ...summary, stuckRuns: { runIds: ["r1"], holds: "skip" } }],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText("1 run is stuck: the older version it follows can no longer run.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "See the run" })).toBeVisible();
 });
 
 it("paused by a person while it caught up, does not blame too many starts", async () => {

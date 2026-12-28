@@ -544,6 +544,24 @@
     ["service"],
     " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Lauf hängt fest: Die ältere Version, der er folgt, kann nicht mehr laufen."
+        ],
+        "other": [
+          ["count"],
+          " Läufe hängen fest: Die ältere Version, der sie folgen, kann nicht mehr laufen."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Solange warten neue Läufe.",
+  "519787a8f6955151": "Solange werden neue Starts übersprungen.",
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",

@@ -4816,6 +4816,24 @@
     ["service"],
     " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução está travada: a versão anterior que ela segue não funciona mais."
+        ],
+        "other": [
+          ["count"],
+          " execuções estão travadas: a versão anterior que elas seguem não funciona mais."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Enquanto isso, as novas execuções esperam.",
+  "519787a8f6955151": "Enquanto isso, os novos inícios são ignorados.",
   "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
   "1d4e445866a39eca": ["Outra resposta a “", ["title"], "” já foi aceita, então a sua não foi."],
   "23eaf78cac5dfe48": [

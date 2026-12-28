@@ -4838,6 +4838,24 @@
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution est bloquée : l'ancienne version qu'elle suit ne peut plus tourner."
+        ],
+        "other": [
+          ["count"],
+          " exécutions sont bloquées : l'ancienne version qu'elles suivent ne peut plus tourner."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Pendant ce temps, les nouvelles exécutions attendent.",
+  "519787a8f6955151": "Pendant ce temps, les nouveaux départs sont ignorés.",
   "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
   "1d4e445866a39eca": [
     "Une autre réponse à « ",

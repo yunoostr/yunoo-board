@@ -1,11 +1,12 @@
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { stuckRunsText } from "@yunoo/client-runtime/workflows";
 import {
   AutomationId,
   type AutomationListResult,
   type AutomationSummary,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -46,6 +47,7 @@ function useNotice() {
   const trouble = useTroubleLine();
   const held = useHeldText();
   const releasing = useReleasingText();
+  const m = useMessages();
   return (automation: AutomationSummary): Notice | null => {
     const { cannotStart, enabled, problem } = automation;
     // Turned on, it still would not start: said while it is paused too.
@@ -67,6 +69,18 @@ function useNotice() {
             ? gt`This automation cannot start. Publish it again before you turn it on.`
             : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`,
       };
+    }
+    const text = stuckRunsText(automation, m);
+    const stuck: Notice | null =
+      text === null ? null : { tone: "warning", text, runId: automation.stuckRuns?.runIds[0] };
+    if (
+      stuck !== null &&
+      enabled &&
+      cannotStart === undefined &&
+      problem !== "disconnected" &&
+      problem !== "missingTool"
+    ) {
+      return stuck;
     }
     // As many kept as it can: it reads nothing meanwhile, which goes before how its last run went.
     if (
@@ -101,7 +115,8 @@ function useNotice() {
         runId: run.runId,
       };
     }
-    if ((automation.heldStarts ?? 0) === 0) return null;
+    // Paused, they hold nothing back: what waits for its owner goes first.
+    if ((automation.heldStarts ?? 0) === 0) return stuck;
     return automation.enabled
       ? { tone: "plain", text: releasing.full(automation) }
       : { tone: "warning", text: held(automation) };
