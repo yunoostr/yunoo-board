@@ -319,7 +319,12 @@ const layerThreadLaunchProvided = ThreadLaunchService.layer.pipe(
 );
 const layerThreadQueueProvided = ThreadQueue.layer.pipe(
   Layer.provide(
-    Layer.mergeAll(layerThreadLaunchProvided, layerThreadManagementProvided, ProjectionStore.layer),
+    Layer.mergeAll(
+      layerThreadLaunchProvided,
+      layerThreadManagementProvided,
+      ProjectionStore.layer,
+      EffectOutbox.layer,
+    ),
   ),
 );
 const layerThreadImportProvided = ThreadImportService.layer.pipe(

@@ -238,6 +238,11 @@ export interface EffectOutboxV2Shape {
   readonly listUnsettledSteerEffectIds: (
     threadId: ThreadId,
   ) => Effect.Effect<ReadonlyArray<string>, EffectOutboxError>;
+  /** The turns a restart or a lost agent process cut, still to be taken up again or given up. */
+  readonly listRestartContinuations: Effect.Effect<
+    ReadonlyArray<{ readonly effectId: string; readonly threadId: ThreadId }>,
+    EffectOutboxError
+  >;
   readonly listByCommandId: (
     commandId: CommandId,
   ) => Effect.Effect<ReadonlyArray<OrchestrationEffectV2>, EffectOutboxError>;
@@ -526,6 +531,23 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
               (cause) => new EffectOutboxError({ operation: "list-unsettled-steers", cause }),
             ),
           ),
+      ),
+      listRestartContinuations: sql<{ readonly effect_id: string; readonly thread_id: string }>`
+        SELECT effect_id, thread_id
+        FROM orchestration_v2_effect_outbox
+        WHERE status IN ('pending', 'running')
+          AND effect_type = 'provider-runtime.continue'
+      `.pipe(
+        NodeSqliteClient.readOnly,
+        Effect.map((rows) =>
+          rows.map((row) => ({
+            effectId: row.effect_id,
+            threadId: ThreadId.make(row.thread_id),
+          })),
+        ),
+        Effect.mapError(
+          (cause) => new EffectOutboxError({ operation: "list-restart-continuations", cause }),
+        ),
       ),
       awaitAvailable: Queue.take(available),
       notifyAvailable,
