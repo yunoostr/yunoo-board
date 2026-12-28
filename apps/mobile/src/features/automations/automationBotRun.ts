@@ -1,4 +1,4 @@
-import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import { withAsksBelow, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import {
   AutomationBotResult,
   AutomationPromptResult,
@@ -103,7 +103,10 @@ export function useRunDetail(environmentId: EnvironmentId, runId: string) {
   const query = useEnvironmentQuery(
     serverEnvironment.workflowRun({ environmentId, input: { runId } }),
   );
-  const detail = query.data;
+  const live = useEnvironmentQuery(
+    serverEnvironment.workflowsLive({ environmentId, input: {} }),
+  ).data;
+  const detail = query.data === null ? null : withAsksBelow(query.data, live);
   // The server looks once a minute whether a bot at work asks something: its thread says so at once.
   const working = detail?.steps.find((step) => step.kind === "agent" && step.status === "running");
   const thread = useThreadShell(

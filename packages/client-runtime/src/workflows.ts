@@ -8,6 +8,7 @@ import {
   type IssueRef,
   type PullRequestRef,
   WorkflowIssueAddress,
+  type WorkflowPausedBelow,
   WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowStepStartingError,
@@ -1035,6 +1036,60 @@ export function workflowPausedBeat(
   return wentOn ? null : failed;
 }
 
+/** A run with the runs below it that wait for a person's answer, as the live list tells them. */
+export interface WorkflowRunFollowed extends WorkflowRunDetail {
+  /** Each with the step of this run that waits for it. Absent when there are none. */
+  readonly asksBelow?: ReadonlyArray<WorkflowPausedBelow>;
+}
+
+/**
+ * `detail` with the runs below it, at any depth, that wait for an answer: with a question open, or
+ * asked by their agent in its thread. One the live list leaves out is not told.
+ */
+export function withAsksBelow(
+  detail: WorkflowRunDetail,
+  live: Pick<WorkflowRunsSnapshot, "runs" | "questions"> | null | undefined,
+): WorkflowRunFollowed {
+  if (live === null || live === undefined || detail.run.endedAt !== null) return detail;
+  const { runId } = detail.run;
+  const byId = new Map(live.runs.map((run) => [run.runId, run]));
+  const asking = new Set(live.questions.map((question) => question.runId));
+  const asksBelow = live.runs.flatMap((run) => {
+    if (run.endedAt !== null || !(asking.has(run.runId) || asksInThread(run))) return [];
+    let top: WorkflowRun | undefined = run;
+    for (const seen = new Set<string>(); top !== undefined && !seen.has(top.runId);) {
+      seen.add(top.runId);
+      if (top.parentRunId === runId) {
+        return top.parentStep === null
+          ? []
+          : [{ step: top.parentStep, workflow: run.workflow, runId: run.runId }];
+      }
+      top = top.parentRunId === null ? undefined : byId.get(top.parentRunId);
+    }
+    return [];
+  });
+  return asksBelow.length === 0 ? detail : { ...detail, asksBelow };
+}
+
+/** Which workflows below a step of an automation's run wait for an answer, one line for each. */
+export const stepAsksLines = (
+  detail: WorkflowRunFollowed,
+  step: string,
+  resolve: M = mFallback,
+): ReadonlyArray<{ readonly text: string; readonly runId: string }> =>
+  (detail.asksBelow ?? []).flatMap((each) =>
+    each.step === step
+      ? [
+          {
+            runId: each.runId,
+            text: resolve(
+              msg`The workflow “${{ workflow: each.workflow }}”, started by this step, is waiting for your answer.`,
+            ),
+          },
+        ]
+      : [],
+  );
+
 /**
  * Which paused workflows hold up a step of an automation's run, one line for each, and when it
  * goes on; none when nothing does.
@@ -1235,6 +1290,36 @@ export function workflowPauseNote(
     isDoubt: true,
     choices: null,
   };
+}
+
+const quotedNames = (names: ReadonlyArray<string>) => names.map((name) => `“${name}”`).join(", ");
+
+/**
+ * Why a step could not start its workflow on what it gives it, for a `badPayload`, and what to do.
+ * It names the workflow's own fields, never what they were given.
+ */
+export function workflowMisfitText(failure: WorkflowStepFailure, resolve: M = mFallback): string {
+  const { missing = [], wrong = [], takes = [] } = failure.misfit ?? {};
+  const workflow = failure.name ?? "…";
+  return [
+    resolve(
+      msg`The workflow “${{ workflow }}” was not started: it does not take what this step gives it.`,
+    ),
+    ...(missing.length === 0
+      ? []
+      : [resolve(msg`It gets nothing for ${{ fields: quotedNames(missing) }}.`)]),
+    ...(wrong.length === 0
+      ? []
+      : [resolve(msg`It cannot use what it gets for ${{ fields: quotedNames(wrong) }}.`)]),
+    ...(takes.length === 0
+      ? []
+      : [resolve(msg`It needs JSON with its own fields: ${{ fields: quotedNames(takes) }}.`)]),
+    resolve(
+      msg(
+        "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.",
+      ),
+    ),
+  ].join(" ");
 }
 
 /** Why a step failed, in a line: what became of its write where that is known, else its error. */

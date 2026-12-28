@@ -473,6 +473,11 @@
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
+  "84e2491dc0e99d9f": [
+    "O workflow “",
+    ["workflow"],
+    "”, iniciado por esta etapa, espera sua resposta."
+  ],
   "62544f1a54b2f0e6": [
     "O workflow “",
     ["workflow"],
@@ -532,6 +537,15 @@
     ["service"],
     " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
   ],
+  "8db30356807eab21": [
+    "O workflow “",
+    ["workflow"],
+    "” não foi iniciado: ele não aceita o que esta etapa fornece."
+  ],
+  "0c207baa02dc085d": ["Ele não recebe nada para ", ["fields"], "."],
+  "102401e80255e486": ["Ele não pode usar o que recebe para ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Ele precisa de JSON com seus próprios campos: ", ["fields"], "."],
+  "0a754201804a45f6": "Para continuar esta execução, altere o workflow e retome. Para as próximas, corrija a etapa e aplique a alteração.",
   "b704f391be2a449f": [
     [
       "count",
@@ -9706,6 +9720,7 @@
   "5720adb7685abf3b": "Não se sabe de antemão",
   "9837760fcc366780": "O teste passou por aqui",
   "f534f0a31bee9139": "Falta algo",
+  "7ecdff2691687619": "Uma informação ficará vazia",
   "e41ca0c0c13ad401": ["Continua com “", ["name"], "”"],
   "18e59ad8bd829de9": "As etapas da automação",
   "d14a69aabac45068": "Diminuir zoom",
@@ -10195,6 +10210,7 @@
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
   "bc89262b027859b2": "em andamento…",
+  "ba27e75745f82902": "o workflow dela espera sua resposta",
   "1075544af90c5aec": "o workflow dela está pausado",
   "7a21a9d834c0c058": "aguarda sua resposta",
   "51d072c6f7316423": "aguarda antes de continuar",
@@ -10801,6 +10817,7 @@
   "eab6f4cffa02b820": "a issue ou o pull request não foi encontrado",
   "0fb02f578def3218": ["o estado “", ["state"], "” não existe mais"],
   "1644b974a74f0209": ["o workflow “", ["workflow"], "” não foi encontrado"],
+  "9e793f640d0e7916": ["o workflow “", ["workflow"], "” não aceita o que recebe"],
   "524a3cd508fb343b": [["service"], " só deixa esta conta ler"],
   "73656ccc30e12da8": ["“", ["text"], "” não é um número"],
   "027c6bb9809e0a84": "merge não aprovado",

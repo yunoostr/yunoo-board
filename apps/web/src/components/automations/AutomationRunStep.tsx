@@ -11,7 +11,9 @@ import {
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import {
+  stepAsksLines,
   stepPausedLines,
+  type WorkflowRunFollowed,
   isMachineInDoubt,
   workflowPauseNote,
 } from "@yunoo/client-runtime/workflows";
@@ -76,7 +78,7 @@ export function useRanLine() {
   const { moment } = useMoments();
   const opening = useOpening();
   const withheld = useWithheldText();
-  const lineOf = (step: AutomationStep | null, detail: WorkflowRunDetail): string | null => {
+  const lineOf = (step: AutomationStep | null, detail: WorkflowRunFollowed): string | null => {
     const ran = step === null ? ranTrigger(detail) : ranStep(detail, step);
     const result = ran.main?.result ?? null;
     switch (ran.state) {
@@ -92,7 +94,11 @@ export function useRanLine() {
         return step?.type === "bot" ? null : gt`running…`;
       case "waiting":
         if (step?.type === "bot") return null;
-        if (step?.type === "workflow") return gt`its workflow is paused`;
+        if (step?.type === "workflow") {
+          return detail.asksBelow?.some((each) => each.step === step.id) === true
+            ? gt`its workflow is waiting for your answer`
+            : gt`its workflow is paused`;
+        }
         if (step?.type !== "wait") return gt`waiting for your answer`;
         return ran.until === null
           ? gt`waiting before it goes on`
@@ -138,7 +144,7 @@ export function useRanLine() {
     }
   };
   /** Null, the step is what started the run. */
-  return (step: AutomationStep | null, detail: WorkflowRunDetail): string | null => {
+  return (step: AutomationStep | null, detail: WorkflowRunFollowed): string | null => {
     const line = lineOf(step, detail);
     if (line !== null) return opening(withheld(line));
     if (step === null) return null;
@@ -156,6 +162,7 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "missingProject",
   "missingState",
   "missingWorkflow",
+  "badPayload",
   "notANumber",
   "notApproved",
   "newCommits",
@@ -224,7 +231,7 @@ export function AutomationRunStep(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: AutomationId;
   readonly graph: AutomationGraph;
-  readonly detail: WorkflowRunDetail;
+  readonly detail: WorkflowRunFollowed;
   /** The issue or the pull request that started the run. */
   readonly item: AutomationTryItem | undefined;
   readonly results: Results;
@@ -362,12 +369,13 @@ export function AutomationRunStep(props: {
   const thread =
     run?.thread ??
     (step?.type === "prompt" ? promptThread(main?.result, props.environmentId) : null);
+  const asks = step !== null && state === "waiting" ? stepAsksLines(detail, step.id, m) : [];
   const paused = step !== null && state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);
-  const runLink = (runId: string) => (
+  const runLink = (runId: string, label: string) => (
     <Link {...workflowRunLink(props.environmentId, { runId })} className={LINK}>
-      {gt`Open the workflow's run`}
+      {label}
       <ArrowUpRightIcon aria-hidden className="size-3.5" />
     </Link>
   );
@@ -514,12 +522,18 @@ export function AutomationRunStep(props: {
         {step?.type === "bot" && run !== null && state !== "failed" && state !== "cut" ? (
           <BotStepResult bots={props.bots} step={step} run={run} />
         ) : null}
-        {paused.length === 0 ? null : (
+        {asks.length + paused.length === 0 ? null : (
           <Part title={gt`What it waits for`}>
+            {asks.map(({ text, runId }) => (
+              <Fragment key={runId}>
+                <p>{withheld(text)}</p>
+                {runLink(runId, gt`Reply`)}
+              </Fragment>
+            ))}
             {paused.map(({ text, runId }) => (
               <Fragment key={runId ?? ""}>
                 <p>{withheld(text)}</p>
-                {runId === undefined ? null : runLink(runId)}
+                {runId === undefined ? null : runLink(runId, gt`Open the workflow's run`)}
               </Fragment>
             ))}
           </Part>
@@ -531,7 +545,7 @@ export function AutomationRunStep(props: {
                 gt`The workflow “${{ workflow: step.workflow ?? "" }}” was stopped before the end. The automation went on without its result.`,
               )}
             </p>
-            {started === undefined ? null : runLink(started.runId)}
+            {started === undefined ? null : runLink(started.runId, gt`Open the workflow's run`)}
           </div>
         ) : null}
         {step?.type === "condition" && state === "done" ? (

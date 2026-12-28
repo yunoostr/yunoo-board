@@ -482,6 +482,11 @@
   "3f4c4394275ba960": ["Oczekuje na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
+  "84e2491dc0e99d9f": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez ten krok, czeka na Twoją odpowiedź."
+  ],
   "62544f1a54b2f0e6": [
     "Workflow „",
     ["workflow"],
@@ -545,6 +550,15 @@
     ["service"],
     " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
   ],
+  "8db30356807eab21": [
+    "Workflow „",
+    ["workflow"],
+    "” nie został uruchomiony: nie przyjmuje tego, co daje mu ten krok."
+  ],
+  "0c207baa02dc085d": ["Nic nie otrzymuje dla: ", ["fields"], "."],
+  "102401e80255e486": ["Nie może użyć tego, co otrzymuje dla: ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Potrzebuje JSON z własnymi polami: ", ["fields"], "."],
+  "0a754201804a45f6": "Aby kontynuować to uruchomienie, zmień workflow, a potem wznów. Dla następnych uruchomień popraw krok i zastosuj zmianę.",
   "b704f391be2a449f": [
     [
       "count",
@@ -10612,6 +10626,7 @@
   "5720adb7685abf3b": "Nie wiadomo z góry",
   "9837760fcc366780": "Próba przeszła przez ten krok",
   "f534f0a31bee9139": "Czegoś brakuje",
+  "7ecdff2691687619": "Jedna informacja będzie pusta",
   "e41ca0c0c13ad401": ["Dalej z „", ["name"], "”"],
   "18e59ad8bd829de9": "Kroki automatyzacji",
   "d14a69aabac45068": "Pomniejsz",
@@ -11108,6 +11123,7 @@
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
+  "ba27e75745f82902": "jego workflow czeka na Twoją odpowiedź",
   "1075544af90c5aec": "jego workflow jest wstrzymany",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
   "51d072c6f7316423": "czeka przed dalszym ciągiem",
@@ -11767,6 +11783,7 @@
   "eab6f4cffa02b820": "nie znaleziono zgłoszenia lub pull requesta",
   "0fb02f578def3218": ["stan „", ["state"], "” już nie istnieje"],
   "1644b974a74f0209": ["nie znaleziono workflow „", ["workflow"], "”"],
+  "9e793f640d0e7916": ["workflow „", ["workflow"], "” nie przyjmuje tego, co otrzymuje"],
   "524a3cd508fb343b": [["service"], " pozwala temu kontu tylko czytać"],
   "73656ccc30e12da8": ["„", ["text"], "” to nie liczba"],
   "027c6bb9809e0a84": "scalenie niezatwierdzone",

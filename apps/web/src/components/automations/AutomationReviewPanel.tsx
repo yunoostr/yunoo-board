@@ -700,7 +700,10 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
       <footer className="flex flex-col gap-3 border-t px-5 py-4">
         {props.held === null ? null : <div className="text-sm">{props.held}</div>}
         {props.error === null ? null : (
-          <p role="alert" className="text-sm text-destructive-foreground">
+          <p
+            role="alert"
+            className="max-h-40 overflow-y-auto text-sm whitespace-pre-line text-destructive-foreground wrap-anywhere"
+          >
             {props.error}
           </p>
         )}

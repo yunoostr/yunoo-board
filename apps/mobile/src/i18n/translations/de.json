@@ -4730,6 +4730,11 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "84e2491dc0e99d9f": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, wartet auf Ihre Antwort."
+  ],
   "62544f1a54b2f0e6": [
     "Der Workflow „",
     ["workflow"],
@@ -4796,6 +4801,15 @@
     ["service"],
     " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
   ],
+  "8db30356807eab21": [
+    "Der Workflow „",
+    ["workflow"],
+    "“ wurde nicht gestartet: Er nimmt nicht an, was dieser Schritt ihm gibt."
+  ],
+  "0c207baa02dc085d": ["Er erhält nichts für ", ["fields"], "."],
+  "102401e80255e486": ["Er kann nicht verwenden, was er für ", ["fields"], " erhält."],
+  "2daa51a2019bdec9": ["Er braucht JSON mit seinen eigenen Feldern: ", ["fields"], "."],
+  "0a754201804a45f6": "Um diesen Durchlauf fortzusetzen, ändern Sie den Workflow und setzen Sie dann fort. Für die nächsten Durchläufe korrigieren Sie den Schritt und wenden die Änderung an.",
   "b704f391be2a449f": [
     [
       "count",
@@ -11039,6 +11053,7 @@
   "eab6f4cffa02b820": "das Issue oder der Pull Request wurde nicht gefunden",
   "0fb02f578def3218": ["der Status „", ["state"], "“ existiert nicht mehr"],
   "1644b974a74f0209": ["der Workflow „", ["workflow"], "“ wurde nicht gefunden"],
+  "9e793f640d0e7916": ["der Workflow „", ["workflow"], "“ nimmt nicht an, was er erhält"],
   "524a3cd508fb343b": [["service"], " lässt dieses Konto nur lesen"],
   "73656ccc30e12da8": ["„", ["text"], "“ ist keine Zahl"],
   "027c6bb9809e0a84": "Merge nicht genehmigt",

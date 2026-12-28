@@ -78,6 +78,16 @@ export function canvasTree(graph: AutomationGraph): {
   return { root, loose };
 }
 
+/** What starts it, then its steps, in the order the canvas draws them. */
+export function drawnOrder(graph: AutomationGraph): ReadonlyArray<string> {
+  const { root, loose } = canvasTree(graph);
+  const below = (node: CanvasNode): ReadonlyArray<string> => [
+    node.id,
+    ...node.paths.flatMap((path) => (path.kind === "step" ? below(path.node) : [])),
+  ];
+  return [root, ...loose].flatMap(below);
+}
+
 /** Never one a step had before: a later step, or a run, can still name a step taken out. */
 export const freshStepId = (type: string) =>
   `${type}-${randomUUID().replaceAll("-", "").slice(0, 12)}`;

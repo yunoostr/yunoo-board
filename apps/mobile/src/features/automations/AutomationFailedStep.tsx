@@ -40,6 +40,7 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "missingProject",
   "missingState",
   "missingWorkflow",
+  "badPayload",
   "notANumber",
   "notApproved",
   "newCommits",

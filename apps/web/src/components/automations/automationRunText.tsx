@@ -7,7 +7,11 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
-import { workflowPauseNote, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import {
+  workflowMisfitText,
+  workflowPauseNote,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -94,6 +98,8 @@ export function useFailureText() {
         return gt`the state “${{ state: name }}” no longer exists`;
       case "missingWorkflow":
         return gt`the workflow “${{ workflow: name }}” was not found`;
+      case "badPayload":
+        return gt`the workflow “${{ workflow: name }}” does not take what it is given`;
       case "readOnly":
         return gt`${{ service }} lets this account read only`;
       case "notANumber":
@@ -146,6 +152,8 @@ export function useFailureText() {
         return gt`The step moves the issue to “${{ state: name }}”, and ${{ service }} no longer has this state.`;
       case "missingWorkflow":
         return gt`The step starts the workflow “${{ workflow: name }}”, and it is not on this computer.`;
+      case "badPayload":
+        return withheld(workflowMisfitText(failure, m));
       case "readOnly":
         return gt`The ${{ service }} account can read there, not write.`;
       case "notANumber":

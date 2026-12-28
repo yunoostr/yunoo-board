@@ -20,6 +20,20 @@ import * as KnownSecrets from "./KnownSecrets.ts";
 
 const isGraph = Schema.is(AutomationGraph);
 
+it("withholds a secret from the names of the fields a workflow could not take", () => {
+  const mask = KnownSecrets.maskOf({
+    text: (text) => text.replaceAll("hunter22", "•••"),
+    cut: (text, at) => Math.min(text.length, at),
+  });
+  assert.deepStrictEqual(
+    KnownSecrets.maskedFailure(mask, {
+      code: "badPayload",
+      misfit: { missing: ["hunter22"], wrong: ["a.hunter22"], takes: ["title"] },
+    }),
+    { code: "badPayload", misfit: { missing: ["•••"], wrong: ["a.•••"], takes: ["title"] } },
+  );
+});
+
 /** A server whose secrets folder is `write`'s to fill. */
 const withSecrets = <A, E>(
   use: (
