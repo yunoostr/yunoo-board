@@ -1,12 +1,15 @@
 import { type BotTask, taskDotThread } from "@yunoo/client-runtime/state/botStatus";
-import { useGT } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { Platform, Pressable, type PressableProps, View } from "react-native";
 
 import { ThreadDot, useThreadDot } from "../../components/ThreadDot";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
+import { threadGroupChoice, threadGroupMenuActions } from "../threads/thread-group-menu";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
+import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import {
   botTaskAccessibilityLabel,
   botTaskMessage,
@@ -51,6 +54,10 @@ function TaskBody(props: {
   readonly task: BotTask;
   readonly info: RowInfo;
   readonly input: ThreadRowBodyInput;
+  /** `input.onPress`, or the menu's own around it: iOS drops the press that opened the menu. */
+  readonly onPress: PressableProps["onPress"];
+  /** Set by the iOS menu, to tell a new touch from the one that opened it. */
+  readonly onTouchStart?: PressableProps["onTouchStart"];
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
 }) {
@@ -76,7 +83,8 @@ function TaskBody(props: {
         "flex-row items-start gap-3 bg-screen px-5 py-3 active:opacity-70",
         threadRowIsFaded(state.dot, info) && "opacity-60",
       )}
-      onPress={input.onPress}
+      onPress={props.onPress}
+      onTouchStart={props.onTouchStart}
       onLongPress={props.onLongPress}
     >
       {input.selection === null ? null : (
@@ -117,32 +125,43 @@ function TaskBody(props: {
 }
 
 /** A task of a bot with the swipe actions, the menu and the selection of the thread list. */
-export function BotTaskRow(props: { readonly task: BotTask; readonly now: number }) {
+export function BotTaskRow(props: {
+  readonly task: BotTask;
+  readonly now: number;
+  readonly groupActions: ThreadGroupActions | null;
+}) {
   const { thread } = props.task;
   const label = useTaskLabel(props.task);
   return (
     <ThreadGestureRow
       accessibilityLabel={label}
       hideNewThreadOnBranch
+      groupActions={props.groupActions}
       thread={thread}
       now={props.now}
       timeAt={thread.updatedAt}
       showEnvironment={false}
-      renderBody={(input, info) => <TaskBody task={props.task} info={info} input={input} />}
+      renderBody={(input, info) => (
+        <TaskBody task={props.task} info={info} input={input} onPress={input.onPress} />
+      )}
     />
   );
 }
 
-/** A task of a bot whose machine does not answer: it opens, nothing else. */
+/** A task that only opens: on the page of a bot whose machine does not answer, and on the bot's sheet, where its menu moves it between groups. */
 export function BotTaskReadOnlyRow(props: {
   readonly task: BotTask;
   readonly now: number;
+  readonly groupActions: ThreadGroupActions | null;
   readonly onPress: () => void;
 }) {
-  const time = useTimeText(props.task.thread.updatedAt, props.now);
+  const m = useMessages();
+  const { groupActions } = props;
+  const { thread } = props.task;
+  const time = useTimeText(thread.updatedAt, props.now);
   const label = useTaskLabel(props.task);
   const info = { time, settled: false, snoozed: false };
-  return (
+  const body = (
     <TaskBody
       task={props.task}
       info={info}
@@ -152,6 +171,24 @@ export function BotTaskReadOnlyRow(props: {
         selection: null,
         onPress: props.onPress,
       }}
+      onPress={props.onPress}
     />
+  );
+  if (groupActions === null) return body;
+  return (
+    <Menu
+      accessibilityLabel={label(info)}
+      actions={threadGroupMenuActions(
+        { thread, groups: groupActions.groups, inlineSections: Platform.OS === "ios" },
+        m,
+      )}
+      onPressAction={({ nativeEvent }) => {
+        const choice = threadGroupChoice(nativeEvent.event);
+        if (choice !== null) groupActions.changeThread(thread, choice);
+      }}
+      shouldOpenOnLongPress
+    >
+      {body}
+    </Menu>
   );
 }

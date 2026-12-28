@@ -53,6 +53,7 @@ import {
   promoteQueuedRun,
   revertThreadCheckpoint,
   resumeThreadQueue,
+  setThreadGroup,
   startThreadTurn,
   stopThreadSession,
 } from "./commands.ts";
@@ -613,6 +614,51 @@ describe("V2 environment commands", () => {
       expect(sendFiber.pollUnsafe()).toBeDefined();
       expect((yield* Fiber.join(sendFiber))._tag).toBe("EnvironmentRpcUnavailableError");
       expect(commands.map((command) => command.commandId)).toEqual(["command-unanswered"]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("drops a group change it could not send or confirm: it never goes out later", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const supervisor = yield* makeSupervisor({ commands, projects: [] });
+      const healthySession = Option.getOrThrow(yield* SubscriptionRef.get(supervisor.session));
+      const change = (commandId: string) =>
+        setThreadGroup({
+          commandId: CommandId.make(commandId),
+          threadId: v2ThreadId,
+          group: { id: "pay", name: "Payment" },
+          expectedGroup: null,
+        }).pipe(
+          Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+          Effect.flip,
+        );
+
+      yield* SubscriptionRef.set(supervisor.session, Option.none());
+      expect((yield* change("command-offline"))._tag).toBe("EnvironmentRpcUnavailableError");
+
+      const lostClient = {
+        ...healthySession.client,
+        [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
+          Effect.gen(function* () {
+            commands.push(command);
+            yield* SubscriptionRef.set(supervisor.session, Option.none());
+            return yield* new RpcClientError.RpcClientError({
+              reason: new RpcClientError.RpcClientDefect({
+                message: "socket closed",
+                cause: new Error("socket closed"),
+              }),
+            });
+          }),
+      } as unknown as WsRpcProtocolClient;
+      yield* SubscriptionRef.set(
+        supervisor.session,
+        Option.some({ ...healthySession, client: lostClient }),
+      );
+      expect((yield* change("command-lost"))._tag).toBe("RpcClientError");
+
+      yield* SubscriptionRef.set(supervisor.session, Option.some(healthySession));
+      yield* TestClock.adjust("2 minutes");
+      expect(commands.map((command) => command.commandId)).toEqual(["command-lost"]);
     }).pipe(Effect.provide(layerTestRandom)),
   );
 

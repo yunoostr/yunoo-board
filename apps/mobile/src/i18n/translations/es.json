@@ -15110,5 +15110,36 @@
   "b78caf7208c153bf": "Falló: límite de uso alcanzado",
   "74314e937c421c09": "Sin empezar",
   "81637e5d81ca080e": "Conectando",
-  "290697130e4e1406": "Reconectando"
+  "290697130e4e1406": "Reconectando",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Hilos terminados: ", ["done"], " de ", ["count"]],
+        "other": ["Hilos terminados: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "e383e5fef833243b": "Cambiar nombre del grupo",
+  "016a8894ec3445da": "Desagrupar hilos",
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
+  "f5abe37d221769d7": "Nuevo grupo…",
+  "c15e52da0ef2e91b": "Mover a un grupo…",
+  "f6781685f0d26730": "Añadir a un grupo…",
+  "acddde18cffaf642": "Mover a un grupo",
+  "3f6d72fd4277b411": "Añadir a un grupo",
+  "78b96e6088c4cb45": "Quitar del grupo",
+  "109d9b2e249f0b3b": "No se pudieron actualizar algunos hilos",
+  "8cb420b682e45210": "Nuevo grupo",
+  "1d712cbfb1c36bc6": "Nombre del grupo",
+  "eb26bc25a3c88d0a": "Crear",
+  "241b018fe3e32d4f": "Cambiar nombre",
+  "5d2aa48d77e7bf58": "Solo desaparece el grupo. Sus hilos se conservan y los que están en marcha continúan.",
+  "8011c2eacf6e2360": "No se pudo cambiar el grupo del hilo",
+  "5636903958eb342a": "No se pudo crear el grupo",
+  "31c3d13236056434": "No se pudo cambiar el nombre del grupo",
+  "81d61ac6aee74e08": "No se pudieron desagrupar los hilos",
+  "9da603fe8e28d694": ["El nombre de un grupo tiene de 1 a ", ["max"], " caracteres."],
+  "63e30d66923c4252": "Desagrupar"
 }
