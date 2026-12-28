@@ -373,7 +373,7 @@ export function AutomationRunStep(props: {
   const paused = step !== null && state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);
-  const runLink = (runId: string, label = gt`Open the workflow's run`) => (
+  const runLink = (runId: string, label: string) => (
     <Link {...workflowRunLink(props.environmentId, { runId })} className={LINK}>
       {label}
       <ArrowUpRightIcon aria-hidden className="size-3.5" />
@@ -533,7 +533,7 @@ export function AutomationRunStep(props: {
             {paused.map(({ text, runId }) => (
               <Fragment key={runId ?? ""}>
                 <p>{withheld(text)}</p>
-                {runId === undefined ? null : runLink(runId)}
+                {runId === undefined ? null : runLink(runId, gt`Open the workflow's run`)}
               </Fragment>
             ))}
           </Part>
@@ -545,7 +545,7 @@ export function AutomationRunStep(props: {
                 gt`The workflow “${{ workflow: step.workflow ?? "" }}” was stopped before the end. The automation went on without its result.`,
               )}
             </p>
-            {started === undefined ? null : runLink(started.runId)}
+            {started === undefined ? null : runLink(started.runId, gt`Open the workflow's run`)}
           </div>
         ) : null}
         {step?.type === "condition" && state === "done" ? (
