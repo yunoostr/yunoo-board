@@ -706,6 +706,11 @@ export class WorkflowStore extends Context.Service<
     /** The hook's token: the one kept for it, or `fresh` from now on. */
     readonly hookToken: (hookId: string, fresh: string) => Effect.Effect<string>;
     readonly steps: (runId: string) => Effect.Effect<ReadonlyArray<StepRow>>;
+    /** The actions the engine has a result of, in the order it stored them. */
+    readonly actionsDone: (
+      engineTag: string,
+      runId: string,
+    ) => Effect.Effect<ReadonlyArray<string>>;
     /** Whether the run's step of that name waits for a place in a pool. */
     readonly queuesForPlace: (runId: string, name: string) => Effect.Effect<boolean>;
     /**
@@ -2559,6 +2564,16 @@ export const make = Effect.gen(function* () {
         SELECT 1 FROM workflow_steps WHERE run_id = ${runId} AND name = ${name} AND kind = 'queue'
       `.pipe(Effect.orDie);
       return rows.length > 0;
+    }),
+    actionsDone: Effect.fn("WorkflowStore.actionsDone")(function* (engineTag, runId) {
+      // The engine's own table: it tells a result by its action, but not when it was stored.
+      const rows = yield* sql<{ name: string }>`
+        SELECT payload ->> '$.name' AS name FROM cluster_messages
+        WHERE entity_type = ${`Workflow/${engineTag}`} AND entity_id = ${runId}
+          AND tag = 'activity' AND last_reply_id IS NOT NULL
+        ORDER BY last_reply_id
+      `.pipe(Effect.orDie);
+      return rows.map(({ name }) => name);
     }),
     steps: Effect.fn("WorkflowStore.steps")(function* (runId) {
       // A resumed run waiting to take back a held place is queued at that step again, but the

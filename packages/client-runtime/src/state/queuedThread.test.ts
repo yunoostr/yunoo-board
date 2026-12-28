@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  MessageId,
   type OrchestrationV2ThreadQueueHold,
   type OrchestrationV2ThreadShell,
   ProjectId,
@@ -15,10 +16,12 @@ import {
   awaitableThreads,
   queuedThreadLinkLabel,
   queuedThreadLoopSentence,
+  queuedThreadMessage,
   queuedThreadSentence,
   queuedThreadTitle,
   queuedThreadView,
 } from "./queuedThread.ts";
+import { buildThreadFeed } from "../work-log/threadFeed.ts";
 
 const environmentId = EnvironmentId.make("primary");
 const id = (name: string) => ThreadId.make(name);
@@ -388,4 +391,33 @@ it("offers the threads that can still finish, the closest first", () => {
       ({ title }) => title,
     ),
   ).toEqual(["Accounts", "Neighbour", "Elsewhere"]);
+});
+
+it("shows the kept message in the thread, with who sent it", () => {
+  const queuedAt = "2026-12-28T10:00:00.000Z";
+  const message = queuedThreadMessage({
+    createdBy: "agent",
+    creationSource: "mcp",
+    queue: {
+      queuedAt,
+      waitsFor: [],
+      hold: { type: "place" },
+      message: {
+        messageId: MessageId.make("kept"),
+        text: "Add the addresses",
+        attachments: [],
+        senderThreadId: id("boss"),
+      },
+    },
+  });
+  const feed = buildThreadFeed([], {
+    anchoredMessages: [{ ...message!, role: "user", streaming: false, updatedAt: queuedAt }],
+  });
+  expect(feed).toMatchObject([
+    {
+      type: "message",
+      id: "kept",
+      message: { text: "Add the addresses", createdBy: "agent", senderThreadId: "boss" },
+    },
+  ]);
 });

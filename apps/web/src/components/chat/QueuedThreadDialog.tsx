@@ -1,16 +1,13 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
-  awaitableThreads,
-  queuedThreadLinkLabel,
+  awaitableThreadChoices,
   queuedThreadLoopSentence,
-  queuedThreadView,
 } from "@yunoo/client-runtime/state/queued-thread";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import { resolveThreadDot, type ThreadDotState } from "@yunoo/client-runtime/state/thread-dot";
 import type { ThreadId } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
@@ -36,16 +33,6 @@ import { Input } from "../ui/input";
 /** Past this many threads, the list gets a search field. */
 const SEARCH_FROM = 8;
 
-interface Choice {
-  readonly threadId: ThreadId;
-  readonly title: string;
-  readonly state: ThreadDotState | null;
-  /** Its group or project, when the queued thread is not in it. */
-  readonly place: string | null;
-  /** Said when the dot alone would not tell: the thread will never finish. */
-  readonly note: string | null;
-}
-
 /** Chooses the threads a queued one starts after. Saving puts a removed one back in the queue. */
 export function QueuedThreadDialog(props: {
   readonly thread: EnvironmentThreadShell;
@@ -69,47 +56,7 @@ export function QueuedThreadDialog(props: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const candidates = awaitableThreads(
-    opened,
-    threads,
-    new Set(bots.flatMap((bot) => (bot.mainThreadId === undefined ? [] : [bot.mainThreadId]))),
-  );
-  const listed = new Set(candidates.map((candidate) => candidate.id));
-  const links = queuedThreadView(opened, threads)?.waitsFor ?? [];
-  const notes = new Map(
-    links.map((link) => [
-      link.threadId,
-      link.blocker === null ? null : queuedThreadLinkLabel(link, messages),
-    ]),
-  );
-  const choices: ReadonlyArray<Choice> = [
-    // Deleted, archived or finished long ago: still there to be taken out.
-    ...links
-      .filter((link) => !listed.has(link.threadId))
-      .map(({ threadId, title, state }) => ({
-        threadId,
-        title,
-        state,
-        place: null,
-        note: notes.get(threadId) ?? null,
-      })),
-    ...candidates.map((candidate) => ({
-      threadId: candidate.id,
-      title: candidate.title,
-      state: resolveThreadDot(candidate),
-      place:
-        candidate.group != null && candidate.group.id !== opened.group?.id
-          ? candidate.group.name
-          : candidate.projectId === opened.projectId
-            ? null
-            : (projects.find(
-                (project) =>
-                  project.environmentId === candidate.environmentId &&
-                  project.id === candidate.projectId,
-              )?.title ?? null),
-      note: notes.get(candidate.id) ?? null,
-    })),
-  ];
+  const choices = awaitableThreadChoices(opened, threads, bots, projects, messages);
   const needle = query.trim().toLocaleLowerCase();
   const shown = choices.filter(({ title, place }) =>
     `${title} ${place ?? ""}`.toLocaleLowerCase().includes(needle),

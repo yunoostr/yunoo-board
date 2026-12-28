@@ -1352,8 +1352,9 @@ it.effect("a signal to a paused run is kept for the resume and does not run the 
           "delivered",
         );
         yield* workflows.resume(runId);
-        const again = yield* workflows.waitFor(runId, (run) => run.pauses === 2);
-        assert.equal(again.status, "paused");
+        // Not by its count of pauses in a row: the wait ends beside the step, and starts it again.
+        yield* workflows.waitFor(runId, status("paused"));
+        assert.equal((yield* Ref.get(counts))["bad tries"], 2);
         yield* workflows.resume(runId);
         const done = yield* workflows.waitFor(runId, status("completed", "paused"));
         assert.deepStrictEqual([done.status, done.result], ["completed", "1 x"]);

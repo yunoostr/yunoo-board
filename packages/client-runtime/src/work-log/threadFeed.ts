@@ -162,6 +162,11 @@ export interface LocalThreadMessage {
   readonly text: string;
   readonly context?: OrchestrationMessageContext | undefined;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
+  /** Who sent it, when it was not the user of this device. */
+  readonly origin?: Pick<
+    ThreadFeedMessage,
+    "createdBy" | "creationSource" | "scheduledTaskId" | "senderThreadId"
+  >;
   readonly streaming: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -3137,6 +3142,7 @@ export function buildThreadFeed(
         role: message.role === "assistant" ? "assistant" : "user",
         text: message.text,
         ...(message.context ? { context: message.context } : {}),
+        ...message.origin,
         attachments: message.attachments ?? [],
         runId: null,
         streaming: message.streaming,
