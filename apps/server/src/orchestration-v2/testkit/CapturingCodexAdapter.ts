@@ -41,7 +41,7 @@ export const makeCapturingCodexAdapter = (
   options: {
     readonly response: string;
     readonly modelSelection: ModelSelection;
-    /** Holds each turn open until this completes, so a test can act mid-turn. */
+    /** Holds each turn open until this completes or it is interrupted, so a test can act mid-turn. */
     readonly holdTurn?: Effect.Effect<void>;
   },
 ) =>
@@ -68,7 +68,7 @@ export const makeCapturingCodexAdapter = (
         };
         const providerTurnUpdate = (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
-          status: "running" | "completed",
+          status: "running" | "completed" | "interrupted",
           startedAt: DateTime.Utc,
           completedAt: DateTime.Utc | null,
         ): ProviderAdapter.ProviderAdapterV2Event => ({
@@ -90,14 +90,18 @@ export const makeCapturingCodexAdapter = (
             completedAt,
           },
         });
-        const finishTurn = (turnInput: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+        const held = new Map<ProviderTurnId, ProviderAdapter.ProviderAdapterV2TurnInput>();
+        const finishTurn = (
+          turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+          status: "completed" | "interrupted" = "completed",
+        ) =>
           Effect.gen(function* () {
             const eventTime = yield* DateTime.now;
             const providerTurnId = ProviderTurnId.make(
               `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
             );
             yield* PubSub.publishAll(events, [
-              providerTurnUpdate(turnInput, "completed", eventTime, eventTime),
+              providerTurnUpdate(turnInput, status, eventTime, eventTime),
               {
                 type: "turn_item.updated",
                 driver,
@@ -132,7 +136,7 @@ export const makeCapturingCodexAdapter = (
                 providerThreadId: turnInput.providerThread.id,
                 providerTurnId,
                 runOrdinal: turnInput.runOrdinal,
-                status: "completed",
+                status,
                 failure: null,
                 threadDisposition: "reusable",
               },
@@ -188,15 +192,28 @@ export const makeCapturingCodexAdapter = (
                   events,
                   providerTurnUpdate(turnInput, "running", yield* DateTime.now, null),
                 );
+                const id = ProviderTurnId.make(
+                  `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
+                );
+                held.set(id, turnInput);
                 yield* Effect.forkDetach(
-                  options.holdTurn.pipe(Effect.andThen(finishTurn(turnInput))),
+                  options.holdTurn.pipe(
+                    Effect.andThen(
+                      Effect.suspend(() => (held.delete(id) ? finishTurn(turnInput) : Effect.void)),
+                    ),
+                  ),
                 );
                 return;
               }
               yield* finishTurn(turnInput);
             }),
           steerTurn: () => Effect.void,
-          interruptTurn: () => Effect.void,
+          interruptTurn: ({ providerTurnId }) =>
+            Effect.suspend(() => {
+              const turnInput = held.get(providerTurnId);
+              held.delete(providerTurnId);
+              return turnInput === undefined ? Effect.void : finishTurn(turnInput, "interrupted");
+            }),
           respondToRuntimeRequest: () => Effect.void,
           readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in this test"),
           rollbackThread: () => unimplemented("rollbackThread unused in this test"),

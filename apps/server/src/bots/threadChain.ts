@@ -168,22 +168,16 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       WHERE task.subagent_id IS NULL OR task.child_thread_id IS NOT NULL
     ),
     -- What came back from a copy, unless a person's own message brought it: it counts as of the turn
-    -- it comes from and of the merge, with who asked for the merge. A turn cancelled before it
-    -- started leaves it to the next one that starts.
+    -- it comes from and of the merge, with who asked for the merge. It counts in each turn that was
+    -- given it; until one was, and for a merge from before that was kept, in the one it was meant for.
     merged AS (
       SELECT transfer.source_thread_id AS copy, transfer.payload_json AS payload,
         json_extract(transfer.payload_json, '$.createdAt') AS asked,
         json_extract(source.payload_json, '$.completedAt') AS ended
       FROM orchestration_v2_projection_context_transfers AS transfer
-      JOIN orchestration_v2_projection_runs AS carrier ON carrier.run_id = transfer.target_run_id
-      JOIN orchestration_v2_projection_runs AS run ON run.run_id = (
-        SELECT later.run_id FROM orchestration_v2_projection_runs AS later
-        WHERE later.thread_id = ${id} AND later.ordinal >= carrier.ordinal
-          AND (later.status <> 'queued' OR later.run_id = carrier.run_id)
-          AND NOT (later.status = 'cancelled'
-            AND json_extract(later.payload_json, '$.startedAt') IS NULL)
-        ORDER BY later.ordinal LIMIT 1
-      )
+      JOIN json_each(COALESCE(json_extract(transfer.payload_json, '$.givenToRunIds'),
+        json_array(transfer.target_run_id))) AS given
+      JOIN orchestration_v2_projection_runs AS run ON run.run_id = given.value
       JOIN since ON since.run_id = run.run_id
         AND since.message_id = json_extract(run.payload_json, '$.userMessageId')
       LEFT JOIN orchestration_v2_projection_runs AS source
