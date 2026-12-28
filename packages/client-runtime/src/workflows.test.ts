@@ -442,6 +442,15 @@ describe("workflowPauseNote", () => {
       isDoubt: false,
     });
     expect(note("agentMachineOff")).toMatchObject({
+      outcome: expect.stringContaining("may still be running there"),
+      text: "Resuming waits for Mac again.",
+      isDoubt: false,
+    });
+    expect(
+      workflowPauseNote({ code: "agentMachineOff", name: "Mac", notConfirmed: true }),
+    ).toMatchObject({
+      outcome:
+        "Mac could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions.",
       text: "Resuming waits for Mac again.",
       isDoubt: false,
     });

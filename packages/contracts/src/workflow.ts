@@ -119,6 +119,8 @@ export const WorkflowStepFailure = Schema.Struct({
   skippable: Schema.optional(Schema.Boolean),
   /** With `mayStillWork`: the machine is not asked to stop it, as its turn there is not known. */
   notAsked: Schema.optional(Schema.Boolean),
+  /** With `agentMachineOff`: the machine never confirmed that the agent got its instructions. */
+  notConfirmed: Schema.optional(Schema.Boolean),
   /** What the step was to write can be corrected for this run, with `automations.fixStep`. */
   fixable: Schema.optional(Schema.Boolean),
 });

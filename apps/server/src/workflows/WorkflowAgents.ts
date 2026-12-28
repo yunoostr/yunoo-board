@@ -90,7 +90,7 @@ export const AgentTurn = Schema.Struct({
   turnId: Schema.String,
   /** The linked environment the thread is in. Absent for this one. */
   environment: Schema.optional(Schema.String),
-  /** When the step's first turn started, which its time limit counts from. */
+  /** When it started, or was to start with `away`. A step's time limit counts from its first turn. */
   startedAt: Schema.optional(Schema.Number),
   /** The bot whose task the thread is, on the linked machine it lives on. */
   bot: Schema.optional(Schema.String),

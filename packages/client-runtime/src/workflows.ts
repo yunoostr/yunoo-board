@@ -1056,7 +1056,9 @@ export function workflowPauseNote(
     const machine = failure.name ?? resolve(msg("the other machine"));
     return {
       outcome: resolve(
-        msg`${{ machine }} could not be reached for more than 7 days in all, and this step may still be running there.`,
+        failure.notConfirmed === true
+          ? msg`${{ machine }} could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions.`
+          : msg`${{ machine }} could not be reached for more than 7 days in all, and this step may still be running there.`,
       ),
       text: resolve(msg`Resuming waits for ${{ machine }} again.`),
       said: null,

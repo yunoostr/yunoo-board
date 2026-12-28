@@ -165,6 +165,9 @@ export function useFailureText() {
       case "agentCut":
         return gt`${{ machine: name }} restarted, and the bot was cut off.`;
       case "agentMachineOff":
+        if (failure.notConfirmed === true) {
+          return gt`${{ machine: name }} could not be reached for more than 7 days in all, and has not confirmed that the bot got its instructions.`;
+        }
         return gt`${{ machine: name }} could not be reached for more than 7 days in all. The bot may still be at work there.`;
       case "agentThreadGone":
         return gt`${{ machine: name }} restarted and cut the bot off, and its thread is no longer there to go on in.`;

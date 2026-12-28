@@ -14745,6 +14745,10 @@
   "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
   "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
   "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et n’a pas confirmé que l’agent a reçu ses instructions."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
@@ -14770,6 +14774,10 @@
   "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
   "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
   "f22ae03612a00bed": [["machine"], " a redémarré, et le bot a été coupé."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et n’a pas confirmé que le bot a reçu ses instructions."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " est restée injoignable plus de 7 jours en tout. Le bot y travaille peut-être encore."
