@@ -1141,6 +1141,8 @@ export const layer = Layer.effectContext(
             QUERY_STORE_NAME,
             queryCacheKey(environmentId, key),
           );
+          // As for the shell: a kept list of bots must not be drawn before their kept photos.
+          yield* Effect.promise(() => projectFaviconCache.hydrate());
           const now = yield* Clock.currentTimeMillis;
           return isStoredQuery(stored) &&
             stored.environmentId === environmentId &&
