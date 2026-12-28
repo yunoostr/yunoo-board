@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import {
   ScheduledTask,
+  ScheduledTaskError,
   ScheduledTaskUpsertInput,
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
@@ -60,6 +61,23 @@ it.each(["literal", "{{body.bad", "{{unknown.field}}"])(
     ).toThrow();
   },
 );
+
+describe("ScheduledTask settingsStamp", () => {
+  it("goes without one, as an older server or client does", () => {
+    const { id: _id, createdBy: _by, createdAt: _at, ...input } = storedTask;
+    expect("settingsStamp" in decodeTask(storedTask)).toBe(false);
+    expect("basedOn" in decodeUpsertInput(input)).toBe(false);
+    expect(decodeTask({ ...storedTask, settingsStamp: "a" }).settingsStamp).toBe("a");
+    expect(decodeUpsertInput({ ...input, basedOn: "a" }).basedOn).toBe("a");
+  });
+
+  it("decodes a refusal for a reason it does not know, or none", () => {
+    const decodeError = Schema.decodeUnknownSync(ScheduledTaskError);
+    const refused = { _tag: "ScheduledTaskError", message: "Refused" };
+    expect(decodeError(refused).reason).toBeUndefined();
+    expect(decodeError({ ...refused, reason: "newer" }).reason).toBe("newer");
+  });
+});
 
 describe("ScheduledTask botId", () => {
   it("decodes a task with or without a bot", () => {

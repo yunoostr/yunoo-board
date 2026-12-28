@@ -12,6 +12,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type ScheduledTask,
+  ScheduledTaskError,
 } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -21,6 +22,7 @@ import { createModelCapabilities } from "@yunoo/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { toastManager } from "../ui/toast";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
@@ -323,6 +325,8 @@ describe("ScheduledTasksSettings", () => {
         }),
       }),
     );
+    // An older server gives no stamp: it is sent none.
+    expect(state.upsert.mock.lastCall?.[1].input).not.toHaveProperty("basedOn");
 
     await screen.rerender(<ScheduledTasksSettings />);
     await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
@@ -338,6 +342,33 @@ describe("ScheduledTasksSettings", () => {
         }),
       }),
     );
+  });
+  it("says that the task changed since it was opened, and keeps what is typed", async () => {
+    setupEffortTask();
+    const [opened] = state.tasks;
+    state.tasks = [{ ...opened!, settingsStamp: "opened" }];
+    const changed = new ScheduledTaskError({ message: "Refused", reason: "changed" });
+    state.upsert.mockReturnValue(Effect.fail(changed));
+    using toast = vi.spyOn(toastManager, "add");
+    await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    await fillTitleAndPrompt();
+    // Changed on another screen: the list says so at once, the form still shows what it opened with.
+    state.tasks = [{ ...opened!, runtimeMode: "approval-required", settingsStamp: "changed" }];
+    await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
+    await page.getByRole("button", { name: "Save task" }).click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          description:
+            "This task changed since you opened it. Open it again to start from its current version.",
+        }),
+      ),
+    );
+    expect(state.upsert).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      environmentId,
+      input: expect.objectContaining({ basedOn: "opened" }),
+    });
+    await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveValue("Effort task");
   });
   it("creates on a permitted secondary and reacts to permission changes", async () => {
     setup();

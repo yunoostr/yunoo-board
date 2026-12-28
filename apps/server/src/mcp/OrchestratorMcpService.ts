@@ -62,6 +62,7 @@ import {
   ProviderRequestKind,
   type RuntimeMode,
   type ScheduledTask,
+  type ScheduledTaskError,
   type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
   type ServerProvider,
@@ -2774,6 +2775,21 @@ const make = Effect.gen(function* () {
     return task;
   });
 
+  /** Reads the task again, once, when it changed between that read and the save. */
+  const savedOnLatest =
+    (failed: string) =>
+    <A>(save: Effect.Effect<A, OrchestratorMcpFailure | ScheduledTaskError>) =>
+      save.pipe(
+        Effect.retry({
+          times: 1,
+          while: (error) => error._tag === "ScheduledTaskError" && error.reason === "changed",
+        }),
+        Effect.catchTags({
+          ScheduledTaskError: (error) =>
+            Effect.fail(failure("orchestration_error", `${failed}: ${error.message}`)),
+        }),
+      );
+
   return OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
@@ -2809,56 +2825,54 @@ const make = Effect.gen(function* () {
               requestKey: input.clientRequestId,
               operation: "schedule-task",
             });
-      // A replayed key rewrites the task it created, which its user may since have raised or
-      // rebound: that is an edit of the task as it now stands.
-      const replayed =
-        commandId === undefined
-          ? undefined
-          : (yield* allScheduledTasks).find(
-              (candidate) =>
-                candidate.id === ScheduledTaskService.scheduledTaskIdForCommand(commandId),
-            );
-      if (replayed !== undefined) {
-        yield* requireOwnAutomation(replayed, bot);
-        yield* requireScheduledTaskWithinLimits(replayed, limits);
-      }
-      if (botId !== undefined) {
-        yield* requireBotAutomationLimits(
-          botId,
-          input.schedule,
-          input.enabled ?? true,
-          replayed?.id,
-        );
-      }
-      const upsertInput: ScheduledTaskUpsertInput = {
-        title,
-        prompt: input.prompt,
-        enabled: input.enabled ?? true,
-        schedule: input.schedule,
-        projectId,
-        // A bot's thread schedules for that bot; the bot cannot name another.
-        ...(botId === undefined ? {} : { botId }),
-        threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
-        threadMode: input.freshSession
-          ? "fresh_session"
-          : bindToCurrentThread
-            ? "continue"
-            : "new_thread",
-        workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
-        modelSelection,
-        runtimeMode: limits.runtimeMode,
-        interactionMode: limits.interactionMode,
-        createdBy: "agent",
-        creationSource: "mcp",
-        ...(commandId === undefined ? {} : { commandId }),
-      };
-      const { task } = yield* scheduledTasks
-        .upsert(upsertInput)
-        .pipe(
-          Effect.mapError((error) =>
-            failure("orchestration_error", `Could not schedule task: ${error.message}`),
-          ),
-        );
+      const save = Effect.gen(function* () {
+        // A replayed key rewrites the task it created, which its user may since have raised or
+        // rebound: that is an edit of the task as it now stands.
+        const replayed =
+          commandId === undefined
+            ? undefined
+            : (yield* allScheduledTasks).find(
+                (candidate) =>
+                  candidate.id === ScheduledTaskService.scheduledTaskIdForCommand(commandId),
+              );
+        if (replayed !== undefined) {
+          yield* requireOwnAutomation(replayed, bot);
+          yield* requireScheduledTaskWithinLimits(replayed, limits);
+        }
+        if (botId !== undefined) {
+          yield* requireBotAutomationLimits(
+            botId,
+            input.schedule,
+            input.enabled ?? true,
+            replayed?.id,
+          );
+        }
+        const upsertInput: ScheduledTaskUpsertInput = {
+          title,
+          prompt: input.prompt,
+          enabled: input.enabled ?? true,
+          schedule: input.schedule,
+          projectId,
+          // A bot's thread schedules for that bot; the bot cannot name another.
+          ...(botId === undefined ? {} : { botId }),
+          threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
+          threadMode: input.freshSession
+            ? "fresh_session"
+            : bindToCurrentThread
+              ? "continue"
+              : "new_thread",
+          workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
+          modelSelection,
+          runtimeMode: limits.runtimeMode,
+          interactionMode: limits.interactionMode,
+          createdBy: "agent",
+          creationSource: "mcp",
+          ...(commandId === undefined ? {} : { commandId }),
+          ...(replayed?.settingsStamp === undefined ? {} : { basedOn: replayed.settingsStamp }),
+        };
+        return yield* scheduledTasks.upsert(upsertInput);
+      });
+      const { task } = yield* save.pipe(savedOnLatest("Could not schedule task"));
       return scheduledTaskSummary(task);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
@@ -2894,85 +2908,83 @@ const make = Effect.gen(function* () {
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const bot = callerBot(scope, parent?.thread);
-        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, bot);
-        if (bot !== undefined) {
-          yield* requireBotAutomationLimits(
-            bot.botId,
-            input.schedule,
-            input.enabled === true && !existing.enabled,
-            existing.id,
-          );
-        }
-        yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
-        if (
-          input.bindToCurrentThread === true &&
-          (parent === undefined || parent.thread.projectId !== existing.projectId)
-        ) {
-          return yield* failure(
-            "invalid_request",
-            parent === undefined
-              ? "bindToCurrentThread needs an agent running inside a yunoo thread."
-              : "bindToCurrentThread binds to this thread, which belongs to a different project.",
-          );
-        }
-        // A save keeps a bound thread unless the task goes back to new threads, so this pair
-        // would leave runs in the old thread.
-        if (
-          input.bindToCurrentThread === false &&
-          input.freshSession === true &&
-          existing.threadId !== null
-        ) {
-          return yield* failure(
-            "invalid_request",
-            "To move this task to a new thread with fresh sessions, first unbind it with bindToCurrentThread: false, then set freshSession: true in a second call.",
-          );
-        }
-        const threadId =
-          input.bindToCurrentThread === undefined
-            ? existing.threadId
-            : input.bindToCurrentThread && parent !== undefined
-              ? parent.thread.id
-              : null;
-        // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
-        const workspaceStrategy =
-          (threadId === null) === (existing.threadId === null)
-            ? existing.workspaceStrategy
-            : yield* scheduledTaskWorkspaceStrategy(threadId !== null, existing.projectId);
-        const upsertInput: ScheduledTaskUpsertInput = {
-          id: existing.id,
-          requireExisting: true,
-          title: firstLineTitle(input.title) ?? existing.title,
-          prompt: input.prompt ?? existing.prompt,
-          enabled: input.enabled ?? existing.enabled,
-          schedule: input.schedule ?? existing.schedule,
-          projectId: existing.projectId,
-          threadId,
-          threadMode:
-            input.freshSession === undefined && input.bindToCurrentThread === undefined
-              ? scheduledTaskThreadMode(existing)
-              : (input.freshSession ??
-                  (input.bindToCurrentThread !== false &&
-                    scheduledTaskThreadMode(existing) === "fresh_session"))
-                ? "fresh_session"
-                : threadId === null &&
-                    (input.bindToCurrentThread === false ||
-                      scheduledTaskThreadMode(existing) === "new_thread")
-                  ? "new_thread"
-                  : "continue",
-          workspaceStrategy,
-          modelSelection: existing.modelSelection,
-          runtimeMode: existing.runtimeMode,
-          interactionMode: existing.interactionMode,
-          createdBy: existing.createdBy,
-          creationSource: existing.creationSource,
-        };
-        const { task } = yield* scheduledTasks
-          .upsert(upsertInput)
-          .pipe(
-            Effect.mapError((error) =>
-              failure("orchestration_error", `Could not update scheduled task: ${error.message}`),
-            ),
-          );
+        const save = Effect.gen(function* () {
+          const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, bot);
+          if (bot !== undefined) {
+            yield* requireBotAutomationLimits(
+              bot.botId,
+              input.schedule,
+              input.enabled === true && !existing.enabled,
+              existing.id,
+            );
+          }
+          yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+          if (
+            input.bindToCurrentThread === true &&
+            (parent === undefined || parent.thread.projectId !== existing.projectId)
+          ) {
+            return yield* failure(
+              "invalid_request",
+              parent === undefined
+                ? "bindToCurrentThread needs an agent running inside a yunoo thread."
+                : "bindToCurrentThread binds to this thread, which belongs to a different project.",
+            );
+          }
+          // A save keeps a bound thread unless the task goes back to new threads, so this pair
+          // would leave runs in the old thread.
+          if (
+            input.bindToCurrentThread === false &&
+            input.freshSession === true &&
+            existing.threadId !== null
+          ) {
+            return yield* failure(
+              "invalid_request",
+              "To move this task to a new thread with fresh sessions, first unbind it with bindToCurrentThread: false, then set freshSession: true in a second call.",
+            );
+          }
+          const threadId =
+            input.bindToCurrentThread === undefined
+              ? existing.threadId
+              : input.bindToCurrentThread && parent !== undefined
+                ? parent.thread.id
+                : null;
+          // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
+          const workspaceStrategy =
+            (threadId === null) === (existing.threadId === null)
+              ? existing.workspaceStrategy
+              : yield* scheduledTaskWorkspaceStrategy(threadId !== null, existing.projectId);
+          const upsertInput: ScheduledTaskUpsertInput = {
+            id: existing.id,
+            requireExisting: true,
+            title: firstLineTitle(input.title) ?? existing.title,
+            prompt: input.prompt ?? existing.prompt,
+            enabled: input.enabled ?? existing.enabled,
+            schedule: input.schedule ?? existing.schedule,
+            projectId: existing.projectId,
+            threadId,
+            threadMode:
+              input.freshSession === undefined && input.bindToCurrentThread === undefined
+                ? scheduledTaskThreadMode(existing)
+                : (input.freshSession ??
+                    (input.bindToCurrentThread !== false &&
+                      scheduledTaskThreadMode(existing) === "fresh_session"))
+                  ? "fresh_session"
+                  : threadId === null &&
+                      (input.bindToCurrentThread === false ||
+                        scheduledTaskThreadMode(existing) === "new_thread")
+                    ? "new_thread"
+                    : "continue",
+            workspaceStrategy,
+            modelSelection: existing.modelSelection,
+            runtimeMode: existing.runtimeMode,
+            interactionMode: existing.interactionMode,
+            createdBy: existing.createdBy,
+            creationSource: existing.creationSource,
+            ...(existing.settingsStamp === undefined ? {} : { basedOn: existing.settingsStamp }),
+          };
+          return yield* scheduledTasks.upsert(upsertInput);
+        });
+        const { task } = yield* save.pipe(savedOnLatest("Could not update scheduled task"));
         return scheduledTaskSummary(task);
       },
     ),

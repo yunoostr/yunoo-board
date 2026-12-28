@@ -135,6 +135,8 @@ export type WorkspaceMode = "root" | "worktree" | "existing_worktree";
 
 export interface DraftState {
   readonly editingId: string | null;
+  /** The task's `settingsStamp` when the form opened, or "" from an older server. */
+  readonly basedOn: string;
   readonly title: string;
   readonly prompt: string;
   readonly enabled: boolean;
@@ -341,6 +343,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
       : new Set([0, 1, 2, 3, 4, 5, 6]);
   return {
     editingId: task.id,
+    basedOn: task.settingsStamp ?? "",
     title: task.title,
     prompt: task.prompt,
     enabled: task.enabled,

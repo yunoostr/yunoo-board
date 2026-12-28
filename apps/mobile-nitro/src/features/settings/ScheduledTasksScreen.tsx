@@ -9,6 +9,7 @@ import {
   WEBHOOK_FILTER_OPS,
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
+import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import {
@@ -428,6 +429,8 @@ function ScheduledTaskEditor(props: {
   const targets = useAtomValue(settingsTargetsAtom);
   const allProjects = useAtomValue(environmentProjects.projectsAtom);
   const sessionKey = `${props.initialEnvironmentId}:${props.task?.id ?? "new"}`;
+  // The list is read again after each change and run: what is typed stays, on the task it opened with.
+  const [openedTask] = useState(props.task);
 
   // Initialize the shared editor session once per task so sub-pickers (branch, thread, model)
   // read and update the same draft across navigation pushes.
@@ -439,8 +442,8 @@ function ScheduledTaskEditor(props: {
       serverEnvironment.configValueAtom(props.initialEnvironmentId),
     );
     const initialDraft =
-      props.task !== null
-        ? editDraft(props.task)
+      openedTask !== null
+        ? editDraft(openedTask)
         : (() => {
             const project = defaultProjectForEnvironment(
               appAtomRegistry.get(environmentProjects.projectsAtom),
@@ -458,7 +461,7 @@ function ScheduledTaskEditor(props: {
         setScheduledTaskEditorSession(null);
       }
     };
-  }, [props.initialEnvironmentId, props.task, sessionKey]);
+  }, [props.initialEnvironmentId, openedTask, sessionKey]);
 
   const activeSession = session !== null && session.key === sessionKey ? session : null;
   const environmentId = activeSession?.environmentId ?? props.initialEnvironmentId;
@@ -466,8 +469,8 @@ function ScheduledTaskEditor(props: {
   const fallbackProject = defaultProjectForEnvironment(allProjects, environmentId);
   const draft: ScheduledTaskDraft =
     activeSession?.draft ??
-    (props.task !== null
-      ? editDraft(props.task)
+    (openedTask !== null
+      ? editDraft(openedTask)
       : createDraft(
           fallbackProject?.id ?? null,
           scheduledTaskDefaultModel(config, fallbackProject),
@@ -638,6 +641,9 @@ function ScheduledTaskEditor(props: {
     }
     const input: ScheduledTaskUpsertInput = {
       ...(task === null ? {} : { id: task.id, requireExisting: true }),
+      ...(currentDraft.task?.settingsStamp === undefined
+        ? {}
+        : { basedOn: currentDraft.task.settingsStamp }),
       title: currentDraft.title.trim(),
       prompt: currentDraft.prompt.trim(),
       enabled: currentDraft.enabled,
@@ -648,7 +654,9 @@ function ScheduledTaskEditor(props: {
         config?.providers ?? [],
       ),
       threadId: currentDraft.threadId,
-      ...(currentDraft.threadId === null && task?.threadId != null ? { unbindThread: true } : {}),
+      ...(currentDraft.threadId === null && currentDraft.task?.threadId != null
+        ? { unbindThread: true }
+        : {}),
       ...(offersThreadModes ? { threadMode: currentDraft.threadMode } : {}),
       workspaceStrategy:
         currentDraft.workspace === "root"
@@ -677,7 +685,16 @@ function ScheduledTaskEditor(props: {
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
-      alertFailure(m(msg("Could not save task")), result);
+      if (isScheduledTaskChanged(squashAtomCommandFailure(result))) {
+        void showAlert(
+          m(msg("Could not save task")),
+          m(
+            msg(
+              "This task changed since you opened it. Open it again to start from its current version.",
+            ),
+          ),
+        );
+      } else alertFailure(m(msg("Could not save task")), result);
       return;
     }
     navigation.goBack();
