@@ -7573,6 +7573,18 @@
   "98fc8937fe327596": "O título da thread não pode ficar vazio",
   "44d341907571bd4f": "Falha ao renomear a thread",
   "19180f7cff28da58": "Falha ao concluir a thread",
+  "8bede1e2bcf7f4cd": "Falha ao concluir as threads",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread ainda está trabalhando. Ela continua aberta."],
+        "other": [["count"], " threads ainda estão trabalhando. Elas continuam abertas."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["“", ["title"], "” ainda está trabalhando. Ela continua aberta."],
   "a2443e01cb5501bc": "Falha ao reabrir a thread",
   "99b72aeecee88e20": "Falha ao despertar a thread",
   "aaaf9d1c347e7d96": "Falha ao fixar a thread",
@@ -10759,6 +10771,10 @@
   "61de31c970e377fb": "Autor",
   "d37430d49c7b81e2": "Responsáveis",
   "543181390566de04": "O que ele retornou",
+  "7fca4f2e7626d5a2": "Horário previsto",
+  "9f4ebe9509570018": "Iniciada com atraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Horário de início",
   "43b09b5c335f7564": "Uma resposta",
   "4e5991e52a293103": "(sua etapa não existe mais)",
   "d3dce76db36f3631": "(ficará vazio)",
@@ -25372,6 +25388,31 @@
   "d9c283284cecdf6e": "Ela começa sozinha.",
   "47b0970bc42e7973": ["Ela começa sozinha depois de “", ["title"], "”."],
   "998820b1e263786a": ["Ela começa sozinha depois destas ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "Ela começa sozinha quando estas ",
+    ["count"],
+    " threads terminarem: pull request com merge feito ou, se não houver, thread concluída."
+  ],
+  "b9eb994f8b8859d1": ["Ela começa sozinha quando você concluir “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ela começa sozinha quando o merge do pull request de “",
+          ["title"],
+          "” for feito."
+        ],
+        "other": [
+          "Ela começa sozinha quando o merge dos pull requests de “",
+          ["title"],
+          "” for feito."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
   "7fe5aba70155eded": "Concluído",
   "9102cb28311fb590": "Em revisão",
   "f12df4b987296293": "Parado",

@@ -7452,6 +7452,18 @@
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
+  "8bede1e2bcf7f4cd": "Failed to settle threads",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread is still working. It stays open."],
+        "other": [["count"], " threads are still working. They stay open."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["“", ["title"], "” is still working. It stays open."],
   "a2443e01cb5501bc": "Failed to un-settle thread",
   "99b72aeecee88e20": "Failed to wake thread",
   "aaaf9d1c347e7d96": "Failed to pin thread",
@@ -10571,6 +10583,10 @@
   "61de31c970e377fb": "Author",
   "d37430d49c7b81e2": "Assignees",
   "543181390566de04": "What it returned",
+  "7fca4f2e7626d5a2": "Planned time",
+  "9f4ebe9509570018": "Started late",
+  "ccdca51f0b3f2031": "Started by",
+  "b8015854d3985163": "Start time",
   "43b09b5c335f7564": "An answer",
   "4e5991e52a293103": "(its step is gone)",
   "d3dce76db36f3631": "(it will be empty)",
@@ -24970,6 +24986,23 @@
   "d9c283284cecdf6e": "It starts by itself.",
   "47b0970bc42e7973": ["It starts by itself after “", ["title"], "”."],
   "998820b1e263786a": ["It starts by itself after these ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "It starts by itself once these ",
+    ["count"],
+    " threads are done: pull request merged or, without one, thread settled."
+  ],
+  "b9eb994f8b8859d1": ["It starts by itself once you settle “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It starts by itself once the pull request of “", ["title"], "” is merged."],
+        "other": ["It starts by itself once the pull requests of “", ["title"], "” are merged."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
   "7fe5aba70155eded": "Done",
   "9102cb28311fb590": "In review",
   "f12df4b987296293": "Stopped",
