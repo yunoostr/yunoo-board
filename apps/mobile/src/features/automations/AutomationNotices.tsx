@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
+import { automationsHeldText } from "@yunoo/client-runtime/state/automations";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -10,6 +11,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { automationEnvironment, type EnvironmentAutomations } from "../../state/automations";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -48,7 +50,15 @@ function OutdatedServer(props: {
 
 function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
   const gt = useGT();
+  const m = useMessages();
   const { environmentId } = props.machine;
+  const config = useEnvironmentServerConfig(environmentId);
+  // An older server cannot say what goes on once they run again.
+  const canSay = config?.environment.capabilities.automationsHeld === true;
+  const held = useEnvironmentQuery(
+    canSay ? automationEnvironment.held({ environmentId, input: {} }) : null,
+  );
+  const isReading = canSay && held.data === null && held.error === null;
   const mayTurnOn = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     reportFailure: false,
@@ -56,7 +66,7 @@ function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
   const [busy, setBusy] = useState(false);
   // Taken in the handler itself: a second tap can land before the busy state renders.
   const acting = useRef(false);
-  const turnOn = async () => {
+  const restart = async () => {
     if (acting.current) return;
     acting.current = true;
     setBusy(true);
@@ -76,11 +86,26 @@ function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
   };
   return (
     <View className="gap-3 px-5 py-4">
-      <Text textRole="footnote" className="text-foreground-muted">
-        {gt`Automations are off.`}
+      <Text accessibilityRole="header" textRole="body" className="font-yunoo-medium">
+        {gt`Automations are stopped`}
       </Text>
-      {mayTurnOn ? (
-        <Button size="compact" label={gt`Turn on`} loading={busy} onPress={() => void turnOn()} />
+      <Text textRole="footnote" className="text-foreground-muted">
+        {gt`Nothing starts until you restart them. What came due in the meantime is not caught up.`}
+      </Text>
+      {isReading ? (
+        <AppActivityIndicator accessibilityLabel={gt`Reading what would go on…`} />
+      ) : (
+        (held.data === null
+          ? [gt`Those that are on start again, and unfinished runs go on.`]
+          : automationsHeldText(held.data, m)
+        ).map((line) => (
+          <Text key={line} textRole="footnote" className="text-foreground-muted">
+            {line}
+          </Text>
+        ))
+      )}
+      {mayTurnOn && !isReading ? (
+        <Button size="compact" label={gt`Restart`} loading={busy} onPress={() => void restart()} />
       ) : null}
     </View>
   );

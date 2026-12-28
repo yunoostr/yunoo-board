@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/state/inbox";
 import { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
@@ -256,7 +256,11 @@ export function InboxPage() {
   const onScreen = shown !== null && inView && tab === "needs-you" ? pageEntryRef(shown) : null;
   const kept = onScreen ?? (linkedMissing ? linked : null);
 
+  const router = useRouter();
+  const [pathname] = useState(() => router.latestLocation.pathname);
   const keepInAddress = useEffectEvent((env: EnvironmentId | undefined, item?: string) => {
+    // On the way to another page, the address is that page's.
+    if (router.latestLocation.pathname !== pathname) return;
     if (env === opened.env && item === opened.item) return;
     void navigate({ to: ".", search: { env, item }, replace: true, resetScroll: false });
   });
@@ -506,7 +510,9 @@ export function InboxPage() {
                     {offline ? (
                       <p role="status" className="border-b bg-muted/40 px-6 py-2 text-sm">
                         {offlineLabel === undefined
-                          ? gt`Checking that this still waits for you…`
+                          ? lastShown !== null && workflows.unread.includes(lastShown.environmentId)
+                            ? gt`What the workflows ask could not be read. You can answer once it is.`
+                            : gt`Checking that this still waits for you…`
                           : areFilesStopped
                             ? gt`The workflow files are stopped on ${{ label: offlineLabel }}. You can answer once they are allowed again.`
                             : gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}

@@ -366,10 +366,12 @@ export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<Cod
       null,
     );
   const loaded = new Set(snapshot.workflows.map(({ name }) => name));
-  const gone = new Set(snapshot.runs.map(({ workflow }) => workflow)).difference(loaded);
+  const ran = new Set(snapshot.runs.map(({ workflow }) => workflow));
   return [
     ...snapshot.workflows,
-    ...[...gone].map((name): WorkflowSummary => ({ name, version: 0, triggers: [] })),
+    ...[...ran]
+      .filter((name) => !loaded.has(name))
+      .map((name): WorkflowSummary => ({ name, version: 0, triggers: [] })),
   ]
     .filter(({ name }) => !isAutomationWorkflow(name))
     .sort((left, right) => left.name.localeCompare(right.name))

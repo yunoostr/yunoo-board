@@ -1,5 +1,5 @@
 import { EnvironmentId, type WorkflowDefinitionFiles } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -17,6 +17,9 @@ const file = (name: string, workflows: ReadonlyArray<string>) => ({
 const state = vi.hoisted(() => ({
   files: [] as WorkflowDefinitionFiles["files"],
   asked: [] as Array<string>,
+  sent: [] as Array<unknown>,
+  /** What the file holds when a save comes. */
+  onDisk: "",
 }));
 const allowed = Atom.make(true);
 
@@ -38,6 +41,21 @@ vi.mock(import("../../state/server"), async (original) => {
     },
   };
 });
+// As the server does: a save is refused when the file is not what it starts from.
+vi.mock(import("../../state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: (() => (value: { readonly input: { readonly from?: string } }) => {
+    state.sent.push(value.input);
+    const isStale = value.input.from !== state.onDisk;
+    return Promise.resolve(
+      AsyncResult.success({
+        changed: !isStale,
+        problems: [],
+        ...(isStale ? { onDisk: state.onDisk } : {}),
+      }),
+    );
+  }) as never,
+}));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: (() => ({
@@ -69,6 +87,8 @@ function Editor(props: { readonly file: string; readonly isExisting: boolean }) 
 const seed = () => {
   state.files = [file("release.ts", ["release@2", "publish@1", "release@1"])];
   state.asked = [];
+  state.sent = [];
+  state.onDisk = "";
 };
 
 it("names every workflow a file takes with it before it is deleted", async () => {
@@ -105,4 +125,21 @@ it("says that a workflow's file is gone, and keeps the one open when it goes", a
   state.files = [];
   await screen.rerender(<Editor key="open" file="release.ts" isExisting />);
   await expect.element(screen.getByText("This file is no longer there")).not.toBeInTheDocument();
+});
+
+it("keeps what was written when the file changed on disk, and replaces that change if asked", async () => {
+  seed();
+  state.onDisk = "// written by an agent";
+  await using screen = await render(<Editor file="new.ts" isExisting={false} />);
+  await expect.element(screen.getByText(/my-workflow/)).toBeInTheDocument();
+  const save = screen.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect.element(screen.getByText(/^Not saved: the file changed on disk/)).toBeVisible();
+  await expect.element(screen.getByText(/my-workflow/)).toBeInTheDocument();
+  await save.click();
+  await expect.element(screen.getByText(/^Not saved/)).not.toBeInTheDocument();
+  expect(state.sent).toMatchObject([
+    { name: "new.ts", from: "" },
+    { name: "new.ts", from: "// written by an agent" },
+  ]);
 });

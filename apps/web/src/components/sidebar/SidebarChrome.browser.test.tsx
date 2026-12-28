@@ -41,10 +41,12 @@ vi.mock(import("~/state/automations"), async (original) => ({
     environments: automations.on ? [EnvironmentId.make("mac")] : [],
     services: new Map(),
     stopped: [],
+    off: [],
     loading: [],
     loaded: true,
     waiting: new Map(),
   }),
+  useAutomationsOffered: () => automations.on,
   useAutomationsNeedingOwner: () => automations.needingOwner,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({

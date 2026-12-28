@@ -1,5 +1,4 @@
-import { linkOptions } from "@tanstack/react-router";
-
+import type { CodeWorkflowSearch } from "../automations/codeWorkflow.logic";
 import { readWorkflowPane, type WorkflowPaneState } from "./workflowPane.logic";
 
 /** An address of the page workflows had to themselves, before they joined the automations. */
@@ -24,21 +23,21 @@ export const readWorkflowsSearch = (raw: Record<string, unknown>): WorkflowsSear
   ...readWorkflowPane(raw.pane, raw.tab),
 });
 
-/** Where what `search` showed is now. `environmentId` is its machine, when there is one. */
-export const workflowsRedirect = (search: WorkflowsSearch, environmentId: string | null) => {
+/**
+ * Where what `search` showed is now: the runs or the files of a machine, which `environmentId` is
+ * when there is one, or the page that has what it showed of all.
+ */
+export const workflowsRedirect = (
+  search: WorkflowsSearch,
+  environmentId: string | null,
+):
+  | { readonly to: "code"; readonly environmentId: string; readonly search: CodeWorkflowSearch }
+  | { readonly to: "/inbox" | "/automations" } => {
   const { definitions, file, pane, run, tab, view } = search;
-  const isOfMachine = file !== undefined || definitions === true || run !== undefined;
-  if (environmentId !== null && isOfMachine) {
-    return linkOptions({
-      to: "/automations/$environmentId/code",
-      params: { environmentId },
-      search:
-        file !== undefined
-          ? { files: true, file }
-          : definitions === true
-            ? { files: true }
-            : { run, pane, tab },
-    });
+  if (environmentId !== null) {
+    if (file !== undefined) return { to: "code", environmentId, search: { files: true, file } };
+    if (definitions === true) return { to: "code", environmentId, search: { files: true } };
+    if (run !== undefined) return { to: "code", environmentId, search: { run, pane, tab } };
   }
-  return view === "queue" ? linkOptions({ to: "/inbox" }) : linkOptions({ to: "/automations" });
+  return { to: view === "queue" ? "/inbox" : "/automations" };
 };

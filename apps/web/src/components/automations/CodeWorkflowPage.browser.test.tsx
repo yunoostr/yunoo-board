@@ -5,7 +5,7 @@ import {
   type WorkflowRun,
   type WorkflowRunsSnapshot,
 } from "@yunoo/contracts";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -44,6 +44,7 @@ const state = vi.hoisted(() => ({
   isOn: true,
   isConnected: true,
   hasHistory: true,
+  hasConsent: true,
   cannotRead: false,
 }));
 
@@ -110,7 +111,7 @@ vi.mock(import("~/state/environments"), async (original) => ({
     label: "Laptop",
     serverConfig: {
       environment: {
-        capabilities: { workflowHistory: state.hasHistory, workflowFilesConsent: true },
+        capabilities: { workflowHistory: state.hasHistory, workflowFilesConsent: state.hasConsent },
       },
     },
   })) as never,
@@ -122,18 +123,24 @@ vi.mock(import("~/state/session"), async (original) => ({
 vi.mock(import("../workflows/useWorkflowEnvironmentIds"), async (original) => ({
   ...(await original()),
   useWorkflowEnvironmentIds: () => (state.isOn && state.isConnected ? [laptop] : []),
+  useWorkflowFilesEnvironmentIds: () => [laptop],
   useWorkflowsStarting: () => false,
 }));
 vi.mock(import("../workflows/WorkflowFilesConsent"), () => ({
   WorkflowFilesConsent: ({ label }: { readonly label: string }) => <p>{`Review of ${label}`}</p>,
+}));
+vi.mock(import("../workflows/WorkflowFilesStop"), () => ({
+  WorkflowFilesStop: () => <button type="button">Stop…</button>,
 }));
 vi.mock("../workflows/WorkflowDefinitionEditor", () => ({
   default: (props: {
     readonly file: string | null;
     readonly away: string | null;
     readonly onOpen: (file: string | null) => void;
+    readonly below: ReactNode;
   }) => (
     <div>
+      {props.below}
       <p>{`Editor of ${props.file ?? "every file"}, away: ${props.away ?? "no"}`}</p>
       <button type="button" onClick={() => props.onOpen(null)}>
         Leave the file
@@ -187,6 +194,7 @@ const seed = (runs: ReadonlyArray<WorkflowRun>, listed = runs) => {
   state.isOn = true;
   state.isConnected = true;
   state.hasHistory = true;
+  state.hasConsent = true;
   state.cannotRead = false;
 };
 /** A window this wide, until the test ends. */
@@ -349,6 +357,42 @@ it("asks for the consent while the files are stopped, and keeps a draft while aw
   state.isOn = true;
   await screen.rerender(<Page key="denied" from={{ files: true }} />);
   await expect.element(screen.getByText("The code cannot be shown")).toBeVisible();
+});
+
+it("lists the workflows left without a file, and opens the history of one", async () => {
+  seed([...five, run("gone-1", 2, { workflow: "retired", title: "Retired 1", result: "all out" })]);
+  await using screen = await render(<Page from={{ files: true }} />);
+  await expect.element(screen.getByRole("button", { name: "Stop…" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Without a file" })).toBeVisible();
+  const links = screen.getByRole("region", { name: "Without a file" }).getByRole("link");
+  expect(links.elements()).toHaveLength(1);
+  await expect
+    .element(links)
+    .toHaveAttribute("href", "/automations/laptop/code?workflow=retired&history=true");
+
+  await screen.rerender(<Page key="retired" from={{ workflow: "retired", history: true }} />);
+  await expect.element(screen.getByText("Run of Retired 1")).toBeInTheDocument();
+  await expect
+    .element(screen.getByText("This workflow is not loaded now: nothing starts it."))
+    .toBeInTheDocument();
+  await expect.element(screen.getByRole("complementary", { name: "History" })).toBeVisible();
+  expect(state.asked.at(-1)).toMatchObject({ workflow: "retired" });
+  await expect
+    .element(screen.getByRole("button", { name: "Code", exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it("asks to update an older machine whose files are off", async () => {
+  seed(five);
+  state.isOn = false;
+  state.hasConsent = false;
+  await using screen = await render(<Page from={{ files: true }} />);
+  await expect
+    .element(
+      screen.getByText("Update Yunoo on this machine to read its workflow files and allow them."),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop…" })).not.toBeInTheDocument();
 });
 
 it("makes way for the run picked in a narrow window", async () => {

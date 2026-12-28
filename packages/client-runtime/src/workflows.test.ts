@@ -782,6 +782,28 @@ describe("codeWorkflows", () => {
     expect([release?.latest?.run.runId, release?.needsYou?.run.runId]).toEqual(["top", "top"]);
   });
 
+  it("keeps those no file defines any more, by the runs they left", () => {
+    const listed = codeWorkflows({
+      workflows: [summary("release")],
+      runs: [
+        run("r", { status: "completed" }),
+        run("old", { workflow: "retired", status: "waiting" }),
+        run("auto", { workflow: "automation:1" }),
+      ],
+      questions: [question("old")],
+    });
+    expect(
+      listed.map(({ isLoaded, needsYou, workflow }) => [
+        workflow.name,
+        isLoaded,
+        needsYou?.run.runId,
+      ]),
+    ).toEqual([
+      ["release", true, undefined],
+      ["retired", false, "old"],
+    ]);
+  });
+
   it("gives what they ask without the automations' own, and the run below that asks", () => {
     const snapshot = {
       workflows: [summary("release"), summary("build")],

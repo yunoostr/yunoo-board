@@ -23,7 +23,17 @@ function WorkflowsRedirect() {
       </SidebarInset>
     );
   }
-  return <Navigate {...workflowsRedirect(search, search.env ?? first)} replace />;
+  const redirect = workflowsRedirect(search, search.env ?? first);
+  return redirect.to === "code" ? (
+    <Navigate
+      to="/automations/$environmentId/code"
+      params={{ environmentId: redirect.environmentId }}
+      search={redirect.search}
+      replace
+    />
+  ) : (
+    <Navigate to={redirect.to} replace />
+  );
 }
 
 export const Route = createFileRoute("/_chat/workflows")({
