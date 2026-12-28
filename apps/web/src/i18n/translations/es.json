@@ -10557,7 +10557,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Las llamadas a su dirección ya no la iniciarán.",
+  "ef6c2af031bc1d5c": "Su dirección se eliminará: las llamadas que reciba ya no iniciarán esta tarea.",
   "4379c75c7454a452": [["count"], " ejecuciones esperan su turno, es el máximo."],
   "fcd46f3ceeff4934": [["count"], " ejecuciones están bloqueadas por un error, es el máximo."],
   "aed2b9bef990155b": [["count"], " ejecuciones están en espera, es el máximo."],
@@ -19818,7 +19818,6 @@
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "1c1929d5704758d3": "Entornos vinculados",
-  "aed000dcd004e06f": "Ejecuta flujos de trabajo de varios pasos a partir de archivos en la carpeta workflows del directorio Yunoo de este servidor. Ábrelos desde la paleta de comandos. Mientras está desactivado, no se ejecuta nada de esa carpeta; las ejecuciones esperan hasta que se vuelva a activar.",
   "b43641ed4dc3539a": "Flujos de trabajo",
   "47f61db9b8e78955": "Ejecute en este servidor automatizaciones creadas paso a paso: a una hora, cada cierto intervalo o a mano. Mientras está desactivado, ninguna se inicia y las que están en curso se detienen en su siguiente paso hasta que se reactive.",
   "1740c3938dd7faa9": "Cuántas ejecuciones omitidas conserva cada flujo de trabajo en su historial. Las ejecuciones omitidas más antiguas se eliminan; las que hicieron algo se conservan siempre.",
@@ -25034,5 +25033,67 @@
     ["workflow"],
     "» siga trabajando en ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Ejecuta flujos de trabajo de varios pasos a partir de los archivos de la carpeta workflows del directorio de Yunoo de este servidor. Lees los archivos antes de permitirlos. Mientras esté desactivado, nada de esa carpeta se ejecuta; las ejecuciones esperan a que se active de nuevo.",
+  "2e58eaf7e47c6c64": ["Flujos de trabajo en ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Revisar los archivos de flujos de trabajo de ", ["name"]],
+  "3f09830f031bb8ec": ["Detener los flujos de trabajo en ", ["name"]],
+  "ca84e82984e39c3b": ["¿Detener los flujos de trabajo en ", ["name"], "?"],
+  "5b360fde63e58856": "Revisar archivos",
+  "332135eef2e0cf8e": "Detener…",
+  "34950cb28f0c648e": "Las ejecuciones en curso se detienen donde están, y un agente que ya está trabajando termina su turno. Ninguna programación inicia otra, y una ejecución que espera tu respuesta no puede recibirla. No se elimina nada: cuando vuelvas a permitir los archivos, las ejecuciones continúan, y un paso interrumpido empieza de nuevo.",
+  "11a0509575e7f5dd": "Detener los flujos de trabajo",
+  "e59de754be1a0f64": "No se pudieron leer los archivos de flujos de trabajo",
+  "519eb91af49f4b60": [
+    ["organization"],
+    " mantiene desactivados los flujos de trabajo en ",
+    ["name"],
+    "."
+  ],
+  "4b32b4b541f7fbb0": [
+    "¿Dejar que los archivos de flujos de trabajo se ejecuten en ",
+    ["name"],
+    "?"
+  ],
+  "fa04db605a873228": "Archivos de flujos de trabajo",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución sin terminar continúa."],
+        "many": [["count"], " ejecuciones sin terminar continúan."],
+        "other": [["count"], " ejecuciones sin terminar continúan."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Estos archivos son código. Una vez permitidos, pueden hacer todo lo que tú puedes hacer en ese ordenador: leer y modificar archivos, usar la red, iniciar agentes. Hasta entonces, ninguno se ejecuta.",
+  "1356656a5931468f": "Los archivos cambiaron desde que los leíste",
+  "e7210ef24fe3f63f": "No se permitió nada. Aquí están como son ahora: léelos de nuevo.",
+  "064c2ca5c5641c92": "Carpeta:",
+  "2d63fb4779c9bec9": "Enlace a:",
+  "3d104a68db55b4da": "No se puede leer esta carpeta",
+  "c1f2d492bfd39ea0": "No se puede permitir hasta que sus archivos se puedan mostrar aquí.",
+  "43a11d8d2395d91f": "Todavía no hay ningún archivo de flujo de trabajo.",
+  "f7ed9a0edd1c6810": "Si los permites",
+  "a040e78a2ed20bce": "Cualquier archivo que se añada a esta carpeta o se modifique más adelante también se ejecuta, sin volver a preguntarte, aunque lo haya escrito un agente.",
+  "efd5bd4d73c47888": "Un archivo puede cargar otro código de ese ordenador, que no se muestra aquí.",
+  "b83629296916bee7": "Las programaciones de estos archivos se ponen en marcha. Una cuya hora pasó mientras estaban desactivados puede iniciarse enseguida.",
+  "e4bd04a6b04b38a4": "Las ejecuciones sin terminar continúan.",
+  "05919f4ef01d04b9": [
+    "Puedes detenerlos en cualquier momento en",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ajustes → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
+  "62a5418abf797a2b": "Permitir esta carpeta",
+  "cef1325e8426fc2e": "Permitir estos archivos",
+  "fc85329d00b8a7af": "Volver a leer la carpeta",
+  "59b61e6e807372cb": "Este archivo no se puede leer ahora. Si permites la carpeta, se ejecuta en cuanto se pueda leer.",
+  "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto."
 }

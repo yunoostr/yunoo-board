@@ -6,7 +6,13 @@ Use a **scheduled task** for a single prompt on a timer or webhook; use a **work
 
 ## Enable workflows
 
-Turn on **Settings → Labs → Workflows** on the server that will run them (or set `"workflowsEnabled": true` in `~/.yunoo/userdata/settings.json` on headless servers). Existing runs pause while disabled and resume when re-enabled.
+Workflow files are code, so none of them runs until a person has read them and allowed them. Open the **Workflows** page (**Open workflows** in the command palette) on the web or on desktop: for each server that is not running them yet, it shows the folder, the text of every file and what changes once you allow them. This also works for a headless server you are connected to. You need a connection that can use the terminal; agents cannot allow them for you.
+
+- **What you allow** is the folder: files added or changed later run too, without asking again. A server given another folder asks again.
+- **If a file changes while you read**, nothing is allowed: the page shows the files again as they are now.
+- **To stop**, use **Settings → Labs → Workflows → Stop…**. No workflow starts any more. A code step in progress is cut and starts over if you allow the files again, a run waiting for an answer waits, and a schedule does not start. An agent already at work finishes its turn.
+- **Coming from an earlier version** where Workflows was on, it stays on. The `workflowsEnabled` line of `settings.json` no longer turns it on.
+- **Going back to an earlier version**, Workflows is off there unless you had turned it on before; stopping turns it off there too.
 
 ## Create a workflow
 

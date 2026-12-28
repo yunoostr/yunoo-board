@@ -239,6 +239,41 @@ export const WorkflowDefinitionChangeResult = Schema.Struct({
 });
 export type WorkflowDefinitionChangeResult = typeof WorkflowDefinitionChangeResult.Type;
 
+/** One file of the workflows folder as a person reads it before letting the server run it. */
+export const WorkflowReviewedFile = Schema.Struct({
+  name: Schema.String,
+  /** Its text, the start of it with `isCut`. Null when it cannot be read; it runs once it can. */
+  source: Schema.NullOr(Schema.String),
+  /** There is more in the file than `source` shows. */
+  isCut: Schema.Boolean,
+  /** Where the file really is, when its name in the folder is a link. */
+  linksTo: Schema.NullOr(Schema.String),
+});
+export type WorkflowReviewedFile = typeof WorkflowReviewedFile.Type;
+
+/** The code a server would run as workflows, and whether a person lets it. Reading it runs none. */
+export const WorkflowFilesReview = Schema.Struct({
+  isAllowed: Schema.Boolean,
+  /** The organization that keeps workflows off here, so nobody can allow them. */
+  offBy: Schema.NullOr(Schema.String),
+  directory: Schema.String,
+  /** Where the folder really is, when `directory` goes through a link. */
+  directoryLinksTo: Schema.NullOr(Schema.String),
+  /** The server was pointed at one file: no other file in the folder runs. */
+  single: Schema.Boolean,
+  files: Schema.Array(WorkflowReviewedFile),
+  /** Runs these files left unfinished, which go on once allowed. Null when not known. */
+  unfinishedRuns: Schema.NullOr(Schema.Number),
+  /** Names exactly these files and texts. Null when the folder cannot be read. */
+  digest: Schema.NullOr(Schema.String),
+});
+export type WorkflowFilesReview = typeof WorkflowFilesReview.Type;
+
+export const WorkflowFilesReviewInput = Schema.Struct({});
+/** `digest` is of the review the person read: anything else since is not allowed unseen. */
+export const WorkflowFilesAllowInput = Schema.Struct({ digest: Schema.String });
+export const WorkflowFilesStopInput = Schema.Struct({});
+
 /**
  * What waits on a person that the list leaves out: it holds only the newest runs paused or with a
  * question open. `WorkflowCounts` counts them all.

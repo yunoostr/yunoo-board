@@ -27,6 +27,7 @@ export function ProjectChoice(props: {
       project.id === value ||
       (project.environmentId === props.environmentId &&
         project.isScratch !== true &&
+        project.archivedAt == null &&
         (kind === undefined ||
           (service === undefined || service === null
             ? (props.services?.[project.id]?.[kind] ?? null) !== null

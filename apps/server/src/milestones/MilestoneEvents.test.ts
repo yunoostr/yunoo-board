@@ -35,6 +35,7 @@ import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpWebhookTransport from "../mcp/McpWebhookTransport.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as WorkflowFilesConsent from "../workflows/WorkflowFilesConsent.ts";
 import * as MilestoneHub from "./MilestoneHub.ts";
 
 const environmentId = EnvironmentId.make("environment-milestone-events-test");
@@ -128,7 +129,9 @@ type JsonRpcResponse = {
   readonly error?: { readonly code: number; readonly data?: unknown };
 };
 
-const serveWith = Effect.fnUntraced(function* (settings: { readonly workflowsEnabled: boolean }) {
+const serveWith = Effect.fnUntraced(function* (consent: {
+  readonly workflowFilesAllowed: boolean;
+}) {
   const revoked = yield* Deferred.make<void>();
   const deliveries = yield* Queue.unbounded<Delivery>();
   const replies = new Set<Delivery["reply"]>();
@@ -164,7 +167,10 @@ const serveWith = Effect.fnUntraced(function* (settings: { readonly workflowsEna
           }),
         ),
       ),
-      Layer.provide(ServerSettings.layerTest(settings)),
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(
+        WorkflowFilesConsent.WorkflowFilesConsent.layerTest(consent.workflowFilesAllowed),
+      ),
       Layer.provide(
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "yunoo-session",
@@ -284,7 +290,7 @@ const serveWith = Effect.fnUntraced(function* (settings: { readonly workflowsEna
     subscribe,
   };
 });
-const serve = serveWith({ workflowsEnabled: true });
+const serve = serveWith({ workflowFilesAllowed: true });
 
 const layerTest = Layer.mergeAll(
   MilestoneHub.layer,

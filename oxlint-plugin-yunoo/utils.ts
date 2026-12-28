@@ -1,3 +1,4 @@
+import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 import * as Option from "effect/Option";
 
@@ -56,3 +57,32 @@ export function isIdentifier(node: Option.Option<AstNode>, name?: string): boole
     (name === undefined || expression.name === name)
   );
 }
+
+/** A rule that keeps the modules `banned` matches out of the files it runs on, however named. */
+export const defineImportBan = (options: {
+  readonly banned: RegExp;
+  readonly description: string;
+  readonly message: string;
+}) =>
+  defineRule({
+    meta: { type: "problem", docs: { description: options.description } },
+    create(context) {
+      const check = (node: ESTree.Node, source: unknown) => {
+        if (
+          typeof source === "object" &&
+          source !== null &&
+          "value" in source &&
+          typeof source.value === "string" &&
+          options.banned.test(source.value)
+        ) {
+          context.report({ node, message: options.message });
+        }
+      };
+      return {
+        ImportDeclaration: (node) => check(node, node.source),
+        ExportNamedDeclaration: (node) => check(node, node.source),
+        ExportAllDeclaration: (node) => check(node, node.source),
+        ImportExpression: (node) => check(node, node.source),
+      };
+    },
+  });

@@ -45,7 +45,23 @@ const workflowsStartingAtom = Atom.family((asked: EnvironmentId | null) =>
   }),
 );
 
-/** The connected environments whose server has workflows turned on in Labs. */
+const workflowsOfferedAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).some((id) => {
+    const config = configs.get(id);
+    return (
+      config?.settings.workflowsEnabled === true ||
+      config?.environment.capabilities.workflowFilesConsent === true
+    );
+  });
+});
+
+/** Whether the Workflows page has something to show: runs, or files a person can allow there. */
+export function useWorkflowsOffered(): boolean {
+  return useAtomValue(workflowsOfferedAtom);
+}
+
+/** The connected environments whose server runs workflow files. */
 export function useWorkflowEnvironmentIds(): ReadonlyArray<EnvironmentId> {
   return useAtomValue(workflowEnvironmentIdsAtom);
 }

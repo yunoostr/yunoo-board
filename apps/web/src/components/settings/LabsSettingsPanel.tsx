@@ -22,6 +22,7 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { WorkflowFilesControl } from "./WorkflowFilesControl";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 
 /** Features still settling in. */
@@ -179,24 +180,36 @@ function LinkedEnvironmentsRow() {
 
 function WorkflowsRow() {
   const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
+  const { connectedEnvironments } = useSettingsScope();
   const gt = useGT();
+  const [only] = connectedEnvironments;
   return (
     <SettingsRow
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
-      description={gt`Run multi-step workflows from files in the workflows folder of this server's Yunoo home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+      mixed={false}
+      description={gt`Run multi-step workflows from files in the workflows folder of this server's Yunoo home. You read the files before you allow them. While off, nothing in that folder runs; runs wait until it is on again.`}
       control={
-        <ScopedSwitch
-          settingKeys={["workflowsEnabled"]}
-          checked={settings.workflowsEnabled}
-          onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
-          aria-label={gt`Workflows`}
-        />
+        connectedEnvironments.length === 1 && only !== undefined ? (
+          <WorkflowFilesControl environment={only} />
+        ) : null
       }
-    />
+    >
+      {connectedEnvironments.length < 2 ? null : (
+        <ul className="mb-2 flex flex-col gap-1.5 border-l-2 border-border/60 ps-3">
+          {connectedEnvironments.map((environment) => (
+            <li
+              key={environment.environmentId}
+              className="flex min-h-8 items-center justify-between gap-3 text-sm"
+            >
+              <span className="min-w-0 truncate">{environment.label}</span>
+              <WorkflowFilesControl environment={environment} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </SettingsRow>
   );
 }
 
