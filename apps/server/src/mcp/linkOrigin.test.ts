@@ -75,6 +75,8 @@ import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as BotMailHandlers from "./toolkits/botMail/handlers.ts";
 import { BotMailToolkit } from "./toolkits/botMail/tools.ts";
+import * as MemoryHandlers from "./toolkits/memory/handlers.ts";
+import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import * as YunooIssuesHandlers from "./toolkits/yunooIssues/handlers.ts";
 import { YunooIssuesToolkit } from "./toolkits/yunooIssues/tools.ts";
 
@@ -237,7 +239,14 @@ const provider: ServerProvider = {
   skills: [],
   models: [{ slug: "gpt-5", name: "GPT-5", isCustom: false, capabilities: null }],
 };
+/** The notes the bots here wrote to their memory. */
+const remembered: Array<readonly [string, string]> = [];
 const layerBots = Layer.mock(Bots.Bots)({
+  remember: (id, { topic }) =>
+    Effect.sync(() => {
+      remembered.push([id, topic]);
+      return { file: `memory/${topic}.md` };
+    }),
   list: Effect.succeed({ bots: team, broken: [] }),
   get: (id) => {
     const found = team.find((candidate) => candidate.id === id);
@@ -335,6 +344,7 @@ const layerTools = Layer.mergeAll(
   McpHttpServer.layerProjectRegistration,
   McpHttpServer.toolkitRegistration(BotMailToolkit, BotMailHandlers.layer),
   McpHttpServer.toolkitRegistration(YunooIssuesToolkit, YunooIssuesHandlers.layer),
+  McpHttpServer.toolkitRegistration(MemoryToolkit, MemoryHandlers.layer),
 ).pipe(
   Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
@@ -841,6 +851,64 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
       // The bot it wakes in turn is no freer.
       assert.deepEqual((yield* write(arthur, "Nina")).linkOrigin, nina.linkOrigin);
+    }),
+  );
+
+  it.effect("writes to a bot's memory only over a link with full access", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const remember = (thread: OrchestrationV2ThreadShell, topic: string) =>
+        call(botScope(thread), "remember", { topic, content: "Blue." });
+      const stepFor = (link: McpInvocationContext.McpInvocationScope) =>
+        launch(engineOf(link), "A step for Nina", {
+          message: "Remember the colour.",
+          botId: "nina",
+          workspaceStrategy: { type: "worktree", baseRef: "main" },
+        }).pipe(Effect.flatMap((id) => projections.getThreadShell(id)));
+      remembered.length = 0;
+
+      const limited = (yield* stepFor(laptop))!;
+      const asked = yield* call(botScope(limited), "send_to_bot", {
+        to: "Arthur",
+        type: "question",
+        subject: "The colour",
+        body: "Which one?",
+      });
+      const { threadId } = asked.structuredContent as { threadId: ThreadId };
+      const arthur = (yield* projections.getThreadShell(threadId))!;
+      for (const thread of [limited, arthur]) {
+        const refused = yield* remember(thread, "From a limited link");
+        assert.equal(failureCode(refused), "capability_denied");
+        const [said] = refused.content;
+        assert.include(said?.type === "text" ? said.text : "", "cannot write to a bot's memory");
+      }
+      assert.deepEqual(remembered, []);
+
+      const free = (yield* stepFor(trusted))!;
+      assert.equal((yield* remember(free, "From a full link")).isError, false);
+      const local = ThreadId.make("thread:local-nina-notes");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:local-nina-notes"),
+        threadId: local,
+        projectId,
+        title: "Nina",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "auto",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        botId: BotId.make("nina"),
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const here = (yield* projections.getThreadShell(local))!;
+      assert.equal((yield* remember(here, "From here")).isError, false);
+      assert.deepEqual(remembered, [
+        ["nina", "From a full link"],
+        ["nina", "From here"],
+      ]);
     }),
   );
 
