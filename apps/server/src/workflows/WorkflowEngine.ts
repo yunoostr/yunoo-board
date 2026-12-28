@@ -2108,23 +2108,26 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     if (entities.has(tag)) return;
     const version = () => current?.byTag.get(tag);
     const entityScope = yield* Scope.fork(entitiesScope);
-    yield* cluster
-      .register(engine, (payload, runId) =>
-        Effect.suspend(() => {
-          const began = version();
-          if (began === undefined) return rest;
-          // Once old it stays so, whatever comes back: a step that began would be cut.
-          let isOld = false;
-          const onNewest = Effect.suspend(() => {
-            isOld ||= version()?.code !== began.code;
-            return isOld ? restAfterSteps : Effect.void;
-          });
-          return Effect.onExit(began.run(payload, runId, onNewest), () =>
-            isOld ? goOn(engine, runId) : Effect.void,
-          );
-        }),
-      )
-      .pipe(Effect.provideContext(registering), Effect.provideService(Scope.Scope, entityScope));
+    yield* (
+      cluster
+        .register(engine, (payload, runId) =>
+          Effect.suspend(() => {
+            const began = version();
+            if (began === undefined) return rest;
+            // Once old it stays so, whatever comes back: a step that began would be cut.
+            let isOld = false;
+            const onNewest = Effect.suspend(() => {
+              isOld ||= version()?.code !== began.code;
+              return isOld ? restAfterSteps : Effect.void;
+            });
+            return Effect.onExit(began.run(payload, runId, onNewest), () =>
+              isOld ? goOn(engine, runId) : Effect.void,
+            );
+          }),
+        )
+        // The scope innermost: `registering` holds the engine's own, which would close it too soon.
+        .pipe(Effect.provideService(Scope.Scope, entityScope), Effect.provideContext(registering))
+    );
     entities.set(tag, engine);
   });
   /** Has a run that comes to rest here begin its body again at once; the sweep would, in a while. */
