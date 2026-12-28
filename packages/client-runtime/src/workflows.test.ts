@@ -576,6 +576,13 @@ describe("workflowRunNow", () => {
     expect(paused({ code: "unavailable", service: "linear" })).toBe("createComment failed");
     expect(paused()).toBe("createComment failed");
   });
+
+  it("says in the reader's language that a run was cut off", () => {
+    const cut = run("r", { status: "paused", detail: WORKFLOW_RUN_CUT_OFF });
+    const french = (() => "En français") as unknown as M;
+    const now = workflowRunNow({ run: cut, children: [], questions: [] }, french);
+    expect(now).toBe("En français");
+  });
 });
 
 describe("isWorkflowAtWork", () => {
@@ -937,6 +944,11 @@ it("says of an answer to a run that cannot go on whether to wait or to stop it",
 
 it("knows a run cut off by what the server keeps of it, and leaves other reasons as they are", () => {
   const detail = WORKFLOW_RUN_CUT_OFF;
+  // Runs are kept with these very words: with others, they would be shown in English for good.
+  expect(detail).toBe(
+    "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.",
+  );
+  expect(workflowPausedDetail(detail)).toMatch(/a step that was cut off is done again/);
   expect(isWorkflowRunCutOff({ status: "paused", detail })).toBe(true);
   expect(isWorkflowRunCutOff({ status: "cancelled", detail })).toBe(false);
   expect(isWorkflowRunCutOff({ status: "paused", detail: "A step failed." })).toBe(false);

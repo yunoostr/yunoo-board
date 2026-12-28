@@ -4809,7 +4809,7 @@
   "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
   "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
   "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
-  "f729009bf0e79035": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv: återuppta den där den var, eller stoppa den.",
+  "10256428c985af64": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv. Om du återupptar den fortsätter den där den var, och ett steg som avbröts görs om från början. Du kan också stoppa den.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
     ["title"],

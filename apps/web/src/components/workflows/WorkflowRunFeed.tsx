@@ -56,6 +56,7 @@ import {
   isOwnWorkflowAnswer,
   hasWorkflowPausedSince,
   isWorkflowFinished,
+  isWorkflowRunCutOff,
   isWorkflowStepInDoubt,
   workflowAnswer,
   workflowChip,
@@ -2044,7 +2045,7 @@ function WorkflowPauseCard({
           </CollapsiblePanel>
         </Collapsible>
       )}
-      {kept ? (
+      {kept && !isWorkflowRunCutOff(run) ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>
         </p>

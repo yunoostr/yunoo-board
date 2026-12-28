@@ -598,6 +598,9 @@ export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestErro
   },
 ) {}
 
-/** Kept as why a run is paused, and said in their language to who reads it. */
+/**
+ * Kept in the database as why a run is paused, and what an app knows such a run by, to say it in
+ * the language of who reads it. Changing it leaves the runs already kept in English.
+ */
 export const WORKFLOW_RUN_CUT_OFF =
-  "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself: resume it where it was, or stop it.";
+  "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.";

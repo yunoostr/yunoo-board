@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowMovedOnError,
   type WorkflowQuestion,
   WorkflowRequestError,
@@ -216,6 +217,23 @@ it.each([
   await expect
     .poll(() => server.asked)
     .toEqual([{ what: "cancel", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+});
+
+it("says of a run cut off that resuming does the cut step again, and of no step that failed", async () => {
+  const cut = { ...run, detail: WORKFLOW_RUN_CUT_OFF };
+  const [step] = unsure.steps;
+  const steps: ReadonlyArray<WorkflowStep> = [
+    { ...step!, name: "read", status: "completed", detail: null, failure: undefined },
+    { ...step!, status: "running", detail: null, failure: undefined, endedAt: null },
+  ];
+  await using screen = await feed({ detail: { ...unsure, run: cut, steps }, shown: cut });
+  await expect
+    .element(screen.getByText(/a step that was cut off is done again from its beginning/).last())
+    .toBeVisible();
+  await expect.element(screen.getByText(WORKFLOW_RUN_CUT_OFF)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^Only the failed step runs again/)).toHaveLength(0);
+  await expect.element(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
 });
 
 it("resumes on the steps of its pause, though reading them again failed", async () => {

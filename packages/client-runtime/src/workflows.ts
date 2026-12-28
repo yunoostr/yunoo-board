@@ -692,7 +692,9 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
     case "paused":
       return (
         workflowPauseNote(run.progress?.failure, resolve)?.outcome ??
-        (detail === "" ? resolve(msg("A step failed")) : firstLine(detail))
+        (detail === ""
+          ? resolve(msg("A step failed"))
+          : firstLine(workflowPausedDetail(detail, resolve)))
       );
     case "running":
     case "waiting":
@@ -1361,7 +1363,7 @@ export const workflowPausedDetail = (detail: string, resolve: M = mFallback): st
   detail === WORKFLOW_RUN_CUT_OFF
     ? resolve(
         msg(
-          "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself: resume it where it was, or stop it.",
+          "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
         ),
       )
     : detail;

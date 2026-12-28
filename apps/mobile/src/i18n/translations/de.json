@@ -4818,7 +4818,7 @@
   "677848cdaca8362a": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version der Automatisierung, der er folgt, nicht laufen kann. Wenn das Yunoo, auf dem sie läuft, nicht aktuell ist, aktualisiere es zuerst: Das kann schon reichen. Andernfalls öffne den Lauf, um ihn zu stoppen.",
   "7de68f22c8dcc0b9": "Deine Antwort wurde nicht angenommen: Die Version, der dieser Lauf folgt, ist noch nicht geladen. Antworte gleich noch einmal.",
   "567efb954f9823af": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version des Workflows, der er folgt, nicht geladen ist. Vielleicht ist ihre Datei fehlerhaft oder fehlt, oder die Workflow-Dateien sind ausgeschaltet. Die Frage bleibt offen: Beantworte sie, sobald der Workflow wieder da ist, oder stoppe den Lauf.",
-  "f729009bf0e79035": "Die Version, der dieser Lauf folgt, konnte eine Zeit lang nicht geladen werden, und der Lauf wurde unterbrochen. Er geht nicht von selbst weiter: Setze ihn dort fort, wo er war, oder stoppe ihn.",
+  "10256428c985af64": "Die Version, der dieser Lauf folgt, konnte eine Zeit lang nicht geladen werden, und der Lauf wurde unterbrochen. Er geht nicht von selbst weiter. Wenn du ihn fortsetzt, macht er dort weiter, wo er war, und ein unterbrochener Schritt wird von Anfang an neu ausgeführt. Du kannst ihn auch stoppen.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",
     ["title"],

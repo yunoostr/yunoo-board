@@ -559,7 +559,7 @@
   "677848cdaca8362a": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version de l'automatisation qu'elle suit ne peut pas tourner. Si le Yunoo sur lequel elle tourne n'est pas à jour, mettez-le d'abord à jour : cela peut suffire. Sinon, ouvrez l'exécution pour l'arrêter.",
   "7de68f22c8dcc0b9": "Votre réponse n'a pas été prise : la version que suit cette exécution n'est pas encore chargée. Répondez de nouveau dans un instant.",
   "567efb954f9823af": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version du workflow qu'elle suit n'est pas chargée. Son fichier est peut-être cassé ou absent, ou les fichiers de workflow sont désactivés. La question reste ouverte : répondez-y une fois le workflow revenu, ou arrêtez l'exécution.",
-  "f729009bf0e79035": "La version que suit cette exécution n'a pas pu être chargée pendant un moment, et l'exécution a été coupée. Elle ne continue pas d'elle-même : reprenez-la là où elle en était, ou arrêtez-la.",
+  "10256428c985af64": "La version que suit cette exécution n'a pas pu être chargée pendant un moment, et l'exécution a été coupée. Elle ne continue pas d'elle-même. Si vous la reprenez, elle repart de là où elle en était, et une étape coupée est refaite depuis son début. Vous pouvez aussi l'arrêter.",
   "1d4e445866a39eca": [
     "Une autre réponse à « ",
     ["title"],
