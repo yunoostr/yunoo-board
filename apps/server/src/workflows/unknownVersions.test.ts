@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AutomationStorageError } from "@yunoo/contracts";
+import { AutomationStorageError, WORKFLOW_RUN_CUT_OFF } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import { SingleRunner } from "effect/cluster";
 import * as Context from "effect/Context";
@@ -11,18 +11,18 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import { runMigrations } from "../persistence/Migrations.ts";
-import { CUT_OFF } from "./cutOffRuns.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
-import { wait, workflow } from "./workflow.ts";
+import { workflow } from "./workflow.ts";
+import { ask } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
 
 /** What the workflow files of these tests count, as they run in this process. */
@@ -56,11 +56,7 @@ const HOLD = `yunoo.workflow("hold", { version: 1, payload: Schema.Struct({}), r
 const beside = workflow(
   "beside",
   { version: 1, payload: Schema.Struct({}), returns: Schema.String },
-  () =>
-    Effect.map(
-      wait("go", { returns: Schema.String }),
-      Option.getOrElse(() => "nobody"),
-    ),
+  () => Effect.as(ask("ok", { title: "Ship it?", choices: ["yes", "no"] }), "done"),
 );
 
 /** Lets the test's clock run for as long as `effect` does. */
@@ -82,7 +78,20 @@ const makeHome = Effect.gen(function* () {
   );
   yield* Effect.provide(runMigrations(), database);
   const sql = Context.get(yield* Layer.build(database), SqlClient.SqlClient);
-  const mode = { files: true, unreadable: false };
+  const mode = { files: true, unreadable: false, unlisted: false };
+  const folder = FileSystem.FileSystem.of({
+    ...fileSystem,
+    readDirectory: (path, options) =>
+      mode.unlisted && path === directory
+        ? Effect.fail(
+            PlatformError.systemError({
+              _tag: "PermissionDenied",
+              module: "FileSystem",
+              method: "readDirectory",
+            }),
+          )
+        : fileSystem.readDirectory(path, options),
+  });
   const make = Effect.suspend(() =>
     WorkflowRuntime.make(
       Effect.succeed((definitions) =>
@@ -105,7 +114,7 @@ const makeHome = Effect.gen(function* () {
               : Effect.succeed([beside]),
           ),
       },
-    ),
+    ).pipe(Effect.provideService(FileSystem.FileSystem, folder)),
   );
   const isUp = Effect.flatMap(Workflows.Workflows, (workflows) => workflows.unfinished);
   return {
@@ -140,9 +149,12 @@ type Home = Effect.Success<typeof makeHome>;
 
 const get = (runId: string) =>
   Effect.flatMap(Workflows.Workflows, (workflows) => workflows.get(runId));
-const answer = (runId: string) =>
+const answer = (runId: string, choice = "yes") =>
+  Effect.flatMap(Workflows.Workflows, (workflows) => workflows.answer(runId, "ok", { choice }));
+/** The same answer, from what does not ask first whether the run can go on. */
+const signalled = (runId: string) =>
   Effect.flatMap(Workflows.Workflows, (workflows) =>
-    workflows.answer(runId, "ok", { choice: "yes" }),
+    workflows.signal({ runId, wait: "ok" }, { choice: "yes" }, { id: "s" }),
   );
 const ends = (runId: string) =>
   Effect.flatMap(Workflows.Workflows, (workflows) =>
@@ -173,7 +185,9 @@ const repaired = ({ fileSystem, at }: Home, source = ASKS) =>
     assert.deepStrictEqual((yield* definitions.save("ship.ts", source)).problems, []);
   });
 
-const outages: Readonly<Record<string, (home: Home) => Effect.Effect<void, PlatformError>>> = {
+const outages: Readonly<
+  Record<string, (home: Home) => Effect.Effect<void, PlatformError.PlatformError>>
+> = {
   "does not load": ({ fileSystem, at }) => fileSystem.writeFileString(at("ship.ts"), "];"),
   "is empty": ({ fileSystem, at }) => fileSystem.writeFileString(at("ship.ts"), ""),
   "is gone": ({ fileSystem, at }) => fileSystem.remove(at("ship.ts")),
@@ -218,12 +232,12 @@ it.effect.each(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("an answer taken as the version is away, over several starts, is acted on once", () =>
+it.effect("what is sent as the version is away, over several starts, is acted on once", () =>
   Effect.gen(function* () {
     const home = yield* makeHome;
     const runId = yield* begun(home);
     yield* outages["does not load"]!(home);
-    yield* home.boot(Effect.andThen(answer(runId), Effect.sleep("2 minutes")));
+    yield* home.boot(Effect.andThen(signalled(runId), Effect.sleep("2 minutes")));
     yield* home.boot(Effect.sleep("2 minutes"));
     yield* home.boot(Effect.sleep("20 seconds"));
     assert.strictEqual(counts.unknownVersions.after, 0);
@@ -291,7 +305,7 @@ it.effect("a run stopped during the outage does not start again once its file is
     yield* home.boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        yield* answer(runId);
+        yield* signalled(runId);
         yield* Effect.sleep("2 minutes");
         assert.isTrue(yield* workflows.cancel(runId, "enough"));
         yield* repaired(home);
@@ -370,14 +384,93 @@ it.effect("runs of automations wait while the automations cannot be read", () =>
     home.mode.unreadable = true;
     yield* home.boot(
       Effect.gen(function* () {
-        const workflows = yield* Workflows.Workflows;
-        yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
+        yield* signalled(runId);
         yield* Effect.sleep("10 minutes");
         assert.isNull((yield* get(runId)).run.endedAt);
         home.mode.unreadable = false;
-        assert.strictEqual((yield* ends(runId)).result, "go on");
+        assert.strictEqual((yield* ends(runId)).status, "completed");
       }),
     );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** What the server says of an answer it did not take, its question open as before. */
+const heldBack = Effect.fn("heldBack")(function* (runId: string) {
+  const workflows = yield* Workflows.Workflows;
+  const held = yield* Effect.flip(answer(runId));
+  // As the command line answers.
+  const typed = yield* Effect.flip(
+    workflows.signal({ runId, wait: "ok" }, { choice: "yes" }, { id: "typed", refusesLate: true }),
+  );
+  assert.deepStrictEqual(typed, held);
+  assert.deepStrictEqual(
+    (yield* get(runId)).questions.map((question) => question.name),
+    ["ok"],
+  );
+  return held._tag === "WorkflowAnswerHeldError" ? held.isLoading : held._tag;
+});
+
+it.effect("an answer is refused while the run cannot go on, and taken once it can", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const runId = yield* begun(home, ASKS, { settles: false });
+    yield* outages["does not load"]!(home);
+    yield* home.boot(
+      Effect.gen(function* () {
+        assert.strictEqual(yield* heldBack(runId), false);
+        yield* Effect.sleep("10 minutes");
+        assert.strictEqual(yield* heldBack(runId), false);
+        yield* repaired(home);
+        yield* Effect.sleep("5 minutes");
+        assert.strictEqual(counts.unknownVersions.after, 0, "a refused answer was acted on");
+        yield* answer(runId);
+        yield* ends(runId);
+        // Over, it says so, whatever became of its file.
+        assert.strictEqual((yield* Effect.flip(answer(runId, "no")))._tag, "WorkflowInputError");
+      }),
+    );
+    assert.deepInclude(counts.unknownVersions, { before: 1, after: 1 });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["ship", "beside"] as const)(
+  "an answer to %s is only too soon while what it follows could not be read yet",
+  (name) =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      yield* home.fileSystem.writeFileString(home.at("ship.ts"), ASKS);
+      const runId = yield* home.boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start(name, {}, { idempotencyKey: "a" });
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          return runId;
+        }),
+      );
+      Object.assign(home.mode, name === "ship" ? { unlisted: true } : { unreadable: true });
+      yield* home.boot(
+        Effect.gen(function* () {
+          assert.strictEqual(yield* heldBack(runId), true);
+          Object.assign(home.mode, { unlisted: false, unreadable: false });
+          yield* Effect.sleep("1 minute");
+          yield* answer(runId);
+          yield* ends(runId);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an answer given as the server starts waits for the engine, and is taken", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const runId = yield* begun(home, ASKS, { settles: false });
+    // Nothing is waited for first, unlike `boot`.
+    yield* Effect.andThen(answer(runId), ends(runId)).pipe(
+      Effect.provide(Layer.effectContext(home.make)),
+      Effect.scoped,
+      ticking,
+    );
+    assert.deepInclude(counts.unknownVersions, { before: 1, after: 1 });
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -492,7 +585,7 @@ const leftAlone: Readonly<
         home: Home,
       ) => Effect.Effect<
         string,
-        PlatformError | Workflows.WorkflowError,
+        PlatformError.PlatformError | Workflows.WorkflowError | Workflows.WorkflowAnswerHeldError,
         FileSystem.FileSystem | Path.Path
       >;
     }
@@ -503,7 +596,7 @@ const leftAlone: Readonly<
     cut: Effect.fnUntraced(function* (home) {
       const runId = yield* begun(home);
       yield* outages["does not load"]!(home);
-      yield* home.boot(answer(runId));
+      yield* home.boot(signalled(runId));
       return runId;
     }),
   },
@@ -547,7 +640,7 @@ it.effect.each(
             const { run } = yield* get(runId);
             assert.deepStrictEqual(
               [run.status, run.detail, run.resumesAt, run.retired, run.pauses],
-              ["paused", CUT_OFF, null, false, 1],
+              ["paused", WORKFLOW_RUN_CUT_OFF, null, false, 1],
             );
           }),
         )

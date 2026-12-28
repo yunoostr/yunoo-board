@@ -285,6 +285,18 @@ it.each([
   expect(screen.button("Publish")?.disabled).toBe(false);
 });
 
+it("keeps a question open whose run cannot take the answer now, and says why", async () => {
+  using screen = open();
+  server.does = () =>
+    AsyncResult.failure(Cause.fail(new WorkflowRequestError({ message: "No.", isStuck: true })));
+  await screen.tap("Publish");
+  expect(server.alert).toHaveBeenLastCalledWith(
+    "Could not send the answer",
+    expect.stringMatching(/this run cannot go on.*The question stays open/),
+  );
+  expect(screen.button("Publish")?.disabled).toBe(false);
+});
+
 it("counts the workflows of the connected machines once they are told", async () => {
   using _screen = open();
   const count = () => appAtomRegistry.get(codeWorkflowCountAtom);

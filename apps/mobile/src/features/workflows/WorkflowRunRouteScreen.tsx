@@ -14,6 +14,7 @@ import {
   stepPausedText,
   workflowPausedBeat,
   workflowPauseNote,
+  workflowPausedDetail,
   workflowPauseUnreadText,
   workflowResumeInput,
   workflowResultLines,
@@ -208,7 +209,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       </Text>
       {(!isPauseKnown && isReading) || (note !== null && note.outcome !== null) ? null : (
         <Text className="text-sm text-foreground">
-          {isPauseKnown ? (run.detail ?? gt`A step failed.`) : workflowPauseUnreadText(m)}
+          {!isPauseKnown
+            ? workflowPauseUnreadText(m)
+            : run.detail === null
+              ? gt`A step failed.`
+              : workflowPausedDetail(run.detail, m)}
         </Text>
       )}
       {note === null ? null : <Text className="text-sm text-foreground">{note.text}</Text>}

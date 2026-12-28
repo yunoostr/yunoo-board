@@ -1711,7 +1711,7 @@ it.effect(
           const after = yield* DateTime.now;
           // Another answer is not taken, and whoever gave it is told so.
           const other = yield* Effect.flip(workflows.answer(runId, "merge", { choice: "Leave" }));
-          assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
+          assert.strictEqual(other.message, Workflows.ANSWERED_ALREADY);
           assert.isUndefined(yield* kept!.mailNext([{ runId, wait: "merge" }]));
 
           const land = yield* agents.started(runId, "land/0");
@@ -5090,10 +5090,10 @@ it.effect.each(["a screen", "the tool"] as const)(
             // The same answer, sent again by a screen that lost its connection, changes nothing.
             yield* answer(runId, { choice: "Yes" }, `same-${id}`);
             const other = yield* Effect.flip(answer(runId, { choice: "No" }, `other-${id}`));
-            assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
+            assert.strictEqual(other.message, Workflows.ANSWERED_ALREADY);
             const more = { choice: "Yes", reason: "It is ready." };
             const reasoned = yield* Effect.flip(answer(runId, more, `more-${id}`));
-            assert.strictEqual(reasoned.problem, Workflows.ANSWERED_ALREADY);
+            assert.strictEqual(reasoned.message, Workflows.ANSWERED_ALREADY);
           });
           yield* answer(runId, { choice: "Yes" }, "first");
           yield* refused("at once");
@@ -5126,7 +5126,7 @@ it.effect.each(["a screen", "the tool"] as const)(
           const taken = choices.filter((_, at) => told[at]?._tag === "Success");
           assert.lengthOf(taken, 1);
           const refusals = told.flatMap((each) =>
-            each._tag === "Failure" ? [each.failure.problem] : [],
+            each._tag === "Failure" ? [each.failure.message] : [],
           );
           assert.deepStrictEqual(refusals, [Workflows.ANSWERED_ALREADY]);
           yield* workflows.signal({ runId, wait: "go" }, null, { id: "go" });
@@ -5150,7 +5150,7 @@ it.effect.each(["a screen", "the tool"] as const)(
           const workflows = yield* Workflows.Workflows;
           const answer = answering[from];
           const refusal = (runId: string, id: string) =>
-            Effect.map(Effect.flip(answer(runId, { choice: "Yes" }, id)), (error) => error.problem);
+            Effect.map(Effect.flip(answer(runId, { choice: "Yes" }, id)), (error) => error.message);
           assert.include(yield* refusal("nowhere", "a"), "There is no run nowhere");
           const runId = yield* asked;
           yield* workflows.withdraw(runId, "ok", { by: "a person" });
@@ -5177,7 +5177,7 @@ it.effect("a long answer sent again is the same one, though only its start is ke
         yield* workflows.waitFor(runId, (run) => run.detail === "go");
         yield* workflows.answer(runId, "ok", long("a"));
         const other = yield* Effect.flip(workflows.answer(runId, "ok", long("b")));
-        assert.strictEqual(other.problem, Workflows.ANSWERED_ALREADY);
+        assert.strictEqual(other.message, Workflows.ANSWERED_ALREADY);
       }),
       [asking],
     );

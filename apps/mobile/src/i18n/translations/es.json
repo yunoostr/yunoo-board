@@ -4842,6 +4842,9 @@
   "519787a8f6955151": "Mientras tanto, los nuevos inicios se omiten.",
   "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
   "677848cdaca8362a": "Tu respuesta no se ha tenido en cuenta: esta ejecución no puede continuar, porque la versión de la automatización que sigue no puede ejecutarse. Si el Yunoo en el que se ejecuta no está actualizado, actualízalo primero: puede ser suficiente. Si no, abre la ejecución para detenerla.",
+  "7de68f22c8dcc0b9": "Tu respuesta no se ha tenido en cuenta: la versión que sigue esta ejecución aún no está cargada. Responde de nuevo en un momento.",
+  "567efb954f9823af": "Tu respuesta no se ha tenido en cuenta: esta ejecución no puede continuar, porque la versión del flujo de trabajo que sigue no está cargada. Puede que su archivo esté dañado o ya no exista, o que los archivos de flujos de trabajo estén desactivados. La pregunta sigue abierta: respóndela cuando el flujo de trabajo haya vuelto, o detén la ejecución.",
+  "f729009bf0e79035": "La versión que sigue esta ejecución no se pudo cargar durante un tiempo, y la ejecución se cortó. No continúa por sí sola: reanúdala donde estaba o detenla.",
   "1d4e445866a39eca": [
     "Ya se aceptó otra respuesta a «",
     ["title"],
@@ -10908,10 +10911,11 @@
   "67a966484d97b659": "No se pudo leer esta ejecución.",
   "4d3ee612c6df8636": "Sus pasos ya no se pueden leer, así que no puede iniciarse ni modificarse.",
   "cde6955250dd1472": "Si no, puedes eliminarla desde un ordenador y volver a crearla.",
-  "d4fd3a61a1912093": "Esta automatización no puede iniciarse. Publícala de nuevo para que vuelva a funcionar.",
+  "508bb74d3556ae3d": "Esta automatización no puede iniciarse.",
+  "e4617689f20149d9": "Esta automatización no puede iniciarse, ni siquiera activada.",
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
-  "0ae0079e2f49c924": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que la publiques de nuevo.",
   "eacca31652046dff": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que cambies sus pasos y la publiques.",
+  "aeb83282444e3fca": "Si no, publícala de nuevo.",
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
     "Está activa, pero su última ejecución se detuvo: falló el paso «",

@@ -98,8 +98,10 @@ export interface WorkflowHealth {
   readonly stopped: boolean;
   /** The versions beside the files that no engine can take, by engine tag. */
   readonly aside: ReadonlyMap<string, "unreadable" | "broken">;
+  /** The definitions beside the files could not be read, and are read again in a moment. */
+  readonly unread: boolean;
 }
-const HEALTHY: WorkflowHealth = { stopped: false, aside: new Map() };
+const HEALTHY: WorkflowHealth = { stopped: false, aside: new Map(), unread: false };
 
 /** The definition files of this server, for a person to read and change. */
 export class WorkflowDefinitions extends Context.Service<
@@ -793,6 +795,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   // Set once `reload` exists, which it schedules again; the indirection keeps its type inferred.
   let retryLater: Effect.Effect<void> = Effect.void;
+  /** The folder was read at least once: what is not in it is not only late. */
+  let isListed = false;
   /** Take in what changed in the folder, and run the result unless something is wrong with it. */
   const reload = Effect.fn("WorkflowRuntime.reload")(function* () {
     const listed = yield* Effect.option(entries);
@@ -803,6 +807,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       yield* retryLater;
       return false;
     }
+    isListed = true;
     const present = definitionNames(listed.value);
     // A leading dot keeps a file out on purpose; any other code file left out is a surprise.
     const wasMisnamed = misnamed;
@@ -1116,6 +1121,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       return { ...workflow, file, ...(hasProblem ? { hasProblem } : {}) };
     });
   };
+  /** Says of an answer the engine refused whether its workflow is only not loaded yet. */
+  const heldBecause = ({ workflow }: Workflows.WorkflowAnswerHeldError) =>
+    new Workflows.WorkflowAnswerHeldError({
+      workflow,
+      isLoading: more.owns(workflow) ? unread : !isListed,
+    });
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
       return yield* settledFirst((on, since) =>
@@ -1123,10 +1134,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       );
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
-      return yield* (yield* current).signal(...input);
+      return yield* (yield* current)
+        .signal(...input)
+        .pipe(Effect.catchTags({ WorkflowAnswerHeldError: heldBecause }));
     }),
     answer: Effect.fn("Workflows.answer")(function* (...input) {
-      return yield* (yield* current).answer(...input);
+      return yield* (yield* current)
+        .answer(...input)
+        .pipe(Effect.catchTags({ WorkflowAnswerHeldError: heldBecause }));
     }),
     resume: Effect.fn("Workflows.resume")(function* (...input) {
       return yield* (yield* current).resume(...input);
@@ -1351,7 +1366,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           const answer = yield* lock.withPermits(1)(remove(name));
           return { ...answer, problems: yield* shown(answer.problems) };
         }),
-        health: Effect.sync(() => ({ stopped: down, aside })),
+        health: Effect.sync(() => ({ stopped: down, aside, unread })),
       }),
     ),
   );

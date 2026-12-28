@@ -13,6 +13,7 @@ import {
   WorkflowStepStartingError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowRequestError,
   type WorkflowQuestion,
   type WorkflowRun,
@@ -1333,6 +1334,40 @@ export const answerToStuckRunText = (resolve: M = mFallback): string =>
   );
 
 export const isWorkflowRequestError = Schema.is(WorkflowRequestError);
+
+/** Said of an answer not taken because its run cannot go on now; null for any other refusal. */
+export function workflowAnswerHeldText(
+  error: Parameters<typeof isRunError>[0],
+  resolve: M = mFallback,
+): string | null {
+  const refused = isWorkflowRequestError(error) ? error : null;
+  if (refused?.isLoading === true || (isRunError(error) && error.code === "notLoadedYet")) {
+    return resolve(
+      msg(
+        "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
+      ),
+    );
+  }
+  if (refused?.isStuck !== true) return null;
+  return resolve(
+    msg(
+      "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
+    ),
+  );
+}
+
+/** Why a run is paused, said by the server in English: what it says of every run is translated. */
+export const workflowPausedDetail = (detail: string, resolve: M = mFallback): string =>
+  detail === WORKFLOW_RUN_CUT_OFF
+    ? resolve(
+        msg(
+          "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself: resume it where it was, or stop it.",
+        ),
+      )
+    : detail;
+/** Whether that is why it is paused. */
+export const isWorkflowRunCutOff = (run: Pick<WorkflowRun, "status" | "detail">) =>
+  run.status === "paused" && run.detail === WORKFLOW_RUN_CUT_OFF;
 
 /** Said of an answer the server did not take, once its question `title` takes no other. */
 export const workflowAnswerNotTakenText = (

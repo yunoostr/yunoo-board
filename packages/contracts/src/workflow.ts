@@ -589,5 +589,15 @@ export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestErro
     isAnswered: Schema.optional(Schema.Boolean),
     /** The question ended without an answer, and takes none. A server from before never says so. */
     isClosed: Schema.optional(Schema.Boolean),
+    /**
+     * The run cannot go on now, so the answer was not taken and the question stays open: its
+     * workflow is not loaded yet, or cannot be. A server from before never says so.
+     */
+    isLoading: Schema.optional(Schema.Boolean),
+    isStuck: Schema.optional(Schema.Boolean),
   },
 ) {}
+
+/** Kept as why a run is paused, and said in their language to who reads it. */
+export const WORKFLOW_RUN_CUT_OFF =
+  "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself: resume it where it was, or stop it.";

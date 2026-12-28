@@ -1,6 +1,7 @@
 import {
   applyWorkflowRunsUpdate,
   AutomationRunError,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowRequestError,
@@ -9,6 +10,7 @@ import {
   type WorkflowRun,
   type WorkflowStep,
 } from "@yunoo/contracts";
+import type { M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -41,7 +43,10 @@ import {
   workflowRunToAct,
   isWorkflowAtWork,
   isWorkflowRefusal,
+  isWorkflowRunCutOff,
   isWorkflowRunFinal,
+  workflowAnswerHeldText,
+  workflowPausedDetail,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -914,4 +919,28 @@ it("says what a run is about, and never by the trigger that started it", () => {
     "Empty CSV",
   );
   expect(workflowRunAbout(run("triage trigger:triage/issues:https://x/1", ""))).toBeNull();
+});
+
+it("says of an answer to a run that cannot go on whether to wait or to stop it", () => {
+  const refused = (why: { isLoading?: boolean; isStuck?: boolean; isAnswered?: boolean }) =>
+    workflowAnswerHeldText(new WorkflowRequestError({ message: "Not taken.", ...why }));
+  expect(refused({ isLoading: true })).toMatch(/not loaded yet\. Answer again in a moment\.$/);
+  expect(refused({ isStuck: true })).toMatch(/The question stays open: .* or stop the run\.$/);
+  expect(refused({ isAnswered: true })).toBeNull();
+  // A server from before says none of it, and its own words are shown.
+  expect(refused({})).toBeNull();
+  const ofAutomation = (code: string) =>
+    workflowAnswerHeldText(new AutomationRunError({ problem: "Not taken.", code }));
+  expect(ofAutomation("notLoadedYet")).toMatch(/Answer again in a moment\.$/);
+  expect(ofAutomation("cannotGoOn")).toBeNull();
+});
+
+it("knows a run cut off by what the server keeps of it, and leaves other reasons as they are", () => {
+  const detail = WORKFLOW_RUN_CUT_OFF;
+  expect(isWorkflowRunCutOff({ status: "paused", detail })).toBe(true);
+  expect(isWorkflowRunCutOff({ status: "cancelled", detail })).toBe(false);
+  expect(isWorkflowRunCutOff({ status: "paused", detail: "A step failed." })).toBe(false);
+  const french = (() => "En français") as unknown as M;
+  expect(workflowPausedDetail(detail, french)).toBe("En français");
+  expect(workflowPausedDetail("A step failed.", french)).toBe("A step failed.");
 });

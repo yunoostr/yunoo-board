@@ -1962,22 +1962,25 @@ export function Editor(props: {
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
-            {published.enabled
-              ? summary.cannotStart === "publish"
-                ? gt`This automation cannot start. Publish it again to put it back to work.`
-                : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
-              : summary.cannotStart === "publish"
-                ? gt`This automation cannot start, even turned on, until you publish it again.`
-                : gt`This automation cannot start, even turned on, until you change its steps and publish it.`}
+            {isAgain
+              ? `${gt`This automation cannot start: the version that was running can no longer be read.`} ${unreadText.updateFirst}`
+              : published.enabled
+                ? summary.cannotStart === "publish"
+                  ? gt`This automation cannot start. Publish it again to put it back to work.`
+                  : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
+                : summary.cannotStart === "publish"
+                  ? gt`This automation cannot start, even turned on, until you publish it again.`
+                  : gt`This automation cannot start, even turned on, until you change its steps and publish it.`}
             {/* Paused, the line that offers to start them tells how many. */}
             {releasing && !(said !== null && published.graph !== null)
               ? ` ${releasingText.waiting(summary.heldStarts ?? 0)}`
               : null}
             {said === null ? null : ` ${said}`}
-            {isAgain ? <span className="block">{unreadText.updateFirst}</span> : null}
             {/* Publishing takes all of the draft: more than what stopped, when it was changed since. */}
             {summary.cannotStart !== "publish" ? null : published.graph === null ? (
-              <span className="block">{unreadText.draftTakesOver}</span>
+              <span className="block">
+                {gt`Otherwise, publish it again: the draft on screen takes its place, with any changes you have not published yet.`}
+              </span>
             ) : differs ? (
               <span className="block">
                 {gt`Your changes that are not applied yet will be published too.`}

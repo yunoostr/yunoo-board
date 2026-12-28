@@ -6,6 +6,7 @@ import {
 import {
   isWorkflowRefusal,
   isWorkflowRequestError,
+  workflowAnswerHeldText,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
   type WorkflowQuestionChoice,
@@ -36,7 +37,7 @@ export function WorkflowQuestionAnswer(props: {
   readonly size?: "sm" | "default";
   /**
    * The view stays once the question has closed, and says here what became of an answer. Else a
-   * message over the page says it.
+   * message over the page says it, except when the question stays open.
    */
   readonly outlivesQuestion?: boolean;
   /** The question no longer waits: what it said stays, with no choice left to make. */
@@ -87,14 +88,16 @@ export function WorkflowQuestionAnswer(props: {
   const refused = (failure: ReturnType<typeof squashAtomCommandFailure>, isLost: boolean) => {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
     const isFinal = isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true);
+    const held = workflowAnswerHeldText(failure, m);
     const text = isFinal
       ? workflowAnswerNotTakenText({ title: view.title, isAnswered }, m)
       : isLost
         ? gt`No answer came. Look at where the run is before you try again.`
-        : failure instanceof Error
-          ? failure.message
-          : String(failure);
-    if (props.outlivesQuestion === true && mounted.current) return setRefusal({ text, isFinal });
+        : (held ?? (failure instanceof Error ? failure.message : String(failure)));
+    // Held, the question stays open: said here, all of what to do is read.
+    if ((props.outlivesQuestion === true || held !== null) && mounted.current) {
+      return setRefusal({ text, isFinal });
+    }
     toastManager.add(
       stackedThreadToast(
         isFinal || isLost

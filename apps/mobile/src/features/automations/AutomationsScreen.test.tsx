@@ -581,13 +581,15 @@ describe("publishing again", () => {
 
   it("says to update first, that turning it on is not enough, and how many starts wait", async () => {
     for (const [enabled, said] of [
-      [true, "Publish it again to put it back to work. 3 starts are waiting."],
-      [false, "cannot start, even turned on, until you publish it again. 3 starts are waiting."],
+      [true, "This automation cannot start. If the Yunoo it runs on"],
+      [false, "This automation cannot start, even turned on. If the Yunoo it runs on"],
     ] as const) {
       server.machines = [listed([stuck({ enabled, heldStarts: 3 })])];
       using screen = one();
       expect(screen.page.textContent).toContain(said);
-      expect(screen.page.textContent).toContain("update it first: that may be enough.");
+      expect(screen.page.textContent).toContain(
+        "update it first: that may be enough. Otherwise, publish it again. 3 starts are waiting.",
+      );
     }
     // Said again where it is published, though nothing is lost.
     server.machines = [listed([stuck()])];
@@ -638,7 +640,7 @@ describe("publishing again", () => {
 
   it("says what will run and what is lost, then publishes once for two taps", async () => {
     using screen = one();
-    expect(screen.page.textContent).toContain("Publish it again to put it back to work.");
+    expect(screen.page.textContent).toContain("Otherwise, publish it again.");
     expect(screen.page.textContent).not.toContain("Run now");
     await tap(screen.button("Publish"), 2);
     const { button, sheet, text } = opened(screen);

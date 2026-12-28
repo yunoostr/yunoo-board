@@ -5,6 +5,7 @@ import {
 import {
   isWorkflowRefusal,
   isWorkflowRequestError,
+  workflowAnswerHeldText,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
   type WorkflowBeat,
@@ -83,13 +84,19 @@ export function WorkflowQuestionCard(props: {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
     if (isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true)) {
       Dialog.alert(title, workflowAnswerNotTakenText({ title: view.title, isAnswered }, m));
-    } else if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure)) {
+      return;
+    }
+    if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure)) {
       // Sent and never answered, it may have been taken: another one is then refused.
       Dialog.alert(
         gt`No answer came`,
         `${m(ENVIRONMENT_REQUEST_INTERRUPTED)} ${gt`Look at where the run is before you try again.`}`,
       );
-    } else reportFailure(title, result);
+      return;
+    }
+    const held = workflowAnswerHeldText(failure, m);
+    if (held !== null) Dialog.alert(title, held);
+    else reportFailure(title, result);
   };
   const thread = question.thread;
   return (

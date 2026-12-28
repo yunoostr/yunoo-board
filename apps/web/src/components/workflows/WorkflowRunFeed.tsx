@@ -68,6 +68,7 @@ import {
   workflowResultLines,
   workflowRunAbout,
   workflowRunNow,
+  workflowPausedDetail,
   workflowPauseUnreadText,
   workflowResumeInput,
   workflowRunShown,
@@ -1997,7 +1998,9 @@ function WorkflowPauseCard({
         </div>
       )}
       {hasOutcome || !reason ? null : (
-        <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
+        <p className="mt-3 text-sm break-words whitespace-pre-wrap">
+          {workflowPausedDetail(reason, m)}
+        </p>
       )}
       {note === null ? null : (
         <div className="mt-3 flex flex-col gap-1 text-sm">

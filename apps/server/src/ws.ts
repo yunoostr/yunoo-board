@@ -3207,11 +3207,16 @@ export const layerWsRpc = (
               ),
             ),
             Effect.mapError((error) =>
-              error.message === Workflows.ANSWERED_ALREADY
-                ? new WorkflowRequestError({ message: error.message, isAnswered: true })
-                : error.message === Workflows.QUESTION_CLOSED
-                  ? new WorkflowRequestError({ message: error.message, isClosed: true })
-                  : toWorkflowRequestError(error),
+              error._tag === "WorkflowAnswerHeldError"
+                ? new WorkflowRequestError({
+                    message: error.message,
+                    ...(error.isLoading ? { isLoading: true } : { isStuck: true }),
+                  })
+                : error.message === Workflows.ANSWERED_ALREADY
+                  ? new WorkflowRequestError({ message: error.message, isAnswered: true })
+                  : error.message === Workflows.QUESTION_CLOSED
+                    ? new WorkflowRequestError({ message: error.message, isClosed: true })
+                    : toWorkflowRequestError(error),
             ),
           ),
         [WS_METHODS.workflowsResume]: resumeWorkflow,

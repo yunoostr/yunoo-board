@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   WorkflowMovedOnError,
   type WorkflowQuestion,
+  WorkflowRequestError,
   type WorkflowRun,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -21,6 +22,7 @@ const server = vi.hoisted(() => ({
   error: null as string | null,
   isPending: false,
   hasMovedOn: false,
+  isHeld: false,
   asked: [] as Array<unknown>,
   refresh: vi.fn(),
   confirm: vi.fn(async () => true),
@@ -69,6 +71,11 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   useAtomCommand: ((command: { readonly name?: string }) =>
     async ({ input }: { readonly input: unknown }) => {
       server.asked.push({ what: command.name, input });
+      if (server.isHeld) {
+        return AsyncResult.failure(
+          Cause.fail(new WorkflowRequestError({ message: "No.", isStuck: true })),
+        );
+      }
       return server.hasMovedOn
         ? AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})))
         : AsyncResult.success(undefined);
@@ -369,20 +376,38 @@ it("offers no close to a server that knows none", async () => {
   }
 });
 
+const waiting = { ...run, status: "waiting" as const };
+const question = {
+  runId: run.runId,
+  name: "publish",
+  request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
+  askedAt: PAUSED_AT,
+  thread: null,
+};
+const asking = {
+  detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
+  shown: waiting,
+  questions: [question],
+} as never;
+
+it("says in the question, whole, why its run cannot take the answer now", async () => {
+  server.isHeld = true;
+  try {
+    await using screen = await feed(asking);
+    const publish = screen.getByRole("button", { name: "Publish", exact: true });
+    await publish.click();
+    await expect
+      .element(screen.getByRole("alert"))
+      .toHaveTextContent(
+        "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
+      );
+    await expect.element(publish).toBeEnabled();
+  } finally {
+    server.isHeld = false;
+  }
+});
+
 it("keeps a reason typed and not sent when its run is left, and drops it once sent", async () => {
-  const waiting = { ...run, status: "waiting" as const };
-  const question = {
-    runId: run.runId,
-    name: "publish",
-    request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
-    askedAt: PAUSED_AT,
-    thread: null,
-  };
-  const asking = {
-    detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
-    shown: waiting,
-    questions: [question],
-  } as never;
   const reason = { name: "Reason for Publish 1.2?" };
   {
     await using screen = await feed(asking);

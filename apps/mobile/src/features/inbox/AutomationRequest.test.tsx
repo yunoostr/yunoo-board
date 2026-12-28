@@ -369,6 +369,16 @@ describe("an approval", () => {
     });
   });
 
+  it("asks to answer again in a moment when the run is only not loaded yet", async () => {
+    server.does["answer"] = () =>
+      refused(new AutomationRunError({ problem: "Not taken.", code: "notLoadedYet" }));
+    using screen = open();
+    await screen.tap("Post");
+    expect(screen.text()).toContain("is not loaded yet. Answer again in a moment.");
+    expect(screen.button("See the run")).toBeUndefined();
+    expect(screen.button("Post")?.disabled).toBe(false);
+  });
+
   it("says why the server did not take it, and keeps the choice", async () => {
     server.does["answer"] = () =>
       refused(new AutomationRunError({ problem: "The answer was not taken: answer in a moment." }));

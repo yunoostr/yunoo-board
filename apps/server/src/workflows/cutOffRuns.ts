@@ -1,3 +1,4 @@
+import { WORKFLOW_RUN_CUT_OFF } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -17,8 +18,6 @@ import type * as WorkflowStore from "./WorkflowStore.ts";
  * say that it goes on. Every version with a run is known now, so no other run is cut off.
  */
 const defectFor = (entityType: string) => `Entity type '${entityType}' not registered`;
-export const CUT_OFF =
-  "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.";
 
 const isDefect = Schema.is(
   Schema.Struct({
@@ -125,7 +124,7 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
               yield* takeBack(run.run_id, run.engine_tag);
               return "resumed" as const;
             }
-            yield* store.runPaused(run.run_id, CUT_OFF, true);
+            yield* store.runPaused(run.run_id, WORKFLOW_RUN_CUT_OFF, true);
             return "left" as const;
           }),
         );

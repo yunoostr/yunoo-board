@@ -4145,12 +4145,13 @@ it.each([
   {
     why: "the running version cannot be read",
     running: null,
-    said: /can no longer be read.*draft/,
+    // The update first: it may be all there is to do.
+    said: /^This automation cannot start: .*can no longer be read\. If .*update it first.*Otherwise, publish it again: the draft on screen/,
   },
   {
     why: "the draft was changed since",
     running: onIssue([]),
-    said: "Your changes that are not applied yet will be published too.",
+    said: /Publish it again to put it back to work\..*Your changes that are not applied yet will be published too\./,
   },
 ])("says before publishing again that it takes the changes along: $why", async (each) => {
   freshServer();

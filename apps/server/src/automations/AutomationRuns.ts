@@ -3858,6 +3858,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     code: "cannotGoOn",
   });
 
+  const notLoadedYet = new AutomationRunError({
+    problem:
+      "The answer was not taken: this automation is not loaded yet. Answer again in a moment.",
+    code: "notLoadedYet",
+  });
+
   const runNowLocked = Effect.fnUntraced(function* (
     input: TriedRun,
     by: string,
@@ -4614,12 +4620,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (item === undefined || item.kind !== "approval" || item.outcome !== null) return null;
         const { run, questions } = yield* workflows.get(item.runId);
         if (run.endedAt !== null) return null;
-        // An engine takes an answer to a version set aside too, and does nothing with it.
-        const { aside } = yield* definitions.health;
+        const { aside, unread } = yield* definitions.health;
         const isAside = aside.has(engineTag({ name: run.workflow, version: run.version }));
         const isStuck = run.retired || isAside;
         const open = !isStuck && questions.some((question) => question.name === item.step);
-        return { ...item, open, isAside, isStuck };
+        return { ...item, open, isAside, isStuck, unread };
       }).pipe(
         Effect.catchTags({
           WorkflowRunNotFoundError: () => Effect.succeed(null),
@@ -4636,7 +4641,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }),
       );
       if (item === null) return yield* new AutomationAnswerClosedError({ id: input.id });
-      if (item.isStuck) return yield* cannotGoOn;
+      if (item.isStuck) return yield* item.unread && !item.isAside ? notLoadedYet : cannotGoOn;
       if (!item.open) {
         const taken = yield* sql`
           SELECT 1 FROM workflow_waits
@@ -4647,16 +4652,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* workflows
         .answer(item.runId, item.step, { choice: input.approve ? "approve" : "refuse" }, by)
         .pipe(
-          Effect.catch(({ problem }) =>
+          Effect.catch((error) =>
             Effect.flatMap(asked, (still) =>
               Effect.fail(
                 still === null
                   ? new AutomationAnswerClosedError({ id: input.id })
-                  : problem === UNSAVED
-                    ? new AutomationRunError({ problem })
-                    : problem === Workflows.ANSWERED_ALREADY
-                      ? alreadyKept
-                      : notAnswered,
+                  : error._tag === "WorkflowAnswerHeldError"
+                    ? error.isLoading
+                      ? notLoadedYet
+                      : cannotGoOn
+                    : error.problem === UNSAVED
+                      ? new AutomationRunError({ problem: error.problem })
+                      : error.problem === Workflows.ANSWERED_ALREADY
+                        ? alreadyKept
+                        : notAnswered,
               ),
             ),
           ),

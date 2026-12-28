@@ -110,6 +110,7 @@ import {
   hookId as hookIdOf,
   WorkflowHookBusyError,
   WorkflowInputError,
+  WorkflowAnswerHeldError,
   WorkflowNotRegisteredError,
   WorkflowRunNotFoundError,
   Workflows,
@@ -1564,7 +1565,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     value: Parameters<Workflows["Service"]["signal"]>[1],
     options: Parameters<Workflows["Service"]["signal"]>[2],
     grant = false,
-  ): Effect.fn.Return<"delivered" | "buffered" | "already_delivered", WorkflowInputError> {
+  ): Effect.fn.Return<
+    "delivered" | "buffered" | "already_delivered",
+    WorkflowInputError | WorkflowAnswerHeldError
+  > {
     // A sender's retry of a signal that already woke a wait is not a second signal.
     if (yield* store.signalSeen(options.id)) return "already_delivered" as const;
     // Who sent it and when it came, said once here and by no one else, however it is delivered.
@@ -1587,6 +1591,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // that opened since the sender was checked is still seen here.
       if (!grant && (yield* store.queuesForPlace(wait.run_id, wait.name))) {
         return yield* notForQueue(wait.name);
+      }
+      if (options.refusesLate === true && "wait" in address && wait.request_json !== null) {
+        const row = yield* store.run(wait.run_id);
+        // Taken now, it would be acted on whenever the version is back, however late.
+        if (row !== undefined && definitionByTag.get(row.engine_tag)?.parked) {
+          return yield* new WorkflowAnswerHeldError({ workflow: row.workflow, isLoading: false });
+        }
       }
       const meant = yield* meantFor(wait, value);
       const woke = (yield* answerOf(wait, meant, sender)) ?? { expired: false, value: meant };
@@ -1946,8 +1957,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   link.current = {
     // A retried step sends its numbered signals again; to its code they were delivered.
     signal: (address, value, options) =>
-      Effect.map(signal(address, value, options), (delivery) =>
-        delivery === "already_delivered" ? "delivered" : delivery,
+      signal(address, value, options).pipe(
+        Effect.map((delivery) => (delivery === "already_delivered" ? "delivered" : delivery)),
+        // Only an answer that `refusesLate` is, and code does not send one.
+        Effect.catchTags({ WorkflowAnswerHeldError: Effect.die }),
       ),
     signalAll,
     start,
