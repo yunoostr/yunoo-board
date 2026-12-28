@@ -498,7 +498,7 @@ describe("workflowPauseNote", () => {
     });
     expect(note("agentMachineOff")).toMatchObject({
       outcome: expect.stringContaining("may still be running there"),
-      text: "Resuming waits for Mac again.",
+      text: "Look on Mac before you resume. Resuming then waits for Mac again.",
       isDoubt: false,
     });
     expect(

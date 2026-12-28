@@ -7721,12 +7721,26 @@
   "109d9b2e249f0b3b": "Não foi possível atualizar algumas threads",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
   "e383e5fef833243b": "Renomear grupo",
+  "06d824749013e56a": "Nova thread no grupo",
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Concluir grupo",
+  "215831c1ff3fa4da": "Só o grupo desaparece. As threads dele continuam existindo, e as que estão em andamento seguem trabalhando.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Threads concluídas: ", ["done"], " de ", ["count"]],
+        "other": ["Threads concluídas: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
   "016a8894ec3445da": "Desagrupar threads",
   "3f6d72fd4277b411": "Adicionar ao grupo",
   "1d712cbfb1c36bc6": "Nome do grupo",
   "ab72d114d0d156a9": "Salvar",
   "17a26127d9e6c769": "Criar grupo",
-  "b1d47cb8da547ee1": "As threads permanecem nas listas atuais.",
   "91dd9851247de1ac": "este ambiente",
   "02158996aa76f7f1": "Pesquisando…",
   "4fb8f22ba6bb3b31": "Falha na pesquisa",
@@ -20027,8 +20041,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
-  "450a2adc716f74ab": "Mantém threads relacionadas desta máquina juntas na barra lateral, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Enquanto estiver desativado, as threads mantêm seus grupos, mas nada os mostra.",
-  "2f50aa20dc2b1bf0": "Grupos de threads",
   "d15c3375b72fa1de": "Mostra as threads das pastas em duas linhas: o título e, abaixo, os itens que você coloca no cartão de thread da barra lateral em Aparência.",
   "6601877529f4e924": "Linhas de pasta em duas linhas",
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
@@ -23727,7 +23739,6 @@
   "cac7d70a0cd22347": "ocultar agrupar em execução monitoramento threads caixa de entrada barra lateral prateleira",
   "fb5930b624619d64": "bots threads barra lateral lista modo workers subagentes",
   "743dda5e37bdd614": "beta pastas projeto árvore barra lateral clássica",
-  "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral sem graça pasta linhas várias linhas branch pull request detalhes",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
   "87826b0c9c56666e": "ocultar chamadas de ferramentas comandos edições pesquisas registro de trabalho atividade chat silencioso zen só respostas finais",
@@ -24973,6 +24984,13 @@
     " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
   ],
   "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Verifique em ",
+    ["machine"],
+    " antes de retomar. Ao retomar, volta-se a esperar por ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "A thread desta etapa não está mais em ",
     ["machine"],

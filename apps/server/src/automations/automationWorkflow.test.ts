@@ -4026,6 +4026,68 @@ it.effect("a step that takes failure goes on only without a start that may be at
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a step that takes failure waits for a person once its bot was at work for a week", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    const { wentOn, children } = trying();
+    const { boot } = yield* harness(unavailable, layer, undefined, children);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("trying", {}, { idempotencyKey: "trying" });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        mac.on = false;
+        yield* isAway(runId);
+        yield* wasAway(runId, 7);
+        yield* isSaid(runId);
+        assert.deepStrictEqual(wentOn, []);
+        // Resumed, it waits for the same turn.
+        yield* workflows.resume(runId);
+        yield* isAway(runId);
+        Object.assign(mac, { on: true, finished: true });
+        yield* pass(3);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
+        assert.deepStrictEqual(wentOn, ["done"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("stopping a run leaves the turn that a person wrote in, and says to look there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.hasPerson = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.deepStrictEqual(mac.stops, []);
+        const failureOf = Effect.map(
+          workflows.get(runId),
+          ({ steps }) => steps.find((each) => each.name === "study")?.failure,
+        );
+        assert.deepStrictEqual(yield* failureOf, {
+          code: "mayStillWork",
+          name: "Mac",
+          unsure: true,
+          notAsked: true,
+        });
+        // Their exchange is over: the next look closes the step.
+        mac.hasPerson = false;
+        yield* pass(2);
+        assert.lengthOf(mac.stops, 1);
+        assert.isUndefined(yield* failureOf);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a machine that answered again is not given up at its next short absence", () =>
   Effect.gen(function* () {
     // Its week goes by at the start, or in the turn that is at work.

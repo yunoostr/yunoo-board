@@ -168,7 +168,7 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
       | "pinnedAt"
       | "pinOrderKey"
       | "snoozedUntil"
-    >,
+    > & { readonly groupId: string | null },
   ) => ({
     id: row.id,
     projectId: row.projectId,
@@ -178,8 +178,12 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
     pinnedAt: iso(row.pinnedAt),
     pinOrderKey: row.pinOrderKey ?? null,
     snoozedUntil: iso(row.snoozedUntil),
+    groupId: row.groupId,
   });
-  assert.deepEqual(index.map(trimmed), shells.map(trimmed));
+  assert.deepEqual(
+    index.map(trimmed),
+    shells.map((shell) => trimmed({ ...shell, groupId: shell.group?.id ?? null })),
+  );
   shells.forEach((shell, position) => {
     if (isLiveSubagentShell(shell)) assert.isTrue(index[position]?.mayBeLive, shell.id);
   });

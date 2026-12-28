@@ -1726,6 +1726,36 @@ const make = Effect.gen(function* () {
     return run === undefined ? null : { runId: run.id, messageId: message?.id };
   });
 
+  /** Stops what a step's turn, itself stopped or over, leaves at work, and says whether a person's was spared. */
+  const stopWorkOfTurn = Effect.fn("OrchestratorMcpService.stopWorkOfTurn")(
+    function* (
+      input: Parameters<
+        ThreadManagementService.ThreadManagementService["Service"]["stopWorkOfTurn"]
+      >[0],
+      limits: Omit<NonNullable<(typeof DispatchModeLimit)["Service"]>, "refused">,
+    ) {
+      const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
+      return yield* threadManagement
+        .stopWorkOfTurn(input)
+        .pipe(Effect.provideService(DispatchModeLimit, { ...limits, refused }));
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.tapError((error) =>
+          Effect.logWarning("orchestrator-mcp.turn-work-stop-failed", {
+            threadId: input.threadId,
+            error,
+          }),
+        ),
+        Effect.mapError(() =>
+          failure(
+            "orchestration_error",
+            `Unable to stop all that thread ${input.threadId} delegated.`,
+          ),
+        ),
+      ),
+  );
+
   /** What the linked environment that runs this thread's workflow reads of it, never its contents. */
   const workflowStepOf = Effect.fn("OrchestratorMcpService.workflowStepOf")(
     function* (
@@ -4534,11 +4564,29 @@ const make = Effect.gen(function* () {
           status: result.type,
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
+      const isPersonAtWork =
+        own !== undefined &&
+        result.type !== "not_own_turn" &&
+        (yield* stopWorkOfTurn(
+          {
+            threadId: input.threadId,
+            ...own,
+            endedRunId: result.run.id,
+            commandId: stableCommandId({
+              scope,
+              requestKey: key,
+              operation: "thread-interrupt-work",
+            }),
+            reason: agentStopReason(input.reason),
+          },
+          limits,
+        )).isShared;
       return {
         threadId: input.threadId,
         runId: result.run.id,
-        status:
-          result.type === "already_terminal"
+        status: isPersonAtWork
+          ? "not_own_turn"
+          : result.type === "already_terminal"
             ? result.run.status
             : result.type === "not_own_turn"
               ? "not_own_turn"
