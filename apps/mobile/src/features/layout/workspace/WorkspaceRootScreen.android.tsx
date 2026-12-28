@@ -5,7 +5,6 @@ import { NAVIGATION_TAB_LABELS, WORKSPACE_TABS, navigationTabOf } from "./naviga
 import { InboxScreen } from "../../inbox/InboxScreen";
 import { MoreList } from "../../more/MoreList";
 import { SettingsScreen } from "../../settings/components/SettingsScreen";
-import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -90,10 +89,6 @@ function WorkspaceRoot() {
         <SettingsScreen title={m(NAVIGATION_TAB_LABELS.more)} workspaceRoot>
           <MoreList />
         </SettingsScreen>
-      </WorkspacePageFrame>
-    ) : tab === "workflows" ? (
-      <WorkspacePageFrame width={workspacePageWidth ?? null}>
-        <WorkspaceExtraTab />
       </WorkspacePageFrame>
     ) : layout.usesSplitView ? (
       <>

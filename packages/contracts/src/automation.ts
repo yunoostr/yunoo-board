@@ -1364,6 +1364,13 @@ export const Automation = Schema.Struct({
 });
 export type Automation = typeof Automation.Type;
 
+/** An automation after a change that needs no draft: none is given when it cannot be read. */
+export const AutomationChanged = Schema.Struct({
+  ...Automation.fields,
+  draft: Schema.optionalKey(AutomationDraft),
+});
+export type AutomationChanged = typeof AutomationChanged.Type;
+
 export const AutomationCreateInput = Schema.Struct({
   name: AutomationName,
   graph: Schema.optionalKey(AutomationGraph),
@@ -2484,9 +2491,8 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
     problem: Schema.String,
     /**
      * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
-     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, or
-     * `startUnknown`: the same try never writes twice. Why a step was not closed: `stepStarting`.
-     * Read as text: a newer server may add one.
+     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, `startUnknown`.
+     * Why a step was not closed: `stepStarting`; an answer not taken: `cannotGoOn`. Read as text.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */
@@ -2519,6 +2525,8 @@ export class AutomationStorageError extends Schema.TaggedError<AutomationStorage
     cause: Schema.Defect(),
     /** What is stored of it makes no sense to this server: reading it again changes nothing. */
     unreadable: Schema.optionalKey(Schema.Literal(true)),
+    /** Only its draft makes no sense: it can start again from the published version. */
+    canRestart: Schema.optionalKey(Schema.Literal(true)),
   },
 ) {
   override get message(): string {
@@ -2529,6 +2537,9 @@ const isStorageError = Schema.is(AutomationStorageError);
 /** Whether what is stored makes no sense to the server: reading it again would change nothing. */
 export const isAutomationUnreadable = (error: Parameters<typeof isStorageError>[0]) =>
   isStorageError(error) && error.unreadable === true;
+/** Whether its draft can be made anew from the published version, by `automations.restartDraft`. */
+export const canRestartAutomation = (error: Parameters<typeof isStorageError>[0]) =>
+  isStorageError(error) && error.canRestart === true;
 
 export class AutomationInternetError extends Schema.TaggedError<AutomationInternetError>()(
   "AutomationInternetError",

@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { workflowNotDoneText } from "@yunoo/client-runtime/workflows";
+import {
+  answerToStuckRunText,
+  isAnswerToStuckRun,
+  workflowNotDoneText,
+} from "@yunoo/client-runtime/workflows";
 import {
   AutomationAnswerClosedError,
   type AutomationInboxItem,
@@ -123,11 +127,16 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
   const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** No answer can make its run go on: it is there to be stopped. */
+  const [isStuck, setIsStuck] = useState(false);
+  const m = useMessages();
+  const navigation = useNavigation();
   const isSending = given?.state === "sending";
   const decide = async (approve: boolean) => {
     const sent = automationAnswer(entry);
     if (!sent.begin(approve)) return;
     setRefusal(null);
+    setIsStuck(false);
     const result = await answer({ environmentId, input: { id: item.id, approve } });
     if (result._tag === "Success") return sent.settle(approve, "taken");
     const failure = squashAtomCommandFailure(result);
@@ -135,7 +144,9 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
     if (!isRefusal(failure)) return sent.settle(approve, "unsure");
     // Refused this time, a first answer that was lost may still have been taken.
     sent.settle(approve, given?.state === "unsure" ? "unsure" : null);
-    setRefusal(withheld(failure.message));
+    const cannotGoOn = isAnswerToStuckRun(failure);
+    setIsStuck(cannotGoOn);
+    setRefusal(cannotGoOn ? answerToStuckRunText(m) : withheld(failure.message));
   };
   if (given?.state === "closed" || given?.state === "taken") {
     return (
@@ -153,6 +164,19 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
         />
       ) : null}
       {refusal === null ? null : <Problem text={refusal} />}
+      {isStuck ? (
+        <Button
+          fullWidth
+          label={gt`See the run`}
+          onPress={() =>
+            navigation.navigate("AutomationRun", {
+              environmentId,
+              automationId: item.automationId,
+              runId: item.runId,
+            })
+          }
+        />
+      ) : null}
       <Button
         fullWidth
         tone="primary"

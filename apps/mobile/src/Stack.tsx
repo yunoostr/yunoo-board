@@ -1,5 +1,6 @@
 import { AutomationRunScreen } from "./features/automations/AutomationRunScreen";
 import { AutomationScreen } from "./features/automations/AutomationScreen";
+import { CodeWorkflowScreen } from "./features/automations/CodeWorkflowScreen";
 import { AutomationsScreen } from "./features/automations/AutomationsScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
@@ -226,6 +227,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
+  CodeWorkflow: msg({ context: "noun, page title for one workflow" })`Workflow`,
   AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   Connections: msg("Environments"),
@@ -801,6 +803,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     AutomationRun: createNativeStackScreen({
       screen: AutomationRunScreen,
       linking: { path: "automations/:environmentId/:automationId/runs/:runId" },
+      options: pageRoute(),
+    }),
+    CodeWorkflow: createNativeStackScreen({
+      screen: CodeWorkflowScreen,
       options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({

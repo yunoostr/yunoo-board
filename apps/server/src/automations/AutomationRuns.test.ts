@@ -319,7 +319,7 @@ const republish = (id: AutomationId, trigger: AutomationGraph["trigger"]) =>
     yield* automations.publish({
       id,
       baseVersion: current.publishedVersion,
-      revision: saved.draft.revision,
+      revision: saved.draft?.revision ?? -1,
     });
   });
 
@@ -1079,7 +1079,7 @@ describe("new issues and pull requests", () => {
             name: "Tri du matin",
           });
           yield* runs.publish(
-            { id, baseVersion: changed.publishedVersion, revision: changed.draft.revision },
+            { id, baseVersion: changed.publishedVersion, revision: changed.draft?.revision ?? -1 },
             false,
           );
           yield* at("2026-12-23T09:01:00.000Z");
@@ -2306,7 +2306,7 @@ describe("an issue that changes", () => {
 
   it.effect("says an approval is answered only when it is, and takes one a restart held up", () =>
     Effect.gen(function* () {
-      const { asked, layer } = yield* setup();
+      const { asked, health, layer } = yield* setup();
       yield* Effect.gen(function* () {
         yield* runMigrations();
         const runs = yield* AutomationRuns.AutomationRuns;
@@ -2343,6 +2343,17 @@ describe("an issue that changes", () => {
         assert.strictEqual(yield* waited(10), "AutomationRunError");
         asked.at = "retired";
         assert.strictEqual(yield* waited(10), "AutomationRunError");
+        // Set aside, its engine would take the answer and do nothing with it: said at once.
+        asked.at = "open";
+        const { workflow, version } = heldRun;
+        const tag = `${workflow}@${version}`;
+        health.aside.set(tag, "unreadable");
+        const stuck = yield* Effect.flip(
+          runs.answer({ id: "held-0:ok", approve: true }, { label: "test", sessionId: "s" }),
+        );
+        assert.deepInclude(stuck, { _tag: "AutomationRunError", code: "cannotGoOn" });
+        health.aside.delete(tag);
+        asked.at = "soon";
         assert.deepStrictEqual(asked.answers, []);
         const held = yield* Effect.forkChild(answer);
         yield* TestClock.adjust("1 second");
@@ -2641,7 +2652,10 @@ describe("an issue that changes", () => {
               links: [{ from: "trigger", to: "tell" }],
             },
           });
-          yield* runs.publish({ id: first, baseVersion: 1, revision: draft.revision }, false);
+          yield* runs.publish(
+            { id: first, baseVersion: 1, revision: draft?.revision ?? -1 },
+            false,
+          );
         }
         // Its state is gone: said by reading the project, which works again.
         if (over === "readElsewhere") {
@@ -3716,9 +3730,14 @@ describe("what comes while a bot step's automation paused by itself", () => {
     }),
   );
 
-  it.effect.each([{ by: "its owner" }, { by: "a bot" }])(
-    "paused by $by, keeps what it had kept, nothing since, and stops the runs that wait",
-    ({ by }) =>
+  it.effect.each([
+    { by: "its owner", draft: "" },
+    { by: "a bot", draft: "" },
+    { by: "its owner", draft: ", its draft unreadable" },
+    { by: "a bot", draft: ", its draft unreadable" },
+  ])(
+    "paused by $by$draft, keeps what it had kept, nothing since, and stops the runs that wait",
+    ({ by, draft }) =>
       Effect.gen(function* () {
         const harness = yield* setup({ recordRuns: true });
         yield* Effect.gen(function* () {
@@ -3731,6 +3750,9 @@ describe("what comes while a bot step's automation paused by itself", () => {
           issuesAt("2026-12-23T09:01:00.000Z", 0, 45);
           yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
           yield* at("2026-12-23T09:05:00.000Z");
+          if (draft !== "") {
+            yield* (yield* SqlClient.SqlClient)`UPDATE automations SET draft_json = '{}'`;
+          }
           yield* runs.setEnabled({ id, enabled: true });
           yield* running(id, 2);
           assert.isTrue(yield* pause);
@@ -3838,7 +3860,7 @@ describe("what comes while a bot step's automation paused by itself", () => {
             id,
             graph: { ...draft.graph, trigger: opened("project-2") },
             revision: draft.revision,
-          })).draft;
+          })).draft ?? { revision: -1 };
           yield* at("2026-12-23T09:04:00.000Z");
           yield* runs.publish({ id, baseVersion: 1, revision }, false);
           elsewhere(501, "2026-12-23T09:05:00.000Z");
@@ -6684,7 +6706,10 @@ describe("a version that cannot be read", () => {
             const [line] = (yield* runs.list).automations;
             assert.deepInclude(line, { cannotStart: "publish" });
             assert.strictEqual(line?.publishGivesUp, isLost ? true : undefined);
-            yield* runs.publish({ id, baseVersion: 1, revision: saved.draft.revision }, true);
+            yield* runs.publish(
+              { id, baseVersion: 1, revision: saved.draft?.revision ?? -1 },
+              true,
+            );
           } else {
             // The owner's draft still watches what the version did.
             yield* applied(id, next, draft.revision);
@@ -6983,7 +7008,7 @@ describe("a version that cannot be read", () => {
           assert.deepInclude(line, { publishGivesUp: true, heldStarts: 3 });
           assert.strictEqual(line?.publishKeepsHeld, keeps ? true : undefined);
           yield* at("2026-12-23T11:00:00.000Z");
-          yield* runs.publish({ id, baseVersion: 1, revision: saved.draft.revision }, true);
+          yield* runs.publish({ id, baseVersion: 1, revision: saved.draft?.revision ?? -1 }, true);
           yield* runs.setEnabled({ id, enabled: true });
           yield* sweepFor("2026-12-23T11:01:00.000Z", 2);
           assert.deepStrictEqual(startedOn(harness.started), keeps ? [0, 1, 2] : []);
@@ -7069,7 +7094,7 @@ const publishAgain = (id: AutomationId, trigger: AutomationGraph["trigger"]) =>
       revision: current.draft.revision,
     });
     yield* runs.publish(
-      { id, baseVersion: current.publishedVersion, revision: saved.draft.revision },
+      { id, baseVersion: current.publishedVersion, revision: saved.draft?.revision ?? -1 },
       true,
     );
   });
@@ -7110,7 +7135,7 @@ describe("a version published while starts wait", () => {
       graph: { ...draft.graph, ...change },
       revision: draft.revision,
     });
-    return { id, baseVersion: publishedVersion, revision: saved.draft.revision };
+    return { id, baseVersion: publishedVersion, revision: saved.draft?.revision ?? -1 };
   });
   /** Three issues of project-1 wait, as a pause kept them. */
   const threeHeld = Effect.fnUntraced(function* (

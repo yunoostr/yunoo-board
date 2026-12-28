@@ -288,6 +288,11 @@ function PublishSheet(props: {
       >
         {one.published !== null ? null : (
           <Text className="text-base text-foreground">
+            {gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`}
+          </Text>
+        )}
+        {one.published !== null ? null : (
+          <Text className="text-base text-foreground">
             {gt`The version that was running can no longer be read. Publishing puts the current draft to work: it may hold changes you have not published yet.`}
           </Text>
         )}

@@ -6,7 +6,7 @@ import {
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
 import type { EnvironmentId, InboxIssuePlanItem, InboxItem, YunooIssueId } from "@yunoo/contracts";
 
-import type { EnvironmentWorkflowQuestion } from "~/state/codeWorkflows";
+import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/codeWorkflows";
 
 export type InboxKind = InboxItem["kind"];
 

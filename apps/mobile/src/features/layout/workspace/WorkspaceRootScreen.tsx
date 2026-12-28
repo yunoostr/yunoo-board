@@ -1,6 +1,5 @@
 import { navigationTabOf } from "./navigation-tab-order";
 import { WORKSPACE_TAB_LABELS } from "./navigation-tabs";
-import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { InboxScreen } from "../../inbox/InboxScreen";
 import { MoreList } from "../../more/MoreList";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
@@ -179,10 +178,8 @@ function WorkspaceRootContent() {
             <MoreList />
           ) : state.selectedTab === "pullRequests" ? (
             <PullRequestsScreen />
-          ) : state.selectedTab === "issues" ? (
-            <IssuesScreen />
           ) : (
-            <WorkspaceExtraTab />
+            <IssuesScreen />
           )}
         </SafeAreaInsetsContext>
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (

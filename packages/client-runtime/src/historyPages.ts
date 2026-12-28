@@ -1,8 +1,30 @@
-import {
-  type AutomationHistoryEntry,
-  type AutomationHistoryResult,
-  automationHistoryPlace,
-} from "@yunoo/contracts";
+import { automationHistoryPlace, type WorkflowRun } from "@yunoo/contracts";
+
+/** A line of a history: a run, or a start that did not happen. */
+export type HistoryEntry =
+  | {
+      readonly kind: "run";
+      readonly runId: string;
+      readonly startedAt: string;
+      readonly endedAt: string | null;
+    }
+  | { readonly kind: "event"; readonly id: string; readonly event: { readonly lastAt: string } };
+
+/** A run of a workflow written in code, as a line of its history. */
+export const historyRun = (run: WorkflowRun) => ({
+  kind: "run" as const,
+  runId: run.runId,
+  startedAt: run.startedAt,
+  endedAt: run.endedAt,
+  run,
+});
+
+/** What the server gave of a range. */
+export interface HistoryResult<Entry extends HistoryEntry> {
+  readonly entries: ReadonlyArray<Entry>;
+  readonly next: string | null;
+  readonly eventsKept?: number | undefined;
+}
 
 /** What a page of the history covers: the places after `before`, down to `until` and its entry. */
 export interface HistoryRange {
@@ -12,15 +34,15 @@ export interface HistoryRange {
 }
 
 /** A page keeps its range once it is full, so what comes above never moves its lines out of it. */
-export interface HistoryPage extends HistoryRange {
+export interface HistoryPage<Entry extends HistoryEntry = HistoryEntry> extends HistoryRange {
   /** Null until its first read. */
-  readonly entries: ReadonlyArray<AutomationHistoryEntry> | null;
+  readonly entries: ReadonlyArray<Entry> | null;
   /** Its entries are those of its range, and not what a page cut in two left it. */
   readonly isRead: boolean;
   readonly eventsKept?: number;
 }
 
-export const LATEST: ReadonlyArray<HistoryPage> = [{ entries: null, isRead: false }];
+export const LATEST: ReadonlyArray<HistoryPage<never>> = [{ entries: null, isRead: false }];
 
 const rangeOf = ({ before, until }: HistoryRange): HistoryRange => ({
   ...(before === undefined ? {} : { before }),
@@ -28,12 +50,12 @@ const rangeOf = ({ before, until }: HistoryRange): HistoryRange => ({
 });
 
 /** `pages` once `range` was read: a page that no longer fits becomes two, and loses no line. */
-export const withRead = (
-  pages: ReadonlyArray<HistoryPage>,
+export const withRead = <Entry extends HistoryEntry>(
+  pages: ReadonlyArray<HistoryPage<Entry>>,
   range: HistoryRange,
-  result: AutomationHistoryResult,
-): ReadonlyArray<HistoryPage> =>
-  pages.flatMap((page): ReadonlyArray<HistoryPage> => {
+  result: HistoryResult<Entry>,
+): ReadonlyArray<HistoryPage<Entry>> =>
+  pages.flatMap((page): ReadonlyArray<HistoryPage<Entry>> => {
     if (page.before !== range.before || page.until !== range.until) return [page];
     const { until } = range;
     const { entries } = result;
@@ -59,7 +81,9 @@ export const withRead = (
 /** Whether older entries are left to ask for. */
 export const hasOlder = (pages: ReadonlyArray<HistoryPage>) => pages.at(-1)?.until !== undefined;
 
-export const withOlder = (pages: ReadonlyArray<HistoryPage>): ReadonlyArray<HistoryPage> => {
+export const withOlder = <Entry extends HistoryEntry>(
+  pages: ReadonlyArray<HistoryPage<Entry>>,
+): ReadonlyArray<HistoryPage<Entry>> => {
   const before = pages.at(-1)?.until;
   return before === undefined ? pages : [...pages, { before, entries: null, isRead: false }];
 };
@@ -71,16 +95,16 @@ export const isSettled = (page: HistoryPage) =>
   page.entries !== null &&
   page.entries.every((entry) => entry.kind === "event" || entry.endedAt !== null);
 
-const keyOf = (entry: AutomationHistoryEntry) =>
+const keyOf = (entry: HistoryEntry) =>
   entry.kind === "run" ? `run:${entry.runId}` : `event:${entry.id}`;
 
 /**
  * The entries of each page, each entry once: a start that did not happen again moves up to the
  * latest page, and may still be on the one it was on.
  */
-export const linesOf = (
-  pages: ReadonlyArray<HistoryPage>,
-): ReadonlyArray<ReadonlyArray<AutomationHistoryEntry>> => {
+export const linesOf = <Entry extends HistoryEntry>(
+  pages: ReadonlyArray<HistoryPage<Entry>>,
+): ReadonlyArray<ReadonlyArray<Entry>> => {
   const seen = new Set<string>();
   return pages.map(({ entries }) => {
     const all = entries ?? [];

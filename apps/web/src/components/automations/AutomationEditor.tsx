@@ -7,6 +7,7 @@ import {
   AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_TRIGGER_ID,
   type Automation,
+  type AutomationChanged,
   AutomationConflictError,
   type AutomationProposal,
   type AutomationGraph,
@@ -24,6 +25,7 @@ import {
   AuthOrchestrationOperateScope,
   automationWatches,
   type EnvironmentId,
+  canRestartAutomation,
   isAutomationUnreadable,
   whileRunningOf,
   type WorkflowStepFailure,
@@ -123,6 +125,7 @@ import {
   writesElsewhere,
 } from "./automationStepText";
 import { useSilentText, useTriedCard, useTrySaid, useTryText } from "./automationTryText";
+import { useUnreadText } from "./automationUnreadText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -321,7 +324,7 @@ function TryItemPicker(props: {
 }
 
 /** What runs, as the server last said it. */
-const publishedOf = (automation: Automation) => ({
+const publishedOf = (automation: AutomationChanged) => ({
   version: automation.publishedVersion,
   graph: automation.published,
   enabled: automation.enabled,
@@ -401,7 +404,7 @@ export function Editor(props: {
   const [starts, setStarts] = useState([
     { at: automation.updatedAt, trigger: automation.draft.graph.trigger },
   ]);
-  const noteStart = ({ draft, updatedAt }: Automation) =>
+  const noteStart = ({ draft, updatedAt }: Pick<Automation, "draft" | "updatedAt">) =>
     setStarts((before) =>
       automationWatches(before.at(-1)?.trigger) === automationWatches(draft.graph.trigger)
         ? before
@@ -446,6 +449,7 @@ export function Editor(props: {
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
   const lostText = useLostText();
+  const unreadText = useUnreadText();
   const readLoss = useReadPublishLoss(environmentId);
   const internetText = useInternetText(environmentId);
   /** When it was last published here. */
@@ -461,7 +465,7 @@ export function Editor(props: {
     summary === undefined || listed.data === listThen
       ? answered
       : { ...answered, enabled: summary.enabled };
-  const setPublished = (now: Automation) => {
+  const setPublished = (now: AutomationChanged) => {
     setAnswered(publishedOf(now));
     setListThen(listed.data);
   };
@@ -548,8 +552,10 @@ export function Editor(props: {
         if (kept !== "kept") return { kind: kept };
         const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
         if (result._tag === "Success") {
-          noteStart(result.value);
-          return { kind: "saved", revision: result.value.draft.revision };
+          const { draft, updatedAt } = result.value;
+          if (draft !== undefined) noteStart({ draft, updatedAt });
+          // Left out only when it cannot be read: a save is one more all the same.
+          return { kind: "saved", revision: draft?.revision ?? revision + 1 };
         }
         return isConflict(squashAtomCommandFailure(result))
           ? { kind: "conflict" }
@@ -1068,12 +1074,14 @@ export function Editor(props: {
   const removeAll = async () => {
     // Not read yet, the list cannot say whether a run is going on: the question says so.
     const going = summary === undefined ? null : summary.lastRun?.endedAt === null;
-    const confirmed = await (requestConfirmDialog(
+    const asks =
       going === null
         ? gt`Delete “${{ name }}”? A run going on would stop now.`
         : going
           ? gt`Delete “${{ name }}”? Its run going on stops now.`
-          : gt`Delete “${{ name }}”? This cannot be undone.`,
+          : gt`Delete “${{ name }}”? This cannot be undone.`;
+    const confirmed = await (requestConfirmDialog(
+      isAgain ? `${asks}\n${unreadText.updateFirst}` : asks,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -1226,6 +1234,8 @@ export function Editor(props: {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  /** It was published, and nobody can read what was. */
+  const isAgain = published.version !== null && published.graph === null;
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
   const lostBy = (told: Waiting | undefined) =>
     lostText({
@@ -1267,10 +1277,11 @@ export function Editor(props: {
           : said;
     }
     const reach = await reaching;
-    // Over a version nobody can read, there are no changes to tell: it is published again.
-    const isAgain = published.graph === null;
+    // Over a version nobody can read, there are no changes to tell: it is published again. A sound
+    // one that a newer Yunoo made may be replaced, so it is always asked.
+    const replaced = isAgain ? [unreadText.updateFirst, unreadText.draftTakesOver] : [];
     const done = await onceAgreed({
-      costs: [lost, reach].filter(Boolean).join("\n") || null,
+      costs: [...replaced, lost, reach].filter(Boolean).join("\n") || null,
       agreed,
       resolve: messages,
       ask: async (costs) => {
@@ -1316,7 +1327,7 @@ export function Editor(props: {
       if (done !== null) failed(done);
       return null;
     }
-    let now = done.value;
+    let now: AutomationChanged = done.value;
     setPublishedAt(now.updatedAt);
     let isOff = false;
     if (enable && !now.enabled) {
@@ -1951,14 +1962,17 @@ export function Editor(props: {
                 ? gt`This automation cannot start. Publish it again to put it back to work.`
                 : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
               : summary.cannotStart === "publish"
-                ? gt`This automation cannot start. Publish it again before you turn it on.`
-                : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
+                ? gt`This automation cannot start, even turned on, until you publish it again.`
+                : gt`This automation cannot start, even turned on, until you change its steps and publish it.`}
+            {/* Paused, the line that offers to start them tells how many. */}
+            {releasing && !(said !== null && published.graph !== null)
+              ? ` ${releasingText.waiting(summary.heldStarts ?? 0)}`
+              : null}
             {said === null ? null : ` ${said}`}
+            {isAgain ? <span className="block">{unreadText.updateFirst}</span> : null}
             {/* Publishing takes all of the draft: more than what stopped, when it was changed since. */}
             {summary.cannotStart !== "publish" ? null : published.graph === null ? (
-              <span className="block">
-                {gt`The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.`}
-              </span>
+              <span className="block">{unreadText.draftTakesOver}</span>
             ) : differs ? (
               <span className="block">
                 {gt`Your changes that are not applied yet will be published too.`}
@@ -2280,7 +2294,7 @@ function OpenedEditor(props: EditorPageProps) {
     readonly automation: Automation;
     readonly generation: number;
   } | null>(null);
-  const [failed, setFailed] = useState<"unread" | "unreadable" | null>(null);
+  const [failed, setFailed] = useState<"unread" | "unreadable" | "unreadableDraft" | null>(null);
   const key = draftKey(props.environmentId, props.automationId);
   // Opened from its address, the page comes up before its server is connected: it reads then.
   const connected = useConnectedEnvironmentIds().includes(props.environmentId);
@@ -2295,8 +2309,13 @@ function OpenedEditor(props: EditorPageProps) {
       )
       .then((result) => {
         if (result._tag !== "Success") {
+          const failure = squashAtomCommandFailure(result);
           return setFailed(
-            isAutomationUnreadable(squashAtomCommandFailure(result)) ? "unreadable" : "unread",
+            canRestartAutomation(failure)
+              ? "unreadableDraft"
+              : isAutomationUnreadable(failure)
+                ? "unreadable"
+                : "unread",
           );
         }
         setOpened((current) => ({
@@ -2325,10 +2344,11 @@ function OpenedEditor(props: EditorPageProps) {
     >
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
-          {failed === "unreadable" ? (
+          {failed === "unreadable" || failed === "unreadableDraft" ? (
             <AutomationUnreadable
               environmentId={props.environmentId}
               automationId={props.automationId}
+              onRestarted={failed === "unreadableDraft" ? reload : null}
             />
           ) : failed === "unread" ? (
             <div className="flex flex-col items-center gap-3">

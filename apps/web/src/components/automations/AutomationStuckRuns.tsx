@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { isWorkflowAtWork, workflowMovedOnText } from "@yunoo/client-runtime/workflows";
+import { isWorkflowAtWork } from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId, WorkflowRunDetail } from "@yunoo/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useEnvironmentQuery } from "~/state/query";
@@ -17,7 +17,6 @@ export function StopStuckRun(props: {
   readonly onOver: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const noAnswer = useNoAnswerText();
   const { environmentId, run } = props;
   const [problem, setProblem] = useState<"failed" | "lost" | "movedOn" | null>(null);
@@ -35,7 +34,8 @@ export function StopStuckRun(props: {
           {problem === "lost"
             ? noAnswer
             : problem === "movedOn"
-              ? workflowMovedOnText("stop", m)
+              ? // Nothing here shows where it is now, but the button acts on that from here on.
+                gt`The run changed meanwhile, so it was not stopped. Stop it again if you still want to.`
               : gt`The run could not be stopped. Try again.`}
         </p>
       )}

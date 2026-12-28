@@ -430,7 +430,10 @@ describe("MessagesTimeline work rows", () => {
     const distanceFromEnd = () =>
       viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    // Being at the end is not enough: it can be there and no longer follow.
+    const isFollowing = () => props.listRef.current!.getState().isFollowingEnd;
     await heading.click();
+    await vi.waitFor(() => expect(isFollowing()).toBe(true));
     await screen.rerender(
       <MessagesTimeline
         {...props}
@@ -442,6 +445,7 @@ describe("MessagesTimeline work rows", () => {
     );
     // The list glides to the end while a turn works: about a second, more on a busy machine.
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2), { timeout: 10_000 });
+    await vi.waitFor(() => expect(isFollowing()).toBe(true));
   });
 
   it.each(["delegated", "legacy", "missing"] as const)(

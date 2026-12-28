@@ -85,6 +85,8 @@ const server = vi.hoisted(() => ({
   readCount: 0,
   /** Nothing of its draft makes sense to the server. */
   isUnreadable: false,
+  /** Only its draft does not: it can start again from its published version. */
+  canRestart: false,
   /** The runs asked to stop. */
   stopped: [] as Array<object>,
   /** Set, deleting it or stopping its run fails. */
@@ -312,7 +314,12 @@ vi.mock("~/state/use-atom-command", () => ({
         if (server.isUnreadable) {
           return AsyncResult.failure(
             Cause.fail(
-              new AutomationStorageError({ operation: "read", cause: "steps", unreadable: true }),
+              new AutomationStorageError({
+                operation: "read",
+                cause: "steps",
+                unreadable: true,
+                ...(server.canRestart ? { canRestart: true } : {}),
+              }),
             ),
           );
         }
@@ -380,6 +387,12 @@ vi.mock("~/state/use-atom-command", () => ({
         if (server.staysThere) return AsyncResult.failure(Cause.fail(new Error("locked")));
         server.deletedIds.push(call.input.id);
         return AsyncResult.success({ stoppedRuns: 0 });
+      }
+      if (command.label.endsWith(":restart-draft")) {
+        if (server.staysThere) return AsyncResult.failure(Cause.fail(new Error("locked")));
+        server.isUnreadable = false;
+        server.graph = server.published ?? server.graph;
+        return AsyncResult.success(automation());
       }
       if (command.label.endsWith(":set-enabled")) {
         server.enabled = call.input.enabled ?? server.enabled;
@@ -493,6 +506,7 @@ const freshServer = () => {
   server.readCount = 0;
   server.isUnreadable = false;
   server.staysThere = false;
+  server.canRestart = false;
   server.stopped = [];
   server.nameHeld = null;
   server.tooLate = null;
@@ -3574,6 +3588,10 @@ it("once applied, no longer tells of the starts it gave up, however late the lis
 });
 
 const NOTHING_STARTS = "What came in meanwhile will start nothing.";
+const UPDATE_FIRST =
+  "If the Yunoo it runs on is not up to date, update it first: that may be enough.";
+/** What is told each time a version nobody can read is replaced. */
+const REPLACED = `${UPDATE_FIRST}\nThe version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.`;
 const unreadable = () => {
   freshServer();
   server.projects = projectsOf("p", "q");
@@ -3610,7 +3628,9 @@ it("published over a version nobody can read, asks before what waits is dropped"
   {
     using host = confirmHost(false);
     await userEvent.click(publish);
-    await vi.waitFor(() => expect(host.asked).toEqual([`Publish it again?\n${NOTHING_STARTS}`]));
+    await vi.waitFor(() =>
+      expect(host.asked).toEqual([`Publish it again?\n${REPLACED}\n${NOTHING_STARTS}`]),
+    );
     expect(host.buttons).toEqual(["Publish"]);
     await expect.element(publish).toBeEnabled();
     expect(server.version).toBe(1);
@@ -3631,10 +3651,47 @@ it("follows the list once it tells of the draft with its new start", async () =>
   server.list = { automations: [{ ...told, heldStarts: 0, updatedAt: server.updatedAt }] };
   await openCard("study");
   await expect.element(screen.getByText(/will start nothing/)).not.toBeInTheDocument();
-  using host = confirmHost(false);
-  await userEvent.click(screen.getByRole("button", { name: "Publish", exact: true }));
+  // Nothing is dropped, but a version a newer Yunoo may still read is replaced: asked all the same.
+  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  {
+    using host = confirmHost(false);
+    await userEvent.click(publish);
+    await vi.waitFor(() => expect(host.asked).toEqual([`Publish it again?\n${REPLACED}`]));
+    await expect.element(publish).toBeEnabled();
+    expect(server.version).toBe(1);
+  }
+  using _yes = confirmHost(true);
+  await userEvent.click(publish);
   await vi.waitFor(() => expect(server.version).toBe(2));
-  expect(host.asked).toEqual([]);
+});
+
+it.each([
+  { version: "cannot be read", running: null, told: true },
+  { version: "can be read", running: onIssue([]), told: false },
+])("deleted when its version $version, says whether an update may be enough", async (each) => {
+  freshServer();
+  published(onIssue([]));
+  server.published = each.running;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [summary] };
+  await using screen = await render(editor());
+  using host = confirmHost(false);
+  await userEvent.click(screen.getByRole("button", { name: "More" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Delete" }));
+  await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+  expect(host.asked[0]?.includes(UPDATE_FIRST)).toBe(each.told);
+});
+
+it("on again but unable to start, still says how many starts wait", async () => {
+  server.list = { automations: [{ ...unreadable(), enabled: true }] };
+  server.enabled = true;
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText(/^This automation cannot start\..*back to work\. 3 starts are waiting\./),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText(UPDATE_FIRST)).toBeVisible();
 });
 
 it("applying steps alone asks nothing: what waits still starts", async () => {
@@ -3844,7 +3901,7 @@ const full = { ...held, heldFull: true };
 const queued = { ...full, queueFull: { count: 20, by: "turn" } };
 it.each<[string, Partial<AutomationSummary>]>([
   [
-    "This automation cannot start. Publish it again to put it back to work.",
+    "This automation cannot start. Publish it again to put it back to work. 200 starts are waiting.",
     { ...queued, cannotStart: "publish" },
   ],
   [
@@ -3959,7 +4016,7 @@ it("promises no start to one that is paused, and says what publishing gives up",
   await expect
     .element(
       screen.getByText(
-        "This automation cannot start. Publish it again before you turn it on. What came in meanwhile will start nothing.",
+        "This automation cannot start, even turned on, until you publish it again. What came in meanwhile will start nothing.",
       ),
     )
     .toBeVisible();
@@ -3985,7 +4042,7 @@ it("says the starts a pause kept can still go, though the rest starts nothing", 
   await expect
     .element(
       screen.getByText(
-        "This automation cannot start. Publish it again before you turn it on. Of what came in meanwhile, only the starts already waiting can still go.",
+        "This automation cannot start, even turned on, until you publish it again. Of what came in meanwhile, only the starts already waiting can still go.",
       ),
     )
     .toBeVisible();
@@ -4048,6 +4105,7 @@ it("nobody can read it: says why, and deletes it once its owner knows what goes 
     expect(host.asked[0]?.split("\n")[1]).toBe(
       "Its steps, its settings and its history will be gone. Any run still going on stops now. 2 starts are waiting: they will be dropped and will never go. This cannot be undone.",
     );
+    expect(host.asked[0]?.split("\n")[2]).toBe(UPDATE_FIRST);
     await expect.element(remove).toBeEnabled();
     expect(server.deletedIds).toEqual([]);
   }
@@ -4069,6 +4127,58 @@ it("only its draft cannot be read: says that it still runs, or that it is paused
   unread({ enabled: false });
   await using screen = await render(editor());
   await expect.element(screen.getByText(/It is paused\./)).toBeVisible();
+});
+
+it("only its draft cannot be read: starts again from the published version, once asked", async () => {
+  unread({ enabled: true });
+  server.canRestart = true;
+  await using screen = await render(editor());
+  const restart = screen.getByRole("button", {
+    name: "Start again from the version you last applied",
+  });
+  await expect.element(restart).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Delete" })).toBeVisible();
+  {
+    using host = confirmHost(false);
+    await userEvent.click(restart);
+    await vi.waitFor(() =>
+      expect(host.asked).toEqual([
+        `Start “Rapport du lundi” again from the version you last applied?\nThe changes you were making to it are replaced and cannot be had back. The version you last applied does not change.\n${UPDATE_FIRST}`,
+      ]),
+    );
+    expect(host.buttons).toEqual(["Start again"]);
+    await expect.element(restart).toBeEnabled();
+    expect(server.isUnreadable).toBe(true);
+  }
+  using _yes = confirmHost(true);
+  server.staysThere = true;
+  await userEvent.click(restart);
+  await expect.element(screen.getByText(/^It could not be started again/)).toBeVisible();
+  server.staysThere = false;
+  await userEvent.click(restart);
+  // The editor opens on it, with nothing left to apply.
+  await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
+  await expect.element(restart).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Apply the changes" }))
+    .not.toBeInTheDocument();
+});
+
+it("its draft cannot be read and its version would break: says that it cannot start either", async () => {
+  unread({ enabled: true, cannotStart: "unreadable" });
+  server.canRestart = true;
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/It cannot start either\./)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /^Start again/ })).toBeVisible();
+});
+
+it("nothing can be read: offers no version to start again from", async () => {
+  unread({ cannotStart: "unreadable" });
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: "Delete" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: /^Start again/ }))
+    .not.toBeInTheDocument();
 });
 
 it("asks to change one that would break again, and says when all are stopped", async () => {

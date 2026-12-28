@@ -2,6 +2,7 @@ import {
   BotId,
   CommandId,
   type Automation,
+  type AutomationChanged,
   type AutomationAnswerInput,
   AutomationCall,
   AutomationAnswerClosedError,
@@ -311,7 +312,7 @@ export class AutomationRuns extends Context.Service<
     /** Paused, it starts nothing more, and the runs still waiting their turn are stopped. */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
-    ) => Effect.Effect<Automation, Automations.AutomationError>;
+    ) => Effect.Effect<AutomationChanged, Automations.AutomationError>;
     /**
      * Pauses it as its owner would, and notes that the bot `name` did. False when it was paused
      * already: that pause stays as it was made.
@@ -1789,7 +1790,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     id: AutomationId,
     name: string,
   ) {
-    if (!(yield* automations.find({ id })).enabled) return false;
+    if (!(yield* automations.findPublished({ id })).enabled) return false;
     yield* automations.setEnabled({ id, enabled: false }, "bot");
     yield* noted(id, "cancelled", `Paused by ${name}.`, { code: "pausedByBot", name }).pipe(
       Effect.mapError(storageFailed),
@@ -1806,7 +1807,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* stopWaiting(input.id);
       return paused;
     }
-    const { published } = yield* automations.find(input);
+    const { published } = yield* automations.findPublished(input);
     const problems =
       published === null
         ? []
@@ -3854,6 +3855,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const cannotGoOn = new AutomationRunError({
     problem:
       "The answer was not taken: this automation cannot run for now. Answer again once it can.",
+    code: "cannotGoOn",
   });
 
   const runNowLocked = Effect.fnUntraced(function* (
@@ -4612,8 +4614,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (item === undefined || item.kind !== "approval" || item.outcome !== null) return null;
         const { run, questions } = yield* workflows.get(item.runId);
         if (run.endedAt !== null) return null;
-        const open = !run.retired && questions.some((question) => question.name === item.step);
-        return { ...item, open, retired: run.retired };
+        // An engine takes an answer to a version set aside too, and does nothing with it.
+        const { aside } = yield* definitions.health;
+        const isAside = aside.has(engineTag({ name: run.workflow, version: run.version }));
+        const isStuck = run.retired || isAside;
+        const open = !isStuck && questions.some((question) => question.name === item.step);
+        return { ...item, open, isAside, isStuck };
       }).pipe(
         Effect.catchTags({
           WorkflowRunNotFoundError: () => Effect.succeed(null),
@@ -4624,13 +4630,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       // while a restarted server takes its run back: it is waited for, and said if it is long.
       const item = yield* asked.pipe(
         Effect.repeat({
-          until: (seen) => seen === null || seen.open,
+          until: (seen) => seen === null || seen.open || seen.isAside,
           times: 20,
           schedule: Schedule.spaced("250 millis"),
         }),
       );
       if (item === null) return yield* new AutomationAnswerClosedError({ id: input.id });
-      if (item.retired) return yield* cannotGoOn;
+      if (item.isStuck) return yield* cannotGoOn;
       if (!item.open) {
         const taken = yield* sql`
           SELECT 1 FROM workflow_waits

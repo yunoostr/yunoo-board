@@ -107,6 +107,11 @@ vi.mock("../../state/bot-directory", async () => {
 vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
 }));
+vi.mock("../../state/code-workflows", () => ({
+  useWorkflowQuestions: () => ({ entries: [], loading: [], unread: [], stopped: [], cut: [] }),
+  findWorkflowQuestion: () => null,
+}));
+vi.mock("./WorkflowQuestion", () => ({}));
 vi.mock("../../state/inbox", () => ({
   inboxEnvironment: { markRead: { name: "markRead" } },
   useInbox: () => ({
@@ -346,6 +351,22 @@ describe("an approval", () => {
     await lists(approval({ outcome: "refused", doneAt: at(9, 40) }));
     expect(screen.text()).toContain("You chose “Do not post”. The automation took the other path.");
     expect(screen.button("Post")).toBeUndefined();
+  });
+
+  it("says that a run nobody can make go on took no answer, and opens it to be stopped", async () => {
+    server.does["answer"] = () =>
+      refused(new AutomationRunError({ problem: "Not taken.", code: "cannotGoOn" }));
+    using screen = open();
+    expect(screen.button("See the run")).toBeUndefined();
+    await screen.tap("Post");
+    expect(screen.text()).toContain("Your answer was not taken: this run cannot go on");
+    expect(screen.text()).toContain("open the run to stop it");
+    await screen.tap("See the run");
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: approval().automationId,
+      runId: "run-1",
+    });
   });
 
   it("says why the server did not take it, and keeps the choice", async () => {

@@ -5,9 +5,9 @@ export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number];
 
 /**
  * Pages the More tab opens in the workspace itself, with the list and search state the tabs had
- * before. Workflows are built, but nothing opens them while they are a soft launch on web.
+ * before.
  */
-const MORE_PAGES = ["pullRequests", "issues", "workflows"] as const;
+const MORE_PAGES = ["pullRequests", "issues"] as const;
 export type MorePage = (typeof MORE_PAGES)[number];
 export const WORKSPACE_TABS = [...NAVIGATION_TAB_ORDER, ...MORE_PAGES] as const;
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];

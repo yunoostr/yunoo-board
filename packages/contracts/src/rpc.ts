@@ -463,6 +463,7 @@ import {
 } from "./workflow.ts";
 import {
   Automation,
+  AutomationChanged,
   AutomationCreateInput,
   AutomationDeleteInput,
   AutomationDeleteResult,
@@ -836,6 +837,7 @@ export const WS_METHODS = {
   automationsGet: "automations.get",
   automationsCreate: "automations.create",
   automationsUpdateDraft: "automations.updateDraft",
+  automationsRestartDraft: "automations.restartDraft",
   automationsPublish: "automations.publish",
   automationsPublishLoss: "automations.publishLoss",
   automationsSetEnabled: "automations.setEnabled",
@@ -2909,6 +2911,13 @@ const WsAutomationsCreateRpc = Rpc.make(WS_METHODS.automationsCreate, {
 /** Saves the draft; what runs does not change until it is published. */
 const WsAutomationsUpdateDraftRpc = Rpc.make(WS_METHODS.automationsUpdateDraft, {
   payload: AutomationUpdateDraftInput,
+  success: AutomationChanged,
+  error: AutomationRpcError,
+});
+
+/** Makes the published version the draft again, in place of one that cannot be read. */
+const WsAutomationsRestartDraftRpc = Rpc.make(WS_METHODS.automationsRestartDraft, {
+  payload: AutomationGetInput,
   success: Automation,
   error: AutomationRpcError,
 });
@@ -2929,7 +2938,7 @@ const WsAutomationsPublishLossRpc = Rpc.make(WS_METHODS.automationsPublishLoss, 
 
 const WsAutomationsSetEnabledRpc = Rpc.make(WS_METHODS.automationsSetEnabled, {
   payload: AutomationSetEnabledInput,
-  success: Automation,
+  success: AutomationChanged,
   error: AutomationRpcError,
 });
 
@@ -3685,6 +3694,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsGetRpc,
   WsAutomationsCreateRpc,
   WsAutomationsUpdateDraftRpc,
+  WsAutomationsRestartDraftRpc,
   WsAutomationsPublishRpc,
   WsAutomationsPublishLossRpc,
   WsAutomationsSetEnabledRpc,

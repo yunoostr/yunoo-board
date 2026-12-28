@@ -116,7 +116,7 @@ const published = Effect.fnUntraced(function* (
   });
   return yield* automations.publish({
     id,
-    revision: saved.draft.revision,
+    revision: saved.draft?.revision ?? -1,
     baseVersion: publishedVersion,
   });
 });

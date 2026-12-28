@@ -63,15 +63,24 @@ function useNotice() {
     }
     if (cannotStart !== undefined) {
       const isAsItIs = cannotStart === "publish";
+      const why = enabled
+        ? isAsItIs
+          ? gt`This automation cannot start. Publish it again to put it back to work.`
+          : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
+        : isAsItIs
+          ? gt`This automation cannot start, even turned on, until you publish it again.`
+          : gt`This automation cannot start, even turned on, until you change its steps and publish it.`;
+      const heldStarts = automation.heldStarts ?? 0;
       return {
         tone: "warning",
-        text: enabled
-          ? isAsItIs
-            ? gt`This automation cannot start. Publish it again to put it back to work.`
-            : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
-          : isAsItIs
-            ? gt`This automation cannot start. Publish it again before you turn it on.`
-            : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`,
+        text: [
+          why,
+          ...(heldStarts === 0 ? [] : [releasing.waiting(heldStarts)]),
+          // Nobody can read the version that ran: a newer Yunoo may.
+          ...(isAsItIs
+            ? [gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`]
+            : []),
+        ].join(" "),
       };
     }
     const text = stuckRunsText(automation, m);

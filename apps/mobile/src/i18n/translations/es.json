@@ -4039,7 +4039,6 @@
   "6b3d4937bd201f1a": "Ningún entorno conectado",
   "1f4cbbe2dbf718ea": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
   "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
-  "ae256243ff39801c": "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en tu ordenador, en Flujos de trabajo y luego Definiciones.",
   "4a5656545d7afcc7": "Todos los tipos",
   "4ac409f8bf70ce6e": "Otras",
   "3abbdc3094b1008f": "Guía de revisión",
@@ -4842,6 +4841,7 @@
   "db288a3e41ae5691": "Mientras tanto, las nuevas ejecuciones esperan.",
   "519787a8f6955151": "Mientras tanto, los nuevos inicios se omiten.",
   "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
+  "677848cdaca8362a": "Tu respuesta no se ha tenido en cuenta: esta ejecución no puede continuar, porque la versión de la automatización que sigue no puede ejecutarse. Si el Yunoo en el que se ejecuta no está actualizado, actualízalo primero: puede ser suficiente. Si no, abre la ejecución para detenerla.",
   "1d4e445866a39eca": [
     "Ya se aceptó otra respuesta a «",
     ["title"],
@@ -10899,7 +10899,6 @@
   "eb22a422d869022d": "La automatización ha cambiado desde esta ejecución. Estos son sus pasos tal como eran.",
   "dea4bca828d0aa85": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
   "a109a66fc8f40ba0": "Esta ejecución se ha parado antes del final.",
-  "c10f2c8f6ac07e1c": "Reanudarla o detenerla en Flujos de trabajo",
   "b5d56ba601af5621": "La automatización",
   "1233ab3a16c68f1f": "Se eliminó o está en un entorno al que esta app no está conectada.",
   "d71adae435f3f476": "La versión de la automatización que sigue esta ejecución ya no se puede leer, así que no se pueden mostrar sus pasos.",
@@ -10911,8 +10910,8 @@
   "cde6955250dd1472": "Si no, puedes eliminarla desde un ordenador y volver a crearla.",
   "d4fd3a61a1912093": "Esta automatización no puede iniciarse. Publícala de nuevo para que vuelva a funcionar.",
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
-  "10d111f3bca5e174": "Esta automatización no puede iniciarse. Publícala de nuevo antes de activarla.",
-  "a1ed4b487744fd78": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala antes de activarla.",
+  "0ae0079e2f49c924": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que la publiques de nuevo.",
+  "eacca31652046dff": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que cambies sus pasos y la publiques.",
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
     "Está activa, pero su última ejecución se detuvo: falló el paso «",
@@ -14880,11 +14879,75 @@
       }
     ]
   ],
+  "d81c69eb6b513185": "Flujo de trabajo",
+  "9f0a4ad5bc143426": [["organization"], " las mantiene desactivadas."],
+  "e5d9c771846d7332": "escrito en código",
+  "e59de754be1a0f64": "No se pudieron leer los archivos de flujos de trabajo",
+  "519eb91af49f4b60": [
+    ["organization"],
+    " mantiene desactivados los flujos de trabajo en ",
+    ["name"],
+    "."
+  ],
+  "fa05ba386f09e4ff": "Los archivos de flujos de trabajo están detenidos hasta que los permitas en un ordenador.",
+  "1dbf7edafd60c55e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Los archivos de flujos de trabajo están detenidos hasta que los permitas en un ordenador, con ",
+          ["count"],
+          " ejecución sin terminar."
+        ],
+        "many": [
+          "Los archivos de flujos de trabajo están detenidos hasta que los permitas en un ordenador, con ",
+          ["count"],
+          " ejecuciones sin terminar."
+        ],
+        "other": [
+          "Los archivos de flujos de trabajo están detenidos hasta que los permitas en un ordenador, con ",
+          ["count"],
+          " ejecuciones sin terminar."
+        ]
+      }
+    ]
+  ],
+  "ebe03b1a9b98ac2f": [
+    "No se pudieron leer los flujos de trabajo escritos en código en ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Algo falla en los archivos de flujos de trabajo en ", ["machine"], "."],
+  "d4c7d856c3b77f01": "Este flujo de trabajo no está aquí",
+  "737aaf34232cce1e": "Está en un entorno al que esta app no está conectada.",
+  "fa04db605a873228": "Archivos de flujos de trabajo",
+  "dac557517b79a01e": "Pueden faltar ejecuciones anteriores. Actualiza Yunoo en la máquina donde se ejecutaron para verlas todas.",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "ea3d111669057a3d": "Su archivo se eliminó: la última versión sigue hasta que terminen sus ejecuciones",
+  "a9e10f6a22b5ba0b": "Su archivo tiene un problema: el último cambio no se ejecuta",
+  "f755144cc2db7f95": "Sin ejecuciones recientes",
+  "705601744d5e9002": [
+    "Hay demasiadas ejecuciones en espera en ",
+    ["machine"],
+    " para mostrarlas todas: aquí pueden faltar las preguntas más antiguas de los flujos de trabajo escritos en código. Aparecen a medida que respondes a las demás."
+  ],
+  "62325f53a7a0fe6b": "El flujo de trabajo espera tu respuesta para continuar.",
+  "91afc5d888dfc3b6": [
+    "Los archivos de flujos de trabajo están detenidos en ",
+    ["label"],
+    ". Podrás responder cuando se permitan de nuevo."
+  ],
+  "407444342de3e1d0": "No se pudo leer lo que preguntan los flujos de trabajo. Podrás responder en cuanto se lea.",
+  "edba0d3120f30cf5": "Comprobando que esto aún te espera…",
+  "1166af0fbb9e46c6": "Esta pregunta ya no te espera.",
+  "fdbc62039b0f4f93": ["Has respondido «", ["choice"], "». El flujo de trabajo continúa."],
   "63efce655ee576e9": "No se pudo cerrar el paso",
   "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
+  "c2e8213f0aa7ac20": "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en tu ordenador, en Automatizaciones.",
+  "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto.",
   "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
   "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
   "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
-  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
-  "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto."
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
 }

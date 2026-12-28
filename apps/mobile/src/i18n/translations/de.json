@@ -4005,7 +4005,6 @@
   "6b3d4937bd201f1a": "Keine Umgebung verbunden",
   "1f4cbbe2dbf718ea": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
   "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
-  "ae256243ff39801c": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen auf deinem Computer, unter Workflows, dann Definitionen.",
   "4a5656545d7afcc7": "Alle Arten",
   "4ac409f8bf70ce6e": "Sonstige",
   "3abbdc3094b1008f": "Review-Leitfaden",
@@ -4816,6 +4815,7 @@
   "db288a3e41ae5691": "Solange warten neue Läufe.",
   "519787a8f6955151": "Solange werden neue Starts übersprungen.",
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
+  "677848cdaca8362a": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version der Automatisierung, der er folgt, nicht laufen kann. Wenn das Yunoo, auf dem sie läuft, nicht aktuell ist, aktualisiere es zuerst: Das kann schon reichen. Andernfalls öffne den Lauf, um ihn zu stoppen.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",
     ["title"],
@@ -10891,7 +10891,6 @@
   "eb22a422d869022d": "Die Automatisierung wurde seit diesem Durchlauf geändert. Das sind ihre Schritte von damals.",
   "dea4bca828d0aa85": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
   "a109a66fc8f40ba0": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
-  "c10f2c8f6ac07e1c": "In Workflows fortsetzen oder anhalten",
   "b5d56ba601af5621": "Die Automatisierung",
   "1233ab3a16c68f1f": "Sie wurde gelöscht oder befindet sich in einer Umgebung, mit der diese App nicht verbunden ist.",
   "d71adae435f3f476": "Die Version der Automatisierung, der dieser Lauf folgt, kann nicht mehr gelesen werden. Ihre Schritte lassen sich deshalb nicht anzeigen.",
@@ -10903,8 +10902,8 @@
   "cde6955250dd1472": "Andernfalls kannst du sie auf einem Computer löschen und neu erstellen.",
   "d4fd3a61a1912093": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, damit sie wieder läuft.",
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
-  "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
-  "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
+  "0ae0079e2f49c924": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du sie erneut veröffentlichst.",
+  "eacca31652046dff": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du ihre Schritte änderst und sie veröffentlichst.",
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Der Schritt „",
@@ -14939,8 +14938,63 @@
       }
     ]
   ],
+  "d81c69eb6b513185": "Workflow",
+  "9f0a4ad5bc143426": [["organization"], " lässt sie ausgeschaltet."],
+  "e5d9c771846d7332": "als Code geschrieben",
+  "e59de754be1a0f64": "Die Workflow-Dateien konnten nicht gelesen werden",
+  "519eb91af49f4b60": [["organization"], " hält Workflows auf ", ["name"], " ausgeschaltet."],
+  "fa05ba386f09e4ff": "Die Workflow-Dateien sind angehalten, bis du sie an einem Computer erlaubst.",
+  "1dbf7edafd60c55e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Die Workflow-Dateien sind angehalten, bis du sie an einem Computer erlaubst, mit ",
+          ["count"],
+          " nicht abgeschlossenen Durchlauf."
+        ],
+        "other": [
+          "Die Workflow-Dateien sind angehalten, bis du sie an einem Computer erlaubst, mit ",
+          ["count"],
+          " nicht abgeschlossenen Durchläufen."
+        ]
+      }
+    ]
+  ],
+  "ebe03b1a9b98ac2f": [
+    "Die als Code geschriebenen Workflows auf ",
+    ["machine"],
+    " konnten nicht gelesen werden."
+  ],
+  "7fe0f23700686df6": ["Mit den Workflow-Dateien auf ", ["machine"], " stimmt etwas nicht."],
+  "d4c7d856c3b77f01": "Dieser Workflow ist nicht hier",
+  "737aaf34232cce1e": "Er befindet sich in einer Umgebung, mit der diese App nicht verbunden ist.",
+  "fa04db605a873228": "Workflow-Dateien",
+  "dac557517b79a01e": "Ältere Durchläufe können hier fehlen. Aktualisiere Yunoo auf dem Rechner, auf dem sie liefen, um alle zu sehen.",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "ea3d111669057a3d": "Die Datei wurde gelöscht: Die letzte Version läuft, bis ihre Durchläufe beendet sind",
+  "a9e10f6a22b5ba0b": "Die Datei hat ein Problem: Die letzte Änderung läuft nicht",
+  "f755144cc2db7f95": "Kein aktueller Durchlauf",
+  "705601744d5e9002": [
+    "Auf ",
+    ["machine"],
+    " warten zu viele Ausführungen, um alle aufzulisten: Die ältesten Fragen der als Code geschriebenen Workflows können hier fehlen. Sie erscheinen, sobald du die anderen beantwortest."
+  ],
+  "62325f53a7a0fe6b": "Der Workflow wartet auf deine Antwort, um weiterzumachen.",
+  "91afc5d888dfc3b6": [
+    "Die Workflow-Dateien sind auf ",
+    ["label"],
+    " angehalten. Du kannst antworten, sobald sie wieder erlaubt sind."
+  ],
+  "407444342de3e1d0": "Die Fragen der Workflows konnten nicht gelesen werden. Sobald das gelingt, kannst du antworten.",
+  "edba0d3120f30cf5": "Es wird geprüft, ob dies noch auf dich wartet …",
+  "1166af0fbb9e46c6": "Diese Frage wartet nicht mehr auf dich.",
+  "fdbc62039b0f4f93": ["Du hast „", ["choice"], "“ geantwortet. Der Workflow läuft weiter."],
   "63efce655ee576e9": "Der Schritt konnte nicht geschlossen werden",
   "9c4f119bf34184d8": "Die Arbeit ist gestoppt, Schritt schließen",
+  "c2e8213f0aa7ac20": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen auf deinem Computer, unter Automatisierungen.",
+  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut.",
   "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
   "592bd9a142a6e2be": "Der Bot ist gestoppt, Schritt schließen",
   "adcac8eb5d307925": "Der Schritt ist geschlossen: Der Bot ist gestoppt, oder du hast das angegeben.",
@@ -14948,6 +15002,5 @@
     "Ein Lauf hat auf ",
     ["machine"],
     " gewartet, der Rechner war ausgeschaltet."
-  ],
-  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut."
+  ]
 }

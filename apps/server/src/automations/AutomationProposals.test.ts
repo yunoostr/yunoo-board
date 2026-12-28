@@ -641,7 +641,7 @@ it.effect("a bot's pause is noted with its name, and leaves one already paused a
       const automations = yield* Automations.Automations;
       const id = yield* owned;
       assert.isTrue(yield* proposals.pause(HUGO, id));
-      assert.isFalse((yield* automations.find({ id })).enabled);
+      assert.isFalse((yield* automations.findPublished({ id })).enabled);
       const { entries } = yield* proposals.history(HUGO, id);
       assert.deepStrictEqual(
         entries.map((entry) => (entry.kind === "event" ? entry.event.about : null)),
@@ -651,6 +651,11 @@ it.effect("a bot's pause is noted with its name, and leaves one already paused a
       assert.lengthOf((yield* proposals.history(HUGO, id)).entries, 1);
       const none = AutomationId.make("nowhere");
       assert.strictEqual(yield* refusal(proposals.pause(HUGO, none)), "AutomationNotFoundError");
+      // What a pause stops is what runs: a draft nobody can read is no reason to go on.
+      yield* automations.setEnabled({ id, enabled: true });
+      yield* (yield* SqlClient.SqlClient)`UPDATE automations SET draft_json = '{}'`;
+      assert.isTrue(yield* proposals.pause(HUGO, id));
+      assert.isFalse((yield* automations.findPublished({ id })).enabled);
     }),
   ),
 );

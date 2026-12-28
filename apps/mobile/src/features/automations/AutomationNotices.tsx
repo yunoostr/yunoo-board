@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { automationsHeldText } from "@yunoo/client-runtime/state/automations";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { isManagedSettingPath } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -53,8 +54,10 @@ function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
   const m = useMessages();
   const { environmentId } = props.machine;
   const config = useEnvironmentServerConfig(environmentId);
+  const policy = config?.managedPolicy;
+  const isKeptOff = isManagedSettingPath(policy, "automationsEnabled");
   // An older server cannot say what goes on once they run again.
-  const canSay = config?.environment.capabilities.automationsHeld === true;
+  const canSay = config?.environment.capabilities.automationsHeld === true && !isKeptOff;
   const held = useEnvironmentQuery(
     canSay ? automationEnvironment.held({ environmentId, input: {} }) : null,
   );
@@ -84,11 +87,24 @@ function TurnedOff(props: { readonly machine: UnlistedAutomations }) {
       );
     }
   };
+  const title = (
+    <Text accessibilityRole="header" textRole="body" className="font-yunoo-medium">
+      {gt`Automations are stopped`}
+    </Text>
+  );
+  if (isKeptOff) {
+    return (
+      <View className="gap-3 px-5 py-4">
+        {title}
+        <Text textRole="footnote" className="text-foreground-muted">
+          {gt`${{ organization: policy?.organization ?? "" }} keeps them off.`}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View className="gap-3 px-5 py-4">
-      <Text accessibilityRole="header" textRole="body" className="font-yunoo-medium">
-        {gt`Automations are stopped`}
-      </Text>
+      {title}
       <Text textRole="footnote" className="text-foreground-muted">
         {gt`Nothing starts until you restart them. What came due in the meantime is not caught up.`}
       </Text>

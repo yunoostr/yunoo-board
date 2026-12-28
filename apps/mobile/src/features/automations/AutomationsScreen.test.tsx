@@ -10,7 +10,12 @@ import {
   AutomationStorageError,
   type AutomationSummary,
   EnvironmentId,
+  type WorkflowFilesReview,
+  type WorkflowHistoryResult,
+  type WorkflowRun,
+  type WorkflowRunsSnapshot,
 } from "@yunoo/contracts";
+import { codeWorkflows } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -19,6 +24,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EnvironmentAutomations } from "../../state/automations";
+import type { MachineCodeWorkflows } from "../../state/code-workflows";
 
 type Answer = AsyncResult.AsyncResult<unknown, unknown>;
 const { Children, server } = vi.hoisted(() => ({
@@ -27,7 +33,15 @@ const { Children, server } = vi.hoisted(() => ({
     /** The server can say what goes on once automations restart, and what it says. */
     canSayHeld: false,
     held: null as unknown,
+    /** The organization that keeps automations, or workflows, off. */
+    offBy: null as string | null,
+    areFilesAllowed: true,
     machines: [] as ReadonlyArray<EnvironmentAutomations>,
+    /** The workflows written in code, and what is in the folder of those that are stopped. */
+    code: null as MachineCodeWorkflows | null,
+    files: null as WorkflowFilesReview | null,
+    live: null as WorkflowRunsSnapshot | null,
+    ran: null as WorkflowHistoryResult | null,
     history: null as AutomationHistoryResult | null,
     detail: null as Automation | null,
     mayWrite: true,
@@ -72,6 +86,7 @@ vi.mock("@tabler/icons-react-native", () => ({
   IconSend: () => null,
   IconTicket: () => null,
 }));
+vi.mock("@tabler/icons-react-native/IconCode", () => ({ default: () => null }));
 vi.mock("../../components/BotFace", () => ({ BotFace: () => null }));
 vi.mock("../../components/ui/Sheet", () => import("./testing/nativeStubs"));
 vi.mock("./AutomationIcon", () => ({
@@ -103,7 +118,12 @@ vi.mock("../../components/ui/Button", () => ({
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
 vi.mock("../../components/ui/EmptyState", () => ({
-  EmptyState: (props: { title: string }) => <p>{props.title}</p>,
+  EmptyState: (props: { title: string; detail?: string; children?: ReactNode }) => (
+    <>
+      {props.title} {props.detail}
+      {props.children}
+    </>
+  ),
 }));
 vi.mock("../../components/ui/ListRow", () => ({
   ListRow: (props: { label: string; detail?: string; onPress: () => void }) => (
@@ -152,15 +172,48 @@ vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
   useEnvironmentServerConfig: () => ({
     environment: {
-      capabilities: { automationsHeld: server.canSayHeld, automationPublishLoss: server.tellsLoss },
+      capabilities: {
+        automationsHeld: server.canSayHeld,
+        automationPublishLoss: server.tellsLoss,
+        workflowHistory: true,
+      },
     },
+    settings: { workflowsEnabled: server.areFilesAllowed },
+    ...(server.offBy === null
+      ? {}
+      : {
+          managedPolicy: {
+            organization: server.offBy,
+            lockedSettings: ["automationsEnabled", "workflowsEnabled"],
+          },
+        }),
   }),
 }));
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
 vi.mock("../../state/server", () => ({
-  serverEnvironment: { updateSettings: { name: "settings", permissionAtom: () => "may" } },
+  serverEnvironment: {
+    updateSettings: { name: "settings", permissionAtom: () => "may" },
+    answerWorkflowQuestion: { name: "answer", permissionAtom: () => "may" },
+    workflowFilesReview: () => "files",
+    workflowsLive: () => "live",
+    workflowHistory: ({ input }: { input: { withSkipped?: true } }) => {
+      server.sent.push({ what: "history", input });
+      return "ran";
+    },
+  },
+}));
+vi.mock("../../state/session", () => ({ useEnvironmentScopeDenied: () => false }));
+vi.mock("../../state/code-workflows", () => ({ useMachineCodeWorkflows: () => server.code }));
+vi.mock("../../state/presentation", () => ({
+  useEnvironmentPresentation: () => ({
+    presentation: {
+      entry: { target: { label: "macbook" } },
+      connection: { phase: "connected" },
+    },
+  }),
 }));
 vi.mock("../../state/automation-inbox", () => ({
+  automationInbox: { answer: { permissionAtom: () => "may" } },
   useWaitingApprovals: (_: string, id: string) => server.approvals[id] ?? [],
 }));
 vi.mock("../../state/automations", () => ({
@@ -183,13 +236,14 @@ vi.mock("../../state/query", () => ({
   ENVIRONMENT_REQUEST_INTERRUPTED: "The connection dropped before this finished.",
   useEnvironmentQuery: (asked: string) => ({
     data:
-      asked === "history"
-        ? server.history
-        : asked === "detail"
-          ? server.detail
-          : asked === "held"
-            ? server.held
-            : null,
+      {
+        history: server.history,
+        detail: server.detail,
+        held: server.held,
+        files: server.files,
+        live: server.live,
+        ran: server.ran,
+      }[asked] ?? null,
     error: null,
     failure: null,
     isPending: false,
@@ -207,6 +261,7 @@ vi.mock("../../state/use-atom-command", () => ({
 
 import { AutomationScreen } from "./AutomationScreen";
 import { AutomationsScreen } from "./AutomationsScreen";
+import { CodeWorkflowScreen } from "./CodeWorkflowScreen";
 
 const NOW = new Date(2026, 11, 26, 9, 41);
 const at = (day: number, hour: number, minute = 0) =>
@@ -293,6 +348,12 @@ beforeEach(() => {
   Object.assign(server, {
     machines: [],
     canSayHeld: false,
+    offBy: null,
+    areFilesAllowed: true,
+    code: null,
+    files: null,
+    live: null,
+    ran: null,
     held: null,
     history: null,
     detail: null,
@@ -359,6 +420,10 @@ describe("the list", () => {
       environmentId: "mac",
       itemId: "old",
     });
+    // Not to who may only read.
+    server.mayWrite = false;
+    using readOnly = list();
+    expect(readOnly.button("Reply (2)").disabled).toBe(true);
   });
 
   it("keeps to what is on or paused; a draft is neither", async () => {
@@ -443,6 +508,16 @@ describe("the list", () => {
     expect(server.alert).toHaveBeenCalledWith("Could not save settings", "Refused");
   });
 
+  it("offers no restart where an organization keeps automations off", () => {
+    server.machines = [{ environmentId: MAC, label: "macbook", kind: "off" }];
+    server.canSayHeld = true;
+    server.offBy = "Acme";
+    using screen = list();
+    expect(screen.page.textContent).toContain("Automations are stopped");
+    expect(screen.page.textContent).toContain("Acme keeps them off.");
+    expect(screen.button("Restart")).toBeUndefined();
+  });
+
   it("leads to the scheduled tasks", async () => {
     server.machines = [listed([])];
     using screen = list();
@@ -502,6 +577,24 @@ describe("publishing again", () => {
       );
       expect(screen.button("Publish")).toBeUndefined();
     }
+  });
+
+  it("says to update first, that turning it on is not enough, and how many starts wait", async () => {
+    for (const [enabled, said] of [
+      [true, "Publish it again to put it back to work. 3 starts are waiting."],
+      [false, "cannot start, even turned on, until you publish it again. 3 starts are waiting."],
+    ] as const) {
+      server.machines = [listed([stuck({ enabled, heldStarts: 3 })])];
+      using screen = one();
+      expect(screen.page.textContent).toContain(said);
+      expect(screen.page.textContent).toContain("update it first: that may be enough.");
+    }
+    // Said again where it is published, though nothing is lost.
+    server.machines = [listed([stuck()])];
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(opened(screen).text()).toContain("update it first: that may be enough.");
+    expect(sentTo("publish")).toEqual([]);
   });
 
   it("counts what is lost as the server does, and shows it again when it is more by then", async () => {
@@ -1175,5 +1268,187 @@ describe("one automation", () => {
     server.machines = [listed([])];
     using screen = one();
     expect(screen.page.textContent).toContain("This automation is not here");
+  });
+});
+
+const ran = (over: Partial<WorkflowRun>): WorkflowRun => ({
+  runId: "r1",
+  workflow: "publication",
+  version: 1,
+  title: "Notes 0.6",
+  status: "completed",
+  startedAt: at(26, 9),
+  updatedAt: at(26, 9, 5),
+  endedAt: at(26, 9, 5),
+  resumesAt: null,
+  detail: null,
+  result: null,
+  pauses: 0,
+  parentRunId: null,
+  parentStep: null,
+  retired: false,
+  ...over,
+});
+const waiting = ran({ status: "waiting", endedAt: null });
+const snapshot = (over: Partial<WorkflowRunsSnapshot> = {}): WorkflowRunsSnapshot => ({
+  workflows: [{ name: "publication", version: 1, triggers: [] }],
+  runs: [],
+  questions: [],
+  ...over,
+});
+const asks = (runId: string): WorkflowRunsSnapshot["questions"][number] => ({
+  runId,
+  name: "ok",
+  request: { title: "Publish?" },
+  askedAt: at(26, 9, 1),
+  thread: null,
+});
+const allowed = (from: WorkflowRunsSnapshot, hasFileProblem = false): MachineCodeWorkflows => ({
+  kind: "allowed",
+  from: {
+    environmentId: MAC,
+    workflows: codeWorkflows(from),
+    state: "read",
+    hasFileProblem,
+    hasLatestRuns: true,
+    hasFilesReview: true,
+  },
+});
+
+describe("the workflows written in code", () => {
+  beforeEach(() => {
+    server.machines = [listed([])];
+  });
+
+  it("are among the automations, and open on their history", async () => {
+    server.code = allowed(snapshot());
+    using screen = list();
+    expect(screen.page.textContent).toContain("written in code");
+    expect(screen.page.textContent).toContain("Has not run yet");
+    expect(screen.page.textContent).not.toContain("Nothing runs yet");
+    await tap(screen.page.querySelector<HTMLElement>("[aria-label^='publication,']")!);
+    expect(server.navigate).toHaveBeenCalledWith("CodeWorkflow", {
+      environmentId: "mac",
+      workflow: "publication",
+    });
+    // Nothing pauses one: it is never among what is paused.
+    await tap(screen.button("Tab Paused"));
+    expect(screen.page.textContent).not.toContain("publication");
+    expect(screen.page.textContent).toContain("No automation matches.");
+  });
+
+  it("lead to the run that asks, which can be one below", async () => {
+    server.code = allowed(
+      snapshot({
+        runs: [waiting, { ...waiting, runId: "r2", workflow: "review", parentRunId: "r1" }],
+        questions: [asks("r2")],
+      }),
+    );
+    using screen = list();
+    await tap(screen.button("Reply"));
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "r2",
+    });
+  });
+
+  it("offer no answer to who may not give one, nor for a run that only stopped", async () => {
+    server.code = allowed(snapshot({ runs: [waiting], questions: [asks("r1")] }));
+    server.mayWrite = false;
+    {
+      using screen = list();
+      expect(screen.button("Reply")).toBeUndefined();
+      expect(screen.button("See the run")).toBeDefined();
+    }
+    server.mayWrite = true;
+    server.code = allowed(
+      snapshot({ runs: [ran({ status: "paused", endedAt: null, detail: "Boom" })] }),
+    );
+    using screen = list();
+    expect(screen.button("Reply")).toBeUndefined();
+    await tap(screen.button("See the run"));
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "r1",
+    });
+  });
+
+  it("show with automations stopped too, and say when a file is wrong", () => {
+    server.machines = [{ environmentId: MAC, label: "macbook", kind: "off" }];
+    server.code = allowed(snapshot(), true);
+    using screen = list();
+    expect(screen.page.textContent).toContain("Automations are stopped");
+    expect(screen.page.textContent).toContain("written in code");
+    expect(screen.page.textContent).toContain(
+      "Something is wrong with the workflow files on macbook.",
+    );
+  });
+
+  it("wait to be allowed on a computer, where there is something to allow", () => {
+    const files: WorkflowFilesReview = {
+      isAllowed: false,
+      offBy: null,
+      directory: "/w",
+      directoryLinksTo: null,
+      single: false,
+      files: [],
+      unfinishedRuns: 0,
+      digest: "d",
+    };
+    const said = (over: Partial<WorkflowFilesReview>) => {
+      server.files = { ...files, ...over };
+      using screen = list();
+      return screen.page.textContent;
+    };
+    server.code = { kind: "stopped" };
+    expect(said({})).not.toContain("workflow");
+    expect(said({ unfinishedRuns: 2 })).toContain(
+      "The workflow files are stopped until you allow them on a computer, with 2 unfinished runs.",
+    );
+    // A folder that cannot be read does not say that there is nothing in it.
+    expect(said({ digest: null })).toContain(
+      "The workflow files are stopped until you allow them on a computer.",
+    );
+    expect(said({ unfinishedRuns: 1, offBy: "Acme" })).toContain(
+      "Acme keeps workflows off on macbook.",
+    );
+  });
+
+  it("have a history, whose lines know what waits and open their run", async () => {
+    server.live = snapshot({ runs: [waiting], questions: [asks("r1")] });
+    server.ran = {
+      entries: [waiting, ran({ runId: "r0", title: "Notes 0.5", startedAt: at(25, 9) })],
+      next: null,
+      skipped: 3,
+    };
+    using screen = mount(() => (
+      <CodeWorkflowScreen route={{ params: { environmentId: "mac", workflow: "publication" } }} />
+    ));
+    expect(screen.page.textContent).toContain("Notes 0.6: Asks: Publish?");
+    expect(screen.page.textContent).toContain("Yesterday");
+    await tap(screen.page.querySelector<HTMLElement>("[aria-label*='Notes 0.5']")!);
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "r0",
+    });
+    await tap(screen.button("Show 3 skipped"));
+    expect(server.sent.at(-1)).toEqual({
+      what: "history",
+      input: { workflow: "publication", withSkipped: true },
+    });
+  });
+
+  it("say on their own page who stopped them: a person allows them again, not an organization", () => {
+    server.areFilesAllowed = false;
+    const said = () => {
+      using screen = mount(() => (
+        <CodeWorkflowScreen route={{ params: { environmentId: "mac", workflow: "publication" } }} />
+      ));
+      return screen.page.textContent;
+    };
+    expect(said()).toContain("stopped until you allow them on a computer.");
+    server.offBy = "Acme";
+    expect(said()).toMatch(/Acme keeps workflows off on/);
+    expect(said()).not.toContain("until you allow them");
   });
 });

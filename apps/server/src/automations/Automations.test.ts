@@ -1,4 +1,9 @@
-import { type AutomationGraph, AutomationId } from "@yunoo/contracts";
+import {
+  type AutomationGraph,
+  AutomationId,
+  canRestartAutomation,
+  isAutomationUnreadable,
+} from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -212,9 +217,74 @@ describe("Automations", () => {
         name: "Tri des issues",
       });
       assert.strictEqual(renamed.name, "Tri des issues");
-      assert.strictEqual(renamed.draft.revision, at);
+      assert.strictEqual(renamed.draft?.revision, at);
       const saved = yield* automations.updateDraft({ id: created.id, revision: at, graph: LINEAR });
-      assert.strictEqual(saved.draft.revision, at + 1);
+      assert.strictEqual(saved.draft?.revision, at + 1);
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
+  it.effect("a draft nobody can read keeps it neither from a new name nor from its switch", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      const { id } = yield* automations.create({ name: "Tri", graph: LINEAR });
+      yield* automations.publish({ id, baseVersion: null, revision: 0 });
+      yield* sql`UPDATE automations SET draft_json = '{}' WHERE automation_id = ${id}`;
+      const on = yield* automations.setEnabled({ id, enabled: true });
+      assert.isTrue(on.enabled);
+      assert.notProperty(on, "draft");
+      assert.deepStrictEqual(on.published, LINEAR);
+      const renamed = yield* automations.updateDraft({ id, revision: 0, name: "Tri du lundi" });
+      assert.strictEqual(renamed.name, "Tri du lundi");
+      assert.isFalse((yield* automations.setEnabled({ id, enabled: false })).enabled);
+      // Its draft is still what it was: a newer server may read it.
+      const [row] = yield* sql<{ readonly draft: string }>`
+        SELECT draft_json AS "draft" FROM automations WHERE automation_id = ${id}
+      `;
+      assert.strictEqual(row?.draft, "{}");
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
+  it.effect("starts a draft again from the published version, only while nobody can read it", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      const { id } = yield* automations.create({ name: "Tri", graph: LINEAR });
+      const spoil = sql`UPDATE automations SET draft_json = '{}' WHERE automation_id = ${id}`;
+      const unread = (canRestart: boolean) =>
+        Effect.map(Effect.flip(automations.restartDraft({ id })), (error) => {
+          assert.isTrue(isAutomationUnreadable(error));
+          assert.strictEqual(canRestartAutomation(error), canRestart);
+        });
+      // Never published, there is nothing to start again from.
+      yield* spoil;
+      yield* unread(false);
+      yield* sql`UPDATE automations SET draft_json = ${JSON.stringify(LINEAR)}`;
+      yield* automations.publish({ id, baseVersion: null, revision: 0 });
+
+      // Read again, or replaced from another window: what it holds is kept.
+      const other = {
+        ...LINEAR,
+        trigger: { type: "time", weekdays: [1] },
+      } satisfies AutomationGraph;
+      yield* automations.updateDraft({ id, revision: 0, graph: other });
+      const kept = yield* automations.restartDraft({ id });
+      assert.deepStrictEqual([kept.draft.graph, kept.draft.revision], [other, 1]);
+
+      yield* spoil;
+      const refused = yield* Effect.flip(automations.get({ id }));
+      assert.isTrue(canRestartAutomation(refused));
+      const restarted = yield* automations.restartDraft({ id });
+      assert.deepStrictEqual([restarted.draft.graph, restarted.draft.revision], [LINEAR, 2]);
+      assert.deepStrictEqual([restarted.published, restarted.publishedVersion], [LINEAR, 1]);
+      // A save made on the draft before is refused.
+      const late = yield* failureTag(automations.updateDraft({ id, revision: 1, graph: other }));
+      assert.strictEqual(late, "AutomationConflictError");
+
+      // Neither can be read: nothing is written.
+      yield* spoil;
+      yield* sql`UPDATE automation_versions SET graph_json = '{}' WHERE automation_id = ${id}`;
+      yield* unread(false);
     }).pipe(Effect.provide(layerWith(true))),
   );
 
@@ -232,11 +302,15 @@ describe("Automations", () => {
         },
       });
       assert.deepStrictEqual(
-        saved.draft.problems.map((problem) => `${problem.step}:${problem.detail}`),
+        saved.draft?.problems.map((problem) => `${problem.step}:${problem.detail}`),
         ["trigger:time", "trigger:timeZone", "tell:message"],
       );
       const refused = yield* failureTag(
-        automations.publish({ id: created.id, baseVersion: null, revision: saved.draft.revision }),
+        automations.publish({
+          id: created.id,
+          baseVersion: null,
+          revision: saved.draft?.revision ?? -1,
+        }),
       );
       assert.strictEqual(refused, "AutomationGraphError");
       assert.strictEqual((yield* automations.get({ id: created.id })).publishedVersion, null);
@@ -317,7 +391,7 @@ describe("Automations", () => {
       const third = yield* automations.publish({
         id: created.id,
         baseVersion: 1,
-        revision: edited.draft.revision,
+        revision: edited.draft?.revision ?? -1,
       });
       assert.strictEqual(third.publishedVersion, 2);
       const sql = yield* SqlClient.SqlClient;

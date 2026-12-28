@@ -7,6 +7,7 @@ import {
 import {
   AutomationGraphError,
   type Automation,
+  type AutomationChanged,
   type AutomationPublishLoss,
   AutomationRpcError,
   type AutomationSummary,
@@ -33,7 +34,7 @@ const isRefusal = Schema.is(AutomationRpcError);
 const switched = (
   // A time it missed is past once it is paused or turned on.
   { missedWhileOff: _missed, ...listed }: AutomationSummary,
-  answer: Automation,
+  answer: AutomationChanged,
 ): AutomationSummary => {
   const about = { enabled: answer.enabled, updatedAt: answer.updatedAt };
   if (!answer.enabled) {

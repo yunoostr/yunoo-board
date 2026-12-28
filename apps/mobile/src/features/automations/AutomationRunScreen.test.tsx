@@ -85,6 +85,7 @@ vi.mock("../../state/server", () => ({
   },
 }));
 vi.mock("../../state/automation-inbox", () => ({
+  automationInbox: { answer: { permissionAtom: () => "may" } },
   useWaitingApprovals: () => server.approvals,
 }));
 vi.mock("../../state/automations", () => ({
@@ -363,6 +364,28 @@ describe("a step the service may have done already", () => {
     await screen.tap("Stop here");
     await answer("Stop here");
     expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+  });
+
+  it("resumes from here a run that stopped with no step failed, once for two taps", async () => {
+    server.detail = { run: run(), references: [], steps: [step("say")] };
+    server.does["resume"] = () => refused(new WorkflowMovedOnError({}));
+    using screen = mount();
+    expect(screen.page.textContent).toContain("This run has stopped before the end.");
+    expect(screen.button("Stop this run").disabled).toBe(false);
+    await screen.tap("Resume", 2);
+    expect(server.sent).toEqual([
+      { what: "resume", input: { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: false } },
+    ]);
+    expect(server.alert).toHaveBeenCalledWith("The run was not resumed", expect.any(String));
+    expect(server.refresh).toHaveBeenCalled();
+  });
+
+  it("does not offer to resume a run whose version is not loaded", () => {
+    server.detail = { run: run({ retired: true }), references: [], steps: [step("say")] };
+    using screen = mount();
+    expect(screen.page.textContent).toContain("This run cannot be resumed");
+    expect(screen.button("Resume").disabled).toBe(true);
+    expect(screen.button("Stop this run").disabled).toBe(false);
   });
 
   it("names the machine where a bot may already be at work, also before the run is stopped", async () => {
