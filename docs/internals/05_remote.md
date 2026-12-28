@@ -97,11 +97,19 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   - **Stop.** Cancelling a run stops each of its starts that has no answer, also when the step has
     failed or gone on since. A target that is off, refuses, or does not know who asks has not
     confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
-    an automation. A target that does not answer is asked again every 30 seconds; one that refused,
+    an automation or a workflow that one started. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
-    says that the bot has stopped. A stop only leaves if it names what this environment started: the
-    thread made for a launch, or the step's own turn. A message to a thread there was, without an
-    answer, has neither: the turn at work may be a person's, so the target is not asked (`notAsked`).
+    says that the bot has stopped. A stop that leaves after the cancel, or for a start without an
+    answer, is late: a person may be in that turn by then. It carries `ownTurnOnly`, and the target
+    checks under the thread's lock that the launch or the message (found by its request) opened the
+    turn, and that no person wrote in it. The message that opened a turn is the first one the turn
+    got, not its `userMessageId`, which a message that restarts the turn replaces. Otherwise it stops
+    nothing and answers `not_own_turn`. The step then says that a person has to look there
+    (`notAsked`), and the target is asked again until that turn has ended, which it answers with the
+    turn's own status. A target without the `ownTurnStop` capability would ignore the field, so it is
+    not asked. The stop at the cancel itself, of a turn already known, is not checked.
+    A start without an answer stays noted (`earlier`) when another goes after it, and the step is over
+    once all of them have stopped.
   - Known limit: a read-only link stops nothing, not even the engine's own steps. A new link with more
     access that proves the same key finds and stops them.
   - Known limit: a link refused at first keeps the name its first work was started under, also once

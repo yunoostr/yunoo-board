@@ -2611,12 +2611,37 @@ export const layer: Layer.Layer<
       }
       // Delegated (app_owned) children run their own runs; getTurnStartContext selects only routable provider-native routes.
       const { routableSubagents } = projection;
+      const givenMergeIds = new Set<string>();
       const persistHandoff = Effect.fn("ProviderTurnStartService.persist")(function* (
         handoff: OrchestrationV2ContextHandoff,
       ) {
         const updatedAt = yield* DateTime.now;
+        // First persisted right before the provider is given it: only then is a merge this run's.
+        const merge = projection.contextTransfers.find(
+          (transfer) => transfer.type === "merge_back" && transfer.id === handoff.transferId,
+        );
+        const givenToRunIds =
+          merge?.givenToRunIds ??
+          projection.runs
+            .filter((source) => source.id === merge?.targetRunId && source.startedAt !== null)
+            .map((source) => source.id);
+        const isGiven =
+          merge === undefined || givenMergeIds.has(merge.id) || givenToRunIds.includes(run.id);
         yield* eventSink.write({
           events: [
+            ...(isGiven
+              ? []
+              : [
+                  {
+                    id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
+                    type: "context-transfer.updated" as const,
+                    threadId: projection.thread.id,
+                    runId: run.id,
+                    providerInstanceId: run.providerInstanceId,
+                    occurredAt: updatedAt,
+                    payload: { ...merge, givenToRunIds: [...givenToRunIds, run.id], updatedAt },
+                  },
+                ]),
             {
               id: yield* idAllocator.allocate.event({
                 threadId: projection.thread.id,
@@ -2630,6 +2655,7 @@ export const layer: Layer.Layer<
             },
           ],
         });
+        if (merge !== undefined) givenMergeIds.add(merge.id);
       });
       let inlineDeliveredHandoffs: ReadonlyArray<OrchestrationV2ContextHandoff> = [];
       let promptDroppedOnTerminal = false;

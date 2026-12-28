@@ -82,6 +82,9 @@ const server = vi.hoisted(() => ({
   automations: [] as ReadonlyArray<AutomationSummary>,
   /** Whether the automations were asked for. */
   isAsked: false,
+  machines: ["mac"] as ReadonlyArray<string>,
+  /** The machines whose automations are not read yet. */
+  slow: [] as ReadonlyArray<string>,
 }));
 vi.mock(import("~/state/presentation"), async (original) => {
   const actual = await original();
@@ -92,13 +95,21 @@ vi.mock(import("~/state/presentation"), async (original) => {
       ...actual.environmentPresentations,
       serverConfigsAtom: atoms
         .make(
-          () => new Map([[environmentId, { settings: { automationsEnabled: server.isLabsOn } }]]),
+          () =>
+            new Map(
+              server.machines.map((id) => [
+                id,
+                { settings: { automationsEnabled: server.isLabsOn } },
+              ]),
+            ),
         )
         .pipe(atoms.setIdleTTL(0)) as never,
     },
     environmentSummaries: {
       ...actual.environmentSummaries,
-      connectedEnvironmentIdsAtom: atoms.make(["mac" as EnvironmentId]),
+      connectedEnvironmentIdsAtom: atoms
+        .make(() => server.machines as ReadonlyArray<EnvironmentId>)
+        .pipe(atoms.setIdleTTL(0)),
     },
   };
 });
@@ -117,6 +128,7 @@ vi.mock(import("~/state/query"), async (original) => {
       atoms.make(() => {
         if (!labelOf(atom).includes("automations:list")) return null;
         server.isAsked = true;
+        if (server.slow.some((id) => labelOf(atom).includes(id))) return null;
         return { automations: server.automations };
       })) as never,
   };
@@ -146,7 +158,11 @@ import { ScheduledTaskRow } from "../settings/ScheduledTasksSettings";
 import { SidebarProvider } from "../ui/sidebar";
 
 const setup = (given: Partial<typeof server>) =>
-  Object.assign(server, { isLabsOn: true, tasks: [], automations: [], isAsked: false }, given);
+  Object.assign(
+    server,
+    { isLabsOn: true, tasks: [], automations: [], isAsked: false, machines: ["mac"], slow: [] },
+    given,
+  );
 /** With nothing kept of what an earlier server said. */
 const fresh = (ui: ReactNode) => (
   <RegistryContext value={AtomRegistry.make()}>{ui}</RegistryContext>
@@ -237,6 +253,21 @@ it("lists a bot's automations as the tab does, those it is only a step of includ
   expect(locationOf(screen)?.pathname).toBe("/automations/mac/step");
 });
 
+it("lists a bot's task that no automation holds, though others do and another machine is slow", async () => {
+  setup({
+    machines: ["mac", "vps"],
+    slow: ["vps"],
+    tasks: [task("two", { botId: hugo.id })],
+    automations: [automation("lea", { bots: ["lea"], task: ScheduledTaskId.make("three") })],
+  });
+  await using screen = await render(botPage("hugo"));
+  await expect.element(screen.getByRole("switch", { name: "Enable Task two" })).toBeVisible();
+  // It has no automation to open: it is changed as a task.
+  await expect.element(screen.getByText("Open in Automations")).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^Hugo has no automations yet/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Automation lea")).not.toBeInTheDocument();
+});
+
 it("says that a bot has no automation, and that a deleted one is not there", async () => {
   setup({ automations: [automation("lea", { bots: ["lea", "deleted"] })] });
   await using screen = await render(botPage("hugo"));
@@ -258,4 +289,31 @@ it("says in the settings that a time was missed, not that a run failed", async (
   // An older server says it in its own words.
   await screen.rerender(fresh(settingsRow(task("one", missed))));
   await expect.element(screen.getByText("Missed a scheduled run")).toBeVisible();
+  const dot = (screen: Screen) =>
+    screen.container.querySelector("[data-thread-automations-panel] .rounded-full")?.className;
+  setup({ tasks: [task("one", { ...missed, missedWhileOff: true })] });
+  await using thread = await render(panel);
+  await expect.element(thread.getByRole("button", { name: "Edit Task one" })).toBeVisible();
+  expect(dot(thread)).toContain("bg-warning");
+  setup({ tasks: [task("one", missed)] });
+  await using older = await render(panel);
+  await expect.element(older.getByRole("button", { name: "Edit Task one" })).toBeVisible();
+  expect(dot(older)).toContain("bg-destructive");
+});
+
+it.each([
+  { slow: "vps", isShown: true },
+  { slow: "mac", isShown: false },
+])("a bot's page waits for its own machine alone: $slow is slow", async ({ isShown, slow }) => {
+  setup({
+    machines: ["mac", "vps"],
+    slow: [slow],
+    automations: [automation("mine", { bots: [hugo.id] })],
+  });
+  await using screen = await render(botPage("hugo"));
+  const loading = screen.getByRole("status", { name: "Loading scheduled tasks…" });
+  if (isShown) {
+    await expect.element(screen.getByText("Automation mine").first()).toBeVisible();
+    await expect.element(loading).not.toBeInTheDocument();
+  } else await expect.element(loading).toBeVisible();
 });

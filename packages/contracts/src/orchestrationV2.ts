@@ -360,6 +360,8 @@ export const OrchestrationV2ContextTransfer = Schema.Struct({
   createdBy: OrchestrationV2Actor,
   /** An agent asked for this merge, not a person: its thread, null when it has none here. */
   requestedFromThreadId: Schema.optional(Schema.NullOr(ThreadId)),
+  /** The runs whose provider was given this merge. `targetRunId` may have ended without it. */
+  givenToRunIds: Schema.optional(Schema.Array(RunId)),
   error: Schema.NullOr(Schema.String),
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,

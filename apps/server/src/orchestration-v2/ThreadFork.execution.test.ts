@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointId,
@@ -19,6 +20,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -29,7 +31,12 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 
 const forkCases = (
@@ -1634,6 +1641,151 @@ it.effect(
         ),
       ),
     ),
+);
+
+it.effect(
+  "merges whose turns were cancelled before they started reach the next one that does",
+  () => {
+    const { driver, instanceId, modelSelection, adapter: paused } = forkCases[0]!;
+    const started = Deferred.makeUnsafe<ProviderAdapter.ProviderAdapterV2TurnInput>();
+    const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+      ...paused,
+      openSession: (input) =>
+        Effect.gen(function* () {
+          const now = yield* DateTime.now;
+          return {
+            instanceId,
+            driver,
+            providerSessionId: input.providerSessionId,
+            providerSession: {
+              id: input.providerSessionId,
+              driver,
+              providerInstanceId: instanceId,
+              status: "ready",
+              cwd: "/tmp/merge-back-cancelled",
+              model: modelSelection.model,
+              capabilities: CodexProviderCapabilitiesV2,
+              createdAt: now,
+              updatedAt: now,
+              lastError: null,
+            },
+            events: Stream.never,
+            ensureThread: ({ threadId, existingProviderThread }) =>
+              Effect.succeed({
+                ...existingProviderThread!,
+                appThreadId: threadId,
+                nativeThreadRef: { driver, nativeId: "native-parent", strength: "strong" },
+                status: "idle",
+                updatedAt: now,
+              }),
+            resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+            startTurn: (turn) => Deferred.succeed(started, turn).pipe(Effect.asVoid),
+            steerTurn: () => Effect.void,
+            interruptTurn: () => Effect.void,
+            respondToRuntimeRequest: () => Effect.void,
+            readThreadSnapshot: () => Effect.die("unused"),
+            rollbackThread: () => Effect.die("unused"),
+            forkThread: () => Effect.die("unused"),
+          } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+        }),
+    };
+    const layerDatabase = SqlitePersistence.layerMemory;
+    const layer = ProviderRuntimeRecoveryService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false }),
+          ProjectionStore.layer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provide(layerDatabase),
+          ),
+        ),
+      ),
+      Layer.provideMerge(
+        ProviderReplayHarness.layerWithRegistry(
+          { name: "merge-back-cancelled" },
+          ProviderAdapterRegistry.layerFromAdapters([adapter]),
+          { databaseLayer: layerDatabase, runEffectWorker: false },
+        ),
+      ),
+    );
+    return Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+      const parentId = ThreadId.make("merge-back-cancelled-parent");
+      const parentRunId = RunId.make("merge-back-cancelled-parent-run");
+      yield* createParent(parentId);
+      yield* writeParentRun({
+        threadId: parentId,
+        runId: parentRunId,
+        ordinal: 1,
+        status: "completed",
+        text: "Parent work",
+      });
+      const say = (name: string) =>
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`merge-back-cancelled-say-${name}`),
+          threadId: parentId,
+          messageId: MessageId.make(`merge-back-cancelled-say-${name}`),
+          text: `Say ${name}`,
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+      for (const name of ["FIRST", "SECOND"]) {
+        const threadId = ThreadId.make(`merge-back-cancelled-${name}`);
+        const runId = RunId.make(`merge-back-cancelled-${name}-run`);
+        yield* orchestrator.dispatch({
+          type: "thread.fork",
+          commandId: CommandId.make(`merge-back-cancelled-fork-${name}`),
+          sourceThreadId: parentId,
+          targetThreadId: threadId,
+          sourcePoint: { type: "run", runId: parentRunId },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* writeParentRun({
+          threadId,
+          runId,
+          ordinal: 1,
+          status: "completed",
+          text: `${name}_MERGED_MARKER`,
+          stable: true,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.merge_back",
+          commandId: CommandId.make(`merge-back-cancelled-merge-${name}`),
+          sourceThreadId: threadId,
+          targetThreadId: parentId,
+          sourcePoint: { type: "run", runId },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* say(name);
+        yield* TestClock.adjust("1 second");
+        yield* recovery.recover;
+      }
+      yield* say("THIRD");
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+
+      const { runs } = yield* orchestrator.getThreadProjection(parentId);
+      assert.deepEqual(
+        runs.map(({ status, startedAt }) => [status, startedAt !== null]),
+        [
+          ["completed", true],
+          ["cancelled", false],
+          ["cancelled", false],
+          ["running", true],
+        ],
+      );
+      const { text } = (yield* Deferred.await(started)).message;
+      assert.include(text, "FIRST_MERGED_MARKER");
+      assert.include(text, "SECOND_MERGED_MARKER");
+      assert.include(text, "Say THIRD");
+    }).pipe(Effect.provide(layer));
+  },
 );
 
 it.effect("the first fork of an ungrouped thread puts both in a new group", () =>

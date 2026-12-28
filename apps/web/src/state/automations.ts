@@ -36,20 +36,21 @@ const automationsAtom = Atom.make((get) => {
   const services = new Map<EnvironmentId, AutomationProjectServices>();
   /** The servers where no automation runs for now. */
   const stopped: Array<EnvironmentId> = [];
-  let loaded = true;
+  /** The servers whose automations are not read yet. */
+  const loading: Array<EnvironmentId> = [];
   for (const environmentId of connected) {
     if (configs.get(environmentId)?.settings.automationsEnabled !== true) continue;
     environments.push(environmentId);
     const list = automationEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
-    if (state === null && get(list)._tag === "Initial") loaded = false;
+    if (state === null && get(list)._tag === "Initial") loading.push(environmentId);
     if (state?.stopped === true) stopped.push(environmentId);
     if (state?.services !== undefined) services.set(environmentId, state.services);
     entries.push(
       ...(state?.automations ?? []).map((automation) => ({ environmentId, automation })),
     );
   }
-  return { entries, environments, services, stopped, loaded };
+  return { entries, environments, services, stopped, loading, loaded: loading.length === 0 };
 }).pipe(Atom.withLabel("web-automations"));
 
 /** What a bot prepared, with the server it is on. */

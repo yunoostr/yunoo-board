@@ -12,9 +12,9 @@ import {
   messageOrigin,
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
-  ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
@@ -25,13 +25,20 @@ import {
   TurnItemId,
 } from "@yunoo/contracts";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
+import {
+  ProviderAdapterOpenSessionError,
+  ProviderAdapterTurnStartError,
+} from "@yunoo/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -48,14 +55,21 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
+import { limitRecoveryCommand } from "../orchestration-v2/UsageLimitRecoveryWorker.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as RestartContinuation from "../orchestration-v2/RestartContinuation.ts";
+import {
+  type CapturedTurn,
+  makeCapturingCodexAdapter,
+} from "../orchestration-v2/testkit/CapturingCodexAdapter.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import { backgroundWorkNotification } from "@yunoo/provider-core/server/notification";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
@@ -79,13 +93,73 @@ import * as AutomationProposals from "./AutomationProposals.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "gpt-5.1-codex" };
-const adapter = {
-  instanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
-  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
-  openSession: () => Effect.die("No provider process needed"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+/** What the provider was given, how it ends a turn, and whether it can start one. */
+const provider = {
+  given: Ref.makeUnsafe<ReadonlyArray<CapturedTurn>>([]),
+  end: Deferred.makeUnsafe<void | OrchestrationV2ProviderFailure>(),
+  fails: false,
+  /** The next turn finds its session gone, and starts again in a new one. */
+  lost: false,
+  /** Told once the next turn is handed its prompt, which the provider then never takes. */
+  silent: undefined as Deferred.Deferred<void> | undefined,
+};
+const working = makeCapturingCodexAdapter(provider.given, {
+  response: "Done.",
+  modelSelection,
+  holdTurn: Effect.suspend(() => Deferred.await(provider.end)),
+});
+const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+  ...working,
+  openSession: (input) =>
+    Effect.suspend(() =>
+      provider.fails
+        ? Effect.fail(
+            new ProviderAdapterOpenSessionError({
+              driver: working.driver,
+              providerSessionId: input.providerSessionId,
+              requiresSignIn: true,
+            }),
+          )
+        : working.openSession(input).pipe(
+            Effect.map((session) => ({
+              ...session,
+              ensureThread: (thread: Parameters<typeof session.ensureThread>[0]) =>
+                session.ensureThread(thread).pipe(
+                  Effect.map((opened) =>
+                    thread.forceNewNativeThread === true
+                      ? {
+                          ...opened,
+                          nativeThreadRef: {
+                            ...opened.nativeThreadRef,
+                            nativeId: `native:new:${(sent += 1)}`,
+                          },
+                        }
+                      : opened,
+                  ),
+                ),
+              startTurn: (turn: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+                Effect.suspend(() => {
+                  if (provider.silent !== undefined && turn.threadId === main) {
+                    return Deferred.succeed(provider.silent, undefined).pipe(
+                      Effect.andThen(Effect.never),
+                    );
+                  }
+                  if (!provider.lost) return session.startTurn(turn);
+                  provider.lost = false;
+                  return Effect.fail(
+                    new ProviderAdapterTurnStartError({
+                      driver: working.driver,
+                      threadId: turn.threadId,
+                      providerThreadId: turn.providerThread.id,
+                      runId: turn.runId,
+                      cause: { _tag: "AcpTransportError" },
+                    }),
+                  );
+                }),
+            })),
+          ),
+    ),
+};
 
 const hugo = BotId.make("hugo");
 const main = ThreadId.make("bot-main:hugo:1");
@@ -273,6 +347,36 @@ const startTurn = (threadId: ThreadId) =>
     });
   });
 
+/** The provider takes the prompt of the turn under way, so a restart cannot leave it unsent. */
+const acceptTurn = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const run = yield* liveRun(threadId);
+    const { id, activeAttemptId, rootNodeId } = run;
+    const { providerThreads } = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
+      threadId,
+    );
+    const now = yield* DateTime.now;
+    yield* play({
+      id: EventId.make(`event:${id}:provider-turn`),
+      type: "provider-turn.updated",
+      threadId,
+      runId: id,
+      occurredAt: now,
+      payload: {
+        id: ProviderTurnId.make(`provider-turn:${id}`),
+        providerThreadId: providerThreads[0]!.id,
+        nodeId: rootNodeId!,
+        runAttemptId: activeAttemptId,
+        nativeTurnRef: null,
+        ordinal: 1,
+        status: "running",
+        startedAt: now,
+        completedAt: null,
+      },
+    });
+    return run;
+  });
+
 /** The turn under way asks the owner a question, and waits for the answer when `live`. */
 const ask = (threadId: ThreadId, live = false) =>
   Effect.gen(function* () {
@@ -396,29 +500,34 @@ it.effect.each(WAKES)(
     }).pipe(Effect.provide(layerTest)),
 );
 
+/** The turn of `main` hands a task to a thread of its own, and is told when that ends. */
+const delegate = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const run = (yield* runsOf(main)).find(({ completedAt }) => completedAt === null)!;
+  yield* TestClock.adjust("1 minute");
+  yield* orchestrator.dispatch({
+    type: "delegated_task.request",
+    createdBy: "agent",
+    creationSource: "mcp",
+    commandId: CommandId.make("delegate"),
+    parentThreadId: main,
+    parentRunId: run.id,
+    parentNodeId: run.rootNodeId!,
+    task: "Work",
+    modelSelection,
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    completionWake: "always",
+  });
+  const { subagents } = yield* orchestrator.getThreadProjection(main);
+  return subagents[0]!.childThreadId!;
+});
 it.effect.each(WAKES)("the end of a task delegated to a thread $who set to work: $may", (wake) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     yield* open(main);
     yield* say(main);
-    const run = yield* liveRun(main);
-    yield* TestClock.adjust("1 minute");
-    yield* orchestrator.dispatch({
-      type: "delegated_task.request",
-      createdBy: "agent",
-      creationSource: "mcp",
-      commandId: CommandId.make("delegate"),
-      parentThreadId: main,
-      parentRunId: run.id,
-      parentNodeId: run.rootNodeId!,
-      task: "Work",
-      modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      completionWake: "always",
-    });
-    const { subagents } = yield* orchestrator.getThreadProjection(main);
-    const delegated = subagents[0]!.childThreadId!;
+    const delegated = yield* delegate;
     yield* endTurn(main);
     if (wake.woken) {
       yield* say(delegated, SCHEDULED);
@@ -1027,6 +1136,431 @@ it.effect.each<{
   }).pipe(Effect.provide(layerTest)),
 );
 
+/** The server restarts and ends the turn under way, which nothing sends again. */
+const restart = Effect.gen(function* () {
+  yield* TestClock.adjust("1 minute");
+  yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+    continueThreadsAfterServerUpdate: false,
+  });
+  yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService).recover;
+});
+/** Cancels the turn under way before it starts. */
+const cancelBeforeStart = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const { id } = yield* liveRun(threadId);
+    yield* restart;
+    // A person's own message goes back in line, any other is cancelled.
+    if ((yield* runsOf(threadId)).find((run) => run.id === id)?.status === "queued") {
+      sent += 1;
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make(`cancel:${sent}`),
+        threadId,
+        runId: id,
+      });
+    }
+    const run = (yield* runsOf(threadId)).find((candidate) => candidate.id === id);
+    assert.deepInclude(run, { status: "cancelled", startedAt: null });
+  });
+
+/** What is said in a copy, and nowhere else. */
+const IN_COPY = "Said in the copy";
+/** Opens `main`, then a copy of it for each of `workers`, who works there. */
+const openCopies = (workers: ReadonlyArray<"person" | "schedule">) =>
+  Effect.gen(function* () {
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(main);
+    yield* say(main);
+    const first = (yield* liveRun(main)).id;
+    yield* endTurn(main);
+    return yield* Effect.forEach(workers, (who) =>
+      Effect.gen(function* () {
+        const { targetThreadId: copy } = yield* use(
+          "yunoo_thread_transfer",
+          { action: "fork", threadId: main, sourcePoint: { type: "run", runId: first } },
+          asking,
+        ).pipe(Effect.flatMap(copied));
+        yield* say(copy, { text: IN_COPY, ...(who === "person" ? {} : SCHEDULED) });
+        const { id: runId } = yield* liveRun(copy);
+        yield* endTurn(copy);
+        return { copy, runId };
+      }),
+    );
+  });
+/** The owner merges a copy back into `main`. */
+const mergeBack = ({ copy, runId }: { readonly copy: ThreadId; readonly runId: RunId }) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+      type: "thread.merge_back",
+      commandId: CommandId.make(`merge:${copy}`),
+      sourceThreadId: copy,
+      targetThreadId: main,
+      sourcePoint: { type: "run", runId },
+      createdBy: "user",
+      creationSource: "web",
+    });
+  });
+
+const BY = {
+  person: {},
+  bot: { createdBy: "agent", creationSource: "mcp", senderThreadId: asking },
+} satisfies Record<string, Partial<Dispatch>>;
+/** The first event that matches, already written or still to come. */
+const happens = (matches: (event: OrchestrationV2DomainEvent) => boolean) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.streamDomainEventsFrom(0).pipe(Stream.filter(matches), Stream.runHead),
+  );
+/** The provider runs a turn of `main`, held open: the text it was given, and the turn. */
+const runTurn = (more: Partial<Dispatch>) => runWritten(say(main, more));
+/** The same for the turn that `write` asks for. */
+const runWritten = <E, R>(write: Effect.Effect<void, E, R>) =>
+  Effect.gen(function* () {
+    provider.end = Deferred.makeUnsafe();
+    yield* write;
+    yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+    const running = (yield* runsOf(main)).filter((run) => run.status === "running");
+    assert.lengthOf(running, 1);
+    const { id: runId, activeAttemptId } = running[0]!;
+    // A message can join the turn only once the provider says it runs.
+    yield* happens(
+      (event) =>
+        event.type === "provider-turn.updated" &&
+        event.payload.runAttemptId === activeAttemptId &&
+        event.payload.status === "running",
+    );
+    const turns = (yield* Ref.get(provider.given)).filter((turn) => turn.threadId === main);
+    return { runId, text: turns.at(-1)!.text };
+  });
+/** Waits for a turn of `main` to end as `status`. */
+const ends = (runId: RunId, status: "completed" | "interrupted" | "failed") =>
+  Effect.gen(function* () {
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    yield* worker.drain();
+    yield* happens(
+      (event) =>
+        event.type === "run.updated" &&
+        event.payload.id === runId &&
+        event.payload.completedAt !== null,
+    );
+    // What the end leaves to do comes before the next turn.
+    yield* worker.drain();
+    const ended = (yield* runsOf(main)).find((run) => run.id === runId);
+    assert.strictEqual(ended?.status, status);
+  });
+
+it.effect.each<{
+  readonly what: string;
+  /** Who worked in each copy, and who writes the turns cancelled before they start once it is merged. */
+  readonly merges: ReadonlyArray<{
+    readonly copy: "person" | "schedule";
+    readonly cancelled: ReadonlyArray<keyof typeof BY>;
+  }>;
+  /** Who writes the turns that start, and what the bot may do in each. */
+  readonly turns: ReadonlyArray<readonly [by: keyof typeof BY, may: "allowed" | "denied"]>;
+}>([
+  { what: "no merge", merges: [], turns: [["bot", "allowed"]] },
+  {
+    what: "a copy a person worked in",
+    merges: [{ copy: "person", cancelled: ["bot"] }],
+    turns: [["bot", "allowed"]],
+  },
+  {
+    what: "a cancelled turn",
+    merges: [{ copy: "schedule", cancelled: ["bot"] }],
+    turns: [
+      ["bot", "denied"],
+      ["bot", "denied"],
+      ["person", "allowed"],
+      ["bot", "allowed"],
+    ],
+  },
+  {
+    what: "a cancelled turn of a person's",
+    merges: [{ copy: "schedule", cancelled: ["person"] }],
+    turns: [["bot", "denied"]],
+  },
+  {
+    what: "three cancelled turns",
+    merges: [{ copy: "schedule", cancelled: ["bot", "person", "bot"] }],
+    turns: [["bot", "denied"]],
+  },
+  {
+    what: "two merges, the first from a schedule",
+    merges: [
+      { copy: "schedule", cancelled: ["bot"] },
+      { copy: "person", cancelled: ["bot"] },
+    ],
+    turns: [["bot", "denied"]],
+  },
+  {
+    what: "two merges, the second from a schedule",
+    merges: [
+      { copy: "person", cancelled: ["bot"] },
+      { copy: "schedule", cancelled: ["bot"] },
+    ],
+    turns: [["bot", "denied"]],
+  },
+  {
+    what: "a cancelled turn, then a person",
+    merges: [{ copy: "schedule", cancelled: ["bot"] }],
+    turns: [
+      ["person", "allowed"],
+      ["bot", "allowed"],
+    ],
+  },
+  {
+    what: "no cancelled turn",
+    merges: [{ copy: "schedule", cancelled: [] }],
+    turns: [
+      ["bot", "denied"],
+      ["bot", "denied"],
+      ["person", "allowed"],
+      ["bot", "allowed"],
+    ],
+  },
+  {
+    what: "no cancelled turn, and a person first",
+    merges: [{ copy: "schedule", cancelled: [] }],
+    turns: [
+      ["person", "allowed"],
+      ["bot", "allowed"],
+    ],
+  },
+])("a merge counts with the first turn that starts: $what", ({ merges, turns }) =>
+  Effect.gen(function* () {
+    const copies = yield* openCopies(merges.map(({ copy }) => copy));
+    for (const [index, { cancelled }] of merges.entries()) {
+      yield* mergeBack(copies[index]!);
+      for (const by of cancelled) {
+        yield* say(main, BY[by]);
+        yield* cancelBeforeStart(main);
+      }
+    }
+    // No turn has read them yet.
+    assert.strictEqual(yield* may(main), "allowed");
+    for (const [index, [by, expected]] of turns.entries()) {
+      const { runId, text } = yield* runTurn(BY[by]);
+      assert.strictEqual(text.includes(IN_COPY), index === 0 && merges.length > 0);
+      assert.strictEqual(yield* may(main), expected);
+      yield* Deferred.succeed(provider.end, undefined);
+      yield* ends(runId, "completed");
+    }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a merge has counted once its turn starts, also when that turn is cancelled later", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    yield* say(main, BY.bot);
+    yield* startTurn(main);
+    yield* acceptTurn(main);
+    yield* restart;
+    const carrier = (yield* runsOf(main)).at(-1)!;
+    assert.strictEqual(carrier.status, "cancelled");
+    assert.isNotNull(carrier.startedAt);
+    assert.strictEqual(yield* may(main), "denied");
+    yield* say(main);
+    yield* endTurn(main);
+    yield* say(main, BY.bot);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a merge stays with its turn while that turn is back in line", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    yield* say(main);
+    const { id } = yield* liveRun(main);
+    yield* restart;
+    assert.strictEqual((yield* runsOf(main)).find((run) => run.id === id)?.status, "queued");
+    yield* say(main, BY.bot);
+    assert.notStrictEqual((yield* liveRun(main)).id, id);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+type Step =
+  /** A turn runs: whether the provider is given the merge, and what the bot may do. */
+  | {
+      readonly by: keyof typeof BY;
+      readonly given: boolean;
+      readonly may: "allowed" | "denied";
+      readonly text?: string;
+      readonly stopped?: boolean;
+      readonly inNewSession?: boolean;
+    }
+  /** The provider cannot start the turn. */
+  | { readonly fails: keyof typeof BY }
+  /** A person's turn goes back in line, and leaves it during the next turn. */
+  | { readonly inLine: "cancelled" | "sent now" };
+it.effect.each<{ readonly what: string; readonly steps: ReadonlyArray<Step> }>([
+  {
+    what: "its turn, then the next ones",
+    steps: [
+      { by: "bot", given: true, may: "denied" },
+      { by: "bot", given: false, may: "denied" },
+      { by: "person", given: false, may: "allowed" },
+      { by: "bot", given: false, may: "allowed" },
+    ],
+  },
+  {
+    what: "a bot's turn while its own is in line",
+    steps: [
+      { inLine: "cancelled" },
+      { by: "bot", given: false, may: "allowed" },
+      { by: "bot", given: true, may: "denied" },
+    ],
+  },
+  {
+    what: "a person's turn while its own is in line",
+    steps: [
+      { inLine: "cancelled" },
+      { by: "person", given: false, may: "allowed" },
+      { by: "bot", given: true, may: "denied" },
+    ],
+  },
+  {
+    what: "a message sent now, into the turn before",
+    steps: [
+      { inLine: "sent now" },
+      { by: "bot", given: false, may: "allowed" },
+      { by: "bot", given: true, may: "denied" },
+    ],
+  },
+  {
+    what: "a person's turn that failed to start",
+    steps: [{ fails: "person" }, { by: "bot", given: true, may: "denied" }],
+  },
+  {
+    what: "a bot's turn that failed to start, then a person",
+    steps: [
+      { fails: "bot" },
+      { by: "person", given: true, may: "allowed" },
+      { by: "bot", given: false, may: "allowed" },
+    ],
+  },
+  {
+    what: "a person's command",
+    steps: [
+      { by: "person", text: "/status", given: false, may: "allowed" },
+      { by: "bot", given: true, may: "denied" },
+    ],
+  },
+  {
+    what: "a person's turn that was stopped",
+    steps: [
+      { by: "person", stopped: true, given: true, may: "allowed" },
+      { by: "bot", given: false, may: "allowed" },
+    ],
+  },
+  {
+    what: "a bot's turn that was stopped",
+    steps: [
+      { by: "bot", stopped: true, given: true, may: "denied" },
+      { by: "bot", given: false, may: "denied" },
+    ],
+  },
+  {
+    what: "a person's turn that was stopped, then a new session",
+    steps: [
+      { by: "person", stopped: true, given: true, may: "allowed" },
+      { by: "bot", inNewSession: true, given: true, may: "denied" },
+      { by: "person", given: false, may: "allowed" },
+    ],
+  },
+])("a merge counts in each turn the provider is given it: $what", ({ steps }) =>
+  Effect.gen(function* () {
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    const { dispatch: send } = yield* Orchestrator.OrchestratorV2;
+    const command = Effect.sync(() => CommandId.make(`merge-step:${(sent += 1)}`));
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    let line: { readonly id: RunId; readonly leaves: "cancelled" | "sent now" } | undefined;
+    for (const step of steps) {
+      if ("inLine" in step) {
+        yield* say(main);
+        line = { id: (yield* liveRun(main)).id, leaves: step.inLine };
+        yield* restart;
+        continue;
+      }
+      if ("fails" in step) {
+        provider.fails = true;
+        yield* say(main, BY[step.fails]);
+        yield* worker.drain();
+        provider.fails = false;
+        const failed = (yield* runsOf(main)).at(-1);
+        assert.deepInclude(failed, { status: "failed", startedAt: null });
+        continue;
+      }
+      provider.lost = step.inNewSession === true;
+      const { runId, text } = yield* runTurn({
+        ...BY[step.by],
+        ...(step.text === undefined ? {} : { text: step.text }),
+      });
+      assert.strictEqual(text.includes(IN_COPY), step.given);
+      assert.strictEqual(yield* may(main), step.may);
+      if (line !== undefined) {
+        yield* send(
+          line.leaves === "cancelled"
+            ? {
+                type: "queued-run.cancel",
+                commandId: yield* command,
+                threadId: main,
+                runId: line.id,
+              }
+            : {
+                type: "queued-message.promote-to-steer",
+                commandId: yield* command,
+                threadId: main,
+                queuedRunId: line.id,
+                targetRunId: runId,
+              },
+        );
+        line = undefined;
+        assert.strictEqual(yield* may(main), step.may);
+      }
+      if (step.stopped) {
+        yield* send({ type: "run.interrupt", commandId: yield* command, threadId: main, runId });
+      } else yield* Deferred.succeed(provider.end, undefined);
+      yield* ends(runId, step.stopped ? "interrupted" : "completed");
+    }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each([{ stored: "now" }, { stored: "before the turns given it were kept" }])(
+  "work a merge set going stays refused once another turn is given it: a merge stored $stored",
+  ({ stored }) =>
+    Effect.gen(function* () {
+      const [copy] = yield* openCopies(["schedule"]);
+      yield* mergeBack(copy!);
+      const first = yield* runTurn(BY.bot);
+      assert.include(first.text, IN_COPY);
+      yield* open(child, main);
+      assert.strictEqual(yield* may(child), "denied for good");
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "run.interrupt",
+        commandId: CommandId.make("stop:first"),
+        threadId: main,
+        runId: first.runId,
+      });
+      yield* ends(first.runId, "interrupted");
+      if (stored !== "now") {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE orchestration_v2_projection_context_transfers
+          SET payload_json = json_remove(payload_json, '$.givenToRunIds') WHERE type = 'merge_back'`;
+        assert.strictEqual(yield* may(child), "denied for good");
+      }
+      provider.lost = true;
+      assert.include((yield* runTurn(BY.bot)).text, IN_COPY);
+      assert.strictEqual(yield* may(main), "denied");
+      assert.strictEqual(yield* may(child), "denied for good");
+    }).pipe(Effect.provide(layerTest)),
+);
+
 const FILE = {
   type: "file" as const,
   id: "thread-main-file",
@@ -1131,35 +1665,15 @@ const YUNOO: ReadonlyArray<{
   readonly write: (threadId: ThreadId) => Effect.Effect<void, Error, Needs>;
   /** The turn under way goes on, and is not ended first. */
   readonly during?: true;
+  /** It starts no turn. */
+  readonly turn?: false;
 }> = [
   {
     what: "a restart",
     during: true,
     write: Effect.fnUntraced(function* (threadId) {
       yield* startTurn(threadId);
-      const { id, activeAttemptId, rootNodeId } = yield* liveRun(threadId);
-      const { providerThreads } = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
-        threadId,
-      );
-      const now = yield* DateTime.now;
-      yield* play({
-        id: EventId.make(`event:${id}:provider-turn`),
-        type: "provider-turn.updated",
-        threadId,
-        runId: id,
-        occurredAt: now,
-        payload: {
-          id: ProviderTurnId.make(`provider-turn:${id}`),
-          providerThreadId: providerThreads[0]!.id,
-          nodeId: rootNodeId!,
-          runAttemptId: activeAttemptId,
-          nativeTurnRef: null,
-          ordinal: 1,
-          status: "running",
-          startedAt: now,
-          completedAt: null,
-        },
-      });
+      const { id } = yield* acceptTurn(threadId);
       yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService).recover;
       yield* RestartContinuation.continueRestartedRun({ threadId, sourceRunId: id });
     }),
@@ -1270,7 +1784,7 @@ const YUNOO: ReadonlyArray<{
         commandId: CommandId.make("move"),
         threadId,
         branch: "work",
-        worktreePath: "/repo/work",
+        worktreePath: import.meta.dirname,
         continuation: {
           messageId: MessageId.make(`${OWN_MESSAGE.worktreeContinuation}1`),
           text: "Go on",
@@ -1279,6 +1793,7 @@ const YUNOO: ReadonlyArray<{
   },
   {
     what: "what a provider tells its own subagent",
+    turn: false,
     write: Effect.fnUntraced(function* (threadId) {
       const now = yield* DateTime.now;
       yield* play({
@@ -1317,6 +1832,206 @@ it.effect.each(YUNOO.flatMap((message) => WAKES.map((wake) => ({ ...message, ...
       assert.isAbove(messages.length, before.length);
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),
+);
+
+/** What can end a turn that Yunoo then goes on with. */
+type Cut = "a restart" | "a usage limit";
+const cutBy = (cut: Cut, runId: RunId) =>
+  Effect.gen(function* () {
+    if (cut === "a restart") {
+      yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService).recover;
+      return;
+    }
+    yield* Deferred.succeed(
+      provider.end,
+      makeProviderFailure({
+        class: "usage_limit",
+        message: "Usage limit reached",
+        resetAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 1 })),
+      }),
+    );
+    yield* ends(runId, "failed");
+  });
+/** Sends what Yunoo has to send now for a thread at its usage limit. */
+const recoverLimit = Effect.gen(function* () {
+  const now = yield* DateTime.now;
+  const [limited] = yield* (yield* ProjectionStore.ProjectionStoreV2).getLimitRecoveryCandidates({
+    now,
+    autoResume: true,
+    snooze: false,
+  });
+  const command = limitRecoveryCommand(limited!, true, DateTime.toEpochMillis(now));
+  assert.isNotNull(command);
+  yield* dispatch(command);
+});
+const goOnAfter = (cut: Cut, runId: RunId) =>
+  Effect.gen(function* () {
+    if (cut === "a restart") {
+      yield* RestartContinuation.continueRestartedRun({ threadId: main, sourceRunId: runId });
+      return;
+    }
+    yield* recoverLimit;
+    yield* TestClock.adjust("1 hour");
+    yield* recoverLimit;
+  });
+/**
+ * Who writes turns that are each given a merge, in a new session. A person's turn that comes `next`
+ * is in the same one, and is not given it again; a message `added` is a person's, in the turn.
+ */
+type Reader = "person" | "next" | "added" | "bot" | "Yunoo";
+/** Stops the turn before, and has `write` start one: it is given the merge again in a new session. */
+const giveAgain = <E, R>(
+  before: RunId | undefined,
+  write: Effect.Effect<void, E, R>,
+  inNewSession = true,
+) =>
+  Effect.gen(function* () {
+    if (before !== undefined) {
+      yield* dispatch({
+        type: "run.interrupt",
+        commandId: CommandId.make(`stop:${before}`),
+        threadId: main,
+        runId: before,
+      });
+      yield* ends(before, "interrupted");
+      provider.lost = inNewSession;
+    }
+    const { runId, text } = yield* runWritten(write);
+    assert.strictEqual(text.includes(IN_COPY), inNewSession);
+    return runId;
+  });
+/** Has `reader` write, after the turn `before`; the turn then under way. */
+const read = (reader: Reader, before: RunId | undefined) =>
+  Effect.gen(function* () {
+    if (reader === "added") {
+      yield* say(main, { dispatchMode: { type: "steer_active", targetRunId: before! } });
+      return before!;
+    }
+    return yield* giveAgain(
+      before,
+      reader === "Yunoo"
+        ? written(`${OWN_MESSAGE.limitResume}${before}`, SERVER)(main)
+        : say(main, reader === "bot" ? BY.bot : BY.person),
+      reader !== "next",
+    );
+  });
+const RESUMED: ReadonlyArray<{
+  readonly turns: ReadonlyArray<Reader>;
+  readonly cut: Cut;
+  readonly session: "a new" | "the same";
+  readonly may: "allowed" | "denied";
+}> = [
+  ...(["a restart", "a usage limit"] as const).flatMap((cut) => [
+    { turns: ["person"] as const, cut, session: "a new" as const, may: "allowed" as const },
+    { turns: ["person"] as const, cut, session: "the same" as const, may: "allowed" as const },
+    { turns: ["bot"] as const, cut, session: "a new" as const, may: "denied" as const },
+    {
+      turns: ["person", "added"] as const,
+      cut,
+      session: "a new" as const,
+      may: "allowed" as const,
+    },
+  ]),
+  { turns: ["person", "next"], cut: "a restart", session: "a new", may: "allowed" },
+  { turns: ["bot", "added"], cut: "a restart", session: "a new", may: "allowed" },
+  { turns: ["bot", "next"], cut: "a restart", session: "a new", may: "allowed" },
+];
+it.effect.each(RESUMED.map((row) => ({ ...row, who: row.turns.join(", ") })))(
+  "a merge given to $who, whose turn goes on after $cut, in $session session: $may",
+  ({ turns, cut, session: opened, may: expected }) =>
+    Effect.gen(function* () {
+      const [copy] = yield* openCopies(["schedule"]);
+      yield* mergeBack(copy!);
+      let runId: RunId | undefined;
+      for (const reader of turns) runId = yield* read(reader, runId);
+      assert.strictEqual(yield* may(main), expected);
+      yield* cutBy(cut, runId!);
+      provider.lost = opened === "a new";
+      const { text } = yield* runWritten(goOnAfter(cut, runId!));
+      assert.strictEqual(text.includes(IN_COPY), opened === "a new");
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a merge counts in Yunoo's turn when the one before it never started: denied", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    // The provider is handed the prompt and does not take it before the restart.
+    provider.silent = Deferred.makeUnsafe();
+    yield* say(main);
+    const { id } = yield* liveRun(main);
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    const sending = yield* worker.drain().pipe(Effect.forkChild({ startImmediately: true }));
+    yield* Deferred.await(provider.silent);
+    provider.silent = undefined;
+    yield* Fiber.interrupt(sending);
+    yield* restart;
+    yield* dispatch({
+      type: "queued-run.cancel",
+      commandId: CommandId.make("cancel:unsent"),
+      threadId: main,
+      runId: id,
+    });
+    const { runs, contextTransfers } =
+      yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(main);
+    assert.deepInclude(
+      runs.find((run) => run.id === id),
+      { status: "cancelled", startedAt: null },
+    );
+    assert.deepStrictEqual(
+      contextTransfers.find(({ type }) => type === "merge_back")?.givenToRunIds,
+      [id],
+    );
+    yield* read("Yunoo", undefined);
+    assert.strictEqual(yield* may(main), "denied");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("the report of a task, given a merge that a person was given first: allowed", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    const { runId } = yield* runTurn({});
+    const persons = provider.end;
+    const delegated: typeof provider.end = Deferred.makeUnsafe();
+    provider.end = delegated;
+    yield* delegate;
+    yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+    provider.end = persons;
+    yield* cutBy("a usage limit", runId);
+    provider.lost = true;
+    const { text } = yield* runWritten(
+      Effect.gen(function* () {
+        yield* Deferred.succeed(delegated, undefined);
+        yield* happens(
+          (event) =>
+            event.type === "message.updated" && event.payload.delegatedCompletion !== undefined,
+        );
+      }),
+    );
+    assert.include(text, IN_COPY);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+/** What Yunoo writes that starts a turn of its own, which the provider is prompted for. */
+const PROMPTED = YUNOO.filter(({ during, turn }) => during === undefined && turn !== false);
+it.effect.each(
+  PROMPTED.flatMap((message) => [
+    { ...message, first: "a person", may: "allowed" },
+    { ...message, first: "Yunoo", may: "denied" },
+  ]),
+)("$what, given a merge that $first was given first: $may", ({ write, first, may: expected }) =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    yield* giveAgain(
+      first === "a person" ? yield* read("person", undefined) : undefined,
+      write(main),
+    );
+    assert.strictEqual(yield* may(main), expected);
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect.each<{

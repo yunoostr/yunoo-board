@@ -1,5 +1,4 @@
 import type {
-  Automation,
   AutomationBotAnswer,
   AutomationGraph,
   AutomationProblem,
@@ -17,16 +16,13 @@ import {
   isAutomationReferencePart,
   isAutomationStartedByOthers,
   isAutomationTextPart,
-  scheduledTaskPromptOf,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
-import { Link } from "@tanstack/react-router";
-import { useGT, useLocale } from "gt-react";
+import { useGT, useLocale, useMessages } from "gt-react";
 import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
-import { type ReactNode, use, useId, useState } from "react";
+import { use, useId, useState } from "react";
 
 import { automationEnvironment, useAutomations } from "~/state/automations";
-import { useProjects } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -42,6 +38,7 @@ import {
 import { SelectButton } from "../ui/select";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
   answerAt,
   AnyBot,
@@ -57,6 +54,7 @@ import {
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
 import { mapValues, runsBefore, takenWith, triedSteps } from "./automationCanvas.logic";
+import { ProjectChoice, type Services } from "./AutomationProjectChoice";
 import { isStartingItem } from "./automationReview.logic";
 import {
   Choice,
@@ -77,7 +75,16 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { usePriorityName, useProjectAt, useServicesAt, useStepText } from "./automationStepText";
+import {
+  SettingsLink,
+  type MoveStep,
+  Shown,
+  type TaskInTab,
+  TaskPromptFields,
+  TaskTriggerFields,
+} from "./AutomationTaskFields";
+import { accessWhenRun, runsWith, scheduleOf, type TaskMove } from "./automationTask.logic";
+import { usePriorityName, useServicesAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
@@ -90,47 +97,10 @@ const names = (value: string) =>
     .map((name) => name.trim())
     .filter((name) => name !== "");
 
-/** The services of the server's projects, by project, as the editor read them. */
-type Services = Automation["services"];
-
 /** Whether a project's issues and pull requests are on the same host, as GitHub's are. */
 const sameHost = (found: NonNullable<Services>[string] | undefined) => {
   return found !== undefined && found.issues !== null && found.issues === found.pullRequests;
 };
-
-/** The projects on the step's service: Linear's for a Linear step, GitHub's for GitHub. */
-function ProjectChoice(props: {
-  readonly environmentId: EnvironmentId;
-  readonly value: string | undefined;
-  readonly services?: Services;
-  readonly kind?: "issues" | "pullRequests";
-  readonly onChange: (project: string) => void;
-}) {
-  const gt = useGT();
-  const kind = props.kind;
-  const servicesAt = useServicesAt(props.environmentId, props.services);
-  const value = useProjectAt(props.environmentId)(props.value)?.id ?? props.value;
-  const service = kind === undefined ? undefined : servicesAt(props.value)?.[kind];
-  const projects = useProjects().filter(
-    (project) =>
-      project.id === value ||
-      (project.environmentId === props.environmentId &&
-        project.isScratch !== true &&
-        (kind === undefined ||
-          (service === undefined || service === null
-            ? (props.services?.[project.id]?.[kind] ?? null) !== null
-            : props.services?.[project.id]?.[kind] === service))),
-  );
-  return (
-    <Choice
-      label={gt`Project`}
-      name="project"
-      value={value}
-      options={projects.map((project) => [project.id, project.title] as const)}
-      onChange={props.onChange}
-    />
-  );
-}
 
 /** Which issue or pull request a step acts on: the one that started the run, or one named. */
 function TargetField(props: {
@@ -339,25 +309,6 @@ function TimeZoneField(props: {
   );
 }
 
-/** A setting that is only read here. */
-function Shown(props: {
-  readonly label: string;
-  readonly name?: string;
-  readonly text: string;
-  readonly note?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm text-muted-foreground">{props.label}</span>
-      <p className="text-sm break-words whitespace-pre-wrap">{props.text}</p>
-      <StillToFill name={props.name} />
-      {props.note === undefined ? null : (
-        <p className="text-xs text-muted-foreground">{props.note}</p>
-      )}
-    </div>
-  );
-}
-
 /** Where a scheduled task is changed, with the way there from its own automation. */
 function TaskNote(props: {
   readonly environmentId: EnvironmentId;
@@ -375,13 +326,7 @@ function TaskNote(props: {
       {task === undefined ? null : (
         <>
           {" "}
-          <Link
-            to="/settings/scheduled-tasks"
-            search={{ environmentId: props.environmentId, taskId: task }}
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            {gt`Open in Settings`}
-          </Link>
+          <SettingsLink environmentId={props.environmentId} task={task} />
         </>
       )}
     </>
@@ -397,9 +342,13 @@ function PromptShown(props: {
   readonly text: ReturnType<typeof useStepText>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { bots, step } = props;
-  const task = scheduledTaskPromptOf(step);
+  const { model, workspace } = runsWith(step);
   const bot = botOf(bots, step);
+  // One that goes on in a thread may do what that thread may, which is not read here.
+  const isKnown = step.threadMode === "new_thread" && (step.bot === undefined || bot !== undefined);
+  const access = isKnown ? accessWhenRun(step, bot, undefined) : null;
   return (
     <>
       <Shown label={gt`Prompt`} name="prompt" text={step.prompt ?? ""} />
@@ -417,14 +366,17 @@ function PromptShown(props: {
         text={props.text.sendsTo(step.threadMode) ?? ""}
       />
       {/* A bot runs with its own model, in a worktree. */}
-      {task === null || step.bot !== undefined ? null : (
-        <>
-          <Shown
-            label={gt`Workspace`}
-            text={task.workspaceStrategy.type === "root" ? gt`Project folder` : gt`Worktree`}
-          />
-          <Shown label={gt`Model`} text={task.modelSelection.model} />
-        </>
+      {workspace === null || step.bot !== undefined ? null : (
+        <Shown
+          label={gt`Workspace`}
+          text={workspace.type === "root" ? gt`Project folder` : gt`Worktree`}
+        />
+      )}
+      {model === null || step.bot !== undefined ? null : (
+        <Shown label={gt`Model`} text={model.model} />
+      )}
+      {access === null ? null : (
+        <Shown label={gt`Permissions`} text={m(runtimeModeConfig[access].label)} />
       )}
       <p className="text-xs text-muted-foreground">
         <TaskNote environmentId={props.environmentId} called={props.called} />
@@ -434,6 +386,8 @@ function PromptShown(props: {
 }
 
 function TriggerFields(props: {
+  /** The scheduled task it starts, when it can be changed here. */
+  readonly task: TaskInTab | null;
   readonly called: CalledAutomation | null;
   readonly onMakeMine: (() => void) | null;
   readonly environmentId: EnvironmentId;
@@ -482,7 +436,16 @@ function TriggerFields(props: {
   const day = (weekday: number) =>
     new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(2000, 0, 2 + weekday));
   if (trigger?.type === "scheduledTask") {
-    return (
+    const schedule = scheduleOf(trigger);
+    return props.task !== null && schedule !== null ? (
+      <TaskTriggerFields
+        environmentId={props.environmentId}
+        task={props.task}
+        trigger={trigger}
+        schedule={schedule}
+        onChange={props.onChange}
+      />
+    ) : (
       <Shown
         label={gt`What starts it`}
         text={props.nameOf(trigger)}
@@ -730,6 +693,10 @@ export function useOperators() {
 }
 
 function StepFields(props: {
+  /** The scheduled task its prompt is of, when it can be changed here. */
+  readonly task: TaskInTab | null;
+  readonly moving: TaskMove | null;
+  readonly onMove: MoveStep;
   readonly environmentId: EnvironmentId;
   readonly called: CalledAutomation | null;
   readonly bots: StepBots;
@@ -1165,7 +1132,20 @@ function StepFields(props: {
         />
       );
     case "prompt":
-      return <PromptShown {...props} step={step} />;
+      return props.task === null ? (
+        <PromptShown {...props} step={step} />
+      ) : (
+        <TaskPromptFields
+          environmentId={props.environmentId}
+          task={props.task}
+          bots={props.bots}
+          step={step}
+          text={props.text}
+          moving={props.moving}
+          onMove={props.onMove}
+          onChange={props.onChange}
+        />
+      );
     case "workflow":
       return (
         <Field label={gt`The workflow`} name="workflow">
@@ -1246,7 +1226,11 @@ export function useProblemText() {
           ? gt`The time it was to run has passed. Choose one to come.`
           : problem.detail === "access"
             ? gt`Your organization does not allow the access this scheduled task has.`
-            : gt`This scheduled task cannot be turned on for now.`;
+            : problem.detail === "address"
+              ? gt`Calls start it: give it an address in Settings first, and a secret key if it checks signatures.`
+              : problem.detail === "tooOften"
+                ? gt`It can start once a minute at most.`
+                : gt`This scheduled task cannot be turned on for now.`;
       case "unsupported":
         return gt`It needs a newer version of Yunoo.`;
       default:
@@ -1271,6 +1255,12 @@ const UNDER_A_FIELD: ReadonlySet<string> = new Set([
   "missingKey",
 ]);
 
+/** The step whose task is being moved, and where to, until the branch it starts from is read. */
+export interface StepMoving {
+  readonly step: string;
+  readonly to: TaskMove;
+}
+
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
@@ -1278,6 +1268,10 @@ export function AutomationStepPanel(props: {
   readonly called: CalledAutomation | null;
   /** Makes a bot's draft the owner's; null when it cannot be. */
   readonly onMakeMine?: (() => void) | null;
+  /** The scheduled task it holds, when it can be changed here. */
+  readonly task?: TaskInTab | null;
+  readonly moving?: StepMoving | null;
+  readonly onMoveStep?: (id: string, ...move: Parameters<MoveStep>) => void;
   readonly bots: StepBots;
   /** What the open bot's step did on the newest run; null for another step, or before one. */
   readonly run: BotStepRun | null;
@@ -1333,6 +1327,7 @@ export function AutomationStepPanel(props: {
   ];
   const lost = mine.some((problem) => LOST.has(problem.code));
   const { graph } = props;
+  const task = props.readOnly === true ? null : (props.task ?? null);
   const text = useStepText(
     props.services === undefined ? {} : { services: props.services },
     graph,
@@ -1471,6 +1466,7 @@ export function AutomationStepPanel(props: {
                     >
                       {step === null ? (
                         <TriggerFields
+                          task={task}
                           called={props.called}
                           onMakeMine={props.onMakeMine ?? null}
                           environmentId={props.environmentId}
@@ -1491,6 +1487,9 @@ export function AutomationStepPanel(props: {
                             />
                           </Field>
                           <StepFields
+                            task={task}
+                            moving={props.moving?.step === step.id ? props.moving.to : null}
+                            onMove={(...move) => props.onMoveStep?.(step.id, ...move)}
                             environmentId={props.environmentId}
                             called={props.called}
                             bots={props.bots}
@@ -1522,7 +1521,7 @@ export function AutomationStepPanel(props: {
                               </Button>
                               {leaving === "" ? null : (
                                 <p id={leavingId} className="text-xs text-muted-foreground">
-                                  {gt`Taken out with it: ${{ names: leaving }}.`}
+                                  {gt`This also takes out: ${{ names: leaving }}.`}
                                 </p>
                               )}
                             </div>

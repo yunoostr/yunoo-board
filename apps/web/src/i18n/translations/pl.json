@@ -508,10 +508,10 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Ten krok może nadal działać na ",
     ["machine"],
-    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam pracę."
   ],
@@ -11207,6 +11207,19 @@
   "f2a9f9fb8133013b": "Brak pasującej strefy czasowej.",
   "4c26900b7e4b9819": "To zaplanowane zadanie: zmień je w Ustawieniach, w sekcji Zaplanowane zadania.",
   "b5b7b65a9b57ffc6": "Otwórz w Ustawieniach",
+  "2b028c697b0e7858": "Jednorazowo",
+  "0e3eec04d94fb300": ["Według zegara serwera: ", ["zone"]],
+  "08f84137ff220fcd": "Data i godzina",
+  "a865be967af4148c": "Adres i to, co jest tam sprawdzane, zmienia się w Ustawieniach.",
+  "420715a83c9956e8": [
+    "Nie udało się odczytać głównej gałęzi projektu ",
+    ["project"],
+    ", więc nic nie zmieniono. Spróbuj ponownie albo wprowadź tę zmianę w Ustawieniach."
+  ],
+  "6fd7810eac5963f1": "Kontynuuje w tym wątku. Inny wybierzesz w Ustawieniach.",
+  "c71404e40a85ea90": "Po zastosowaniu zmian opuści ten wątek i otworzy nowy.",
+  "161e5c93c3b8db97": "Wątek zachowuje własny model i uprawnienia: zmienisz je w tym wątku.",
+  "b0287be6ec6a5c05": "Bota i obszar roboczy zmienia się w Ustawieniach.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Model",
   "3595619162f4901e": "Gdy ją uruchomię",
@@ -11313,6 +11326,8 @@
   "bd63d2b3f6206fca": "Może to mieć tylko zaplanowane zadanie.",
   "2b9a90538d03767c": "Zaplanowany czas już minął. Wybierz przyszły.",
   "eb772925a2512995": "Twoja organizacja nie pozwala na dostęp, jaki ma to zaplanowane zadanie.",
+  "0fc019abf2f3fa68": "Uruchamiają ją wywołania: najpierw nadaj jej adres w Ustawieniach oraz tajny klucz, jeśli sprawdza podpisy.",
+  "d1f2016813935ee7": "Może się uruchamiać najwyżej raz na minutę.",
   "e65d38126fed2b8f": "Tego zaplanowanego zadania nie można na razie włączyć.",
   "5ea29d7e4ac2bbc2": "Wymaga nowszej wersji Yunoo.",
   "ad5c83b638d8b5a2": "Nie można jej jeszcze tak włączyć.",
@@ -11324,7 +11339,7 @@
   "2f98a75909f507f0": "Usuń te informacje",
   "e81e88b9f363a0fb": "Nazwa kroku",
   "ad68c25dac616b51": "Usuń ten krok",
-  "176e0600d7e520ef": ["Usuwane razem z nim: ", ["names"], "."],
+  "2182eed7318a9e6f": ["To usunie także: ", ["names"], "."],
   "43bf8936159fc7ae": "To, co robi automatyzacja, nie uruchamia żadnej innej.",
   "ee0d365eb4330a5f": "Ta próba nie przeszła przez ten krok.",
   "0c18dc820b81c77d": "Kolejne kroki korzystają z odpowiedzi z ostatniego uruchomienia.",
@@ -11519,6 +11534,7 @@
       }
     ]
   ],
+  "b3a38c5ed2df493a": "Wywołania jej adresu nie będą jej już uruchamiać.",
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],
@@ -11689,10 +11705,10 @@
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
   ],
-  "22bcc71c34dd3ae7": [
-    "Przebieg zatrzymano, ale ",
+  "21951c03b2eee137": [
+    "Przebieg zatrzymano, ale bot może nadal pracować na ",
     ["machine"],
-    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam bota."
   ],
@@ -26705,5 +26721,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
+  ],
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
   ]
 }

@@ -933,8 +933,11 @@ it("readThread and sendToThread reach threads in other projects", async () => {
     const sent = yield* service.sendToThread(makeScope(), {
       threadId: foreignThreadId,
       message: "hi",
+      clientRequestId: "run 1/write/0",
     });
     expect(sent.threadId).toBe(foreignThreadId);
+    // A linked server finds the turn of its message by this end.
+    expect(sent.messageId.endsWith(":thread-send:run%201%2Fwrite%2F0")).toBe(true);
 
     parentRuns = [];
     yield* service.readThread(makeScope(), { threadId: foreignThreadId });

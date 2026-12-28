@@ -260,9 +260,10 @@ export function AutomationRequest(props: {
   const paused = item.kind === "message" ? item.pausedWorkflow : undefined;
   const run = { environmentId, automationId: item.automationId, runId: item.runId };
   const unstopped = item.kind === "message" ? item.mayStillWork : undefined;
+  const workflowRunId = paused?.runId ?? unstopped?.workflow?.runId;
   const hasRun =
     item.kind === "runFailed" ||
-    unstopped !== undefined ||
+    (unstopped !== undefined && unstopped.workflow === undefined) ||
     (item.kind === "approval" && item.outcome !== null);
   return (
     <ScrollView
@@ -339,12 +340,14 @@ export function AutomationRequest(props: {
           onPress={() => navigation.navigate("AutomationRun", run)}
         />
       ) : null}
-      {paused === undefined ? null : (
+      {workflowRunId === undefined ? null : (
         <Button
           fullWidth
           tone={isOver ? "secondary" : "primary"}
           label={gt`Open the workflow's run`}
-          onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId: paused.runId })}
+          onPress={() =>
+            navigation.navigate("WorkflowRun", { environmentId, runId: workflowRunId })
+          }
         />
       )}
       {isOver ? null : item.kind === "approval" ? (
