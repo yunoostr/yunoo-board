@@ -14804,5 +14804,6 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
-  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
+  "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto."
 }

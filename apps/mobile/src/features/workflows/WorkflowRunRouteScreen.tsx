@@ -10,7 +10,9 @@ import {
   readWorkflowQuestion,
   workflowAnswer,
   workflowAnswerNotTakenText,
+  hasWorkflowPausedSince,
   isWorkflowFinished,
+  workflowMovedOnText,
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
@@ -29,7 +31,7 @@ import {
 import { EnvironmentId, type WorkflowQuestion } from "@yunoo/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -232,6 +234,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     setBusy(false);
   };
   const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
+  const latest = useRef(current);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latest.current = current;
+  }, [current]);
   const reported = (
     asked: "resume" | "stop",
     title: string,
@@ -266,6 +273,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
                 text: gt`Cancel run`,
                 style: "destructive",
                 onPress: () => {
+                  if (hasWorkflowPausedSince(current, latest.current)) {
+                    detail.refresh();
+                    Dialog.alert(gt`Could not cancel the run`, workflowMovedOnText("stop", m));
+                    return done();
+                  }
                   void cancel({ environmentId, input: workflowRunShown(current) }).then(
                     (result) => {
                       if (result._tag === "Success") setStopAsked(true);

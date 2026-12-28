@@ -1,8 +1,10 @@
 import {
   applyWorkflowRunsUpdate,
+  AutomationRunError,
   WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowRequestError,
+  WorkflowStepStartingError,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
@@ -616,11 +618,19 @@ describe("workflowNotDoneText", () => {
     const movedOn = new WorkflowMovedOnError({});
     expect(workflowNotDoneText("stop", movedOn)).toMatch(/so it was not stopped/);
     expect(workflowNotDoneText("close", movedOn)).toMatch(/^This step was closed already/);
+    for (const starting of [
+      new WorkflowStepStartingError({}),
+      new AutomationRunError({ problem: "In English.", code: "stepStarting" }),
+    ]) {
+      expect(workflowNotDoneText("close", starting)).toMatch(/Try again in a minute\.$/);
+    }
+    expect(workflowNotDoneText("close", new AutomationRunError({ problem: "No." }))).toBeNull();
     expect(workflowNotDoneText("resume", new Error("No answer."))).toBeNull();
   });
 
   it("tells the server's no from an answer that never came", () => {
     expect(isWorkflowRefusal(new WorkflowRequestError({ message: "no" }))).toBe(true);
+    expect(isWorkflowRefusal(new WorkflowDoubtError({ pausedAt: at(5) }))).toBe(true);
     expect(isWorkflowRefusal(new Error("No answer."))).toBe(false);
   });
 });

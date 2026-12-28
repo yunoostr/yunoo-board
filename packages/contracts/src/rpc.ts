@@ -448,6 +448,7 @@ import {
   WorkflowDefinitionGetInput,
   WorkflowDefinitionSaveInput,
   WorkflowRunCancelInput,
+  WorkflowStepStartingError,
   WorkflowStepStoppedInput,
   WorkflowRunDetail,
   WorkflowRunGetInput,
@@ -2833,7 +2834,12 @@ const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
 
 const WsWorkflowsSayStoppedRpc = Rpc.make(WS_METHODS.workflowsSayStopped, {
   payload: WorkflowStepStoppedInput,
-  error: Schema.Union([WorkflowRequestError, WorkflowMovedOnError, EnvironmentAuthorizationError]),
+  error: Schema.Union([
+    WorkflowRequestError,
+    WorkflowMovedOnError,
+    WorkflowStepStartingError,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 const WsWorkflowsGetDefinitionRpc = Rpc.make(WS_METHODS.workflowsGetDefinition, {

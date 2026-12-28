@@ -24829,5 +24829,6 @@
   "1ffe9581ff6c8f4f": "See the files",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "No recent run",
-  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."]
+  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
+  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute."
 }

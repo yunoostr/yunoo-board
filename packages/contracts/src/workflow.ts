@@ -548,6 +548,16 @@ export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnErro
   }
 }
 
+/** The step stays open: a turn its owner cannot know of may be starting, and is stopped first. */
+export class WorkflowStepStartingError extends Schema.TaggedError<WorkflowStepStartingError>()(
+  "WorkflowStepStartingError",
+  {},
+) {
+  override get message(): string {
+    return "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.";
+  }
+}
+
 /** Nothing was done: the failed step may be done already, and the person was not told so. */
 export class WorkflowDoubtError extends Schema.TaggedError<WorkflowDoubtError>()(
   "WorkflowDoubtError",

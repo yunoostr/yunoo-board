@@ -25203,5 +25203,6 @@
     "Uma execução esperava pela máquina ",
     ["machine"],
     ", que estava desligada."
-  ]
+  ],
+  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto."
 }

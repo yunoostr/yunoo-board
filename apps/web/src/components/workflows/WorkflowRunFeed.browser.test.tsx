@@ -283,6 +283,25 @@ it.each([
   },
 );
 
+it("shows the pause a run came to while its stop was being confirmed", async () => {
+  const working = { ...run, status: "running" as const };
+  const answer = Promise.withResolvers<boolean>();
+  server.confirm.mockReturnValueOnce(answer.promise);
+  await using screen = await feed({
+    detail: { run: working, steps: [], children: [], references: [], questions: [] },
+    shown: working,
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  server.detail = unsure;
+  await screen.rerender(view(run));
+  await expect.element(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+  answer.resolve(true);
+  await expect
+    .element(page.getByText(/^The run had already moved on, so it was not stopped/))
+    .toBeVisible();
+  expect(server.asked).toEqual([]);
+});
+
 const doubtful = (status: WorkflowRun["status"] = "cancelled") => {
   const {
     run: paused,

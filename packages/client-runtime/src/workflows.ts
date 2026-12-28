@@ -2,12 +2,14 @@ import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
   AutomationRpcError,
+  AutomationRunError,
   EnvironmentAuthorizationError,
   type IssueRef,
   type PullRequestRef,
   WorkflowIssueAddress,
   WorkflowDoubtError,
   WorkflowMovedOnError,
+  WorkflowStepStartingError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
   WorkflowRequestError,
@@ -1203,10 +1205,18 @@ export const workflowResumeInput = (
 /** Whether the server did nothing, since the run had left the pause it was asked about. */
 export const isWorkflowMovedOn = Schema.is(WorkflowMovedOnError);
 const isWorkflowInDoubt = Schema.is(WorkflowDoubtError);
+const isStarting = Schema.is(WorkflowStepStartingError);
+const isRunError = Schema.is(AutomationRunError);
 
 /** The server answered no. After any other failure, what was asked of a run may have been done. */
 export const isWorkflowRefusal = Schema.is(
-  Schema.Union([AutomationRpcError, WorkflowRequestError, EnvironmentAuthorizationError]),
+  Schema.Union([
+    AutomationRpcError,
+    WorkflowRequestError,
+    WorkflowDoubtError,
+    WorkflowStepStartingError,
+    EnvironmentAuthorizationError,
+  ]),
 );
 
 /** Whether a step of the run may still be at work elsewhere, which its owner can end by saying no. */
@@ -1214,6 +1224,12 @@ export const isWorkflowStepInDoubt = (
   { status }: Pick<WorkflowRun, "status">,
   { failure }: Pick<WorkflowBeat, "failure">,
 ) => status === "cancelled" && failure?.code === "mayStillWork";
+
+/** Whether a run came to a pause since it was asked about: that pause is shown before a stop. */
+export const hasWorkflowPausedSince = (
+  asked: Pick<WorkflowRun, "status">,
+  now: Pick<WorkflowRun, "status">,
+) => asked.status !== "paused" && now.status === "paused";
 
 /** Why the server did nothing, for a screen that reads the run again; null for another failure. */
 export const workflowNotDoneText = (
@@ -1229,7 +1245,13 @@ export const workflowNotDoneText = (
             "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
           ),
         )
-      : null;
+      : isStarting(error) || (isRunError(error) && error.code === "stepStarting")
+        ? resolve(
+            msg(
+              "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
+            ),
+          )
+        : null;
 
 export const isWorkflowRequestError = Schema.is(WorkflowRequestError);
 

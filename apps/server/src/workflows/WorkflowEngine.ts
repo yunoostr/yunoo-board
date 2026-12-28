@@ -1736,6 +1736,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     ).pipe(Effect.ignore);
   });
 
+  /** The turn of each open step of a cancelled run, as it was last asked to stop. */
+  const askedToStop = new Map<string, ReadonlyMap<string, string>>();
   /** A step in flight cannot be interrupted, so the agent it waits on is stopped instead. */
   const stopSteps = Effect.fn("WorkflowEngine.stopSteps")(function* (runId: string, late: boolean) {
     // A launch already in flight can still record its turn after the run is cancelled.
@@ -1746,8 +1748,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       threads,
       (thread) =>
         Effect.gen(function* () {
-          const { isSaidStopped, name, turn } = thread;
-          if (isSaidStopped) return true;
+          const { name, turn } = thread;
           const result = yield* stopTurn(turn, { once: true, late }).pipe(
             Effect.result,
             Effect.timeoutOption(STOP_TIMEOUT),
@@ -1771,6 +1772,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         }),
       { concurrency: STOP_CONCURRENCY },
     );
+    askedToStop.set(runId, new Map(threads.map(({ name, row }) => [name, row])));
     // A step closes once each of its agents has stopped.
     const isLeft = new Set(
       threads.filter((each) => !stopped.includes(each)).map(({ name }) => name),
@@ -1801,8 +1803,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   // Initial cancellation and retry sweeps must not both stop the same turn.
   const cancelling = new Set<string>();
   const recovery = yield* Semaphore.make(1);
-  const recoverCancels = Effect.flatMap(store.cancelsCutShort(END_STEP), (rows) =>
-    Effect.forEach(
+  const recoverCancels = Effect.flatMap(store.cancelsCutShort(END_STEP), (rows) => {
+    const open = new Set(rows.map((row) => row.run_id));
+    for (const runId of askedToStop.keys()) if (!open.has(runId)) askedToStop.delete(runId);
+    return Effect.forEach(
       rows,
       (row) =>
         Effect.gen(function* () {
@@ -1812,8 +1816,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           yield* stopSteps(row.run_id, true);
         }),
       { discard: true, concurrency: STOP_CONCURRENCY },
-    ),
-  ).pipe(untilStored, recovery.withPermit);
+    );
+  }).pipe(untilStored, recovery.withPermit);
   const cancelRun = Effect.fn("WorkflowEngine.cancelRun")(function* (
     row: WorkflowStore.RunRow,
     reason: string | undefined,
@@ -1877,8 +1881,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const sayStopped: Workflows["Service"]["sayStopped"] = Effect.fn("Workflows.sayStopped")(
     function* (runId, step) {
       yield* requireRun(runId);
-      // A launch still in flight can record its turn yet: the next look closes the step then.
-      return yield* store.stopSaid(runId, step, !link.inFlight.busy(runId));
+      // Its owner cannot know of a turn that a launch in flight records yet, or that it just did:
+      // that one is asked to stop first.
+      const known = link.inFlight.busy(runId, step) ? undefined : askedToStop.get(runId)?.get(step);
+      return yield* store.stopSaid(runId, step, known);
     },
   );
   const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(

@@ -14847,5 +14847,6 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter.",
-  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."]
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
+  "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute."
 }

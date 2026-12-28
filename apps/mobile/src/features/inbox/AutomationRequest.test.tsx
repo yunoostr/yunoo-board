@@ -510,6 +510,13 @@ describe("a message", () => {
       environmentId: "mac",
       runId: "child-1",
     });
+    server.does["done"] = () =>
+      refused(new AutomationRunError({ problem: "In English.", code: "stepStarting" }));
+    await screen.tap("The bot has stopped, close the step");
+    expect(screen.text()).toContain("may be starting there right now, so the step was not closed");
+    expect(screen.text()).not.toContain("In English.");
+    server.does = {};
+    server.sent.length = 0;
     await screen.tap("The bot has stopped, close the step");
     expect(server.sent).toEqual([{ what: "done", input: { ids: [unstopped.id], putAway: true } }]);
     await lists({ ...unstopped, doneAt: at(9, 41) });

@@ -51,6 +51,7 @@ import {
   ProviderDriverKind,
   type ScheduledTaskListResult,
   WorkflowMovedOnError,
+  WorkflowStepStartingError,
   WorkflowRunResumeInput,
   WorkflowRequestError,
   AuthSessionId,
@@ -3219,11 +3220,15 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSayStopped]: ({ runId, step }) =>
           workflows.sayStopped(runId, step).pipe(
             Effect.mapError(toWorkflowRequestError),
-            Effect.filterOrFail(
-              (closed) => closed,
-              () => new WorkflowMovedOnError({}),
+            Effect.flatMap((said) =>
+              said === "closed"
+                ? Effect.void
+                : Effect.fail(
+                    said === "settled"
+                      ? new WorkflowMovedOnError({})
+                      : new WorkflowStepStartingError({}),
+                  ),
             ),
-            Effect.asVoid,
           ),
         [WS_METHODS.workflowsGetDefinition]: (_input) => workflowDefinitions.read,
         [WS_METHODS.workflowsSaveDefinition]: (input) =>

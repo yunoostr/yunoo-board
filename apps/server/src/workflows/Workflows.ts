@@ -185,9 +185,12 @@ export class Workflows extends Context.Service<
     ) => Effect.Effect<boolean, WorkflowError>;
     /**
      * Take its owner's word that the agent of a cancelled run's step has stopped: the step closes,
-     * and its machine is no longer asked. False when that step was not in doubt, or no longer is.
+     * and its machine is no longer asked.
      */
-    readonly sayStopped: (runId: string, step: string) => Effect.Effect<boolean, WorkflowError>;
+    readonly sayStopped: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<WorkflowStore.StopSaid, WorkflowError>;
     /**
      * Cancel a run only while it waits for its workflow's `concurrency` to let it in: true once it
      * is cancelled. One that was let in, or that waits for nobody, goes on and gives false.

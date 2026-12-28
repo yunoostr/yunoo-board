@@ -197,6 +197,23 @@ const definitions = (
         ([bad, sib]) => `${bad} ${Option.getOrElse(sib, () => "none")}`,
       ),
     ),
+    /** Holds the step `work` until the test lets it go, beside an agent. */
+    workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          step(
+            "work",
+            { returns: Schema.Void },
+            Effect.andThen(
+              Deferred.succeed(latch.entered, undefined),
+              Deferred.await(latch.release),
+            ),
+          ),
+          agent("write", { brief: "Write it.", project: "p1" }),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    ),
     /** Fails `bad` beside an open question, as long as `failures` says. */
     workflow("doubting", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
       Effect.map(
@@ -2732,25 +2749,25 @@ it.effect("its owner closes a step in doubt, and only that one", () =>
         const [closed, asked] = [yield* started("a"), yield* started("b")];
 
         // Nothing is in doubt while it works, and its machine is still asked at the cancel.
-        assert.isFalse(yield* workflows.sayStopped(asked, "write"));
+        assert.equal(yield* workflows.sayStopped(asked, "write"), "settled");
         confirms.add(asked);
         yield* workflows.cancel(asked);
         assert.deepStrictEqual(stops, [asked]);
-        assert.isFalse(yield* workflows.sayStopped(asked, "write"));
+        assert.equal(yield* workflows.sayStopped(asked, "write"), "settled");
 
         yield* workflows.cancel(closed);
         const { run } = yield* workflows.get(closed);
         assert.equal((yield* writeOf(closed))?.failure?.code, "mayStillWork");
-        assert.isFalse(yield* workflows.sayStopped(closed, "other"));
+        assert.equal(yield* workflows.sayStopped(closed, "other"), "settled");
         assert.equal((yield* writeOf(closed))?.failure?.code, "mayStillWork");
         yield* Effect.sleep("1 second");
-        assert.isTrue(yield* workflows.sayStopped(closed, "write"));
+        assert.equal(yield* workflows.sayStopped(closed, "write"), "closed");
         const step = yield* writeOf(closed);
         assert.deepInclude(step, { status: "failed", detail: "cancelled" });
         assert.isUndefined(step?.failure);
         // A screen reads the run again on this.
         assert.notEqual((yield* workflows.get(closed)).run.updatedAt, run.updatedAt);
-        assert.isFalse(yield* workflows.sayStopped(closed, "write"));
+        assert.equal(yield* workflows.sayStopped(closed, "write"), "settled");
         confirms.add(closed);
         yield* Effect.sleep("2 minutes");
         assert.deepStrictEqual(stops, [asked]);
@@ -2759,7 +2776,7 @@ it.effect("its owner closes a step in doubt, and only that one", () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a step its owner closes while its start is under way closes once that is over", () =>
+it.effect("a turn that starts after its owner said the bot had stopped is still stopped", () =>
   Effect.gen(function* () {
     const answer = yield* Deferred.make<void>();
     const { boot, stops, confirms } = yield* onBox((input) =>
@@ -2774,14 +2791,44 @@ it.effect("a step its owner closes while its start is under way closes once that
         const workflows = yield* Workflows.Workflows;
         const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
         yield* Effect.sleep("1 second");
+        assert.equal(yield* workflows.sayStopped(runId, "write"), "settled");
         yield* Effect.forkChild(workflows.cancel(runId));
         yield* Effect.sleep("10 seconds");
-        assert.isTrue(yield* workflows.sayStopped(runId, "write"));
+        // Nothing runs there yet, so its owner is right, but the start is still under way.
+        assert.equal(yield* workflows.sayStopped(runId, "write"), "tooSoon");
+        yield* Deferred.succeed(answer, undefined);
+        yield* Effect.sleep("1 second");
+        // It has just begun, and was not asked to stop yet.
+        assert.equal(yield* workflows.sayStopped(runId, "write"), "tooSoon");
         assert.equal((yield* writeOf(runId))?.failure?.code, "mayStillWork");
         confirms.add("turn-late");
-        yield* Deferred.succeed(answer, undefined);
         yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(stops, ["turn-late"]);
         assert.isUndefined((yield* writeOf(runId))?.failure);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step its owner closes does not wait for another one of the run", () =>
+  Effect.gen(function* () {
+    const { boot, latch, stops } = yield* onBox(() =>
+      Effect.succeed({ threadId: "thread", turnId: "turn", environment: "box" }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "a" });
+        yield* Deferred.await(latch.entered);
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent write");
+        yield* Effect.sleep("1 second");
+        yield* Effect.forkChild(workflows.cancel(runId));
+        yield* Effect.sleep("10 seconds");
+        assert.equal((yield* writeOf(runId))?.failure?.code, "mayStillWork");
+        assert.equal(yield* workflows.sayStopped(runId, "write"), "closed");
+        assert.isUndefined((yield* writeOf(runId))?.failure);
+        yield* Deferred.succeed(latch.release, undefined);
+        yield* Effect.sleep("2 minutes");
         assert.deepStrictEqual(stops, []);
       }),
     );

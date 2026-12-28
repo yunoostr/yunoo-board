@@ -6,6 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import {
+  hasWorkflowPausedSince,
   isMachineInDoubt,
   isWorkflowMovedOn,
   isWorkflowRefusal,
@@ -170,9 +171,6 @@ export function RunActions(props: {
 
 /** The run as it is by the time a question about it is answered. */
 type LatestRun = RefObject<WorkflowRunDetail["run"]>;
-/** Whether the run came to a pause since it was asked about: that pause is shown before a stop. */
-const hasPausedSince = (asked: WorkflowRunDetail["run"], latest: LatestRun) =>
-  asked.status !== "paused" && latest.current.status === "paused";
 
 /** Stops a run that is at work or waits, once asked. */
 export function StopRun(props: {
@@ -203,7 +201,7 @@ export function StopRun(props: {
     ) ?? Promise.resolve(false));
     const outcome = !sure
       ? null
-      : hasPausedSince(run, latest)
+      : hasWorkflowPausedSince(run, latest.current)
         ? "paused"
         : outcomeOf(await stop({ environmentId, input: workflowRunShown(run) }));
     setBusy(false);
@@ -260,7 +258,7 @@ export function StopAgain(props: {
       { variant: "destructive", confirmLabel: gt`Stop here` },
     ) ?? Promise.resolve(false));
     if (!sure) return props.onOver("kept");
-    if (hasPausedSince(run, latest)) return props.onOver("movedOn");
+    if (hasWorkflowPausedSince(run, latest.current)) return props.onOver("movedOn");
     props.onOver(outcomeOf(await stop({ environmentId, input: workflowRunShown(run) })));
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the question comes by itself, once

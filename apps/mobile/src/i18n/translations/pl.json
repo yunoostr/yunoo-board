@@ -16014,5 +16014,6 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać.",
-  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."]
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
+  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę."
 }

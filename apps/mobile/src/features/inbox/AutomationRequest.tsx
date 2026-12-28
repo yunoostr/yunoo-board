@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { workflowNotDoneText } from "@yunoo/client-runtime/workflows";
 import {
   AutomationAnswerClosedError,
   type AutomationInboxItem,
@@ -9,7 +10,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -181,20 +182,28 @@ function PutAway({
   const gt = useGT();
   const mayPutAway = useAtomValue(automationInbox.done.permissionAtom(environmentId));
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const m = useMessages();
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
   // Taken in the handler itself: a second tap can land before the button shows it.
   const acting = useRef(false);
   const send = async () => {
     if (acting.current) return;
     acting.current = true;
     setState("sending");
+    setProblem(null);
     const result = await putAway({ environmentId, input: { ids: [item.id], putAway: true } });
     acting.current = false;
-    setState(result._tag === "Success" ? "sent" : "failed");
+    setState(result._tag === "Success" ? "sent" : "idle");
+    if (result._tag === "Success") return;
+    setProblem(
+      workflowNotDoneText("close", squashAtomCommandFailure(result), m) ??
+        gt`It was not put away. Try again.`,
+    );
   };
   return (
     <View className="gap-3">
-      {state === "failed" ? <Problem text={gt`It was not put away. Try again.`} /> : null}
+      {problem === null ? null : <Problem text={problem} />}
       <Button
         fullWidth
         label={

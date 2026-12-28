@@ -14675,5 +14675,6 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "Körningen var redan avslutad: det fanns inget kvar att stoppa.",
-  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."]
+  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
+  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut."
 }

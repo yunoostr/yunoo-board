@@ -32,6 +32,7 @@ import { secondTick } from "@yunoo/client-runtime/clock";
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -63,11 +64,13 @@ import {
   readWorkflowQuestion,
   workflowAgentSummary,
   isOwnWorkflowAnswer,
+  hasWorkflowPausedSince,
   isWorkflowFinished,
   isWorkflowStepInDoubt,
   workflowAnswer,
   workflowChip,
   workflowFlowFocus,
+  workflowMovedOnText,
   workflowNotDoneText,
   workflowPausedBeat,
   workflowBeatProblem,
@@ -312,6 +315,15 @@ export function WorkflowRunFeed({
   const [busy, setBusy] = useState(false);
   const [stopAsked, setStopAsked] = useState(false);
   const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
+  const latestRun = useRef(current);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latestRun.current = current;
+  }, [current]);
+  const hasPaused = () => {
+    detail.refresh();
+    toastManager.add(stackedThreadToast({ type: "info", title: workflowMovedOnText("stop", m) }));
+  };
   const reported = (
     asked: "resume" | "stop" | "close",
     title: string,
@@ -353,6 +365,10 @@ export function WorkflowRunFeed({
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return setBusy(false);
+    if (hasWorkflowPausedSince(current, latestRun.current)) {
+      setBusy(false);
+      return hasPaused();
+    }
     const result = await cancel({ environmentId, input: workflowRunShown(current) });
     setBusy(false);
     if (result._tag === "Success") setStopAsked(true);

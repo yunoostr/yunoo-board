@@ -4914,7 +4914,10 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
           ? Effect.fail(new WorkflowDoubtError({ pausedAt: doubtful.pausedAt }))
           : Effect.sync(() => calls.push({ resume: runId, ...at }) < 0),
       cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason }) < 0),
-      sayStopped: (_runId, step) => Effect.succeed(step === "in doubt"),
+      sayStopped: (_runId, step) =>
+        Effect.succeed(
+          step === "in doubt" ? "closed" : step === "starting" ? "tooSoon" : "settled",
+        ),
     }),
   );
   return yield* RpcTest.makeClient(workflowRpcs).pipe(
@@ -5267,6 +5270,7 @@ it.effect("who closes a step that is no longer in doubt hears that nothing was d
       client[WS_METHODS.workflowsSayStopped]({ runId: "run-1", step });
     assert.isUndefined(yield* close("in doubt"));
     assert.equal((yield* Effect.flip(close("closed")))._tag, "WorkflowMovedOnError");
+    assert.equal((yield* Effect.flip(close("starting")))._tag, "WorkflowStepStartingError");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

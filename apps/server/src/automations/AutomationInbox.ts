@@ -35,7 +35,7 @@ import { deadlinePast, type Outage, stored } from "../workflows/storageWait.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX, awaitedOf, triggerIn } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
-import { awayMark, MAY_STILL_WORK, stopSaidMark } from "../workflows/WorkflowStore.ts";
+import { awayMark, MAY_STILL_WORK } from "../workflows/WorkflowStore.ts";
 import type { DoubtAnswer } from "../workflows/workflow.ts";
 import type { Workflows } from "../workflows/Workflows.ts";
 
@@ -314,6 +314,13 @@ export class AutomationInbox extends Context.Service<
     readonly item: (
       id: string,
     ) => Effect.Effect<AutomationInboxItem | undefined, AutomationStorageError>;
+    /** The steps that the open messages among `ids` say a bot may still be at work on. */
+    readonly inDoubt: (
+      ids: ReadonlyArray<string>,
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly id: string; readonly runId: string; readonly step: string }>,
+      AutomationStorageError
+    >;
     /**
      * Closes messages, by hand or for having been read. An outage a person puts away is not told
      * again while it lasts. A bot that may still be at work takes a person: they say it stopped.
@@ -1675,28 +1682,25 @@ const make = Effect.gen(function* () {
       const rows = yield* select(sql`COALESCE(t.first, i.item_id) = ${id}`);
       return rows[0] === undefined ? undefined : toItem(rows[0]);
     }),
+    inDoubt: Effect.fn("AutomationInbox.inDoubt")(
+      function* (ids) {
+        if (ids.length === 0) return [];
+        return yield* sql<{ readonly id: string; readonly runId: string; readonly step: string }>`
+          SELECT item_id AS id,
+            COALESCE(json_extract(body_json, '$.mayStillWork.workflow.runId'), run_id) AS "runId",
+            CASE WHEN json_extract(body_json, '$.mayStillWork.workflow') IS NULL THEN step
+              ELSE json_extract(body_json, '$.mayStillWork.stepTitle') END AS "step"
+          FROM automation_inbox
+          WHERE item_id IN ${sql.in(ids)} AND done_at IS NULL
+            AND json_extract(body_json, '$.mayStillWork') IS NOT NULL
+        `;
+      },
+      Effect.mapError(failed("read")),
+    ),
     done: Effect.fn("AutomationInbox.done")(
       function* (ids, by = "person") {
         if (ids.length === 0) return;
-        if (by === "person") {
-          yield* nameDown(ids);
-          // The engine closes the step on its next look, and no longer asks the machine.
-          const stopped = yield* sql<{ readonly runId: string; readonly step: string }>`
-            SELECT COALESCE(json_extract(body_json, '$.mayStillWork.workflow.runId'), run_id)
-                AS "runId",
-              CASE WHEN json_extract(body_json, '$.mayStillWork.workflow') IS NULL THEN step
-                ELSE json_extract(body_json, '$.mayStillWork.stepTitle') END AS "step"
-            FROM automation_inbox
-            WHERE item_id IN ${sql.in(ids)} AND done_at IS NULL
-              AND json_extract(body_json, '$.mayStillWork') IS NOT NULL
-          `;
-          for (const { runId, step } of stopped) {
-            yield* sql`
-              INSERT INTO workflow_marks (run_id, name, count)
-              VALUES (${runId}, ${stopSaidMark(step)}, 1) ON CONFLICT DO NOTHING
-            `;
-          }
-        }
+        if (by === "person") yield* nameDown(ids);
         yield* joinFailed(ids);
         // An approval leaves the list by its answer, never by being put away.
         yield* sql`

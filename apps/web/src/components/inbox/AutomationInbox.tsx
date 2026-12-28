@@ -3,13 +3,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
+import { workflowNotDoneText } from "@yunoo/client-runtime/workflows";
 import {
   AuthOrchestrationOperateScope,
   type AutomationInboxItem,
   type AutomationQuestionPart,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
-import { plural, part as gtPart, useGT, useLocale } from "gt-react";
+import { plural, part as gtPart, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowRightIcon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -452,6 +453,7 @@ export function AutomationInboxDetail(props: {
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const m = useMessages();
 
   const send = async (run: () => ReturnType<typeof answer>) => {
     if (!canRespond || sending) return;
@@ -462,7 +464,10 @@ export function AutomationInboxDetail(props: {
     if (result._tag === "Success") return props.onSent();
     const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
     if (failure !== null) {
-      setError(failure instanceof Error ? failure.message : gt`The answer was not sent`);
+      setError(
+        workflowNotDoneText("close", failure, m) ??
+          (failure instanceof Error ? failure.message : gt`The answer was not sent`),
+      );
     }
   };
   const isOver = item.doneAt !== null || props.closed;

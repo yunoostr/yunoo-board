@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  hasWorkflowPausedSince,
   workflowMovedOnText,
   workflowRunShown,
   workflowWaitsFor,
@@ -51,7 +52,7 @@ export function StopRun(props: {
           ? gt`What it is doing now may be done all the same.`
           : null,
     );
-    if (sure && run.status !== "paused" && props.latest.current.status === "paused") {
+    if (sure && hasWorkflowPausedSince(run, props.latest.current)) {
       props.onRefresh();
       Dialog.alert(gt`The run was not stopped`, workflowMovedOnText("stop", m));
     } else if (sure) {
