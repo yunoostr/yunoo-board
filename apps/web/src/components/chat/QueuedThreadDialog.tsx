@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   awaitableThreads,
   queuedThreadLinkLabel,
+  queuedThreadLoopSentence,
   queuedThreadView,
 } from "@yunoo/client-runtime/state/queued-thread";
 import {
@@ -117,6 +118,8 @@ export function QueuedThreadDialog(props: {
 
   const save = async () => {
     if (saving) return;
+    const loop = queuedThreadLoopSentence(thread, [...chosen], threads, messages);
+    if (loop !== null) return setError(loop);
     setSaving(true);
     setError(null);
     const result = await updateQueue({

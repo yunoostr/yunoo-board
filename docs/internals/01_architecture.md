@@ -63,6 +63,9 @@ are finished and its bot has a place free, in the order the threads were created
   prepares it again, at most three times.
 - A thread whose turn a restart cut keeps its place while its continuation is unsettled in the effect
   outbox. One given up writes no event, so the queue waits for it to settle.
+- One call can link the threads it creates. Everything it can be refused for is checked first, then
+  each thread is committed after those it waits for, so a failure on the way never leaves a thread
+  waiting for one that does not exist. The same call again replays the committed ones.
 - Stopping a waiting thread takes it out of the queue (`hold.type` is `removed`) and keeps its prompt.
 - A thread that a queued one waits for never settles automatically, since that would start the
   waiting one after a failure or an unfinished turn. Settled by hand, it counts as finished.

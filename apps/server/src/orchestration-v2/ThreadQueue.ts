@@ -7,6 +7,7 @@ import {
   type OrchestrationV2ThreadQueueHold,
   type RunId,
   type ThreadId,
+  isThreadQueued,
 } from "@yunoo/contracts";
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import { turnItemCanChangeUserWait } from "@yunoo/shared/agentAwareness";
@@ -54,6 +55,11 @@ export class ThreadQueue extends Context.Service<
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
     /** Starts every thread whose turn has come and records why the others wait. */
     readonly advance: Effect.Effect<void, QueueError>;
+    /** The threads that have not started, those taken out of the queue left aside. */
+    readonly queuedThreadIds: Effect.Effect<
+      ReadonlySet<ThreadId>,
+      ProjectionStore.ProjectionStoreV2Error
+    >;
   }
 >()("yunoo/orchestration-v2/ThreadQueue") {}
 
@@ -341,7 +347,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return ThreadQueue.of({ start, advance });
+  const queuedThreadIds = projections
+    .getQueuedThreads()
+    .pipe(Effect.map((threads) => new Set(threads.filter(isThreadQueued).map(({ id }) => id))));
+
+  return ThreadQueue.of({ start, advance, queuedThreadIds });
 });
 
 export const layer = Layer.effect(ThreadQueue, make);

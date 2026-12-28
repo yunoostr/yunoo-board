@@ -11056,6 +11056,10 @@
   "83e7fe6401f0176f": "Lien",
   "61de31c970e377fb": "Auteur",
   "543181390566de04": "Ce qu'il a rendu",
+  "7fca4f2e7626d5a2": "Heure prévue",
+  "9f4ebe9509570018": "Lancée en retard",
+  "ccdca51f0b3f2031": "Lancée par",
+  "b8015854d3985163": "Heure de lancement",
   "43b09b5c335f7564": "Une réponse",
   "d2d98313911a1fe2": "Ce qu’il a envoyé",
   "7fc107b7cd837e7b": "Ne voit pas ce qu'elle surveille : son compte n'est pas connecté",
@@ -15126,6 +15130,31 @@
   "d9c283284cecdf6e": "Il partira tout seul.",
   "47b0970bc42e7973": ["Il partira tout seul après « ", ["title"], " »."],
   "998820b1e263786a": ["Il partira tout seul après ces ", ["count"], " fils."],
+  "819c73af4bf26c6c": [
+    "Il partira tout seul quand ces ",
+    ["count"],
+    " fils seront finis : pull request fusionnée ou, sans pull request, fil clos."
+  ],
+  "b9eb994f8b8859d1": ["Il partira tout seul quand vous aurez clos « ", ["title"], " »."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Il partira tout seul quand la pull request de « ",
+          ["title"],
+          " » sera fusionnée."
+        ],
+        "other": [
+          "Il partira tout seul quand les pull requests de « ",
+          ["title"],
+          " » seront fusionnées."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Ces fils s'attendraient les uns les autres : ", ["threads"], "."],
   "7fe5aba70155eded": "Terminé",
   "9102cb28311fb590": "En relecture",
   "f12df4b987296293": "Arrêté",
