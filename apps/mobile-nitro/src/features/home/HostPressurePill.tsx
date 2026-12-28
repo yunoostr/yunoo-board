@@ -265,6 +265,8 @@ function machinesTitle(resolve: MessageResolver, strained: ReadonlyArray<Straine
   const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
   if (groups.size > 1) return resolve(msg`${{ count }} machines need attention`);
   switch ([...groups][0]!) {
+    case "saving":
+      return resolve(msg`${{ count }} machines cannot save`);
     case "memory":
       return resolve(msg`${{ count }} machines are low on memory`);
     case "disk":
@@ -276,6 +278,10 @@ function machinesTitle(resolve: MessageResolver, strained: ReadonlyArray<Straine
 
 function kindTitle(resolve: MessageResolver, kind: HostPressureKind, name: string | null): string {
   switch (kind) {
+    case "saving":
+      return name === null
+        ? resolve(msg("Yunoo cannot save"))
+        : resolve(msg`${{ name }} cannot save`);
     case "memory":
       return name === null
         ? resolve(msg("Low on memory"))
@@ -298,6 +304,12 @@ function kindExplanation(
   pressure: HostPressure | null,
 ): string {
   switch (kind) {
+    case "saving":
+      return resolve(
+        msg(
+          "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
+        ),
+      );
     case "memory":
       return resolve(
         msg(

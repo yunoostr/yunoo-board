@@ -25370,5 +25370,9 @@
   ],
   "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut.",
   "0862364f2b7a1c60": "Lass es leer, wenn der Workflow nichts braucht. Als JSON geschriebener Text wird als JSON übergeben.",
-  "fb7f4b31e9699a56": "Auf diesem Rechner läuft kein als Code geschriebener Workflow."
+  "fb7f4b31e9699a56": "Auf diesem Rechner läuft kein als Code geschriebener Workflow.",
+  "708b1dde6171c5ee": [["count"], " Rechner können nicht speichern"],
+  "02a2c168c5ae3305": [["name"], " kann nicht speichern"],
+  "4a2d1efa2d073d73": "Yunoo kann nicht speichern",
+  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter."
 }
