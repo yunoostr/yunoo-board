@@ -111,6 +111,7 @@ function Surface({
   revision,
   onDisk,
   draft,
+  isGone,
   offline,
   onDelete,
   onClose,
@@ -125,6 +126,8 @@ function Surface({
   readonly onDisk: ReadonlyArray<WorkflowDefinitionProblem>;
   /** What a file that is not on disk yet starts as. */
   readonly draft?: string;
+  /** The file was on disk, and no longer is. */
+  readonly isGone: boolean;
   /** The environment is away: the draft stays, and nothing is sent until it is back. */
   readonly offline: boolean;
   /** Take the file away, saying whether it went. Absent where that cannot be done. */
@@ -150,6 +153,7 @@ function Surface({
   const [seen, setSeen] = useState(source);
   // The disk text that changed under the person's edits, until they settle it.
   const [staleAt, setStaleAt] = useState<DiskChange | null>(null);
+  const [seenGone, setSeenGone] = useState(isGone);
   const stale = staleAt !== null;
   const [shown, setShown] = useState(() => fileOf(path, draft ?? source, revision));
   const [edited, setEdited] = useState<string | null>(draft ?? null);
@@ -190,16 +194,19 @@ function Surface({
     setProblems([]);
     setStaleAt(null);
   };
-  if (source !== seen) {
+  if (source !== seen || isGone !== seenGone) {
     setSeen(source);
+    setSeenGone(isGone);
     // With nothing of the person's own in the editor, it follows the file.
-    const change = diskChange({ source, baseline, dirty, saving: savingText });
+    const change = diskChange({ source, baseline, dirty, isGone, saving: savingText });
     if (change === "stale") setStaleAt({ source });
     else if (change === "settle") {
       setStaleAt(null);
       setRefusedStale(false);
     } else if (change === "follow") adopt();
   }
+  /** Deleted on disk while it was open here. Its text stays, and saving puts it back. */
+  const isDeleted = isGone && staleAt !== null && !deleting;
   // Why a saved file did not run is old news once the server loads it cleanly.
   if (revision !== seenRevision) {
     setSeenRevision(revision);
@@ -208,17 +215,18 @@ function Surface({
   const { ready: editable, onPostRender } = useEditableAfterHighlight(shown);
 
   const saveNow = async () => {
-    if (!dirty || saving || deleting || offline || !canSave || edited === null) return;
+    if (!(dirty || isDeleted) || saving || deleting || offline || !canSave) return;
+    const text = edited ?? baseline;
     // Saving over a change on disk that was already shown is a choice. One that lands while this
     // save is out is not, and stays shown.
     const overwrote = staleAt;
-    setSavingText(edited);
+    setSavingText(text);
     setFailure(null);
     setRefusedStale(false);
     const result = await save({
       environmentId,
       // What it replaces: the change on disk the person was shown, or what they started from.
-      input: { name, source: edited, from: overwrote?.source ?? baseline },
+      input: { name, source: text, from: overwrote?.source ?? baseline },
     });
     setSavingText(null);
     if (result._tag === "Failure") {
@@ -233,7 +241,7 @@ function Surface({
       setRefusedStale(true);
     }
     if (!result.value.changed) return;
-    setBaseline(edited);
+    setBaseline(text);
     setStaleAt((now) => staleAfterSave(now, overwrote));
     setSavedOnce(true);
   };
@@ -284,7 +292,7 @@ function Surface({
       ? gt`Checking…`
       : dirty
         ? gt`Unsaved changes`
-        : savedOnce && problems.length === 0
+        : savedOnce && problems.length === 0 && !isDeleted
           ? gt`Saved and running`
           : null;
 
@@ -310,7 +318,7 @@ function Surface({
               {canSave ? (
                 <Button
                   size="sm"
-                  disabled={!dirty || saving || deleting || offline}
+                  disabled={!(dirty || isDeleted) || saving || deleting || offline}
                   onClick={() => void saveNow()}
                 >
                   <T context="verb, save the workflow file">Save</T>
@@ -319,10 +327,15 @@ function Surface({
             </>,
             actions,
           )}
-      {staleAt !== null ? (
+      {staleAt !== null && !deleting ? (
         <div role="status" className="flex shrink-0 items-center gap-3 border-b px-4 py-2 text-xs">
           <span className="min-w-0 flex-1 text-muted-foreground">
-            {refusedStale ? (
+            {isDeleted ? (
+              <T>
+                This file was deleted from the disk, or renamed. Its text is still here: save it to
+                put it back.
+              </T>
+            ) : refusedStale ? (
               <T>
                 Not saved: the file changed on disk in the meantime. What you wrote is still here.
                 Saving again replaces that change.
@@ -331,14 +344,16 @@ function Surface({
               <T>The file changed on disk while you were editing. Saving replaces that change.</T>
             )}
           </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={saving}
-            onClick={() => adopt(staleAt.source)}
-          >
-            <T>Load the file and drop my changes</T>
-          </Button>
+          {isDeleted ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={saving}
+              onClick={() => adopt(staleAt.source)}
+            >
+              <T>Load the file and drop my changes</T>
+            </Button>
+          )}
         </div>
       ) : null}
       {onDisk.length > 0 && problems.length === 0 ? (
@@ -571,6 +586,7 @@ export default function WorkflowDefinitionEditor({
             revision={revision}
             onDisk={shown?.problems ?? []}
             {...(shown === null ? { draft: NEW_FILE } : {})}
+            isGone={shown === null && wasThere === file}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
             onClose={() => onOpen(null)}

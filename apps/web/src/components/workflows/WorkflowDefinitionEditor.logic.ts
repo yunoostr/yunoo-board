@@ -6,10 +6,13 @@ export function diskChange(input: {
   readonly source: string;
   readonly baseline: string;
   readonly dirty: boolean;
+  /** The file is no longer on disk: `source` is empty, and not something to follow. */
+  readonly isGone: boolean;
   readonly saving: string | null;
 }): "follow" | "stale" | "settle" | "ignore" {
   if (input.saving !== null) return input.source === input.saving ? "ignore" : "stale";
-  if (input.source === input.baseline) return input.dirty ? "settle" : "ignore";
+  if (input.isGone) return "stale";
+  if (input.source === input.baseline) return "settle";
   return input.dirty ? "stale" : "follow";
 }
 

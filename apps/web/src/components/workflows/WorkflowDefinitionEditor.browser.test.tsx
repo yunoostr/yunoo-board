@@ -67,7 +67,12 @@ vi.mock(import("../../state/query"), async (original) => ({
   })) as never,
 }));
 
-function Editor(props: { readonly file: string; readonly isExisting: boolean }) {
+function Editor(props: {
+  readonly file: string;
+  readonly isExisting: boolean;
+  /** Another one reads the files again. */
+  readonly turn?: number;
+}) {
   const [actions, setActions] = useState<HTMLElement | null>(null);
   return (
     <div className="flex h-96 flex-col">
@@ -79,6 +84,7 @@ function Editor(props: { readonly file: string; readonly isExisting: boolean }) 
         isExisting={props.isExisting}
         onOpen={vi.fn()}
         actions={actions}
+        below={props.turn}
       />
     </div>
   );
@@ -125,6 +131,40 @@ it("says that a workflow's file is gone, and keeps the one open when it goes", a
   state.files = [];
   await screen.rerender(<Editor key="open" file="release.ts" isExisting />);
   await expect.element(screen.getByText("This file is no longer there")).not.toBeInTheDocument();
+});
+
+it("keeps the text of a file deleted on disk, says so, and puts it back if asked", async () => {
+  seed();
+  const release = state.files[0]!;
+  const text = release.source;
+  state.onDisk = text;
+  await using screen = await render(<Editor file="release.ts" isExisting={false} />);
+  const save = screen.getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  const deleted = screen.getByText(/^This file was deleted from the disk, or renamed\./);
+  let turn = 0;
+  const goes = async (files: typeof state.files) => {
+    state.files = files;
+    state.onDisk = files[0]?.source ?? "";
+    turn += 1;
+    await screen.rerender(<Editor file="release.ts" isExisting={false} turn={turn} />);
+  };
+
+  await goes([]);
+  await expect.element(deleted).toBeVisible();
+  await expect.element(screen.getByText(text)).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: /^Load the file/ }))
+    .not.toBeInTheDocument();
+  // Put back by someone else, there is nothing left to say.
+  await goes([release]);
+  await expect.element(deleted).not.toBeInTheDocument();
+  await expect.element(save).toBeDisabled();
+
+  await goes([]);
+  await save.click();
+  await expect.element(deleted).not.toBeInTheDocument();
+  expect(state.sent).toEqual([{ name: "release.ts", source: text, from: "" }]);
 });
 
 it("keeps what was written when the file changed on disk, and replaces that change if asked", async () => {

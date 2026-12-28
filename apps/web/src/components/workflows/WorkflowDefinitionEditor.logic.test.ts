@@ -6,18 +6,28 @@ describe("diskChange", () => {
   it.each([
     [
       "a clean editor follows the file",
-      { source: "B", baseline: "A", dirty: false, saving: null },
+      { source: "B", baseline: "A", dirty: false, isGone: false, saving: null },
       "follow",
     ],
     [
       "edits over a change are stale",
-      { source: "B", baseline: "A", dirty: true, saving: null },
+      { source: "B", baseline: "A", dirty: true, isGone: false, saving: null },
       "stale",
     ],
     [
       "the save's own text is nothing",
-      { source: "C", baseline: "A", dirty: true, saving: "C" },
+      { source: "C", baseline: "A", dirty: true, isGone: false, saving: "C" },
       "ignore",
+    ],
+    [
+      "a deleted file is not followed",
+      { source: "", baseline: "A", dirty: false, isGone: true, saving: null },
+      "stale",
+    ],
+    [
+      "a file put back as it was settles it",
+      { source: "A", baseline: "A", dirty: false, isGone: false, saving: null },
+      "settle",
     ],
   ] as const)("%s", (_, input, expected) => {
     expect(diskChange(input)).toBe(expected);
