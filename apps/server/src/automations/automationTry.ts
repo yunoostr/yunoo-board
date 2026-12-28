@@ -3,7 +3,7 @@
 // workflow engine.
 import {
   AUTOMATION_TRIGGER_ID,
-  automationStepValues,
+  automationUsedValues,
   isAutomationReferencePart,
   type AutomationGraph,
   type AutomationIssueAction,
@@ -247,33 +247,9 @@ export const tryStep = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * The settings a step goes by. One whose action was changed keeps what the other action used: it
- * counts for nothing.
- */
-const settingsOf = (each: AutomationStep): ReadonlyArray<AutomationValue | undefined> => {
-  switch (each.type) {
-    case "issue":
-      switch (each.action) {
-        case "create":
-          return [each.issueTitle, each.body];
-        case "comment":
-          return [each.issue, each.body];
-        case "replaceAssignees":
-          return [each.issue, each.assignee];
-        default:
-          return [each.issue];
-      }
-    case "pullRequest":
-      return each.action === "comment" ? [each.pullRequest, each.body] : [each.pullRequest];
-    default:
-      return automationStepValues(each);
-  }
-};
-
 /** The infos a step uses, each with what it gives so far. */
 const infosOf = (each: AutomationStep, results: ReadonlyMap<string, Schema.Json>) =>
-  settingsOf(each)
+  automationUsedValues(each)
     .flatMap((value) => value ?? [])
     .filter(isAutomationReferencePart)
     .map(({ ref }) => ({ ...ref, value: lookup(results.get(ref.step), ref.path) }));
@@ -464,7 +440,7 @@ export const readOf = (graph: AutomationGraph, fired: typeof Fired.Type) => {
   for (const step of graph.steps) {
     const target =
       step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : null;
-    for (const value of settingsOf(step)) {
+    for (const value of automationUsedValues(step)) {
       if (value === target && isTriggerAddress(value)) continue;
       for (const part of value ?? []) {
         if (!isAutomationReferencePart(part) || part.ref.step !== AUTOMATION_TRIGGER_ID) continue;
@@ -504,7 +480,7 @@ const usedAfter = (
   return JSON.stringify(
     graph.steps
       .filter((each) => reached.has(each.id))
-      .flatMap(settingsOf)
+      .flatMap(automationUsedValues)
       .flatMap((value) => value ?? [])
       .flatMap((part) =>
         isAutomationReferencePart(part)

@@ -845,4 +845,37 @@ describe("infos that what starts an automation never gives", () => {
       { step: "ask", paths: [["body"]] },
     ]);
   });
+
+  it("looks only at the settings a step goes by", () => {
+    const title = ref("trigger", "title");
+    const empty = (step: AutomationGraph["steps"][number]) =>
+      automationEmptyInfos({
+        trigger: { type: "manual" },
+        steps: [step],
+        links: [{ from: "trigger", to: step.id }],
+      }).length > 0;
+    const issue = { id: "a", title: "", type: "issue", project: "p", body: title } as const;
+    assert.isTrue(empty({ ...issue, action: "comment" }));
+    // Its action was changed: the text stays in the step, and no field shows it.
+    assert.isFalse(empty({ ...issue, action: "setState" }));
+    assert.isTrue(empty({ ...issue, body: [], issueTitle: title, action: "create" }));
+    assert.isFalse(empty({ ...issue, body: [], issueTitle: title, action: "comment" }));
+    assert.isTrue(empty({ ...issue, body: [], assignee: title, action: "replaceAssignees" }));
+    assert.isFalse(empty({ ...issue, body: [], assignee: title, action: "comment" }));
+    const pull = { id: "a", title: "", type: "pullRequest", project: "p", body: title } as const;
+    assert.isTrue(empty({ ...pull, action: "comment" }));
+    assert.isFalse(empty({ ...pull, action: "merge" }));
+    const rule = (operator: "equals" | "isEmpty" | "isNotEmpty", left: AutomationValue) =>
+      empty({
+        id: "a",
+        title: "",
+        type: "condition",
+        rules: [{ left, operator, right: title }],
+      });
+    assert.isTrue(rule("equals", ref("trigger", "startedAt")));
+    for (const operator of ["isEmpty", "isNotEmpty"] as const) {
+      assert.isFalse(rule(operator, ref("trigger", "startedAt")));
+      assert.isTrue(rule(operator, title));
+    }
+  });
 });

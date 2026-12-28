@@ -25,9 +25,13 @@ The step is offered on the web and on desktop, when the machine runs at least on
 
 If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume at this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
 
+Before it starts the workflow, the automation checks what it gives against what the workflow takes. When they do not fit, the workflow does not start: the run pauses at this step and names the fields that are missing or of the wrong kind, never what was in them. What you change in the step applies to the runs that start from then on. To go on with the paused run, change what the workflow takes, then choose **Resume at this step**.
+
+While the workflow waits for an answer, the page of the automation's run says so, on the phone app too, and **Reply** opens the question. The oldest runs are left out when more than 500 wait for a person on the machine: the page then shows the step as running.
+
 ## An info will be empty
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do.
 
 ## Automations are stopped
 
