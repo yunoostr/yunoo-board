@@ -1337,6 +1337,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
 
   let outageSeen = health.last();
+  /** A change asks for one too: two at once would give the time of an outage back twice. */
+  const sweeping = yield* Semaphore.make(1);
   const sweep: Workflows["Service"]["sweep"] = Effect.gen(function* () {
     // First, as it tells whether the rest can be stored.
     yield* store.mailExpire;
@@ -1438,7 +1440,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }
     yield* leave;
     yield* prune(at);
-  }).pipe(untilStored, Effect.withSpan("Workflows.sweep"));
+  }).pipe(untilStored, sweeping.withPermit, Effect.withSpan("Workflows.sweep"));
 
   const questionsOf = Effect.fnUntraced(function* (open: ReadonlyArray<WorkflowStore.WaitRow>) {
     const waits = open.filter((wait) => wait.request_json !== null);

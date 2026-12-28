@@ -108,7 +108,10 @@ export class RunContext extends Context.Service<
     ) => Effect.Effect<void>;
     /** Hands out the places a pause gave back. */
     readonly placesFreed: Effect.Effect<void>;
-    /** Before each step: once its version was replaced, the run begins its body again on the new one. */
+    /**
+     * Before all that a body begins: once its version was replaced, the run begins its body again on
+     * the new one.
+     */
     readonly onNewest: OnNewest;
   }
 >()("yunoo/workflows/workflow/RunContext") {}
@@ -122,7 +125,10 @@ export type InRun =
   | WorkflowEngine.WorkflowEngine
   | WorkflowEngine.WorkflowInstance;
 
-/** Takes `name` for one step of the run. Step results and the step list are both kept by name. */
+/**
+ * Takes `name` for one step of the run. Step results and the step list are both kept by name. All
+ * that a body begins comes through here, so nothing begins on a version that was replaced.
+ */
 export const claim = (name: string, internal = false) =>
   Effect.flatMap(RunContext, (run) => {
     // The cleanup step's name is its own, or a body step would take it and cleanup never run.
@@ -149,7 +155,7 @@ export const claim = (name: string, internal = false) =>
       );
     }
     run.names.add(name);
-    return Effect.succeed(run);
+    return Effect.as(run.onNewest, run);
   });
 
 /** An error as one line for a person, with what caused it when the error only wraps something. */
@@ -658,6 +664,8 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
   name: string,
   options: WaitOptions<A, I>,
 ): Effect.fn.Return<Option.Option<A>, StepFailed, InRun> {
+  // Also here, for a wait that comes after a step of the same name, as an invoked run's does.
+  yield* run.onNewest;
   const here: WorkflowStore.SignalAddress = { runId: run.runId, wait: name };
   const schema = jsonSchemaOf(options.returns);
   const question = {

@@ -16,21 +16,28 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import { runMigrations } from "../persistence/Migrations.ts";
+import { makeStorageHealth, StorageHealth } from "./storageWait.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { daily, every, Tick, webhook, WebhookRequest } from "./triggers.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   type InRun,
+  invoke,
   parked,
   sleep,
   step,
   type StepFailed,
+  subject,
+  tags as tagged,
+  title,
   wait,
+  within,
   workflow,
   type WorkflowDefinition,
   type WorkflowStop,
 } from "./workflow.ts";
 import { agent, ask } from "./workflowAgent.ts";
+import { pullRequests } from "./forgeApi.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
@@ -164,6 +171,176 @@ it.effect(
         assert.deepStrictEqual(did, ["slow on old", "last on new"]);
       }),
     ),
+);
+
+const question = (choices: ReadonlyArray<string>) =>
+  Effect.map(
+    ask("ok", { title: "Ship it?", choices }),
+    Option.match({ onNone: () => "nobody", onSome: ({ choice }) => choice }),
+  );
+/** A run changed from `old` to `next` while the step before them is under way, which then ends. */
+const changedBefore = Effect.fn("changedBefore")(function* (
+  old: Effect.Effect<string, StepFailed | WorkflowStop, InRun>,
+  next: typeof old,
+  others: ReadonlyArray<WorkflowDefinition> = [],
+) {
+  const { began, open, through } = yield* gate;
+  const file = (after: typeof old) =>
+    workflow("changes", { version: 1, ...NOTHING }, () =>
+      Effect.andThen(step("slow", { returns: Schema.Void }, through), after),
+    );
+  const { workflows, replace } = yield* engineOn(yield* database, [file(old), ...others]);
+  const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+  yield* began;
+  yield* replace([file(next), ...others]);
+  yield* open;
+  yield* Effect.sleep("30 seconds");
+  return { workflows, runId };
+});
+
+it.effect("a question changed during the step before it is asked, and answered, as it is now", () =>
+  inTest(
+    Effect.gen(function* () {
+      const { runId, workflows } = yield* changedBefore(
+        question(["yes", "no"]),
+        question(["ship", "hold"]),
+      );
+      const refused = yield* Effect.exit(workflows.answer(runId, "ok", { choice: "yes" }));
+      assert.isTrue(Exit.isFailure(refused));
+      yield* workflows.answer(runId, "ok", { choice: "ship" });
+      assert.strictEqual(yield* resultOf(workflows, runId), "ship");
+    }),
+  ),
+);
+
+it.effect("a pause changed during the step before it lasts as long as it does now", () =>
+  inTest(
+    Effect.gen(function* () {
+      const { runId, workflows } = yield* changedBefore(
+        Effect.as(sleep("nap", "3 days"), "old"),
+        Effect.as(sleep("nap", "1 minute"), "new"),
+      );
+      assert.strictEqual(yield* resultOf(workflows, runId), "new");
+    }),
+  ),
+);
+
+it.effect("a question open as its workflow is changed stays as it was asked", () =>
+  inTest(
+    Effect.gen(function* () {
+      const file = (code: string, choices: ReadonlyArray<string>) =>
+        workflow("changes", { version: 1, ...NOTHING }, () =>
+          Effect.map(question(choices), (said) => `${said} on ${code}`),
+        );
+      const { workflows, replace } = yield* engineOn(yield* database, [file("old", ["yes", "no"])]);
+      const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      yield* replace([file("new", ["yes", "later"])]);
+      yield* Effect.sleep("1 minute");
+      const later = yield* Effect.exit(workflows.answer(runId, "ok", { choice: "later" }));
+      assert.isTrue(Exit.isFailure(later));
+      yield* workflows.answer(runId, "ok", { choice: "yes" });
+      assert.strictEqual(yield* resultOf(workflows, runId), "yes on new");
+    }),
+  ),
+);
+
+const child = waits("child");
+/** All that a body can begin, each telling `code` in what is kept of the run. */
+const begins = {
+  step: (code) => step(code, { returns: Schema.Void }, Effect.void),
+  "step.try": (code) => step.try(code, { returns: Schema.Void }, Effect.void),
+  wait: (code) => wait(code, { returns: Schema.String }),
+  question: (code) => ask("ok", { title: code, choices: ["yes"] }),
+  sleep: (code) => sleep(code, "1 day"),
+  bot: (code) => agent(code, { brief: "Do it.", project: "p" }),
+  "pull request": (code) =>
+    pullRequests.wait(
+      code,
+      { project: "p", url: "https://github.com/me/app/pull/1" },
+      { until: "merged" },
+    ),
+  "another workflow": (code) => invoke(code, child, {}),
+  place: (code) => within(code, { limit: 1 }, Effect.void),
+  title: (code) => title(code),
+  tags: (code) => tagged([code]),
+  subject: (code) => subject({ threadId: code }),
+  end: () => Effect.void,
+} satisfies Record<
+  string,
+  (code: string) => Effect.Effect<unknown, StepFailed | WorkflowStop, InRun>
+>;
+
+it.effect.each(Object.keys(begins) as ReadonlyArray<keyof typeof begins>)(
+  "what follows a step under way as its workflow is changed begins on the new code: %s",
+  (what) =>
+    inTest(
+      Effect.gen(function* () {
+        const after = (code: string) => Effect.as(begins[what](code), code);
+        const { runId, workflows } = yield* changedBefore(after("old code"), after("new code"), [
+          child,
+        ]);
+        const kept = JSON.stringify(yield* workflows.get(runId));
+        assert.include(kept, "new code");
+        assert.notInclude(kept, "old code");
+      }),
+    ),
+);
+
+it.effect("a run changed as it starts another one does not wait for it on the old code", () =>
+  inTest(
+    Effect.gen(function* () {
+      const { began, open, through } = yield* gate;
+      const store = Layer.effect(
+        WorkflowStore.WorkflowStore,
+        Effect.map(WorkflowStore.make, (real) => ({
+          ...real,
+          runStarted: (run: Parameters<typeof real.runStarted>[0]) =>
+            Effect.andThen(run.parent === undefined ? Effect.void : through, real.runStarted(run)),
+        })),
+      );
+      const file = (after: Effect.Effect<unknown, StepFailed | WorkflowStop, InRun>) =>
+        workflow("changes", { version: 1, ...NOTHING }, () => Effect.as(after, "over"));
+      const { workflows, replace } = yield* engineOn(
+        yield* database,
+        [file(invoke("other", child, {})), child],
+        store,
+      );
+      const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+      yield* began;
+      yield* replace([file(Effect.void), child]);
+      yield* open;
+      assert.strictEqual(yield* resultOf(workflows, runId), "over");
+    }),
+  ),
+);
+
+it.effect("an outage is given back once, whatever changes come right after it", () =>
+  inTest(
+    Effect.gen(function* () {
+      const health = makeStorageHealth();
+      const given: Array<number> = [];
+      const store = Layer.effect(
+        WorkflowStore.WorkflowStore,
+        Effect.map(WorkflowStore.make, (real) => ({
+          ...real,
+          deadlinesMoved: (outage: Parameters<typeof real.deadlinesMoved>[0]) => {
+            given.push(outage.id);
+            return Effect.andThen(Effect.sleep("2 seconds"), real.deadlinesMoved(outage));
+          },
+        })),
+      );
+      const { replace } = yield* engineOn(yield* database, [waits("one")], store).pipe(
+        Effect.provideService(StorageHealth, health),
+      );
+      yield* Effect.sleep("1 minute");
+      yield* health.refused;
+      yield* replace([waits("one"), waits("two")]);
+      yield* replace([waits("one"), waits("three")]);
+      yield* Effect.sleep("1 minute");
+      assert.deepStrictEqual(given, [1]);
+    }),
+  ),
 );
 
 /**

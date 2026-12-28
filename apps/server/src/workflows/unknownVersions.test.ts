@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -533,6 +534,26 @@ it.effect("an answer given as the server starts waits for the engine, and is tak
       ticking,
     );
     assert.deepInclude(counts.unknownVersions, { before: 1, after: 1 });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the workflows are no more said to be stopped once a change goes in beside none", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const runId = yield* begun(home);
+    home.mode.marksLost = 1;
+    yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      assert.isTrue((yield* definitions.health).stopped);
+      // Not for a time: the files are read again, which takes a slow machine longer.
+      yield* definitions.health.pipe(
+        Effect.repeat({ until: ({ stopped }) => !stopped, schedule: Schedule.spaced("1 second") }),
+        Effect.timeout("1 hour"),
+      );
+      assert.deepStrictEqual((yield* definitions.read).problems, []);
+      yield* answer(runId);
+      yield* ends(runId);
+    }).pipe(Effect.provide(Layer.effectContext(home.make)), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

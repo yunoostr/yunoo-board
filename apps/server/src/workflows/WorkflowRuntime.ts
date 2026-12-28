@@ -648,6 +648,16 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }).pipe(Effect.timeoutOption(STARTS_SETTLE), Effect.forkIn(outer));
     yield* Fiber.await(all);
   });
+  /** Notes that `definitions` run, in a new engine or in the one that was up. */
+  const nowRuns = (definitions: ReadonlyArray<WorkflowDefinition>) => {
+    running = definitions;
+    startable = definitions;
+    lastRan = definitions;
+    down = false;
+    failing = undefined;
+    failedWith = undefined;
+    notStarted = null;
+  };
   /** Notes that the engine did not take `definitions`, and when they are tried again. */
   const notTaken = Effect.fnUntraced(function* (
     definitions: ReadonlyArray<WorkflowDefinition>,
@@ -659,6 +669,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     );
     failing = { tries: tries + 1, at: (yield* Clock.currentTimeMillis) + wait, down };
     failedWith = asked(definitions);
+    notStarted = null;
   });
 
   const boot = Effect.fn("WorkflowRuntime.boot")(
@@ -676,20 +687,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       // Read with no engine up: a run stored since the list was read would find no engine for it.
       const definitions = yield* wanted;
       const { tries } = failing ?? { tries: 0 };
-      failing = undefined;
-      failedWith = undefined;
-      notStarted = null;
       if (definitions.length === 0 && !imported && !(yield* kept)) {
-        lastRan = [];
-        down = false;
+        nowRuns([]);
         yield* Deferred.succeed(next, Workflows.disabled);
         return null;
       }
       const built = yield* build(definitions);
       if (Exit.isSuccess(built)) {
-        running = definitions;
-        lastRan = definitions;
-        down = false;
+        nowRuns(definitions);
         yield* Deferred.succeed(next, Context.get(built.value, Workflows.Workflows));
         if (definitions.length > 0) {
           yield* Effect.logInfo("Workflows registered", {
@@ -728,16 +733,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   ) {
     if (live === undefined) return yield* boot(wanted);
     const definitions = yield* wanted;
-    const taken = yield* Effect.exit(
+    const changed = yield* Effect.exit(
       live.replace(definitions).pipe(Effect.provideService(Workflows.MayExist, isUnread)),
     );
-    if (Exit.isSuccess(taken)) {
-      running = definitions;
-      startable = definitions;
-      lastRan = definitions;
-      failing = undefined;
-      failedWith = undefined;
-      notStarted = null;
+    if (Exit.isSuccess(changed)) {
+      nowRuns(definitions);
       // Those under way may be on a version that was just left out: whoever reads the runs next
       // is to see what they store.
       const starts = starting;
@@ -745,14 +745,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       yield* settled(starts);
       return null;
     }
-    if (isOutageCause(taken.cause)) {
+    if (isOutageCause(changed.cause)) {
       // Not counted out like an engine that does not start: nothing was stopped for this try.
       yield* notTaken(definitions, Math.min(failing?.tries ?? 0, BOOT_TRIES - 2));
-      return `The change does not run yet, and what ran before still does. Yunoo tries again by itself: ${wholeText(Cause.squash(taken.cause))}`;
+      return `The change does not run yet, and what ran before still does. Yunoo tries again by itself: ${wholeText(Cause.squash(changed.cause))}`;
     }
     yield* Effect.logWarning(
       "The workflow engine starts again, as it could not take a change while it runs",
-      taken.cause,
+      changed.cause,
     );
     return yield* boot(wanted);
   }, Effect.uninterruptible);
