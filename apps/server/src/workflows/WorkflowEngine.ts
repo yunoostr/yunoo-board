@@ -56,6 +56,7 @@ import {
 } from "../scheduledTasks/Schedule.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import { ServerStop } from "../serverStop.ts";
+import * as cutOffRuns from "./cutOffRuns.ts";
 import { currentScheduleId } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
@@ -68,6 +69,7 @@ import {
   engineWorkflow,
   isAtRest,
   layerDefinition,
+  parked,
   pauseAt,
   waitsForPerson,
   wakeOf,
@@ -189,8 +191,12 @@ const isSameAnswer = (mask: KnownSecrets.Mask, kept: Schema.Json, given: Schema.
   });
 };
 
+type Registered = readonly [WorkflowDefinition, EngineWorkflow];
+
 const make = Effect.fn("WorkflowEngine.make")(function* (
-  registered: ReadonlyArray<readonly [WorkflowDefinition, EngineWorkflow]>,
+  registered: ReadonlyArray<Registered>,
+  /** Versions that only their runs name: these wait, and nothing else is to see them. */
+  unknown: ReadonlyArray<Registered>,
 ) {
   const store = yield* WorkflowStore.WorkflowStore;
   const keyValues = yield* KeyValues;
@@ -198,6 +204,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const trackers = Option.getOrElse(yield* Effect.serviceOption(WorkflowForge), () => unavailable);
   const messages = yield* Effect.serviceOption(MessageStorage.MessageStorage);
   const sharding = yield* Effect.serviceOption(Sharding.Sharding);
+  const cutOff =
+    Option.isSome(messages) && Option.isSome(sharding)
+      ? Option.some(yield* cutOffRuns.make(store, messages.value, sharding.value))
+      : Option.none();
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   // The engine reads its own tables as BigInts. The rest of the server's queries must not.
   const plain =
@@ -260,10 +270,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.provideService(SqlClient.SafeIntegers, true),
       ),
     );
-  const byTag = new Map(registered.map(([, engine]) => [engine._tag, engine] as const));
-  const definitionByTag = new Map(
-    registered.map(([definition]) => [engineTag(definition), definition] as const),
+  const byTag = new Map(
+    [...registered, ...unknown].map(([, engine]) => [engine._tag, engine] as const),
   );
+  const definitionByTag = new Map(
+    [...registered, ...unknown].map(([definition]) => [engineTag(definition), definition] as const),
+  );
+  const unknownTags = new Set(unknown.map(([definition]) => engineTag(definition)));
   const latest = (name: string) =>
     registered
       .filter(([definition]) => definition.name === name)
@@ -317,7 +330,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // Kept as the run gave it, for the run that invoked it: masked for who reads it here.
     result: row.result_json === null ? null : mask.json(WorkflowStore.jsonValue(row.result_json)),
     pauses: Number(row.pauses),
-    retired: row.ended_at === null && !byTag.has(row.engine_tag),
+    retired:
+      row.ended_at === null && (unknownTags.has(row.engine_tag) || !byTag.has(row.engine_tag)),
     resumesAt: resumes,
     parentRunId: row.parent_run_id,
     parentStep: row.parent_wait,
@@ -972,6 +986,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // The places its pause gave up come back first, in its old turn.
       if (yield* store.placesBack(runId)) return "queued" as const;
       if (yield* store.placesReturning(runId)) return "queued" as const;
+      if (Option.isSome(cutOff) && (yield* cutOff.value.takeBack(runId, row.engine_tag))) {
+        yield* store.runUnheld(runId);
+        return true;
+      }
       // The step marks its run paused from inside the engine, a moment before the engine records
       // the failure. Resuming in that moment would do nothing, so the record is waited for.
       yield* withEngine(engine.poll(runId)).pipe(
@@ -1911,8 +1929,17 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       Effect.forever,
       Effect.forkScoped,
     );
+  if (Option.isSome(cutOff)) {
+    yield* cutOff.value
+      .recover((tag) => definitionByTag.get(tag)?.parked !== true && byTag.has(tag))
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("The workflow runs cut off before could not be put right", cause),
+        ),
+      );
+  }
   // Definition-dependent work needs loaded workflows. Pending stops only need the store.
-  if (registered.length > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
+  if (byTag.size > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
   yield* repeatSweep(recoverCancels, STOP_RETRY_EVERY);
 
   // Steps were registered before this engine existed; now they can reach it.
@@ -2206,6 +2233,24 @@ const layerRunner = Sharding.layer.pipe(
   Layer.provide(ShardingConfig.layerFromEnv()),
 );
 
+const inEngine = (definition: WorkflowDefinition) =>
+  [definition, engineWorkflow(definition)] as const;
+
+/**
+ * The versions that runs not over yet are on and that `definitions` lack. When they cannot be read
+ * no engine starts, as it would end these runs for good (see `parked`).
+ */
+const unknownTo = Effect.fn("WorkflowEngine.unknownTo")(function* (
+  definitions: ReadonlyArray<WorkflowDefinition>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const known = new Set(definitions.map(engineTag));
+  const runs = yield* sql<{ name: string; version: number }>`
+    SELECT DISTINCT workflow AS name, version FROM workflow_runs WHERE ended_at IS NULL
+  `;
+  return runs.filter((run) => !known.has(engineTag(run))).map(parked);
+});
+
 /**
  * The workflow service with these definitions registered, on the SQLite database provided to it.
  * Only one process may run this layer against a database.
@@ -2213,20 +2258,28 @@ const layerRunner = Sharding.layer.pipe(
 export const layer = (
   definitions: ReadonlyArray<WorkflowDefinition>,
   store: typeof WorkflowStore.layer = WorkflowStore.layer,
-) => {
-  const registered = definitions.map(
-    (definition) => [definition, engineWorkflow(definition)] as const,
+) =>
+  Layer.unwrap(
+    Effect.map(unknownTo(definitions), (unknown) => layerWith(definitions, unknown, store)),
   );
+const layerWith = (
+  definitions: ReadonlyArray<WorkflowDefinition>,
+  unknownDefinitions: ReadonlyArray<WorkflowDefinition>,
+  store: typeof WorkflowStore.layer,
+) => {
+  const registered = definitions.map(inEngine);
+  const unknown = unknownDefinitions.map(inEngine);
+  const all = [...registered, ...unknown];
   const layerDefinitions = Layer.mergeAll(
     Layer.empty,
-    ...registered.map(([definition, engine]) => layerDefinition(definition, engine)),
+    ...all.map(([definition, engine]) => layerDefinition(definition, engine)),
   );
-  return Layer.effect(Workflows, make(registered)).pipe(
+  return Layer.effect(Workflows, make(registered, unknown)).pipe(
     Layer.provide(layerDefinitions),
     Layer.provide(store),
     Layer.provide(Layer.merge(layerKeyValues, layerEngineLink)),
     Layer.provide(
-      registered.length === 0
+      all.length === 0
         ? WorkflowEngine.layerMemory
         : ClusterWorkflowEngine.layer.pipe(
             // Merged so the sweep can prune ended runs' journals from the same storage.
