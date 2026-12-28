@@ -4686,6 +4686,11 @@
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
+  "84e2491dc0e99d9f": [
+    "The workflow “",
+    ["workflow"],
+    "”, started by this step, is waiting for your answer."
+  ],
   "62544f1a54b2f0e6": [
     "The workflow “",
     ["workflow"],
@@ -4745,6 +4750,15 @@
     ["service"],
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
+  "8db30356807eab21": [
+    "The workflow “",
+    ["workflow"],
+    "” was not started: it does not take what this step gives it."
+  ],
+  "0c207baa02dc085d": ["It gets nothing for ", ["fields"], "."],
+  "102401e80255e486": ["It cannot use what it gets for ", ["fields"], "."],
+  "2daa51a2019bdec9": ["It needs JSON with its own fields: ", ["fields"], "."],
+  "0a754201804a45f6": "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.",
   "b704f391be2a449f": [
     [
       "count",
@@ -10829,6 +10843,7 @@
   "eab6f4cffa02b820": "the issue or the pull request was not found",
   "0fb02f578def3218": ["the state “", ["state"], "” no longer exists"],
   "1644b974a74f0209": ["the workflow “", ["workflow"], "” was not found"],
+  "9e793f640d0e7916": ["the workflow “", ["workflow"], "” does not take what it is given"],
   "524a3cd508fb343b": [["service"], " lets this account read only"],
   "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
   "027c6bb9809e0a84": "merge not approved",

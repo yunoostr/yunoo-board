@@ -26,7 +26,10 @@ import {
   workflowAgentSummary,
   workflowChip,
   workflowFlowFocus,
+  stepAsksLines,
   stepPausedText,
+  withAsksBelow,
+  workflowMisfitText,
   workflowPausedBeat,
   workflowPauseNote,
   workflowRunAbout,
@@ -791,6 +794,73 @@ it("says that a paused workflow holds up a step, in an automation's run only", (
   expect(stepPausedText({ run: automation, pausedBelow }, "say")).toBeNull();
   expect(stepPausedText({ run: automation }, "ship")).toBeNull();
   expect(stepPausedText({ run: run("run-1"), pausedBelow }, "ship")).toBeNull();
+});
+
+describe("withAsksBelow", () => {
+  const question = { name: "go", request: { title: "Go?" }, askedAt: at(1), thread: null };
+  const automation = run("top", { workflow: "automation:1", status: "waiting" });
+  const detail = { run: automation, steps: [], references: [] };
+  const child = run("child", { status: "waiting", parentRunId: "top", parentStep: "ship" });
+  const deep = run("deep", {
+    workflow: "build",
+    status: "waiting",
+    detail: "go",
+    parentRunId: "child",
+    parentStep: "built",
+  });
+
+  it("finds the runs that ask, at any depth, with the step of the run that waits for them", () => {
+    const live = { runs: [deep, child, automation], questions: [{ ...question, runId: "deep" }] };
+    const asked = withAsksBelow(detail, live);
+    expect(asked.asksBelow).toEqual([{ step: "ship", workflow: "build", runId: "deep" }]);
+    expect(stepAsksLines(asked, "ship")).toEqual([
+      {
+        runId: "deep",
+        text: "The workflow “build”, started by this step, is waiting for your answer.",
+      },
+    ]);
+    expect(stepAsksLines(asked, "other")).toEqual([]);
+    // Two questions of one run lead to the same place.
+    const twice = [...live.questions, { ...question, runId: "deep", name: "more" }];
+    expect(withAsksBelow(detail, { ...live, questions: twice }).asksBelow).toHaveLength(1);
+  });
+
+  it("counts an agent that asks in its thread, and nothing else that waits", () => {
+    const asking = { ...child, detail: "asks look" };
+    expect(withAsksBelow(detail, { runs: [asking], questions: [] }).asksBelow).toEqual([
+      { step: "ship", workflow: "release", runId: "child" },
+    ]);
+    for (const [each, questions] of [
+      [{ ...child, detail: "agent look" }, []],
+      [{ ...child, parentRunId: "elsewhere" }, [{ ...question, runId: "child" }]],
+      [{ ...child, status: "cancelled", endedAt: at(2) }, [{ ...question, runId: "child" }]],
+      // The one between is not listed: which step waits is not known.
+      [deep, [{ ...question, runId: "deep" }]],
+    ] as const) {
+      expect(withAsksBelow(detail, { runs: [each], questions })).toBe(detail);
+    }
+    expect(withAsksBelow(detail, null)).toBe(detail);
+    const over = { ...detail, run: { ...automation, endedAt: at(3) } };
+    expect(withAsksBelow(over, { runs: [asking], questions: [] })).toBe(over);
+  });
+});
+
+describe("workflowMisfitText", () => {
+  const told = (missing: Array<string>, wrong: Array<string>, takes: Array<string>) =>
+    workflowMisfitText({ code: "badPayload", name: "report", misfit: { missing, wrong, takes } });
+  const START = "The workflow “report” was not started: it does not take what this step gives it.";
+  const NEXT =
+    "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.";
+
+  it("names the fields at fault, and tells a wrong shape apart", () => {
+    expect(told(["title", "by.login"], ["count"], [])).toBe(
+      `${START} It gets nothing for “title”, “by.login”. It cannot use what it gets for “count”. ${NEXT}`,
+    );
+    expect(told([], [], ["title"])).toBe(
+      `${START} It needs JSON with its own fields: “title”. ${NEXT}`,
+    );
+    expect(workflowMisfitText({ code: "badPayload", name: "report" })).toBe(`${START} ${NEXT}`);
+  });
 });
 
 describe("codeWorkflows", () => {

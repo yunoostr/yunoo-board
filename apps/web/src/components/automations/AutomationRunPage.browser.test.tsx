@@ -17,6 +17,7 @@ import {
   WorkflowMovedOnError,
   WorkflowRequestError,
   type WorkflowRunDetail,
+  type WorkflowRunsSnapshot,
   type WorkflowStep,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
@@ -58,6 +59,8 @@ const server = vi.hoisted(() => ({
   pages: {} as Record<string, AutomationHistoryResult>,
   /** The pages that cannot be read until they are asked for again. */
   unreadPages: new Set<string>(),
+  /** The runs and the open questions of the live list. */
+  live: null as Pick<WorkflowRunsSnapshot, "runs" | "questions"> | null,
   listeners: new Set<() => void>(),
   /** Whether the tracker's account works. */
   connected: false,
@@ -162,6 +165,7 @@ vi.mock(import("~/state/query"), async (original) => {
   };
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
     const detail = useSyncExternalStore(subscribe, () => server.detail);
+    const live = useSyncExternalStore(subscribe, () => server.live);
     const pages = useSyncExternalStore(subscribe, () => server.pages);
     const unreadPages = useSyncExternalStore(subscribe, () => server.unreadPages);
     const connected = useSyncExternalStore(subscribe, () => server.connected);
@@ -238,6 +242,7 @@ vi.mock(import("~/state/query"), async (original) => {
           }
         : answer(server.source);
     }
+    if (label.includes("workflows:live")) return answer(live);
     if (label.includes("workflows:run")) {
       return server.unread.has("steps") ? unread("steps") : answer(detail);
     }
@@ -408,6 +413,7 @@ const seed = async () => {
   server.bots = [];
   server.detail = null;
   server.pages = { "": { entries: [], next: null } };
+  server.live = null;
   server.connected = false;
   server.asked = [];
   server.toFix = null;
@@ -1406,6 +1412,82 @@ it("says which paused workflow a step waits for, where to resume it, and that it
   await expect
     .element(panel().getByRole("link", { name: "Open the workflow's run" }))
     .toHaveAttribute("href", "/automations/mac/code?run=run-9");
+});
+
+it("says that the workflow a step started waits for an answer, and where to give it", async () => {
+  await using _window = await seed();
+  const { graph } = server.source!;
+  const ship = { id: "ship", title: "Livrer", type: "workflow", workflow: "release" } as const;
+  server.source = {
+    ...server.source!,
+    graph: { ...graph, steps: [ship], links: [{ from: "trigger", to: "ship" }] },
+  };
+  server.detail = ran("waiting", [
+    step("ship", { kind: "wait", status: "running", endedAt: null }),
+  ]);
+  const { run } = server.detail;
+  const below = { detail: "go", parentRunId: run.runId, parentStep: "ship" };
+  const child = { ...run, ...below, workflow: "build" };
+  const question = { name: "go", request: { title: "Go?" }, askedAt: at(24, 15), thread: null };
+  server.live = {
+    runs: [run, { ...child, runId: "run-9" }],
+    questions: [{ ...question, runId: "run-9" }],
+  };
+  await using screen = await render(<RoutedRun />);
+  const banner = screen.getByRole("status");
+  const there = "/automations/mac/code?run=run-9";
+  await expect.element(banner.getByText("Waiting for your answer")).toBeVisible();
+  await expect.element(banner.getByRole("link", { name: "Reply" })).toHaveAttribute("href", there);
+  const shipped = card(screen, /Livrer/);
+  await expect.element(shipped).toHaveAccessibleName(/Its workflow is waiting for your answer/);
+  await userEvent.click(shipped);
+  const waits = panel().getByRole("region", { name: "What it waits for" });
+  await expect
+    .element(
+      waits.getByText("The workflow “build”, started by this step, is waiting for your answer."),
+    )
+    .toBeVisible();
+  await expect.element(waits.getByRole("link", { name: "Reply" })).toHaveAttribute("href", there);
+
+  // Answered, it runs again.
+  server.live = { ...server.live, questions: [] };
+  nowRan({ ...server.detail });
+  await expect.element(banner.getByText("Running…")).toBeVisible();
+  await expect.element(waits).not.toBeInTheDocument();
+});
+
+it("says which fields a workflow could not take, with nothing of what it was given", async () => {
+  await using _window = await seed();
+  const { graph } = server.source!;
+  const ship = { id: "ship", title: "Livrer", type: "workflow", workflow: "release" } as const;
+  server.source = {
+    ...server.source!,
+    graph: { ...graph, steps: [ship], links: [{ from: "trigger", to: "ship" }] },
+  };
+  const failure = {
+    code: "badPayload",
+    name: "release",
+    misfit: { missing: ["title"], wrong: [], takes: [] },
+  };
+  const failed = (code: string) =>
+    ran("paused", [
+      step("ship", { status: "failed", detail: "Its reason", failure: { ...failure, code } }),
+    ]);
+  server.detail = failed("badPayload");
+  await using screen = await render(<RoutedRun />);
+  await expect
+    .element(card(screen, /Livrer/))
+    .toHaveAccessibleName(/The workflow “release” does not take what it is given/);
+  await expect
+    .element(panel().getByText(/It gets nothing for “title”\. To go on with this run/))
+    .toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeVisible();
+  await expect.element(panel().getByText("Technical details")).not.toBeInTheDocument();
+
+  // As an app that does not know this cause says any it does not know.
+  nowRan(failed("fromANewerServer"));
+  await expect.element(panel().getByText("The step could not finish.")).toBeVisible();
+  await expect.element(panel().getByText("Technical details")).toBeVisible();
 });
 
 it.each([

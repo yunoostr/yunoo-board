@@ -59,6 +59,15 @@ export const maskedFailure = (mask: Mask, failure: WorkflowStepFailure): Workflo
   ...(failure.name === undefined ? {} : { name: mask.text(failure.name) }),
   ...(failure.writes === undefined ? {} : { writes: mask.text(failure.writes) }),
   ...(failure.said === undefined ? {} : { said: mask.text(failure.said) }),
+  ...(failure.misfit === undefined
+    ? {}
+    : {
+        misfit: {
+          missing: failure.misfit.missing.map(mask.text),
+          wrong: failure.misfit.wrong.map(mask.text),
+          takes: failure.misfit.takes.map(mask.text),
+        },
+      }),
 });
 
 /** What a step writes, to be read: the address and the settings too. */

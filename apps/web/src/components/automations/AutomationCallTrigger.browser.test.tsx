@@ -504,7 +504,9 @@ it("turned on without a key, says which one it needs and where to put it", async
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("Checking the signature of calls needs the secret key of your service.");
+    .toHaveTextContent(
+      "When a service calls it: Checking the signature of calls needs the secret key of your service.",
+    );
   await userEvent.fill(screen.getByLabelText("Secret key"), "whsec_short-key");
   await userEvent.click(screen.getByRole("button", { name: "Save the key" }));
   await expect.element(screen.getByText(/needs at least 16 characters/)).toBeVisible();

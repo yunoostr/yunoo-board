@@ -1765,6 +1765,61 @@ it("takes them out of what a bot and a workflow are given too", async () => {
   }
 });
 
+it("says nothing of a text its action no longer uses", async () => {
+  freshServer();
+  const body = [{ ref: { step: "trigger", path: ["title"] } }];
+  const issue = [{ text: "VEL-52" }];
+  server.graph = {
+    ...onIssue([
+      { id: "ask", title: "", type: "issue", action: "comment", project: "p", issue, body },
+    ]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+  await expect.element(screen.getByText(/^What starts it never gives/)).toBeVisible();
+  await userEvent.click(screen.getByRole("combobox", { name: "What it does" }));
+  await userEvent.click(page.getByRole("option", { name: "Move the issue" }));
+  // The text stays in the step, for its action to be changed back.
+  await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject({ action: "setState", body }));
+  await expect.element(screen.getByText(/^What starts it never gives/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await expect.element(screen.getByText(/uses something that what starts/)).not.toBeInTheDocument();
+});
+
+it("takes them out of both sides of a condition", async () => {
+  freshServer();
+  const [title, startedAt] = ["title", "startedAt"].map((name) => ({
+    ref: { step: "trigger", path: [name] },
+  }));
+  server.graph = {
+    ...onIssue([
+      {
+        id: "check",
+        title: "",
+        type: "condition",
+        rules: [
+          { left: [startedAt!], operator: "contains", right: [{ text: "a " }, title!] },
+          { left: [title!], operator: "equals", right: [{ text: "b" }] },
+        ],
+      },
+    ]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+  await userEvent.click(screen.getByRole("button", { name: "Take out “Title”" }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({
+      rules: [
+        { left: [startedAt], operator: "contains", right: [{ text: "a " }] },
+        { left: [], operator: "equals", right: [{ text: "b" }] },
+      ],
+    }),
+  );
+  await expect.element(screen.getByText(/^What starts it never gives/)).not.toBeInTheDocument();
+});
+
 it("never calls empty an info it offers", () => {
   for (const trigger of [
     { type: "issueOpened", project: "p" },

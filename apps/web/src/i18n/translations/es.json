@@ -473,6 +473,11 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "84e2491dc0e99d9f": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "», iniciado por este paso, espera tu respuesta."
+  ],
   "62544f1a54b2f0e6": [
     "El flujo de trabajo «",
     ["workflow"],
@@ -536,6 +541,15 @@
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
   ],
+  "8db30356807eab21": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "» no se ha iniciado: no acepta lo que le da este paso."
+  ],
+  "0c207baa02dc085d": ["No recibe nada para ", ["fields"], "."],
+  "102401e80255e486": ["No puede usar lo que recibe para ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Necesita JSON con sus propios campos: ", ["fields"], "."],
+  "0a754201804a45f6": "Para continuar esta ejecución, cambia el flujo de trabajo y reanúdala. Para las próximas, corrige el paso y aplica el cambio.",
   "b704f391be2a449f": [
     [
       "count",
@@ -10147,6 +10161,7 @@
   "fc4bbe87a68a08d1": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
   "c2f1a89bf7ee14a8": "detenida aquí",
   "bc89262b027859b2": "en curso…",
+  "ba27e75745f82902": "su flujo de trabajo espera tu respuesta",
   "1075544af90c5aec": "su flujo de trabajo está en pausa",
   "7a21a9d834c0c058": "espera tu respuesta",
   "51d072c6f7316423": "espera antes de continuar",
@@ -10761,6 +10776,7 @@
   "eab6f4cffa02b820": "no se encontró la incidencia o la pull request",
   "0fb02f578def3218": ["el estado “", ["state"], "” ya no existe"],
   "1644b974a74f0209": ["no se encontró el flujo de trabajo “", ["workflow"], "”"],
+  "9e793f640d0e7916": ["el flujo de trabajo «", ["workflow"], "» no acepta lo que se le da"],
   "524a3cd508fb343b": [["service"], " solo deja leer a esta cuenta"],
   "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
   "027c6bb9809e0a84": "fusión no aprobada",

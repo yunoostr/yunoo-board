@@ -211,9 +211,16 @@ const moveTo = async (screen: Screen, to: ScrollToOptions) => {
   canvas.scrollTo(to);
   if (canvas.scrollLeft !== scrollLeft || canvas.scrollTop !== scrollTop) await heard;
 };
+/** Resolves once the page has drawn at this width: the canvas hears of its size at that moment. */
 const resizeTo = async (screen: Screen, width: number) => {
+  let drawnAt = 0;
+  const observer = new ResizeObserver(([entry]) => {
+    drawnAt = entry?.contentRect.width ?? 0;
+  });
+  observer.observe(canvasOf(screen));
   await page.viewport(width, 800);
-  await vi.waitFor(() => expect(canvasOf(screen).clientWidth).toBe(width));
+  await vi.waitFor(() => expect(drawnAt).toBe(width));
+  observer.disconnect();
 };
 const boxOf = (screen: Screen, name: string) => {
   const { bottom, left, right, top } = screen

@@ -25,9 +25,13 @@ The step is offered on the web and on desktop, when the machine runs at least on
 
 If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume at this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
 
+Before it starts the workflow, the automation checks what it gives against what the workflow takes. When they do not fit, the workflow does not start: the run pauses at this step and names the fields that are missing or of the wrong kind, never what was in them. When the workflow has a rule on several fields together, or its own check breaks, the run only says that what it was given does not fit. What you change in the step applies to the runs that start from then on. To go on with the paused run, change what the workflow takes, then choose **Resume at this step**.
+
+While the workflow waits for an answer, the page of the automation's run says so, on the phone app too, and **Reply** opens the question. When two workflows wait, the banner at the top of the page on the web leads to the first one; each step has its own **Reply**. On a machine with many runs, the oldest are left out and the page then shows the step as running. That happens when more than 500 runs wait for a person. It happens sooner, once the run is no longer among the 500 most recent, when an agent asks in its thread, or when the question comes from a workflow that your workflow started.
+
 ## An info will be empty
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
 
 ## Automations are stopped
 
