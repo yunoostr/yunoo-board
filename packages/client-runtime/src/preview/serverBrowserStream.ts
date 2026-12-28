@@ -517,6 +517,7 @@ export interface PreviewFramePainter {
 export function createPreviewFramePainter(
   canvas: HTMLCanvasElement,
   onPainted?: () => void,
+  onFailed?: (cause: unknown) => void,
 ): PreviewFramePainter {
   const context = canvas.getContext("2d");
   let stopped = false;
@@ -538,7 +539,7 @@ export function createPreviewFramePainter(
         bitmap.close();
         onPainted?.();
       })
-      .catch(() => undefined)
+      .catch((cause: unknown) => onFailed?.(cause))
       .finally(() => {
         decoding = false;
         const next = waiting;
@@ -558,6 +559,17 @@ export function createPreviewFramePainter(
     },
   };
 }
+
+const MAX_FAILURE_REASON_LENGTH = 200;
+
+/** What a viewer failure may put in the logs: never an address, a ticket or text from the page. */
+export const previewStreamFailureReason = (reason: string): string =>
+  reason
+    .replace(/\b[a-z][a-z\d+.-]*:\/\/[^\s'"`)]*/gi, "<url>")
+    .replace(/"[^"]*"?/g, "<text>")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_FAILURE_REASON_LENGTH);
 
 const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
   try {
