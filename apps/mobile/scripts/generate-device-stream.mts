@@ -5,8 +5,13 @@ import { build } from "vite-plus";
 
 const mobileRoot = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 
-async function generateWebViewScript(feature: string, name: string) {
-  const stem = `${name.toLowerCase()}-stream`;
+const streams = { Device: "devices", Preview: "browser" } as const;
+type StreamName = keyof typeof streams;
+
+const streamStem = (name: StreamName) => `${name.toLowerCase()}-stream`;
+
+/** Builds the script that defines the `Yunoo<name>Stream` global the WebView document starts. */
+export async function buildStreamScript(name: StreamName) {
   const result = await build({
     configFile: false,
     logLevel: "silent",
@@ -15,8 +20,13 @@ async function generateWebViewScript(feature: string, name: string) {
       target: "es2022",
       minify: true,
       lib: {
-        entry: NodePath.join(mobileRoot, "src/features", feature, `${stem}.browser.ts`),
-        name: `yunoo${name}Stream`,
+        entry: NodePath.join(
+          mobileRoot,
+          "src/features",
+          streams[name],
+          `${streamStem(name)}.browser.ts`,
+        ),
+        name: `Yunoo${name}Stream`,
         formats: ["iife"],
       },
     },
@@ -26,10 +36,15 @@ async function generateWebViewScript(feature: string, name: string) {
     .flatMap((bundle) => ("output" in bundle ? bundle.output : []))
     .find((output) => output.type === "chunk");
   if (!chunk) throw new Error(`${name} build did not emit a script.`);
-  const root = NodePath.join(mobileRoot, ".generated", stem);
+  return chunk.code;
+}
+
+async function generateStreamScript(name: StreamName) {
+  const code = await buildStreamScript(name);
+  const root = NodePath.join(mobileRoot, ".generated", streamStem(name));
   await NodeFSP.mkdir(root, { recursive: true });
   for (const [file, contents] of [
-    ["index.js", `module.exports = ${JSON.stringify(chunk.code)};\n`],
+    ["index.js", `module.exports = ${JSON.stringify(code)};\n`],
     ["package.json", '{"main":"index.js"}\n'],
   ] as const) {
     const destination = NodePath.join(root, file);
@@ -38,5 +53,5 @@ async function generateWebViewScript(feature: string, name: string) {
   }
 }
 
-export const generateDeviceStreamScript = () => generateWebViewScript("devices", "Device");
-export const generatePreviewStreamScript = () => generateWebViewScript("browser", "Preview");
+export const generateDeviceStreamScript = () => generateStreamScript("Device");
+export const generatePreviewStreamScript = () => generateStreamScript("Preview");
