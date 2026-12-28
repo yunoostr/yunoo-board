@@ -508,33 +508,10 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
-  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
-  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
-  "e57ee016b72b18aa": [
-    "Z ",
-    ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
-  ],
-  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "Wątku tego kroku nie ma już na ",
-    ["machine"],
-    ", więc nie można go tam kontynuować."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Wątek tego kroku na ",
-    ["machine"],
-    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
-  ],
-  "1a69931315a84b87": [
-    "Zanim wznowisz, sprawdź na ",
-    ["machine"],
-    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
-  ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Ten krok może nadal działać na ",
     ["machine"],
-    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam pracę."
   ],
@@ -10711,13 +10688,13 @@
   "9dda7f717294f8d2": ["Dodaj krok po „", ["name"], "”"],
   "9dd9256953274e02": ["Dodaj krok na ścieżce „Tak” kroku „", ["name"], "”"],
   "83c3d51bd5425222": ["Dodaj krok na ścieżce „Nie” kroku „", ["name"], "”"],
-  "ebda38bf734e98b0": "Wypróbuj",
-  "bf4630b0adb59ac6": ["Próba na ", ["item"]],
-  "d46d7eee281b314f": ["Szkic od ", ["name"]],
   "febd84e62be8d80e": "W międzyczasie zdecydowano o tym szkicu gdzie indziej. Twoje zmiany tutaj nie są zapisane.",
   "ee7c5973a5af3a62": "Ścieżka automatyzacji",
   "9265f66f94ed4c66": "Nazwa automatyzacji",
   "944e2e8c1bcfe80d": ["Zmień nazwę „", ["name"], "”"],
+  "ebda38bf734e98b0": "Wypróbuj",
+  "bf4630b0adb59ac6": ["Próba na ", ["item"]],
+  "d46d7eee281b314f": ["Szkic od ", ["name"]],
   "2bf4139c9fadba38": [["name"], ": ten szkic zmienił się, odkąd go otwarto."],
   "3310304df7775e18": "Zobacz, jak zainstalować",
   "54696ff0d5fe1b8e": "Połącz",
@@ -10808,11 +10785,11 @@
   "9136d176885f47ad": "Wypróbuj na nim",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
-  "1634284963571239": "Historia",
-  "16919c4ea289b112": "Wypróbuj",
   "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
   "3c23ca6d10f67270": "Zastosuj zmiany",
   "a3bf9c945c7318bb": "Automatyzacje",
+  "1634284963571239": "Historia",
+  "16919c4ea289b112": "Wypróbuj",
   "f77d000c0710f066": "Włącz",
   "2543655df54b5176": "Aktywna",
   "6e1cf7870eb5af9c": "Wstrzymana",
@@ -11229,6 +11206,20 @@
   "09fcb908c10cf55d": "Warszawa, Nowy Jork, Tokio…",
   "f2a9f9fb8133013b": "Brak pasującej strefy czasowej.",
   "4c26900b7e4b9819": "To zaplanowane zadanie: zmień je w Ustawieniach, w sekcji Zaplanowane zadania.",
+  "b5b7b65a9b57ffc6": "Otwórz w Ustawieniach",
+  "2b028c697b0e7858": "Jednorazowo",
+  "0e3eec04d94fb300": ["Według zegara serwera: ", ["zone"]],
+  "08f84137ff220fcd": "Data i godzina",
+  "a865be967af4148c": "Adres i to, co jest tam sprawdzane, zmienia się w Ustawieniach.",
+  "420715a83c9956e8": [
+    "Nie udało się odczytać głównej gałęzi projektu ",
+    ["project"],
+    ", więc nic nie zmieniono. Spróbuj ponownie albo wprowadź tę zmianę w Ustawieniach."
+  ],
+  "6fd7810eac5963f1": "Kontynuuje w tym wątku. Inny wybierzesz w Ustawieniach.",
+  "c71404e40a85ea90": "Po zastosowaniu zmian opuści ten wątek i otworzy nowy.",
+  "161e5c93c3b8db97": "Wątek zachowuje własny model i uprawnienia: zmienisz je w tym wątku.",
+  "b0287be6ec6a5c05": "Bota i obszar roboczy zmienia się w Ustawieniach.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Model",
   "3595619162f4901e": "Gdy ją uruchomię",
@@ -11356,20 +11347,6 @@
   "d356535efd6915eb": ["Puste w tym elemencie: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Informacja, której używa, pochodzi z usuniętego kroku: została pominięta.",
   "b20ecb0c50fbe86d": "Wypróbuj krok",
-  "b5b7b65a9b57ffc6": "Otwórz w Ustawieniach",
-  "2b028c697b0e7858": "Jednorazowo",
-  "0e3eec04d94fb300": ["Według zegara serwera: ", ["zone"]],
-  "08f84137ff220fcd": "Data i godzina",
-  "a865be967af4148c": "Adres i to, co jest tam sprawdzane, zmienia się w Ustawieniach.",
-  "420715a83c9956e8": [
-    "Nie udało się odczytać głównej gałęzi projektu ",
-    ["project"],
-    ", więc nic nie zmieniono. Spróbuj ponownie albo wprowadź tę zmianę w Ustawieniach."
-  ],
-  "6fd7810eac5963f1": "Kontynuuje w tym wątku. Inny wybierzesz w Ustawieniach.",
-  "c71404e40a85ea90": "Po zastosowaniu zmian opuści ten wątek i otworzy nowy.",
-  "161e5c93c3b8db97": "Wątek zachowuje własny model i uprawnienia: zmienisz je w tym wątku.",
-  "b0287be6ec6a5c05": "Bota i obszar roboczy zmienia się w Ustawieniach.",
   "14b670049af453a7": ["Automatyzacja, którą przygotowuje ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " nad tym pracuje"],
   "979236529d974fd5": "Nowa automatyzacja, jeszcze niewłączona",
@@ -11693,10 +11670,6 @@
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
   "55fdee55f7d2bcac": ["bot może już pracować na ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
-  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
-  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
-  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
   "87f29839b965cde7": ["bot może nadal pracować na ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
   "089b55530c9397e7": [
@@ -11732,24 +11705,10 @@
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
   ],
-  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
-  "550f7f21a563e59d": [
-    "Z ",
+  "21951c03b2eee137": [
+    "Przebieg zatrzymano, ale bot może nadal pracować na ",
     ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
-  ],
-  "22bcc71c34dd3ae7": [
-    "Przebieg zatrzymano, ale ",
-    ["machine"],
-    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam bota."
   ],
@@ -26721,5 +26680,54 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
+  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
+  "e57ee016b72b18aa": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
+  ],
+  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "Wątku tego kroku nie ma już na ",
+    ["machine"],
+    ", więc nie można go tam kontynuować."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Wątek tego kroku na ",
+    ["machine"],
+    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
+  ],
+  "1a69931315a84b87": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
+  ],
+  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
+  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
+  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
+  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
+  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
+  "550f7f21a563e59d": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
+  ],
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
+  ]
 }

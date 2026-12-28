@@ -710,13 +710,23 @@ export const make = Effect.gen(function* () {
     const turn = `${environment} ${threadId} ${runId ?? ""}`;
     const link = yield* linkOf(environment);
     const machine = sent?.machine || link?.label || environment;
-    // A message whose answer never came: the turn at work in its thread may be a person's.
-    if (threadId !== "" && runId === undefined) {
-      return yield* new WorkflowAgentError({
-        reason: `The agent may be at work on ${machine}, but its turn there is not known.`,
-        machine,
-        notAsked: true,
-      });
+    const isUnknown = threadId !== "" && runId === undefined;
+    const notOurs = new WorkflowAgentError({
+      reason: `The agent may be at work on ${machine}, in a turn that may be someone else's.`,
+      machine,
+      notAsked: true,
+    });
+    if (isUnknown && sent === undefined) return yield* notOurs;
+    // Late, or without the answer to its start, it leaves only if the machine can check that the
+    // turn is the step's and no person wrote in it. An older one would stop it all the same.
+    const isChecked = options?.late === true || isUnknown || isByRequest;
+    if (isChecked) {
+      const there = yield* links
+        .resolve(environment as EnvironmentId)
+        .pipe(
+          Effect.mapError(({ message }) => new WorkflowAgentError({ reason: message, machine })),
+        );
+      if (there.capabilities.ownTurnStop !== true) return yield* notOurs;
     }
     const linkedAt = link === undefined ? undefined : DateTime.toEpochMillis(link.linkedAt);
     const now = yield* Clock.currentTimeMillis;
@@ -737,8 +747,14 @@ export const make = Effect.gen(function* () {
       {
         ...(isByRequest
           ? // A start whose answer never came: only its request names the thread it may have made.
-            { threadId: runId, launchRequestId: runId, stop: true }
+            { threadId: runId, launchRequestId: runId }
           : { threadId, ...(runId === undefined ? {} : { runId }) }),
+        ...(isChecked
+          ? {
+              ownTurnOnly:
+                sent === undefined || sent.thread === null ? {} : { sendRequestId: sent.request },
+            }
+          : {}),
         reason: "Its workflow run was cancelled",
       },
       (over) => Effect.sync(() => void (used = over)),
@@ -748,6 +764,7 @@ export const make = Effect.gen(function* () {
     );
     if (Result.isSuccess(asked)) {
       refusedStops.delete(turn);
+      if (asked.success.status === "not_own_turn") return yield* notOurs;
       return asked.success.status === "interrupt_requested" ? "stopped" : "ended";
     }
     const { failure } = asked;

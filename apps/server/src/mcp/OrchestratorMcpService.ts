@@ -1701,6 +1701,27 @@ const make = Effect.gen(function* () {
     return { ...caller, target } as const;
   });
 
+  /** The run that a launch began, or the one that now holds the message sent as `sendRequestId`. */
+  const ownRunOf = Effect.fn("OrchestratorMcpService.ownRunOf")(function* (
+    threadId: ThreadId,
+    runId: RunId | undefined,
+    sendRequestId: string | undefined,
+  ) {
+    const { runs, messages } = yield* threadManagement
+      .getThreadRecords(threadId, ["runs", "messages"], { messageRoles: ["user"] })
+      .pipe(Effect.mapError(threadManagementFailure));
+    if (sendRequestId === undefined) {
+      const inOrder = runs.toSorted((left, right) => left.ordinal - right.ordinal);
+      const run = runId === undefined ? inOrder[0] : inOrder.find(({ id }) => id === runId);
+      return run === undefined ? null : { runId: run.id, messageId: undefined };
+    }
+    // By its end: a new link may name its caller otherwise, which the start of the id holds.
+    const ending = `:thread-send:${stablePart(sendRequestId)}`;
+    const message = messages.find(({ id }) => id.endsWith(ending));
+    const run = runs.find(({ id }) => id === message?.runId);
+    return run === undefined ? null : { runId: run.id, messageId: message?.id };
+  });
+
   /** What the linked environment that runs this thread's workflow reads of it, never its contents. */
   const workflowStepOf = Effect.fn("OrchestratorMcpService.workflowStepOf")(
     function* (
@@ -4345,9 +4366,21 @@ const make = Effect.gen(function* () {
         : caller.limits;
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       const key = yield* requestKey(input.clientRequestId);
+      const own =
+        input.ownTurnOnly === undefined
+          ? undefined
+          : yield* ownRunOf(input.threadId, input.runId, input.ownTurnOnly.sendRequestId);
+      if (own === null) {
+        return {
+          threadId: input.threadId,
+          runId: null,
+          status: "not_own_turn",
+        } satisfies OrchestratorMcpThreadInterruptResult;
+      }
+      const runId = own?.runId ?? input.runId;
       // A peer from before `stop` drops it when decoding, so it interrupts
       // the run instead, as this call did then.
-      if (input.stop === true) {
+      if (input.stop === true && own === undefined) {
         const commandId = stableCommandId({ scope, requestKey: key, operation: "thread-stop" });
         const reason = agentStopReason(input.reason);
         // The cause goes to the log; the caller learns only that the stop failed.
@@ -4423,12 +4456,13 @@ const make = Effect.gen(function* () {
             operation: "thread-interrupt",
           }),
           threadId: input.threadId,
-          ...(input.runId === undefined ? {} : { runId: input.runId }),
+          ...(runId === undefined ? {} : { runId }),
           // A workflow knows only the run it started, not the one a restart here carried it on in.
-          ...(input.runId !== undefined &&
-          scope.client?.linked === true &&
-          target.thread.workflowRun !== undefined
-            ? { followRestart: true }
+          ...(own !== undefined ||
+          (runId !== undefined &&
+            scope.client?.linked === true &&
+            target.thread.workflowRun !== undefined)
+            ? { followRestart: true, ownTurn: own }
             : {}),
           reason: agentStopReason(input.reason),
         })
@@ -4456,7 +4490,12 @@ const make = Effect.gen(function* () {
       return {
         threadId: input.threadId,
         runId: result.run.id,
-        status: result.type === "already_terminal" ? result.run.status : "interrupt_requested",
+        status:
+          result.type === "already_terminal"
+            ? result.run.status
+            : result.type === "not_own_turn"
+              ? "not_own_turn"
+              : "interrupt_requested",
       } satisfies OrchestratorMcpThreadInterruptResult;
     }),
     forceStopThread: Effect.fn("OrchestratorMcpService.forceStopThread")(function* (scope, input) {

@@ -120,7 +120,13 @@ export function isWorkflowRunFinal(
 ): boolean {
   if (run.endedAt === null) return false;
   if (typeof key === "string") return key === run.updatedAt;
-  return steps.every((step) => step.status !== "running" && step.failure?.code !== "mayStillWork");
+  return steps.every(
+    ({ failure, status }) =>
+      status !== "running" &&
+      failure?.code !== "mayStillWork" &&
+      // Cancelled, it closes once its machine confirms, or then says that its agent may be at work.
+      (failure?.code !== "maybeStarted" || run.status !== "cancelled"),
+  );
 }
 
 /**
@@ -1016,7 +1022,7 @@ export function workflowPauseNote(
     const machine = failure.name ?? resolve(msg("the other machine"));
     const outcome = resolve(
       failure.notAsked === true
-        ? msg`This step may still be running on ${{ machine }}, which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine }}, and stop the work there if needed.`
+        ? msg`This step may still be running on ${{ machine }}. Yunoo does not stop it, because someone may have written in the same thread. Open that thread on ${{ machine }}, and stop the work there if needed.`
         : msg`${{ machine }} has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ${{ machine }} cannot stop it: make the link again with more access, or stop the work there.`,
     );
     return { outcome, text: outcome, said: null, isDoubt: true, choices: null };
@@ -1064,7 +1070,11 @@ export function workflowPauseNote(
 
 /** Why a step failed, in a line: what became of its write where that is known, else its error. */
 export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback): string | null =>
-  workflowPauseNote(beat.failure, resolve)?.outcome ?? beat.detail;
+  workflowPauseNote(beat.failure, resolve)?.outcome ??
+  // The server's word for a step that ended with its cancelled run.
+  (beat.detail === "cancelled"
+    ? resolve(msg({ context: "workflow run status" })`Cancelled`)
+    : beat.detail);
 
 /**
  * The run as its screen shows it, to resume or stop: the server does nothing once a paused one has

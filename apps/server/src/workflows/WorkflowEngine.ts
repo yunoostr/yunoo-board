@@ -1716,7 +1716,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
 
   /** A step in flight cannot be interrupted, so the agent it waits on is stopped instead. */
-  const stopSteps = Effect.fn("WorkflowEngine.stopSteps")(function* (runId: string) {
+  const stopSteps = Effect.fn("WorkflowEngine.stopSteps")(function* (runId: string, late: boolean) {
     // A launch already in flight can still record its turn after the run is cancelled.
     const idleBeforeStops = !link.inFlight.busy(runId);
     const threads = yield* store.runningThreads(runId);
@@ -1727,7 +1727,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.gen(function* () {
           const { isSaidStopped, name, turn } = thread;
           if (isSaidStopped) return true;
-          const result = yield* stopTurn(turn, { once: true }).pipe(
+          const result = yield* stopTurn(turn, { once: true, late }).pipe(
             Effect.result,
             Effect.timeoutOption(STOP_TIMEOUT),
           );
@@ -1750,13 +1750,25 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         }),
       { concurrency: STOP_CONCURRENCY },
     );
+    // A step closes once each of its agents has stopped.
+    const isLeft = new Set(
+      threads.filter((each) => !stopped.includes(each)).map(({ name }) => name),
+    );
     yield* store.stepsCancelled(
       runId,
       END_STEP,
-      stopped,
+      stopped.filter(({ name }) => !isLeft.has(name)),
       idleBeforeStops && !link.inFlight.busy(runId),
     );
-    const told = yield* store.stopsUnconfirmed(runId, unconfirmed);
+    // Said once a step, and first of the one that only a person can look for.
+    const said = unconfirmed
+      .toSorted((left, right) => Number(right.notAsked) - Number(left.notAsked))
+      .filter((each, at, all) => all.findIndex((o) => o.thread.name === each.thread.name) === at);
+    const told = yield* store.stopsUnconfirmed(runId, said);
+    yield* store.turnsStopped(
+      runId,
+      stopped.filter(({ name }) => isLeft.has(name)),
+    );
     if (told.length > 0) {
       yield* Effect.logWarning("A linked machine did not confirm that an agent stopped", {
         runId,
@@ -1776,7 +1788,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           if (row.ended_at === null || cancelling.has(row.run_id)) return;
           const engine = byTag.get(row.engine_tag);
           if (engine !== undefined) yield* withEngine(engine.interrupt(row.run_id));
-          yield* stopSteps(row.run_id);
+          yield* stopSteps(row.run_id, true);
         }),
       { discard: true, concurrency: STOP_CONCURRENCY },
     ),
@@ -1819,7 +1831,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           return true;
         }),
       );
-      if (endedNow && stopNow) yield* untilStored(stopSteps(runId));
+      if (endedNow && stopNow) yield* untilStored(stopSteps(runId, false));
       return endedNow;
     }).pipe(Effect.ensuring(Effect.sync(() => cancelling.delete(runId))));
     if (!cancelled || !stopNow) return cancelled;
