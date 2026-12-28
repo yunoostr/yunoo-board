@@ -100,6 +100,8 @@ const provider = {
   fails: false,
   /** The next turn finds its session gone, and starts again in a new one. */
   lost: false,
+  /** Told once the next turn is handed its prompt, which the provider then never takes. */
+  silent: undefined as Deferred.Deferred<void> | undefined,
 };
 const working = makeCapturingCodexAdapter(provider.given, {
   response: "Done.",
@@ -127,13 +129,21 @@ const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
                     thread.forceNewNativeThread === true
                       ? {
                           ...opened,
-                          nativeThreadRef: { ...opened.nativeThreadRef, nativeId: "native:new" },
+                          nativeThreadRef: {
+                            ...opened.nativeThreadRef,
+                            nativeId: `native:new:${(sent += 1)}`,
+                          },
                         }
                       : opened,
                   ),
                 ),
               startTurn: (turn: ProviderAdapter.ProviderAdapterV2TurnInput) =>
                 Effect.suspend(() => {
+                  if (provider.silent !== undefined && turn.threadId === main) {
+                    return Deferred.succeed(provider.silent, undefined).pipe(
+                      Effect.andThen(Effect.never),
+                    );
+                  }
                   if (!provider.lost) return session.startTurn(turn);
                   provider.lost = false;
                   return Effect.fail(
@@ -1864,27 +1874,118 @@ const goOnAfter = (cut: Cut, runId: RunId) =>
     yield* TestClock.adjust("1 hour");
     yield* recoverLimit;
   });
-it.effect.each(
-  (["a restart", "a usage limit"] as const).flatMap((cut) => [
-    { cut, first: "person" as const, session: "a new", may: "allowed" },
-    { cut, first: "person" as const, session: "the same", may: "allowed" },
-    { cut, first: "bot" as const, session: "a new", may: "denied" },
+/**
+ * Who writes turns that are each given a merge, in a new session. A person's turn that comes `next`
+ * is in the same one, and is not given it again; a message `added` is a person's, in the turn.
+ */
+type Reader = "person" | "next" | "added" | "bot" | "Yunoo";
+/** Stops the turn before, and has `write` start one: it is given the merge again in a new session. */
+const giveAgain = <E, R>(
+  before: RunId | undefined,
+  write: Effect.Effect<void, E, R>,
+  inNewSession = true,
+) =>
+  Effect.gen(function* () {
+    if (before !== undefined) {
+      yield* dispatch({
+        type: "run.interrupt",
+        commandId: CommandId.make(`stop:${before}`),
+        threadId: main,
+        runId: before,
+      });
+      yield* ends(before, "interrupted");
+      provider.lost = inNewSession;
+    }
+    const { runId, text } = yield* runWritten(write);
+    assert.strictEqual(text.includes(IN_COPY), inNewSession);
+    return runId;
+  });
+/** Has `reader` write, after the turn `before`; the turn then under way. */
+const read = (reader: Reader, before: RunId | undefined) =>
+  Effect.gen(function* () {
+    if (reader === "added") {
+      yield* say(main, { dispatchMode: { type: "steer_active", targetRunId: before! } });
+      return before!;
+    }
+    return yield* giveAgain(
+      before,
+      reader === "Yunoo"
+        ? written(`${OWN_MESSAGE.limitResume}${before}`, SERVER)(main)
+        : say(main, reader === "bot" ? BY.bot : BY.person),
+      reader !== "next",
+    );
+  });
+const RESUMED: ReadonlyArray<{
+  readonly turns: ReadonlyArray<Reader>;
+  readonly cut: Cut;
+  readonly session: "a new" | "the same";
+  readonly may: "allowed" | "denied";
+}> = [
+  ...(["a restart", "a usage limit"] as const).flatMap((cut) => [
+    { turns: ["person"] as const, cut, session: "a new" as const, may: "allowed" as const },
+    { turns: ["person"] as const, cut, session: "the same" as const, may: "allowed" as const },
+    { turns: ["bot"] as const, cut, session: "a new" as const, may: "denied" as const },
+    {
+      turns: ["person", "added"] as const,
+      cut,
+      session: "a new" as const,
+      may: "allowed" as const,
+    },
   ]),
-)(
-  "a turn of a $first's that was given a merge goes on after $cut, in $session session: $may",
-  ({ first, cut, session: opened, may: expected }) =>
+  { turns: ["person", "next"], cut: "a restart", session: "a new", may: "allowed" },
+  { turns: ["bot", "added"], cut: "a restart", session: "a new", may: "allowed" },
+  { turns: ["bot", "next"], cut: "a restart", session: "a new", may: "allowed" },
+];
+it.effect.each(RESUMED.map((row) => ({ ...row, who: row.turns.join(", ") })))(
+  "a merge given to $who, whose turn goes on after $cut, in $session session: $may",
+  ({ turns, cut, session: opened, may: expected }) =>
     Effect.gen(function* () {
       const [copy] = yield* openCopies(["schedule"]);
       yield* mergeBack(copy!);
-      const { runId, text: given } = yield* runTurn(BY[first]);
-      assert.include(given, IN_COPY);
+      let runId: RunId | undefined;
+      for (const reader of turns) runId = yield* read(reader, runId);
       assert.strictEqual(yield* may(main), expected);
-      yield* cutBy(cut, runId);
+      yield* cutBy(cut, runId!);
       provider.lost = opened === "a new";
-      const { text } = yield* runWritten(goOnAfter(cut, runId));
+      const { text } = yield* runWritten(goOnAfter(cut, runId!));
       assert.strictEqual(text.includes(IN_COPY), opened === "a new");
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a merge counts in Yunoo's turn when the one before it never started: denied", () =>
+  Effect.gen(function* () {
+    const [copy] = yield* openCopies(["schedule"]);
+    yield* mergeBack(copy!);
+    // The provider is handed the prompt and does not take it before the restart.
+    provider.silent = Deferred.makeUnsafe();
+    yield* say(main);
+    const { id } = yield* liveRun(main);
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    const sending = yield* worker.drain().pipe(Effect.forkChild({ startImmediately: true }));
+    yield* Deferred.await(provider.silent);
+    provider.silent = undefined;
+    yield* Fiber.interrupt(sending);
+    yield* restart;
+    yield* dispatch({
+      type: "queued-run.cancel",
+      commandId: CommandId.make("cancel:unsent"),
+      threadId: main,
+      runId: id,
+    });
+    const { runs, contextTransfers } =
+      yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(main);
+    assert.deepInclude(
+      runs.find((run) => run.id === id),
+      { status: "cancelled", startedAt: null },
+    );
+    assert.deepStrictEqual(
+      contextTransfers.find(({ type }) => type === "merge_back")?.givenToRunIds,
+      [id],
+    );
+    yield* read("Yunoo", undefined);
+    assert.strictEqual(yield* may(main), "denied");
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("the report of a task, given a merge that a person was given first: allowed", () =>
@@ -1925,19 +2026,10 @@ it.effect.each(
   Effect.gen(function* () {
     const [copy] = yield* openCopies(["schedule"]);
     yield* mergeBack(copy!);
-    if (first === "a person") {
-      const { runId } = yield* runTurn({});
-      yield* dispatch({
-        type: "run.interrupt",
-        commandId: CommandId.make("stop:person"),
-        threadId: main,
-        runId,
-      });
-      yield* ends(runId, "interrupted");
-      provider.lost = true;
-    }
-    const { text } = yield* runWritten(write(main));
-    assert.include(text, IN_COPY);
+    yield* giveAgain(
+      first === "a person" ? yield* read("person", undefined) : undefined,
+      write(main),
+    );
     assert.strictEqual(yield* may(main), expected);
   }).pipe(Effect.provide(layerTest)),
 );

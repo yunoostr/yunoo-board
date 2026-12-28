@@ -167,22 +167,21 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
         ON task.thread_id = ${id} AND task.subagent_id = ended.value
       WHERE task.subagent_id IS NULL OR task.child_thread_id IS NOT NULL
     ),
-    -- The turns that were given what came back from a copy; until one was, and for a merge from
-    -- before that was kept, the one it was meant for.
+    -- The turns that were given what came back from a copy, in that order; until one was, and for a
+    -- merge from before that was kept, the one it was meant for.
     given AS (
       SELECT transfer.context_transfer_id AS merge_id, transfer.source_thread_id AS copy,
-        transfer.payload_json AS payload, typed AND NOT edited AS by_person,
-        own AND NOT edited AS by_yunoo
+        transfer.payload_json AS payload, turn.key AS place, taken.message_id, typed, edited, own
       FROM orchestration_v2_projection_context_transfers AS transfer
       JOIN json_each(COALESCE(json_extract(transfer.payload_json, '$.givenToRunIds'),
         json_array(transfer.target_run_id))) AS turn
       JOIN orchestration_v2_projection_runs AS run ON run.run_id = turn.value
-      JOIN since ON since.run_id = run.run_id
-        AND since.message_id = json_extract(run.payload_json, '$.userMessageId')
+      JOIN taken ON taken.run_id = run.run_id
+        AND taken.message_id = json_extract(run.payload_json, '$.userMessageId')
       WHERE transfer.target_thread_id = ${id} AND transfer.type = 'merge_back'
     ),
     -- It counts as of the turn it comes from and of the merge, with who asked for the merge, unless
-    -- a person's own message brought it. Yunoo's own message changes nothing to that.
+    -- a person's own message brought it. Yunoo's own message brings nothing a turn before it had.
     merged AS (
       SELECT given.copy, given.payload,
         json_extract(given.payload, '$.createdAt') AS asked,
@@ -190,8 +189,12 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       FROM given
       LEFT JOIN orchestration_v2_projection_runs AS source
         ON source.run_id = json_extract(given.payload, '$.sourcePoint.runId')
-      WHERE NOT by_person
-        AND NOT (by_yunoo AND merge_id IN (SELECT merge_id FROM given WHERE by_person))
+      WHERE given.message_id IN (SELECT message_id FROM since)
+        AND (edited OR NOT typed)
+        AND (edited OR NOT own OR NOT EXISTS (
+          SELECT 1 FROM given AS earlier
+          WHERE earlier.merge_id = given.merge_id AND earlier.place < given.place
+        ))
     ),
     -- What an agent answered: it counts at once in the turn that waits for it, or once a turn takes
     -- the message that carries it.
