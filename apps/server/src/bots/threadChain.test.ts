@@ -10,13 +10,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as BotMail from "./BotMail.ts";
 import * as Bots from "./Bots.ts";
-import { threadChain } from "./threadChain.ts";
+import { threadChain, unattended } from "./threadChain.ts";
 
 const at = (id: string) => ThreadId.make(id);
 /** A thread whose bot has its name, opened by `opener`. */
@@ -161,5 +162,102 @@ it.effect.each<{
       ),
     ),
     Effect.scoped,
+  ),
+);
+
+/**
+ * Who writes the turns of a thread a merge came back to, each given it: `added` is a person's
+ * message in the turn before, `next` a person's turn that is not given it, and `unstarted` a bot's
+ * turn that was cancelled before it started.
+ */
+const READERS = ["person", "next", "added", "bot", "Yunoo", "unstarted"] as const;
+/** Every order of three. A message is only ever added to a turn that started. */
+const ORDERS = READERS.flatMap((first) =>
+  READERS.flatMap((second) => READERS.map((third) => [first, second, third])),
+).filter((order) =>
+  order.every(
+    (reader, index) => reader !== "added" || (index > 0 && order[index - 1] !== "unstarted"),
+  ),
+);
+it.effect("a merge counts for a bot's turn, and for Yunoo's when no turn had it before", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const minute = (at: number) => `2026-12-26T09:0${at}:00.000Z`;
+    const PERSON = { createdBy: "user", creationSource: "web" };
+    const write = (id: string, thread: string, run: string | null, at: string, by: object) => sql`
+      INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role,
+        streaming, created_at, updated_at, payload_json)
+      VALUES (${id}, ${thread}, ${run}, 'user', 0, ${at}, ${at}, ${JSON.stringify(by)})
+    `;
+    yield* write("asked", "asking", null, minute(0), PERSON);
+    yield* write("scheduled", "copy", null, minute(0), { ...PERSON, scheduledTaskId: "task" });
+    const wrong: Array<string> = [];
+    for (const order of ORDERS) {
+      const thread = order.join(", ");
+      const given: Array<string> = [];
+      let turn = "";
+      let hadIt = false;
+      let counts = false;
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_context_transfers (context_transfer_id,
+          source_thread_id, target_thread_id, type, status, updated_at, payload_json)
+        VALUES (${thread}, 'copy', ${thread}, 'merge_back', 'ready', ${minute(1)}, '{}')
+      `;
+      for (const [index, reader] of order.entries()) {
+        const at = minute(index + 2);
+        const message = `${reader === "Yunoo" ? OWN_MESSAGE.limitResume : ""}${thread}:${index}`;
+        const started = reader !== "unstarted";
+        if (reader !== "added") {
+          turn = `${thread}:${index}`;
+          const payload = { userMessageId: message, startedAt: started ? at : null };
+          yield* sql`
+            INSERT INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider,
+              status, requested_at, payload_json)
+            VALUES (${turn}, ${thread}, ${index}, 'codex', ${started ? "running" : "cancelled"},
+              ${at}, ${JSON.stringify(payload)})
+          `;
+          if (reader !== "next") given.push(turn);
+        }
+        yield* write(
+          message,
+          thread,
+          turn,
+          at,
+          reader === "bot" || reader === "unstarted"
+            ? { createdBy: "agent", creationSource: "mcp", senderThreadId: "asking" }
+            : reader === "Yunoo"
+              ? { createdBy: "agent", creationSource: "server" }
+              : PERSON,
+        );
+        const merge = {
+          createdBy: "user",
+          createdAt: minute(1),
+          ...(given.length === 0 ? {} : { givenToRunIds: given }),
+        };
+        yield* sql`
+          UPDATE orchestration_v2_projection_context_transfers
+          SET payload_json = ${JSON.stringify(merge)} WHERE context_transfer_id = ${thread}
+        `;
+        if (reader === "bot" || (reader === "Yunoo" && !hadIt)) counts = true;
+        else if (reader !== "Yunoo" && started) counts = false;
+        hadIt ||= started && reader !== "next" && reader !== "added";
+        const why = (yield* unattended(liveThreadShell(ThreadId.make(thread))))?.why ?? null;
+        if (why !== (counts ? "automatic" : null)) {
+          wrong.push(`${order.slice(0, index + 1).join(", ")}: ${why}`);
+        }
+      }
+    }
+    assert.deepStrictEqual([...new Set(wrong)], []);
+  }).pipe(
+    Effect.provide(
+      SqlitePersistence.layerMemory.pipe(
+        Layer.provideMerge(
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            getThreadShell: (id) => Effect.succeed(liveThreadShell(id)),
+          }),
+        ),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
   ),
 );
