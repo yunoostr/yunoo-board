@@ -3409,8 +3409,9 @@ const linkedMac = () => {
     losesReply: false,
     /** Stays on, and its answers to launches are all lost. */
     losesReplies: false,
-    /** Takes a launch, and says nothing until this server stops. */
+    /** Takes a launch, and says nothing until it `speaks`. */
     keepsQuiet: false,
+    speaks: Deferred.makeUnsafe<void>(),
     finished: false,
     /** Its turns end without the result they owe, so each is asked for it in its thread. */
     owesResult: false,
@@ -3445,7 +3446,7 @@ const linkedMac = () => {
       const request = byRequest(String(args.clientRequestId));
       const threadId = mac.threads.get(request) ?? `mac-thread-${mac.threads.size + 1}`;
       mac.threads.set(request, threadId);
-      if (mac.keepsQuiet) return yield* Effect.never;
+      if (mac.keepsQuiet) yield* Deferred.await(mac.speaks);
       if (mac.losesReply) {
         mac.losesReply = false;
         mac.on = false;
@@ -4331,9 +4332,7 @@ it.effect(
             yield* pass(2);
             yield* runs.sweep;
             assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 1);
-            yield* inbox.done([said!.id]);
-            yield* pass(2);
-            yield* runs.sweep;
+            yield* runs.inboxDone({ ids: [said!.id], putAway: true });
             assert.deepStrictEqual(yield* studyOf(runId), [
               "failed",
               "cancelled",
@@ -4385,7 +4384,6 @@ it.effect("a message whose answer was lost stops no turn a person is in: they lo
         Effect.gen(function* () {
           const runs = yield* AutomationRuns.AutomationRuns;
           const workflows = yield* Workflows.Workflows;
-          const inbox = yield* AutomationInbox.AutomationInbox;
           const { runId } = yield* launch({ id });
           yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
           Object.assign(mac, {
@@ -4430,8 +4428,7 @@ it.effect("a message whose answer was lost stops no turn a person is in: they lo
           yield* runs.sweep;
           const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));
           assert.deepInclude(said?.mayStillWork, { machine: "Mac", notAsked: true });
-          yield* inbox.done([said!.id]);
-          yield* pass(2);
+          yield* runs.inboxDone({ ids: [said!.id], putAway: true });
           assert.deepStrictEqual(yield* studyOf(runId), [
             "failed",
             "cancelled",
@@ -4442,6 +4439,43 @@ it.effect("a message whose answer was lost stops no turn a person is in: they lo
         }),
       );
     }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a turn that starts after the Inbox was told its bot had stopped is still stopped", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    Object.assign(mac, { keepsQuiet: true, refusesStops: true });
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* pass(1);
+        assert.lengthOf(mac.launches, 1);
+        yield* Effect.forkChild(workflows.cancel(runId));
+        yield* pass(3);
+        yield* runs.sweep;
+        const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));
+        const refused = yield* Effect.flip(runs.inboxDone({ ids: [said!.id], putAway: true }));
+        assert.deepInclude(refused, { _tag: "AutomationRunError", code: "stepStarting" });
+        assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 1);
+
+        yield* Deferred.succeed(mac.speaks, undefined);
+        Object.assign(mac, { refusesStops: false, linkedAt: "2026-12-26T00:00:00.000Z" });
+        yield* pass(3);
+        yield* runs.sweep;
+        assert.deepInclude(mac.stops.at(-1), { threadId: "mac-thread-1", runId: "mac-run" });
+        assert.deepStrictEqual((yield* studyOf(runId)).slice(1), [
+          "cancelled",
+          undefined,
+          undefined,
+        ]);
+        assert.lengthOf(stillWorking(yield* inboxWhen(() => true)), 0);
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

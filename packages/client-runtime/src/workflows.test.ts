@@ -1,7 +1,10 @@
 import {
   applyWorkflowRunsUpdate,
+  AutomationRunError,
   WorkflowDoubtError,
   WorkflowMovedOnError,
+  WorkflowRequestError,
+  WorkflowStepStartingError,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
@@ -35,6 +38,8 @@ import {
   workflowResumeInput,
   workflowRunShown,
   workflowRunToAct,
+  isWorkflowAtWork,
+  isWorkflowRefusal,
   isWorkflowRunFinal,
   workflowRunRefreshKey,
   workflowRunChildren,
@@ -567,6 +572,22 @@ describe("workflowRunNow", () => {
   });
 });
 
+describe("isWorkflowAtWork", () => {
+  it("is false while a run waits for a person, a delay, its turn or a machine", () => {
+    const waits = (detail: string | null, startsWorkflow = false) =>
+      isWorkflowAtWork({ status: "waiting", detail }, startsWorkflow);
+    expect(isWorkflowAtWork({ status: "running", detail: null }, false)).toBe(true);
+    expect(isWorkflowAtWork({ status: "paused", detail: "agent study" }, false)).toBe(false);
+    expect(waits("agent study")).toBe(true);
+    for (const detail of ["ok", "asks ok", "sleep rest", "queue bots", "away study\nMac"]) {
+      expect(waits(detail)).toBe(false);
+    }
+    // The workflow a step runs goes on by itself, once it has its turn.
+    expect(waits("ship", true)).toBe(true);
+    expect(waits("queue bots", true)).toBe(false);
+  });
+});
+
 describe("workflowRunToAct", () => {
   const paused = run("r", { status: "paused", updatedAt: at(5) });
   it("knows a pause only from the steps read at that very pause, or a later one", () => {
@@ -598,7 +619,21 @@ describe("workflowNotDoneText", () => {
     expect(workflowNotDoneText("resume", doubt)).toMatch(/^This step may already be done/);
     const movedOn = new WorkflowMovedOnError({});
     expect(workflowNotDoneText("stop", movedOn)).toMatch(/so it was not stopped/);
+    expect(workflowNotDoneText("close", movedOn)).toMatch(/^This step was closed already/);
+    for (const starting of [
+      new WorkflowStepStartingError({}),
+      new AutomationRunError({ problem: "In English.", code: "stepStarting" }),
+    ]) {
+      expect(workflowNotDoneText("close", starting)).toMatch(/Try again in a minute\.$/);
+    }
+    expect(workflowNotDoneText("close", new AutomationRunError({ problem: "No." }))).toBeNull();
     expect(workflowNotDoneText("resume", new Error("No answer."))).toBeNull();
+  });
+
+  it("tells the server's no from an answer that never came", () => {
+    expect(isWorkflowRefusal(new WorkflowRequestError({ message: "no" }))).toBe(true);
+    expect(isWorkflowRefusal(new WorkflowDoubtError({ pausedAt: at(5) }))).toBe(true);
+    expect(isWorkflowRefusal(new Error("No answer."))).toBe(false);
   });
 });
 

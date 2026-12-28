@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
-import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { isWorkflowMovedOn } from "@yunoo/client-runtime/workflows";
 import {
   type AutomationFixItem,
   type AutomationId,
@@ -29,7 +27,7 @@ import { SelectButton } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { Choice, Field, Missing, StillToFill } from "./automationFields";
-import type { Outcome } from "./AutomationRunActions";
+import { type Outcome, outcomeOf } from "./AutomationRunActions";
 import { LabelsField, StateField, useNames } from "./AutomationStepPanel";
 import { servicePresentation, useProjectAt } from "./automationStepText";
 import { useWithheldField, useWithheldText } from "./withheldText";
@@ -281,7 +279,7 @@ export function useStepFix(props: {
       input: { ...pause, step: step.id, values: changed },
     });
     if (result._tag !== "Success") {
-      return isWorkflowMovedOn(squashAtomCommandFailure(result)) ? "movedOn" : "failed";
+      return outcomeOf(result);
     }
     const refused = result.value.problems;
     setProblems(new Map(refused.map(({ field, code }) => [field, code])));

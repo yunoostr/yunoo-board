@@ -225,6 +225,8 @@ export function BeatCard(props: {
   /** Null where this device cannot open the step's thread. */
   readonly onOpenThread: (() => void) | null;
   readonly onOpenRun: (runId: string) => void;
+  /** Closes the step, when its bot may still be at work. */
+  readonly close: ReactNode;
 }) {
   const theme = useTheme();
   const m = useMessages();
@@ -288,6 +290,7 @@ export function BeatCard(props: {
           {problem}
         </Text>
       ) : null}
+      {props.close}
       {answer === null ? <Facts facts={summary.facts} /> : null}
       {opener === null && child === null ? null : (
         <View layout={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>

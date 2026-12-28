@@ -24,6 +24,8 @@ const server = vi.hoisted(() => ({
   asked: [] as Array<unknown>,
   refresh: vi.fn(),
   confirm: vi.fn(async () => true),
+  /** Whether it takes its owner's word that a step has stopped. */
+  canClose: true,
 }));
 const allowed = Atom.make(true);
 
@@ -41,10 +43,18 @@ vi.mock(import("../../state/server"), async (original) => {
       workflowRun: (() => "run") as never,
       resumeWorkflowRun: command("resume"),
       cancelWorkflowRun: command("cancel"),
+      sayWorkflowStepStopped: command("close"),
       answerWorkflowQuestion: command("answer"),
     },
   };
 });
+vi.mock(import("../../state/entities"), async (original) => ({
+  ...(await original()),
+  useServerConfigs: () =>
+    new Map([
+      ["laptop", { environment: { capabilities: { workflowStepStopped: server.canClose } } }],
+    ]) as never,
+}));
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: ((asked: string | null) => ({
@@ -101,6 +111,19 @@ const failedOn = (failure: WorkflowStepFailure) => {
   return { run, steps: [step], children: [], references: [], questions: [] };
 };
 const unsure = failedOn({ code: "unavailable", service: "linear", unsure: true });
+const view = (shown: WorkflowRun, questions: ReadonlyArray<WorkflowQuestion> = []) => (
+  <ToastProvider>
+    <WorkflowRunFeed
+      environmentId={EnvironmentId.make("laptop")}
+      node={{ run: shown, children: [], questions } as never}
+      parent={null}
+      shownTab={null}
+      onSelect={() => {}}
+      onOpenThread={() => {}}
+      onOpenReference={() => {}}
+    />
+  </ToastProvider>
+);
 const feed = ({
   detail = unsure,
   hasMovedOn = false,
@@ -120,19 +143,7 @@ const feed = ({
 } = {}) => {
   Object.assign(server, { detail, hasMovedOn, error, isPending, asked: [] });
   server.refresh.mockClear();
-  return render(
-    <ToastProvider>
-      <WorkflowRunFeed
-        environmentId={EnvironmentId.make("laptop")}
-        node={{ run: shown, children: [], questions } as never}
-        parent={null}
-        shownTab={null}
-        onSelect={() => {}}
-        onOpenThread={() => {}}
-        onOpenReference={() => {}}
-      />
-    </ToastProvider>,
-  );
+  return render(view(shown, questions));
 };
 
 it("warns beside its button that a step may have written already", async () => {
@@ -254,6 +265,93 @@ it("stops a run at work as it is", async () => {
   });
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
   await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+});
+
+it.each([
+  ["completed", 1],
+  ["cancelled", 0],
+] as const)(
+  "tells a run that had ended by itself from one it stopped: %s",
+  async (status, says) => {
+    const working = { ...run, status: "running" as const };
+    await using screen = await feed({
+      detail: { run: working, steps: [], children: [], references: [], questions: [] },
+      shown: working,
+    });
+    // Asked about no pause, the server answers as if it had stopped the run.
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+    await screen.rerender(view({ ...working, status, endedAt: "2026-12-24T09:02:00.000Z" }));
+    await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^The run had already ended/)).toHaveLength(says);
+  },
+);
+
+it("shows the pause a run came to while its stop was being confirmed", async () => {
+  const working = { ...run, status: "running" as const };
+  const answer = Promise.withResolvers<boolean>();
+  server.confirm.mockReturnValueOnce(answer.promise);
+  await using screen = await feed({
+    detail: { run: working, steps: [], children: [], references: [], questions: [] },
+    shown: working,
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  server.detail = unsure;
+  await screen.rerender(view(run));
+  await expect.element(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+  answer.resolve(true);
+  await expect
+    .element(page.getByText(/^The run had already moved on, so it was not stopped/))
+    .toBeVisible();
+  expect(server.asked).toEqual([]);
+});
+
+const doubtful = (status: WorkflowRun["status"] = "cancelled") => {
+  const {
+    run: paused,
+    steps,
+    ...rest
+  } = failedOn({
+    code: "mayStillWork",
+    name: "Studio",
+    unsure: true,
+  });
+  const cancelled = { ...paused, status, detail: null, endedAt: PAUSED_AT };
+  const other = { ...steps[0]!, name: "other", failure: undefined };
+  return {
+    detail: { ...rest, run: cancelled, steps: [{ ...steps[0]!, kind: "agent" as const }, other] },
+    shown: cancelled,
+  };
+};
+const CLOSE = { name: "The work has stopped, close the step" };
+
+it("opens on the step in doubt of a cancelled run, and closes that one", async () => {
+  await using screen = await feed(doubtful());
+  await expect
+    .element(screen.getByText(/^Studio has not confirmed that this step stopped/).last())
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", CLOSE));
+  await expect
+    .poll(() => server.asked)
+    .toEqual([{ what: "close", input: { runId: "run-1", step: "ask" } }]);
+});
+
+it("says that the step was closed meanwhile", async () => {
+  await using screen = await feed({ ...doubtful(), hasMovedOn: true });
+  await userEvent.click(screen.getByRole("button", CLOSE));
+  await expect.element(page.getByText(/^This step was closed already/)).toBeVisible();
+  expect(server.refresh).toHaveBeenCalledTimes(1);
+});
+
+it("offers no close to a server that knows none", async () => {
+  server.canClose = false;
+  try {
+    await using screen = await feed(doubtful());
+    await expect.element(screen.getByText(/^Studio has not confirmed/).last()).toBeVisible();
+    await expect.element(screen.getByRole("button", CLOSE)).not.toBeInTheDocument();
+  } finally {
+    server.canClose = true;
+  }
 });
 
 it("keeps a reason typed and not sent when its run is left, and drops it once sent", async () => {
