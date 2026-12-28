@@ -29,6 +29,8 @@ export type PreviewStreamMessage =
       readonly status: "connecting" | "streaming" | "error";
       readonly detail?: string;
     }
+  /** `fatal` when the viewer never started. Anything else is only logged: the stream goes on. */
+  | { readonly type: "failure"; readonly fatal: boolean; readonly reason: string }
   | { readonly type: "unauthorized" }
   | { readonly type: "gone" }
   | ({ readonly type: "hostSetup" } & PreviewStreamHostSetup)
@@ -46,15 +48,10 @@ export type PreviewStreamMessage =
       readonly detail?: string;
     };
 
-export function previewStreamDocument(
-  configuration: string,
-  script: string,
-  stoppedDetail: string,
-) {
+export function previewStreamDocument(configuration: string, script: string) {
   const safeConfiguration = configuration.replace(/</g, "\\u003c");
   const safeScript = script.replace(/<\/script/gi, "<\\/script");
-  const safeStoppedDetail = JSON.stringify(stoppedDetail).replace(/</g, "\\u003c");
-  const failure = `window.ReactNativeWebView.postMessage(JSON.stringify({type:"status",status:"error",detail:${safeStoppedDetail}}));`;
+  const reportFailure = `function reportFailure(fatal,cause){window.ReactNativeWebView.postMessage(JSON.stringify({type:"failure",fatal:fatal,reason:String(cause)}));}`;
   // oxlint-disable-next-line yunoo/no-untranslated-copy -- WebView document markup
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
@@ -85,7 +82,7 @@ export function previewStreamDocument(
     padding: 0; margin: -1px; border: 0; overflow: hidden;
     clip: rect(0, 0, 0, 0); white-space: nowrap; font-size: 16px;
   }
-</style></head><body><script>window.addEventListener("error",function(){${failure}});window.addEventListener("unhandledrejection",function(){${failure}});\n${safeScript}\ntry{YunooPreviewStream.start(${safeConfiguration});}catch{${failure}}</script></body></html>`;
+</style></head><body><script>${reportFailure}window.addEventListener("error",function(event){reportFailure(false,event.error||event.message);});window.addEventListener("unhandledrejection",function(event){reportFailure(false,event.reason);});\n${safeScript}\ntry{YunooPreviewStream.start(${safeConfiguration});}catch(cause){reportFailure(true,cause);}</script></body></html>`;
 }
 
 export function previewStreamMessage(data: string): PreviewStreamMessage | null {

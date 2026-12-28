@@ -45,6 +45,17 @@ const cut = (
     return Workflow.suspend(instance);
   });
 
+/** Cuts the whole body once nothing in it is at work. */
+export const cutOnceIdle = Effect.fnUntraced(function* (
+  instance: WorkflowEngine.WorkflowInstance["Service"],
+  body: Fiber.Fiber<unknown, unknown>,
+) {
+  // A step may have begun since `idle` ended, before this fiber had its turn.
+  do yield* idle;
+  while (instance.activityState.count > 0);
+  return yield* cut(instance, body);
+});
+
 const make = () => {
   const runs = new Map<string, Waiting>();
   const enter = (runId: string) => {

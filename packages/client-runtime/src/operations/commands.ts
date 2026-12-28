@@ -187,6 +187,11 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
   readonly expectedGroup?: ThreadGroup | null;
 }
 
+export interface UpdateThreadQueueInput extends ThreadCommandInput {
+  /** Every thread it now waits for, not only the new ones. */
+  readonly waitsFor: ReadonlyArray<ThreadId>;
+}
+
 interface StartThreadBootstrap {
   readonly createThread?: {
     readonly projectId: ProjectId;
@@ -584,7 +589,14 @@ export const createThread = Effect.fn("EnvironmentCommands.createThread")(functi
 });
 
 function simpleThreadCommand(
-  type: "thread.archive" | "thread.unarchive" | "thread.settle" | "thread.pin" | "thread.unpin",
+  type:
+    | "thread.archive"
+    | "thread.unarchive"
+    | "thread.settle"
+    | "thread.pin"
+    | "thread.unpin"
+    | "thread.queue.start"
+    | "thread.queue.remove",
   input: ThreadCommandInput,
 ) {
   return allocateCommandId(input).pipe(
@@ -817,6 +829,32 @@ export const setThreadBot = Effect.fn("EnvironmentCommands.setThreadBot")(functi
     botId: input.botId,
   });
 });
+
+/** Starts a queued thread now, whatever it waits for. */
+export const startQueuedThread = Effect.fn("EnvironmentCommands.startQueuedThread")(function* (
+  input: ThreadCommandInput,
+) {
+  return yield* simpleThreadCommand("thread.queue.start", input);
+});
+
+/** Changes what a queued thread waits for, or puts back in the queue one that was removed. */
+export const updateThreadQueue = Effect.fn("EnvironmentCommands.updateThreadQueue")(function* (
+  input: UpdateThreadQueueInput,
+) {
+  return yield* dispatch({
+    type: "thread.queue.update",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    waitsFor: input.waitsFor,
+  });
+});
+
+/** Takes a thread out of the queue: it keeps its prompt and starts only by hand. */
+export const removeThreadFromQueue = Effect.fn("EnvironmentCommands.removeThreadFromQueue")(
+  function* (input: ThreadCommandInput) {
+    return yield* simpleThreadCommand("thread.queue.remove", input);
+  },
+);
 
 export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(function* (
   input: SetThreadGroupInput,

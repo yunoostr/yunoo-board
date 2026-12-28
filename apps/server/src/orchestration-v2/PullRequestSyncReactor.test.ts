@@ -165,6 +165,8 @@ function makeSummary(
 }
 
 interface HarnessOptions {
+  /** Threads that queued ones wait for. */
+  readonly awaited?: ReadonlyArray<ThreadId>;
   readonly invalidate?: PullRequestService.PullRequestService["Service"]["invalidate"];
   readonly batchesReads?: (input: PullRequestRef) => boolean;
   readonly snapshot: TestShellSnapshot;
@@ -240,6 +242,24 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
       subscribePullRequestStateChanges: Effect.succeed(Stream.empty),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
+      getQueuedThreads: () =>
+        Effect.succeed(
+          options.awaited === undefined
+            ? []
+            : [
+                {
+                  id: ThreadId.make("queued"),
+                  title: "Queued",
+                  archivedAt: null,
+                  settledOverride: null,
+                  queue: {
+                    queuedAt: NOW,
+                    waitsFor: options.awaited.map((threadId) => ({ threadId, title: threadId })),
+                    hold: { type: "threads", threadIds: options.awaited },
+                  },
+                },
+              ],
+        ),
       getThreadsWithPullRequests: (threadId) =>
         Queue.offer(snapshotReads, undefined).pipe(
           Effect.andThen(Ref.get(snapshots)),
@@ -826,6 +846,33 @@ describe("PullRequestSyncReactor", () => {
         assert.deepStrictEqual(
           (yield* Ref.get(fixture.summaryCalls)).map((call) => call.number).toSorted(),
           [5, 6, 7],
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("keeps reading a settled thread's links while a queued thread waits for it", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const settled = (id: string, number: number) =>
+        makeThread(id, {
+          settledOverride: "settled",
+          settledAt: "2026-08-21T00:00:00.000Z",
+          pullRequests: [makeLink(number, { state: "open" })],
+        });
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([settled("awaited", 5), settled("other", 6)]),
+        awaited: [ThreadId.make("awaited")],
+        summary: (input) => Effect.succeed(makeSummary(input, { state: "merged" })),
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        assert.deepStrictEqual(
+          (yield* Ref.get(fixture.syncCommands)).map(({ threadId, snapshot }) => [
+            threadId,
+            snapshot.state,
+          ]),
+          [[ThreadId.make("awaited"), "merged"]],
         );
       }).pipe(Effect.provide(fixture.layer));
     }),

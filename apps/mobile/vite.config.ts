@@ -18,6 +18,7 @@ const reactTests = [
   "src/features/automations/AutomationRunNow.test.tsx",
   "src/features/automations/AutomationRunScreen.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
+  "src/features/browser/PreviewStreamWebView.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
   "src/features/keyboard/hardwareKeyboardCommands.test.tsx",
@@ -114,6 +115,13 @@ export default defineConfig({
       {
         extends: true,
         plugins: [
+          {
+            // Metro builds this script; generate-device-stream.test.mjs runs the real one.
+            name: "mobile-preview-stream-script",
+            resolveId: (id) => (id === "@yunoo/mobile-preview-stream" ? `\0${id}` : undefined),
+            load: (id) =>
+              id === "\0@yunoo/mobile-preview-stream" ? 'export default "";' : undefined,
+          },
           {
             name: `mobile-release-react-compiler-${testPlatform}`,
             enforce: "pre",

@@ -364,6 +364,10 @@
       "types": "./src/promptLinks.ts",
       "import": "./src/promptLinks.ts"
     },
+    "./threadQueue": {
+      "types": "./src/threadQueue.ts",
+      "import": "./src/threadQueue.ts"
+    },
     "./threadLinks": {
       "types": "./src/threadLinks.ts",
       "import": "./src/threadLinks.ts"
