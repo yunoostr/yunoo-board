@@ -7,6 +7,7 @@ import {
   type WorkflowPauseNote,
   workflowResumeInput,
   workflowRunShown,
+  workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
 import {
   type EnvironmentId,
@@ -14,6 +15,7 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
+import { SquareIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -147,6 +149,80 @@ export function RunActions(props: {
         </p>
       )}
     </div>
+  );
+}
+
+/** Resumes a run that stopped with none of its steps failed: there is nothing to correct first. */
+export function ResumeRun(props: {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRunDetail["run"];
+  readonly onOver: (outcome: Outcome) => void;
+}) {
+  const gt = useGT();
+  const { environmentId, run } = props;
+  const mayResume = useAtomValue(serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId));
+  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { reportFailure: false });
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    const outcome = outcomeOf(
+      await resume({ environmentId, input: workflowResumeInput(run, null, false) }),
+    );
+    setBusy(false);
+    props.onOver(outcome);
+  };
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={busy || !mayResume || run.retired}
+      onClick={() => void send()}
+    >
+      {gt`Resume`}
+    </Button>
+  );
+}
+
+/** Stops a run that is at work or waits, once asked. */
+export function StopRun(props: {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRunDetail["run"];
+  readonly onOver: (outcome: Outcome) => void;
+}) {
+  const gt = useGT();
+  const { environmentId, run } = props;
+  const mayStop = useAtomValue(serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId));
+  const stop = useAtomCommand(serverEnvironment.cancelWorkflowRun, { reportFailure: false });
+  const [busy, setBusy] = useState(false);
+  const away = workflowWaitsFor(run);
+  const ask = async () => {
+    // Busy while the question is up, so a second click asks nothing more.
+    setBusy(true);
+    const sure = await (requestConfirmDialog(
+      away !== null
+        ? gt`Stop this run now? Its bot may still be at work on ${{ machine: away.machine }}, which is off. A stopped run cannot be resumed.`
+        : run.status === "paused"
+          ? gt`Stop this run now? A stopped run cannot be resumed.`
+          : gt`Stop this run now? What it is doing now may be done all the same. A stopped run cannot be resumed.`,
+      { variant: "destructive", confirmLabel: gt`Stop here` },
+    ) ?? Promise.resolve(false));
+    const outcome = sure
+      ? outcomeOf(await stop({ environmentId, input: workflowRunShown(run) }))
+      : null;
+    setBusy(false);
+    if (outcome !== null) props.onOver(outcome);
+  };
+  return (
+    <Button
+      size="xs"
+      variant="ghost-destructive"
+      className="ms-auto"
+      disabled={busy || !mayStop}
+      onClick={() => void ask()}
+    >
+      <SquareIcon aria-hidden className="size-2.5 fill-current" />
+      {gt`Stop`}
+    </Button>
   );
 }
 

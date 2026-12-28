@@ -21,6 +21,7 @@ import {
   type AutomationPublishInput,
   type AutomationSetEnabledInput,
   type AutomationStep,
+  type AutomationLossError,
   AutomationsDisabledError,
   AutomationStorageError,
   AutomationTrigger,
@@ -42,7 +43,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
-import { makeTaskStore, missedWhileOff, type TaskStore } from "./taskStore.ts";
+import { makeTaskStore, missedWhileOff, type TaskStore, waitingCalls } from "./taskStore.ts";
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -54,6 +55,7 @@ export type AutomationError =
   | AutomationGraphTooLargeError
   | AutomationConflictError
   | AutomationNotPublishedError
+  | AutomationLossError
   | AutomationStorageError;
 
 /**
@@ -89,12 +91,12 @@ export class Automations extends Context.Service<
     ) => Effect.Effect<Automation, AutomationError>;
     /**
      * The draft becomes the next version, unless one was published since `baseVersion`. What
-     * `alongside` writes is stored with it, or neither is; so is what `first` does to the draft
-     * before, which `input` then speaks of.
+     * `alongside` writes is stored with it, or neither is, as when it refuses; so is what `first`
+     * does to the draft before, which `input` then speaks of.
      */
     readonly publish: (
       input: AutomationPublishInput,
-      alongside?: (graph: AutomationGraph) => Effect.Effect<void, AutomationStorageError>,
+      alongside?: (graph: AutomationGraph) => Effect.Effect<void, AutomationError>,
       first?: Effect.Effect<void, AutomationError>,
     ) => Effect.Effect<Automation, AutomationError>;
     /**
@@ -146,7 +148,7 @@ export class Automations extends Context.Service<
     /** The scheduled tasks automations hold, whether the setting is on or not. */
     readonly tasks: Pick<
       TaskStore,
-      "all" | "due" | "nextDue" | "get" | "change" | "noteMissed" | "remove"
+      "all" | "due" | "nextDue" | "get" | "change" | "noteMissed" | "dropCall" | "remove"
     > & {
       /** Brings over what a start could not, and does nothing once all of it is. */
       readonly reconcile: Effect.Effect<void>;
@@ -326,7 +328,7 @@ const decodeHeldRuns = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ count: Schema.Number })),
 );
 
-const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
+export const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).byteLength;
 /**
@@ -614,10 +616,7 @@ const make = Effect.gen(function* () {
           t.last_run_status AS "taskRunStatus",
           t.last_run_error AS "taskRunError",
           ${missedWhileOff(sql)} AS "taskMissed",
-          (
-            SELECT COUNT(*) FROM scheduled_task_webhook_pending p
-            WHERE p.task_id = t.task_id AND p.state IN ('pending', 'dispatching')
-          ) AS "waitingCalls",
+          ${waitingCalls(sql, sql`t.task_id`)} AS "waitingCalls",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
@@ -706,7 +705,7 @@ const make = Effect.gen(function* () {
             taskRunStatus,
             taskRunError,
             taskMissed,
-            waitingCalls,
+            waitingCalls: callsWaiting,
             taskId,
             scheduleNextAt,
             taskNextAt,
@@ -772,7 +771,7 @@ const make = Effect.gen(function* () {
                 ? { missedWhileOff: true }
                 : {}),
               ...(taskId === null ? {} : { task: taskId }),
-              ...(waitingCalls === 0 ? {} : { waitingCalls }),
+              ...(callsWaiting === 0 ? {} : { waitingCalls: callsWaiting }),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),

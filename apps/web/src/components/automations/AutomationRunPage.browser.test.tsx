@@ -94,6 +94,8 @@ vi.mock(import("~/state/bots"), async (original) => ({
   useBotLayouts: () => [],
 }));
 
+vi.mock(import("~/state/linkedMachines"), () => ({ useLinkedMachines: () => new Map() }));
+
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => atelier,
@@ -746,6 +748,83 @@ it("asks again when the run went on while its stop was being confirmed", async (
   ]);
 });
 
+const study = {
+  id: "study",
+  title: "Relire",
+  type: "bot",
+  bot: "hugo",
+  environment: "studio",
+} satisfies AutomationRunSource["graph"]["steps"][number];
+const atWork = (detail: string, over: Partial<WorkflowRunDetail["run"]> = {}) =>
+  ran("waiting", [step("study", { kind: "agent", status: "running", endedAt: null })], {
+    detail,
+    ...over,
+  });
+
+it("says which machine a run waits for, and stops it once asked", async () => {
+  await using _window = await seed();
+  server.source = {
+    ...source(),
+    graph: { ...source().graph, steps: [study], links: [{ from: "trigger", to: "study" }] },
+  };
+  server.detail = atWork("away study\nStudio");
+  await using screen = await withDialog();
+  const status = screen.getByRole("status");
+  await expect.element(status.getByText(/^Waiting for Studio, which is off/)).toBeVisible();
+  await expect.element(card(screen, /Relire.*Waiting for Studio, which is off/)).toBeVisible();
+  await expect.element(screen.getByText(/at work/)).not.toBeInTheDocument();
+  await userEvent.click(card(screen, /Relire/));
+  await expect.element(panel().getByText(/^Studio is off/)).toBeVisible();
+
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/may still be at work on Studio/)).toBeVisible();
+  await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+  await expect.element(question).not.toBeInTheDocument();
+  expect(server.asked).toEqual([]);
+
+  server.refuse = true;
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+
+  server.refuse = false;
+  server.onAsk = () => nowRan(ran("cancelled", [], { endedAt: at(24, 16, 3) }));
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText(/^This run was stopped before the end/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const asked = { what: "cancel", input: { runId: "run-1" } };
+  expect(server.asked).toEqual([asked, asked]);
+});
+
+it("can be stopped at work, and says so in its history while it waits for a machine", async () => {
+  await using _window = await seed();
+  server.source = {
+    ...source(),
+    graph: { ...source().graph, steps: [study], links: [{ from: "trigger", to: "study" }] },
+  };
+  server.detail = atWork("agent study");
+  server.pages[""] = {
+    next: null,
+    entries: [
+      line("run-3", at(24, 14), { status: "waiting", detail: "away study\nStudio" }),
+      line("run-2", at(24, 13), { status: "waiting", detail: "agent study" }),
+    ],
+  };
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/may be done all the same/)).toBeVisible();
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await vi.waitFor(() =>
+    expect(server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]),
+  );
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("Waiting for Studio, which is off")).toBeVisible();
+  await expect.element(history.getByText("A bot is at work")).toBeVisible();
+});
+
 it("says what a service refused, in its words, and that nothing was written", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({
@@ -772,6 +851,36 @@ it("says a run had ended before it was stopped", async () => {
   await using screen = await withDialog();
   await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
   await expect.element(screen.getByText(/^The run had already ended/)).toBeVisible();
+});
+
+it.each([
+  { how: "ended before the confirmation", status: "completed", isLate: false },
+  { how: "ended, heard of after the answer", status: "completed", isLate: true },
+  { how: "stopped", status: "cancelled", isLate: true },
+] as const)("says whether a run at work was stopped or over: $how", async ({ status, isLate }) => {
+  await using _window = await seed();
+  const running = step("say", { status: "running", endedAt: null });
+  server.detail = ran("running", [...approved, running]);
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const confirm = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  await expect.element(confirm).toBeVisible();
+  const end = () =>
+    nowRan(ran(status, [...approved, step("say")], { endedAt: at(24, 16), updatedAt: at(24, 16) }));
+  if (!isLate) end();
+  // Asked about no pause, the server answers as if it had stopped the run.
+  await userEvent.click(confirm);
+  await vi.waitFor(() =>
+    expect(server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]),
+  );
+  if (isLate) end();
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  if (status === "completed") {
+    await expect.element(nothingLeft).toBeVisible();
+  } else {
+    await expect.element(screen.getByText(/was stopped before the end/)).toBeVisible();
+    await expect.element(nothingLeft).not.toBeInTheDocument();
+  }
 });
 
 it("does not say a run was resumed when it was stopped elsewhere", async () => {
@@ -940,14 +1049,16 @@ it.each([
   await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
 });
 
-it("says a run has stopped when none of its steps failed, and where to resume it", async () => {
+it("resumes a run that stopped with none of its steps failed", async () => {
   await using _window = await seed();
   server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
   await using screen = await render(<RoutedRun />);
   await expect.element(screen.getByText("This run has stopped before the end.")).toBeVisible();
+  const resume = screen.getByRole("status").getByRole("button", { name: "Resume" });
+  await expect.element(resume).toBeEnabled();
   await expect
-    .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
+    .element(screen.getByRole("status").getByRole("button", { name: "Stop" }))
+    .toBeEnabled();
   await expect.element(card(screen, /Poser les questions.*Stopped here/)).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
 
@@ -955,6 +1066,34 @@ it("says a run has stopped when none of its steps failed, and where to resume it
   await expect
     .element(screen.getByText(/before the end\. It tries again by itself today at 4:05/))
     .toBeVisible();
+
+  server.refuse = true;
+  await userEvent.click(resume);
+  await expect.element(screen.getByText("The run could not be resumed. Try again.")).toBeVisible();
+  server.refuse = false;
+  server.asked.length = 0;
+  const pausedAt = server.detail.run.updatedAt;
+  server.onAsk = () =>
+    nowRan(ran("running", [...approved, step("say", { status: "running", endedAt: null })]));
+  await userEvent.click(resume);
+  await expect.element(screen.getByText("Running…")).toBeVisible();
+  await expect.element(resume).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/could not be resumed/)).not.toBeInTheDocument();
+  expect(server.asked).toEqual([
+    { what: "resume", input: { runId: "run-1", pausedAt, isDoubtShown: false } },
+  ]);
+});
+
+it("does not resume a run whose version is no longer loaded, and says why", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })], {
+    retired: true,
+  });
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText(/version of the automation it follows/)).toBeVisible();
+  const banner = screen.getByRole("status");
+  await expect.element(banner.getByRole("button", { name: "Resume" })).toBeDisabled();
+  await expect.element(banner.getByRole("button", { name: "Stop" })).toBeEnabled();
 });
 
 it("says which paused workflow a step waits for, where to resume it, and that it was stopped", async () => {
@@ -983,7 +1122,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
     .toBeVisible();
   await expect
     .element(waits.getByRole("link", { name: "Open the workflow's run" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+    .toHaveAttribute("href", "/automations/mac/code?run=run-9");
   await expect.element(panel().getByRole("button", { name: /resume/i })).not.toBeInTheDocument();
 
   nowRan({
@@ -1005,7 +1144,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
       .getByRole("link", { name: "Open the workflow's run" })
       .elements()
       .map((link) => link.getAttribute("href")),
-  ).toEqual(["/workflows?env=mac&run=run-9", "/workflows?env=mac&run=run-10"]);
+  ).toEqual(["/automations/mac/code?run=run-9", "/automations/mac/code?run=run-10"]);
 
   const { pausedBelow: _, ...going } = server.detail;
   nowRan(going);
@@ -1024,7 +1163,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
     .toBeVisible();
   await expect
     .element(panel().getByRole("link", { name: "Open the workflow's run" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+    .toHaveAttribute("href", "/automations/mac/code?run=run-9");
 });
 
 it.each([

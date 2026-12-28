@@ -30,6 +30,7 @@ import {
   promptThread,
   BotThreadLink,
   type StepBots,
+  botNameOf,
 } from "./AutomationBotStep";
 import { SIDE_PANEL } from "./HistoryPages";
 import { itemName } from "./AutomationLastRun";
@@ -334,7 +335,7 @@ export function AutomationRunStep(props: {
   /** Its account works again: what is left is to resume it. */
   const ready = state === "failed" && awaitsResume(detail, connection);
   const restingBots = done.flatMap((each) =>
-    each.type === "bot" ? (botOf(props.bots, each)?.name ?? []) : [],
+    each.type === "bot" ? (botNameOf(props.bots, each) ?? []) : [],
   );
   /** What the app or the bot answered, to look for the cause. */
   const raw =
@@ -505,6 +506,11 @@ export function AutomationRunStep(props: {
             ))}
           </dl>
         )}
+        {run === null || run.awayOn === null || state !== "running" ? null : (
+          <Part title={gt`What it waits for`}>
+            <p>{gt`${{ machine: run.awayOn }} is off. The run goes on by itself once it is back.`}</p>
+          </Part>
+        )}
         {step?.type === "bot" && run !== null && state !== "failed" && state !== "cut" ? (
           <BotStepResult bots={props.bots} step={step} run={run} />
         ) : null}
@@ -614,19 +620,5 @@ export function AutomationRunStep(props: {
         </footer>
       ) : null}
     </aside>
-  );
-}
-
-/** Where a run that stopped on a step is resumed or stopped for good. */
-export function WorkflowsLink(props: {
-  readonly environmentId: EnvironmentId;
-  readonly runId: string;
-}) {
-  const gt = useGT();
-  return (
-    <Link to="/workflows" search={{ env: props.environmentId, run: props.runId }} className={LINK}>
-      {gt`Resume or stop it in Workflows`}
-      <ArrowUpRightIcon aria-hidden className="size-3.5" />
-    </Link>
   );
 }

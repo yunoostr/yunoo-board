@@ -43,6 +43,7 @@ import {
   BotThreadLink,
   BotTools,
   type StepBots,
+  botNameOf,
 } from "./AutomationBotStep";
 import type { CanvasNode, CanvasPath, Place } from "./automationCanvas.logic";
 import type { RanState } from "./automationRun.logic";
@@ -396,6 +397,7 @@ function BotStepCard(
   const gt = useGT();
   const { bots, ran, run, text, tried } = props;
   const bot = botOf(bots, props.step);
+  const botName = botNameOf(bots, props.step) ?? text.name;
   const brief = ran === undefined ? (tried?.step?.text ?? text.brief ?? "") : "";
   return (
     <div className={cn(cardLook(props), "hover:border-foreground/20")}>
@@ -426,7 +428,7 @@ function BotStepCard(
               (run === null || run.status === "done" || run.status === "waiting" ? (
                 text.line
               ) : (
-                <BotRunLine name={bot?.name ?? text.name} run={run} />
+                <BotRunLine name={botName} run={run} />
               ))}
           </span>
         </span>
@@ -447,7 +449,7 @@ function BotStepCard(
           className="flex w-full rounded-t-none border-t px-3.5 py-2 text-warning-foreground"
         >
           <span className="min-w-0 flex-1 truncate">
-            {gt`${{ name: bot?.name ?? text.name }} is waiting for your answer`}
+            {gt`${{ name: botName }} is waiting for your answer`}
           </span>
         </BotThreadLink>
       ) : null}

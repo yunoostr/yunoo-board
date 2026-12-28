@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { lossRefused, NO_LOSS, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   type Automation,
@@ -7,6 +8,7 @@ import {
   AutomationId,
   type AutomationInternet,
   AutomationNotFoundError,
+  type AutomationPublishLoss,
   AutomationRpcError,
   AutomationStorageError,
   type AutomationSummary,
@@ -26,6 +28,7 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
 import { automationEnvironment, readAutomationList } from "../../state/automations";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { sameGraph } from "./automationForReal.logic";
@@ -47,6 +50,8 @@ const isRefusal = Schema.is(AutomationRpcError);
 interface Asked {
   readonly now: AutomationSummary;
   readonly one: Automation;
+  /** What publishing gives up, as the server counted it; undefined for one that does not tell. */
+  readonly loss: AutomationPublishLoss | undefined;
 }
 interface Problem {
   readonly text: string;
@@ -66,7 +71,11 @@ export function AutomationPublishAgain(props: {
   readonly isAway: boolean;
   /** The list has something else to say of it by now: it was published, changed or paused. */
   readonly onHeard: (now: AutomationSummary) => void;
-  readonly onPublished: (now: AutomationSummary, answer: Automation) => void;
+  readonly onPublished: (
+    now: AutomationSummary,
+    answer: Automation,
+    loss: AutomationPublishLoss | undefined,
+  ) => void;
   /** Whether it was published is not known: only the list can tell. */
   readonly onUnsure: () => void;
 }) {
@@ -78,6 +87,10 @@ export function AutomationPublishAgain(props: {
   const readList = useAtomCommand(readAutomationList, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
+  const readLoss = useAtomCommand(automationEnvironment.readPublishLoss, { reportFailure: false });
+  const tellsLoss =
+    useEnvironmentServerConfig(environmentId)?.environment.capabilities.automationPublishLoss ===
+    true;
   const bots = useStepBots(environmentId);
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Why it was not published, or that nobody knows: said in the sheet. */
@@ -125,10 +138,13 @@ export function AutomationPublishAgain(props: {
         gt`A part of this automation is one this version cannot show. Publish it on a computer, where you can see it.`,
       );
     }
+    const told = tellsLoss ? await readLoss({ environmentId, input: { id } }) : null;
     setProblem(null);
-    setAsked({ now, one: one.value });
+    // Not read, it is taken for nothing: publishing is then refused with what it would be.
+    const loss = told === null ? undefined : told._tag === "Success" ? told.value : NO_LOSS;
+    setAsked({ now, one: one.value, loss });
   };
-  const publishAsked = async ({ now, one }: Asked) => {
+  const publishAsked = async ({ now, one, loss }: Asked) => {
     setProblem(null);
     // Its address can be opened or closed without changing its draft nor its version.
     const again = await read({ environmentId, input: { id } });
@@ -142,7 +158,7 @@ export function AutomationPublishAgain(props: {
     const { internet } = again.value;
     const { trigger } = one.draft.graph;
     if (closesAddress(internet, trigger) !== closesAddress(one.internet, trigger)) {
-      setAsked({ now, one: { ...one, internet } });
+      setAsked({ now, one: { ...one, internet }, loss });
       return setProblem({
         text: gt`It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.`,
         mayPublish: true,
@@ -150,14 +166,27 @@ export function AutomationPublishAgain(props: {
     }
     const result = await publish({
       environmentId,
-      input: { id, baseVersion: one.publishedVersion, revision: one.draft.revision },
+      input: {
+        id,
+        baseVersion: one.publishedVersion,
+        revision: one.draft.revision,
+        ...(loss === undefined ? {} : { agreed: loss }),
+      },
     });
     if (result._tag === "Success") {
       setAsked(null);
-      return props.onPublished(now, result.value);
+      return props.onPublished(now, result.value, loss);
     }
     const failure = squashAtomCommandFailure(result);
     if (isDeleted(failure)) return setProblem(deleted);
+    const more = lossRefused(failure);
+    if (more !== null) {
+      setAsked({ now, one, loss: more });
+      return setProblem({
+        text: gt`It was not published: more would be dropped than what you were told. Look at it, then publish.`,
+        mayPublish: true,
+      });
+    }
     props.onUnsure();
     const text = !isRefusal(failure)
       ? // Sent and never answered: asked again, it first reads whether it still has to be done.
@@ -222,7 +251,9 @@ function PublishSheet(props: {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const { bots, isBusy, problem } = props;
-  const { now, one } = props.asked;
+  const m = useMessages();
+  const { loss, now, one } = props.asked;
+  const lost = loss === undefined ? null : publishLossText(loss, m);
   const { graph } = one.draft;
   const trigger = useTriggerText(props.environmentId, one.services)(graph.trigger);
   const lines = useBySettings(graph, bots);
@@ -237,7 +268,8 @@ function PublishSheet(props: {
         : [
             gt`Its address closes to the Internet, because a call no longer starts it: online services can no longer call it.`,
           ]),
-    ...(now.publishGivesUp !== true
+    ...(lost === null ? [] : [lost]),
+    ...(loss !== undefined || now.publishGivesUp !== true
       ? []
       : [
           now.publishKeepsHeld === true

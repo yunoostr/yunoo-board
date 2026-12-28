@@ -2689,6 +2689,7 @@
   "6b02d0bb48326582": "Dodaj nazwę, prompt, projekt, model, prawidłowy harmonogram i w razie potrzeby ścieżkę checkoutu.",
   "8291edd601f8134e": "Projekt niedostępny",
   "064fe3bf831fc9ef": "Wybierz projekt w tym środowisku.",
+  "cd00cc7ea97fd2aa": "Zapisać zmiany?",
   "aed7d9326b2354d5": "Nie udało się zapisać zadania",
   "11a4cfb3a6ce7527": "To zadanie zmieniło się od czasu jego otwarcia. Otwórz je ponownie, aby zacząć od bieżącej wersji.",
   "39ca41c35271387c": "O konkretnej godzinie",
@@ -4440,6 +4441,20 @@
   "4cdb2df34a972b7a": "Przenieś najnowszą wymianę tego wątku do jej źródła",
   "2a91e070e09c10f2": "Commit, gałęzie, repozytoria",
   "0bd50ddaa62021e1": "Commit, pliki, gałęzie",
+  "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czeka: zostanie odrzucony i nigdy nie ruszy."],
+        "few": [["count"], " starty czekają: zostaną odrzucone i nigdy nie ruszą."],
+        "many": [["count"], " startów czeka: zostaną odrzucone i nigdy nie ruszą."],
+        "other": [["count"], " startu czeka: zostanie odrzucone i nigdy nie ruszy."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "To, co przyszło i nie zostało jeszcze odczytane, niczego nie uruchomi.",
   "ee478f4526b4ca8f": "Wątek",
   "e059497cb4d3306a": ["Wątek na ", ["machine"]],
   "921d084f1108785b": "Maszyna",
@@ -11741,6 +11756,7 @@
   "ef1f8206321b1c8a": "Ta wersja nie potrafi pokazać części tej automatyzacji. Opublikuj ją na komputerze, gdzie można ją zobaczyć.",
   "e40493d791423d3e": ["Nie opublikowano jej: ", ["problem"]],
   "73a678084fb841c7": "Nie opublikowano jej: w międzyczasie zmieniło się to, kto może wywołać jej adres. Sprawdź, co zmieni publikacja, a potem opublikuj.",
+  "feeed967137bc08c": "Nie opublikowano: odrzucono by więcej, niż podano. Sprawdź to, a potem opublikuj.",
   "8085c92047ea56db": "Nie nadeszła odpowiedź: mogła zostać opublikowana. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
   "db6dc83cb327adf2": "Mogła zostać opublikowana: komputer nie zdołał wszystkiego zapisać. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
   "546864fe9f9ce7ef": "Nie opublikowano jej: w międzyczasie została zmieniona lub opublikowana. Zamknij to i najpierw obejrzyj ją ponownie.",
@@ -12135,6 +12151,19 @@
   ],
   "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
+  "6d7fffa28578a614": ["czeka na komputer ", ["machine"], ", który jest wyłączony"],
+  "458d08077674d2a1": [
+    "Czeka na komputer ",
+    ["machine"],
+    ", który jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "defa206fa84fe475": [
+    "Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony."
+  ],
+  "b231efb274a0b4f9": "To, co teraz robi, może mimo to zostać wykonane.",
+  "904661024c1100b4": "Zatrzymaj to uruchomienie",
   "e5edc6e20534ba24": "czeka na swoją kolej",
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
   "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
@@ -12210,6 +12239,19 @@
   "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
   "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
   "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "odrzucono czekający start po zmianie automatyzacji",
+        "few": ["odrzucono ", ["count"], " czekające starty po zmianie automatyzacji"],
+        "many": ["odrzucono ", ["count"], " czekających startów po zmianie automatyzacji"],
+        "other": ["odrzucono ", ["count"], " czekającego startu po zmianie automatyzacji"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "to, co przyszło i nie zostało jeszcze odczytane przed zmianą automatyzacji, niczego nie uruchamia",
   "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
   "19bdf1a226d109ac": [
     ["project"],
@@ -15967,5 +16009,6 @@
     ["workflow"],
     "” może nadal pracować na ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać."
 }

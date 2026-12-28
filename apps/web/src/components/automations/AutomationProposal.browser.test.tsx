@@ -6,8 +6,10 @@ import {
   AutomationId,
   type AutomationListResult,
   type AutomationNames,
+  AutomationLossError,
   AutomationNotFoundError,
   type AutomationProblem,
+  type AutomationPublishLoss,
   type AutomationProposal,
   type AutomationProposalEnd,
   type AutomationSummary,
@@ -53,6 +55,7 @@ interface Call {
   readonly input: Partial<AutomationUpdateDraftInput> & {
     readonly id?: string;
     readonly stamp?: string;
+    readonly agreed?: AutomationPublishLoss;
     readonly enabled?: boolean;
     readonly request?: string;
     readonly botId?: string;
@@ -69,9 +72,13 @@ const server = vi.hoisted(() => ({
   fails: new Map<string, Error>(),
   /** Set, a draft being kept is answered only once this is over. */
   keepWaits: null as Promise<void> | null,
+  /** Set, a proposal is applied only once this is over. */
+  applyWaits: null as Promise<void> | null,
   /** Set, the automation is read only once this is over. */
   readWaits: null as Promise<void> | null,
   mayWrite: true,
+  /** What applying gives up, as counted when asked; null for a server that does not tell. */
+  loss: null as AutomationPublishLoss | null,
   /** Hugo itself has to ask before it acts. */
   isSupervised: false,
   /** The bot's thread as the app knows it; null when it does not. */
@@ -152,6 +159,15 @@ const end = (outcome: string) => {
 
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironment: ((environmentId: EnvironmentId) => ({
+    environmentId,
+    label: "Mac",
+    serverConfig: {
+      environment: {
+        capabilities: server.loss === null ? {} : { automationPublishLoss: true },
+      },
+    },
+  })) as never,
   useConnectedEnvironmentIds: () => ["mac" as EnvironmentId],
 }));
 vi.mock(import("~/state/automations"), async (original) => {
@@ -234,7 +250,9 @@ vi.mock("~/state/use-atom-command", () => ({
       server.fails.delete(command);
       return AsyncResult.failure(Cause.fail(failure));
     }
+    if (command === "read-publish-loss") return AsyncResult.success(server.loss);
     if (command === "keep-proposal") await server.keepWaits;
+    if (command === "apply-proposal") await server.applyWaits;
     if (command === "read") await server.readWaits;
     const { proposal } = server;
     if (command === "read-proposal") {
@@ -378,12 +396,14 @@ const freshStart = async () => {
   server.fails = new Map();
   server.mayWrite = true;
   server.keepWaits = null;
+  server.applyWaits = null;
   server.readWaits = null;
   server.isSupervised = false;
   server.shell = null;
   server.turns = [];
   server.names = null;
   server.summary = null;
+  server.loss = null;
   server.services = { p: { issues: "linear", pullRequests: "github" } };
   return { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
 };
@@ -822,6 +842,19 @@ it("applies a change and goes to its automation", async () => {
   expect(asked()).toEqual(["apply-proposal"]);
 });
 
+it("shows that it works while the server takes its time to apply a change", async () => {
+  await using _start = await freshStart();
+  const slow = Promise.withResolvers<void>();
+  server.applyWaits = slow.promise;
+  await using screen = await open(change());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await expect
+    .element(screen.getByRole("button", { name: "Loading Apply the changes" }))
+    .toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+});
+
 const listed = (extra: Partial<AutomationSummary> = {}): AutomationSummary => {
   const { draft: _draft, published: _published, ...summary } = owned(chain(study));
   return { ...summary, lastRun: null, ...extra };
@@ -921,6 +954,33 @@ it.each<{
   await userEvent.click(apply);
   await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
   expect(asked()).toEqual(["apply-proposal"]);
+});
+
+it("before it is applied, asks with what the server counts, and again when more came", async () => {
+  await using _start = await freshStart();
+  const losing = (starts: number) => ({ starts, deletesAddress: true, isMoreUnread: false });
+  server.loss = losing(1);
+  await using screen = await open(change());
+  const apply = screen.getByRole("button", { name: "Apply the changes" });
+  const one =
+    "Apply the changes?\nIts address will be deleted: calls to it will no longer start this task. 1 start is waiting: it will be dropped and will never go.";
+  {
+    using asks = confirmHost(false);
+    await userEvent.click(apply);
+    await vi.waitFor(() => expect(asks.questions).toEqual([one]));
+    await expect.element(apply).toBeEnabled();
+    expect(asked()).toEqual(["read-publish-loss"]);
+  }
+  server.fails.set("apply-proposal", new AutomationLossError({ loss: losing(2) }));
+  using asks = confirmHost(true);
+  await userEvent.click(apply);
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
+  expect(asks.questions).toEqual([one, expect.stringContaining("2 starts are waiting")]);
+  expect(
+    server.calls
+      .filter(({ command }) => command === "apply-proposal")
+      .map(({ input }) => input.agreed),
+  ).toEqual([losing(1), losing(2)]);
 });
 
 it("applies a change to a paused automation without turning it on, and says so", async () => {

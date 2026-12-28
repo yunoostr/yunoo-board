@@ -10673,6 +10673,17 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet: Er wird verworfen und nie ausgeführt."],
+        "other": [["count"], " Starts warten: Sie werden verworfen und nie ausgeführt."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Was eingegangen ist und noch nicht gelesen wurde, startet nichts.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -10954,6 +10965,33 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
+  "3dbab5a4b894c88b": "Sein Rechner ist aus",
+  "95cbe32b1799e0f1": [["machine"], " ist aus"],
+  "720f095c7420a9b2": "Der Rechner dieses Bots ist aus. Ein Lauf wartet bei diesem Schritt, bis er wieder da ist.",
+  "20de9284ef05a364": [
+    ["machine"],
+    " ist aus. Ein Lauf wartet bei diesem Schritt, bis der Rechner wieder da ist."
+  ],
+  "66bd5898a3ad733d": "Auf einem anderen Rechner",
+  "53158875ff4da837": ["Auf ", ["machine"]],
+  "610b14aff6b51a02": ["Wartet auf ", ["machine"], ", der Rechner ist aus"],
+  "622520d161141b28": [
+    "Diesen Lauf jetzt stoppen? Sein Bot arbeitet vielleicht noch auf ",
+    ["machine"],
+    ", der Rechner ist aus. Ein gestoppter Lauf kann nicht fortgesetzt werden."
+  ],
+  "5c9a6111b9bcfa95": "Diesen Lauf jetzt stoppen? Ein gestoppter Lauf kann nicht fortgesetzt werden.",
+  "b5429ebe8f76bb00": "Diesen Lauf jetzt stoppen? Was er gerade tut, wird vielleicht trotzdem ausgeführt. Ein gestoppter Lauf kann nicht fortgesetzt werden.",
+  "458d08077674d2a1": [
+    "Wartet auf ",
+    ["machine"],
+    ", der Rechner ist aus. Der Lauf geht von selbst weiter, sobald er wieder da ist."
+  ],
+  "526e330657719b79": [
+    ["machine"],
+    " ist aus. Der Lauf geht von selbst weiter, sobald der Rechner wieder da ist."
+  ],
+  "6d7fffa28578a614": ["wartet auf ", ["machine"], ", der Rechner ist aus"],
   "e5edc6e20534ba24": "wartet, bis sie an der Reihe ist",
   "4ec6ceda1d2dd6f9": "vor dem Ende angehalten",
   "5b48d414b9fa23be": [["problem"], ", neuer Versuch ", ["when"]],
@@ -11020,6 +11058,21 @@
   "db8da7f38d5e950a": "nicht gestartet, es schlug eine Stunde lang fehl",
   "526f7d8229febde6": "noch nicht gestartet, es schlägt seit einer Stunde fehl: Start, sobald es wieder geht",
   "322c6b92db96bad5": "aufgegeben, die Version, auf die der Start wartete, war nicht mehr lesbar",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "der wartende Start wurde verworfen, als die Automatisierung geändert wurde",
+        "other": [
+          "die ",
+          ["count"],
+          " wartenden Starts wurden verworfen, als die Automatisierung geändert wurde"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "was eingegangen und noch nicht gelesen war, als die Automatisierung geändert wurde, startet nichts",
   "74e5ec583e518cb4": "was einging, während die Automatisierung nicht lesbar war, startet nichts",
   "19bdf1a226d109ac": [
     ["project"],
@@ -21296,6 +21349,8 @@
   "6e6233b42c10bd09": "Diese Umgebung verwendet eine ältere Version von Yunoo. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
+  "cd00cc7ea97fd2aa": "Änderungen speichern?",
+  "e762366777a1fde3": "Änderungen speichern",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
   "11a4cfb3a6ce7527": "Diese Aufgabe wurde geändert, seit Sie sie geöffnet haben. Öffnen Sie sie erneut, um von der aktuellen Version auszugehen.",
   "9c285087ff3b7120": "Aufgabe bearbeiten",

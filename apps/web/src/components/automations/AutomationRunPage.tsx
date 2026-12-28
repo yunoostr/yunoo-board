@@ -9,7 +9,7 @@ import {
   type EnvironmentId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import { workflowMovedOnText } from "@yunoo/client-runtime/workflows";
+import { workflowMovedOnText, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
@@ -42,10 +42,11 @@ import {
   ranStep,
   ranTrigger,
   stoppedOn,
+  waitsForPerson,
 } from "./automationRun.logic";
-import { StopAgain } from "./AutomationRunActions";
+import { type Outcome, ResumeRun, StopAgain, StopRun } from "./AutomationRunActions";
 import type { StepDraft } from "./AutomationStepFix";
-import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
+import { AutomationRunStep, awaitsResume, useRanLine } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 import { useServiceConnection } from "./serviceConnection";
@@ -79,10 +80,7 @@ function RunCanvas(
   const { graph } = source;
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
     .data?.services;
-  const bots = useStepBots(
-    environmentId,
-    graph.steps.some((step) => step.type === "bot"),
-  );
+  const bots = useStepBots(environmentId, graph.steps);
   const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const ranLine = useRanLine();
   const opening = useOpening();
@@ -106,6 +104,26 @@ function RunCanvas(
   const isNow = movedOn !== null && detail.run.updatedAt !== movedOn.from;
   const { root } = canvasTree(graph);
   const item = source.item;
+  const away = workflowWaitsFor(detail.run);
+  const current = graph.steps.find((step) => {
+    const { state } = ranStep(detail, step);
+    return state === "running" || state === "waiting";
+  });
+  const onStopped = (outcome: Outcome) => {
+    props.onRefresh();
+    // A run that had already ended answers the same as one just stopped: its status tells which.
+    if (outcome === "done") setMovedOn({ asked: "stopped", from: "" });
+    if (outcome === "failed") setMovedOn({ asked: "failed", from: "" });
+    if (outcome === "movedOn") setMovedOn({ asked: "stop", from: detail.run.updatedAt });
+  };
+
+  const onResumed = (outcome: Outcome) => {
+    props.onRefresh();
+    // Resumed, the page itself says that the run goes on.
+    if (outcome === "done") setMovedOn(null);
+    if (outcome === "failed") setMovedOn({ asked: "notResumed", from: "" });
+    if (outcome === "movedOn") setMovedOn({ asked: "resume", from: detail.run.updatedAt });
+  };
 
   const answersOf = (step: AutomationStep): ReadonlyArray<string> => {
     if (step.type !== "bot") return [];
@@ -177,16 +195,41 @@ function RunCanvas(
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
       ) : detail.run.status === "paused" && failed === null ? (
-        <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 border-b px-6 py-2 text-sm">
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-6 py-2 text-sm"
+        >
           <p>
             {[
               gt`This run has stopped before the end.`,
               ...(detail.run.resumesAt === null
                 ? []
                 : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
+              ...(detail.run.retired
+                ? [
+                    gt`This run cannot be resumed: the version of the automation it follows is not loaded.`,
+                  ]
+                : []),
             ].join(" ")}
           </p>
-          <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
+          <div className="ms-auto flex items-center gap-2">
+            <ResumeRun environmentId={environmentId} run={detail.run} onOver={onResumed} />
+            <StopRun environmentId={environmentId} run={detail.run} onOver={onStopped} />
+          </div>
+        </div>
+      ) : detail.run.endedAt === null && failed === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-6 py-2 text-sm"
+        >
+          <p>
+            {away !== null
+              ? gt`Waiting for ${{ machine: away.machine }}, which is off. The run goes on by itself once it is back.`
+              : waitsForPerson(detail.run.status, detail.run.detail, current?.type)
+                ? gt`Waiting for your answer`
+                : gt`Running…`}
+          </p>
+          <StopRun environmentId={environmentId} run={detail.run} onOver={onStopped} />
         </div>
       ) : null}
       <div className="relative flex min-h-0 flex-1">
@@ -228,9 +271,11 @@ function RunCanvas(
             <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
-                : movedOn.asked === "resume"
-                  ? workflowMovedOnText("resume", m)
-                  : gt`The run had already ended: there was nothing left to stop.`}
+                : movedOn.asked === "notResumed"
+                  ? gt`The run could not be resumed. Try again.`
+                  : movedOn.asked === "resume"
+                    ? workflowMovedOnText("resume", m)
+                    : gt`The run had already ended: there was nothing left to stop.`}
             </Note>
           )
         ) : resumed === null || wasStopped || hasFailedAgain ? null : (
@@ -302,7 +347,7 @@ interface Resumed {
 
 /** A click that came after the run had left the pause it was about. */
 interface MovedOn {
-  readonly asked: "resume" | "stop" | "stopped" | "failed";
+  readonly asked: "resume" | "notResumed" | "stop" | "stopped" | "failed";
   /** The `updatedAt` it was asked about. */
   readonly from: string;
 }

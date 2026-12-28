@@ -58,6 +58,7 @@ const OPENS = [WS_METHODS.automationsSetHookInternet];
 const READS = [
   WS_METHODS.automationsList,
   WS_METHODS.automationsGet,
+  WS_METHODS.automationsPublishLoss,
   WS_METHODS.automationsNames,
   WS_METHODS.automationsExamples,
   WS_METHODS.automationsInboxSubscribe,

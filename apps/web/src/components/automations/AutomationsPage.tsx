@@ -166,7 +166,7 @@ function ProposalRow(props: {
   const navigate = useNavigate();
   const when = useWhen();
   const { environmentId, proposal } = props.entry;
-  const bots = useStepBots(environmentId, false);
+  const bots = useStepBots(environmentId, null);
   const bot = useProposalBotName(bots, proposal.botId);
   const kind = proposal.trigger === "pullRequestOpened" ? "pullRequests" : "issues";
   const servicesAt = useServicesAt(environmentId, props.services);

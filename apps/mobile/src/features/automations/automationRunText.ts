@@ -7,7 +7,7 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
-import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
+import { workflowPauseNote, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -326,6 +326,7 @@ export function useRunLine(environmentId: EnvironmentId) {
   return (run: AutomationHistoryRun): { readonly tone: LineTone; readonly text: string } => {
     const said = ((): { readonly tone: LineTone; readonly text: string } => {
       const never = notBegun(run);
+      const away = workflowWaitsFor(run);
       if (never !== null) return { tone: "nothing", text: never };
       switch (run.status) {
         case "running":
@@ -333,11 +334,16 @@ export function useRunLine(environmentId: EnvironmentId) {
         case "waiting":
           return waitsForPerson(run.status, run.detail, run.atType)
             ? { tone: "waiting", text: gt`waiting for your answer` }
-            : /^(agent|away) /.test(run.detail ?? "")
-              ? { tone: "running", text: gt`a bot is at work` }
-              : (run.detail ?? "").startsWith("queue ")
-                ? { tone: "running", text: gt`waiting for its turn` }
-                : { tone: "running", text: gt`waiting before it goes on` };
+            : away !== null
+              ? {
+                  tone: "running",
+                  text: gt`waiting for ${{ machine: away.machine }}, which is off`,
+                }
+              : (run.detail ?? "").startsWith("agent ")
+                ? { tone: "running", text: gt`a bot is at work` }
+                : (run.detail ?? "").startsWith("queue ")
+                  ? { tone: "running", text: gt`waiting for its turn` }
+                  : { tone: "running", text: gt`waiting before it goes on` };
         case "paused": {
           const why =
             run.failed === undefined
@@ -475,6 +481,16 @@ export function useEventLine() {
         return gt`not started yet, it has failed for an hour: it will start once it can`;
       case "givenUpByPublishing":
         return gt`given up, the version it waited on could no longer be read`;
+      case "droppedByPublishing":
+        return gt`${plural(
+          { count },
+          {
+            one: "the start that was waiting was dropped when the automation changed",
+            other: part`the ${{ count }} starts that were waiting were dropped when the automation changed`,
+          },
+        )}`;
+      case "notReadBefore":
+        return gt`what came in and was not read yet when the automation changed starts nothing`;
       case "notReadMeanwhile":
         return gt`what came in while the automation could not be read starts nothing`;
       case "uncheckedLabel":

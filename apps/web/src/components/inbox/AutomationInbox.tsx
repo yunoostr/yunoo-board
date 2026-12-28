@@ -60,7 +60,11 @@ function useOutcomeText(item: AutomationInboxItem) {
   if (item.kind === "message" && item.mayStillWork !== undefined) {
     return item.doneAt === null ? null : gt`The bot has stopped, or you said it has.`;
   }
-  if (item.kind === "message" && item.pausedWorkflow !== undefined) {
+  // Its run went on or ended: nobody put it away.
+  if (
+    item.kind === "message" &&
+    (item.pausedWorkflow !== undefined || item.waitsFor !== undefined)
+  ) {
     return item.doneAt === null ? null : gt`This message is put away.`;
   }
   if (item.kind !== "approval") {
@@ -122,6 +126,11 @@ function useItemTitle(item: AutomationInboxItem) {
           stepTitle === ""
             ? gt`A bot may still be at work on ${{ machine }}`
             : gt`The bot of the step “${{ step: stepTitle }}” may still be at work on ${{ machine }}`,
+        );
+      }
+      if (item.waitsFor !== undefined) {
+        return withheld(
+          gt`Waiting for ${{ machine: item.waitsFor.machine }}, which is off. The run goes on by itself once it is back.`,
         );
       }
       if (item.pausedWorkflow === undefined) return withheld(item.text);

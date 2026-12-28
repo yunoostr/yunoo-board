@@ -38,22 +38,30 @@ const disconnected = Effect.fail(
   }),
 );
 
+/**
+ * Whether the engine is away, and how: `true`, it turns each start down at once. `"lacking"`, it
+ * does not have the version yet, and a start is tried again for as long as it is with the real one.
+ */
+export type EngineAway = () => boolean | "lacking";
+
 /** The engine as the tasks find it: away, it says so for each start it is asked. */
-const engine = (isAway: () => boolean) =>
+const engine = (isAway: EngineAway) =>
   Layer.effect(
     Workflows.Workflows,
     Effect.map(Workflows.Workflows, (live) => ({
       ...live,
       start: (...input: Parameters<typeof live.start>) =>
-        Effect.suspend(() =>
-          isAway()
-            ? Effect.fail(
-                new Workflows.WorkflowInputError({
+        Effect.suspend(() => {
+          const away = isAway();
+          if (away === false) return live.start(...input);
+          return Effect.fail(
+            away === "lacking"
+              ? new Workflows.WorkflowNotRegisteredError({ workflow: input[0] })
+              : new Workflows.WorkflowInputError({
                   problem: "The workflow engine is still starting again. Try again in a moment.",
                 }),
-              )
-            : live.start(...input),
-        ),
+          );
+        }),
     })),
   );
 
@@ -63,7 +71,7 @@ const engine = (isAway: () => boolean) =>
  */
 export const taskServerLayer = <E = never, R = never>(
   settings: { readonly automationsEnabled: boolean },
-  isEngineAway: () => boolean = () => false,
+  isEngineAway: EngineAway = () => false,
   policy?: ManagedPolicyDocument,
   consent: Layer.Layer<
     WorkflowFilesConsent.WorkflowFilesConsent,

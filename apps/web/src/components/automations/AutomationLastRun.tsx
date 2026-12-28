@@ -19,7 +19,13 @@ import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { addressOf } from "./automationInfos";
-import { botOf, botStepRun, BotThreadLink, promptThread, type StepBots } from "./AutomationBotStep";
+import {
+  botNameOf,
+  botStepRun,
+  BotThreadLink,
+  promptThread,
+  type StepBots,
+} from "./AutomationBotStep";
 import {
   commentUrl,
   ranResults,
@@ -28,6 +34,7 @@ import {
   waitsForPerson,
 } from "./automationRun.logic";
 import { isSaidDone, useFailureText } from "./automationRunText";
+import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -101,7 +108,9 @@ export function useRunDetail(environmentId: EnvironmentId, runId: string | null)
           threadId: ThreadId.make(working.threadId),
         },
   );
-  if (detail === null || working === undefined || thread === null) return detail;
+  // Its machine is off: what the thread was last known to do is from before.
+  if (detail === null || workflowWaitsFor(detail.run) !== null) return detail;
+  if (working === undefined || thread === null) return detail;
   const asks = thread.hasPendingUserInput || thread.hasPendingApprovals;
   return {
     ...detail,
@@ -145,8 +154,9 @@ export function AutomationLastRun(props: {
   if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
   const { run } = detail;
   const asking = graph.steps.find((step) => run.detail === `asks ${step.id}`);
-  const asker = asking?.type === "bot" ? botOf(props.bots, asking) : undefined;
+  const asker = asking?.type === "bot" ? botNameOf(props.bots, asking) : undefined;
   const going = run.endedAt === null;
+  const away = workflowWaitsFor(run);
   const last = listed?.automations.find((each) => each.id === props.automationId)?.lastRun;
   // The run is over once the prompt is sent: how the agent's turn went is told with the automation.
   const unfinished = last?.status === "unfinished" && last.runId === run.runId;
@@ -162,7 +172,7 @@ export function AutomationLastRun(props: {
   const failed = graph.steps.find((step) =>
     detail.steps.some((each) => each.name === step.id && each.status === "failed"),
   );
-  const unable = failed?.type === "bot" ? (botOf(props.bots, failed)?.name ?? gt`A bot`) : null;
+  const unable = failed?.type === "bot" ? (botNameOf(props.bots, failed) ?? gt`A bot`) : null;
   const ago = (() => {
     const minutes = Math.max(
       0,
@@ -177,7 +187,8 @@ export function AutomationLastRun(props: {
   const results = ranResults(graph, detail, source?.trigger ?? null);
   const all = graph.steps.flatMap((step) => {
     const ran = detail.steps.filter((each) => ranAs(step, each.name));
-    if (ran.length === 0) return [];
+    // The first line says it waits: it is not at work.
+    if (ran.length === 0 || away?.step === step.id) return [];
     const touched = touchedBy(step, detail, addressOf(step, results));
     const item = touched === undefined ? on : itemName(touched);
     const status = ran.some((each) => each.status === "failed")
@@ -185,7 +196,7 @@ export function AutomationLastRun(props: {
       : ran.some((each) => each.status === "running")
         ? ("running" as const)
         : ("done" as const);
-    const name = step.type === "bot" ? (botOf(props.bots, step)?.name ?? gt`A bot`) : null;
+    const name = step.type === "bot" ? (botNameOf(props.bots, step) ?? gt`A bot`) : null;
     const result = ran.find((each) => each.name === step.id)?.result;
     const wroteNothing = Option.isSome(isEmptyWrite(result));
     const action =
@@ -236,20 +247,22 @@ export function AutomationLastRun(props: {
             : waiting
               ? asker !== undefined
                 ? on === null
-                  ? gt`${{ name: asker.name }} is waiting for your answer`
-                  : gt`${{ name: asker.name }} is waiting for your answer about ${{ item: on }}`
+                  ? gt`${{ name: asker }} is waiting for your answer`
+                  : gt`${{ name: asker }} is waiting for your answer about ${{ item: on }}`
                 : on === null
                   ? gt`Waiting for your answer`
                   : gt`Waiting for your answer about ${{ item: on }}`
-              : going
-                ? on === null
-                  ? gt`Running…`
-                  : gt`Running on ${{ item: on }}…`
-                : unfinished
-                  ? gt`Prompt sent ${{ when: ago }}, but the agent did not finish`
-                  : on === null
-                    ? gt`Ran ${{ when: ago }}`
-                    : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
+              : away !== null
+                ? gt`Waiting for ${{ machine: away.machine }}, which is off`
+                : going
+                  ? on === null
+                    ? gt`Running…`
+                    : gt`Running on ${{ item: on }}…`
+                  : unfinished
+                    ? gt`Prompt sent ${{ when: ago }}, but the agent did not finish`
+                    : on === null
+                      ? gt`Ran ${{ when: ago }}`
+                      : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
         </span>
         {unanswered === undefined || unanswered === null ? null : (
           <BotThreadLink

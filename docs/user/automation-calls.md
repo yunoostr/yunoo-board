@@ -24,7 +24,7 @@ Yunoo opens the address with Tailscale 1.102 or later, on the machine Yunoo runs
 
 Turn on **Check the signature of calls** when your service signs them. A call that is not signed with your key starts nothing. If your service cannot sign, Yunoo asks you to accept calls without a signature, for this automation only.
 
-If you apply a version that no longer checks signatures, or no longer starts on a call, the address closes. Yunoo tells you before, and writes it in the history.
+If you apply a version that no longer checks signatures, or no longer starts on a call, the address closes. Yunoo tells you before, and writes it in the history. The same goes for calls that were still waiting to start it: they are dropped for good, and Yunoo tells you how many before you apply.
 
 ## When it is closed
 
