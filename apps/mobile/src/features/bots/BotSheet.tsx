@@ -82,27 +82,27 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
       />
       <View className="mt-2">
         {tab === "threads" ? (
-          content.threads.length === 0 ? (
+          content.tasks.length === 0 ? (
             <Empty text={gt`${{ name }} has no other thread yet.`} />
           ) : (
             <>
-              {content.threads.map((thread) => (
+              {content.tasks.map((task) => (
                 <BotTaskReadOnlyRow
-                  key={thread.id}
-                  thread={thread}
+                  key={task.thread.id}
+                  task={task}
                   now={now}
                   onPress={() =>
                     open({
                       name: "Thread",
                       params: {
-                        environmentId: String(thread.environmentId),
-                        threadId: String(thread.id),
+                        environmentId: String(task.thread.environmentId),
+                        threadId: String(task.thread.id),
                       },
                     })
                   }
                 />
               ))}
-              {content.moreThreads ? (
+              {content.moreTasks ? (
                 <Pressable
                   accessibilityRole="link"
                   className="py-3 active:opacity-60"

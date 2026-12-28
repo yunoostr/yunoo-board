@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botMood, needsDecision, type BotMood } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -7,6 +6,7 @@ import { Pressable, View } from "react-native";
 import type { EnvironmentThreadSearchMatch } from "@yunoo/client-runtime/state/thread-search";
 
 import { BotFace } from "../../components/BotFace";
+import { ThreadDot, useThreadDot } from "../../components/ThreadDot";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
@@ -28,55 +28,19 @@ import { ThreadListV2PendingRow } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import { threadHasUnseenCompletion } from "../threads/threadListV2";
 import { EnvironmentBadge } from "./BotRows";
-import { SelectionCheckbox, ThreadGestureRow, useTimeText } from "./ThreadGestureRow";
+import {
+  SelectionCheckbox,
+  ThreadGestureRow,
+  TitleLineSlot,
+  useTimeText,
+  useTitleLine,
+} from "./ThreadGestureRow";
+import { threadRowIsFaded } from "./bot-page.logic";
 import { threadActivityAt } from "./bots-list.logic";
 import { useThreadRowActions } from "./useWithoutBotRows";
 
-const FACE_SIZE = 40;
-
-const DOT_CLASS: Partial<Record<BotMood, string>> = {
-  working: "bg-adaptive-emerald-600-400",
-  waiting: "bg-amber-400",
-  error: "bg-red-500",
-};
-
-/**
- * The round face of a thread: a speech bubble, or the face of its bot, with the state of the
- * thread as a dot on it.
- */
-function ThreadFace(props: { readonly mood: BotMood | null; readonly bot?: DirectoryBot | null }) {
-  const dot = props.mood === null ? undefined : DOT_CLASS[props.mood];
-  return (
-    <View
-      className={cn("items-center justify-center rounded-full", !props.bot && "bg-subtle")}
-      style={{ width: FACE_SIZE, height: FACE_SIZE }}
-    >
-      {props.bot ? (
-        <BotFace
-          environmentId={props.bot.environmentId}
-          bot={props.bot.bot}
-          mood={props.mood ?? "idle"}
-          size={FACE_SIZE}
-        />
-      ) : (
-        <SymbolView
-          name="bubble.left"
-          size={20}
-          tintColorClassName="accent-foreground-muted"
-          type="monochrome"
-        />
-      )}
-      {dot === undefined ? null : (
-        <View
-          className={cn(
-            "absolute bottom-0 right-0 size-3 rounded-full border-2 border-screen",
-            dot,
-          )}
-        />
-      )}
-    </View>
-  );
-}
+/** Within the title's line. */
+const INLINE_FACE_SIZE = 22;
 
 /** The linked pull request as a small badge that opens its page, as on the thread list's rows. */
 function PullRequestBadge(props: {
@@ -125,25 +89,49 @@ function PullRequestBadge(props: {
   );
 }
 
-/** The row's shape: the face, a title line with its badge, a second line, and the time with a marker. */
+/** The row's shape: what stands before the title, the title with its badges, a second line, the time. */
 function MessengerRow(props: {
   readonly input: ThreadRowBodyInput;
-  readonly face: ReactNode;
+  /** The thread's dot, or the icon of a task that is no thread yet. */
+  readonly lead: ReactNode;
+  /** The bot of a thread a search found, just before the title. */
+  readonly face?: ReactNode;
   readonly title: string;
   readonly environmentBadge: ReactNode;
   /** The linked pull request, after the title. */
   readonly pullRequest?: ReactNode;
+  /** Null leaves the title alone. */
   readonly detail: ReactNode;
-  readonly time: string;
+  /** Null for a thread that has not started. */
+  readonly time: string | null;
   /** The thread open next to the list, on a wide screen. */
   readonly selected?: boolean;
   readonly unread: boolean;
-  readonly decision: boolean;
   readonly dimmed: boolean;
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
 }) {
-  const gt = useGT();
+  const { largeText } = useTitleLine();
+  const end =
+    props.time === null && !props.unread ? null : (
+      <View
+        className={
+          largeText
+            ? "flex-row items-center gap-3"
+            : "items-end gap-1.5 self-stretch justify-between py-0.5"
+        }
+      >
+        <Text
+          className={cn(
+            "text-[15px] tabular-nums",
+            props.unread ? "text-primary-text" : "text-foreground-muted",
+          )}
+        >
+          {props.time}
+        </Text>
+        {props.unread ? <View className="size-3 rounded-full bg-primary" /> : null}
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole={props.input.selection === null ? "button" : "checkbox"}
@@ -153,7 +141,7 @@ function MessengerRow(props: {
       accessibilityActions={props.input.accessibilityActions}
       onAccessibilityAction={props.input.onAccessibilityAction}
       className={cn(
-        "flex-row items-center gap-3 px-5 py-2.5 active:opacity-70",
+        "flex-row items-start gap-3 px-5 py-2.5 active:opacity-70",
         props.selected ? "bg-thread-selected" : "bg-screen",
         props.dimmed && "opacity-55",
       )}
@@ -161,13 +149,16 @@ function MessengerRow(props: {
       onLongPress={props.onLongPress}
     >
       {props.input.selection === null ? null : (
-        <SelectionCheckbox checked={props.input.selection.checked} />
+        <TitleLineSlot>
+          <SelectionCheckbox checked={props.input.selection.checked} />
+        </TitleLineSlot>
       )}
-      {props.face}
+      <TitleLineSlot>{props.lead}</TitleLineSlot>
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-2">
+          {props.face}
           <Text
-            numberOfLines={1}
+            numberOfLines={largeText ? 2 : 1}
             className={cn(
               "shrink text-lg font-yunoo-bold",
               props.selected ? "text-thread-selected-foreground" : "text-foreground",
@@ -178,70 +169,21 @@ function MessengerRow(props: {
           {props.environmentBadge}
           {props.pullRequest}
         </View>
-        <Text
-          numberOfLines={1}
-          className={cn(
-            "text-[15px]",
-            props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted",
-          )}
-        >
-          {props.detail}
-        </Text>
-      </View>
-      <View className="items-end gap-1.5 self-stretch justify-between py-0.5">
-        <Text
-          className={cn(
-            "text-[15px] tabular-nums",
-            props.unread ? "text-primary-text" : "text-foreground-muted",
-          )}
-        >
-          {props.time}
-        </Text>
-        {props.decision ? (
-          <View
-            accessibilityLabel={gt`Decision waiting`}
-            className="h-6 min-w-6 items-center justify-center rounded-full bg-amber-400 px-1.5"
+        {props.detail === null ? null : (
+          <Text
+            numberOfLines={1}
+            className={cn(
+              "text-[15px]",
+              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted",
+            )}
           >
-            <Text className="text-sm font-yunoo-bold text-black">1</Text>
-          </View>
-        ) : props.unread ? (
-          <View className="size-3 rounded-full bg-primary" />
-        ) : null}
+            {props.detail}
+          </Text>
+        )}
+        {largeText ? end : null}
       </View>
+      {largeText ? null : end}
     </Pressable>
-  );
-}
-
-function ThreadDetail(props: {
-  readonly mood: BotMood;
-  readonly project: string | null;
-  readonly message: string;
-}) {
-  const gt = useGT();
-  const lead =
-    props.mood === "working"
-      ? {
-          text: gt({ context: "a thread's status, leads its last message" })`Working`,
-          className: "text-adaptive-emerald-600-400",
-        }
-      : props.mood === "waiting"
-        ? {
-            text: gt({ context: "a thread's status, leads its last message" })`Your turn`,
-            className: "text-warning-foreground",
-          }
-        : props.mood === "error"
-          ? {
-              text: gt({ context: "a thread's status, leads its last message" })`Error`,
-              className: "text-danger-foreground",
-            }
-          : null;
-  const rest = [props.project, props.message].filter((text) => text !== null && text !== "");
-  return (
-    <>
-      {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
-      {lead && rest.length > 0 ? " · " : null}
-      {rest.join(" · ")}
-    </>
   );
 }
 
@@ -252,7 +194,7 @@ export function WithoutBotThreadRow(props: {
   readonly showEnvironment: boolean;
   /** The thread open next to the list (a wide screen), whose row is highlighted. */
   readonly selected: boolean;
-  /** Set on a search result: the bot whose face the thread shows. */
+  /** Set on a search result: the bot whose face stands before the title. */
   readonly bot: DirectoryBot | null;
   /** Set on a thread a search found by its messages: the excerpt, and the message to open. */
   readonly match: EnvironmentThreadSearchMatch | null;
@@ -261,7 +203,9 @@ export function WithoutBotThreadRow(props: {
   const { thread, now, match } = props;
   const actions = useThreadRowActions();
   const message = thread.source.latestVisibleMessage;
-  const mood = botMood([thread], now);
+  const dot = useThreadDot(thread);
+  const queued = dot.state.dot === "queued";
+  const { dotSize } = useTitleLine();
   const pr = useThreadPr(thread);
   const openThread = (opened: EnvironmentThreadShell) => {
     if (match?.messageId) {
@@ -277,11 +221,20 @@ export function WithoutBotThreadRow(props: {
       showEnvironment={props.showEnvironment}
       selected={props.selected}
       onSelectThread={openThread}
+      dotLabel={dot.label}
       renderBody={(input, info) => (
         <MessengerRow
           input={input}
+          lead={<ThreadDot state={dot.state} size={dotSize} />}
           face={
-            <ThreadFace mood={mood === "idle" || mood === "done" ? null : mood} bot={props.bot} />
+            props.bot === null ? null : (
+              <BotFace
+                environmentId={props.bot.environmentId}
+                bot={props.bot.bot}
+                mood="idle"
+                size={INLINE_FACE_SIZE}
+              />
+            )
           }
           title={thread.title}
           selected={props.selected}
@@ -309,18 +262,15 @@ export function WithoutBotThreadRow(props: {
                 selected={props.selected}
                 compact
               />
-            ) : (
-              <ThreadDetail
-                mood={mood}
-                project={info.projectTitle ?? null}
-                message={message?.text.trim().replace(/\s+/g, " ") ?? ""}
-              />
+            ) : queued ? null : (
+              [info.projectTitle, message?.text.trim().replace(/\s+/g, " ")]
+                .filter(Boolean)
+                .join(" · ")
             )
           }
-          time={info.time}
+          time={queued ? null : info.time}
           unread={threadHasUnseenCompletion(thread) || info.woke}
-          decision={needsDecision(thread) === true}
-          dimmed={info.snoozed || info.settled}
+          dimmed={threadRowIsFaded(dot.state.dot, info)}
         />
       )}
     />
@@ -344,6 +294,7 @@ export function WithoutBotPendingRow(props: {
         scopedProjectKey(task.environmentId, task.projectId),
     ) ?? null;
   const time = useTimeText(task.createdAt, props.now);
+  const { dotSize } = useTitleLine();
   const state =
     task.kind === "draft" ? gt({ context: "a task not sent yet" })`Draft` : gt`Sends on reconnect`;
   return (
@@ -363,13 +314,19 @@ export function WithoutBotPendingRow(props: {
       renderBody={(input) => (
         <MessengerRow
           input={input}
-          face={<ThreadFace mood={null} />}
+          lead={
+            <SymbolView
+              name="bubble.left"
+              size={dotSize}
+              tintColorClassName="accent-foreground-muted"
+              type="monochrome"
+            />
+          }
           title={task.title}
           environmentBadge={null}
           detail={[state, project?.title].filter(Boolean).join(" · ")}
           time={time}
           unread={false}
-          decision={false}
           dimmed={false}
         />
       )}

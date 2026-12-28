@@ -320,6 +320,8 @@ export function threadListV2RowAccessibilityLabel(
     readonly providerNameLabel: string | null;
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
+    /** Set where the row leads with its thread's dot: the dot's name, said before the title. */
+    readonly dot?: { readonly label: string; readonly unread: boolean } | undefined;
   },
   resolve: MessageResolver = m,
 ): string {
@@ -329,10 +331,14 @@ export function threadListV2RowAccessibilityLabel(
       ? (input.snoozeWakeLabel ?? input.timeLabel)
       : input.woke
         ? resolve(msg({ context: "thread came back from snooze" })`Woke`)
-        : (input.statusLabel ?? input.timeLabel);
+        : ((input.dot ? undefined : input.statusLabel) ?? input.timeLabel);
   // Leaves out empty parts, such as a ready row's time label while its Done is hidden.
   return [
+    input.dot?.label,
     input.title,
+    input.dot?.unread
+      ? resolve(msg({ context: "a bot's last message was not read" })`Unread`)
+      : null,
     meta,
     input.providerNameLabel,
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,

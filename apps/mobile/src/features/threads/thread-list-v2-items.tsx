@@ -1164,6 +1164,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
   /** What a screen reader says for the row, in place of the thread list's own. */
   readonly accessibilityLabel?: string;
+  /** The name of the dot `renderBody` draws, said before the title in place of the status. */
+  readonly dotLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1295,6 +1297,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       providerNameLabel,
       hasQueuedMessages: props.hasQueuedMessages === true,
       regeneratingTitle: isRegeneratingTitle,
+      dot:
+        props.dotLabel === undefined
+          ? undefined
+          : { label: props.dotLabel, unread: threadHasUnseenCompletion(thread) },
     },
     m,
   );
