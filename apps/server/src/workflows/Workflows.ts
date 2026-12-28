@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import type { WebhookRequest } from "./triggers.ts";
+import type { WorkflowDefinition } from "./workflow.ts";
 import type * as WorkflowStore from "./WorkflowStore.ts";
 
 /** Hook ids of workflows start with this; a scheduled task's hook id never does. */
@@ -61,12 +62,13 @@ export class WorkflowRunNotFoundError extends Schema.TaggedError<WorkflowRunNotF
 }
 
 /**
- * Whether an engine only stands in for one that did not start. What it runs is not what was asked
- * for, or nothing at all, so what it does not know is not taken for removed.
+ * Whether a workflow that an engine is not given may exist all the same: what defines it could not
+ * be read, or the engine only stands in for one that did not start. It is not taken for removed.
  */
-export const StandsIn = Context.Reference<boolean>("yunoo/workflows/StandsIn", {
-  defaultValue: () => false,
-});
+export const MayExist = Context.Reference<(workflow: string) => boolean>(
+  "yunoo/workflows/MayExist",
+  { defaultValue: () => () => false },
+);
 
 export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()(
   "WorkflowInputError",
@@ -332,6 +334,22 @@ export class Workflows extends Context.Service<
     readonly sweep: Effect.Effect<void>;
   }
 >()("yunoo/workflows/Workflows") {}
+
+/** Changes what an engine runs while it is up. Absent from one that was started with nothing. */
+export class LiveVersions extends Context.Service<
+  LiveVersions,
+  {
+    /**
+     * Runs `definitions` from now on, all of them or, when this fails, none of the change. A step
+     * under way ends on the code it began with, once, and its run takes the new code from its next
+     * step. A version left out takes no start any more, and stays until its last run is over. It
+     * reads `MayExist`, as an engine that starts does.
+     */
+    readonly replace: (definitions: ReadonlyArray<WorkflowDefinition>) => Effect.Effect<void>;
+    /** The versions it runs, by engine tag, those left out that still have runs among them. */
+    readonly tags: Effect.Effect<ReadonlySet<string>>;
+  }
+>()("yunoo/workflows/Workflows/LiveVersions") {}
 
 const refuse = Effect.fn("Workflows.disabled")(function* () {
   return yield* new WorkflowInputError({
