@@ -4926,10 +4926,10 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Ten krok może nadal działać na ",
     ["machine"],
-    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam pracę."
   ],
@@ -12014,10 +12014,10 @@
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
   ],
-  "22bcc71c34dd3ae7": [
-    "Przebieg zatrzymano, ale ",
+  "21951c03b2eee137": [
+    "Przebieg zatrzymano, ale bot może nadal pracować na ",
     ["machine"],
-    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ". Yunoo go nie zatrzymuje, bo ktoś mógł napisać w tym samym wątku. Otwórz ten wątek na ",
     ["machine"],
     " i w razie potrzeby zatrzymaj tam bota."
   ],
@@ -15948,5 +15948,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
+  ],
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
   ]
 }

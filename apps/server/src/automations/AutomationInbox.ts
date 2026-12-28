@@ -1377,31 +1377,50 @@ const make = Effect.gen(function* () {
               json_extract(body_json, '$.waitsFor'), json_extract(body_json, '$.mayStillWork')
             ) IS NOT NULL
         `;
+        const mask = yield* secrets;
+        // A workflow's run is told by the automation nearest above it that started it.
         const unstopped = yield* sql<{
           readonly runId: string;
           readonly automationId: string;
           readonly automationName: string;
           readonly step: string;
-          readonly stepTitle: string;
+          readonly stepTitle: string | null;
           readonly machine: string;
           readonly notAsked: number | null;
           readonly since: string;
+          readonly workflow: string;
+          readonly above: string;
+          readonly below: string | null;
         }>`
+          WITH RECURSIVE up(run_id, above, below, depth) AS (
+            SELECT DISTINCT r.run_id, r.run_id, NULL, 0
+            FROM workflow_steps s JOIN workflow_runs r ON r.run_id = s.run_id
+            WHERE r.status = 'cancelled'
+              AND json_extract(s.failure_json, '$.code') = ${MAY_STILL_WORK}
+            UNION ALL
+            SELECT up.run_id, p.parent_run_id, p.parent_wait, up.depth + 1
+            FROM up JOIN workflow_runs p ON p.run_id = up.above
+            WHERE p.parent_run_id IS NOT NULL
+          )
           SELECT s.run_id AS "runId", a.automation_id AS "automationId",
                  a.name AS "automationName", s.name AS "step",
-                 json_extract(s.failure_json, '$.name') AS "machine", s.ended_at AS "since",
+                 json_extract(s.failure_json, '$.name') AS "machine",
+                 MAX(s.ended_at, COALESCE(r.ended_at, s.ended_at)) AS "since",
                  json_extract(s.failure_json, '$.notAsked') AS "notAsked",
-                 COALESCE((
+                 r.workflow, up.above, up.below,
+                 (
                    SELECT json_extract(value, '$.title') FROM json_each(v.graph_json, '$.steps')
                    WHERE json_extract(value, '$.id') = s.name
-                 ), '') AS "stepTitle"
-          FROM workflow_steps s
-          JOIN workflow_runs r ON r.run_id = s.run_id
-          JOIN automations a ON r.workflow = ${AUTOMATION_PREFIX} || a.automation_id
-          LEFT JOIN automation_versions v
-            ON v.automation_id = a.automation_id AND v.version = r.version
-          WHERE r.status = 'cancelled'
+                 ) AS "stepTitle"
+          FROM up
+          JOIN workflow_runs r ON r.run_id = up.run_id
+          JOIN workflow_steps s ON s.run_id = up.run_id
             AND json_extract(s.failure_json, '$.code') = ${MAY_STILL_WORK}
+          JOIN workflow_runs top ON top.run_id = up.above
+          JOIN automations a ON top.workflow = ${AUTOMATION_PREFIX} || a.automation_id
+          LEFT JOIN automation_versions v ON up.depth = 0
+            AND v.automation_id = a.automation_id AND v.version = r.version
+          ORDER BY up.depth
         `;
         const at = DateTime.toEpochMillis(DateTime.makeUnsafe(now));
         let told = false;
@@ -1424,25 +1443,41 @@ const make = Effect.gen(function* () {
           `;
           told ||= said.length > 0;
         }
-        for (const { runId, automationId, automationName, step, stepTitle, ...left } of unstopped) {
+        for (const { runId, automationId, automationName, step, ...left } of unstopped) {
           const id = itemId(runId, `${step}:stop`);
+          if (waiting.has(id)) continue;
           waiting.add(id);
           const since = DateTime.toEpochMillis(DateTime.makeUnsafe(left.since));
           if (at - since < UNSTOPPED_SAID_AFTER_MS) continue;
-          const { machine } = left;
+          const { above, below, machine } = left;
+          const workflow = mask.text(left.workflow);
           const notAsked = left.notAsked === 1;
+          const stopped =
+            below === null
+              ? `A run of ${automationName}`
+              : `The workflow “${workflow}”, started by ${automationName},`;
           const body = yield* encodeEntry({
             kind: "message",
             text: notAsked
-              ? `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
-              : `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}, which did not confirm that it stopped.`,
-            mayStillWork: { machine, stepTitle, ...(notAsked ? { notAsked } : {}) },
+              ? `${stopped} was stopped, and a bot may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
+              : `${stopped} was stopped, and a bot may still be at work on ${machine}, which did not confirm that it stopped.`,
+            mayStillWork: {
+              machine,
+              stepTitle: below === null ? (left.stepTitle ?? "") : step,
+              ...(notAsked ? { notAsked } : {}),
+              ...(below === null ? {} : { workflow: { name: workflow, runId } }),
+            },
           });
+          // An answer that came late changes what is said, but not of a message put away.
           const said = yield* sql`
             INSERT INTO automation_inbox (
               item_id, automation_id, run_id, step, kind, body_json, created_at
-            ) VALUES (${id}, ${automationId}, ${runId}, ${step}, 'message', ${body}, ${now})
-            ON CONFLICT (item_id) DO NOTHING RETURNING item_id
+            ) VALUES (
+              ${id}, ${automationId}, ${above}, ${below ?? step}, 'message', ${body}, ${now}
+            )
+            ON CONFLICT (item_id) DO UPDATE SET body_json = excluded.body_json
+              WHERE done_at IS NULL AND body_json != excluded.body_json
+            RETURNING item_id
           `;
           told ||= said.length > 0;
         }
@@ -1637,7 +1672,11 @@ const make = Effect.gen(function* () {
           yield* nameDown(ids);
           // The engine closes the step on its next look, and no longer asks the machine.
           const stopped = yield* sql<{ readonly runId: string; readonly step: string }>`
-            SELECT run_id AS "runId", step FROM automation_inbox
+            SELECT COALESCE(json_extract(body_json, '$.mayStillWork.workflow.runId'), run_id)
+                AS "runId",
+              CASE WHEN json_extract(body_json, '$.mayStillWork.workflow') IS NULL THEN step
+                ELSE json_extract(body_json, '$.mayStillWork.stepTitle') END AS "step"
+            FROM automation_inbox
             WHERE item_id IN ${sql.in(ids)} AND done_at IS NULL
               AND json_extract(body_json, '$.mayStillWork') IS NOT NULL
           `;
