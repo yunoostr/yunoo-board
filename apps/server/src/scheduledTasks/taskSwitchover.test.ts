@@ -1,10 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { type AutomationGraph, ThreadId } from "@yunoo/contracts";
+import { type AutomationGraph, type AutomationStep, ThreadId } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
@@ -33,6 +34,10 @@ const sentNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<Sent>`SELECT command, thread, text FROM test_sent ORDER BY rowid`;
 });
+
+/** What was sent for the task `id`. */
+const to = (sent: ReadonlyArray<Sent>, id: string) =>
+  sent.filter(({ command }) => command.includes(`:${id}:`));
 
 /** Takes each command once, and answers a repeat with what the first one did. */
 const layerThreads = (atSend: AtSend) =>
@@ -159,13 +164,16 @@ it.effect("brought over, each kind starts at its time, in its thread, with Labs 
     yield* boot(
       Effect.gen(function* () {
         yield* call("call-1");
-        yield* until(sentNow, (sent) => sent.length === 5);
+        // Each of them, however often the interval came round meanwhile: here the clock runs fast.
+        yield* until(sentNow, (sent) =>
+          ["interval", "fixed", "once", "webhook", "of-bot"].every((id) => to(sent, id).length > 0),
+        );
         // A minute later, the interval goes on in the thread it opened.
-        yield* until(sentNow, (sent) => sent.length === 6);
+        yield* until(sentNow, (sent) => to(sent, "interval").length > 1);
       }),
     );
     const sent = yield* onDisk(sentNow);
-    const of = (id: string) => sent.filter(({ command }) => command.includes(`:${id}:`));
+    const of = (id: string) => to(sent, id);
     const [first, second] = of("interval");
     assert.strictEqual(first?.thread, `thread-of:${first?.command}`);
     assert.strictEqual(second?.thread, first?.thread);
@@ -811,5 +819,167 @@ it.effect.each([
     assert.deepInclude(log[0], { outcome: "dispatch_failed" });
     assert.match(log[0]!.error!, /paused before it sent/);
     assert.strictEqual((yield* onDisk(rowOf("webhook")))?.["run_count"], 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
+/** Publishes the automation of a task with other settings, as its owner does in the tab. */
+const editTask = Effect.fnUntraced(function* (
+  taskId: string,
+  settings: {
+    readonly schedule?: Schema.Json;
+    readonly prompt?: Pick<PromptStep, "project" | "prompt" | "runtimeMode" | "threadMode">;
+  },
+) {
+  const automations = yield* Automations.Automations;
+  const id = yield* automationOf(taskId);
+  const { draft, publishedVersion } = yield* automations.get({ id });
+  const { steps, trigger } = draft.graph;
+  const saved = yield* automations.updateDraft({
+    id,
+    revision: draft.revision,
+    graph: {
+      ...draft.graph,
+      trigger:
+        settings.schedule === undefined || trigger?.type !== "scheduledTask"
+          ? trigger
+          : { ...trigger, schedule: settings.schedule },
+      steps: steps.map((step) => (step.type === "prompt" ? { ...step, ...settings.prompt } : step)),
+    },
+  });
+  const runs = yield* AutomationRuns.AutomationRuns;
+  return yield* runs.publish(
+    { id, baseVersion: publishedVersion, revision: saved.draft.revision },
+    true,
+  );
+});
+const refusedFor = (...edit: Parameters<typeof editTask>) =>
+  editTask(...edit).pipe(
+    Effect.flip,
+    Effect.map((error) =>
+      error._tag === "AutomationGraphError"
+        ? error.problems.map(({ code, detail, step }) => [code, step, detail])
+        : error._tag,
+    ),
+  );
+
+it.effect.each([
+  { edit: "the prompt", prompt: { prompt: "Autre chose" }, thread: "thread:kept" },
+  { edit: "the project", prompt: { project: "project-2" }, thread: null },
+  { edit: "a new thread each time", prompt: { threadMode: "new_thread" }, thread: null },
+])("published from the tab with $edit changed, a task goes to the right thread", (tried) =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot } = yield* machine([
+      { ...KINDS.interval, thread_id: "thread:kept", next_run_at: later(3_600) },
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        yield* editTask("interval", { prompt: tried.prompt });
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const [task] = (yield* service.list()).tasks;
+        assert.strictEqual(task?.threadId, tried.thread);
+        const copy = yield* rowOf("interval");
+        assert.strictEqual(copy?.["thread_id"], tried.thread);
+        // None of them is another time: it still starts when it was to.
+        assert.strictEqual(copy?.["next_run_at"], later(3_600));
+      }),
+      { isLabsOn: true },
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a task that could not start is refused when it is published, and stays as it was", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([
+      { ...KINDS.interval, next_run_at: later(3_600) },
+      { ...KINDS.fixed, enabled: 0, next_run_at: null },
+      KINDS.webhook,
+    ]);
+    const before = yield* onDisk(rowOf("interval"));
+    const signature = { header: "x-signature", encoding: "hex", prefix: "" } as const;
+    yield* boot(
+      Effect.gen(function* () {
+        const over = { type: "once", runAt: later(-60) } as const;
+        const past = [["taskRefused", "trigger", "past"]];
+        assert.deepStrictEqual(yield* refusedFor("interval", { schedule: over }), past);
+        assert.deepStrictEqual(yield* refusedFor("fixed", { schedule: over }), past);
+        const tooOften = { type: "interval", everyMs: 1_000 } as const;
+        assert.deepStrictEqual(yield* refusedFor("interval", { schedule: tooOften }), [
+          ["taskRefused", "trigger", "tooOften"],
+        ]);
+        const address = [["taskRefused", "trigger", "address"]];
+        assert.deepStrictEqual(
+          yield* refusedFor("interval", { schedule: { type: "webhook", signature: null } }),
+          address,
+        );
+        // It has an address, and no key to check a signature with.
+        assert.deepStrictEqual(
+          yield* refusedFor("webhook", { schedule: { type: "webhook", signature } }),
+          address,
+        );
+        yield* editTask("fixed", { schedule: { type: "once", runAt: later(7_200) } });
+      }),
+      { isLabsOn: true },
+    );
+    assert.deepStrictEqual(yield* onDisk(rowOf("interval")), before);
+    const moved = yield* onDisk(rowOf("fixed"));
+    assert.deepStrictEqual([moved?.["enabled"], moved?.["next_run_at"]], [0, null]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("published, a task has no broader access than the organization allows", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot } = yield* machine([
+      { ...KINDS.interval, runtime_mode: "auto-accept-edits", next_run_at: later(3_600) },
+      { ...KINDS.fixed, runtime_mode: "auto-accept-edits", next_run_at: later(3_600) },
+    ]);
+    const full = { runtimeMode: "full-access" };
+    yield* boot(
+      Effect.gen(function* () {
+        const access = [["taskRefused", "prompt", "access"]];
+        assert.deepStrictEqual(yield* refusedFor("interval", { prompt: full }), access);
+        // The thread it goes on in has its own, until it leaves it.
+        yield* editTask("fixed", { prompt: full });
+        assert.deepStrictEqual(
+          yield* refusedFor("fixed", { prompt: { ...full, threadMode: "new_thread" } }),
+          access,
+        );
+      }),
+      {
+        isLabsOn: true,
+        policy: {
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { maxRuntimeMode: "auto-accept-edits" },
+        },
+      },
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("calls that wait are told, then dropped once something else starts the task", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([COALESCED]);
+    yield* boot(
+      Effect.gen(function* () {
+        const waitingNow = Effect.map(
+          Effect.flatMap(Automations.Automations, ({ list }) => list),
+          ({ automations }) => automations[0]?.waitingCalls,
+        );
+        assert.isUndefined(yield* waitingNow);
+        yield* call("call-1", "one", "group");
+        yield* call("call-2", "two", "other");
+        assert.strictEqual(yield* waitingNow, 2);
+        yield* editTask("webhook", { schedule: { type: "interval", everyMs: 3_600_000 } });
+        yield* isAllSent;
+        assert.isUndefined(yield* waitingNow);
+      }),
+      { isLabsOn: true },
+    );
+    assert.deepStrictEqual(yield* onDisk(sentNow), []);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

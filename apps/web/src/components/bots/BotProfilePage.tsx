@@ -306,12 +306,12 @@ function AutomationsTab({
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
   const hasProject = firstBotProjectId(bot, projects) !== undefined;
-  const { entries, environments, loaded, waiting } = useAutomations();
+  const { entries, loading, waiting } = useAutomations();
   if (!connected) {
     return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
   }
   if (query.error) return <Muted>{query.error}</Muted>;
-  if (!query.data || (environments.includes(environmentId) && !loaded)) {
+  if (!query.data || loading.includes(environmentId)) {
     return <ScheduledTaskRowsSkeleton />;
   }
   // Those it is a step of, too. None from a server that does not say which bots they wake: its

@@ -25,7 +25,11 @@ import {
   type ScheduledTaskSetEnabledInput,
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
+  type AutomationGraph,
   managedPolicyDeniedMessage,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+  scheduledTaskPromptOf,
+  scheduledTaskScheduleOf,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
 } from "@yunoo/contracts";
@@ -55,7 +59,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Automations from "../automations/Automations.ts";
 import { TASK_KEY } from "../automations/AutomationTasks.ts";
 import * as TaskRuns from "../automations/TaskRuns.ts";
-import type { StoredTask } from "../automations/taskStore.ts";
+import { leavesThread, promptIn, type StoredTask } from "../automations/taskStore.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -275,6 +279,11 @@ export class ScheduledTaskService extends Context.Service<
     readonly turnOnRefusal: (
       id: ScheduledTaskId,
     ) => Effect.Effect<TurnOnRefusal | null, ScheduledTaskError>;
+    /** Why the task cannot be what `graph` makes of it; null when it can. */
+    readonly publishRefusal: (
+      id: ScheduledTaskId,
+      graph: AutomationGraph,
+    ) => Effect.Effect<TurnOnRefusal | null, ScheduledTaskError>;
     readonly rotateWebhookToken: (
       input: ScheduledTaskRotateWebhookTokenInput,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
@@ -325,8 +334,12 @@ function nextRunAfterRun(
 
 /** Why a task cannot be turned on, in English and as data for a client to say in its language. */
 export interface TurnOnRefusal {
-  /** `policy`: its calls are not allowed. `access`: its access is not. `past`: its time is over. */
-  readonly why: "policy" | "access" | "past";
+  /**
+   * `policy`: its calls are not allowed. `access`: its access is not. `past`: its time is over.
+   * `address`: calls start it and it has no address, or no key to check them with. `tooOften`: it
+   * would start more than once a minute.
+   */
+  readonly why: "policy" | "access" | "past" | "address" | "tooOften";
   readonly message: string;
 }
 const PAST_ONCE = "The run time has passed. Pick a time in the future.";
@@ -569,26 +582,29 @@ export const layer = Layer.effect(
         .change(task.id, (stored) => {
           const known = stored?.row;
           if (known === undefined) {
-            return Effect.succeed(
-              requireExisting
-                ? undefined
-                : {
-                    ...withTask(task),
-                    created_by: task.createdBy,
-                    creation_source: task.creationSource,
-                    // Deleted since it was read, it is another task: none of its runs are this one's.
-                    created_at: task.updatedAt,
-                    last_run_at: null,
-                    last_run_status: "never",
-                    last_run_error: null,
-                    run_count: 0,
-                    last_run_webhook_delivery_id: null,
-                    pending_outcome_thread_id: null,
-                    pending_outcome_message_id: null,
-                    webhook_token: webhook.token,
-                    webhook_secret: webhook.secret,
-                  },
-            );
+            if (requireExisting) return Effect.undefined;
+            return Effect.gen(function* () {
+              const now = yield* localNow;
+              // Deleted since it was read: the time it had may be over for the one made now.
+              yield* requireFutureOnce(task, now, task.id);
+              return {
+                ...withTask(task),
+                created_by: task.createdBy,
+                creation_source: task.creationSource,
+                // Deleted since it was read, it is another task: none of its runs are this one's.
+                created_at: task.updatedAt,
+                last_run_at: null,
+                last_run_status: "never",
+                last_run_error: null,
+                run_count: 0,
+                last_run_webhook_delivery_id: null,
+                pending_outcome_thread_id: null,
+                pending_outcome_message_id: null,
+                webhook_token: webhook.token,
+                webhook_secret: webhook.secret,
+                next_run_at: nextRunAt(task, now),
+              };
+            });
           }
           const saved = withTask(task);
           const isScheduleKept =
@@ -620,7 +636,9 @@ export const layer = Layer.effect(
         })
         .pipe(
           Effect.mapError((cause) =>
-            taskError("Could not save schedule task.", { taskId: task.id, cause }),
+            isScheduledTaskError(cause)
+              ? cause
+              : taskError("Could not save schedule task.", { taskId: task.id, cause }),
           ),
           Effect.flatMap(({ isWritten }) =>
             isWritten ? refreshLogMask : taskError("Schedule task not found.", { taskId: task.id }),
@@ -1809,6 +1827,54 @@ export const layer = Layer.effect(
       return refusalOf(yield* loadTask(id), yield* localNow);
     });
 
+    const publishRefusal: ScheduledTaskService["Service"]["publishRefusal"] = Effect.fn(
+      "ScheduledTaskService.publishRefusal",
+    )(function* (id, graph) {
+      const step = promptIn(graph);
+      const settings = step === undefined ? null : scheduledTaskPromptOf(step);
+      const schedule =
+        graph.trigger?.type === "scheduledTask" ? scheduledTaskScheduleOf(graph.trigger) : null;
+      const held = yield* findHeld(id);
+      // What a graph lacks, or a newer version wrote in it, is refused as it is for any other.
+      if (held === null || settings === null || schedule === null) return null;
+      const { row } = held.stored;
+      const now = yield* localNow;
+      // On or off: published, a date that is over is one nobody can wait for.
+      if (schedule.type === "once" && nextRunAt({ enabled: true, schedule }, now) === null) {
+        return { why: "past", message: PAST_ONCE };
+      }
+      if (
+        schedule.type === "interval" &&
+        schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS &&
+        !isSameSchedule(held.task.schedule, schedule)
+      ) {
+        return { why: "tooOften", message: "A task runs at most once a minute." };
+      }
+      if (
+        schedule.type === "webhook" &&
+        (row.webhook_token === null || (schedule.signature !== null && row.webhook_secret === null))
+      ) {
+        return {
+          why: "address",
+          message: "Calls start this task: set up its address in the settings of the task first.",
+        };
+      }
+      if (!held.task.enabled) return null;
+      const leaves = leavesThread(row, {
+        project_id: settings.project,
+        thread_mode: settings.threadMode,
+      });
+      return refusalOf(
+        {
+          ...held.task,
+          schedule,
+          runtimeMode: settings.runtimeMode,
+          threadId: leaves ? null : held.task.threadId,
+        },
+        now,
+      );
+    });
+
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
       "ScheduledTaskService.setEnabled",
     )(function* (input) {
@@ -2873,6 +2939,7 @@ export const layer = Layer.effect(
       runNow,
       startNow,
       turnOnRefusal,
+      publishRefusal,
       rotateWebhookToken,
       listWebhookDeliveries,
       getWebhookDelivery,

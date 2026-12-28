@@ -216,6 +216,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
   /** Serves what bots prepare of automations, for the owner to apply or refuse. */
   automationProposals: Schema.optionalKey(Schema.Boolean),
+  /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */
+  automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

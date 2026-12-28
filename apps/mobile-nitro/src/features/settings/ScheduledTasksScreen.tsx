@@ -231,7 +231,11 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
                 {task.blockedByPolicy}
               </Text>
             ) : null}
-            {task.lastRunError ? (
+            {task.missedWhileOff === true ? (
+              <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
+                {m(msg("The last planned time was missed: Yunoo was off"))}
+              </Text>
+            ) : task.lastRunError ? (
               <Text fontSize={14} color={theme.danger} numberOfLines={2}>
                 {m(msg`Last run failed: ${{ error: task.lastRunError }}`)}
               </Text>

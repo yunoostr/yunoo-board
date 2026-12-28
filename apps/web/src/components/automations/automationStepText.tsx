@@ -63,6 +63,8 @@ export interface StepText {
   readonly logo: boolean;
   /** What a bot has to do, on its card. */
   readonly brief?: string;
+  /** What it may do without asking, said on its card when that is anything. */
+  readonly access?: string;
 }
 
 /**

@@ -189,6 +189,23 @@ export function toDateTimeLocalValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/**
+ * The instant a `datetime-local` value is, near `saved`; null for a time that does not exist. The
+ * value has no offset: in an hour that repeats when clocks go back, it keeps the saved time's.
+ */
+export function runAtOf(typed: string, saved: string): string | null {
+  const savedAt = saved ? new Date(saved) : null;
+  if (savedAt !== null && toDateTimeLocalValue(savedAt) === typed) return saved;
+  const withSavedOffset =
+    savedAt === null
+      ? null
+      : new Date(Date.parse(`${typed}Z`) + savedAt.getTimezoneOffset() * 60_000);
+  if (withSavedOffset !== null && toDateTimeLocalValue(withSavedOffset) === typed)
+    return withSavedOffset.toISOString();
+  const local = new Date(typed);
+  return toDateTimeLocalValue(local) === typed ? local.toISOString() : null;
+}
+
 export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver = m) {
   const invalidRunTime = (description: string) => [
     { title: resolve(msg("Invalid run time")), description },
@@ -263,22 +280,8 @@ export function webhookDeliveryLabel(
 export function scheduleFromDraft(draft: DraftState): ScheduledTaskUpsertSchedule | null {
   if (scheduleDraftErrors(draft).length > 0) return null;
   if (draft.scheduleMode === "once") {
-    const saved = draft.savedRunAt ? new Date(draft.savedRunAt) : null;
-    if (saved !== null && toDateTimeLocalValue(saved) === draft.runAt)
-      return { type: "once", runAt: draft.savedRunAt };
-    // A `datetime-local` value has no offset. In an hour that repeats when clocks go
-    // back, keep the saved time's offset; otherwise Date reads it as local time.
-    const withSavedOffset =
-      saved === null
-        ? null
-        : new Date(Date.parse(`${draft.runAt}Z`) + saved.getTimezoneOffset() * 60_000);
-    return {
-      type: "once",
-      runAt:
-        withSavedOffset !== null && toDateTimeLocalValue(withSavedOffset) === draft.runAt
-          ? withSavedOffset.toISOString()
-          : new Date(draft.runAt).toISOString(),
-    };
+    const runAt = runAtOf(draft.runAt, draft.savedRunAt);
+    return runAt === null ? null : { type: "once", runAt };
   }
   if (draft.scheduleMode === "webhook") {
     const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
