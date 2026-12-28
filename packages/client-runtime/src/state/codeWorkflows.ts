@@ -46,6 +46,23 @@ export function readCodeWorkflows(
   };
 }
 
+/** The workflows written in code that a step of an automation can start, by name. */
+export interface StartableWorkflows {
+  readonly names: ReadonlyArray<string>;
+  /** `none` for a server that runs no workflow file. */
+  readonly state: "none" | EnvironmentCodeWorkflows["state"];
+}
+
+export const startableWorkflows = (
+  from: Pick<EnvironmentCodeWorkflows, "state" | "workflows"> | undefined,
+): StartableWorkflows => ({
+  // One whose file was deleted only ends the runs it has.
+  names: (from?.workflows ?? []).flatMap(({ isLoaded, workflow }) =>
+    isLoaded && workflow.isFileGone !== true ? [workflow.name] : [],
+  ),
+  state: from?.state ?? "none",
+});
+
 /** Whether a server runs no workflow file until a person allows them. */
 export const areWorkflowFilesStopped = (config: Pick<ServerConfig, "environment" | "settings">) =>
   !config.settings.workflowsEnabled &&

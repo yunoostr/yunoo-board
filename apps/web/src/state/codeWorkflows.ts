@@ -5,6 +5,8 @@ import {
   isSameWorkflowQuestions,
   readCodeWorkflows,
   readWorkflowQuestions,
+  type StartableWorkflows,
+  startableWorkflows,
   type WorkflowQuestions,
 } from "@yunoo/client-runtime/state/codeWorkflows";
 import type { EnvironmentId } from "@yunoo/contracts";
@@ -30,6 +32,13 @@ const codeWorkflowsAtom = Atom.make((get) => {
 
 export function useCodeWorkflows(): ReadonlyArray<EnvironmentCodeWorkflows> {
   return useAtomValue(codeWorkflowsAtom);
+}
+
+/** The workflows written in code that a step of an automation can start on its server. */
+export function useStartableWorkflows(environmentId: EnvironmentId): StartableWorkflows {
+  return startableWorkflows(
+    useCodeWorkflows().find((each) => each.environmentId === environmentId),
+  );
 }
 
 /** What the workflows written in code ask, on every connected server that runs them. */

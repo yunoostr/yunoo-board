@@ -19,6 +19,7 @@ import {
   type AutomationSetEnabledInput,
   type AutomationSummary,
   type AutomationUpdateDraftInput,
+  AuthTerminalOperateScope,
   type Bot,
   BotId,
   type EnvironmentId,
@@ -40,6 +41,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { openCard, openedPanel, typeAtOnce, typesNothing } from "../../../test/automationPanel";
+import type { StartableWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import type { LinkedMachine } from "~/state/linkedMachines";
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import {
@@ -65,6 +67,10 @@ const server = vi.hoisted(() => ({
   enabled: false,
   /** Whether this device may change automations. */
   mayWrite: true,
+  /** Whether it may run code there: terminal access. */
+  mayRunCode: true,
+  /** The workflows written in code of its machine. */
+  code: { names: [], state: "none" } as StartableWorkflows,
   /** Set, the next publish is refused for these. */
   refuse: null as ReadonlyArray<AutomationProblem> | null,
   /** Set, the next save fails. */
@@ -229,7 +235,13 @@ vi.mock("~/state/use-atom-query-runner", () => ({
 
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScopeDenied: () => !server.mayWrite,
+  useEnvironmentScopeDenied: (_, scope) =>
+    scope === AuthTerminalOperateScope ? !server.mayRunCode : !server.mayWrite,
+}));
+
+vi.mock(import("~/state/codeWorkflows"), async (original) => ({
+  ...(await original()),
+  useStartableWorkflows: () => server.code,
 }));
 
 vi.mock(import("~/state/server"), async (original) => {
@@ -472,6 +484,8 @@ const freshServer = () => {
   server.version = null;
   server.enabled = false;
   server.mayWrite = true;
+  server.mayRunCode = true;
+  server.code = { names: [], state: "none" };
   server.refuse = null;
   server.failNext = false;
   server.loseNext = false;
@@ -851,6 +865,59 @@ it("without the right to change automations, shows them and offers nothing to tr
     .element(page.getByRole("button", { name: /^Add a step/ }).first())
     .not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
+});
+
+it("adds a step that starts a workflow written in code, chosen among those of the machine", async () => {
+  freshServer();
+  server.code = { names: ["report", "tidy"], state: "read" };
+  await using screen = await render(editor());
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await userEvent.click(page.getByRole("button", { name: "Run a workflow" }));
+  const panel = page.elementLocator(await openedPanel());
+  await userEvent.click(panel.getByRole("combobox", { name: "The workflow" }));
+  expect(page.getByRole("option").elements()).toHaveLength(2);
+  await userEvent.click(page.getByRole("option", { name: "tidy" }));
+  await expect.element(screen.getByRole("button", { name: /^Run a workflow.*tidy/ })).toBeVisible();
+  await userEvent.click(panel.getByRole("textbox", { name: "What it gives the workflow" }));
+  await userEvent.keyboard("Monday");
+  await expect
+    .poll(() => server.graph.steps[0])
+    .toMatchObject({ type: "workflow", workflow: "tidy", payload: [{ text: "Monday" }] });
+});
+
+it.each([
+  { why: "no workflow runs there", code: { names: [], state: "none" }, mayRunCode: true },
+  {
+    why: "the device may not run code",
+    code: { names: ["tidy"], state: "read" },
+    mayRunCode: false,
+  },
+] as const)("does not offer a step that starts a workflow when $why", async (given) => {
+  freshServer();
+  server.code = given.code;
+  server.mayRunCode = given.mayRunCode;
+  await using _screen = await render(editor());
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await expect.element(page.getByRole("button", { name: "Notify me in Yunoo" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Run a workflow" }).elements()).toHaveLength(0);
+});
+
+it("keeps the name of a workflow that no longer runs, and says that none does", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [{ id: "it", title: "", type: "workflow", workflow: "tidy" }],
+    links: [{ from: "trigger", to: "it" }],
+  };
+  await using _screen = await render(editor());
+  openCard("it");
+  const panel = page.elementLocator(await openedPanel());
+  await expect
+    .element(panel.getByRole("combobox", { name: "The workflow" }))
+    .toHaveTextContent("tidy");
+  await expect
+    .element(panel.getByText("No workflow written in code runs on this machine."))
+    .toBeVisible();
 });
 
 it("takes a step out with Delete only from the canvas, and says so with the focus after it", async () => {

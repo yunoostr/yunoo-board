@@ -1,7 +1,7 @@
 import { EnvironmentId, type WorkflowRun, type WorkflowRunsSnapshot } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { readWorkflowQuestions } from "./codeWorkflows.ts";
+import { readWorkflowQuestions, startableWorkflows } from "./codeWorkflows.ts";
 
 const laptop = EnvironmentId.make("laptop");
 /** What a server sends while no engine runs. */
@@ -50,4 +50,24 @@ it("tells a list that has yet to come from one that could not be read", () => {
 it("says when a list leaves questions out", () => {
   const cut = { ...running, unlisted: { runs: 0, questions: 2 } };
   expect(read(true, cut)).toEqual({ ...nothing, asks: ["r1"], cut: [laptop] });
+});
+
+it("lets a step start the workflows that a file defines, and says when none can be told", () => {
+  const code = (name: string, isLoaded: boolean, isFileGone = false) => ({
+    workflow: { name, version: 1, triggers: [], ...(isFileGone ? { isFileGone } : {}) },
+    latest: null,
+    needsYou: null,
+    hasRun: false,
+    isLoaded,
+  });
+  const workflows = [code("report", true), code("deleted", true, true), code("before", false)];
+  expect(startableWorkflows({ state: "read", workflows })).toEqual({
+    names: ["report"],
+    state: "read",
+  });
+  expect(startableWorkflows({ state: "unread", workflows: [] })).toEqual({
+    names: [],
+    state: "unread",
+  });
+  expect(startableWorkflows(undefined)).toEqual({ names: [], state: "none" });
 });
