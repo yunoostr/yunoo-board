@@ -437,8 +437,11 @@ export class WorkflowStore extends Context.Service<
       readonly deadline: string | null;
     }) => Effect.Effect<void>;
     readonly waitClosed: (runId: string, name: string) => Effect.Effect<void>;
-    /** The wait takes signals again, under a fresh wake: what woke it was not for it. */
-    readonly waitReopened: (runId: string, name: string, token: string) => Effect.Effect<void>;
+    /**
+     * The wait takes signals again, under a fresh wake: what woke it was not for it. False for one
+     * that is closed, which has to be opened anew.
+     */
+    readonly waitReopened: (runId: string, name: string, token: string) => Effect.Effect<boolean>;
     /** Takes the wait for one signal. False when another signal already has it. */
     /**
      * Claims an open wait for one wake and keeps what it is woken with. False when something else
@@ -1513,13 +1516,13 @@ export const make = Effect.gen(function* () {
       );
     }),
     waitReopened: Effect.fn("WorkflowStore.waitReopened")(function* (runId, name, token) {
-      yield* write(
-        runId,
-        sql`
-          UPDATE workflow_waits SET token = ${token}, signalled_at = NULL, woke_json = NULL
-          WHERE run_id = ${runId} AND name = ${name}
-        `,
-      );
+      const open = yield* sql`
+        UPDATE workflow_waits SET token = ${token}, signalled_at = NULL, woke_json = NULL
+        WHERE run_id = ${runId} AND name = ${name}
+        RETURNING name
+      `.pipe(stored, Effect.orDie);
+      yield* PubSub.publish(changes, runId);
+      return open.length > 0;
     }),
     waitSignalled: Effect.fn("WorkflowStore.waitSignalled")(
       function* (runId, name, woke, signalId) {
@@ -2535,11 +2538,10 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("WorkflowStore.triggerIds"),
     ),
     triggersKeep: Effect.fn("WorkflowStore.triggersKeep")(function* (triggerIds) {
-      const kept = yield* sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers`;
-      for (const { trigger_id } of kept) {
-        if (triggerIds.includes(trigger_id)) continue;
-        yield* sql`DELETE FROM workflow_triggers WHERE trigger_id = ${trigger_id}`;
-      }
+      yield* sql`
+        DELETE FROM workflow_triggers
+        WHERE trigger_id NOT IN (SELECT value FROM json_each(${jsonText(triggerIds)}))
+      `;
     }, Effect.orDie),
     hookToken: Effect.fn("WorkflowStore.hookToken")(function* (hookId, fresh) {
       yield* sql`
