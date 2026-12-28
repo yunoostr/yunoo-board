@@ -189,6 +189,7 @@ it.each(["review", "issue-comment", "resolved-reply"] as const)(
   },
 );
 
+let editTries = 0;
 it("keeps an unsaved comment edit when a new comment arrives on refresh", async () => {
   const comment = (id: string, login: string, body: string, createdAt: string) => ({
     id,
@@ -208,12 +209,15 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
     commentCount: comments.length,
     capabilities: { ...detail.capabilities, edit: { changeRequest: false, comment: true } },
   });
+  editTries += 1;
+  // Its own on each try: an opened conversation persists for the session, and a retry would close it.
+  const environmentId = EnvironmentId.make(`edit-environment-${editTries}`);
   const timeline = (view: PullRequestDetailView) => (
     <div style={{ height: 600 }}>
       <PullRequestTimelineTab
         scrollerRef={() => {}}
         detail={view}
-        environmentId={EnvironmentId.make("environment")}
+        environmentId={environmentId}
         reference={detail}
         order="newest"
         onOpenCommit={() => {}}
