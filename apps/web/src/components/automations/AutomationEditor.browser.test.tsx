@@ -115,7 +115,7 @@ const server = vi.hoisted(() => ({
   /** What to do with the starts kept while paused, as each turning on asked. */
   heldAsked: [] as Array<string | undefined>,
   /** What is known of the linked machine a step names. */
-  linked: { name: "Studio", isOff: false, bots: null } as LinkedMachine,
+  linked: { name: "Studio", isOff: false, isUnlinked: false, bots: null } as LinkedMachine,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
   /** Set, a publication waits for it, as for a start under way on the server. */
@@ -461,7 +461,7 @@ const addNotify = async () => {
 };
 
 const freshServer = () => {
-  server.linked = { name: "Studio", isOff: false, bots: null };
+  server.linked = { name: "Studio", isOff: false, isUnlinked: false, bots: null };
   server.graph = { trigger: { type: "manual" }, steps: [], links: [] };
   server.revision = 1;
   server.saves = [];
@@ -1543,7 +1543,7 @@ describe("a bot of a linked machine", () => {
     freshServer();
     // A bot of this machine with the same id is another one.
     server.bots = [bot("hugo", "Hugo")];
-    server.linked = { name: "Studio", isOff: true, bots: null };
+    server.linked = { name: "Studio", isOff: true, isUnlinked: false, bots: null };
     using _host = confirmHost(true);
     await using screen = await shown();
     await userEvent.click(screen.getByRole("button", { name: /^A bot.*Studio is off/ }));
@@ -1556,16 +1556,32 @@ describe("a bot of a linked machine", () => {
     await vi.waitFor(() => expect(server.ran).toEqual(["try-1"]));
   });
 
+  it("says that a step fails there once its link is gone", async () => {
+    freshServer();
+    server.linked = { name: "Studio", isOff: false, isUnlinked: true, bots: null };
+    await using screen = await shown();
+    await userEvent.click(screen.getByRole("button", { name: /^A bot.*Studio is not linked/ }));
+    const settings = screen.getByRole("complementary", { name: "Settings of the step" });
+    await expect
+      .element(settings.getByRole("status").getByText(/This step fails until you link it again/))
+      .toBeVisible();
+  });
+
   it("is named once that machine answers", async () => {
     freshServer();
-    server.linked = { name: "Studio", isOff: false, bots: [bot("hugo", "Hugo")] };
+    server.linked = {
+      name: "Studio",
+      isOff: false,
+      isUnlinked: false,
+      bots: [bot("hugo", "Hugo")],
+    };
     await using screen = await shown();
     await expect.element(screen.getByRole("button", { name: /^Hugo.*On Studio/ })).toBeVisible();
   });
 
   it("is deleted once its machine no longer has it, and then nothing is run", async () => {
     freshServer();
-    server.linked = { name: "Studio", isOff: false, bots: [] };
+    server.linked = { name: "Studio", isOff: false, isUnlinked: false, bots: [] };
     await using screen = await shown();
     await userEvent.click(screen.getByRole("button", { name: /^A bot.*This bot was deleted/ }));
     await runForReal(screen);
@@ -3855,7 +3871,7 @@ it("tells of a run stuck on an older version while paused too, and stops it once
   using _yes = confirmHost(true);
   server.staysThere = true;
   await userEvent.click(stop);
-  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+  await expect.element(screen.getByText(/^No answer came/)).toBeVisible();
   server.staysThere = false;
   await userEvent.click(stop);
   await expect.element(stop).not.toBeInTheDocument();

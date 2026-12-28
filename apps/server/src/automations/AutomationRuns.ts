@@ -47,6 +47,7 @@ import {
   whileRunningOf,
   ThreadId,
   type ScheduledTaskId,
+  WorkflowStepStartingError,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -364,7 +365,10 @@ export class AutomationRuns extends Context.Service<
     >;
     readonly inboxDone: (
       input: AutomationInboxDoneInput,
-    ) => Effect.Effect<void, AutomationsDisabledError | AutomationStorageError>;
+    ) => Effect.Effect<
+      void,
+      AutomationsDisabledError | AutomationStorageError | AutomationRunError
+    >;
     /** Starts what is due now. Runs by itself every half minute while automations are on. */
     readonly sweep: Effect.Effect<void>;
     /** A bot gone: the runs one of its threads works for stop, and say why. */
@@ -4657,7 +4661,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     inboxDone: Effect.fn("AutomationRuns.inboxDone")(function* (input) {
       yield* requireOn;
-      yield* inbox.done(input.ids, input.putAway === true ? "person" : "reading");
+      if (input.putAway !== true) return yield* inbox.done(input.ids, "reading");
+      // The step closes first: its message stays when it cannot yet.
+      const starting = yield* Effect.filter(yield* inbox.inDoubt(input.ids), ({ runId, step }) =>
+        workflows.sayStopped(runId, step).pipe(
+          Effect.map((said) => said === "tooSoon"),
+          Effect.catchTags({ WorkflowRunNotFoundError: () => Effect.succeed(false) }),
+          Effect.mapError(({ message }) => new AutomationRunError({ problem: message })),
+        ),
+      );
+      const kept = new Set(starting.map(({ id }) => id));
+      yield* inbox.done(
+        input.ids.filter((id) => !kept.has(id)),
+        "person",
+      );
+      if (kept.size > 0) {
+        return yield* new AutomationRunError({
+          problem: new WorkflowStepStartingError({}).message,
+          code: "stepStarting",
+        });
+      }
     }),
 
     sweep,

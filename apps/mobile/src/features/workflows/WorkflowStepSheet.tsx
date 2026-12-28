@@ -1,25 +1,35 @@
+import { useAtomValue } from "@effect/atom-react";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowStepInDoubt,
   withWorkflowRun,
+  workflowNotDoneText,
   workflowResultLines,
 } from "@yunoo/client-runtime/workflows";
 import { EnvironmentId } from "@yunoo/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentSessionId } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   BeatCard,
   Card,
   Facts,
+  reportFailure,
   useWorkflowThreadOpener,
   workflowRunFeedOf,
 } from "./WorkflowStepCard";
@@ -117,10 +127,69 @@ export function WorkflowStepSheet({ route }: StaticScreenProps<WorkflowStepParam
               sessionId={sessionId}
               onOpenThread={beat.thread === null ? null : threadOpener(beat.thread)}
               onOpenRun={openRun}
+              close={
+                node !== undefined && isWorkflowStepInDoubt(node.run, beat) ? (
+                  <CloseStep
+                    environmentId={environmentId}
+                    runId={node.run.runId}
+                    step={beat.name}
+                    onRefresh={detail.refresh}
+                  />
+                ) : null
+              }
             />
           )}
         </ScrollView>
       </ScreenContent>
     </View>
+  );
+}
+
+/** Takes the owner's word that the bot of a step has stopped, which closes the step. */
+function CloseStep(props: {
+  readonly environmentId: EnvironmentId;
+  readonly runId: string;
+  readonly step: string;
+  /** Reads the run again. */
+  readonly onRefresh: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, runId, step } = props;
+  const canClose =
+    useEnvironmentServerConfig(environmentId)?.environment.capabilities.workflowStepStopped ===
+    true;
+  const mayClose = useAtomValue(
+    serverEnvironment.sayWorkflowStepStopped.permissionAtom(environmentId),
+  );
+  const sayStopped = useAtomCommand(serverEnvironment.sayWorkflowStepStopped, {
+    label: "workflow step stopped",
+    reportFailure: false,
+  });
+  const [busy, setBusy] = useState(false);
+  // Taken in the handler itself: a second tap can land before the button shows it.
+  const acting = useRef(false);
+  const close = async () => {
+    if (acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    const result = await sayStopped({ environmentId, input: { runId, step } });
+    acting.current = false;
+    setBusy(false);
+    props.onRefresh();
+    if (result._tag === "Success") return;
+    const title = gt`Could not close the step`;
+    const told = workflowNotDoneText("close", squashAtomCommandFailure(result), m);
+    if (told === null) return reportFailure(title, result);
+    Dialog.alert(title, told);
+  };
+  if (!canClose) return null;
+  return (
+    <Button
+      label={gt`The work has stopped, close the step`}
+      disabled={!mayClose}
+      loading={busy}
+      onPress={() => void close()}
+    />
   );
 }

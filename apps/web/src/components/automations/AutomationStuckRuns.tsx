@@ -1,35 +1,53 @@
 import { Link } from "@tanstack/react-router";
+import { isWorkflowAtWork, workflowMovedOnText } from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId, WorkflowRunDetail } from "@yunoo/contracts";
-import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { useEffect, useRef, useState } from "react";
 
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { Button } from "../ui/button";
-import { StopRun } from "./AutomationRunActions";
+import { StopRun, useNoAnswerText } from "./AutomationRunActions";
 
 /** Stops a run that cannot go on. */
 export function StopStuckRun(props: {
   readonly environmentId: EnvironmentId;
   readonly run: WorkflowRunDetail["run"];
-  /** It was stopped, or had ended by then. */
+  /** It was stopped, or may be elsewhere by now: it is to be read again. */
   readonly onOver: () => void;
 }) {
   const gt = useGT();
-  const [state, setState] = useState<"stuck" | "notStopped" | "over">("stuck");
-  if (state === "over") return null;
+  const m = useMessages();
+  const noAnswer = useNoAnswerText();
+  const { environmentId, run } = props;
+  const [problem, setProblem] = useState<"failed" | "lost" | "movedOn" | null>(null);
+  const [isOver, setIsOver] = useState(false);
+  const latest = useRef(run);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latest.current = run;
+  }, [run]);
+  if (isOver) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {state === "stuck" ? null : (
+      {problem === null ? null : (
         <p role="alert" className="text-sm text-destructive-foreground">
-          {gt`The run could not be stopped. Try again.`}
+          {problem === "lost"
+            ? noAnswer
+            : problem === "movedOn"
+              ? workflowMovedOnText("stop", m)
+              : gt`The run could not be stopped. Try again.`}
         </p>
       )}
       <StopRun
-        environmentId={props.environmentId}
-        run={props.run}
+        environmentId={environmentId}
+        run={run}
+        // Its steps are not read here: one it waits on may be a workflow that goes on by itself.
+        isAtWork={isWorkflowAtWork(run, true)}
+        latest={latest}
         onOver={(outcome) => {
-          setState(outcome === "failed" ? "notStopped" : "over");
+          setIsOver(outcome === "done");
+          setProblem(outcome === "done" ? null : outcome === "paused" ? "movedOn" : outcome);
           if (outcome !== "failed") props.onOver();
         }}
       />
@@ -46,9 +64,10 @@ export function AutomationStuckRuns(props: {
   readonly onOver: () => void;
 }) {
   const { automationId, environmentId, runId } = props;
-  const run = useEnvironmentQuery(
+  const read = useEnvironmentQuery(
     serverEnvironment.workflowRun({ environmentId, input: { runId } }),
-  ).data?.run;
+  );
+  const run = read.data?.run;
   return (
     <div
       role="status"
@@ -68,7 +87,14 @@ export function AutomationStuckRuns(props: {
         <T>See the run</T>
       </Button>
       {run === undefined || run.endedAt !== null ? null : (
-        <StopStuckRun environmentId={environmentId} run={run} onOver={props.onOver} />
+        <StopStuckRun
+          environmentId={environmentId}
+          run={run}
+          onOver={() => {
+            read.refresh();
+            props.onOver();
+          }}
+        />
       )}
     </div>
   );

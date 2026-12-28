@@ -15,6 +15,7 @@ import {
   type IssueTrackerConnectionList,
   ProjectId,
   WorkflowMovedOnError,
+  WorkflowRequestError,
   type WorkflowRunDetail,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -63,8 +64,8 @@ const server = vi.hoisted(() => ({
   /** What was asked of the server, and what it does then. */
   asked: [] as Array<{ readonly what: string; readonly input: object }>,
   onAsk: null as ((what: string) => void) | null,
-  /** Refuses what is asked of it, or finds the run gone from the pause it is asked about. */
-  refuse: false as boolean | "movedOn",
+  /** Refuses what is asked, finds the run gone from the pause it is asked about, or never answers. */
+  refuse: false as boolean | "movedOn" | "lost",
   /** What the step the run is paused on was to write, and what is said of what is asked about it. */
   toFix: null as AutomationStepToFix | null,
   /** The projects whose issues were asked for. */
@@ -141,7 +142,12 @@ vi.mock("~/state/use-atom-command", () => ({
       if (refuse === "movedOn") {
         return AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})));
       }
-      if (refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
+      if (refuse === "lost") {
+        return AsyncResult.failure(Cause.fail(new Error("The connection dropped")));
+      }
+      if (refuse) {
+        return AsyncResult.failure(Cause.fail(new WorkflowRequestError({ message: "refused" })));
+      }
       await server.slow;
       return AsyncResult.success(server.answers[what]);
     },
@@ -836,6 +842,82 @@ it("can be stopped at work, and says so in its history while it waits for a mach
   await expect.element(history.getByText("A bot is at work")).toBeVisible();
 });
 
+it.each([
+  { waits: "for an approval", detail: "asks ok", on: step("ok", { kind: "ask" }) },
+  { waits: "for a delay", detail: "sleep study", on: step("study", { kind: "sleep" }) },
+  { waits: "for its turn", detail: "queue bots", on: step("study", { kind: "queue" }) },
+])("does not say that anything is at work while it waits $waits", async ({ detail, on }) => {
+  await using _window = await seed();
+  server.detail = ran("waiting", [{ ...on, status: "running", endedAt: null }], { detail });
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/cannot be resumed\.$/)).toBeVisible();
+  await expect.element(question.getByText(/may be done all the same/)).not.toBeInTheDocument();
+});
+
+it("shows the pause a run came to while its stop was being confirmed", async () => {
+  await using _window = await seed();
+  server.detail = ran("running", [...approved, step("say", { status: "running", endedAt: null })]);
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const confirm = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  await expect.element(confirm).toBeVisible();
+  const paused = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
+  nowRan({ ...paused, run: { ...paused.run, updatedAt: at(24, 16) } });
+  await userEvent.click(confirm);
+  await expect
+    .element(screen.getByText(/^The run had already moved on, so it was not stopped/))
+    .toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Stop here" })).toBeEnabled();
+  expect(server.asked).toEqual([]);
+});
+
+it("asks once more when the run paused while it was asked again about its stop", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "missingItem" });
+  await using screen = await withDialog();
+  server.refuse = "movedOn";
+  const working = [...approved, step("say", { status: "running", endedAt: null })];
+  server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/It is at work/)).toBeVisible();
+  const paused = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
+  nowRan({ ...paused, run: { ...paused.run, pauses: 2, updatedAt: at(24, 16, 1) } });
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(question.getByText(/Linear may have done this step already/)).toBeVisible();
+  // Only the first click reached the server.
+  expect(server.asked).toHaveLength(1);
+});
+
+it("says that no answer came, and nothing more once the run shows it was stopped", async () => {
+  await using _window = await seed();
+  server.detail = ran("running", [...approved, step("say", { status: "running", endedAt: null })]);
+  server.refuse = "lost";
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  const noAnswer = screen.getByText(/^No answer came\. Look at where the run is/);
+  await expect.element(noAnswer).toBeVisible();
+  await expect.element(screen.getByText(/could not be stopped/)).not.toBeInTheDocument();
+  nowRan(ran("cancelled", approved, { endedAt: at(24, 16), updatedAt: at(24, 16) }));
+  await expect.element(screen.getByText(/^This run was stopped before the end/)).toBeVisible();
+  // Sooner than the note goes away by itself.
+  await expect.element(noAnswer, { timeout: 1_000 }).not.toBeInTheDocument();
+});
+
+it("says that no answer came to a stop at a failed step", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "missingItem" });
+  server.refuse = "lost";
+  await using _screen = await withDialog();
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  await expect
+    .element(panel().getByRole("alert"))
+    .toHaveTextContent("No answer came. Look at where the run is before you try again.");
+});
+
 it("says what a service refused, in its words, and that nothing was written", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({
@@ -919,6 +1001,26 @@ it("does not say a run was resumed when it was stopped elsewhere", async () => {
   nowRan(cancelled);
   // Sooner than the note goes away by itself.
   await expect.element(screen.getByText(/^Resumed at/), { timeout: 1_000 }).not.toBeInTheDocument();
+});
+
+it("does not go back to saying a run was resumed once its stop was asked", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "unavailable", service: "linear" });
+  server.refuse = false;
+  server.onAsk = () => nowRan(ran("running", approved, { updatedAt: at(24, 16) }));
+  await using screen = await withDialog();
+  await userEvent.click(panel().getByRole("button", { name: "Resume at this step" }));
+  const resumed = screen.getByText(/^Resumed at/);
+  await expect.element(resumed).toBeVisible();
+  server.onAsk = () =>
+    nowRan(ran("completed", approved, { endedAt: at(24, 16, 1), updatedAt: at(24, 16, 1) }));
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  await expect.element(nothingLeft).toBeVisible();
+  // Put away by its own timer. Looked at once: the other note would leave by itself too.
+  await expect.element(nothingLeft, { timeout: 10_000 }).not.toBeInTheDocument();
+  expect(resumed.elements()).toHaveLength(0);
 });
 
 it("says why a run cannot be resumed when its version is not loaded", async () => {
@@ -1047,9 +1149,17 @@ it("says that the version of a run cannot be read, and whether that stops it", a
     expect(screen.getByRole("button", { name: "Stop" }).elements()).toHaveLength(isOver ? 0 : 1);
   }
   await using screen = await withDialog();
+  const sure = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  // It paused while the question was up: what is asked is no longer about where it is.
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await expect.element(sure).toBeVisible();
+  nowRan(ran("paused", approved));
+  await userEvent.click(sure);
+  await expect.element(screen.getByText(/so it was not stopped/)).toBeVisible();
+  expect(server.asked).toEqual([]);
+  nowRan(ran("running", approved));
   server.refuse = true;
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
-  const sure = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
   await userEvent.click(sure);
   await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
   server.refuse = false;

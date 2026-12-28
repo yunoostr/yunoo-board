@@ -14584,7 +14584,6 @@
   "b49fd118a0456f5d": "Visa körningen",
   "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
-  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
   "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
   "a831858152688f2d": "Du lade undan det här meddelandet.",
   "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
@@ -14661,7 +14660,6 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "72e7c6715f434c10": "Visa automatiseringen",
   "7265cc88f80607f7": "Redigera automatiseringen",
-  "a45ce028110cf674": "Boten har stoppats",
   "d27377e3d05dde53": "Lägg undan",
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
   "f7673f0a0b3c0848": [
@@ -25068,5 +25066,27 @@
     ["machine"],
     " för att alla ska kunna visas: de äldsta frågorna från arbetsflöden skrivna i kod kan saknas här. De visas när du svarar på de andra."
   ],
-  "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…"
+  "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…",
+  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
+  "00bdc3753b28a62e": "Dess dator är inte länkad",
+  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
+  "3b4b6126b94722e4": "Länken till den här botens dator har gått ut eller tagits bort. Det här steget misslyckas tills du länkar den igen.",
+  "2ba4891d9023a196": [
+    "Länken till ",
+    ["machine"],
+    " har gått ut eller tagits bort. Det här steget misslyckas tills du länkar datorn igen."
+  ],
+  "8c27e836def9ab24": "Inget svar kom. Titta var körningen är innan du försöker igen.",
+  "defa206fa84fe475": [
+    "Dess bot kanske fortfarande arbetar på ",
+    ["machine"],
+    ", som är avstängd."
+  ],
+  "93f18aba99da2d96": "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. En stoppad körning kan inte återupptas.",
+  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
+  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
+  "63efce655ee576e9": "Kunde inte stänga steget",
+  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
+  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
+  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut."
 }

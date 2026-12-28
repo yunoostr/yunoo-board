@@ -11,7 +11,9 @@ import {
   readWorkflowQuestion,
   workflowAnswer,
   workflowAnswerNotTakenText,
+  hasWorkflowPausedSince,
   isWorkflowFinished,
+  workflowMovedOnText,
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
@@ -30,7 +32,7 @@ import {
 import type { EnvironmentId, WorkflowQuestion } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 
@@ -237,6 +239,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     setBusy(false);
   };
   const { run: current, isPauseKnown } = workflowRunToAct(run, detail?.run ?? null);
+  const latest = useRef(current);
+  // A question asked before a change reads the run as it is once answered.
+  useEffect(() => {
+    latest.current = current;
+  }, [current, latest]);
   const reported = (
     asked: "resume" | "stop",
     title: string,
@@ -274,6 +281,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         ],
       );
       if (choice !== 1) return;
+      if (hasWorkflowPausedSince(current, latest.current)) {
+        appAtomRegistry.refresh(detailAtom);
+        void showAlert(mNow(msg("Could not cancel the run")), workflowMovedOnText("stop", mNow));
+        return;
+      }
       const result = await runAtomCommand(
         appAtomRegistry,
         serverEnvironment.cancelWorkflowRun,

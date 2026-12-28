@@ -118,6 +118,8 @@ export function BeatCard(props: {
   /** Null where this device cannot open the step's thread. */
   readonly onOpenThread: ((thread: NonNullable<WorkflowBeat["thread"]>) => void) | null;
   readonly onOpenRun: (runId: string) => void;
+  /** Closes the step, when its bot may still be at work. */
+  readonly close: ReactNode;
 }) {
   const { beat } = props;
   const opener = props.onOpenThread;
@@ -197,6 +199,7 @@ export function BeatCard(props: {
         <Text className="text-sm text-foreground">{plain(summary.said)}</Text>
       )}
       {problem !== null ? <Text className="text-sm text-danger-foreground">{problem}</Text> : null}
+      {props.close}
       {answer === null ? <Facts facts={summary.facts} /> : null}
       {thread === null && child === null ? null : (
         <View className="flex-row gap-2 pt-1">

@@ -14708,7 +14708,6 @@
   "b49fd118a0456f5d": "Ver a execução",
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
-  "dfaeab20c8c7069c": "O bot parou, ou você disse que parou.",
   "5a82e9a79fe278f7": "Esta mensagem está arquivada.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
@@ -14787,7 +14786,6 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
-  "a45ce028110cf674": "O bot parou",
   "d27377e3d05dde53": "Arquivar",
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
@@ -25265,5 +25263,31 @@
     ["machine"],
     " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
   ],
-  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…"
+  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…",
+  "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
+  "00bdc3753b28a62e": "A máquina dele não está vinculada",
+  "6f60cf2e408b7b07": ["A máquina ", ["machine"], " não está vinculada"],
+  "3b4b6126b94722e4": "O vínculo com a máquina deste bot expirou ou foi removido. Esta etapa falha até você vinculá-la novamente.",
+  "2ba4891d9023a196": [
+    "O vínculo com ",
+    ["machine"],
+    " expirou ou foi removido. Esta etapa falha até você vincular a máquina novamente."
+  ],
+  "8c27e836def9ab24": "Nenhuma resposta chegou. Veja em que ponto a execução está antes de tentar de novo.",
+  "defa206fa84fe475": [
+    "O bot dela talvez ainda esteja trabalhando em ",
+    ["machine"],
+    ", que está desligada."
+  ],
+  "93f18aba99da2d96": "Parar esta execução agora? Ela continuou enquanto você respondia, então não foi parada. Uma execução parada não pode ser retomada.",
+  "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
+  "592bd9a142a6e2be": "O bot parou, fechar a etapa",
+  "63efce655ee576e9": "Não foi possível fechar a etapa",
+  "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
+  "6fed4b9c37c93e09": [
+    "Uma execução esperava pela máquina ",
+    ["machine"],
+    ", que estava desligada."
+  ],
+  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto."
 }

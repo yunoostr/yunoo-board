@@ -255,7 +255,7 @@ export const journaled = <A, I, E>(
     name: action,
     success: returns,
     error: StepFailed,
-    execute: run.inFlight.track(run.runId, execute).pipe(
+    execute: run.inFlight.track(run.runId, name, execute).pipe(
       // A result the journal cannot store is this step's failure, found before it is journaled.
       Effect.tap((value) => Effect.catch(encodable(value), (error) => unstorable(error, value))),
       // The engine reads its own 64-bit ids as BigInt. What a step calls must not inherit that.

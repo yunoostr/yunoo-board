@@ -2467,7 +2467,8 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
     /**
      * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
      * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, or
-     * `startUnknown`: the same try never writes twice. Read as text: a newer server may add one.
+     * `startUnknown`: the same try never writes twice. Why a step was not closed: `stepStarting`.
+     * Read as text: a newer server may add one.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

@@ -510,10 +510,34 @@ describe("a message", () => {
       environmentId: "mac",
       runId: "child-1",
     });
-    await screen.tap("The bot has stopped");
+    server.does["done"] = () =>
+      refused(new AutomationRunError({ problem: "In English.", code: "stepStarting" }));
+    await screen.tap("The bot has stopped, close the step");
+    expect(screen.text()).toContain("may be starting there right now, so the step was not closed");
+    expect(screen.text()).not.toContain("In English.");
+    server.does = {};
+    server.sent.length = 0;
+    await screen.tap("The bot has stopped, close the step");
     expect(server.sent).toEqual([{ what: "done", input: { ids: [unstopped.id], putAway: true } }]);
     await lists({ ...unstopped, doneAt: at(9, 41) });
-    expect(screen.text()).toContain("The bot has stopped, or you said it has.");
+    expect(screen.text()).toContain("The step is closed: the bot has stopped, or you said it has.");
+  });
+
+  it("no longer says that a run waits for a machine once its message is put away", async () => {
+    const waits = {
+      ...base,
+      id: "run-1:ship:away",
+      step: "ship",
+      kind: "message",
+      text: "A run waits for Studio.",
+      waitsFor: { machine: "Studio" },
+    } satisfies Of<"message">;
+    await lists(waits);
+    using screen = open(waits.id);
+    expect(screen.text()).toContain("Waiting for Studio, which is off.");
+    await lists({ ...waits, doneAt: at(9, 41) });
+    expect(screen.text()).toContain("A run waited for Studio, which was off.");
+    expect(screen.text()).not.toContain("goes on by itself");
   });
 
   it("names the project of a watch that lost its account, and where to connect it", async () => {

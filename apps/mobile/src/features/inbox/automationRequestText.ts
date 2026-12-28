@@ -18,7 +18,9 @@ export function useOutcomeText(item: AutomationInboxItem) {
         : gt`This message is put away: its run went on or was stopped, or you put it away.`;
   }
   if (item.kind === "message" && item.mayStillWork !== undefined) {
-    return item.doneAt === null ? null : gt`The bot has stopped, or you said it has.`;
+    return item.doneAt === null
+      ? null
+      : gt`The step is closed: the bot has stopped, or you said it has.`;
   }
   // Its run went on or ended: nobody put it away.
   if (
@@ -77,8 +79,11 @@ export function useItemTitle({ environmentId, item }: EnvironmentAutomationItem)
         );
       }
       if (item.waitsFor !== undefined) {
+        const { machine } = item.waitsFor;
         return withheld(
-          gt`Waiting for ${{ machine: item.waitsFor.machine }}, which is off. The run goes on by itself once it is back.`,
+          item.doneAt === null
+            ? gt`Waiting for ${{ machine }}, which is off. The run goes on by itself once it is back.`
+            : gt`A run waited for ${{ machine }}, which was off.`,
         );
       }
       if (item.pausedWorkflow === undefined) return withheld(item.text);

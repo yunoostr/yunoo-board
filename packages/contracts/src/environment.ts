@@ -220,6 +220,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workflowFilesConsent: Schema.optionalKey(Schema.Boolean),
   /** Answers `workflows.history`, every run kept of one workflow; older servers list the newest. */
   workflowHistory: Schema.optionalKey(Schema.Boolean),
+  /** Answers `workflows.sayStopped`, for a step whose agent may still be at work elsewhere. */
+  workflowStepStopped: Schema.optionalKey(Schema.Boolean),
   /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */
   automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Tells what publishing an automation gives up, and gives up no more than was agreed to. */

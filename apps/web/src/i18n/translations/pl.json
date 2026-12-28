@@ -15876,7 +15876,6 @@
   "b49fd118a0456f5d": "Zobacz uruchomienie",
   "ab4993bda49324a2": "Ta wiadomość jest odłożona: uruchomienia wznowiono lub zatrzymano albo została odłożona ręcznie.",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
-  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
   "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
@@ -15952,7 +15951,6 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
-  "a45ce028110cf674": "Bot się zatrzymał",
   "d27377e3d05dde53": "Odłóż",
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
   "f7673f0a0b3c0848": [
@@ -27007,5 +27005,27 @@
     ["machine"],
     " czeka zbyt wiele uruchomień, aby wyświetlić wszystkie: może tu brakować najstarszych pytań workflowów napisanych w kodzie. Pojawią się, gdy odpowiesz na pozostałe."
   ],
-  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…"
+  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…",
+  "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
+  "00bdc3753b28a62e": "Jego komputer nie jest powiązany",
+  "6f60cf2e408b7b07": ["Komputer ", ["machine"], " nie jest powiązany"],
+  "3b4b6126b94722e4": "Połączenie z komputerem tego bota wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie.",
+  "2ba4891d9023a196": [
+    "Połączenie z komputerem ",
+    ["machine"],
+    " wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie."
+  ],
+  "8c27e836def9ab24": "Nie nadeszła odpowiedź. Zanim spróbujesz ponownie, sprawdź, na jakim etapie jest uruchomienie.",
+  "defa206fa84fe475": [
+    "Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony."
+  ],
+  "93f18aba99da2d96": "Zatrzymać teraz to uruchomienie? Poszło dalej, gdy udzielano odpowiedzi, więc nie zostało zatrzymane. Zatrzymanego uruchomienia nie można wznowić.",
+  "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
+  "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
+  "63efce655ee576e9": "Nie udało się zamknąć kroku",
+  "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
+  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę."
 }
