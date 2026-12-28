@@ -55,7 +55,9 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   does not count toward its own, and the same idempotency key finds a launch whose reply was lost.
   Stopping the run is asked for again until the target answers. The target decides what is the
   step's (`ownTurnOnly`): its turn, the turns that a restart or a task's result continued it in, and
-  the tasks they delegated. It leaves what a person wrote in and answers `not_own_turn`.
+  the tasks they delegated. In doubt it stops nothing: once a person wrote in one of those turns it
+  leaves them and all their tasks, and it always leaves a delegated thread that a person wrote in and
+  a task on a third machine. While some of that is at work it answers `not_own_turn`.
 - **A key, not a name, says that a new link is the same environment.** Linking again gives a new
   session. An environment id or name is public, so neither proves anything. The linking side holds a
   P-256 key ([`PeerLinkIdentity`](../../apps/server/src/peer/PeerLinkIdentity.ts), a secret like its

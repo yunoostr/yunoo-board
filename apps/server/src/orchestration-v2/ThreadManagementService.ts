@@ -543,10 +543,9 @@ export interface ThreadManagementServiceShape {
     Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
   >;
   /**
-   * Stops what a turn leaves at work: the tasks that it delegated, with all under them, and the
-   * turns that their results woke. `messageId` is the message it began with, when the named run may
-   * be another's, and `endedRunId` the run already stopped or over. Nothing that a person writes in
-   * is stopped: `isShared` says that there was some.
+   * Stops the tasks that a turn delegated and the turns that their results woke, `endedRunId` being
+   * over. Left alone: all of it once a person wrote in one of those turns, a thread that a person
+   * wrote in, and a task on another machine. `isShared`: some of that is still at work.
    */
   readonly stopWorkOfTurn: (input: {
     readonly threadId: ThreadId;
@@ -1998,12 +1997,62 @@ const make = Effect.gen(function* () {
     );
   };
 
+  /** Without its result, or with one that is still to wake the turn that gave it. */
+  const isUnfinished = (task: ProjectionRecords<"subagents">["subagents"][number]) =>
+    isOrchestrationV2WorkActive(task.status) || task.completionDelivery?.state === "claimed";
+  const isPersonIn = (threadId: ThreadId) =>
+    orchestrator
+      .getThreadRecords(threadId, ["messages"], { messageRoles: ["user"] })
+      .pipe(Effect.map(({ messages }) => messages.some(({ createdBy }) => createdBy === "user")));
+  /** Whether a thread, or one under it, still has something to do. With `of`, for those runs only. */
+  const isAtWork = Effect.fn("ThreadManagementService.isAtWork")(function* (
+    threadId: ThreadId,
+    of?: ReadonlyArray<OrchestrationV2Run>,
+  ): Effect.fn.Return<boolean, Orchestrator.OrchestratorV2Error> {
+    const { thread, runs, providerThreads, turnItems, subagents } =
+      yield* orchestrator.getThreadRecords(
+        threadId,
+        ["runs", "providerThreads", "turnItems", "subagents"],
+        {
+          turnItemTypes: ["command_execution", "dynamic_tool", "subagent"],
+          turnItemStatuses: ["pending", "running", "waiting"],
+        },
+      );
+    if (thread.deletedAt !== null) return false;
+    const ids = of && new Set<RunId | null>(of.map(({ id }) => id));
+    const isOf = (task: (typeof subagents)[number]) =>
+      task.origin === "app_owned" && (ids === undefined || ids.has(task.runId));
+    if (subagents.some((task) => isOf(task) && isUnfinished(task))) return true;
+    for (const run of of ?? runs) if (yield* orchestrator.isRunAtWork(run)) return true;
+    if (
+      of === undefined &&
+      (thread.limitRecovery?.autoResume === true ||
+        (thread.pullRequests ?? []).some((link) => link.watch !== undefined) ||
+        derivePendingBackgroundWork({
+          latestRun: runs.findLast((run) => run.status !== "queued"),
+          providerThreads,
+          turnItems,
+          activeProviderThreadId: thread.activeProviderThreadId,
+          runs,
+        }).length > 0)
+    ) {
+      return true;
+    }
+    const others = subagents.filter((task) => !isOf(task) && isUnfinished(task));
+    const children = new Set(subagents.filter(isOf).map(({ childThreadId }) => childThreadId));
+    for (const child of children) {
+      if (child === null || others.some(({ childThreadId }) => childThreadId === child)) continue;
+      if (yield* isAtWork(child)) return true;
+    }
+    return false;
+  });
+
   const stopTasks = Effect.fn("ThreadManagementService.stopTasks")(function* (
     input: Parameters<ThreadManagementServiceShape["stopDelegatedTasks"]>[0],
     own?: {
       /** Only the tasks of these runs, whose results then wake nobody. */
       readonly runIds?: ReadonlySet<RunId>;
-      /** Hears of each thread left alone, with all under it, because a person writes in it. */
+      /** Hears that some is left at work: under a thread that a person wrote in, or elsewhere. */
       readonly onShared: () => void;
     },
   ): Effect.fn.Return<
@@ -2053,6 +2102,11 @@ const make = Effect.gen(function* () {
     const stoppedChildThreadIds = new Set<ThreadId>();
     for (const task of subagents) {
       if (task.origin !== "app_owned") continue;
+      // Whether a person writes in it there is not known here.
+      if (own !== undefined && task.remoteChild !== undefined) {
+        if (isUnfinished(task)) own.onShared();
+        continue;
+      }
       const delivery = task.completionDelivery?.state;
       if (
         runIds !== undefined &&
@@ -2121,6 +2175,7 @@ const make = Effect.gen(function* () {
             (childTask) => childTask.origin === "app_owned",
           );
         }
+        let isShared = own !== undefined && !shouldStop && (yield* isPersonIn(threadId));
         if (shouldStop) {
           const command = {
             type: "thread.stop" as const,
@@ -2130,9 +2185,11 @@ const make = Effect.gen(function* () {
             ...(input.reason === undefined ? {} : { reason: input.reason }),
           };
           if (own === undefined) yield* dispatch(command);
-          else if ((yield* orchestrator.stopThreadUnlessShared(command)).isShared) {
-            return own.onShared();
-          }
+          else isShared = (yield* orchestrator.stopThreadUnlessShared(command)).isShared;
+        }
+        if (isShared) {
+          if (yield* isAtWork(threadId)) own?.onShared();
+          return;
         }
         if (hasAppOwnedChildren) {
           yield* stopTasks(
@@ -2150,11 +2207,9 @@ const make = Effect.gen(function* () {
   const stopWorkOfTurn: ThreadManagementServiceShape["stopWorkOfTurn"] = Effect.fn(
     "ThreadManagementService.stopWorkOfTurn",
   )(function* ({ threadId, runId, endedRunId, messageId, commandId, reason }) {
-    let isShared = false;
-    const onShared = () => void (isShared = true);
-    const runs = yield* orchestrator.runsOfTurn({ threadId, runId, messageId });
+    const { runs, hasPerson } = yield* orchestrator.runsOfTurn({ threadId, runId, messageId });
     // First the turns at work, which could delegate again.
-    for (const { run } of runs) {
+    for (const run of hasPerson ? [] : runs) {
       if (run.id === endedRunId || isTerminalRunStatus(run.status)) continue;
       const stopped = yield* orchestrator.interruptRunFollowingRestart(
         {
@@ -2166,19 +2221,17 @@ const make = Effect.gen(function* () {
         },
         { ownTurn: {} },
       );
-      if (stopped.isShared === true) onShared();
+      // A person wrote in it since.
+      if (stopped.isShared === true) return { isShared: true };
     }
-    const persons = new Set(runs.flatMap(({ run, isPersons }) => (isPersons ? [run.id] : [])));
-    if (persons.size > 0) {
-      const { subagents } = yield* orchestrator.getThreadRecords(threadId, ["subagents"]);
-      const isTheirs = (task: (typeof subagents)[number]) =>
-        task.origin === "app_owned" && task.runId !== null && persons.has(task.runId);
-      if (subagents.some((task) => isTheirs(task) && isOrchestrationV2WorkActive(task.status))) {
-        onShared();
-      }
+    if (hasPerson) return { isShared: yield* isAtWork(threadId, runs) };
+    let isShared = false;
+    if (runs.length > 0) {
+      yield* stopTasks(
+        { threadId, commandId, reason },
+        { runIds: new Set(runs.map(({ id }) => id)), onShared: () => void (isShared = true) },
+      );
     }
-    const runIds = new Set(runs.flatMap(({ run, isPersons }) => (isPersons ? [] : [run.id])));
-    if (runIds.size > 0) yield* stopTasks({ threadId, commandId, reason }, { runIds, onShared });
     return { isShared };
   });
 
