@@ -98,6 +98,7 @@ import {
   readOf,
   suits,
   thingOf,
+  startUse,
   tryGraph,
   tryItems,
   writesOutside,
@@ -4493,6 +4494,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     tryForBot: Effect.fn("AutomationRuns.tryForBot")(function* (input) {
       yield* requireOn;
+      const used = input.graph.trigger === null ? startUse(input.graph) : null;
+      if (used !== null) {
+        return yield* new AutomationRunError({
+          problem: `Choose a start first: "${used.step.title.trim() || used.step.id}" uses ${used.info} of what starts the automation.`,
+        });
+      }
       // The bot writes the addresses its steps read: only those of the project each step names.
       const { tried } = yield* tryOn(input, null, {}, null).pipe(
         Effect.provideService(WorkflowForge, readingOwn(reading)),

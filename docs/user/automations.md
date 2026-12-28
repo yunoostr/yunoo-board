@@ -39,9 +39,13 @@ Before it starts the workflow, the automation checks what it gives against what 
 
 While the workflow waits for an answer, the page of the automation's run says so, on the phone app too, and **Reply** opens the question. When two workflows wait, the banner at the top of the page on the web leads to the first one; each step has its own **Reply**. On a machine with many runs, the oldest are left out and the page then shows the step as running. That happens when more than 500 runs wait for a person. It happens sooner, once the run is no longer among the 500 most recent, when an agent asks in its thread, or when the question comes from a workflow that your workflow started.
 
-## An info will be empty
+## A step uses an info its start never gives
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. It happens when you change the start after you drew the steps. The step has a triangle on the canvas, and says which info is missing. Take the info out, or choose a start that gives it: until then, the automation cannot be turned on, nor your changes applied. A setting that held only that info is empty once you take it out, and the editor says so if the step cannot do without it.
+
+An automation published before this rule keeps running, with nothing in place of that info. You can also pause it and turn it back on. You only have to correct it the next time you apply a change.
+
+A step with a triangle is always one that keeps the automation from being turned on: **Turn on** names each one, with what it lacks. Yunoo does not check the infos of a call beyond what every call has, nor those of a scheduled task.
 
 ## Automations are stopped
 

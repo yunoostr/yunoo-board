@@ -4,6 +4,7 @@ import {
   IssueTrackerKind,
   ProjectId,
   type AutomationGraph,
+  type AutomationValue,
   type AutomationId,
   type BotDetails,
   type WorkflowRun,
@@ -384,6 +385,46 @@ const pausedBot = (
   });
 
 describe("AutomationRuns", () => {
+  it.effect("goes on with what was published before its start was held to the infos it gives", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const graph = (message: AutomationValue): AutomationGraph => ({
+          trigger: daily,
+          steps: [{ id: "tell", title: "", type: "notify", message }],
+          links: [{ from: "trigger", to: "tell" }],
+        });
+        const { id } = yield* automations.create({ name: "Tri", graph: graph([{ text: "Hi" }]) });
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        // As an earlier version of Yunoo let it be published.
+        const before = JSON.stringify(graph([{ ref: { step: "trigger", path: ["title"] } }]));
+        yield* sql`UPDATE automations SET draft_json = ${before}`;
+        yield* sql`UPDATE automation_versions SET graph_json = ${before}`;
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.isTrue((yield* runs.setEnabled({ id, enabled: true })).enabled);
+        yield* runs.sweep;
+        yield* at("2026-12-23T08:00:30.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(harness.started, 1);
+        const refused = yield* Effect.flip(
+          runs.publish({ id, baseVersion: 1, revision: 0 }, false),
+        );
+        assert.strictEqual(refused._tag, "AutomationGraphError");
+        assert.deepStrictEqual(
+          "problems" in refused ? refused.problems.map(({ code, step }) => [code, step]) : [],
+          [["triggerGivesNoInfo", "tell"]],
+        );
+        assert.isTrue((yield* automations.find({ id })).enabled);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
   it.effect("starts a time in its own zone, and once on waking for a time missed asleep", () =>
     Effect.gen(function* () {
       const { started, layer } = yield* setup();
