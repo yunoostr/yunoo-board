@@ -19570,7 +19570,6 @@
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "1c1929d5704758d3": "Linked environments",
-  "aed000dcd004e06f": "Run multi-step workflows from files in the workflows folder of this server's Yunoo home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
   "b43641ed4dc3539a": "Workflows",
   "47f61db9b8e78955": "Run automations drawn step by step on this server: at a time, on an interval or by hand. While off, none starts, and runs under way stop at their next step until it is on again.",
   "1740c3938dd7faa9": "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
@@ -24675,5 +24674,57 @@
     ["workflow"],
     "” may still be at work on ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Run multi-step workflows from files in the workflows folder of this server's Yunoo home. You read the files before you allow them. While off, nothing in that folder runs; runs wait until it is on again.",
+  "2e58eaf7e47c6c64": ["Workflows on ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Review the workflow files of ", ["name"]],
+  "3f09830f031bb8ec": ["Stop workflows on ", ["name"]],
+  "ca84e82984e39c3b": ["Stop workflows on ", ["name"], "?"],
+  "5b360fde63e58856": "Review files",
+  "332135eef2e0cf8e": "Stop…",
+  "34950cb28f0c648e": "Runs under way stop where they are, and an agent already at work finishes its turn. No schedule starts one, and a run that waits for your answer cannot take it. Nothing is deleted: once you allow the files again, runs go on, and a step cut short starts over.",
+  "11a0509575e7f5dd": "Stop workflows",
+  "e59de754be1a0f64": "The workflow files could not be read",
+  "519eb91af49f4b60": [["organization"], " keeps workflows off on ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Let workflow files run on ", ["name"], "?"],
+  "fa04db605a873228": "Workflow files",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run that was not finished goes on."],
+        "other": [["count"], " runs that were not finished go on."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "These files are code. Once allowed, they can do anything you can on that computer: read and change files, use the network, start agents. Until then, none of them runs.",
+  "1356656a5931468f": "The files changed since you read them",
+  "e7210ef24fe3f63f": "Nothing was allowed. Here they are as they are now: read them again.",
+  "064c2ca5c5641c92": "Folder:",
+  "2d63fb4779c9bec9": "Link to:",
+  "3d104a68db55b4da": "This folder cannot be read",
+  "c1f2d492bfd39ea0": "It cannot be allowed until its files can be shown here.",
+  "43a11d8d2395d91f": "There is no workflow file yet.",
+  "f7ed9a0edd1c6810": "If you allow them",
+  "a040e78a2ed20bce": "Every file added to this folder or changed later runs too, without asking you again, even when an agent wrote it.",
+  "efd5bd4d73c47888": "A file can load other code from that computer, which is not shown here.",
+  "b83629296916bee7": "The schedules in these files start. One that came due while they were off may start right away.",
+  "e4bd04a6b04b38a4": "Runs that were not finished go on.",
+  "05919f4ef01d04b9": [
+    "You can stop them at any time in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "This connection cannot allow workflow files. Use a client that can use the terminal.",
+  "62a5418abf797a2b": "Allow this folder",
+  "cef1325e8426fc2e": "Allow these files",
+  "fc85329d00b8a7af": "Read the folder again",
+  "59b61e6e807372cb": "This file cannot be read now. If you allow the folder, it runs once it can be.",
+  "c3c3b9b206d61cd9": "This file is longer than what is shown. Open it on that computer to read the rest."
 }

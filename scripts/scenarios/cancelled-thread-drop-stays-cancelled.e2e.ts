@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 test(
   "Cancelling a file drop's navigation leaves the thread composer empty",
@@ -31,22 +31,11 @@ test(
       [Symbol.asyncDispose]: () =>
         runPromise(FileSystem.FileSystem.use((fs) => fs.remove(file, { force: true }))),
     };
-    const previous = await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(YUNOO_HOME, app.baseUrl);
-        const { workflowsEnabled } = yield* client["server.getSettings"]({});
-        yield* client["server.updateSettings"]({ patch: { workflowsEnabled: true } });
-        return workflowsEnabled;
-      }).pipe(Effect.scoped),
-    );
+    const previous = await runPromise(setWorkflows(app.baseUrl, true));
     await using _settings = {
-      [Symbol.asyncDispose]: () =>
-        runPromise(
-          Effect.gen(function* () {
-            const client = yield* rpcClient(YUNOO_HOME, app.baseUrl);
-            yield* client["server.updateSettings"]({ patch: { workflowsEnabled: previous } });
-          }).pipe(Effect.scoped),
-        ),
+      [Symbol.asyncDispose]: async () => {
+        await runPromise(setWorkflows(app.baseUrl, previous));
+      },
     };
     await yunoo.open("/workflows?definitions=true&file=drop-test.ts");
     const editor = browser.locator('[contenteditable="true"]');

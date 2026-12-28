@@ -144,6 +144,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // The server runs this file: saving it is running code there, as a terminal does.
   [WS_METHODS.workflowsSaveDefinition]: AuthTerminalOperateScope,
   [WS_METHODS.workflowsDeleteDefinition]: AuthTerminalOperateScope,
+  // Lets the server run every file of the folder, or stops it. No bot can call either.
+  [WS_METHODS.workflowsAllowFiles]: AuthTerminalOperateScope,
+  [WS_METHODS.workflowsStopFiles]: AuthTerminalOperateScope,
   // A graph runs no code of its own, so changing one asks what a scheduled task asks. A bot
   // thread's credentials are accepted only on /mcp, which has no tool for these.
   [WS_METHODS.automationsCreate]: AuthOrchestrationOperateScope,

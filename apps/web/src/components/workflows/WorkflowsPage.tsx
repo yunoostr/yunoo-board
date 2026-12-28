@@ -28,6 +28,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { WorkflowFilesConsent } from "./WorkflowFilesConsent";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
 import { WorkflowInbox } from "./WorkflowInbox";
 import {
@@ -61,7 +62,7 @@ export function WorkflowsPage() {
   const connectedIds = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
   const workflowIds = useWorkflowEnvironmentIds();
-  // Only servers with workflows on in Labs can be picked; a connected one with them off says so.
+  // Only servers that run workflows can be picked, unless none does; one that does not says so.
   const connected = environments.filter((environment) =>
     workflowIds.includes(environment.environmentId),
   );
@@ -72,6 +73,17 @@ export function WorkflowsPage() {
     (asked === null
       ? workflowIds.length === 0 && connectedIds.length > 0
       : connectedIds.includes(asked) && !workflowIds.includes(asked));
+  // The server whose files a person can read and allow here, once it is known to run none.
+  const offId = !turnedOff
+    ? null
+    : (asked ??
+      (primaryEnvironmentId !== null && connectedIds.includes(primaryEnvironmentId)
+        ? primaryEnvironmentId
+        : (connectedIds[0] ?? null)));
+  const off = environments.find((environment) => environment.environmentId === offId);
+  const pickable = turnedOff
+    ? environments.filter((environment) => connectedIds.includes(environment.environmentId))
+    : connected;
   // An environment the address names is kept while it is away: its run and file mean nothing on
   // another server.
   const environmentId =
@@ -259,10 +271,10 @@ export function WorkflowsPage() {
                 </>
               )}
             </WorkspaceBreadcrumb>
-            {(connected.length > 1 && environmentId !== null) ||
-            ((away !== null || turnedOff) && connected.length > 0) ? (
+            {(pickable.length > 1 && (environmentId !== null || turnedOff)) ||
+            (away !== null && pickable.length > 0) ? (
               <Select
-                value={environmentId ?? asked}
+                value={environmentId ?? offId ?? asked}
                 onValueChange={(value) => {
                   if (value !== null) select({ env: value });
                 }}
@@ -274,17 +286,14 @@ export function WorkflowsPage() {
                 >
                   <SelectValue>
                     {away ??
-                      (turnedOff
-                        ? environments.find((environment) => environment.environmentId === asked)
-                            ?.label
-                        : undefined) ??
+                      off?.label ??
                       connected.find((environment) => environment.environmentId === environmentId)
                         ?.label ??
                       environmentId}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  {connected.map((environment) => (
+                  {pickable.map((environment) => (
                     <SelectItem key={environment.environmentId} value={environment.environmentId}>
                       {environment.label}
                     </SelectItem>
@@ -353,6 +362,12 @@ export function WorkflowsPage() {
             <WorkflowsEmpty
               title={gt`${{ name: away }} is not connected`}
               description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+            />
+          ) : off?.serverConfig?.environment.capabilities.workflowFilesConsent === true ? (
+            <WorkflowFilesConsent
+              key={off.environmentId}
+              environmentId={off.environmentId}
+              label={off.label}
             />
           ) : turnedOff ? (
             <WorkflowsEmpty

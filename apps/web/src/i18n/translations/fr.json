@@ -19909,7 +19909,6 @@
   "3c308ae0ad70a2b1": "Faites un clic droit sur un fil pour l’ouvrir dans sa propre fenêtre.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "1c1929d5704758d3": "Environnements associés",
-  "aed000dcd004e06f": "Exécutez des workflows en plusieurs étapes à partir des fichiers du dossier workflows du répertoire Yunoo de ce serveur. Ouvrez-les depuis la palette de commandes. Tant que c'est désactivé, rien dans ce dossier ne s'exécute ; les exécutions attendent sa réactivation.",
   "b43641ed4dc3539a": "Workflows",
   "47f61db9b8e78955": "Exécutez sur ce serveur des automatisations construites étape par étape : à une heure, à intervalle ou à la main. Tant que c'est désactivé, aucune ne démarre, et celles en cours s'arrêtent à leur étape suivante jusqu'à sa réactivation.",
   "1740c3938dd7faa9": "Nombre d’exécutions ignorées que chaque workflow conserve dans son historique. Les exécutions ignorées plus anciennes sont supprimées ; celles qui ont fait quelque chose sont toujours conservées.",
@@ -25142,5 +25141,58 @@
     ["workflow"],
     " » travaille peut-être encore sur ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Exécutez des workflows en plusieurs étapes à partir des fichiers du dossier workflows du répertoire Yunoo de ce serveur. Vous lisez les fichiers avant de les autoriser. Tant que c’est désactivé, rien dans ce dossier ne s’exécute ; les exécutions attendent sa réactivation.",
+  "2e58eaf7e47c6c64": ["Workflows sur ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Relire les fichiers de workflow de ", ["name"]],
+  "3f09830f031bb8ec": ["Arrêter les workflows sur ", ["name"]],
+  "ca84e82984e39c3b": ["Arrêter les workflows sur ", ["name"], " ?"],
+  "5b360fde63e58856": "Relire les fichiers",
+  "332135eef2e0cf8e": "Arrêter…",
+  "34950cb28f0c648e": "Les exécutions en cours s’arrêtent où elles en sont, et un agent déjà au travail finit son tour. Aucun horaire n’en démarre, et une exécution qui attend votre réponse ne peut pas la recevoir. Rien n’est supprimé : une fois les fichiers autorisés de nouveau, les exécutions continuent, et une étape coupée recommence depuis le début.",
+  "11a0509575e7f5dd": "Arrêter les workflows",
+  "e59de754be1a0f64": "Les fichiers de workflow n’ont pas pu être lus",
+  "519eb91af49f4b60": [["organization"], " garde les workflows désactivés sur ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Laisser les fichiers de workflow s’exécuter sur ", ["name"], " ?"],
+  "fa04db605a873228": "Fichiers de workflow",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution inachevée continue."],
+        "many": [["count"], " exécutions inachevées continuent."],
+        "other": [["count"], " exécutions inachevées continuent."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Ces fichiers sont du code. Une fois autorisés, ils peuvent faire tout ce que vous pouvez faire sur cet ordinateur : lire et modifier des fichiers, utiliser le réseau, démarrer des agents. D’ici là, aucun ne s’exécute.",
+  "1356656a5931468f": "Les fichiers ont changé depuis votre lecture",
+  "e7210ef24fe3f63f": "Rien n’a été autorisé. Les voici tels qu’ils sont maintenant : relisez-les.",
+  "064c2ca5c5641c92": "Dossier :",
+  "2d63fb4779c9bec9": "Lien vers :",
+  "3d104a68db55b4da": "Ce dossier ne peut pas être lu",
+  "c1f2d492bfd39ea0": "Il ne peut pas être autorisé tant que ses fichiers ne peuvent pas être montrés ici.",
+  "43a11d8d2395d91f": "Il n’y a pas encore de fichier de workflow.",
+  "f7ed9a0edd1c6810": "Si vous les autorisez",
+  "a040e78a2ed20bce": "Tout fichier ajouté à ce dossier ou modifié plus tard s’exécute aussi, sans vous redemander, même si c’est un agent qui l’a écrit.",
+  "efd5bd4d73c47888": "Un fichier peut charger d’autre code de cet ordinateur, qui n’est pas montré ici.",
+  "b83629296916bee7": "Les horaires de ces fichiers démarrent. Celui dont l’heure est passée pendant l’arrêt peut partir tout de suite.",
+  "e4bd04a6b04b38a4": "Les exécutions inachevées continuent.",
+  "05919f4ef01d04b9": [
+    "Vous pouvez les arrêter à tout moment dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Paramètres → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Cette connexion ne peut pas autoriser les fichiers de workflow. Utilisez un client qui peut utiliser le terminal.",
+  "62a5418abf797a2b": "Autoriser ce dossier",
+  "cef1325e8426fc2e": "Autoriser ces fichiers",
+  "fc85329d00b8a7af": "Relire le dossier",
+  "59b61e6e807372cb": "Ce fichier ne peut pas être lu pour l’instant. Si vous autorisez le dossier, il s’exécute dès qu’il peut l’être.",
+  "c3c3b9b206d61cd9": "Ce fichier est plus long que ce qui est montré. Ouvrez-le sur cet ordinateur pour lire la suite."
 }

@@ -1125,6 +1125,11 @@ export function createServerEnvironmentAtoms<R, E>(
     key: ({ environmentId, input }: { environmentId: EnvironmentId; input: { runId: string } }) =>
       JSON.stringify([environmentId, input.runId]),
   };
+  const workflowFilesScheduler = createAtomCommandScheduler();
+  const workflowFilesConcurrency = {
+    mode: "serial" as const,
+    key: ({ environmentId }: { environmentId: EnvironmentId }) => environmentId,
+  };
   const workflowDefinitionScheduler = createAtomCommandScheduler();
   const workflowDefinitionConcurrency = {
     mode: "serial" as const,
@@ -1382,6 +1387,12 @@ export function createServerEnvironmentAtoms<R, E>(
         const snapshot = liveWorkflowSnapshot(environmentId);
         return Atom.make((get) => snapshot(get)?.definition?.revision);
       },
+    }),
+    /** The files a server would run as workflows, for a person to read before they allow them. */
+    workflowFilesReview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:workflows:review-files",
+      tag: WS_METHODS.workflowsReviewFiles,
+      staleTimeMs: 0,
     }),
     scheduledTasksLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:scheduled-tasks:live",
@@ -1793,6 +1804,19 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.workflowsDeleteDefinition,
       scheduler: workflowDefinitionScheduler,
       concurrency: workflowDefinitionConcurrency,
+    }),
+    // Allowing and stopping go one after another: the last one asked is what stands.
+    allowWorkflowFiles: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workflows:allow-files",
+      tag: WS_METHODS.workflowsAllowFiles,
+      scheduler: workflowFilesScheduler,
+      concurrency: workflowFilesConcurrency,
+    }),
+    stopWorkflowFiles: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workflows:stop-files",
+      tag: WS_METHODS.workflowsStopFiles,
+      scheduler: workflowFilesScheduler,
+      concurrency: workflowFilesConcurrency,
     }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.

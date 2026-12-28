@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 const FILE = `${YUNOO_HOME}/workflows/notes.ts`;
 const DEFINITION =
@@ -17,14 +17,6 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     await yunoo.project("demo");
     let previous: boolean | undefined;
-    const setWorkflows = (enabled: boolean) =>
-      runPromise(
-        Effect.gen(function* () {
-          const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-          previous ??= (yield* client["server.getSettings"]({})).workflowsEnabled;
-          yield* client["server.updateSettings"]({ patch: { workflowsEnabled: enabled } });
-        }).pipe(Effect.scoped),
-      );
     await using _fixture = {
       [Symbol.asyncDispose]: () =>
         runPromise(FileSystem.FileSystem.use((fs) => fs.remove(FILE, { force: true }))),
@@ -37,7 +29,7 @@ test(
       }),
     );
     try {
-      await setWorkflows(true);
+      previous = await runPromise(setWorkflows(app.baseUrl ?? "", true));
       await yunoo.open("/workflows?definitions=true&file=notes.ts");
       const save = screen.getByRole("button", "Save", { exact: true });
       await save.waitFor();
@@ -77,7 +69,7 @@ test(
       await app.screenshot("mixed-line-endings-after-undo");
       await expect(save).toBeDisabled();
     } finally {
-      if (previous !== undefined) await setWorkflows(previous);
+      if (previous !== undefined) await runPromise(setWorkflows(app.baseUrl ?? "", previous));
     }
   },
 );

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 declare global {
   interface Window {
@@ -36,9 +36,8 @@ test(
               yield* fs.remove(`${YUNOO_HOME}/workflows/${name}.ts`, { force: true });
             }
             if (previous === undefined) return;
-            const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-            yield* client["server.updateSettings"]({ patch: { workflowsEnabled: previous } });
-          }).pipe(Effect.scoped),
+            yield* setWorkflows(app.baseUrl ?? "", previous);
+          }),
         ),
     };
     await runPromise(
@@ -48,10 +47,8 @@ test(
         for (const name of ["archive", "release"]) {
           yield* fs.writeFileString(`${YUNOO_HOME}/workflows/${name}.ts`, definition(name));
         }
-        const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-        previous = (yield* client["server.getSettings"]({})).workflowsEnabled;
-        yield* client["server.updateSettings"]({ patch: { workflowsEnabled: true } });
-      }).pipe(Effect.scoped),
+        previous = yield* setWorkflows(app.baseUrl ?? "", true);
+      }),
     );
     // Delay sending the real delete until the next file is open, as with a slow connection.
     await browser.addInitScript(() => {

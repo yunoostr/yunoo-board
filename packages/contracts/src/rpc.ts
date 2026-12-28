@@ -440,6 +440,10 @@ import {
   WorkflowRequestError,
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionDeleteInput,
+  WorkflowFilesAllowInput,
+  WorkflowFilesReview,
+  WorkflowFilesReviewInput,
+  WorkflowFilesStopInput,
   WorkflowDefinitionFiles,
   WorkflowDefinitionGetInput,
   WorkflowDefinitionSaveInput,
@@ -812,6 +816,9 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+  workflowsReviewFiles: "workflows.reviewFiles",
+  workflowsAllowFiles: "workflows.allowFiles",
+  workflowsStopFiles: "workflows.stopFiles",
 
   automationsList: "automations.list",
   automationsGet: "automations.get",
@@ -2827,6 +2834,24 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsWorkflowsReviewFilesRpc = Rpc.make(WS_METHODS.workflowsReviewFiles, {
+  payload: WorkflowFilesReviewInput,
+  success: WorkflowFilesReview,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Answers the files as they are now: with `isAllowed` false, they are not those of the digest. */
+const WsWorkflowsAllowFilesRpc = Rpc.make(WS_METHODS.workflowsAllowFiles, {
+  payload: WorkflowFilesAllowInput,
+  success: WorkflowFilesReview,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsStopFilesRpc = Rpc.make(WS_METHODS.workflowsStopFiles, {
+  payload: WorkflowFilesStopInput,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
 const WsAutomationsListRpc = Rpc.make(WS_METHODS.automationsList, {
   payload: AutomationListInput,
   success: AutomationListResult,
@@ -3607,6 +3632,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsWorkflowsReviewFilesRpc,
+  WsWorkflowsAllowFilesRpc,
+  WsWorkflowsStopFilesRpc,
   WsAutomationsListRpc,
   WsAutomationsGetRpc,
   WsAutomationsCreateRpc,
