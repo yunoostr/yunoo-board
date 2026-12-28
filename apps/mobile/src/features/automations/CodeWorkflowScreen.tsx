@@ -8,7 +8,7 @@ import {
   listedWorkflowRuns,
   type WorkflowRunNode,
 } from "@yunoo/client-runtime/workflows";
-import { EnvironmentId } from "@yunoo/contracts";
+import { EnvironmentId, isManagedSettingPath } from "@yunoo/contracts";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -112,6 +112,7 @@ export function CodeWorkflowScreen({ route }: StaticScreenProps<CodeWorkflowPara
   const isAway = presentation !== null && isEnvironmentAway(presentation.connection.phase);
   const config = useEnvironmentServerConfig(environmentId);
   const isAllowed = config?.settings.workflowsEnabled === true;
+  const policy = config?.managedPolicy;
   const live = useEnvironmentQuery(
     isAllowed ? serverEnvironment.workflowsLive({ environmentId, input: {} }) : null,
   );
@@ -148,7 +149,11 @@ export function CodeWorkflowScreen({ route }: StaticScreenProps<CodeWorkflowPara
         <EmptyState
           variant="plain"
           title={gt`Workflow files`}
-          detail={gt`The workflow files are stopped until you allow them on a computer.`}
+          detail={
+            isManagedSettingPath(policy, "workflowsEnabled")
+              ? gt`${{ organization: policy?.organization ?? "" }} keeps workflows off on ${{ name: machine }}.`
+              : gt`The workflow files are stopped until you allow them on a computer.`
+          }
         />
       ) : live.data === null ? (
         isAway || live.error !== null ? (

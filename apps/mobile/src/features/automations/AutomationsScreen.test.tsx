@@ -33,8 +33,9 @@ const { Children, server } = vi.hoisted(() => ({
     /** The server can say what goes on once automations restart, and what it says. */
     canSayHeld: false,
     held: null as unknown,
-    /** The organization that keeps automations off. */
+    /** The organization that keeps automations, or workflows, off. */
     offBy: null as string | null,
+    areFilesAllowed: true,
     machines: [] as ReadonlyArray<EnvironmentAutomations>,
     /** The workflows written in code, and what is in the folder of those that are stopped. */
     code: null as MachineCodeWorkflows | null,
@@ -117,7 +118,12 @@ vi.mock("../../components/ui/Button", () => ({
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
 vi.mock("../../components/ui/EmptyState", () => ({
-  EmptyState: (props: { title: string }) => <p>{props.title}</p>,
+  EmptyState: (props: { title: string; detail?: string; children?: ReactNode }) => (
+    <>
+      {props.title} {props.detail}
+      {props.children}
+    </>
+  ),
 }));
 vi.mock("../../components/ui/ListRow", () => ({
   ListRow: (props: { label: string; detail?: string; onPress: () => void }) => (
@@ -172,10 +178,15 @@ vi.mock("../../state/entities", () => ({
         workflowHistory: true,
       },
     },
-    settings: { workflowsEnabled: true },
+    settings: { workflowsEnabled: server.areFilesAllowed },
     ...(server.offBy === null
       ? {}
-      : { managedPolicy: { organization: server.offBy, lockedSettings: ["automationsEnabled"] } }),
+      : {
+          managedPolicy: {
+            organization: server.offBy,
+            lockedSettings: ["automationsEnabled", "workflowsEnabled"],
+          },
+        }),
   }),
 }));
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
@@ -337,6 +348,7 @@ beforeEach(() => {
     machines: [],
     canSayHeld: false,
     offBy: null,
+    areFilesAllowed: true,
     code: null,
     files: null,
     live: null,
@@ -1401,5 +1413,19 @@ describe("the workflows written in code", () => {
       what: "history",
       input: { workflow: "publication", withSkipped: true },
     });
+  });
+
+  it("say on their own page who stopped them: a person allows them again, not an organization", () => {
+    server.areFilesAllowed = false;
+    const said = () => {
+      using screen = mount(() => (
+        <CodeWorkflowScreen route={{ params: { environmentId: "mac", workflow: "publication" } }} />
+      ));
+      return screen.page.textContent;
+    };
+    expect(said()).toContain("stopped until you allow them on a computer.");
+    server.offBy = "Acme";
+    expect(said()).toMatch(/Acme keeps workflows off on/);
+    expect(said()).not.toContain("until you allow them");
   });
 });
