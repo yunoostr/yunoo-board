@@ -7661,12 +7661,26 @@
   "109d9b2e249f0b3b": "Vissa trådar kunde inte uppdateras",
   "69b4919df47f81df": "Kontrollera anslutningen och försök igen.",
   "e383e5fef833243b": "Byt namn på grupp",
+  "06d824749013e56a": "Ny tråd i gruppen",
+  "11808094777900f8": "Öppna gruppen igen",
+  "6e8a03b314b28718": "Avsluta grupp",
+  "215831c1ff3fa4da": "Bara gruppen försvinner. Trådarna finns kvar, och de som arbetar fortsätter.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Klara trådar: ", ["done"], " av ", ["count"]],
+        "other": ["Klara trådar: ", ["done"], " av ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " av ", ["count"]],
   "016a8894ec3445da": "Dela upp gruppen",
   "3f6d72fd4277b411": "Lägg till i grupp",
   "1d712cbfb1c36bc6": "Gruppnamn",
   "ab72d114d0d156a9": "Spara",
   "17a26127d9e6c769": "Skapa grupp",
-  "b1d47cb8da547ee1": "Trådarna stannar i sina nuvarande listor.",
   "91dd9851247de1ac": "den här miljön",
   "02158996aa76f7f1": "Söker…",
   "4fb8f22ba6bb3b31": "Sökningen misslyckades",
@@ -19842,8 +19856,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
-  "450a2adc716f74ab": "Håll den här datorns relaterade trådar samlade i sidofältet, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. När det är av behåller trådarna sina grupper, men inget visar dem.",
-  "2f50aa20dc2b1bf0": "Trådgrupper",
   "d15c3375b72fa1de": "Visa trådar i mappar på två rader: rubriken och därunder de objekt du placerar på sidofältets trådkort under Utseende.",
   "6601877529f4e924": "Mapprader på två rader",
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
@@ -23535,7 +23547,6 @@
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "fb5930b624619d64": "bots trådar sidofält lista läge workers subagenter",
   "743dda5e37bdd614": "beta mappar projektträd klassiskt sidofält",
-  "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
   "43eeee8c6cc810b8": "beta enkelt sidofält mapprader flera rader gren pull request detaljer",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "87826b0c9c56666e": "dölj verktygsanrop kommandon redigeringar sökningar arbetslogg aktivitet tyst chatt zen bara slutliga svar",

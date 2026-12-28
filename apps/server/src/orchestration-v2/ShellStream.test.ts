@@ -432,6 +432,23 @@ describe("omitOlderSettledShells", () => {
     ]);
     expect(result.olderSettled.counts).toEqual([{ projectId: "project-a", count: 5 }]);
   });
+
+  it("keeps every thread of a group that still has a newer one", () => {
+    const group = { id: "pay", name: "Payment" };
+    const past = { group: { id: "past", name: "Past" } };
+    const result = omit([
+      ...newest,
+      row("done-long-ago", 30, { group }),
+      row("in-progress", null, { group }),
+      row("past-1", 30, past),
+      row("past-2", 40, past),
+    ]);
+    expect(result.threads.map((thread) => thread.id).slice(25)).toEqual([
+      "done-long-ago",
+      "in-progress",
+    ]);
+    expect(result.olderSettled.counts).toEqual([{ projectId: "project-a", count: 3 }]);
+  });
 });
 
 describe("shellStreamItemsFromInitialSnapshot", () => {

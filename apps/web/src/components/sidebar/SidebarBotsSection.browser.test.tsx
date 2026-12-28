@@ -113,6 +113,7 @@ const props = {
   onOpenThread: vi.fn(),
   threadActions: {
     onContextMenu: vi.fn(),
+    onGroupContextMenu: vi.fn(),
     renamingThreadKey: null,
     renamingTitle: "",
     onRenameTitleChange: vi.fn(),
@@ -125,7 +126,13 @@ const props = {
 };
 
 const reset = () => {
-  useBotListStore.setState({ collapsedGroups: [], collapsedBots: [], openTasks: {} });
+  useBotListStore.setState({
+    collapsedGroups: [],
+    collapsedBots: [],
+    openTasks: {},
+    openThreadGroups: {},
+  });
+  props.threadActions.onGroupContextMenu.mockClear();
   shells.current = [];
   mail.current = [];
   botsState.waiting = [];
@@ -1110,4 +1117,167 @@ it("puts a pinned thread's project before the face of its bot", async () => {
   const project = row.getByTestId("sidebar-bot-thread-project-pinned-one").element();
   const face = row.getByRole("img", { name: "Arthur" }).element();
   expect(project.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+/** A thread of the group `id`, made `minute` minutes into the hour. */
+const grouped = (group: string, id: string, minute: number, fields: object = {}) =>
+  task(id, {
+    group: { id: group, name: `Group ${group}` },
+    createdAt: `2026-12-10T08:0${minute}:00.000Z`,
+    ...fields,
+  });
+const closed = { settledOverride: "settled", settledAt: "2026-12-10T10:00:00.000Z" };
+const headingId = (group: string) => `sidebar-bot-thread-group-${group}`;
+/** The threads, the headings and "N done" under the bot, from top to bottom. */
+const listed = (container: Element) =>
+  [
+    ...container.querySelectorAll(
+      "[data-testid^=sidebar-bot-thread-]:not([data-testid*=toggle]), [data-testid^=sidebar-bot-done-]",
+    ),
+  ].map((row) => row.getAttribute("data-testid")!.replace(/^sidebar-bot-(thread-)?/, ""));
+
+it("lists a bot's threads by group, all of them, and keeps the others as they were", async () => {
+  reset();
+  shells.current = [
+    grouped("pay", "card", 2, { hasPendingUserInput: true }),
+    task("alone"),
+    grouped("pay", "cart", 1),
+    task("merged", done),
+    // Merged, then settled: a group shows both.
+    grouped("pay", "taxes", 3, done),
+    grouped("pay", "refunds", 4, closed),
+    // Settled and in no group: it stays out.
+    task("old", closed),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  expect(listed(screen.container)).toEqual([
+    "alone",
+    "done-arthur",
+    "group-pay",
+    "cart",
+    "card",
+    "taxes",
+    "refunds",
+  ]);
+  const heading = screen.getByTestId(headingId("pay"));
+  await expect.element(heading.getByText("2 of 4", { exact: true })).toBeVisible();
+  await expect.element(heading).toHaveAttribute("aria-expanded", "true");
+  await expect.element(heading).toHaveAccessibleName("Group pay 2 of 4 threads done");
+  await showDone(screen);
+  expect(listed(screen.container).slice(0, 4)).toEqual([
+    "alone",
+    "merged",
+    "done-arthur",
+    "group-pay",
+  ]);
+});
+
+it("shows a question and a failure on a folded group, those of a subagent too", async () => {
+  reset();
+  shells.current = [
+    grouped("a", "fails", 1, { latestRun: failedRun }),
+    grouped("a", "runs", 2, { runtime: { status: "running" } }),
+    grouped("b", "asks", 3, { hasPendingUserInput: true }),
+    subagent("fails-below", "asks", { latestRun: failedRun }),
+    grouped("c", "works", 4, { runtime: { status: "running" } }),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const dots = (group: string) =>
+    [
+      ...screen.container.querySelectorAll(`[data-testid=${headingId(group)}] [data-thread-dot]`),
+    ].map((dot) => dot.getAttribute("data-thread-dot"));
+  // Open, its threads say it themselves.
+  expect(dots("a")).toEqual([]);
+  for (const group of ["a", "b", "c"]) await screen.getByTestId(headingId(group)).click();
+  expect(dots("a")).toEqual(["failed"]);
+  expect(dots("b")).toEqual(["input", "failed"]);
+  expect(dots("c")).toEqual([]);
+  expect(listed(screen.container)).toEqual(["group-a", "group-b", "group-c"]);
+});
+
+it("folds a finished group and moves it to the bottom, unless the user opened it", async () => {
+  reset();
+  const last = (fields: object) => [
+    grouped("first", "one", 1, closed),
+    grouped("first", "two", 2, fields),
+    grouped("second", "three", 3),
+  ];
+  shells.current = last({});
+  const section = (
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>
+  );
+  await using before = await render(section);
+  expect(listed(before.container)).toEqual(["group-first", "one", "two", "group-second", "three"]);
+  await before.unmount();
+  shells.current = last(done);
+  await using after = await render(section);
+  expect(listed(after.container)).toEqual(["group-second", "three", "group-first"]);
+  await after.getByTestId(headingId("first")).click();
+  expect(listed(after.container)).toEqual(["group-second", "three", "group-first", "one", "two"]);
+});
+
+it("keeps a group as the user left it after a reload", async () => {
+  reset();
+  shells.current = [grouped("open", "one", 1, done), grouped("folded", "two", 2)];
+  const section = (
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>
+  );
+  await using before = await render(section);
+  await before.getByTestId(headingId("open")).click();
+  await before.getByTestId(headingId("folded")).click();
+  const chosen = ["group-folded", "group-open", "one"];
+  expect(listed(before.container)).toEqual(chosen);
+  await before.unmount();
+  // What a reload does: the state is gone, the saved one is read again.
+  const saved = localStorage.getItem("yunoo:bot-list:v1")!;
+  useBotListStore.setState({ openThreadGroups: {} });
+  localStorage.setItem("yunoo:bot-list:v1", saved);
+  await useBotListStore.persist.rehydrate();
+  await using after = await render(section);
+  expect(listed(after.container)).toEqual(chosen);
+});
+
+it("opens the menus of a group and of a thread by right click and from the keyboard", async () => {
+  reset();
+  props.threadActions.onContextMenu.mockClear();
+  shells.current = [grouped("pay", "cart", 1), grouped("pay", "taxes", 2, closed)];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const { onContextMenu, onGroupContextMenu } = props.threadActions;
+  const heading = screen.getByTestId(headingId("pay"));
+  await heading.click({ button: "right" });
+  expect(onGroupContextMenu).toHaveBeenCalledTimes(1);
+  const [target, , source] = onGroupContextMenu.mock.calls[0]!;
+  expect(target.group).toEqual({ id: "pay", name: "Group pay" });
+  expect(target.bot).toEqual({ environmentId: ENV, id: arthur.id });
+  expect(target.threads.map((thread: { id: string }) => thread.id)).toEqual(["cart", "taxes"]);
+  expect(source).toBe("mouse");
+
+  (heading.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  expect(onGroupContextMenu).toHaveBeenCalledTimes(2);
+  expect(onGroupContextMenu.mock.calls[1]![2]).toBe("keyboard");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(heading).toHaveAttribute("aria-expanded", "false");
+  await userEvent.keyboard("{Enter}");
+
+  (screen.getByTestId("sidebar-bot-thread-cart").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  expect(onContextMenu).toHaveBeenCalledTimes(1);
+  expect(onContextMenu.mock.calls[0]![2]).toBe("keyboard");
 });

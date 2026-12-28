@@ -14,6 +14,9 @@ interface BotListStore {
   readonly openTasks: Readonly<Record<string, boolean>>;
   readonly setTaskOpen: (key: string, open: boolean) => void;
   readonly toggleGroup: (key: string) => void;
+  /** Whether the user left a thread group open, by `botThreadGroupKey`; one with no entry is open until it is finished. */
+  readonly openThreadGroups: Readonly<Record<string, boolean>>;
+  readonly setThreadGroupOpen: (key: string, open: boolean) => void;
 }
 
 /** Group ids are only unique within one environment. */
@@ -22,6 +25,10 @@ export const botGroupKey = (environmentId: EnvironmentId, groupId: BotGroupId) =
 
 export const botFoldKey = (environmentId: EnvironmentId | null, botId: BotId) =>
   `${environmentId ?? ""}\u0000${botId}`;
+
+/** A group with threads of two bots lists under each, and folds under each on its own. */
+export const botThreadGroupKey = (environmentId: EnvironmentId, botId: BotId, groupId: string) =>
+  `${botFoldKey(environmentId, botId)}\u0000${groupId}`;
 
 export const botTaskKey = (environmentId: EnvironmentId, threadId: ThreadId) =>
   `${environmentId}\u0000${threadId}`;
@@ -33,6 +40,9 @@ export const useBotListStore = create<BotListStore>()(
       collapsedGroups: [],
       collapsedBots: [],
       openTasks: {},
+      openThreadGroups: {},
+      setThreadGroupOpen: (key, open) =>
+        set((state) => ({ openThreadGroups: { ...state.openThreadGroups, [key]: open } })),
       toggleBot: (key) =>
         set((state) => ({
           collapsedBots: state.collapsedBots.includes(key)

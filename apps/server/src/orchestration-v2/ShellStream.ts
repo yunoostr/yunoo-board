@@ -203,7 +203,14 @@ function buildActiveShellSnapshot(input: {
 type ShellTrimRow = Pick<
   OrchestrationV2ThreadShell,
   "id" | "projectId" | "lineage" | "settledOverride" | "settledAt"
-> & { readonly hasRemoteTasks?: boolean };
+> & {
+  readonly hasRemoteTasks?: boolean;
+  readonly group?: OrchestrationV2ThreadShell["group"];
+  /** The store's index names the group by its id alone. */
+  readonly groupId?: string | null;
+};
+
+const groupIdOf = (row: ShellTrimRow) => row.groupId ?? row.group?.id;
 
 /**
  * What a subscriber's trims read across every active row. Computed from full shells or from the
@@ -221,6 +228,8 @@ interface ShellTrimFacts {
   /** Undefined when no thread is settled, so none is older. */
   readonly olderSettledBeforeMs: number | undefined;
   readonly olderSettledCounts: ReadonlyArray<OrchestrationV2OlderSettledCount>;
+  /** The groups with a thread that is not older: they keep all their threads, so clients count right. */
+  readonly keptGroupIds: ReadonlySet<string>;
 }
 
 const NEWEST_SETTLED_KEPT = 25;
@@ -248,12 +257,16 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
   const olderSettledBeforeMs = settledTimes[NEWEST_SETTLED_KEPT - 1] ?? settledTimes.at(-1);
   const counts = new Map<ProjectId, number>();
   const nestedSubagentAncestorIds = new Set<string>();
+  const keptGroupIds = new Set<string>();
   for (const row of rows) {
+    const groupId = groupIdOf(row);
     if (
       olderSettledBeforeMs !== undefined &&
       isOlderSettledThreadShell(row, olderSettledBeforeMs)
     ) {
       counts.set(row.projectId, (counts.get(row.projectId) ?? 0) + 1);
+    } else if (groupId !== undefined) {
+      keptGroupIds.add(groupId);
     }
     if (row.lineage.relationshipToParent === "subagent" && subagentParentIds.has(row.id)) {
       if (row.lineage.parentThreadId) nestedSubagentAncestorIds.add(row.lineage.parentThreadId);
@@ -266,6 +279,7 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
     nestedSubagentAncestorIds,
     olderSettledBeforeMs,
     olderSettledCounts: Array.from(counts, ([projectId, count]) => ({ projectId, count })),
+    keptGroupIds,
   };
 }
 
@@ -328,6 +342,7 @@ function omitOlderSettledShellsWith(
     | "olderSettledCounts"
     | "remoteTaskParentIds"
     | "nestedSubagentAncestorIds"
+    | "keptGroupIds"
   >,
 ): {
   readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -344,7 +359,8 @@ function omitOlderSettledShellsWith(
       isLiveSubagentShell(thread) ||
       ancestorIds.has(thread.id) ||
       facts.nestedSubagentAncestorIds.has(thread.id) ||
-      facts.remoteTaskParentIds.has(thread.id),
+      facts.remoteTaskParentIds.has(thread.id) ||
+      (thread.group != null && facts.keptGroupIds.has(thread.group.id)),
   );
   return {
     threads,
@@ -370,8 +386,8 @@ export function omitIdleSubagentShells(
 /**
  * Opted-in snapshots keep the 25 newest settled top-level threads (and ties) and count the rest per
  * project in `olderSettled`; clients page them with `getOlderSettledThreads`. Older rows stay while
- * pinned, snoozed, live, above a kept subagent, side chat or subagent parent, or the parent of a
- * task in a linked environment, so walks over shell rows and other environments' tasks find them.
+ * pinned, snoozed, live, above a kept subagent, side chat or subagent parent, the parent of a task
+ * in a linked environment, or in a group with a newer thread: clients walk and count over them.
  */
 export function omitOlderSettledShells(input: {
   readonly threads: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -435,7 +451,8 @@ function shellSubscriberThreadIds(
           entry.mayBeLive ||
           entry.hasRemoteTasks ||
           ancestorIds.has(entry.id) ||
-          facts.nestedSubagentAncestorIds.has(entry.id)
+          facts.nestedSubagentAncestorIds.has(entry.id) ||
+          (entry.groupId !== null && facts.keptGroupIds.has(entry.groupId))
         ? [entry.id]
         : [],
   );
