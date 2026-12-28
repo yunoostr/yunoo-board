@@ -245,12 +245,17 @@ const make = Effect.gen(function* () {
           }),
         );
       if (!counted) continue;
-      begun.add(runId);
-      yield* launches.prepareRun({
-        commandId: CommandId.make(`server:thread-queue:workspace:${runId}:${preparations + 1}`),
-        threadId,
-        runId,
-      });
+      // Cut between the two, the run would count as begun and keep its place until a restart.
+      yield* Effect.sync(() => begun.add(runId)).pipe(
+        Effect.andThen(
+          launches.prepareRun({
+            commandId: CommandId.make(`server:thread-queue:workspace:${runId}:${preparations + 1}`),
+            threadId,
+            runId,
+          }),
+        ),
+        Effect.uninterruptible,
+      );
     }
   });
 

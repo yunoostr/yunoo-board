@@ -16032,6 +16032,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const projection = { ...records, turnItems };
     if (projection.thread.deletedAt !== null) return undefined;
+    const { queue } = projection.thread;
+    // It has no run to interrupt: what stops it is to never start. Its prompt is kept.
+    if (queue != null && isThreadQueued(projection.thread)) {
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "thread.metadata-updated",
+        threadId: command.threadId,
+        providerInstanceId: projection.thread.providerInstanceId,
+        occurredAt: yield* DateTime.now,
+        payload: { ...projection.thread, queue: { ...queue, hold: { type: "removed" } } },
+      });
+      return undefined;
+    }
     // Queued after the interrupt, since a thread's effects run in order.
     const stopDelegatedTasks =
       command.stopDelegatedTasks === false ||
@@ -17494,6 +17509,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             commandId: command.commandId,
             commandType: command.type,
             cause: `Thread ${command.threadId} changed before automatic settlement.`,
+          });
+        }
+        const queued = yield* mapDispatchError(command)(projectionStore.getQueuedThreads());
+        if (
+          queued.some(
+            (waiting) =>
+              isThreadQueued(waiting) &&
+              waiting.queue.waitsFor.some((link) => link.threadId === command.threadId),
+          )
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `A queued thread waits for it: settling ${command.threadId} would start that one.`,
           });
         }
         // The completion reaction starts or holds the queue just after a run ends; settling
