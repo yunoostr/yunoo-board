@@ -694,7 +694,7 @@ it.effect("a run left for a person keeps the answer given before it is resumed",
         const workflows = yield* Workflows.Workflows;
         yield* Effect.sleep("1 minute");
         const { run, questions } = yield* get(runId);
-        assert.deepStrictEqual([run.detail, questions.length], [CUT_OFF, 1]);
+        assert.deepStrictEqual([run.detail, questions.length], [WORKFLOW_RUN_CUT_OFF, 1]);
         yield* answer(runId);
         yield* Effect.sleep("5 minutes");
         assert.strictEqual((yield* get(runId)).run.status, "paused", "the answer resumed it");
