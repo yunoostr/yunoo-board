@@ -16,10 +16,10 @@ A workflow written in code cannot be paused alone. To stop all those of a machin
 
 In JSON, an info of an earlier step keeps its own shape. Put it between quotes to give it as text, as in `{"name": "<Title>"}`, or without quotes to give the value as it is, as in `{"count": <Number>}`: a list goes in as a list. An info that stands alone is given as it is too, even an empty list or an empty text. The workflow gets an empty object only when the field is left empty, or when the info that stands alone has no value. An info cannot be the name of a field: what you wrote is then given as plain text.
 
-A text stays a text, even when it reads as a number or as JSON. An automation published before this rule, whose workflow got a number or an object from a text, pauses at this step on its next run. To fix it, do one of these:
+A text stays a text, even when it reads as a number or as JSON. An automation published before this rule, whose workflow got a number or an object from a text, pauses at this step on its next run. So does one whose workflow got an empty object from an empty list or an empty text that stands alone, as it now gets that list or that text. To fix it, do one of these:
 
-- In the step, give an info that already is a number or an object, such as what another workflow returned, and apply the change. The runs that start from then on use it; stop the paused one.
-- In the workflow, accept a text and read the number or the object from it, then choose **Resume at this step**.
+- In the step, give an info that already has the type the workflow needs, such as what another workflow returned, and apply the change. The runs that start from then on use it; stop the paused one.
+- In the workflow, accept what it now gets, and read the number or the object from the text if it needs one, then choose **Resume at this step**.
 
 The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
 

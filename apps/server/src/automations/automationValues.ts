@@ -62,11 +62,9 @@ export const resolve = (
 const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 /**
- * What a step gives the workflow it starts: JSON when the owner wrote some, text otherwise, and an
- * empty object for a field left empty or an info alone with no value. The JSON is read as the owner
- * wrote it, before any info is in it: an info then stands there as one value of its own type, or as
- * text inside a text, so what an earlier step produced never changes the shape. An info in the name
- * of a field leaves it all text.
+ * What a step gives the workflow it starts: JSON when the owner wrote some, text otherwise, `{}` for
+ * nothing. The JSON is read before any info is in it, so what an earlier step produced never changes
+ * its shape. An info in the name of a field leaves it all text.
  */
 export const payloadOf = (
   value: AutomationValue | undefined,
