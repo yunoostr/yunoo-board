@@ -379,7 +379,7 @@ describe("scheduled task tools in a bot's thread", () => {
             links: [...graph.links, { from: "prompt", to: "tell" }],
           },
         });
-        const { revision } = saved.draft;
+        const revision = saved.draft?.revision ?? -1;
         yield* automations.publish({ id, baseVersion: publishedVersion, revision });
       }).pipe(
         Effect.provide(

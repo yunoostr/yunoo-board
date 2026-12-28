@@ -44,6 +44,7 @@ import { Editor } from "./AutomationEditor";
 import { useLostText, useReadPublishLoss } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
 import { useInternetText } from "./AutomationInternet";
+import { useUnreadText } from "./automationUnreadText";
 import { reviewedChange } from "./automationReview.logic";
 import { openStep, ProposalCanvas, ProposalStepPanel } from "./AutomationProposalCanvas";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -166,6 +167,7 @@ function ChangeReview(
   const lostText = useLostText();
   const readLoss = useReadPublishLoss(environmentId);
   const messages = useMessages();
+  const unreadText = useUnreadText();
   const internetText = useInternetText(environmentId);
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
@@ -223,8 +225,16 @@ function ChangeReview(
               listed: automation.draft.graph.trigger,
               next: graph,
             });
+      // What replaces a version nobody can read is always asked: a newer Yunoo may still read it.
+      const replaced =
+        automation.publishedVersion !== null && automation.published === null
+          ? [
+              unreadText.updateFirst,
+              gt`The version that was running can no longer be read: this change takes its place.`,
+            ]
+          : [];
       return onceAgreed({
-        costs: [lost, reach].filter(Boolean).join("\n") || null,
+        costs: [...replaced, lost, reach].filter(Boolean).join("\n") || null,
         agreed,
         resolve: messages,
         ask: async (costs) => {

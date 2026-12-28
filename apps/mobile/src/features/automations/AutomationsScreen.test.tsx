@@ -579,6 +579,24 @@ describe("publishing again", () => {
     }
   });
 
+  it("says to update first, that turning it on is not enough, and how many starts wait", async () => {
+    for (const [enabled, said] of [
+      [true, "Publish it again to put it back to work. 3 starts are waiting."],
+      [false, "cannot start, even turned on, until you publish it again. 3 starts are waiting."],
+    ] as const) {
+      server.machines = [listed([stuck({ enabled, heldStarts: 3 })])];
+      using screen = one();
+      expect(screen.page.textContent).toContain(said);
+      expect(screen.page.textContent).toContain("update it first: that may be enough.");
+    }
+    // Said again where it is published, though nothing is lost.
+    server.machines = [listed([stuck()])];
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(opened(screen).text()).toContain("update it first: that may be enough.");
+    expect(sentTo("publish")).toEqual([]);
+  });
+
   it("counts what is lost as the server does, and shows it again when it is more by then", async () => {
     const losing = (starts: number) => ({ starts, deletesAddress: false, isMoreUnread: false });
     server.tellsLoss = true;

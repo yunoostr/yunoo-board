@@ -353,6 +353,22 @@ describe("an approval", () => {
     expect(screen.button("Post")).toBeUndefined();
   });
 
+  it("says that a run nobody can make go on took no answer, and opens it to be stopped", async () => {
+    server.does["answer"] = () =>
+      refused(new AutomationRunError({ problem: "Not taken.", code: "cannotGoOn" }));
+    using screen = open();
+    expect(screen.button("See the run")).toBeUndefined();
+    await screen.tap("Post");
+    expect(screen.text()).toContain("Your answer was not taken: this run cannot go on");
+    expect(screen.text()).toContain("open the run to stop it");
+    await screen.tap("See the run");
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: approval().automationId,
+      runId: "run-1",
+    });
+  });
+
   it("says why the server did not take it, and keeps the choice", async () => {
     server.does["answer"] = () =>
       refused(new AutomationRunError({ problem: "The answer was not taken: answer in a moment." }));

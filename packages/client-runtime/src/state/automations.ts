@@ -135,6 +135,10 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       label: "environment-command:automations:update-draft",
       tag: WS_METHODS.automationsUpdateDraft,
     }),
+    restartDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:restart-draft",
+      tag: WS_METHODS.automationsRestartDraft,
+    }),
     publish: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:publish",
       tag: WS_METHODS.automationsPublish,

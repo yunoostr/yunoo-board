@@ -1,6 +1,7 @@
 import {
   AUTOMATION_LIMITS,
   type Automation,
+  type AutomationChanged,
   AutomationConflictError,
   type AutomationCreateInput,
   type AutomationDeleteInput,
@@ -89,9 +90,19 @@ export class Automations extends Context.Service<
       readonly name: string;
       readonly graph: AutomationGraph;
     }) => Effect.Effect<void, AutomationError>;
-    /** Saves the draft made on `revision`. A graph the canvas cannot draw is refused. */
+    /**
+     * Saves the draft made on `revision`. A graph the canvas cannot draw is refused. A new name
+     * is taken with a draft that cannot be read too, which the answer then leaves out.
+     */
     readonly updateDraft: (
       input: AutomationUpdateDraftInput,
+    ) => Effect.Effect<AutomationChanged, AutomationError>;
+    /**
+     * Makes the published version the draft again, only while the draft cannot be read: one that
+     * can be by now stays as it is. Refused as unreadable when neither can.
+     */
+    readonly restartDraft: (
+      input: AutomationGetInput,
     ) => Effect.Effect<Automation, AutomationError>;
     /**
      * The draft becomes the next version, unless one was published since `baseVersion`. What
@@ -110,7 +121,7 @@ export class Automations extends Context.Service<
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
       pausedBy?: "starts" | "bot",
-    ) => Effect.Effect<Automation, AutomationError>;
+    ) => Effect.Effect<AutomationChanged, AutomationError>;
     /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
@@ -428,13 +439,20 @@ const make = Effect.gen(function* () {
   });
 
   const toAutomation = Effect.fn("Automations.toAutomation")(function* (row: typeof Row.Type) {
+    const known = yield* toPublished(row);
     const draft = yield* decodeGraph(row.draft).pipe(
       Effect.mapError(
-        (cause) => new AutomationStorageError({ operation: "read", cause, unreadable: true }),
+        (cause) =>
+          new AutomationStorageError({
+            operation: "read",
+            cause,
+            unreadable: true,
+            ...(known.published === null ? {} : { canRestart: true }),
+          }),
       ),
     );
     return {
-      ...(yield* toPublished(row)),
+      ...known,
       draft: {
         graph: draft,
         revision: row.revision,
@@ -454,6 +472,16 @@ const make = Effect.gen(function* () {
     return row;
   });
   const read = (id: AutomationId) => Effect.flatMap(rowOf(id), toAutomation);
+  /** After a change that needs no draft: one that cannot be read does not make it a failure. */
+  const readChanged = (id: AutomationId): Effect.Effect<AutomationChanged, AutomationError> =>
+    Effect.flatMap(rowOf(id), (row) =>
+      toAutomation(row).pipe(
+        Effect.catchTags({
+          AutomationStorageError: (error) =>
+            error.unreadable === true ? toPublished(row) : Effect.fail(error),
+        }),
+      ),
+    );
 
   // A change reads the row it is based on and writes in one transaction, so two changes made on
   // the same revision or version cannot both land.
@@ -934,6 +962,30 @@ const make = Effect.gen(function* () {
       );
       yield* touched;
       if (isTask) yield* taskTouched;
+      return yield* readChanged(input.id);
+    }),
+
+    restartDraft: Effect.fn("Automations.restartDraft")(function* (input) {
+      yield* enabled;
+      const isReplaced = yield* transaction(
+        Effect.gen(function* () {
+          const row = yield* rowOf(input.id);
+          // Replaced from another window, or read by a newer server: what it holds is kept.
+          if (Option.isSome(readGraph(row.draft))) return false;
+          if (row.published === null || Option.isNone(readGraph(row.published))) return false;
+          const now = yield* nowIso;
+          yield* sql`
+            UPDATE automations SET
+              draft_json = ${row.published},
+              draft_revision = draft_revision + 1,
+              draft_updated_at = ${now},
+              updated_at = ${now}
+            WHERE automation_id = ${input.id}
+          `;
+          return true;
+        }),
+      );
+      if (isReplaced) yield* touched;
       return yield* read(input.id);
     }),
 
@@ -1022,7 +1074,7 @@ const make = Effect.gen(function* () {
       yield* touched;
       if (isTask) yield* taskTouched;
       // What starts a run is decided before it starts: the engine runs the same versions.
-      return yield* read(input.id);
+      return yield* readChanged(input.id);
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {
