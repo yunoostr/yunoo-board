@@ -290,6 +290,7 @@ export const make = Effect.gen(function* () {
       runScopedThreadWait: true,
       linkedBotThreads: true,
       linkRequester: true,
+      ownTurnStop: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,
       shellThreadFamilies: true,

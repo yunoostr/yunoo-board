@@ -60,7 +60,12 @@ export function useItemTitle({ environmentId, item }: EnvironmentAutomationItem)
       return withheld(askedIn(item).title);
     case "message":
       if (item.mayStillWork !== undefined) {
-        const { machine, stepTitle } = item.mayStillWork;
+        const { machine, stepTitle, workflow } = item.mayStillWork;
+        if (workflow !== undefined) {
+          return withheld(
+            gt`The bot of the step “${{ step: stepTitle }}” of the workflow “${{ workflow: workflow.name }}” may still be at work on ${{ machine }}`,
+          );
+        }
         return withheld(
           stepTitle === ""
             ? gt`A bot may still be at work on ${{ machine }}`

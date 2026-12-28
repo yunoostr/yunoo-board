@@ -1941,6 +1941,8 @@ export const AutomationMayStillWork = Schema.Struct({
   stepTitle: Schema.String,
   /** The machine is not asked to stop it: the turn at work there may be someone else's. */
   notAsked: Schema.optionalKey(Schema.Boolean),
+  /** The workflow the step is in, and its run, when the automation's run started one. */
+  workflow: Schema.optionalKey(Schema.Struct({ name: Schema.String, runId: Schema.String })),
 });
 
 /** A step that tells the owner something. */

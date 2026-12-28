@@ -3421,6 +3421,8 @@ const linkedMac = () => {
     linkedAt: "2026-12-20T00:00:00.000Z",
     requesterId: "client:first" as string | null,
     refusesStops: false,
+    /** A person wrote in the turn at work, or it is theirs. */
+    hasPerson: false,
     launches: [] as Array<Record<string, unknown>>,
     /** What was sent to threads it had already. */
     sends: [] as Array<Record<string, unknown>>,
@@ -3457,6 +3459,9 @@ const linkedMac = () => {
       return yield* off;
     }
     if (tool === "yunoo_thread_interrupt") {
+      if (mac.hasPerson && args.ownTurnOnly !== undefined) {
+        return { threadId: "t", runId: null, status: "not_own_turn" };
+      }
       mac.stops.push(args);
       if (mac.refusesStops) {
         return yield* new OrchestratorMcpFailure({
@@ -3524,7 +3529,9 @@ const linkedMac = () => {
               mac.on
                 ? Effect.succeed({
                     link: link(),
-                    capabilities: mac.knowsBots ? { linkedBotThreads: true } : {},
+                    capabilities: mac.knowsBots
+                      ? { linkedBotThreads: true, ownTurnStop: true }
+                      : {},
                   } as never)
                 : Effect.fail(new PeerLinkError({ reason: "unreachable", message: "No answer." })),
             ),
@@ -3852,9 +3859,14 @@ it.effect("a turn taken up after a cut waits a whole week too, whatever came bef
 
 it.effect("stopping a run whose bot's machine is off stops the thread there once it is back", () =>
   Effect.gen(function* () {
-    for (const lost of [false, true]) {
+    for (const [lost, hasPerson] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const) {
       const { mac, layer } = linkedMac();
-      mac.losesReply = lost;
+      Object.assign(mac, { losesReply: lost, hasPerson });
       const { boot, storage } = yield* harness(unavailable, layer);
       const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
       const runId = yield* boot(
@@ -3879,13 +3891,25 @@ it.effect("stopping a run whose bot's machine is off stops the thread there once
           const workflows = yield* Workflows.Workflows;
           mac.on = true;
           yield* pass(3);
+          if (hasPerson) {
+            // What a person asked for in that turn would be lost with it: they have to look.
+            assert.deepStrictEqual(mac.stops, []);
+            const { steps } = yield* workflows.get(runId);
+            assert.deepStrictEqual(steps.find((each) => each.name === "study")?.failure, {
+              code: "mayStillWork",
+              name: "Mac",
+              unsure: true,
+              notAsked: true,
+            });
+            return;
+          }
           const request = mac.launches[0]!.clientRequestId;
           // Of a launch whose answer was lost, only its request is known.
           assert.deepInclude(
             mac.stops[0],
             lost
-              ? { launchRequestId: request, stop: true }
-              : { threadId: "mac-thread-1", runId: "mac-run" },
+              ? { launchRequestId: request, ownTurnOnly: {} }
+              : { threadId: "mac-thread-1", runId: "mac-run", ownTurnOnly: {} },
           );
           assert.lengthOf(mac.stops, 1);
           assert.lengthOf(mac.launches, 1);
@@ -4011,14 +4035,14 @@ it.effect("a bot whose machine answers no launch is stopped with its run", () =>
         assert.lengthOf(mac.stops, 1);
         assert.deepInclude(mac.stops[0], {
           launchRequestId: mac.launches[0]!.clientRequestId,
-          stop: true,
+          ownTurnOnly: {},
         });
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a message whose answer was lost stops nothing in its thread: a person looks there", () =>
+it.effect("a message whose answer was lost stops no turn a person is in: they look there", () =>
   Effect.gen(function* () {
     // The Mac goes off, so the step still runs as its run is stopped; or it stays on, and it failed.
     for (const goesOff of [true, false]) {
@@ -4035,6 +4059,7 @@ it.effect("a message whose answer was lost stops nothing in its thread: a person
           Object.assign(mac, {
             owesResult: true,
             finished: true,
+            hasPerson: true,
             [goesOff ? "losesReply" : "losesReplies"]: true,
           });
           yield* workflows
@@ -4046,24 +4071,29 @@ it.effect("a message whose answer was lost stops nothing in its thread: a person
           assert.strictEqual((yield* studyOf(runId))[0], goesOff ? "running" : "failed");
 
           yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
-          const saysToLook = Effect.gen(function* () {
+          const says = Effect.fnUntraced(function* (isLookedFor: boolean) {
             const { steps } = yield* workflows.get(runId);
             const study = steps.find((each) => each.name === "study");
             assert.deepStrictEqual(study?.failure, {
               code: "mayStillWork",
               name: "Mac",
               unsure: true,
-              notAsked: true,
+              ...(isLookedFor ? { notAsked: true } : {}),
             });
-            assert.include(study?.detail, "Look at its thread there");
+            assert.include(
+              study?.detail,
+              isLookedFor ? "Look at its thread there" : "did not confirm that it stopped",
+            );
             // The turn at work in that thread may be a person's.
             assert.deepStrictEqual(mac.stops, []);
           });
-          yield* saysToLook;
+          // Off, the Mac cannot say whether its thread has the message: it is asked once it is back.
+          yield* says(!goesOff);
           yield* pass(5);
+          yield* says(!goesOff);
           mac.on = true;
           yield* pass(5);
-          yield* saysToLook;
+          yield* says(true);
 
           yield* runs.sweep;
           const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));

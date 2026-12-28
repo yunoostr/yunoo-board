@@ -39,7 +39,13 @@ import {
   workflow,
   type WorkflowDefinition,
 } from "./workflow.ts";
-import { type AgentResult, WorkflowAgentError, WorkflowAgents } from "./WorkflowAgents.ts";
+import {
+  type AgentResult,
+  type AgentSent,
+  type AgentTurn,
+  WorkflowAgentError,
+  WorkflowAgents,
+} from "./WorkflowAgents.ts";
 import WorkflowsMigration from "../persistence/Migrations/110_Workflows.ts";
 import WorkflowSkippedRunsMigration from "../persistence/Migrations/113_WorkflowSkippedRuns.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -2514,6 +2520,260 @@ it.effect(
         );
       }
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a server that stops as it takes note of a cut turn still waits for a person", () =>
+  Effect.gen(function* () {
+    let isWoken = false;
+    let writes = 0;
+    const stopping = yield* Deferred.make<void>();
+    // Once the step hears of the cut, only the first of what it writes gets through.
+    const orStop = <A>(write: Effect.Effect<A>) =>
+      Effect.suspend(() =>
+        isWoken && ++writes === 2
+          ? Effect.andThen(Deferred.succeed(stopping, undefined), Effect.never)
+          : write,
+      );
+    const store = Layer.effect(
+      WorkflowStore.WorkflowStore,
+      Effect.map(WorkflowStore.make, (real) =>
+        WorkflowStore.WorkflowStore.of({
+          ...real,
+          waitSignalled: (runId, name, woke) =>
+            Effect.tap(real.waitSignalled(runId, name, woke), () =>
+              Effect.sync(() => void (isWoken = true)),
+            ),
+          mark: (...args) => orStop(real.mark(...args)),
+          runAway: (...args) => orStop(real.runAway(...args)),
+        }),
+      ),
+    );
+    const { boot, agents } = yield* harness(store);
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent write");
+        yield* agents.end(runId, "write/0", {
+          ending: "failed",
+          cut: { machine: "Box", turnId: "turn-1", at: 0 },
+        });
+        yield* Deferred.await(stopping);
+        return runId;
+      }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.waitFor(runId, status("paused"));
+        assert.equal((yield* writeOf(runId))?.failure?.code, "agentCut");
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent write");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** The write step of `fix` on a linked machine, Box, driven by `start` and by which stops it takes. */
+const onBox = Effect.fnUntraced(function* (
+  start: (
+    input: Parameters<WorkflowAgents["Service"]["start"]>[0],
+    tries: number,
+  ) => Effect.Effect<AgentTurn, WorkflowAgentError>,
+) {
+  /** The turns and starts Box confirms the stop of. */
+  const confirms = new Set<string>();
+  const stops: Array<string> = [];
+  let tries = 0;
+  const booted = yield* harness(undefined, ({ service }) => ({
+    ...service,
+    start: (input) =>
+      input.origin.step === "write" ? start(input, ++tries) : service.start(input),
+    interrupt: (turn, options) =>
+      Effect.gen(function* () {
+        if (turn.environment !== "box") return yield* service.interrupt(turn, options);
+        const { turnId } = turn;
+        if (turnId !== undefined && confirms.has(turnId)) {
+          stops.push(turnId);
+          return "stopped" as const;
+        }
+        return yield* new WorkflowAgentError({
+          reason: "not confirmed",
+          machine: "Box",
+          ...(turnId === undefined ? { notAsked: true } : {}),
+        });
+      }),
+  }));
+  return { ...booted, confirms, stops };
+});
+const sentToBox = (request: string, thread: string | null = null): AgentSent => ({
+  request,
+  thread,
+  environment: "box",
+  machine: "Box",
+  linkedAt: "2026-12-20T00:00:00.000Z",
+  requesterId: "client:1",
+});
+const writeOf = (runId: string) =>
+  Effect.gen(function* () {
+    const { steps } = yield* (yield* Workflows.Workflows).get(runId);
+    return steps.find(({ name }) => name === "write");
+  });
+
+it.effect("a start without an answer is still stopped once another went after it", () =>
+  Effect.gen(function* () {
+    for (const { first, replaced, turnedDown } of [
+      { first: null, replaced: true, turnedDown: false },
+      { first: null, replaced: true, turnedDown: true },
+      // A message in a thread there was, whose step then started over in a thread of its own.
+      { first: "thread-old", replaced: false, turnedDown: false },
+    ]) {
+      const { boot, confirms, stops } = yield* onBox((input, tries) =>
+        Effect.gen(function* () {
+          if (tries === 1) {
+            yield* input.sent!.note(sentToBox("lost", first));
+            return yield* new WorkflowAgentError({ reason: "lost", maybeStartedOn: "Box" });
+          }
+          yield* input.sent!.note(sentToBox("next"), replaced);
+          if (turnedDown) {
+            yield* input.sent!.forget("next");
+            return yield* new WorkflowAgentError({ reason: "Box refused." });
+          }
+          return { threadId: "thread-new", turnId: "turn-new", environment: "box" };
+        }),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start(
+            "fix",
+            { project: "p1" },
+            { idempotencyKey: "a" },
+          );
+          const { updatedAt } = yield* workflows.waitFor(runId, status("paused"));
+          yield* workflows.resume(runId, { pausedAt: updatedAt, isDoubtShown: true });
+          yield* workflows.waitFor(runId, (run) =>
+            turnedDown
+              ? run.status === "paused" && run.updatedAt !== updatedAt
+              : run.detail === "agent write",
+          );
+          yield* Effect.sleep("1 second");
+          confirms.add("turn-new");
+          yield* workflows.cancel(runId);
+          yield* Effect.sleep("2 minutes");
+          // The second one stopped, once. The step still says that the first may be at work.
+          assert.deepStrictEqual(stops, turnedDown ? [] : ["turn-new"]);
+          assert.deepInclude((yield* writeOf(runId))?.failure, {
+            code: "mayStillWork",
+            name: "Box",
+            ...(first === null ? {} : { notAsked: true }),
+          });
+          if (first !== null) return;
+          confirms.add("lost");
+          yield* Effect.sleep("2 minutes");
+          assert.deepStrictEqual(stops, turnedDown ? ["lost"] : ["turn-new", "lost"]);
+          assert.isUndefined((yield* writeOf(runId))?.failure);
+        }),
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step that was done stays done once its first start has stopped", () =>
+  Effect.gen(function* () {
+    const { boot, confirms, stops, agents } = yield* onBox((input, tries) =>
+      Effect.gen(function* () {
+        if (tries === 1) {
+          yield* input.sent!.note(sentToBox("lost"));
+          return yield* new WorkflowAgentError({ reason: "lost", maybeStartedOn: "Box" });
+        }
+        yield* input.sent!.note(sentToBox("next"), true);
+        return { threadId: "thread-new", turnId: input.key, environment: "box" };
+      }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        const { updatedAt } = yield* workflows.waitFor(runId, status("paused"));
+        yield* workflows.resume(runId, { pausedAt: updatedAt, isDoubtShown: true });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent write");
+        yield* agents.end(runId, "write/1", { output: { branch: "fix/1" }, reply: "Pushed." });
+        yield* workflows.waitFor(runId, (run) => run.detail === "merge");
+        const done = yield* writeOf(runId);
+        assert.equal(done?.status, "completed");
+        yield* workflows.cancel(runId);
+        assert.equal((yield* writeOf(runId))?.failure?.code, "mayStillWork");
+        confirms.add("lost");
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(stops, ["lost"]);
+        assert.deepStrictEqual(yield* writeOf(runId), done);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an answer that comes after the cancel names the turn to stop", () =>
+  Effect.gen(function* () {
+    const answer = yield* Deferred.make<void>();
+    const { boot, confirms, stops } = yield* onBox((input) =>
+      Effect.gen(function* () {
+        yield* input.sent!.note(sentToBox("late", "thread-old"));
+        yield* Deferred.await(answer);
+        return { threadId: "thread-old", turnId: "turn-late", environment: "box" };
+      }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        yield* Effect.sleep("1 second");
+        yield* workflows.cancel(runId);
+        assert.isTrue((yield* writeOf(runId))?.failure?.notAsked);
+        yield* Deferred.succeed(answer, undefined);
+        yield* Effect.sleep("2 minutes");
+        // Its turn is known now, so it is asked to stop, and the step no longer says it is not.
+        const failure = (yield* writeOf(runId))?.failure;
+        assert.deepInclude(failure, { code: "mayStillWork", name: "Box" });
+        assert.isUndefined(failure?.notAsked);
+        confirms.add("turn-late");
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(stops, ["turn-late"]);
+        assert.isUndefined((yield* writeOf(runId))?.failure);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a start given up after the cancel leaves what the step says of its agent", () =>
+  Effect.gen(function* () {
+    const givenUp = yield* Deferred.make<void>();
+    const { boot } = yield* onBox((input) =>
+      Effect.gen(function* () {
+        yield* input.sent!.note(sentToBox("lost"));
+        // A call to a machine runs to its end, also once its run is cancelled.
+        yield* Deferred.await(givenUp);
+        return yield* new WorkflowAgentError({ reason: "HTTP 502" });
+      }).pipe(Effect.uninterruptible),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("fix", { project: "p1" }, { idempotencyKey: "a" });
+        yield* Effect.sleep("1 second");
+        const cancel = yield* Effect.forkChild(workflows.cancel(runId));
+        yield* Effect.sleep("10 seconds");
+        const said = yield* writeOf(runId);
+        assert.equal(said?.failure?.code, "mayStillWork");
+        yield* Deferred.succeed(givenUp, undefined);
+        yield* Fiber.join(cancel);
+        yield* Effect.sleep("1 second");
+        assert.deepStrictEqual(yield* writeOf(runId), said);
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(yield* writeOf(runId), said);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a start its machine turned down is not one to stop", () =>

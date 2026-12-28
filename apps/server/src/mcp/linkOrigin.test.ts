@@ -13,13 +13,17 @@ import {
   CommandId,
   ContextTransferId,
   EnvironmentId,
+  EventId,
   MessageId,
   NodeId,
+  type OrchestrationV2Command,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderThreadId,
+  ProviderTurnId,
   RunId,
   type ServerProvider,
   ThreadId,
@@ -27,15 +31,19 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as ServerConfig from "../config.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
@@ -83,6 +91,122 @@ const adapter = {
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for these commands"),
 } as ProviderAdapter.ProviderAdapterV2["Service"];
+/** Same as Codex, except that a message to a turn at work makes it start again. */
+const restartsId = ProviderInstanceId.make("restarts");
+/** The turns that the fake providers were asked for, by thread, and what each session tells. */
+const turnsOf = new Map<
+  string,
+  Array<{
+    readonly turn: ProviderAdapter.ProviderAdapterV2TurnInput;
+    readonly end: (status: "completed" | "interrupted") => Effect.Effect<void>;
+  }>
+>();
+/** A provider whose turns start and stop when asked, and end when a test says so. */
+const running = (
+  id: ProviderInstanceId,
+  supportsActiveSteering: boolean,
+): ProviderAdapter.ProviderAdapterV2["Service"] => {
+  const { driver } = adapter;
+  const capabilities = {
+    ...CodexProviderCapabilitiesV2,
+    turns: { ...CodexProviderCapabilitiesV2.turns, supportsActiveSteering },
+  };
+  return {
+    ...adapter,
+    instanceId: id,
+    getCapabilities: () => Effect.succeed(capabilities),
+    openSession: ({ providerSessionId }) =>
+      Effect.gen(function* () {
+        const now = yield* DateTime.now;
+        const session = { driver, providerInstanceId: id, createdAt: now, updatedAt: now };
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        const tell = (
+          turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+          status: "running" | "completed" | "interrupted",
+        ) =>
+          Queue.offer(events, {
+            type: "provider_turn.updated",
+            driver,
+            providerTurn: {
+              id: ProviderTurnId.make(`provider-turn:${turn.attemptId}`),
+              providerThreadId: turn.providerThread.id,
+              nodeId: turn.rootNodeId,
+              runAttemptId: turn.attemptId,
+              nativeTurnRef: { driver, nativeId: `native:${turn.attemptId}`, strength: "strong" },
+              ordinal: turn.providerTurnOrdinal,
+              status,
+              startedAt: now,
+              completedAt: status === "running" ? null : now,
+            },
+          });
+        return {
+          instanceId: id,
+          driver,
+          providerSessionId,
+          providerSession: {
+            ...session,
+            id: providerSessionId,
+            status: "ready",
+            cwd: process.cwd(),
+            model: "gpt-5",
+            capabilities,
+            lastError: null,
+          },
+          events: Stream.fromQueue(events),
+          ensureThread: ({ threadId }) =>
+            Effect.succeed({
+              ...session,
+              id: ProviderThreadId.make(`provider-thread:${threadId}`),
+              providerSessionId,
+              appThreadId: threadId,
+              ownerNodeId: null,
+              nativeThreadRef: { driver, nativeId: `native:${threadId}`, strength: "strong" },
+              nativeConversationHeadRef: null,
+              status: "idle",
+              firstRunOrdinal: null,
+              lastRunOrdinal: null,
+              handoffIds: [],
+              forkedFrom: null,
+            }),
+          resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+          startTurn: (turn) =>
+            Effect.gen(function* () {
+              const end = (status: "completed" | "interrupted") =>
+                tell(turn, status).pipe(
+                  Effect.andThen(
+                    Queue.offer(events, {
+                      type: "turn.terminal",
+                      driver,
+                      providerThreadId: turn.providerThread.id,
+                      providerTurnId: ProviderTurnId.make(`provider-turn:${turn.attemptId}`),
+                      runOrdinal: turn.runOrdinal,
+                      status,
+                      failure: null,
+                      threadDisposition: "reusable",
+                    }),
+                  ),
+                  Effect.asVoid,
+                );
+              turnsOf.set(turn.threadId, [...(turnsOf.get(turn.threadId) ?? []), { turn, end }]);
+              yield* tell(turn, "running");
+            }),
+          steerTurn: () => Effect.void,
+          interruptTurn: ({ providerTurnId }) =>
+            Effect.forEach(
+              [...turnsOf.values()]
+                .flat()
+                .filter(({ turn }) => `provider-turn:${turn.attemptId}` === providerTurnId),
+              ({ end }) => end("interrupted"),
+              { discard: true },
+            ),
+          respondToRuntimeRequest: () => Effect.void,
+          readThreadSnapshot: () => Effect.die("unused"),
+          rollbackThread: () => Effect.die("unused"),
+          forkThread: () => Effect.die("unused"),
+        };
+      }),
+  };
+};
 const bot = (id: string, name: string): BotDetails => ({
   id: BotId.make(id),
   name,
@@ -121,15 +245,16 @@ const layerBots = Layer.mock(Bots.Bots)({
   },
 });
 const layerDatabase = SqlitePersistence.layerMemory;
-const layerOrchestrator = Layer.mergeAll(
-  layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer), Layer.provide(layerDatabase)),
-  ProviderReplayHarness.layerWithRegistry(
-    { name: "link-origin" },
-    ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
-  ),
-);
+const orchestratorOf = (adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>) =>
+  Layer.mergeAll(
+    layerDatabase,
+    ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer), Layer.provide(layerDatabase)),
+    ProviderReplayHarness.layerWithRegistry(
+      { name: "link-origin" },
+      ProviderAdapterRegistry.layerFromAdapters(adapters),
+      { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
+    ),
+  );
 /** No provider runs here: a bot's thread reads as being in its turn, as when its agent calls. */
 const layerBotsInTurn = Layer.effect(
   ThreadManagement.ThreadManagementService,
@@ -151,11 +276,17 @@ const layerBotsInTurn = Layer.effect(
     }),
   ),
 );
-const layerOrchestration = layerBotsInTurn.pipe(
-  Layer.provideMerge(ThreadManagement.layer),
-  Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-  Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
-);
+const layerSettings = ServerSettings.layerTest({
+  providerInstances: { [restartsId]: { driver: adapter.driver, enabled: true } },
+});
+const orchestrationOf = (
+  ...adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>
+) =>
+  layerBotsInTurn.pipe(
+    Layer.provideMerge(ThreadManagement.layer),
+    Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+    Layer.provideMerge(Layer.merge(orchestratorOf(adapters), layerSettings)),
+  );
 
 /** Launches dispatch the real thread.create, and nothing more: no workspace, no run. */
 const layerLaunches = Layer.effect(
@@ -216,7 +347,9 @@ const layerTools = Layer.mergeAll(
   Layer.provide(Layer.merge(layerLaunches, layerBots)),
   Layer.provide(NodeCrypto.layer),
   Layer.provide(
-    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({
+      getProviders: Effect.succeed([provider, { ...provider, instanceId: restartsId }]),
+    }),
   ),
   Layer.provide(
     Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
@@ -409,7 +542,7 @@ const usersOwnThread = Effect.gen(function* () {
   return threadId;
 });
 
-it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts", (it) => {
+it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link starts", (it) => {
   it.effect("is stamped, and so is the work it derives", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -1041,6 +1174,335 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         const changed = yield* call(trusted, name, args);
         assert.equal(changed.isError, false, `${name}: ${JSON.stringify(changed.content)}`);
       }
+    }),
+  );
+});
+
+it.layer(
+  Layer.provideMerge(
+    layerTools,
+    orchestrationOf(running(instanceId, true), running(restartsId, false)),
+  ),
+)("a stop that comes late", (it) => {
+  const engine = engineOf(trusted);
+  const projections = ProjectionStore.ProjectionStoreV2;
+  const runsOf = (threadId: ThreadId) =>
+    Effect.gen(function* () {
+      const { runs } = yield* (yield* projections).getThreadRecords(threadId, ["runs"]);
+      return runs.toSorted((left, right) => left.ordinal - right.ordinal);
+    });
+  /** Does `act`, then what it asked of the provider, until the thread's runs are as `expected`. */
+  const until = <E, R>(
+    threadId: ThreadId,
+    expected: ReadonlyArray<OrchestrationV2Run["status"]>,
+    act: Effect.Effect<unknown, E, R>,
+    drains = true,
+  ) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const isThere = Effect.gen(function* () {
+        const { runs, providerTurns } = yield* (yield* projections).getThreadRecords(threadId, [
+          "runs",
+          "providerTurns",
+        ]);
+        const inOrder = runs.toSorted((left, right) => left.ordinal - right.ordinal);
+        return (
+          inOrder.map(({ status }) => status).join() === expected.join() &&
+          // A turn at work takes a message once its provider said that it runs.
+          inOrder.every(
+            (run) =>
+              run.status !== "running" ||
+              providerTurns.some(
+                (turn) => turn.runAttemptId === run.activeAttemptId && turn.status === "running",
+              ),
+          )
+        );
+      });
+      const changed = yield* orchestrator.streamDomainEvents.pipe(
+        Stream.mapEffect(() => Effect.andThen(drains ? worker.drain() : Effect.void, isThere)),
+        Stream.filter((there) => there),
+        Stream.take(1),
+        Stream.runDrain,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* act;
+      if (drains) yield* worker.drain();
+      if (!(yield* isThere)) yield* Fiber.join(changed);
+      return (yield* runsOf(threadId)).at(-1)!;
+    });
+  let count = 0;
+  const write = (
+    threadId: ThreadId,
+    by: "bot" | "person",
+    dispatchMode: Extract<
+      OrchestrationV2Command,
+      { readonly type: "message.dispatch" }
+    >["dispatchMode"],
+    extra: { readonly restartContinuationOfRunId?: RunId } = {},
+  ) =>
+    Effect.gen(function* () {
+      count += 1;
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`write:${count}`),
+        threadId,
+        messageId: MessageId.make(`message:${count}`),
+        text: "And this too.",
+        attachments: [],
+        dispatchMode,
+        createdBy: by === "person" ? "user" : "agent",
+        creationSource: by === "person" ? "web" : "mcp",
+        ...extra,
+      });
+    });
+  /** A thread of the engine's launch `name`, with nothing in it yet. */
+  const open = (name: string, on: ProviderInstanceId) =>
+    launch(engine, name, {
+      clientRequestId: `workflow:${name}`,
+      modelSelection: { instanceId: on, model: "gpt-5" },
+    });
+  /** The step's own message. */
+  const send = (threadId: ThreadId, name: string) =>
+    Effect.map(
+      call(engine, "yunoo_thread_send", {
+        threadId,
+        message: "Go on.",
+        mode: "queue",
+        clientRequestId: `${name}/write/0`,
+      }),
+      (sent) => assert.equal(sent.isError, false, JSON.stringify(sent.content)),
+    );
+  /** "Send now" on the message that waits. */
+  const moveIn = (threadId: ThreadId) =>
+    Effect.gen(function* () {
+      const runs = yield* runsOf(threadId);
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make(`move:${threadId}`),
+        threadId,
+        queuedRunId: runs.find(({ status }) => status === "queued")!.id,
+        targetRunId: runs.find(({ status }) => status === "running")!.id,
+      });
+    });
+  const end = (threadId: ThreadId) =>
+    Effect.suspend(() => turnsOf.get(threadId)!.at(-1)!.end("completed"));
+  /** The late stop, as the engine asks for it with or without the turn it was told of. */
+  const stop = (args: Record<string, unknown>) =>
+    Effect.map(call(engine, "yunoo_thread_interrupt", args), (result) => {
+      assert.equal(result.isError, false, JSON.stringify(result.content));
+      return (result.structuredContent as { status: string }).status;
+    });
+  const ways = (name: string, threadId: ThreadId, runId: RunId) => ({
+    "its message": { threadId, ownTurnOnly: { sendRequestId: `${name}/write/0` } },
+    "its message and turn": { threadId, runId, ownTurnOnly: { sendRequestId: `${name}/write/0` } },
+    "its launch": {
+      threadId: `workflow:${name}`,
+      launchRequestId: `workflow:${name}`,
+      ownTurnOnly: {},
+    },
+    "its launch and turn": { threadId, runId, ownTurnOnly: {} },
+  });
+
+  // How a later message makes the turn at work start again.
+  const restarts = [
+    { how: "a restart", on: instanceId, type: "restart_active" },
+    { how: "a steer that the provider cannot take", on: restartsId, type: "steer_active" },
+  ] as const;
+  const restarted = restarts.flatMap((restart) =>
+    (["its message", "its message and turn", "its launch", "its launch and turn"] as const).map(
+      (found) => ({ ...restart, found }),
+    ),
+  );
+
+  it.effect.each(restarted)("reaches the step's turn after $how by a bot, by $found", (row) =>
+    Effect.gen(function* () {
+      const name = `bot ${row.type} ${row.found}`;
+      const threadId = yield* open(name, row.on);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      yield* until(
+        threadId,
+        ["running"],
+        write(threadId, "bot", { type: row.type, targetRunId: runId }),
+      );
+      assert.lengthOf(turnsOf.get(threadId)!, 2);
+      const late = ways(name, threadId, runId)[row.found];
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "interrupt_requested"));
+      yield* until(threadId, ["interrupted"], asked);
+      assert.equal(yield* stop(late), "interrupted");
+    }),
+  );
+
+  it.effect.each(restarted)("spares the step's turn after $how by a person, by $found", (row) =>
+    Effect.gen(function* () {
+      const name = `person ${row.type} ${row.found}`;
+      const threadId = yield* open(name, row.on);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      yield* until(
+        threadId,
+        ["running"],
+        write(threadId, "person", { type: row.type, targetRunId: runId }),
+      );
+      assert.lengthOf(turnsOf.get(threadId)!, 2);
+      const late = ways(name, threadId, runId)[row.found];
+      assert.equal(yield* stop(late), "not_own_turn");
+      // The step closes once that turn has ended.
+      yield* until(threadId, ["completed"], end(threadId));
+      assert.equal(yield* stop(late), "completed");
+    }),
+  );
+
+  it.effect.each([
+    { found: "its message" },
+    { found: "its message and turn" },
+    { found: "its launch" },
+    { found: "its launch and turn" },
+  ] as const)("reaches the step's turn that nobody else wrote in, by $found", ({ found }) =>
+    Effect.gen(function* () {
+      const name = `alone ${found}`;
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      // A person's message that only waits behind the turn is not in it.
+      yield* until(
+        threadId,
+        ["running", "queued"],
+        write(threadId, "person", { type: "queue_after_active" }),
+      );
+      const late = ways(name, threadId, runId)[found];
+      const asked = Effect.map(stop(late), (status) => assert.equal(status, "interrupt_requested"));
+      // It has its turn once the step's is stopped.
+      yield* until(threadId, ["interrupted", "running"], asked);
+    }),
+  );
+
+  it.effect("spares the step's turn that a person joined without a restart", () =>
+    Effect.gen(function* () {
+      const name = "joined";
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      yield* until(
+        threadId,
+        ["running"],
+        write(threadId, "person", { type: "steer_active", targetRunId: runId }),
+      );
+      assert.lengthOf(turnsOf.get(threadId)!, 1);
+      for (const late of Object.values(ways(name, threadId, runId))) {
+        assert.equal(yield* stop(late), "not_own_turn");
+      }
+      // At the cancel itself nothing is checked.
+      assert.equal(yield* stop({ threadId, runId }), "interrupt_requested");
+    }),
+  );
+
+  // A bot opened that turn, so only who opened it tells it from the step's.
+  it.effect.each(restarts)(
+    "spares a turn that the step's message was moved into, then $how",
+    (row) =>
+      Effect.gen(function* () {
+        const name = `moved ${row.type}`;
+        const threadId = yield* open(name, row.on);
+        const holder = yield* until(
+          threadId,
+          ["running"],
+          write(threadId, "bot", { type: "start_immediately" }),
+        );
+        const waiting = yield* until(threadId, ["running", "queued"], send(threadId, name));
+        yield* until(threadId, ["running", "cancelled"], moveIn(threadId));
+        const known = ways(name, threadId, holder.id);
+        const all = [
+          known["its message"],
+          known["its message and turn"],
+          ways(name, threadId, waiting.id)["its message and turn"],
+        ];
+        for (const late of all) assert.equal(yield* stop(late), "not_own_turn");
+        yield* until(
+          threadId,
+          ["running", "cancelled"],
+          write(threadId, "bot", { type: row.type, targetRunId: holder.id }),
+        );
+        for (const late of all) assert.equal(yield* stop(late), "not_own_turn");
+        yield* until(threadId, ["completed", "cancelled"], end(threadId));
+        for (const late of all) assert.equal(yield* stop(late), "completed");
+      }),
+  );
+
+  it.effect("takes back the step's message that waits, and one that went back in line", () =>
+    Effect.gen(function* () {
+      const waits = yield* open("waits", instanceId);
+      yield* until(waits, ["running"], write(waits, "person", { type: "start_immediately" }));
+      const waiting = yield* until(waits, ["running", "queued"], send(waits, "waits"));
+      const late = ways("waits", waits, waiting.id);
+      assert.equal(yield* stop(late["its message"]), "interrupt_requested");
+      assert.equal(yield* stop(late["its message and turn"]), "cancelled");
+      assert.equal((yield* runsOf(waits))[0]!.status, "running");
+      // One that never reached this machine names no turn.
+      assert.equal(yield* stop(ways("unsent", waits, waiting.id)["its message"]), "not_own_turn");
+
+      // The turn it was moved into ends without reading it, so it gets one of its own.
+      const back = yield* open("back", instanceId);
+      const other = yield* until(
+        back,
+        ["running"],
+        write(back, "person", { type: "start_immediately" }),
+      );
+      yield* until(back, ["running", "queued"], send(back, "back"));
+      yield* moveIn(back);
+      yield* until(back, ["completed", "cancelled"], end(back), false);
+      const again = ways("back", back, other.id)["its message and turn"];
+      assert.equal(yield* stop(again), "not_own_turn");
+      yield* until(back, ["completed", "cancelled", "running"], Effect.void);
+      const asked = Effect.map(stop(again), (status) =>
+        assert.equal(status, "interrupt_requested"),
+      );
+      yield* until(back, ["completed", "cancelled", "interrupted"], asked);
+    }),
+  );
+
+  it.effect.each([
+    { by: "bot", answer: "interrupt_requested" },
+    { by: "person", answer: "not_own_turn" },
+  ] as const)("follows the step's turn over a restart of the server, with a $by in it", (row) =>
+    Effect.gen(function* () {
+      const store = yield* projections;
+      const name = `continued ${row.by}`;
+      const threadId = yield* open(name, instanceId);
+      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+      const run = yield* until(
+        threadId,
+        ["running"],
+        write(threadId, row.by, { type: "restart_active", targetRunId: runId }),
+      );
+      // What the restart leaves of a turn that it cut.
+      const now = yield* DateTime.now;
+      const { providerTurns } = yield* store.getThreadRecords(threadId, ["providerTurns"]);
+      const cut = providerTurns.find((turn) => turn.runAttemptId === run.activeAttemptId)!;
+      yield* store.apply({
+        id: EventId.make(`cut:${name}:turn`),
+        type: "provider-turn.updated",
+        threadId,
+        occurredAt: now,
+        payload: { ...cut, status: "cancelled", completedAt: now },
+      });
+      yield* store.apply({
+        id: EventId.make(`cut:${name}:run`),
+        type: "run.updated",
+        threadId,
+        runId,
+        occurredAt: now,
+        payload: { ...run, status: "cancelled", completedAt: now },
+      });
+      yield* until(
+        threadId,
+        ["cancelled", "running"],
+        write(
+          threadId,
+          "bot",
+          { type: "start_immediately" },
+          { restartContinuationOfRunId: runId },
+        ),
+      );
+      assert.equal(yield* stop(ways(name, threadId, runId)["its message"]), row.answer);
+      assert.equal(yield* stop(ways(name, threadId, runId)["its launch and turn"]), row.answer);
     }),
   );
 });

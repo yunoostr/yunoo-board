@@ -499,10 +499,10 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Puede que este paso siga ejecutándose en ",
     ["machine"],
-    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ". Yunoo no lo detiene, porque puede que alguien haya escrito en el mismo hilo. Abre ese hilo en ",
     ["machine"],
     " y detén el trabajo allí si hace falta."
   ],
@@ -10708,10 +10708,10 @@
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
   ],
-  "22bcc71c34dd3ae7": [
-    "La ejecución se detuvo, pero ",
+  "21951c03b2eee137": [
+    "La ejecución se detuvo, pero puede que el bot siga trabajando en ",
     ["machine"],
-    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ". Yunoo no lo detiene, porque puede que alguien haya escrito en el mismo hilo. Abre ese hilo en ",
     ["machine"],
     " y detén el bot allí si hace falta."
   ],
@@ -25000,5 +25000,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
+  ],
+  "f88372f272018497": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» del flujo de trabajo «",
+    ["workflow"],
+    "» siga trabajando en ",
+    ["machine"]
   ]
 }

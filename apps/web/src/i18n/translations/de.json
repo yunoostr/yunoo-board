@@ -507,10 +507,10 @@
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Dieser Schritt läuft vielleicht noch auf ",
     ["machine"],
-    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ". Yunoo stoppt ihn nicht, weil vielleicht jemand im selben Thread geschrieben hat. Öffne diesen Thread auf ",
     ["machine"],
     " und stoppe die Arbeit dort bei Bedarf."
   ],
@@ -10832,10 +10832,10 @@
     ["machine"],
     " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
   ],
-  "22bcc71c34dd3ae7": [
-    "Der Lauf wurde gestoppt, aber ",
+  "21951c03b2eee137": [
+    "Der Lauf wurde gestoppt, aber der Bot arbeitet vielleicht noch auf ",
     ["machine"],
-    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ". Yunoo stoppt ihn nicht, weil vielleicht jemand im selben Thread geschrieben hat. Öffne diesen Thread auf ",
     ["machine"],
     " und stoppe den Bot dort bei Bedarf."
   ],
@@ -25126,5 +25126,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
+  ],
+  "f88372f272018497": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ im Workflow „",
+    ["workflow"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
   ]
 }

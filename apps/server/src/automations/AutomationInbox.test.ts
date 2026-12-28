@@ -201,6 +201,71 @@ it.effect("a bot that may still be at work is told apart from the failures of it
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("a bot of a workflow that an automation started is told by that automation", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    const sql = yield* SqlClient.SqlClient;
+    const longAgo = "1969-12-31T23:00:00.000Z";
+    // The automation started `ship`, which started `test`. Nothing started `alone`.
+    for (const [run, workflow, parent, wait] of [
+      ["top", Automations.workflowName(id), null, null],
+      ["ship-1", "ship", "top", "launch"],
+      ["test-1", "test", "ship-1", "check"],
+      ["alone-1", "alone", null, null],
+    ] as const) {
+      yield* sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status, input_json,
+          parent_run_id, parent_wait, started_at, updated_at, ended_at
+        ) VALUES (
+          ${run}, ${workflow}, 1, 'test', ${run}, ${run}, 'cancelled', '{}', ${parent}, ${wait},
+          ${longAgo}, ${longAgo}, ${longAgo}
+        )
+      `;
+    }
+    const isLeft = (failure: string) =>
+      Effect.gen(function* () {
+        for (const run of ["test-1", "alone-1"]) {
+          yield* sql`
+            INSERT INTO workflow_steps (
+              run_id, name, kind, status, attempts, started_at, ended_at, failure_json
+            ) VALUES (${run}, 'write', 'agent', 'failed', 1, ${longAgo}, ${longAgo}, ${failure})
+            ON CONFLICT (run_id, name) DO UPDATE SET failure_json = excluded.failure_json
+          `;
+        }
+        yield* inbox.waitingForMachines(DateTime.formatIso(yield* DateTime.now));
+        const [list] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+        return list!.items.flatMap((item) => (item.kind === "message" ? [item] : []));
+      });
+    const failure = { code: "mayStillWork", name: "Mac", unsure: true };
+    const workflow = { name: "test", runId: "test-1" };
+    const mayStillWork = { machine: "Mac", stepTitle: "write", workflow };
+
+    const asked = yield* isLeft(JSON.stringify({ ...failure, notAsked: true }));
+    assert.lengthOf(asked, 1);
+    assert.deepInclude(asked[0], { automationId: id, runId: "top", step: "launch" });
+    assert.deepStrictEqual(asked[0]?.mayStillWork, { ...mayStillWork, notAsked: true });
+    assert.include(asked[0]?.text, "The workflow “test”, started by Chaque minute, was stopped");
+
+    // The answer came late: its turn is known now, and the same message says what is true.
+    const known = yield* isLeft(JSON.stringify(failure));
+    assert.deepStrictEqual(
+      known.map((item) => [item.id, item.mayStillWork]),
+      [[asked[0]?.id, mayStillWork]],
+    );
+    assert.notInclude(known[0]?.text, "Look at its thread");
+
+    yield* putAway(known[0]!.id);
+    assert.deepStrictEqual(yield* sql`SELECT run_id AS "run", name FROM workflow_marks`, [
+      { run: "test-1", name: "stop-said:write" },
+    ]);
+    const [put] = yield* isLeft(JSON.stringify({ ...failure, notAsked: true }));
+    assert.isNotNull(put?.doneAt);
+    assert.deepStrictEqual(put?.mayStillWork, mayStillWork);
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("what was being written, or how an outage is worded, makes no other cause", () =>
   Effect.gen(function* () {
     const id = yield* created;
