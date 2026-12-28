@@ -61,11 +61,12 @@ const decodeModelSelectionJson = Schema.decodeUnknownEffect(
 
 export function taskError(
   message: string,
-  input?: { taskId?: ScheduledTaskId; cause?: unknown },
+  input?: { taskId?: ScheduledTaskId; cause?: unknown; reason?: "changed" },
 ): ScheduledTaskError {
   return new ScheduledTaskError({
     message,
     ...(input?.taskId === undefined ? {} : { taskId: input.taskId }),
+    ...(input?.reason === undefined ? {} : { reason: input.reason }),
     ...(input?.cause === undefined ? {} : { cause: input.cause }),
   });
 }

@@ -20898,6 +20898,7 @@
   "99799e968e7056d2": "Checkout path is required",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
   "e9cb2528597b7ea5": "Could not save scheduled task",
+  "11a4cfb3a6ce7527": "This task changed since you opened it. Open it again to start from its current version.",
   "9c285087ff3b7120": "Edit task",
   "0bb229440fb631b5": "New task",
   "38a217dd7e45602f": "Unavailable environment",

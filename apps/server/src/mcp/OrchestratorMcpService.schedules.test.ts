@@ -177,6 +177,44 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("an MCP edit starts again, once, from a schedule changed since it was read", () =>
+  Effect.gen(function* () {
+    const { schedules, id } = yield* fixture;
+    /** The task is changed elsewhere after each of the first `times` reads. */
+    const edited = Effect.fnUntraced(function* (times: number, prompt: string) {
+      let reads = 0;
+      const editing = {
+        ...schedules,
+        list: Effect.fnUntraced(function* () {
+          const read = yield* schedules.list();
+          reads += 1;
+          if (reads <= times) {
+            const task = read.tasks.find((listed) => listed.id === id)!;
+            yield* schedules.upsert({ ...task, title: `${prompt} ${reads}` });
+          }
+          return read;
+        }),
+      };
+      return yield* Mcp.OrchestratorMcpService.pipe(
+        Effect.flatMap((mcp) => mcp.updateScheduledTask(client, { scheduledTaskId: id, prompt })),
+        Effect.provide(Mcp.layer.pipe(Layer.provide(BotMailTestkit.layerWithoutChains))),
+        Effect.provideService(Schedules.ScheduledTaskService, editing),
+        Effect.result,
+      );
+    });
+    const stored = Effect.map(schedules.list(), ({ tasks }) =>
+      tasks.map(({ prompt, title }) => [title, prompt]),
+    );
+    expect((yield* edited(1, "One"))._tag).toBe("Success");
+    expect(yield* stored).toEqual([["One 1", "One"]]);
+    expect(yield* edited(2, "Two")).toMatchObject({
+      _tag: "Failure",
+      failure: { message: expect.stringContaining("This task changed since it was read") },
+    });
+    expect(yield* stored).toEqual([["Two 2", "One"]]);
+  }).pipe(Effect.provide(layer)),
+);
+
 const threadProject = ProjectId.make("project:mcp-test");
 const otherProject = ProjectId.make("project:other");
 
