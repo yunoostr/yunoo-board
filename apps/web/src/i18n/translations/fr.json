@@ -25312,5 +25312,7 @@
   "63efce655ee576e9": "Impossible de fermer l’étape",
   "9c4f119bf34184d8": "Le travail est arrêté, fermer l’étape",
   "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
-  "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute."
+  "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute.",
+  "0862364f2b7a1c60": "Laissez vide si le workflow n'a besoin de rien. Un texte écrit en JSON est transmis comme tel.",
+  "fb7f4b31e9699a56": "Aucun workflow écrit en code ne tourne sur cette machine."
 }

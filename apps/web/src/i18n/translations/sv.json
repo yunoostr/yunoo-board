@@ -24979,5 +24979,7 @@
   "63efce655ee576e9": "Kunde inte stänga steget",
   "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
   "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
-  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut."
+  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut.",
+  "0862364f2b7a1c60": "Lämna det tomt om arbetsflödet inte behöver något. Text skriven som JSON skickas som JSON.",
+  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn."
 }

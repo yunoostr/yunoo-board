@@ -11,7 +11,7 @@ import { ToastProvider } from "../ui/toast";
 import { InboxPage } from "./InboxPage";
 
 const laptop = EnvironmentId.make("laptop");
-type Reply = AsyncResult.AsyncResult<void, WorkflowRequestError>;
+type Reply = AsyncResult.AsyncResult<void, Error>;
 const store = vi.hoisted(() => ({
   open: [] as Array<EnvironmentWorkflowQuestion>,
   isDenied: false,
@@ -204,6 +204,20 @@ it("says it over the page when the person has moved on, and leaves them there", 
   // A message over the page is outside of it.
   await expect.element(page.getByText(/^Another answer to “Publish d1\?”/)).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Publish d2?" })).toBeVisible();
+});
+
+it.each([
+  { how: "the connection dropped", cause: Cause.interrupt() },
+  { how: "the reply was lost", cause: Cause.fail(new Error("SocketCloseError")) },
+])("says that no answer came when $how, and lets the person try again", async ({ cause }) => {
+  await seed("l1");
+  store.reply = () => Promise.resolve(AsyncResult.failure(cause));
+  await using screen = await render(inbox());
+  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("No answer came. Look at where the run is before you try again.");
+  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
 });
 
 it("shows the question without its choices to a connection that cannot answer", async () => {

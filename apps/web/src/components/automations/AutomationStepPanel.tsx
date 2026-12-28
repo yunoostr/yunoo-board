@@ -23,6 +23,7 @@ import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide
 import { use, useId, useState } from "react";
 
 import { automationEnvironment, useAutomations } from "~/state/automations";
+import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -1149,18 +1150,65 @@ function StepFields(props: {
       );
     case "workflow":
       return (
-        <Field label={gt`The workflow`} name="workflow">
-          <Input
-            value={step.workflow ?? ""}
-            onChange={(event) => props.onChange({ ...step, workflow: event.target.value })}
+        <>
+          <WorkflowChoice
+            environmentId={props.environmentId}
+            value={step.workflow}
+            onChange={(workflow) => props.onChange({ ...step, workflow })}
           />
-        </Field>
+          <ValueField
+            label={gt`What it gives the workflow`}
+            name="payload"
+            multiline
+            value={step.payload}
+            onChange={(payload) => props.onChange({ ...step, payload })}
+          />
+          <p className="text-xs text-muted-foreground">
+            {gt`Leave it empty if the workflow needs nothing. Text written as JSON is given as such.`}
+          </p>
+        </>
       );
     default:
       return (
         <p className="text-sm text-muted-foreground">{gt`Update Yunoo to change this step.`}</p>
       );
   }
+}
+
+/** Which workflow written in code a step starts, among those its machine runs. */
+function WorkflowChoice(props: {
+  readonly environmentId: EnvironmentId;
+  readonly value: string | undefined;
+  readonly onChange: (workflow: string) => void;
+}) {
+  const gt = useGT();
+  const { names, state } = useStartableWorkflows(props.environmentId);
+  const isTold = use(Missing).has("workflow");
+  const isGone = names.length > 0 && Boolean(props.value) && !names.includes(props.value ?? "");
+  const note =
+    names.length > 0
+      ? // Renamed or deleted since it was chosen. Refused for it, the setting says so itself.
+        isGone && !isTold
+        ? gt`No workflow of this name runs on this server.`
+        : null
+      : state === "loading"
+        ? null
+        : state === "unread"
+          ? gt`The workflows could not be read.`
+          : gt`No workflow written in code runs on this machine.`;
+  return (
+    <>
+      <Choice
+        label={gt`The workflow`}
+        name="workflow"
+        value={props.value}
+        options={names.map((name) => [name, name] as const)}
+        disabled={names.length === 0}
+        onChange={props.onChange}
+      />
+      {note === null ? null : <p className="text-xs text-muted-foreground">{note}</p>}
+    </>
+  );
 }
 
 /** What publishing it would be refused for, said as the panel's settings name it. */

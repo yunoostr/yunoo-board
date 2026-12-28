@@ -25305,5 +25305,7 @@
     ["machine"],
     " gewartet, der Rechner war ausgeschaltet."
   ],
-  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut."
+  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut.",
+  "0862364f2b7a1c60": "Lass es leer, wenn der Workflow nichts braucht. Als JSON geschriebener Text wird als JSON übergeben.",
+  "fb7f4b31e9699a56": "Auf diesem Rechner läuft kein als Code geschriebener Workflow."
 }

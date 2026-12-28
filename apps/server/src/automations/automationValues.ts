@@ -59,6 +59,68 @@ export const resolve = (
     )
     .join("");
 
+const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
+
+/**
+ * What a step gives the workflow it starts: JSON when the owner wrote some, text otherwise, `{}` for
+ * nothing. The JSON is read before any info is in it, so what an earlier step produced never changes
+ * its shape. An info in the name of a field leaves it all text.
+ */
+export const payloadOf = (
+  value: AutomationValue | undefined,
+  results: ReadonlyMap<string, Schema.Json>,
+): Schema.Json => {
+  const written = (value ?? []).filter(
+    (part) => !(isAutomationTextPart(part) && part.text.trim() === ""),
+  );
+  const [only] = written;
+  if (only === undefined) return {};
+  if (written.length === 1 && isAutomationReferencePart(only)) {
+    // Alone, it is given as it is, an empty list or an empty text too.
+    return lookup(results.get(only.ref.step), only.ref.path) ?? {};
+  }
+  const text = resolve(value, results);
+  // The same JSON twice: with a stand-in for each info, to tell whether it is any, and with them.
+  let shape = "";
+  let filled = "";
+  let isInText = false;
+  let isEscaped = false;
+  /** The text being read, or the one just read, has an info in it. */
+  let hasInfo = false;
+  for (const part of value ?? []) {
+    if (isAutomationReferencePart(part)) {
+      const info = lookup(results.get(part.ref.step), part.ref.path);
+      if (isInText) {
+        hasInfo = true;
+        // After half an escape, this letter makes the JSON wrong, whatever the info is.
+        shape += "x";
+        filled += JSON.stringify(textOf(info)).slice(1, -1);
+      } else {
+        shape += "null";
+        filled += JSON.stringify(info ?? null);
+      }
+    } else if (isAutomationTextPart(part)) {
+      shape += part.text;
+      filled += part.text;
+      for (const char of part.text) {
+        if (isInText) {
+          if (isEscaped) isEscaped = false;
+          else if (char === "\\") isEscaped = true;
+          else if (char === '"') isInText = false;
+        } else if (char === '"') {
+          isInText = true;
+          hasInfo = false;
+        } else if (char === ":" && hasInfo) return text;
+        else if (char.trim() !== "") hasInfo = false;
+      }
+    }
+  }
+  return Option.getOrElse(
+    Option.flatMap(parsed(shape), () => parsed(filled)),
+    () => text,
+  );
+};
+
 const numberOf = (text: string, side: string) => {
   const number = Number(text.trim().replace(",", "."));
   return text.trim() !== "" && Number.isFinite(number)

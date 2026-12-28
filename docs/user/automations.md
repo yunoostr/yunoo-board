@@ -10,6 +10,21 @@ A run already started is not stopped by a pause.
 
 A workflow written in code cannot be paused alone. To stop all those of a machine, see [Workflows](./workflows.md#enable-workflows).
 
+## Start a workflow from an automation
+
+**Add a step**, then **Run a workflow** starts a [workflow written in code](./workflows.md) of the same machine and waits for its end. Choose it in the list, and write what it needs under **What it gives the workflow**: text written as JSON is given as such. The next steps can use what it returned.
+
+In JSON, an info of an earlier step keeps its own shape. Put it between quotes to give it as text, as in `{"name": "<Title>"}`, or without quotes to give the value as it is, as in `{"count": <Number>}`: a list goes in as a list. An info that stands alone is given as it is too, even an empty list or an empty text. The workflow gets an empty object only when the field is left empty, or when the info that stands alone has no value. An info cannot be the name of a field: what you wrote is then given as plain text.
+
+A text stays a text, even when it reads as a number or as JSON. An automation published before this rule, whose workflow got a number or an object from a text, pauses at this step on its next run. So does one whose workflow got an empty object from an empty list or an empty text that stands alone, as it now gets that list or that text. To fix it, do one of these:
+
+- In the step, give an info that already has the type the workflow needs, such as what another workflow returned, and apply the change. The runs that start from then on use it; stop the paused one.
+- In the workflow, accept what it now gets, and read the number or the object from the text if it needs one, then choose **Resume at this step**.
+
+The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
+
+If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume at this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
+
 ## Automations are stopped
 
 Automations used to be a setting in Labs, off unless you turned it on. They are now on by themselves, except on a machine where some were still on, or had unfinished runs, when the setting was turned off. There, nothing starts after the update: the **Automations** page says which ones would go on, and **Restart** is yours to choose. To keep one of them off, restart, then pause it right after.

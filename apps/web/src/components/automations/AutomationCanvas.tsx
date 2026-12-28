@@ -5,6 +5,7 @@ import {
   CheckIcon,
   CircleCheckIcon,
   CircleDashedIcon,
+  CodeIcon,
   HourglassIcon,
   InboxIcon,
   LoaderCircleIcon,
@@ -95,8 +96,11 @@ export function useBotChoices(bots: StepBots): ReadonlyArray<StepChoice> {
   });
 }
 
-/** The steps any automation can add: two paths, a wait, an approval, a message. */
-export function useFlowChoices(): ReadonlyArray<StepChoice> {
+/**
+ * The steps any automation can add: two paths, a wait, an approval, a message; and a workflow
+ * written in code, where there is one that the person may start.
+ */
+export function useFlowChoices(canStartWorkflow: boolean): ReadonlyArray<StepChoice> {
   const gt = useGT();
   return [
     {
@@ -127,6 +131,17 @@ export function useFlowChoices(): ReadonlyArray<StepChoice> {
       section: "flow",
       make: (id) => ({ id, title: "", type: "notify", message: [] }),
     },
+    ...(canStartWorkflow
+      ? [
+          {
+            key: "workflow",
+            label: gt`Run a workflow`,
+            Icon: CodeIcon,
+            section: "flow",
+            make: (id) => ({ id, title: "", type: "workflow" }),
+          } satisfies StepChoice,
+        ]
+      : []),
   ];
 }
 

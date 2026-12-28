@@ -4,6 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import {
+  isWorkflowRefusal,
   isWorkflowRequestError,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
@@ -83,18 +84,20 @@ export function WorkflowQuestionAnswer(props: {
     };
   }, []);
 
-  const refused = (failure: ReturnType<typeof squashAtomCommandFailure>) => {
+  const refused = (failure: ReturnType<typeof squashAtomCommandFailure>, isLost: boolean) => {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
     const isFinal = isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true);
     const text = isFinal
       ? workflowAnswerNotTakenText({ title: view.title, isAnswered }, m)
-      : failure instanceof Error
-        ? failure.message
-        : String(failure);
+      : isLost
+        ? gt`No answer came. Look at where the run is before you try again.`
+        : failure instanceof Error
+          ? failure.message
+          : String(failure);
     if (props.outlivesQuestion === true && mounted.current) return setRefusal({ text, isFinal });
     toastManager.add(
       stackedThreadToast(
-        isFinal
+        isFinal || isLost
           ? { type: "warning", title: text }
           : { type: "error", title: gt`Could not answer the question`, description: text },
       ),
@@ -122,8 +125,9 @@ export function WorkflowQuestionAnswer(props: {
     });
     setBusy(false);
     if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) refused(squashAtomCommandFailure(result));
-      return;
+      const failure = squashAtomCommandFailure(result);
+      // Sent and never answered, it may have been taken: another one is then refused.
+      return refused(failure, isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure));
     }
     setReason(null);
     if (mounted.current) props.onAnswered?.();

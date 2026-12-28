@@ -23,6 +23,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
   automationWatches,
   type EnvironmentId,
   canRestartAutomation,
@@ -47,6 +48,7 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useConnectedEnvironmentIds } from "~/state/environments";
+import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -522,7 +524,10 @@ export function Editor(props: {
   const silentText = useSilentText();
   const toWrite = useToWrite(text, graph, bots, stepName);
   const botChoices = useBotChoices(bots);
-  const flowChoices = useFlowChoices();
+  // The server refuses to turn on a step that runs code for a device without terminal access.
+  const mayRunCode = !useEnvironmentScopeDenied(environmentId, AuthTerminalOperateScope);
+  const hasWorkflow = useStartableWorkflows(environmentId).names.length > 0;
+  const flowChoices = useFlowChoices(mayRunCode && hasWorkflow);
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
   /** Makes a bot's draft the owner's own, before their first change is saved. */
