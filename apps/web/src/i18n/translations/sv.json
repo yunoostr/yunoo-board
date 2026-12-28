@@ -25116,5 +25116,9 @@
   "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
   "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut.",
   "0862364f2b7a1c60": "Lämna det tomt om arbetsflödet inte behöver något. Text skriven som JSON skickas som JSON.",
-  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn."
+  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn.",
+  "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
+  "02a2c168c5ae3305": [["name"], " kan inte spara"],
+  "4a2d1efa2d073d73": "Yunoo kan inte spara",
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
 }

@@ -16,6 +16,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import * as Config from "../config.ts";
+import { makeStorageHealth, StorageHealth } from "../workflows/storageWait.ts";
 import * as HostResources from "./HostResources.ts";
 import * as NativeTelemetryClient from "./NativeTelemetryClient.ts";
 
@@ -694,6 +695,33 @@ describe("HostResources pressure on Linux", () => {
         }),
       ),
     ),
+  );
+
+  it.effect("says that nothing can be saved after a minute of it, until it can again", () =>
+    Effect.gen(function* () {
+      setup();
+      const health = makeStorageHealth();
+      yield* Effect.gen(function* () {
+        const saving = Effect.map(readPressure, (pressure) => pressure.saving);
+        yield* health.taken;
+        yield* health.refused;
+        yield* TestClock.adjust("50 seconds");
+        expect(yield* saving).toBe("none");
+        yield* TestClock.adjust("10 seconds");
+        const pressure = yield* readPressure;
+        expect(pressure.saving).toBe("severe");
+        expect(pressure.severeSince?.saving).toBeGreaterThan(0);
+        yield* health.taken;
+        yield* TestClock.adjust("5 seconds");
+        expect(yield* saving).toBe("none");
+      }).pipe(
+        Effect.provide(
+          pressured({
+            "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
+          }).pipe(Layer.provide(Layer.succeed(StorageHealth, health))),
+        ),
+      );
+    }),
   );
 
   it.effect("reports a nearly full disk with its free space", () =>

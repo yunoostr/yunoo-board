@@ -15039,5 +15039,9 @@
     "Uma execução esperava pela máquina ",
     ["machine"],
     ", que estava desligada."
-  ]
+  ],
+  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
+  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
+  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas."
 }

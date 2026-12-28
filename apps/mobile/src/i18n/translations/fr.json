@@ -15089,5 +15089,9 @@
   "3db4dbfbb67b3ff2": "Cette étape était déjà fermée. Voici où en est l'exécution.",
   "592bd9a142a6e2be": "Le bot s’est arrêté, fermer l’étape",
   "adcac8eb5d307925": "L’étape est fermée : le bot s’est arrêté, ou vous avez dit qu’il l’était.",
-  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."]
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
+  "708b1dde6171c5ee": [["count"], " machines ne peuvent plus enregistrer"],
+  "02a2c168c5ae3305": [["name"], " ne peut plus enregistrer"],
+  "4a2d1efa2d073d73": "Yunoo ne peut plus enregistrer",
+  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules."
 }

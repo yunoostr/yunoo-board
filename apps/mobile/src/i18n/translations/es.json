@@ -15045,5 +15045,9 @@
   "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
   "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
   "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
-  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
+  "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
+  "02a2c168c5ae3305": [["name"], " no puede guardar"],
+  "4a2d1efa2d073d73": "Yunoo no puede guardar",
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas."
 }

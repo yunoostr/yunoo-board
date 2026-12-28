@@ -14888,5 +14888,9 @@
   "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
   "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
   "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
-  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."]
+  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
+  "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
+  "02a2c168c5ae3305": [["name"], " kan inte spara"],
+  "4a2d1efa2d073d73": "Yunoo kan inte spara",
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
 }

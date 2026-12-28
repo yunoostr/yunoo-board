@@ -25479,5 +25479,9 @@
   "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
   "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute.",
   "0862364f2b7a1c60": "Laissez vide si le workflow n'a besoin de rien. Un texte écrit en JSON est transmis comme tel.",
-  "fb7f4b31e9699a56": "Aucun workflow écrit en code ne tourne sur cette machine."
+  "fb7f4b31e9699a56": "Aucun workflow écrit en code ne tourne sur cette machine.",
+  "708b1dde6171c5ee": [["count"], " machines ne peuvent plus enregistrer"],
+  "02a2c168c5ae3305": [["name"], " ne peut plus enregistrer"],
+  "4a2d1efa2d073d73": "Yunoo ne peut plus enregistrer",
+  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules."
 }

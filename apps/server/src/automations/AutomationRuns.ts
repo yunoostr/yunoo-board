@@ -3583,12 +3583,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sweep = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const isAllOn = yield* isOn;
-    // Written first, as it tells whether the rest can be stored.
-    if (isAllOn) {
-      yield* inbox.forgetMade(
-        DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
-      );
-    } else {
+    // Written first, on or off, as it tells whether the rest can be stored.
+    yield* inbox.forgetMade(
+      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
+    );
+    if (!isAllOn) {
       // Off, every automation forgets when it was next due and since when it looks at new items,
       // in the database, so turned on again, after a restart or not, it counts from then: what was
       // missed or came in while off starts nothing.

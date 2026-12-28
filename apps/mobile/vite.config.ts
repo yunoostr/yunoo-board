@@ -6,6 +6,7 @@ import "vite-plus/test/config";
 const reactTests = [
   "src/components/badgePop.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
+  "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
   "src/features/inbox/InboxDecision.test.tsx",
   "src/features/inbox/InboxDecisionView.test.tsx",
