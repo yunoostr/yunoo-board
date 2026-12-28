@@ -146,6 +146,7 @@ const setup = Effect.fnUntraced(function* () {
       ),
       Layer.provide(
         Layer.mock(WorkflowDefinitions)({
+          health: Effect.succeed({ stopped: false, aside: new Map() }),
           read: Effect.succeed({
             directory: "",
             single: false,

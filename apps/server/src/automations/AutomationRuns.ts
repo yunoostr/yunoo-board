@@ -3505,6 +3505,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const health = yield* StorageHealth;
+  /** An outage is said once by `health`, not by each that meets it. */
+  const orNotLeftBehind = (id?: AutomationId) =>
+    Effect.catchCause(<E>(cause: Cause.Cause<E>) =>
+      isOutageCause(cause)
+        ? health.refused
+        : Effect.logWarning("The time of an automation that cannot run was not left behind", {
+            id,
+            cause,
+          }),
+    );
   let outageSeen = health.last();
   const sweep = Effect.gen(function* () {
     const now = yield* DateTime.now;
@@ -3607,17 +3617,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
       }),
     );
-    // Before the others: what is left behind here is no longer due below.
-    for (const { id } of yield* dueButStopped(now)) {
-      yield* passOver(id, now).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("The time of an automation that cannot run was not left behind", {
-            id,
-            cause,
-          }),
-        ),
-      );
-    }
+    // Before the others: what is left behind here is no longer due below. Whatever comes of it,
+    // they start on time.
+    yield* dueButStopped(now).pipe(
+      Effect.flatMap((due) =>
+        Effect.forEach(due, ({ id }) => passOver(id, now).pipe(orNotLeftBehind(id)), {
+          discard: true,
+        }),
+      ),
+      orNotLeftBehind(),
+    );
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>

@@ -17,6 +17,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Scheduler from "effect/Scheduler";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -31,6 +32,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
+import { makeStorageHealth, StorageHealth } from "../workflows/storageWait.ts";
 import { layer as forgeLayer, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -6512,6 +6514,62 @@ describe("the times of a version that cannot run", () => {
         }).pipe(Effect.provide(harness.layer));
       }),
   );
+
+  it.effect("keep none of the others from theirs, whatever fails as they are left behind", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T07:00:00.000Z");
+        yield* automationWith(daily);
+        yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+        harness.health.aside = Object.assign(new Map([["another@1", "broken" as const]]), {
+          has: () => {
+            throw new Error("Not to be read.");
+          },
+        });
+        yield* sweepFor("2026-12-23T08:00:00.000Z", 1);
+        assert.lengthOf(harness.started, 1);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("wait for the end of an outage, which is said once", () => {
+    const logged: Array<string> = [];
+    const logs = Logger.layer([
+      Logger.make(({ logLevel, message }) => {
+        if (logLevel !== "Debug" && logLevel !== "Trace") logged.push(String([message].flat()[0]));
+      }),
+    ]);
+    return Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const id = yield* automationWith(daily);
+        yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "broken");
+        logged.length = 0;
+        yield* sql.unsafe("PRAGMA query_only = ON");
+        yield* sweepFor("2026-12-23T08:00:00.000Z", 10);
+        const [first, ...more] = logged;
+        assert.match(first ?? "", /^The database takes no writes/);
+        assert.deepStrictEqual(more, []);
+        yield* sql.unsafe("PRAGMA query_only = OFF");
+        yield* sweepFor("2026-12-23T08:10:00.000Z", 1);
+        assert.deepStrictEqual(yield* missed, [{ code: "couldNotRun", kind: "missed", count: 1 }]);
+        assert.lengthOf(harness.started, 0);
+      }).pipe(
+        Effect.provide(
+          harness.layer.pipe(
+            Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),
+            Layer.provideMerge(logs),
+          ),
+        ),
+      );
+    });
+  });
 
   it.effect("are kept when it is mended before one comes", () =>
     Effect.gen(function* () {

@@ -302,7 +302,11 @@ const withAutomation = <A, E>(
             Layer.provide(NodeCrypto.layer),
           ),
         ),
-        Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+        Layer.provide(
+          Layer.mock(WorkflowDefinitions)({
+            health: Effect.succeed({ stopped: false, aside: new Map() }),
+          }),
+        ),
         Layer.provideMerge(
           Layer.succeedContext(
             yield* Effect.context<

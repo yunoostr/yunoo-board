@@ -186,7 +186,11 @@ const served = Effect.fnUntraced(function* <A, E>(
           Layer.provide(NodeCrypto.layer),
         ),
       ),
-      Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+      Layer.provide(
+        Layer.mock(WorkflowDefinitions)({
+          health: Effect.succeed({ stopped: false, aside: new Map() }),
+        }),
+      ),
       Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),
     );
     return yield* Effect.provide(use, server);
