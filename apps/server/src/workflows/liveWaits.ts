@@ -21,8 +21,11 @@ interface Waiting {
   readonly waits: Set<{ readonly name: string; seen: number }>;
 }
 
-/** Counted as work by the engine, so that the run does not go to sleep meanwhile. */
-const atWork = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+/**
+ * Counted as work by the engine, so that the run does not go to sleep meanwhile. For whatever a
+ * body reads or writes outside a step: a wait beside it would cut it, and sleep through the rest.
+ */
+export const atWork = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Workflow.wrapActivityResult(effect, () => false);
 /** Once nothing in the body is at work. */
 const idle = Workflow.wrapActivityResult(Effect.void, () => true);

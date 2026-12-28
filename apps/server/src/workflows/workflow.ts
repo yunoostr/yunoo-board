@@ -42,7 +42,7 @@ import {
 } from "./WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
-import { LiveWaits } from "./liveWaits.ts";
+import { atWork, LiveWaits } from "./liveWaits.ts";
 import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -473,7 +473,7 @@ const sleptFor = Effect.fnUntraced(function* (
   const { executionId, workflow } = yield* WorkflowEngine.WorkflowInstance;
   const clock = DurableClock.make({ name, duration });
   // `DurableClock.sleep` keeps a short one in memory, where a restart would start it over.
-  yield* engine.scheduleClock(workflow, { executionId, clock });
+  yield* atWork(engine.scheduleClock(workflow, { executionId, clock }));
   yield* heard(run, clock.deferred);
 });
 
@@ -1179,7 +1179,7 @@ const invokeAs = Effect.fn("workflow.invoke")(function* <P, A>(
   const decode = Schema.decodeEffect(returnsCodec);
   const value = yield* decode(ended.value.value).pipe(
     Effect.catch((error) =>
-      Effect.flatMap(run.store.cut(wholeText(error)), (reason) =>
+      Effect.flatMap(atWork(run.store.cut(wholeText(error))), (reason) =>
         Effect.fail(new StepFailed({ step: name, reason })),
       ),
     ),

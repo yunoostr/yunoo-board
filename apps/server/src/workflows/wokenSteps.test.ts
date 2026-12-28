@@ -4,6 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import { secretMask } from "@yunoo/shared/secretMask";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -19,6 +20,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { WorkflowEngine as Engine } from "effect/workflow";
 
 import { runMigrations } from "../persistence/Migrations.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import type { LiveWaits } from "./liveWaits.ts";
 import type { InFlight } from "./stepServices.ts";
 import { ask } from "./workflowAgent.ts";
@@ -176,13 +178,13 @@ const serving = <E>(
     Effect.provide(NodeServices.layer),
     Effect.provideService(Statement.CurrentTransformer, pace),
   );
-/** A database that is slow now and then, and at the same statements for the same `seed`. */
-const pacing = () => {
+/** A database slow at one statement in `every`, and at the same ones for the same `seed`. */
+const pacing = (every = 40) => {
   let at: number | undefined;
   const pace: Statement.Transformer = (statement) => {
     if (at === undefined) return Effect.succeed(statement);
     at = (at * 9301 + 49297) % 233280;
-    return at % 40 === 0 ? Effect.as(Effect.yieldNow, statement) : Effect.succeed(statement);
+    return at % every === 0 ? Effect.as(Effect.yieldNow, statement) : Effect.succeed(statement);
   };
   return { pace, seed: (seed: number | undefined) => (at = seed) };
 };
@@ -829,6 +831,62 @@ it.effect("an end that comes as its run goes to sleep is not lost, nor used twic
       assert.isAbove(seen.asleep, 20);
     }),
     pace,
+  );
+});
+
+it.effect.each([
+  { name: "race", raced: Effect.race },
+  { name: "raceFirst", raced: Effect.raceFirst },
+])("a sleep that begins as nothing else works is not slept through in a $name", ({ raced }) => {
+  const did = new Map<string, Array<string>>();
+  const flow = workflow("flow", { version: 1, payload: Schema.Struct({}) }, (_, { id }) => {
+    const say = (what: string) =>
+      Effect.sync(() => (did.set(id, [...(did.get(id) ?? []), what]), ""));
+    return raced(
+      step("one", text, say("one")).pipe(
+        Effect.andThen(sleep("short", "10 seconds")),
+        Effect.andThen(step("two", text, say("two"))),
+      ),
+      sleep("long", "10 minutes"),
+    );
+  });
+  const { pace, seed } = pacing(4);
+  return serving(
+    [flow],
+    Effect.fnUntraced(function* (workflows) {
+      for (let at = 0; at < 24; at++) {
+        seed(at * 37);
+        const { runId } = yield* workflows.start("flow", {}, { idempotencyKey: `${at}` });
+        yield* workflows.waitFor(runId, isOver);
+        assert.deepStrictEqual([at, did.get(runId)], [at, ["one", "two"]]);
+      }
+    }),
+    pace,
+  );
+});
+
+it.effect("a run whose child's result does not fit pauses at once, beside a sleep", () => {
+  const child = workflow("child", { version: 1, payload: Schema.Struct({}), ...text }, () =>
+    Effect.succeed("done"),
+  );
+  // So long that what the run says of it is cut, which reads the secrets first.
+  const misfit = Schema.String.check(Schema.makeFilter(() => "no ".repeat(1_000)));
+  const flow = workflow("flow", { version: 1, payload: Schema.Struct({}) }, () =>
+    beside(invoke("child", { ...child, returns: misfit }, {}), sleep("long", "1 day")),
+  );
+  return serving(
+    [flow, child],
+    Effect.fnUntraced(function* (workflows) {
+      const { runId } = yield* workflows.start("flow", {}, { idempotencyKey: "a" });
+      yield* Effect.sleep("10 minutes");
+      const { run } = yield* workflows.get(runId);
+      assert.strictEqual(run.status, "paused");
+      assert.include(run.detail ?? "", "no no no");
+    }),
+  ).pipe(
+    Effect.provideService(KnownSecrets.KnownSecrets, {
+      mask: Effect.as(turns(50), KnownSecrets.maskOf(secretMask([]))),
+    }),
   );
 });
 

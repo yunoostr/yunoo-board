@@ -8,6 +8,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { Activity, DurableDeferred } from "effect/workflow";
 
+import { atWork } from "./liveWaits.ts";
 import { checkOptions } from "./options.ts";
 import { stepReferences } from "./runReferences.ts";
 import {
@@ -716,7 +717,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             usage: result.usage,
           };
         }
-        misfit = yield* run.store.cut(wholeText(decoded.failure));
+        misfit = yield* atWork(run.store.cut(wholeText(decoded.failure)));
       }
       problem =
         misfit === undefined
