@@ -105,23 +105,33 @@ const make = Effect.gen(function* () {
 
   // The setting is taken over once, by the row it leaves whatever it said. From then on it can
   // only end what it began: an older version turned it off, so nothing runs here again unasked.
+  // Written only when the row is missing or has to change: a busy database stops nothing that runs.
   const settle = Effect.gen(function* () {
     const setting = yield* settingOfBefore;
+    let decision = yield* decided;
     if (Option.isSome(setting)) {
       const now = DateTime.formatIso(yield* DateTime.now);
-      yield* sql`
-        INSERT INTO workflow_files_consent (id, is_allowed, target, source, decided_at)
-        VALUES (1, ${setting.value ? 1 : 0}, ${target}, 'setting', ${now})
-        ON CONFLICT (id) DO NOTHING
-      `;
-      if (!setting.value) {
+      if (Option.isNone(decision)) {
+        yield* sql`
+          INSERT INTO workflow_files_consent (id, is_allowed, target, source, decided_at)
+          VALUES (1, ${setting.value ? 1 : 0}, ${target}, 'setting', ${now})
+          ON CONFLICT (id) DO NOTHING
+        `;
+        decision = yield* decided;
+      }
+      if (
+        !setting.value &&
+        Option.isSome(decision) &&
+        decision.value.source === "setting" &&
+        decision.value.isAllowed
+      ) {
         yield* sql`
           UPDATE workflow_files_consent SET is_allowed = 0, decided_at = ${now}
           WHERE id = 1 AND source = 'setting' AND is_allowed = 1
         `;
+        decision = yield* decided;
       }
     }
-    const decision = yield* decided;
     return (
       Option.isSome(decision) &&
       decision.value.isAllowed &&

@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -64,28 +65,34 @@ const make = Effect.gen(function* () {
       },
       (effect) => deciding.withPermits(1)(effect),
     ),
-    // The setting goes first: an older version goes by it, and must not run what was stopped.
+    // The setting goes first: an older version goes by it, and must not run what was stopped. One
+    // that cannot be written keeps nothing running here.
     stop: Effect.gen(function* () {
       const isOnBefore = yield* settings.getSettings.pipe(
         Effect.map((current) => current.workflowsEnabled),
         // It reads as off for an older version too.
         Effect.orElseSucceed(() => false),
       );
-      if (isOnBefore) {
-        yield* settings.updateSettings({ workflowsEnabled: false }).pipe(
-          // Locked by an organization: that decides for an older version, and not here.
-          Effect.catchIf(
-            (error) => error.operation === "write-managed-setting",
-            () => Effect.void,
-          ),
-        );
+      const written = isOnBefore
+        ? yield* settings.updateSettings({ workflowsEnabled: false }).pipe(
+            Effect.asVoid,
+            // Locked by an organization: that decides for an older version, and not here.
+            Effect.catchIf(
+              (error) => error.operation === "write-managed-setting",
+              () => Effect.void,
+            ),
+            Effect.result,
+          )
+        : Result.void;
+      yield* record(false).pipe(
+        Effect.catch(failed("Workflows could not be stopped: your choice could not be saved.")),
+      );
+      if (Result.isFailure(written)) {
+        return yield* failed(
+          "Workflows are stopped, but the settings file could not be changed. An older version of Yunoo on this server would still run them.",
+        )(written.failure);
       }
-      yield* record(false);
-    }).pipe(
-      Effect.catch(failed("Workflows could not be stopped: your choice could not be saved.")),
-      deciding.withPermits(1),
-      Effect.withSpan("WorkflowFilesConsentWrites.stop"),
-    ),
+    }).pipe(deciding.withPermits(1), Effect.withSpan("WorkflowFilesConsentWrites.stop")),
   });
 });
 
