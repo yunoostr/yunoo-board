@@ -5,7 +5,11 @@ import {
   codeWorkflowQuestions,
   codeWorkflows,
 } from "@yunoo/client-runtime/workflows";
-import { type EnvironmentId, workflowQuestionKey } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  workflowQuestionKey,
+  type WorkflowRunsSnapshot,
+} from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentPresentations, environmentSummaries } from "./presentation";
@@ -69,49 +73,75 @@ export interface EnvironmentWorkflowQuestion {
 
 interface WorkflowQuestions {
   readonly entries: ReadonlyArray<EnvironmentWorkflowQuestion>;
-  /** False while a server that runs workflow files has not sent its list. */
-  readonly loaded: boolean;
+  /** The servers that run workflow files and have yet to send the list of what they ask. */
+  readonly loading: ReadonlyArray<EnvironmentId>;
   /** The servers whose list could not be read: it is not empty, it is unknown. */
   readonly unread: ReadonlyArray<EnvironmentId>;
   /** The servers whose files are stopped: what they ask waits, and takes no answer. */
   readonly stopped: ReadonlyArray<EnvironmentId>;
+  /** The servers where more runs wait than a list holds: it may leave older questions out. */
+  readonly cut: ReadonlyArray<EnvironmentId>;
 }
 
 const sameIds = (left: ReadonlyArray<EnvironmentId>, right: ReadonlyArray<EnvironmentId>) =>
   left.length === right.length && left.every((id, index) => id === right[index]);
 
-/** What the workflows written in code ask, on every connected server that runs them. */
-export const workflowQuestionsAtom = Atom.make((get): WorkflowQuestions => {
-  const configs = get(environmentPresentations.serverConfigsAtom);
+/** What the workflows written in code ask, from what each connected server says of them. */
+export function readWorkflowQuestions(
+  servers: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    /** Whether its files are allowed. Undefined until it says. */
+    readonly isAllowed: boolean | undefined;
+    readonly snapshot: WorkflowRunsSnapshot | null;
+    readonly hasFailed: boolean;
+  }>,
+): WorkflowQuestions {
   const entries: Array<EnvironmentWorkflowQuestion> = [];
+  const loading: Array<EnvironmentId> = [];
   const unread: Array<EnvironmentId> = [];
   const stopped: Array<EnvironmentId> = [];
-  let loaded = true;
-  for (const environmentId of get(environmentSummaries.connectedEnvironmentIdsAtom)) {
-    const settings = configs.get(environmentId)?.settings;
-    if (settings?.workflowsEnabled === false) stopped.push(environmentId);
-    if (settings?.workflowsEnabled !== true) continue;
-    const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
-    const snapshot = AsyncResult.getOrElse(live, () => null);
-    if (snapshot === null) {
-      if (live._tag === "Failure") unread.push(environmentId);
-      else loaded = false;
+  const cut: Array<EnvironmentId> = [];
+  for (const { environmentId, hasFailed, isAllowed, snapshot } of servers) {
+    if (isAllowed === false) stopped.push(environmentId);
+    if (isAllowed !== true) continue;
+    // While no engine runs a server sends an empty list, without the state of the files: once they
+    // are allowed again, and between two engines, that list does not say that nothing is asked.
+    if (snapshot?.definition === undefined) {
+      (snapshot === null && hasFailed ? unread : loading).push(environmentId);
       continue;
     }
+    if ((snapshot.unlisted?.questions ?? 0) > 0) cut.push(environmentId);
     for (const asked of codeWorkflowQuestions(snapshot)) {
       const id = `workflow:${workflowQuestionKey(asked.question)}`;
       const createdAt = asked.question.askedAt;
       entries.push({ environmentId, item: { ...asked, id, createdAt, doneAt: null } });
     }
   }
-  return { entries, loaded, unread, stopped };
+  return { entries, loading, unread, stopped, cut };
+}
+
+/** What the workflows written in code ask, on every connected server that runs them. */
+export const workflowQuestionsAtom = Atom.make((get): WorkflowQuestions => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return readWorkflowQuestions(
+    get(environmentSummaries.connectedEnvironmentIdsAtom).map((environmentId) => {
+      const isAllowed = configs.get(environmentId)?.settings.workflowsEnabled;
+      if (isAllowed !== true) {
+        return { environmentId, isAllowed, snapshot: null, hasFailed: false };
+      }
+      const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+      const snapshot = AsyncResult.getOrElse(live, () => null);
+      return { environmentId, isAllowed, snapshot, hasFailed: live._tag === "Failure" };
+    }),
+  );
 }).pipe(
   // The list moves with every step of every run: an item keeps its identity until its own changes.
   Atom.withEquality<WorkflowQuestions>(
     (left, right) =>
-      left.loaded === right.loaded &&
+      sameIds(left.loading, right.loading) &&
       sameIds(left.unread, right.unread) &&
       sameIds(left.stopped, right.stopped) &&
+      sameIds(left.cut, right.cut) &&
       left.entries.length === right.entries.length &&
       left.entries.every((entry, index) => {
         const other = right.entries[index];

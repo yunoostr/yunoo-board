@@ -1697,6 +1697,32 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a list sent while no engine runs is told from one that has the files", () =>
+  Effect.gen(function* () {
+    const { made, directory } = yield* setup();
+    yield* Effect.gen(function* () {
+      const { turn, context } = yield* WorkflowRuntime.gate(made, directory);
+      const workflows = Context.get(context, Workflows.Workflows);
+      const lists = yield* Queue.unbounded<string>();
+      yield* workflows.watch.pipe(
+        Stream.filter((update) => !("_tag" in update)),
+        Stream.runForEach((list) =>
+          Queue.offer(lists, "definition" in list && list.definition ? "files" : "none"),
+        ),
+        Effect.forkScoped,
+      );
+      // Turned off and on again, as when automations are turned on or off beside allowed files.
+      assert.equal(yield* Queue.take(lists), "none");
+      yield* turn(true);
+      assert.equal(yield* Queue.take(lists), "files");
+      yield* turn(false);
+      assert.equal(yield* Queue.take(lists), "none");
+      yield* turn(true);
+      assert.equal(yield* Queue.take(lists), "files");
+    }).pipe(Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** `definition`, made so that no engine can take it. */
 const breaking = (definition: WorkflowDefinition): WorkflowDefinition =>
   Object.defineProperty({ ...definition }, "payload", {

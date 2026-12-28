@@ -17,6 +17,8 @@ const store = vi.hoisted(() => ({
   isDenied: false,
   unread: [] as Array<EnvironmentId>,
   stopped: [] as Array<EnvironmentId>,
+  loading: [] as Array<EnvironmentId>,
+  cut: [] as Array<EnvironmentId>,
   sent: [] as Array<unknown>,
   reply: null as unknown as () => Promise<Reply>,
 }));
@@ -40,9 +42,10 @@ vi.mock(import("~/state/codeWorkflows"), async (original) => ({
   ...(await original()),
   useWorkflowQuestions: () => ({
     entries: store.open,
-    loaded: true,
+    loading: store.loading,
     unread: store.unread,
     stopped: store.stopped,
+    cut: store.cut,
   }),
 }));
 vi.mock(import("~/state/server"), async (original) => {
@@ -115,6 +118,8 @@ const seed = async (...runIds: ReadonlyArray<string>) => {
   store.isDenied = false;
   store.unread = [];
   store.stopped = [];
+  store.loading = [];
+  store.cut = [];
   store.sent = [];
   store.reply = () => Promise.resolve(AsyncResult.success(undefined));
   await page.viewport(1280, 800);
@@ -234,10 +239,68 @@ it("holds the question read while the files are stopped, and does not say it is 
     )
     .toBeVisible();
   await expect.element(publish).toBeDisabled();
-  store.open = open;
+  // Allowed again, its server takes a while to say what still waits.
   store.stopped = [];
+  store.loading = [laptop];
+  await screen.rerender(inbox());
+  await expect.element(screen.getByText("Checking that this still waits for you…")).toBeVisible();
+  await expect.element(publish).toBeDisabled();
+  store.open = open;
+  store.loading = [];
   await screen.rerender(inbox());
   await expect.element(publish).toBeEnabled();
+});
+
+it("gives its choices back to a question said to be over that is listed again", async () => {
+  await seed("h1", "h2");
+  await using screen = await render(inbox());
+  const open = store.open;
+  answers("h1");
+  await screen.rerender(inbox());
+  await expect.element(screen.getByText("This question no longer waits for you.")).toBeVisible();
+  store.open = open;
+  await screen.rerender(inbox());
+  await expect.element(screen.getByRole("heading", { name: "Publish h1?" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+});
+
+it("keeps the question read when a newer one comes, though it was not picked", async () => {
+  await seed("i1");
+  await using screen = await render(inbox());
+  await expect.element(screen.getByRole("heading", { name: "Publish i1?" })).toBeVisible();
+  store.open = [asked("i2", 9), asked("i1", 1)];
+  await screen.rerender(inbox());
+  await expect.element(screen.getByTestId("inbox-workflow-i2")).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Publish i1?" })).toBeVisible();
+  await expect
+    .element(screen.getByTestId("inbox-workflow-i1"))
+    .toHaveAttribute("aria-current", "true");
+  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect.poll(() => store.sent).toHaveLength(1);
+  expect(store.sent).toMatchObject([{ input: { runId: "i1" } }]);
+});
+
+it("opens the question that was read on the way back from its run", async () => {
+  await seed("j2", "j1");
+  await using screen = await render(inbox());
+  await screen.getByTestId("inbox-workflow-j1").click();
+  await expect.element(screen.getByRole("heading", { name: "Publish j1?" })).toBeVisible();
+  await expect.poll(() => screen.router?.state.location.search).toMatchObject({ env: laptop });
+  // The page is left, then comes back at the address it had.
+  const back = screen.router?.state.location.href;
+  await screen.unmount();
+  store.open = [asked("j3", 9), ...store.open];
+  await using again = await render(inbox(), { router: back ?? "/" });
+  await expect.element(again.getByRole("heading", { name: "Publish j1?" })).toBeVisible();
+});
+
+it("says that a machine asks more than the list holds", async () => {
+  await seed("k1");
+  store.cut = [laptop];
+  await using screen = await render(inbox());
+  await expect
+    .element(screen.getByText(/^Too many runs wait on Laptop to list them all/))
+    .toBeVisible();
 });
 
 it("says that what the workflows ask could not be read", async () => {
