@@ -84,6 +84,7 @@ import {
   isOutage,
   isOutageCause,
   layerStorageWaits,
+  makeTimeBack,
   StorageHealth,
   StorageWait,
   StorageWaits,
@@ -268,6 +269,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     },
   });
   const scope = yield* Scope.Scope;
+  const sql = yield* SqlClient.SqlClient;
   const health = yield* StorageHealth;
   const { through, stopping } = yield* StorageWaits;
   yield* Effect.addFinalizer(() => stopping);
@@ -1305,15 +1307,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     yield* store.pruneSkipped(kept, SKIPPED_PRUNE_BATCH);
   });
 
-  let outageSeen = health.last();
+  const timeBack = Effect.orDie(makeTimeBack(sql, health, "waits", store.deadlinesMoved));
   const sweep: Workflows["Service"]["sweep"] = Effect.gen(function* () {
     // First, as it tells whether the rest can be stored.
     yield* store.mailExpire;
     yield* health.taken;
-    for (const outage of health.after(outageSeen)) {
-      yield* store.deadlinesMoved(outage);
-      outageSeen = outage.id;
-    }
+    yield* timeBack;
     for (const [runId, beside] of link.unsaid) {
       yield* alone(
         "save its pause",

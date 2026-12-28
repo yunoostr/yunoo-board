@@ -718,6 +718,79 @@ it.effect.each(["approve", "refuse"] as const)(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect.each([
+  { onTimeout: "approve", stops: "as the outage ends", asked: 30, down: 180, off: 0 },
+  { onTimeout: "refuse", stops: "as the outage ends", asked: 30, down: 180, off: 0 },
+  { onTimeout: "approve", stops: "in the outage, for hours", asked: 30, down: 10, off: 170 },
+  // Still to come as the server is back, the deadline has the outage to give back all the same.
+  { onTimeout: "approve", stops: "before its deadline", asked: 10, down: 45, off: 0 },
+] as const)(
+  "an approval keeps its time through a restart: $onTimeout at its end, stopped $stops",
+  ({ onTimeout, asked, down, off }) =>
+    Effect.gen(function* () {
+      const { boot, storage, sent, issue } = yield* harness();
+      const asks = approval({ timeout: { amount: 1, unit: "hours" }, onTimeout });
+      const id = yield* published(inARow(asks, comment(issue.url))).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          yield* Effect.sleep(`${asked} minutes`);
+          yield* breaks;
+          yield* Effect.sleep(`${down} minutes`);
+          return runId;
+        }),
+      );
+      yield* TestClock.adjust(`${off} minutes`);
+      // A new connection takes writes again.
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* Effect.sleep(`${55 - asked} minutes`);
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+          assert.lengthOf(sent, 0);
+          yield* Effect.sleep("7 minutes");
+          assert.strictEqual(yield* ends(runId), "completed");
+          assert.lengthOf(sent, onTimeout === "approve" ? 1 : 0);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a question of a workflow of a project keeps its time through a restart too", () =>
+  Effect.gen(function* () {
+    const child = workflow(
+      "child",
+      { version: 1, payload: Schema.Json },
+      Effect.fn(function* () {
+        yield* wait("answer", { returns: Schema.Null, timeout: "1 hour" });
+      }),
+    );
+    const { boot } = yield* harness([child as WorkflowDefinition<Schema.Json>]);
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("child", null, { idempotencyKey: "one" });
+        yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        yield* Effect.sleep("30 minutes");
+        yield* breaks;
+        yield* Effect.sleep("3 hours");
+        return runId;
+      }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* Effect.sleep("25 minutes");
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+        yield* Effect.sleep("7 minutes");
+        assert.strictEqual(yield* ends(runId), "completed");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a workflow of a project waits for the database too, and its waits keep their time", () =>
   Effect.gen(function* () {
     let done = 0;
