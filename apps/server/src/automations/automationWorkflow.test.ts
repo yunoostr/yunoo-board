@@ -17,6 +17,7 @@ import {
   PeerLinkError,
   PullRequestOperationError,
   ThreadId,
+  type WorkflowRun,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
@@ -55,7 +56,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { invoke, step, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
+import { invoke, step, wait, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
 import { agent } from "../workflows/workflowAgent.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -66,6 +67,7 @@ import * as Automations from "./Automations.ts";
 import * as AutomationTasks from "./AutomationTasks.ts";
 import { tryGraph } from "./automationTry.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
+import { payloadFailure } from "./workflowPayload.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
 import { launch, refusedCode, triedRun } from "./testing/launch.ts";
 import { noTasks } from "./testing/noTasks.ts";
@@ -5777,6 +5779,187 @@ it.effect("a step waits for a workflow that is gone, and starts it once when it 
       }),
     );
     assert.strictEqual(started, 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** One step that gives `payload` to the workflow "report". */
+const givesReport = (payload: AutomationValue): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [{ id: "report", title: "", type: "workflow", workflow: "report", payload }],
+  links: [{ from: "trigger", to: "report" }],
+});
+
+const reportsIn = (runs: ReadonlyArray<WorkflowRun>) =>
+  runs.filter(({ workflow: name }) => name === "report");
+
+it.effect("a workflow is not started on what does not fit, and waits for a person", () =>
+  Effect.gen(function* () {
+    const got: Array<{ readonly title: string }> = [];
+    const strict = workflow(
+      "report",
+      { version: 1, payload: Schema.Struct({ title: Schema.String, count: Schema.Number }) },
+      (payload) => Effect.sync(() => got.push(payload)),
+    );
+    const loose = workflow(
+      "report",
+      { version: 1, payload: Schema.Struct({ title: Schema.NullOr(Schema.String) }) },
+      (payload) => Effect.sync(() => got.push({ title: payload.title ?? "none" })),
+    );
+    const files: Array<WorkflowDefinition> = [strict as WorkflowDefinition];
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
+    const id = yield* automationWith(
+      givesReport([
+        { text: '{"title":' },
+        { ref: { step: "trigger", path: ["title"] } },
+        { text: ',"count":"hunter2"}' },
+      ]),
+    ).pipe(Effect.provide(storage));
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const run = yield* launch({ id });
+        yield* workflows.waitFor(run.runId, ({ status }) => status === "paused");
+        const { run: paused, steps } = yield* workflows.get(run.runId);
+        const failed = steps.find((each) => each.name === "report");
+        assert.deepStrictEqual(failed?.failure, {
+          code: "badPayload",
+          name: "report",
+          misfit: { missing: ["title"], wrong: ["count"], takes: [] },
+        });
+        assert.strictEqual(
+          failed?.detail,
+          'What this step gives does not fit workflow "report", so it was not started. Nothing for: "title". Not of the kind it takes: "count".',
+        );
+        assert.notInclude(JSON.stringify({ paused, steps }), "hunter2");
+        assert.lengthOf(reportsIn(yield* workflows.list()), 0);
+        // Time changes nothing to it: it is not tried again by itself.
+        yield* TestClock.adjust("3 hours");
+        assert.strictEqual((yield* workflows.get(run.runId)).run.pauses, 1);
+        return run.runId;
+      }),
+    );
+    assert.lengthOf(got, 0);
+    // Its file takes it now: resumed, it starts once.
+    files.splice(0, 1, loose as WorkflowDefinition);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, ({ status }) => status === "completed");
+      }),
+    );
+    assert.deepStrictEqual(got, [{ title: "none" }]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a workflow started already is waited for, though its file takes something else now",
+  () =>
+    Effect.gen(function* () {
+      const old = workflow("report", { version: 1, payload: Schema.Json }, () =>
+        Effect.as(wait("go", { returns: Schema.Null }), 1),
+      );
+      const newer = workflow(
+        "report",
+        { version: 2, payload: Schema.Struct({ title: Schema.String }) },
+        () => Effect.succeed(2),
+      );
+      const files: Array<WorkflowDefinition> = [old as WorkflowDefinition];
+      const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
+      const id = yield* automationWith(givesReport(text("{}"))).pipe(Effect.provide(storage));
+      const reports = Effect.flatMap(Workflows.Workflows, (workflows) =>
+        Effect.map(workflows.list(), reportsIn),
+      );
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const run = yield* launch({ id });
+          yield* reports.pipe(
+            Effect.repeat({
+              until: (runs) => runs.some(({ status }) => status === "waiting"),
+              schedule: Schedule.spaced("1 second"),
+            }),
+          );
+          return run.runId;
+        }),
+      );
+      files.unshift(newer as WorkflowDefinition);
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const [child] = yield* reports;
+          yield* workflows.signal({ runId: child?.runId ?? "", wait: "go" }, null, { id: "go" });
+          yield* workflows.waitFor(runId, ({ status }) => status === "completed");
+          assert.lengthOf(yield* reports, 1);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("what is checked before a workflow starts says the same as its start", () =>
+  Effect.gen(function* () {
+    const Tree = Schema.Struct({
+      name: Schema.String,
+      below: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
+    });
+    const schemas = {
+      any: Schema.Json,
+      text: Schema.String,
+      short: Schema.String.check(Schema.isMaxLength(3)),
+      fields: Schema.Struct({ title: Schema.String, count: Schema.optional(Schema.Number) }),
+      either: Schema.Union([
+        Schema.Struct({ a: Schema.String }),
+        Schema.Struct({ b: Schema.Number }),
+      ]),
+      record: Schema.Record(Schema.String, Schema.Number),
+      tree: Tree,
+      date: Schema.Struct({ at: Schema.DateTimeUtc }),
+    };
+    const definitions = Object.entries(schemas).map(
+      ([name, payload]) =>
+        workflow(name, { version: 1, payload: payload as Schema.Codec<Schema.Json> }, () =>
+          Effect.succeed(1),
+        ) as WorkflowDefinition<Schema.Json>,
+    );
+    const payloads: ReadonlyArray<Schema.Json> = [
+      {},
+      [],
+      null,
+      "",
+      "long text",
+      3,
+      { title: "x" },
+      { title: null },
+      { title: "x", count: "3" },
+      { title: "x", more: true },
+      { a: "x" },
+      { b: "x" },
+      { b: 1 },
+      { name: "x", below: [{ name: 1 }] },
+      { name: "x", below: [{ name: "y" }] },
+      { at: "2026-12-28T00:00:00.000Z" },
+    ];
+    const { boot } = yield* harness(undefined, undefined, undefined, definitions);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        let refused = 0;
+        for (const definition of definitions) {
+          for (const [at, payload] of payloads.entries()) {
+            const mine = yield* payloadFailure(definition as WorkflowDefinition, payload);
+            const started = yield* Effect.exit(
+              workflows.start(definition.name, payload, { idempotencyKey: `${at}` }),
+            );
+            assert.strictEqual(
+              mine === null,
+              Exit.isSuccess(started),
+              `${definition.name} on ${JSON.stringify(payload)}`,
+            );
+            refused += mine === null ? 0 : 1;
+          }
+        }
+        assert.isAbove(refused, 40);
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

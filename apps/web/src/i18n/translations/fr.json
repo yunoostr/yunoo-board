@@ -478,6 +478,11 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "84e2491dc0e99d9f": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par cette étape, attend votre réponse."
+  ],
   "62544f1a54b2f0e6": [
     "Le workflow « ",
     ["workflow"],
@@ -537,6 +542,15 @@
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
   ],
+  "8db30356807eab21": [
+    "Le workflow « ",
+    ["workflow"],
+    " » n’a pas été lancé : il n’accepte pas ce que cette étape lui donne."
+  ],
+  "0c207baa02dc085d": ["Il ne reçoit rien pour ", ["fields"], "."],
+  "102401e80255e486": ["Il ne peut pas utiliser ce qu’il reçoit pour ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Il lui faut du JSON avec ses propres champs : ", ["fields"], "."],
+  "0a754201804a45f6": "Pour continuer cette exécution, modifiez le workflow, puis reprenez. Pour les prochaines, corrigez l’étape et appliquez la modification.",
   "b704f391be2a449f": [
     [
       "count",
@@ -10179,6 +10193,7 @@
   "fc4bbe87a68a08d1": "Cette exécution a été arrêtée avant la fin. La suite n'a pas été faite.",
   "c2f1a89bf7ee14a8": "arrêtée ici",
   "bc89262b027859b2": "en cours…",
+  "ba27e75745f82902": "son workflow attend votre réponse",
   "1075544af90c5aec": "son workflow est en pause",
   "7a21a9d834c0c058": "attend votre réponse",
   "51d072c6f7316423": "attend avant de continuer",
@@ -10790,6 +10805,7 @@
   "eab6f4cffa02b820": "le ticket ou la pull request est introuvable",
   "0fb02f578def3218": ["l'état « ", ["state"], " » n'existe plus"],
   "1644b974a74f0209": ["le workflow « ", ["workflow"], " » est introuvable"],
+  "9e793f640d0e7916": ["le workflow « ", ["workflow"], " » n’accepte pas ce qu’on lui donne"],
   "524a3cd508fb343b": [["service"], " ne laisse ce compte que lire"],
   "73656ccc30e12da8": ["« ", ["text"], " » n'est pas un nombre"],
   "027c6bb9809e0a84": "fusion non approuvée",

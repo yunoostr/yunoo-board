@@ -33,6 +33,8 @@ export type StepFailureCode =
   /** The state `name` is gone from the tracker. */
   | "missingState"
   | "missingWorkflow"
+  /** The workflow `name` cannot start on what the step gives it; `misfit` says where. */
+  | "badPayload"
   /** The account may read and not write. */
   | "readOnly"
   /** A rule compares `name`, which is not a number. */
@@ -50,8 +52,11 @@ export type StepFailureCode =
 
 type Cause = Omit<WorkflowStepFailure, "code" | "writes"> & { readonly code: StepFailureCode };
 
-export const stepFailure = (reason: string, cause: Cause) =>
-  new StepFailure({ reason, failure: cause });
+export const stepFailure = (
+  reason: string,
+  cause: Cause,
+  options: { readonly held?: boolean } = {},
+) => new StepFailure({ reason, failure: cause, ...options });
 
 const isIssueUnavailable = Schema.is(IssueUnavailableError);
 const isIssueOperation = Schema.is(IssueOperationError);

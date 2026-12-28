@@ -123,6 +123,18 @@ export const WorkflowStepFailure = Schema.Struct({
   notConfirmed: Schema.optional(Schema.Boolean),
   /** What the step was to write can be corrected for this run, with `automations.fixStep`. */
   fixable: Schema.optional(Schema.Boolean),
+  /**
+   * With `badPayload`: the fields of the workflow `name` that were given nothing, those given
+   * something else than they take, and, when what was given has none of its fields, those it takes.
+   * Only names the workflow declares, never what was given.
+   */
+  misfit: Schema.optional(
+    Schema.Struct({
+      missing: Schema.Array(Schema.String),
+      wrong: Schema.Array(Schema.String),
+      takes: Schema.Array(Schema.String),
+    }),
+  ),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
 

@@ -99,6 +99,7 @@ import {
   unsureWrite,
   wasRefused,
 } from "./stepFailures.ts";
+import { payloadFailure } from "./workflowPayload.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
   duration.unit === "days"
@@ -911,6 +912,16 @@ export const withFix = <Step extends IssueStep | PullRequestStep>(
     : {}),
 });
 
+/** Whether the run started `workflow` at its step `stepId`, by the names `invoke` gives. */
+const isStarted = Effect.fnUntraced(function* (workflow: string, stepId: string) {
+  const { runId, store } = yield* RunContext;
+  if ((yield* store.runByKey(workflow, `${runId}/${stepId}`)) !== undefined) return true;
+  // The run it started may have been deleted since.
+  return (yield* store.steps(runId)).some(
+    (each) => each.name === `${stepId}/start` && each.status === "completed",
+  );
+});
+
 /** What a corrected step gives: with where it was made, as an approval may have told of another. */
 const asMadeOn = (
   made: Schema.Json,
@@ -1195,19 +1206,29 @@ export const automationDefinition = (input: {
             ),
           ).pipe(Effect.as({ result: null }));
         }
-        // Its own payload schema checks what it is given, as for any start.
-        return invoke(
-          each.id,
-          definition as WorkflowDefinition<Schema.Json>,
-          payloadOf(each.payload, results),
-        ).pipe(
-          Effect.map((ended) => ({
+        const payload = payloadOf(each.payload, results);
+        return Effect.gen(function* () {
+          const failure = yield* payloadFailure(definition, payload);
+          // A workflow started already is waited for, even when its file has changed since.
+          if (failure !== null && !(yield* isStarted(name, each.id))) {
+            yield* step(
+              each.id,
+              { returns: Schema.Null, retry: { times: 0 } },
+              Effect.fail(failure),
+            );
+          }
+          const ended = yield* invoke(
+            each.id,
+            definition as WorkflowDefinition<Schema.Json>,
+            payload,
+          );
+          return {
             result:
               ended.outcome === "completed"
                 ? { outcome: ended.outcome, value: Option.getOrNull(jsonOf(ended.value ?? null)) }
                 : { outcome: ended.outcome, reason: ended.reason },
-          })),
-        );
+          };
+        });
       }
       case "issue":
       case "pullRequest":

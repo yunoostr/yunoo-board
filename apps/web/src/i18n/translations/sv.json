@@ -468,6 +468,11 @@
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
+  "84e2491dc0e99d9f": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "”, som det här steget startade, väntar på ditt svar."
+  ],
   "62544f1a54b2f0e6": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -531,6 +536,15 @@
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
   ],
+  "8db30356807eab21": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "” startades inte: det tar inte emot det som steget ger."
+  ],
+  "0c207baa02dc085d": ["Det får inget för ", ["fields"], "."],
+  "102401e80255e486": ["Det kan inte använda det som det får för ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Det behöver JSON med sina egna fält: ", ["fields"], "."],
+  "0a754201804a45f6": "Ändra arbetsflödet och återuppta sedan för att fortsätta den här körningen. Rätta steget och tillämpa ändringen för nästa körningar.",
   "b704f391be2a449f": [
     [
       "count",
@@ -10070,6 +10084,7 @@
   "fc4bbe87a68a08d1": "Den här körningen stoppades före slutet. Det som kom efter gjordes inte.",
   "c2f1a89bf7ee14a8": "stoppades här",
   "bc89262b027859b2": "körs…",
+  "ba27e75745f82902": "dess arbetsflöde väntar på ditt svar",
   "1075544af90c5aec": "dess arbetsflöde är pausat",
   "7a21a9d834c0c058": "väntar på ditt svar",
   "51d072c6f7316423": "väntar innan den fortsätter",
@@ -10669,6 +10684,7 @@
   "eab6f4cffa02b820": "ärendet eller pull requesten hittades inte",
   "0fb02f578def3218": ["statusen ”", ["state"], "” finns inte längre"],
   "1644b974a74f0209": ["arbetsflödet ”", ["workflow"], "” hittades inte"],
+  "9e793f640d0e7916": ["arbetsflödet ”", ["workflow"], "” tar inte emot det som det får"],
   "524a3cd508fb343b": [["service"], " låter det här kontot bara läsa"],
   "73656ccc30e12da8": ["”", ["text"], "” är inte ett tal"],
   "027c6bb9809e0a84": "sammanfogning inte godkänd",
