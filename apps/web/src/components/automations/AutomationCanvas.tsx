@@ -8,6 +8,7 @@ import {
   CodeIcon,
   HourglassIcon,
   InboxIcon,
+  InfoIcon,
   LoaderCircleIcon,
   MaximizeIcon,
   MinusIcon,
@@ -289,7 +290,10 @@ interface CardProps {
   readonly text: StepText;
   readonly id: string;
   readonly selected: boolean;
+  /** Something holds the automation back there. */
   readonly problem: boolean;
+  /** An info it uses will be empty, which holds nothing back. */
+  readonly hasEmpty: boolean;
   /** In a try: what it did there, or null when the try did not go through it. */
   readonly tried?: { readonly step: AutomationTryStep | null; readonly line: string | null };
   /** On the page of a run, what it did there. */
@@ -394,6 +398,12 @@ function CardMarks(props: CardProps) {
           role="img"
           aria-label={gt`Something is missing`}
           className="size-4 shrink-0 text-warning-foreground"
+        />
+      ) : props.hasEmpty ? (
+        <InfoIcon
+          role="img"
+          aria-label={gt`An info will be empty`}
+          className="size-4 shrink-0 text-muted-foreground"
         />
       ) : null}
     </>
@@ -553,7 +563,10 @@ const Line = (props: {
 
 export interface CanvasProps {
   readonly selected: string | null;
+  /** The steps that hold the automation back. */
   readonly problems: ReadonlySet<string>;
+  /** Those that use an info that will be empty: marked apart, as they hold nothing back. */
+  readonly empty?: ReadonlySet<string>;
   /** Nothing is added: no "+". */
   readonly readOnly?: boolean;
   /** What a "+" at this place says to a screen reader. */
@@ -705,6 +718,7 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
     text: props.textOf(node),
     selected: props.selected === node.id,
     problem: props.problems.has(node.id),
+    hasEmpty: props.empty?.has(node.id) === true,
     ...(props.tried === undefined ? {} : { tried: props.tried(node) }),
     ...(props.ran === undefined ? {} : { ran: props.ran.card(node) }),
     onSelect: () => props.onSelect(node.id),

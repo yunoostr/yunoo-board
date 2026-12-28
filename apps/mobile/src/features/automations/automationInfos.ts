@@ -50,7 +50,10 @@ export function useInfoNames() {
       }
       return path.join(".");
     }
-    if (of?.type === "webhook" && (path[0] === "body" || path[0] === "query")) {
+    // Only a call has a query, or something in its body: still so once another start is chosen.
+    const isOfCall =
+      path[0] === "query" || (path[0] === "body" && (of?.type === "webhook" || path.length > 1));
+    if (isOfCall) {
       return path.length > 1 ? callInfoName(path.slice(1)) : gt`What it sent`;
     }
     // One it does not know is told whole: its last word alone would name another.
