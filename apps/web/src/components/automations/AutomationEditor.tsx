@@ -409,6 +409,8 @@ export function Editor(props: {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Sent to be applied: it waits for a start under way, which can take many seconds. */
+  const [applying, setApplying] = useState(false);
   /** A task being moved, while what it then starts from is read: nothing is applied until then. */
   const [moving, setMoving] = useState<StepMoving | null>(null);
   /** Whether that move could be made; null when none is under way. */
@@ -1283,6 +1285,7 @@ export function Editor(props: {
       send: async (given) => {
         // After the save going on, and this graph's own: what is published is what was agreed to.
         if ((await saveNow(graph)) !== "saved") return null;
+        setApplying(true);
         const stamp = stampNow();
         if (stamp === undefined) {
           const revision = saver.revision();
@@ -1292,13 +1295,13 @@ export function Editor(props: {
             revision,
             ...(given === undefined ? {} : { agreed: given }),
           };
-          return publish({ environmentId, input });
+          return publish({ environmentId, input }).finally(() => setApplying(false));
         }
         proposed?.onDeciding(true);
         const applied = await applyProposal({
           environmentId,
           input: { id, stamp, ...(given === undefined ? {} : { agreed: given }) },
-        });
+        }).finally(() => setApplying(false));
         if (applied._tag !== "Success") proposed?.onDeciding(false);
         else {
           keeper.settle();
@@ -1316,7 +1319,10 @@ export function Editor(props: {
     setPublishedAt(now.updatedAt);
     let isOff = false;
     if (enable && !now.enabled) {
-      const on = await setEnabled({ environmentId, input: { id, enabled: true } });
+      setApplying(true);
+      const on = await setEnabled({ environmentId, input: { id, enabled: true } }).finally(() =>
+        setApplying(false),
+      );
       if (on._tag === "Success") now = on.value;
       else isOff = true;
     }
@@ -1598,6 +1604,7 @@ export function Editor(props: {
         disabled={busy || moving !== null || conflict}
         onClick={() => void apply(false)}
       >
+        {applying ? <Spinner size="sm" /> : null}
         <T>Apply the changes</T>
       </Button>
     </>
@@ -1670,6 +1677,7 @@ export function Editor(props: {
               disabled={busy || moving !== null || conflict || ended}
               onClick={() => void apply(true)}
             >
+              {applying ? <Spinner size="sm" /> : null}
               <T>Turn on</T>
             </Button>
           ) : null}
@@ -1946,6 +1954,7 @@ export function Editor(props: {
               disabled={busy || moving !== null || conflict}
               onClick={() => void apply(false)}
             >
+              {applying ? <Spinner size="xs" /> : null}
               <T>Publish</T>
             </Button>
           ) : null}
@@ -2198,6 +2207,7 @@ export function Editor(props: {
             bots={bots}
             mayWrite={mayWrite}
             busy={busy}
+            applying={applying}
             held={
               moved || conflict
                 ? gt`${{ name: botName }} changed this draft since you opened it.`

@@ -1228,6 +1228,82 @@ it.effect("a call taken in hand as it is published goes; the one behind it is dr
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+/** Until a call was taken in hand, and the engine did not take it yet. */
+const isTakenInHand = until(callsNow, ({ waiting }) => waiting[0]?.state === "running");
+/** What publishing says it gives up while a call is in hand: that one is not counted. */
+const ONE_IN_HAND = { ...NO_LOSS, deletesAddress: true };
+
+it.effect.each([
+  ["goes once the engine is back within its tries", 5],
+  ["is dropped, and the history says so, once they are over", 90],
+] as const)(
+  "a call taken in hand while the engine is away, then published over, %s",
+  ([, seconds]) =>
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot, onDisk } = yield* machine([KINDS.webhook]);
+      let isAway = true;
+      yield* boot(
+        Effect.gen(function* () {
+          yield* call("call-1", "one");
+          yield* isTakenInHand;
+          yield* editTask("webhook", { schedule: HOURLY }, ONE_IN_HAND);
+          const back = DateTime.add(yield* DateTime.now, { seconds });
+          // Calls start it again before anything could look at that one another time.
+          if (seconds > 20) {
+            yield* until(callsNow, ({ waiting }) => waiting[0]?.state !== "running");
+            yield* callsAgain;
+          }
+          yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, back));
+          isAway = false;
+          yield* isAllSent;
+          const settled = DateTime.add(yield* DateTime.now, { seconds: 120 });
+          yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, settled));
+        }),
+        { isLabsOn: true, isEngineAway: () => (isAway ? "lacking" : false) },
+      );
+      const goes = seconds < 20;
+      assert.lengthOf(yield* onDisk(sentNow), goes ? 1 : 0);
+      assert.deepStrictEqual(yield* onDisk(droppedNow), {
+        said: goes ? [] : [1],
+        log: [goes ? "accepted" : "dispatch_failed"],
+        pending: 0,
+      });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call in hand as the power goes, published over by then, is dropped and said", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, cutPower, onDisk } = yield* machine([KINDS.webhook]);
+    yield* boot(
+      Effect.gen(function* () {
+        yield* call("call-1", "one");
+        yield* isTakenInHand;
+        yield* editTask("webhook", { schedule: HOURLY }, ONE_IN_HAND);
+        yield* cutPower;
+      }),
+      { isLabsOn: true, isEngineAway: () => "lacking" },
+    );
+    assert.deepInclude(yield* onDisk(droppedNow), { said: [], pending: 1 });
+    yield* boot(
+      Effect.gen(function* () {
+        yield* until(callsNow, ({ waiting }) => waiting.length === 0);
+        yield* callsAgain;
+        const settled = DateTime.add(yield* DateTime.now, { seconds: 120 });
+        yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, settled));
+      }),
+      { isLabsOn: true },
+    );
+    assert.lengthOf(yield* onDisk(sentNow), 0);
+    assert.deepStrictEqual(yield* onDisk(droppedNow), {
+      said: [1],
+      log: ["dispatch_failed"],
+      pending: 0,
+    });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("cut short as it says what it dropped, a new start drops nothing", () =>
   Effect.gen(function* () {
     yield* at(NOON);

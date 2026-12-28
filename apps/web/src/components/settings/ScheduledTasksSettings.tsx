@@ -148,6 +148,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -2462,6 +2463,7 @@ function ScheduledTaskEditorForm({
           }
           onClick={() => void submit()}
         >
+          {saving ? <Spinner size="sm" /> : null}
           {draft.editingId ? gt`Save task` : gt`Create task`}
         </Button>
       </DialogFooter>

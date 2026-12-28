@@ -405,13 +405,26 @@ describe("ScheduledTasksSettings", () => {
     answers = [true, true];
     state.upsert.mockReturnValueOnce(refused(1)).mockReturnValueOnce(refused(2));
     await save.click();
-    await expect.element(save).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: /Save task$/ })).not.toBeInTheDocument();
     stop();
     expect(asked).toHaveLength(3);
     expect(asked[2]).toContain("2 starts are waiting");
     const agreed = state.upsert.mock.calls.map(([, { input }]) => input.agreedDroppedCalls);
     expect(agreed).toEqual([0, 0, 1, 2]);
   });
+  it("shows that it works while the save waits for a start under way", async () => {
+    setupEffortTask();
+    const slow = Promise.withResolvers<void>();
+    state.upsert.mockReturnValueOnce(Effect.promise(() => slow.promise));
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    await fillTitleAndPrompt();
+    await page.getByRole("button", { name: "Save task" }).click();
+    const working = page.getByRole("button", { name: "Loading Save task" });
+    await expect.element(working).toBeDisabled();
+    slow.resolve();
+    await expect.element(working).not.toBeInTheDocument();
+  });
+
   it("creates on a permitted secondary and reacts to permission changes", async () => {
     setup();
     state.secondary = true;

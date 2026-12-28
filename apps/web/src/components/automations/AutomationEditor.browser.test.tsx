@@ -108,6 +108,8 @@ const server = vi.hoisted(() => ({
   heldAsked: [] as Array<string | undefined>,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
+  /** Set, a publication waits for it, as for a start under way on the server. */
+  publishHeld: null as Promise<void> | null,
   /** The scheduled tasks of its machine, and the thread they go on in. */
   tasks: [] as ReadonlyArray<ScheduledTask>,
   taskThread: null as Partial<EnvironmentThreadShell> | null,
@@ -292,6 +294,7 @@ vi.mock("~/state/use-atom-command", () => ({
         );
       }
       if (command.label.endsWith(":publish")) {
+        await server.publishHeld;
         if (call.input.baseVersion !== server.version) {
           return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "version" })));
         }
@@ -443,6 +446,7 @@ const freshServer = () => {
   server.tried = [];
   server.ran = [];
   server.runHeld = null;
+  server.publishHeld = null;
   server.runFails = null;
   server.runDetail = null;
   server.runSource = null;
@@ -3328,6 +3332,21 @@ it("asks with what the server counts, whatever the list knows, and Cancel change
   await userEvent.click(applyIn(screen));
   await vi.waitFor(() => expect(server.version).toBe(2));
   expect(server.agreed).toEqual([losing(3)]);
+});
+
+it("shows that it works while the server takes its time to apply, then no more", async () => {
+  startsElsewhere(losing(0));
+  const slow = Promise.withResolvers<void>();
+  server.publishHeld = slow.promise;
+  await using screen = await render(editor());
+  await expect.element(applyIn(screen)).toBeEnabled();
+  const working = screen.getByRole("button", { name: "Loading Apply the changes" });
+  await expect.element(working).not.toBeInTheDocument();
+  await userEvent.click(applyIn(screen));
+  await expect.element(working).toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  await expect.element(working).not.toBeInTheDocument();
 });
 
 it("asks nothing when nothing waits", async () => {

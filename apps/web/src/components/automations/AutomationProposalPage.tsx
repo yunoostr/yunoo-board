@@ -176,6 +176,8 @@ function ChangeReview(
   const [selected, setSelected] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(true);
   const [busy, setBusy] = useState(false);
+  /** Sent to be applied: it waits for a start under way, which can take many seconds. */
+  const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const change = reviewedChange(proposal, ownRightsIn(bots));
   const marks = new Map(
@@ -237,10 +239,11 @@ function ChangeReview(
         send: async (given) => {
           setError(null);
           props.onDeciding(true);
+          setApplying(true);
           const applied = await apply({
             environmentId,
             input: { id, stamp, ...(given === undefined ? {} : { agreed: given }) },
-          });
+          }).finally(() => setApplying(false));
           if (applied._tag !== "Success") props.onDeciding(false);
           return applied;
         },
@@ -385,6 +388,7 @@ function ChangeReview(
             bots={bots}
             mayWrite={mayWrite}
             busy={busy}
+            applying={applying}
             held={held}
             error={error}
             onSelect={select}

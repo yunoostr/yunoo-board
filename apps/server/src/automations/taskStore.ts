@@ -367,15 +367,14 @@ export const makeTaskStore = (input: {
     }
   });
 
-  /**
-   * Calls no longer start a task: those that wait are deleted with the version that says so, or
-   * they would go once calls start it again. What was sent can be sent again, as after a failure.
-   */
-  const dropCalls = Effect.fnUntraced(function* (id: AutomationId, taskId: string, at: string) {
+  /** Deletes the stored calls `which`, and says so. What was sent can be sent again, as after a failure. */
+  const dropWhere = Effect.fnUntraced(function* (
+    id: AutomationId,
+    which: Statement.Fragment,
+    at: string,
+  ) {
     const dropped = yield* sql<{ readonly id: string }>`
-      DELETE FROM scheduled_task_webhook_pending
-      WHERE task_id = ${taskId} AND ${isCallWaiting(sql)}
-      RETURNING delivery_id AS id
+      DELETE FROM scheduled_task_webhook_pending WHERE ${which} RETURNING delivery_id AS id
     `;
     if (dropped.length === 0) return;
     const ids = sql.in(dropped.map((call) => call.id));
@@ -392,6 +391,15 @@ export const makeTaskStore = (input: {
       ) VALUES (${id}, 'skipped', ${reason}, ${`{"code":"${code}","count":${count}}`}, ${at}, ${at}, 1)
     `;
   });
+  /**
+   * Calls no longer start a task: those that wait are deleted with the version that says so, or
+   * they would go once calls start it again.
+   */
+  const dropCalls = (id: AutomationId, taskId: string, at: string) =>
+    dropWhere(id, sql`task_id = ${taskId} AND ${isCallWaiting(sql)}`, at);
+  /** The same for one that was taken in hand by then, and that nothing started after all. */
+  const dropCall = (id: AutomationId, deliveryId: string, at: string) =>
+    sql.withTransaction(dropWhere(id, sql`delivery_id = ${deliveryId}`, at));
 
   /**
    * After its automation was turned on or off, or published: its thread, its next time, then its
@@ -735,6 +743,7 @@ export const makeTaskStore = (input: {
     get: (taskId: string) => get(taskId),
     change,
     noteMissed,
+    dropCall,
     remove,
     reconcile,
     mirror,

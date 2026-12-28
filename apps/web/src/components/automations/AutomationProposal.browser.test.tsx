@@ -72,6 +72,8 @@ const server = vi.hoisted(() => ({
   fails: new Map<string, Error>(),
   /** Set, a draft being kept is answered only once this is over. */
   keepWaits: null as Promise<void> | null,
+  /** Set, a proposal is applied only once this is over. */
+  applyWaits: null as Promise<void> | null,
   /** Set, the automation is read only once this is over. */
   readWaits: null as Promise<void> | null,
   mayWrite: true,
@@ -250,6 +252,7 @@ vi.mock("~/state/use-atom-command", () => ({
     }
     if (command === "read-publish-loss") return AsyncResult.success(server.loss);
     if (command === "keep-proposal") await server.keepWaits;
+    if (command === "apply-proposal") await server.applyWaits;
     if (command === "read") await server.readWaits;
     const { proposal } = server;
     if (command === "read-proposal") {
@@ -393,6 +396,7 @@ const freshStart = async () => {
   server.fails = new Map();
   server.mayWrite = true;
   server.keepWaits = null;
+  server.applyWaits = null;
   server.readWaits = null;
   server.isSupervised = false;
   server.shell = null;
@@ -836,6 +840,19 @@ it("applies a change and goes to its automation", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
   await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
   expect(asked()).toEqual(["apply-proposal"]);
+});
+
+it("shows that it works while the server takes its time to apply a change", async () => {
+  await using _start = await freshStart();
+  const slow = Promise.withResolvers<void>();
+  server.applyWaits = slow.promise;
+  await using screen = await open(change());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await expect
+    .element(screen.getByRole("button", { name: "Loading Apply the changes" }))
+    .toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(itsPage));
 });
 
 const listed = (extra: Partial<AutomationSummary> = {}): AutomationSummary => {

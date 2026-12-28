@@ -18,7 +18,7 @@ import type * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchSe
 import type * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../../persistence/Migrations.ts";
 import type * as ScheduledTaskService from "../ScheduledTaskService.ts";
-import { taskServerLayer } from "./taskServer.ts";
+import { type EngineAway, taskServerLayer } from "./taskServer.ts";
 
 /** Where a server is with a message: not sent, in the thread it opens, or sent and answered. */
 export type Moment = "before" | "opened" | "after";
@@ -65,7 +65,7 @@ export const taskMachine = Effect.fnUntraced(function* <E>(
       }: {
         atSend?: AtSend;
         isLabsOn?: boolean;
-        isEngineAway?: () => boolean;
+        isEngineAway?: EngineAway;
         policy?: ManagedPolicyDocument;
       } = {},
     ) =>

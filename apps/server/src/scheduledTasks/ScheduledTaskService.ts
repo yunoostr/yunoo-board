@@ -1019,8 +1019,17 @@ export const layer = Layer.effect(
       // One transaction, so an edit cannot land between reading the schedule and
       // writing the next run computed from it.
       const record = Effect.gen(function* () {
-        const current = yield* findTask(task.id);
+        const held = yield* findHeld(task.id);
+        const current = held?.task ?? null;
         const scheduleSource = current ?? task;
+        // Calls stopped starting it while nothing took this one: kept, it would be put aside at the
+        // next look without a word, or go once calls start it again.
+        const isDropped =
+          isPutOff &&
+          deliveryId !== undefined &&
+          current !== null &&
+          current.createdAt === task.createdAt &&
+          current.schedule.type !== "webhook";
         const completed: ScheduledTask = {
           ...scheduleSource,
           updatedAt: iso(completedAt),
@@ -1029,10 +1038,10 @@ export const layer = Layer.effect(
             ? scheduleSource.nextRunAt
             : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
           lastRunStatus,
-          lastRunError,
+          lastRunError: isDropped ? TRIGGER_CHANGED : lastRunError,
           runCount: scheduleSource.runCount + (isPutOff ? 0 : 1),
         };
-        if (current === null) return { recorded: completed, written: false };
+        if (held === null || current === null) return { recorded: completed, written: false };
         // startedAtIso in the guard ensures this writes only to the row this
         // run marked as running — a task deleted mid-run and recreated with
         // the same id (idempotent commandId replay) must not be stamped.
@@ -1041,14 +1050,17 @@ export const layer = Layer.effect(
           completedAtIso: completed.updatedAt,
           nextRunAtIso: completed.nextRunAt,
           status: lastRunStatus,
-          error: lastRunError,
+          error: completed.lastRunError,
           startedAtIso,
           isCounted: !isPutOff,
           pendingOutcome: threadId === null ? null : { threadId, messageId },
         });
         let written = false;
         if (deliveryId === undefined) written = yield* completion;
-        else {
+        else if (isDropped) {
+          yield* tasks.dropCall(held.stored.automationId, deliveryId, completed.updatedAt);
+          written = yield* completion;
+        } else {
           const pending =
             yield* sql`SELECT 1 FROM scheduled_task_webhook_pending WHERE delivery_id = ${deliveryId}`;
           if (pending.length === 0) written = yield* completion;
@@ -1201,6 +1213,18 @@ export const layer = Layer.effect(
                   : !active.enabled
                     ? "The task was paused before this delivery ran."
                     : null;
+          // Those that waited went with the change: this one was in hand then, and a server cut
+          // before anything took it.
+          if (reason === TRIGGER_CHANGED) {
+            yield* tasks
+              .dropCall(stored.automationId, webhook.deliveryId, startedAtIso)
+              .pipe(
+                Effect.mapError((cause) =>
+                  taskError("Could not drop a webhook delivery.", { taskId: task.id, cause }),
+                ),
+              );
+            yield* automations.touched;
+          }
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
