@@ -3950,7 +3950,7 @@ export const layerWsRpc = (
             if (workflowsEnabled === true && !(yield* workflowFilesConsent.isAllowed)) {
               return yield* new EnvironmentAuthorizationError({
                 message:
-                  "To turn on workflows, open the Workflows page in an up-to-date Yunoo, on the web or on desktop.",
+                  "To turn on workflows, choose “Open workflow files” in the command palette of an up-to-date Yunoo, on the web or on desktop.",
                 requiredScope: AuthTerminalOperateScope,
               });
             }

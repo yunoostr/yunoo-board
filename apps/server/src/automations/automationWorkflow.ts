@@ -1190,7 +1190,7 @@ export const automationDefinition = (input: {
             { returns: Schema.Null },
             Effect.fail(
               stepFailure(
-                `No workflow "${name}" runs on this server. Allow the workflow files on the Workflows page, or add its file.`,
+                `No workflow "${name}" runs on this server. Allow the workflow files on the Automations page, or add its file.`,
                 { code: "missingWorkflow", name },
               ),
             ),

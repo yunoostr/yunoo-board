@@ -2,7 +2,7 @@
 
 An automation can start **When a service calls it**: you give an address to the service, and each call starts a run. By default only your devices can call that address. An online service such as Stripe or GitHub has to reach it from the Internet, so you open it, one address at a time.
 
-Automations are in **Settings → Labs**.
+[Automations](./automations.md) are in the sidebar.
 
 ## Open an address
 

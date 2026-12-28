@@ -11,7 +11,7 @@ Use a workflow for multi-stage work that must not be lost or repeated (triage â†
 
 ## Quick start
 
-Workflows are off by default, and only a person can allow them. If `yunoo workflow` says workflows are off, ask the user to open the Workflows page in Yunoo, on the web or on desktop, and to read what it says there; do not edit their settings yourself.
+Workflows are off by default, and only a person can allow them. If `yunoo workflow` says workflows are off, ask the user to choose **Open workflow files** in the command palette of Yunoo, on the web or on desktop, and to read what it says there; do not edit their settings yourself.
 
 Put a `.ts` file in `~/.yunoo/workflows/` (the `workflows` folder of yunoo home, or the path in `YUNOO_WORKFLOWS`). Once workflows are on, the server watches the folder and reloads files automaticallyâ€”nothing to restart. A file name with a space or other unusual character (`fix issue.ts`) is skipped with a warning in the server log: use letters, digits, `-`, `_` and `.`. Files run with Node's type stripping, so only erasable TypeScript works: no `enum`, `namespace` or parameter properties.
 
@@ -369,7 +369,7 @@ Start any workflow manually with `yunoo workflow start <name> --input '<json>' -
 
 ## Files, reloading, and CLI
 
-If an edited file fails to load, its last good version keeps running and the server logs `A workflow definitions file was not loaded` with the reason. A change that defines the same `(name, version)` twice or removes a version with unfinished runs is rejected. The Workflows page shows these errors, and its Definitions view validates files on save.
+If an edited file fails to load, its last good version keeps running and the server logs `A workflow definitions file was not loaded` with the reason. A change that defines the same `(name, version)` twice or removes a version with unfinished runs is rejected. The **Workflow files** page, reached from **Automations**, shows these errors and validates files on save.
 
 ```sh
 yunoo workflow start <name> --input '<json>' --key <key>

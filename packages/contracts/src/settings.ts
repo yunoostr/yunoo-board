@@ -1580,12 +1580,15 @@ export const ServerSettings = Schema.Struct({
    */
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
-   * Beta: whether the workflow files of this server run. A client is told whether they do, and may
+   * Whether the workflow files of this server run. A client is told whether they do, and may
    * stop them here. In the settings file it is only what was chosen before `workflowFilesConsent`
    * existed: a server that has it never writes true, and lets a person allow the files instead.
    */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Beta: automations drawn on a canvas. Off starts none of them, and refuses changes to them. */
+  /**
+   * Automations drawn on a canvas. Off starts none of them, and refuses changes to them. A server
+   * where nothing would start turns it on by itself; no screen turns it off any more.
+   */
   automationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(

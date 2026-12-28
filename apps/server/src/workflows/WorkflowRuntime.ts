@@ -1566,7 +1566,7 @@ export const layer = Layer.effectContext(
     });
     const changes = yield* settings.subscribeChanges;
     // One engine runs both: workflow files once allowed, automations only with their switch on.
-    // Those that hold a scheduled task run all the same, as tasks are no part of Labs.
+    // Those that hold a scheduled task run all the same: that switch is not about tasks.
     let mode = { files: false, automations: false, isUp: false };
     const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
       mode.isUp
