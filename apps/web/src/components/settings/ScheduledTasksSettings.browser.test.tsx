@@ -20,6 +20,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { createModelCapabilities } from "@yunoo/shared/model";
 import { act, render } from "../../../test/render";
+import {
+  completeConfirmDialogClose,
+  readConfirmDialogState,
+  respondToConfirmDialog,
+  subscribeConfirmDialogHost,
+} from "../../confirmDialog";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { toastManager } from "../ui/toast";
@@ -369,6 +375,42 @@ describe("ScheduledTasksSettings", () => {
       input: expect.objectContaining({ basedOn: "opened" }),
     });
     await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveValue("Effort task");
+  });
+  it("asks before the calls that wait are dropped, and again when more came", async () => {
+    setupEffortTask();
+    const refused = (waitingCalls: number) =>
+      Effect.fail(new ScheduledTaskError({ message: "No", reason: "dropsCalls", waitingCalls }));
+    state.upsert.mockReturnValueOnce(refused(1));
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    await fillTitleAndPrompt();
+    const asked: Array<string> = [];
+    let answers = [false];
+    const stop = subscribeConfirmDialogHost(() => {
+      const dialog = readConfirmDialogState();
+      if (dialog.status === "closing") queueMicrotask(completeConfirmDialogClose);
+      if (dialog.status !== "confirming") return;
+      asked.push(dialog.message);
+      queueMicrotask(() => respondToConfirmDialog(answers.shift() ?? false));
+    });
+    const save = page.getByRole("button", { name: "Save task" });
+    await save.click();
+    await vi.waitFor(() =>
+      expect(asked).toEqual([
+        "Save the changes?\nIts address will be deleted: calls to it will no longer start this task. 1 start is waiting: it will be dropped and will never go.",
+      ]),
+    );
+    // Told no, nothing more is sent and what was typed stays.
+    await expect.element(save).toBeEnabled();
+    expect(state.upsert).toHaveBeenCalledOnce();
+    answers = [true, true];
+    state.upsert.mockReturnValueOnce(refused(1)).mockReturnValueOnce(refused(2));
+    await save.click();
+    await expect.element(save).not.toBeInTheDocument();
+    stop();
+    expect(asked).toHaveLength(3);
+    expect(asked[2]).toContain("2 starts are waiting");
+    const agreed = state.upsert.mock.calls.map(([, { input }]) => input.agreedDroppedCalls);
+    expect(agreed).toEqual([0, 0, 1, 2]);
   });
   it("creates on a permitted secondary and reacts to permission changes", async () => {
     setup();

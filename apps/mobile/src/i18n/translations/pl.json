@@ -2665,6 +2665,7 @@
   "0e7073cce8b153c8": "Nie udało się uruchomić zadania",
   "a38658ac69f74ec8": "Nie udało się zaktualizować zadania",
   "6ae5ca29f022cd56": "Nie udało się usunąć zadania",
+  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
   "b1da843da12c2933": ["Last run failed: ", ["error"]],
   "8e922e5211799412": ["Akcje dla ", ["title"]],
   "201d23b39a70d0df": "Wznów",
@@ -2689,6 +2690,7 @@
   "6b02d0bb48326582": "Dodaj nazwę, prompt, projekt, model, prawidłowy harmonogram i w razie potrzeby ścieżkę checkoutu.",
   "8291edd601f8134e": "Projekt niedostępny",
   "064fe3bf831fc9ef": "Wybierz projekt w tym środowisku.",
+  "cd00cc7ea97fd2aa": "Zapisać zmiany?",
   "aed7d9326b2354d5": "Nie udało się zapisać zadania",
   "11a4cfb3a6ce7527": "To zadanie zmieniło się od czasu jego otwarcia. Otwórz je ponownie, aby zacząć od bieżącej wersji.",
   "39ca41c35271387c": "O konkretnej godzinie",
@@ -4440,6 +4442,20 @@
   "4cdb2df34a972b7a": "Przenieś najnowszą wymianę tego wątku do jej źródła",
   "2a91e070e09c10f2": "Commit, gałęzie, repozytoria",
   "0bd50ddaa62021e1": "Commit, pliki, gałęzie",
+  "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czeka: zostanie odrzucony i nigdy nie ruszy."],
+        "few": [["count"], " starty czekają: zostaną odrzucone i nigdy nie ruszą."],
+        "many": [["count"], " startów czeka: zostaną odrzucone i nigdy nie ruszą."],
+        "other": [["count"], " startu czeka: zostanie odrzucone i nigdy nie ruszy."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "To, co przyszło i nie zostało jeszcze odczytane, niczego nie uruchomi.",
   "ee478f4526b4ca8f": "Wątek",
   "e059497cb4d3306a": ["Wątek na ", ["machine"]],
   "921d084f1108785b": "Maszyna",
@@ -4926,6 +4942,29 @@
     "Zanim wznowisz, sprawdź na ",
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
+  ],
+  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
+  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
+  "e57ee016b72b18aa": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
+  ],
+  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "Wątku tego kroku nie ma już na ",
+    ["machine"],
+    ", więc nie można go tam kontynuować."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Wątek tego kroku na ",
+    ["machine"],
+    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
+  ],
+  "1a69931315a84b87": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
   ],
   "62a330c41214d814": [
     "Ten krok może nadal działać na ",
@@ -11741,6 +11780,7 @@
   "ef1f8206321b1c8a": "Ta wersja nie potrafi pokazać części tej automatyzacji. Opublikuj ją na komputerze, gdzie można ją zobaczyć.",
   "e40493d791423d3e": ["Nie opublikowano jej: ", ["problem"]],
   "73a678084fb841c7": "Nie opublikowano jej: w międzyczasie zmieniło się to, kto może wywołać jej adres. Sprawdź, co zmieni publikacja, a potem opublikuj.",
+  "feeed967137bc08c": "Nie opublikowano: odrzucono by więcej, niż podano. Sprawdź to, a potem opublikuj.",
   "8085c92047ea56db": "Nie nadeszła odpowiedź: mogła zostać opublikowana. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
   "db6dc83cb327adf2": "Mogła zostać opublikowana: komputer nie zdołał wszystkiego zapisać. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
   "546864fe9f9ce7ef": "Nie opublikowano jej: w międzyczasie została zmieniona lub opublikowana. Zamknij to i najpierw obejrzyj ją ponownie.",
@@ -11946,7 +11986,6 @@
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
   "a4e59a231ef415b5": "Jeszcze nie działała",
-  "f8b9525ede6a6bf5": "Ostatni zaplanowany termin został pominięty: Yunoo było wyłączone",
   "0876f8935209f047": ["Prompt wysłano ", ["when"], ", ale agent nie skończył"],
   "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
   "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
@@ -11980,6 +12019,10 @@
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
   "55fdee55f7d2bcac": ["bot może już pracować na ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
+  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
+  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
+  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
   "87f29839b965cde7": ["bot może nadal pracować na ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
   "089b55530c9397e7": [
@@ -12014,6 +12057,20 @@
     "Połączenie z ",
     ["machine"],
     " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
+  ],
+  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
+  "550f7f21a563e59d": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
   ],
   "21951c03b2eee137": [
     "Przebieg zatrzymano, ale bot może nadal pracować na ",
@@ -12210,6 +12267,19 @@
   "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
   "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
   "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "odrzucono czekający start po zmianie automatyzacji",
+        "few": ["odrzucono ", ["count"], " czekające starty po zmianie automatyzacji"],
+        "many": ["odrzucono ", ["count"], " czekających startów po zmianie automatyzacji"],
+        "other": ["odrzucono ", ["count"], " czekającego startu po zmianie automatyzacji"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "to, co przyszło i nie zostało jeszcze odczytane przed zmianą automatyzacji, niczego nie uruchamia",
   "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
   "19bdf1a226d109ac": [
     ["project"],
@@ -13276,6 +13346,14 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
   "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
   "5590d52563aeea73": [
@@ -15908,54 +15986,5 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
-  "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
-  "e57ee016b72b18aa": [
-    "Z ",
-    ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
-  ],
-  "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "Wątku tego kroku nie ma już na ",
-    ["machine"],
-    ", więc nie można go tam kontynuować."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Wątek tego kroku na ",
-    ["machine"],
-    " miał od ponownego uruchomienia kolejną turę, więc Yunoo nic do niego nie dodało."
-  ],
-  "1a69931315a84b87": [
-    "Zanim wznowisz, sprawdź na ",
-    ["machine"],
-    ", co już zrobiono: po wznowieniu ten krok zaczyna się od nowa w nowym wątku i może wykonać tę samą pracę drugi raz."
-  ],
-  "04f2b5819429b0c7": [["machine"], " uruchomiono ponownie w trakcie pracy bota"],
-  "74842e39e1c36553": ["z ", ["machine"], " od kilku dni nie ma połączenia"],
-  "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
-  "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
-  "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
-  "550f7f21a563e59d": [
-    "Z ",
-    ["machine"],
-    " nie było połączenia przez łącznie ponad 7 dni. Bot może tam nadal pracować."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątku już tam nie ma, więc nie można go kontynuować."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
-  ],
-  "f88372f272018497": [
-    "Bot z kroku „",
-    ["step"],
-    "” workflow „",
-    ["workflow"],
-    "” może nadal pracować na ",
-    ["machine"]
-  ]
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }

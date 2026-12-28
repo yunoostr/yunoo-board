@@ -133,6 +133,45 @@ it.effect("the owner tries a new one on its canvas before there is any automatio
   ),
 );
 
+it.effect("tells what a change gives up, and applies it for no more than was agreed to", () =>
+  withServer(({ review, proposals, automations, sql }) =>
+    Effect.gen(function* () {
+      const id = yield* owned;
+      const keep = (key: string) => sql`
+        INSERT INTO automation_held_starts VALUES
+          (${id}, ${key}, '{}', 'issueOpened:project-1', '2026-12-23T08:00:00.000Z')
+      `;
+      yield* keep("one");
+      yield* proposals.change(HUGO, id, [newBody("Three questions")]);
+      const same = yield* review.get({ id }, true);
+      const none = { starts: 0, deletesAddress: false, isMoreUnread: false };
+      assert.deepStrictEqual(yield* review.loss({ id, stamp: same.stamp }), none);
+
+      yield* proposals.change(HUGO, id, [
+        { type: "setStart", start: { type: "issueOpened", project: "project-2" } },
+      ]);
+      assert.strictEqual(
+        yield* why(review.loss({ id, stamp: same.stamp })),
+        "AutomationConflictError:proposal",
+      );
+      const { stamp } = yield* review.get({ id }, true);
+      const agreed = yield* review.loss({ id, stamp });
+      assert.deepStrictEqual(agreed, { ...none, starts: 1 });
+      yield* keep("two");
+      assert.strictEqual(
+        yield* why(review.apply({ id, stamp, agreed }, true)),
+        "AutomationLossError",
+      );
+      // Still to decide on, and nothing went.
+      assert.strictEqual((yield* review.get({ id }, true)).stamp, stamp);
+      assert.lengthOf(yield* sql`SELECT 1 FROM automation_held_starts`, 2);
+      assert.strictEqual((yield* automations.find({ id })).publishedVersion, 1);
+      yield* review.apply({ id, stamp, agreed: { ...agreed, starts: 2 } }, true);
+      assert.lengthOf(yield* sql`SELECT 1 FROM automation_held_starts`, 0);
+    }),
+  ),
+);
+
 it.effect("one that was paused stays paused once a change is applied", () =>
   withServer(({ review, proposals, automations }) =>
     Effect.gen(function* () {

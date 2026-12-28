@@ -223,6 +223,7 @@ export const make = Effect.gen(function* () {
       automationProposals: true,
       workflowFilesConsent: true,
       automationTaskEdits: true,
+      automationPublishLoss: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,

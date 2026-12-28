@@ -1,4 +1,5 @@
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { onceAgreed, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
@@ -11,7 +12,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
@@ -40,7 +41,7 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./AutomationBotStep";
 import type { CardMark } from "./AutomationCanvas";
 import { Editor } from "./AutomationEditor";
-import { useLostText } from "./automationHeld";
+import { useLostText, useReadPublishLoss } from "./automationHeld";
 import { AutomationHistory } from "./AutomationHistory";
 import { useInternetText } from "./AutomationInternet";
 import { reviewedChange } from "./automationReview.logic";
@@ -163,6 +164,8 @@ function ChangeReview(
   const services = listed?.services;
   const summary = listed?.automations.find((each) => each.id === automation.id);
   const lostText = useLostText();
+  const readLoss = useReadPublishLoss(environmentId);
+  const messages = useMessages();
   const internetText = useInternetText(environmentId);
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
@@ -202,33 +205,55 @@ function ChangeReview(
       ) ?? Promise.resolve(false));
       if (!confirmed) return;
     }
-    // Said before, as the editor does: what waited cannot be had back.
-    const lost = accept
-      ? lostText({
-          summary,
-          published: automation.published,
-          listed: automation.draft.graph.trigger,
-          next: graph,
-        })
-      : null;
+    const { id, stamp } = proposal;
+    const applyIt = async () => {
+      const [reach, agreed] = await Promise.all([
+        internetText(automation, graph, true),
+        readLoss?.({ id, stamp }),
+      ]);
+      // Said before, as the editor does: what waited cannot be had back.
+      const lost =
+        agreed !== undefined
+          ? publishLossText(agreed, messages)
+          : lostText({
+              summary,
+              published: automation.published,
+              listed: automation.draft.graph.trigger,
+              next: graph,
+            });
+      return onceAgreed({
+        costs: [lost, reach].filter(Boolean).join("\n") || null,
+        agreed,
+        resolve: messages,
+        ask: async (costs) => {
+          setBusy(false);
+          const goes = await (requestConfirmDialog(`${gt`Apply the changes?`}\n${costs}`, {
+            variant: "destructive",
+            confirmLabel: gt`Apply the changes`,
+          }) ?? Promise.resolve(false));
+          setBusy(goes);
+          return goes;
+        },
+        send: async (given) => {
+          setError(null);
+          props.onDeciding(true);
+          const applied = await apply({
+            environmentId,
+            input: { id, stamp, ...(given === undefined ? {} : { agreed: given }) },
+          });
+          if (applied._tag !== "Success") props.onDeciding(false);
+          return applied;
+        },
+      });
+    };
+    const refuseIt = () => {
+      setError(null);
+      props.onDeciding(true);
+      return refuse({ environmentId, input: { id, stamp } });
+    };
     setBusy(true);
-    const reach = accept ? await internetText(automation, graph, true) : null;
-    setBusy(false);
-    if (lost !== null || reach !== null) {
-      const asks = [gt`Apply the changes?`, lost, reach].filter(Boolean).join("\n");
-      const goes = await (requestConfirmDialog(asks, {
-        variant: "destructive",
-        confirmLabel: gt`Apply the changes`,
-      }) ?? Promise.resolve(false));
-      if (!goes) return;
-    }
-    setBusy(true);
-    setError(null);
-    props.onDeciding(true);
-    const result = await (accept ? apply : refuse)({
-      environmentId,
-      input: { id: proposal.id, stamp: proposal.stamp },
-    });
+    const result = await (accept ? applyIt() : refuseIt());
+    if (result === null) return;
     if (result._tag === "Success") {
       return void navigate({
         to: "/automations/$environmentId/$automationId",

@@ -2526,6 +2526,7 @@
   "0e7073cce8b153c8": "Kunde inte köra uppgiften",
   "a38658ac69f74ec8": "Kunde inte uppdatera uppgiften",
   "6ae5ca29f022cd56": "Kunde inte ta bort uppgiften",
+  "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
   "b1da843da12c2933": ["Senaste körningen misslyckades: ", ["error"]],
   "8e922e5211799412": ["Åtgärder för ", ["title"]],
   "201d23b39a70d0df": "Återuppta",
@@ -2550,6 +2551,7 @@
   "6b02d0bb48326582": "Lägg till ett namn, en prompt, ett projekt, en modell, ett giltigt schema och vid behov en sökväg till utcheckningen.",
   "8291edd601f8134e": "Projektet är inte tillgängligt",
   "064fe3bf831fc9ef": "Välj ett projekt i den här miljön.",
+  "cd00cc7ea97fd2aa": "Spara ändringarna?",
   "aed7d9326b2354d5": "Kunde inte spara uppgiften",
   "11a4cfb3a6ce7527": "Uppgiften har ändrats sedan du öppnade den. Öppna den igen för att utgå från den aktuella versionen.",
   "39ca41c35271387c": "Vid en tid",
@@ -4266,6 +4268,18 @@
   "4cdb2df34a972b7a": "För in trådens senaste omgång i dess källa",
   "2a91e070e09c10f2": "Commit, grenar, repon",
   "0bd50ddaa62021e1": "Commit, filer, grenar",
+  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
+        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
   "921d084f1108785b": "Dator",
@@ -4737,6 +4751,28 @@
     "Titta på ",
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
+  ],
+  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
+  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
+  ],
+  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "ec3dfc92e5d64016": [
+    "Stegets tråd finns inte längre på ",
+    ["machine"],
+    ", så det kan inte fortsätta där."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Stegets tråd på ",
+    ["machine"],
+    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
+  ],
+  "1a69931315a84b87": [
+    "Titta på ",
+    ["machine"],
+    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
   ],
   "62a330c41214d814": [
     "Det här steget kanske fortfarande körs på ",
@@ -10675,6 +10711,7 @@
   "ef1f8206321b1c8a": "Den här versionen kan inte visa en del av den här automatiseringen. Publicera den på en dator, där du kan se den.",
   "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
   "73a678084fb841c7": "Den publicerades inte: vem som kan anropa dess adress har ändrats under tiden. Titta på vad publiceringen gör med den och publicera sedan.",
+  "feeed967137bc08c": "Den publicerades inte: mer skulle tas bort än vad du fick veta. Titta på det och publicera sedan.",
   "8085c92047ea56db": "Inget svar kom: den kan ha publicerats. Stäng det här och titta på dess läge innan du försöker igen.",
   "db6dc83cb327adf2": "Den kan ha publicerats: datorn kunde inte spara allt. Stäng det här och titta på dess läge innan du försöker igen.",
   "546864fe9f9ce7ef": "Den publicerades inte: den ändrades eller publicerades under tiden. Stäng det här och titta på den igen först.",
@@ -10867,7 +10904,6 @@
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
   "a4e59a231ef415b5": "Har inte körts än",
-  "f8b9525ede6a6bf5": "Den senaste planerade tiden missades: Yunoo var avstängt",
   "0876f8935209f047": ["Prompten skickades ", ["when"], ", men agenten blev inte klar"],
   "b2626189c12d1495": ["Stoppad ", ["when"], ": ett steg misslyckades"],
   "de6c216bb395aaed": ["Stoppad ", ["when"], ": steget ”", ["step"], "” misslyckades"],
@@ -10901,6 +10937,10 @@
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
+  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
+  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
+  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
   "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
@@ -10935,6 +10975,19 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
   ],
   "21951c03b2eee137": [
     "Körningen stoppades, men boten kanske fortfarande arbetar på ",
@@ -11099,6 +11152,17 @@
   "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
   "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
   "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "starten som väntade kastades när automatiseringen ändrades",
+        "other": ["de ", ["count"], " starterna som väntade kastades när automatiseringen ändrades"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "det som kommit in men inte lästs när automatiseringen ändrades startar ingenting",
   "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],
@@ -12057,6 +12121,14 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "f88372f272018497": [
+    "Boten i steget ”",
+    ["step"],
+    "” i arbetsflödet ”",
+    ["workflow"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
   "07f42b7869e3f59d": [
     "Boten i steget ”",
@@ -14577,52 +14649,5 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
-  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
-  ],
-  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
-  "ec3dfc92e5d64016": [
-    "Stegets tråd finns inte längre på ",
-    ["machine"],
-    ", så det kan inte fortsätta där."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Stegets tråd på ",
-    ["machine"],
-    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
-  ],
-  "1a69931315a84b87": [
-    "Titta på ",
-    ["machine"],
-    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
-  ],
-  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
-  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
-  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
-  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
-  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
-  ],
-  "f88372f272018497": [
-    "Boten i steget ”",
-    ["step"],
-    "” i arbetsflödet ”",
-    ["workflow"],
-    "” kanske fortfarande arbetar på ",
-    ["machine"]
-  ]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

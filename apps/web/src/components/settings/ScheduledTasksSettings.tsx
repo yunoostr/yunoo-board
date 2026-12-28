@@ -38,6 +38,7 @@ import {
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
 import { scheduleTimeZoneLabel } from "@yunoo/client-runtime/scheduled-task-time-zone";
+import { agreesToDrop, NO_LOSS, onceAgreed } from "@yunoo/client-runtime/automation-loss";
 import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import {
@@ -1730,8 +1731,28 @@ function ScheduledTaskEditorForm({
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
     setSaving(true);
-    const result = await upsertTask({ environmentId, input });
+    // Calls that wait would go when they no longer start it: the server then asks first.
+    const result = await onceAgreed({
+      costs: null,
+      agreed: NO_LOSS,
+      resolve: messages,
+      ask: async (costs) => {
+        setSaving(false);
+        const goes = await (requestConfirmDialog(`${gt`Save the changes?`}\n${costs}`, {
+          variant: "destructive",
+          confirmLabel: gt`Save the changes`,
+        }) ?? Promise.resolve(false));
+        setSaving(goes);
+        return goes;
+      },
+      send: (agreed) =>
+        upsertTask({ environmentId, input: { ...input, ...agreesToDrop(input, agreed) } }),
+    });
     setSaving(false);
+    if (result === null) {
+      submissionPending.current = false;
+      return;
+    }
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {

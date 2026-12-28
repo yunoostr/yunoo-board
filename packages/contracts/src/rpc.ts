@@ -490,6 +490,7 @@ import {
   AutomationAskBotInput,
   AutomationAskBotResult,
   AutomationProposal,
+  AutomationProposalApplyInput,
   AutomationProposalDecideInput,
   AutomationProposalList,
   AutomationProposalsSubscribeInput,
@@ -505,6 +506,8 @@ import {
   AutomationListInput,
   AutomationListResult,
   AutomationPublishInput,
+  AutomationPublishLoss,
+  AutomationPublishLossInput,
   AutomationRpcError,
   AutomationSetEnabledInput,
   AutomationUpdateDraftInput,
@@ -825,6 +828,7 @@ export const WS_METHODS = {
   automationsCreate: "automations.create",
   automationsUpdateDraft: "automations.updateDraft",
   automationsPublish: "automations.publish",
+  automationsPublishLoss: "automations.publishLoss",
   automationsSetEnabled: "automations.setEnabled",
   automationsDelete: "automations.delete",
   automationsRunNow: "automations.runNow",
@@ -2884,6 +2888,13 @@ const WsAutomationsPublishRpc = Rpc.make(WS_METHODS.automationsPublish, {
   error: AutomationRpcError,
 });
 
+/** What publishing would give up of what waits to start it, for the owner to agree to. */
+const WsAutomationsPublishLossRpc = Rpc.make(WS_METHODS.automationsPublishLoss, {
+  payload: AutomationPublishLossInput,
+  success: AutomationPublishLoss,
+  error: AutomationRpcError,
+});
+
 const WsAutomationsSetEnabledRpc = Rpc.make(WS_METHODS.automationsSetEnabled, {
   payload: AutomationSetEnabledInput,
   success: Automation,
@@ -3010,7 +3021,7 @@ const WsAutomationsGetProposalRpc = Rpc.make(WS_METHODS.automationsGetProposal, 
 
 /** Publishes what a bot prepared. One that is on goes on; a new one is still to be turned on. */
 const WsAutomationsApplyProposalRpc = Rpc.make(WS_METHODS.automationsApplyProposal, {
-  payload: AutomationProposalDecideInput,
+  payload: AutomationProposalApplyInput,
   success: Automation,
   error: AutomationRpcError,
 });
@@ -3640,6 +3651,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsCreateRpc,
   WsAutomationsUpdateDraftRpc,
   WsAutomationsPublishRpc,
+  WsAutomationsPublishLossRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsDeleteRpc,
   WsAutomationsRunNowRpc,

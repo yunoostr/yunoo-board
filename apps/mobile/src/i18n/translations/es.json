@@ -2542,6 +2542,7 @@
   "0e7073cce8b153c8": "No se pudo ejecutar la tarea",
   "a38658ac69f74ec8": "No se pudo actualizar la tarea",
   "6ae5ca29f022cd56": "No se pudo eliminar la tarea",
+  "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
   "b1da843da12c2933": ["Falló la última ejecución: ", ["error"]],
   "8e922e5211799412": ["Acciones de ", ["title"]],
   "201d23b39a70d0df": "Reanudar",
@@ -2566,6 +2567,7 @@
   "6b02d0bb48326582": "Añade un nombre, un prompt, un proyecto, un modelo, una programación válida y la ruta del checkout si hace falta.",
   "8291edd601f8134e": "Proyecto no disponible",
   "064fe3bf831fc9ef": "Elige un proyecto de este entorno.",
+  "cd00cc7ea97fd2aa": "¿Guardar los cambios?",
   "aed7d9326b2354d5": "No se pudo guardar la tarea",
   "11a4cfb3a6ce7527": "Esta tarea ha cambiado desde que la abriste. Vuelve a abrirla para partir de su versión actual.",
   "39ca41c35271387c": "A una hora",
@@ -4296,6 +4298,18 @@
   "4cdb2df34a972b7a": "Lleva el último turno de este hilo a su origen",
   "2a91e070e09c10f2": "Commit, ramas, repositorios",
   "0bd50ddaa62021e1": "Commit, archivos, ramas",
+  "ef6c2af031bc1d5c": "Su dirección se eliminará: las llamadas que reciba ya no iniciarán esta tarea.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio está en espera: se descartará y nunca se hará."],
+        "other": [["count"], " inicios están en espera: se descartarán y nunca se harán."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Lo que llegó y aún no se ha leído no iniciará nada.",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
   "921d084f1108785b": "Máquina",
@@ -4772,6 +4786,29 @@
     "Mira en ",
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
+  ],
+  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
+  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "e57ee016b72b18aa": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
+  ],
+  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "El hilo de este paso ya no está en ",
+    ["machine"],
+    ", así que no puede seguir allí."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "El hilo de este paso en ",
+    ["machine"],
+    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
+  ],
+  "1a69931315a84b87": [
+    "Mira en ",
+    ["machine"],
+    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
   ],
   "62a330c41214d814": [
     "Puede que este paso siga ejecutándose en ",
@@ -10763,6 +10800,7 @@
   "ef1f8206321b1c8a": "Esta versión no puede mostrar una parte de esta automatización. Publícala en un ordenador, donde puedes verla.",
   "e40493d791423d3e": ["No se ha publicado: ", ["problem"]],
   "73a678084fb841c7": "No se ha publicado: mientras tanto ha cambiado quién puede llamar a su dirección. Mira qué efecto tiene publicar en ella y luego publica.",
+  "feeed967137bc08c": "No se publicó: se descartaría más de lo que se te dijo. Revísalo y luego publica.",
   "8085c92047ea56db": "No llegó ninguna respuesta: puede que se haya publicado. Cierra esto y mira su estado antes de volver a intentarlo.",
   "db6dc83cb327adf2": "Puede que se haya publicado: el ordenador no pudo guardarlo todo. Cierra esto y mira su estado antes de volver a intentarlo.",
   "546864fe9f9ce7ef": "No se ha publicado: se ha cambiado o publicado mientras tanto. Cierra esto y vuelve a mirarla primero.",
@@ -10966,7 +11004,6 @@
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
   "a4e59a231ef415b5": "Aún no se ha ejecutado",
-  "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
   "0876f8935209f047": ["Prompt enviado ", ["when"], ", pero el agente no terminó"],
   "b2626189c12d1495": ["Detenida ", ["when"], ": un paso falló"],
   "de6c216bb395aaed": ["Detenida ", ["when"], ": el paso «", ["step"], "» falló"],
@@ -11000,6 +11037,10 @@
   "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "55fdee55f7d2bcac": ["puede que el bot ya esté trabajando en ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
+  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
+  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
+  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
   "87f29839b965cde7": ["puede que el bot siga trabajando en ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
   "089b55530c9397e7": [
@@ -11034,6 +11075,20 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "550f7f21a563e59d": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
   ],
   "21951c03b2eee137": [
     "La ejecución se detuvo, pero puede que el bot siga trabajando en ",
@@ -11197,6 +11252,21 @@
   "db8da7f38d5e950a": "no se inició, falló durante una hora",
   "526f7d8229febde6": "aún no iniciada, falla desde hace una hora: se iniciará en cuanto pueda",
   "322c6b92db96bad5": "abandonado, la versión que esperaba ya no se podía leer",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "el inicio en espera se descartó al cambiar la automatización",
+        "other": [
+          "los ",
+          ["count"],
+          " inicios en espera se descartaron al cambiar la automatización"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "lo que había llegado y aún no se había leído al cambiar la automatización no inicia nada",
   "74e5ec583e518cb4": "lo que llegó mientras la automatización no se podía leer no inicia nada",
   "19bdf1a226d109ac": [
     ["project"],
@@ -12177,6 +12247,14 @@
     "» por sí misma."
   ],
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
+  "f88372f272018497": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» del flujo de trabajo «",
+    ["workflow"],
+    "» siga trabajando en ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["Puede que un bot siga trabajando en ", ["machine"]],
   "07f42b7869e3f59d": [
     "Puede que el bot del paso «",
@@ -14702,54 +14780,5 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
-  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
-  "e57ee016b72b18aa": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
-  ],
-  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "El hilo de este paso ya no está en ",
-    ["machine"],
-    ", así que no puede seguir allí."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "El hilo de este paso en ",
-    ["machine"],
-    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
-  ],
-  "1a69931315a84b87": [
-    "Mira en ",
-    ["machine"],
-    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
-  ],
-  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
-  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
-  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
-  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
-  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
-  "550f7f21a563e59d": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
-  ],
-  "f88372f272018497": [
-    "Puede que el bot del paso «",
-    ["step"],
-    "» del flujo de trabajo «",
-    ["workflow"],
-    "» siga trabajando en ",
-    ["machine"]
-  ]
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

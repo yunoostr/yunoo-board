@@ -1,4 +1,16 @@
 {
+  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
+        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "58340a699c9ec941": "Sidochatt",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
@@ -493,6 +505,28 @@
     "Titta på ",
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
+  ],
+  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
+  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
+  ],
+  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "ec3dfc92e5d64016": [
+    "Stegets tråd finns inte längre på ",
+    ["machine"],
+    ", så det kan inte fortsätta där."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Stegets tråd på ",
+    ["machine"],
+    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
+  ],
+  "1a69931315a84b87": [
+    "Titta på ",
+    ["machine"],
+    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
   ],
   "62a330c41214d814": [
     "Det här steget kanske fortfarande körs på ",
@@ -9704,13 +9738,13 @@
   "9dda7f717294f8d2": ["Lägg till ett steg efter ”", ["name"], "”"],
   "9dd9256953274e02": ["Lägg till ett steg på ”Ja”-vägen för ”", ["name"], "”"],
   "83c3d51bd5425222": ["Lägg till ett steg på ”Nej”-vägen för ”", ["name"], "”"],
+  "ebda38bf734e98b0": "Testa",
+  "bf4630b0adb59ac6": ["Test med ", ["item"]],
+  "d46d7eee281b314f": ["Utkast från ", ["name"]],
   "febd84e62be8d80e": "Det här utkastet avgjordes någon annanstans under tiden. Det du har ändrat här är inte sparat.",
   "ee7c5973a5af3a62": "Automatiseringens brödsmulor",
   "9265f66f94ed4c66": "Automatiseringens namn",
   "944e2e8c1bcfe80d": ["Byt namn på ”", ["name"], "”"],
-  "ebda38bf734e98b0": "Testa",
-  "bf4630b0adb59ac6": ["Test med ", ["item"]],
-  "d46d7eee281b314f": ["Utkast från ", ["name"]],
   "2bf4139c9fadba38": [["name"], " har ändrat det här utkastet sedan du öppnade det."],
   "3310304df7775e18": "Se hur du installerar det",
   "54696ff0d5fe1b8e": "Anslut",
@@ -9783,11 +9817,11 @@
   "9136d176885f47ad": "Testa på det",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
+  "1634284963571239": "Historik",
+  "16919c4ea289b112": "Testa",
   "e20c131d6ea42c01": "Dina ändringar körs inte än",
   "3c23ca6d10f67270": "Tillämpa ändringarna",
   "a3bf9c945c7318bb": "Automatiseringar",
-  "1634284963571239": "Historik",
-  "16919c4ea289b112": "Testa",
   "f77d000c0710f066": "Aktivera",
   "2543655df54b5176": "Aktiv",
   "6e1cf7870eb5af9c": "Pausad",
@@ -10192,20 +10226,6 @@
   "09fcb908c10cf55d": "Stockholm, New York, Tokyo…",
   "f2a9f9fb8133013b": "Ingen tidszon matchar.",
   "4c26900b7e4b9819": "Det här är en schemalagd uppgift: ändra den i Inställningar, under Schemalagda uppgifter.",
-  "b5b7b65a9b57ffc6": "Öppna i Inställningar",
-  "2b028c697b0e7858": "En gång",
-  "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
-  "08f84137ff220fcd": "Datum och tid",
-  "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
-  "420715a83c9956e8": [
-    "Huvudgrenen för ",
-    ["project"],
-    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
-  ],
-  "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
-  "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
-  "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",
-  "b0287be6ec6a5c05": "Bot och arbetsyta ändras i Inställningar.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
   "3595619162f4901e": "När jag startar den",
@@ -10333,6 +10353,20 @@
   "d356535efd6915eb": ["Tomt för det här objektet: ", ["infos"]],
   "083fe4ba9f4a1fe1": "En uppgift den använder kommer från ett steg som är borta: den utelämnades.",
   "b20ecb0c50fbe86d": "Testa steget",
+  "b5b7b65a9b57ffc6": "Öppna i Inställningar",
+  "2b028c697b0e7858": "En gång",
+  "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
+  "08f84137ff220fcd": "Datum och tid",
+  "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
+  "420715a83c9956e8": [
+    "Huvudgrenen för ",
+    ["project"],
+    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
+  ],
+  "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
+  "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
+  "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",
+  "b0287be6ec6a5c05": "Bot och arbetsyta ändras i Inställningar.",
   "14b670049af453a7": ["Automatisering förberedd av ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " arbetar med den"],
   "979236529d974fd5": "Ny automatisering, inte aktiverad",
@@ -10496,7 +10530,6 @@
       }
     ]
   ],
-  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],
@@ -10631,6 +10664,10 @@
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
+  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
+  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
+  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
   "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
@@ -10665,6 +10702,19 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
   ],
   "21951c03b2eee137": [
     "Körningen stoppades, men boten kanske fortfarande arbetar på ",
@@ -10830,6 +10880,17 @@
   "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
   "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
   "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "starten som väntade kastades när automatiseringen ändrades",
+        "other": ["de ", ["count"], " starterna som väntade kastades när automatiseringen ändrades"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "det som kommit in men inte lästs när automatiseringen ändrades startar ingenting",
   "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],
@@ -14520,6 +14581,14 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "f88372f272018497": [
+    "Boten i steget ”",
+    ["step"],
+    "” i arbetsflödet ”",
+    ["workflow"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
   "07f42b7869e3f59d": [
     "Boten i steget ”",
@@ -19683,7 +19752,7 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
-  "b43641ed4dc3539a": "Arbetsflöden",
+  "5bf4efb84387d060": "Kör arbetsflöden i flera steg från filer i mappen workflows i den här serverns Yunoo-katalog. Du läser filerna innan du tillåter dem. När det är avstängt körs inget i mappen; körningar väntar tills det slås på igen.",
   "47f61db9b8e78955": "Kör automatiseringar som byggts steg för steg på den här servern: vid en tid, med ett intervall eller manuellt. När det är avstängt startar ingen, och pågående stannar vid nästa steg tills det slås på igen.",
   "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
   "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
@@ -21010,6 +21079,8 @@
   "6e6233b42c10bd09": "Den här miljön kör en äldre version av Yunoo. Uppdatera den för att schemalägga en engångsuppgift, eller välj ett annat schema.",
   "99799e968e7056d2": "Sökväg till utcheckningen krävs",
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
+  "cd00cc7ea97fd2aa": "Spara ändringarna?",
+  "e762366777a1fde3": "Spara ändringarna",
   "e9cb2528597b7ea5": "Kunde inte spara den schemalagda uppgiften",
   "11a4cfb3a6ce7527": "Uppgiften har ändrats sedan du öppnade den. Öppna den igen för att utgå från den aktuella versionen.",
   "9c285087ff3b7120": "Redigera uppgift",
@@ -23160,6 +23231,14 @@
   "1119a2b45988a069": "På den här Macen",
   "625f25278bc683ba": "Vald miljö (inte tillgänglig)",
   "e69e34d4f44d4136": "Inbyggd",
+  "2e58eaf7e47c6c64": ["Arbetsflöden på ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Granska arbetsflödesfilerna på ", ["name"]],
+  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
+  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
+  "5b360fde63e58856": "Granska filer",
+  "332135eef2e0cf8e": "Stoppa…",
+  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
+  "11a0509575e7f5dd": "Stoppa arbetsflöden",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
   "16c4d5f3c37666d0": "Återställ nya worktrees startar från fjärr till standard",
   "d013fecdabd3c75f": "Starta nya worktrees från fjärrgrenen som standard",
@@ -23370,6 +23449,7 @@
   "c5fe746ec731243f": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren tal meddela läs upp meddelanden aktivitet steg",
   "6a6e92b79568d715": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren fönstertitel fliktitel alt tab aktivitetsfält trådstatus ordning arbetar godkännande",
   "5100b41c18d510a4": "beta länka en annan dator vps peer agenter arbetar där delegera",
+  "b43641ed4dc3539a": "Arbetsflöden",
   "250a9fc4b7e8bbda": "beta arbetsflöde workflow beständiga körningar automatisering steg schema webhook mapp",
   "ad9c3407cab83d7a": "arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook workflow history retention skipped runs",
   "aa964347df8a65d4": "beta automatisering arbetsyta steg utlösare schema godkännande inkorg",
@@ -24183,6 +24263,50 @@
   "8e97cf734b4463e7": "Skapa",
   "2ec0d5108fd6cebe": "Inga arbetsflöden än. Skapa den första filen här, eller be en agent skriva en i den mappen.",
   "5601350626e8cfe9": "Går inte att läsa in",
+  "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
+  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
+  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
+  "fa04db605a873228": "Arbetsflödesfiler",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter."],
+        "other": [["count"], " oavslutade körningar fortsätter."]
+      }
+    ]
+  ],
+  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
+  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
+  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
+  "064c2ca5c5641c92": "Mapp:",
+  "2d63fb4779c9bec9": "Länk till:",
+  "3d104a68db55b4da": "Den här mappen kan inte läsas",
+  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
+  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
+  "f7ed9a0edd1c6810": "Om du tillåter dem",
+  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
+  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
+  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
+  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
+  "05919f4ef01d04b9": [
+    "Du kan stoppa dem när som helst i",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Labs"
+    },
+    "."
+  ],
+  "62a5418abf797a2b": "Tillåt den här mappen",
+  "cef1325e8426fc2e": "Tillåt de här filerna",
+  "fc85329d00b8a7af": "Läs mappen igen",
+  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
+  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten.",
   "4ac409f8bf70ce6e": "Övrigt",
   "7d6347e616f3d1dd": "Kunde inte läsa in arbetsflödeskörningarna",
   "e9afc8b777d5ad22": "Den här körningen finns inte här",
@@ -24561,7 +24685,6 @@
   "11dd359b78813cb2": "Brödsmulor för arbetsflöden",
   "1cc2901cea59419c": "Visning av arbetsflöden",
   "5a91caa9e89d9378": "Definitioner",
-  "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
   "6b3d4937bd201f1a": "Ingen miljö ansluten",
   "1f4cbbe2dbf718ea": "Anslut en miljö för att se dess arbetsflödeskörningar.",
   "2d6107cb78382d08": "Arbetsflöden",
@@ -24803,104 +24926,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
-  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
-  ],
-  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
-  "ec3dfc92e5d64016": [
-    "Stegets tråd finns inte längre på ",
-    ["machine"],
-    ", så det kan inte fortsätta där."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Stegets tråd på ",
-    ["machine"],
-    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
-  ],
-  "1a69931315a84b87": [
-    "Titta på ",
-    ["machine"],
-    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
-  ],
-  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
-  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
-  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
-  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
-  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
-  ],
-  "f88372f272018497": [
-    "Boten i steget ”",
-    ["step"],
-    "” i arbetsflödet ”",
-    ["workflow"],
-    "” kanske fortfarande arbetar på ",
-    ["machine"]
-  ],
-  "5bf4efb84387d060": "Kör arbetsflöden i flera steg från filer i mappen workflows i den här serverns Yunoo-katalog. Du läser filerna innan du tillåter dem. När det är avstängt körs inget i mappen; körningar väntar tills det slås på igen.",
-  "2e58eaf7e47c6c64": ["Arbetsflöden på ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Granska arbetsflödesfilerna på ", ["name"]],
-  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
-  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
-  "5b360fde63e58856": "Granska filer",
-  "332135eef2e0cf8e": "Stoppa…",
-  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
-  "11a0509575e7f5dd": "Stoppa arbetsflöden",
-  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
-  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
-  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
-  "fa04db605a873228": "Arbetsflödesfiler",
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " oavslutad körning fortsätter."],
-        "other": [["count"], " oavslutade körningar fortsätter."]
-      }
-    ]
-  ],
-  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
-  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
-  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
-  "064c2ca5c5641c92": "Mapp:",
-  "2d63fb4779c9bec9": "Länk till:",
-  "3d104a68db55b4da": "Den här mappen kan inte läsas",
-  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
-  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
-  "f7ed9a0edd1c6810": "Om du tillåter dem",
-  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
-  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
-  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
-  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
-  "05919f4ef01d04b9": [
-    "Du kan stoppa dem när som helst i",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Inställningar → Labs"
-    },
-    "."
-  ],
-  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
-  "62a5418abf797a2b": "Tillåt den här mappen",
-  "cef1325e8426fc2e": "Tillåt de här filerna",
-  "fc85329d00b8a7af": "Läs mappen igen",
-  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
-  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten."
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

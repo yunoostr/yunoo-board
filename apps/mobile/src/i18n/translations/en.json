@@ -2524,6 +2524,7 @@
   "0e7073cce8b153c8": "Could not run task",
   "a38658ac69f74ec8": "Could not update task",
   "6ae5ca29f022cd56": "Could not delete task",
+  "f8b9525ede6a6bf5": "The last planned time was missed: Yunoo was off",
   "b1da843da12c2933": ["Last run failed: ", ["error"]],
   "8e922e5211799412": ["Actions for ", ["title"]],
   "201d23b39a70d0df": "Resume",
@@ -2548,6 +2549,7 @@
   "6b02d0bb48326582": "Add a name, prompt, project, model, valid schedule, and checkout path if needed.",
   "8291edd601f8134e": "Project unavailable",
   "064fe3bf831fc9ef": "Choose a project in this environment.",
+  "cd00cc7ea97fd2aa": "Save the changes?",
   "aed7d9326b2354d5": "Could not save task",
   "11a4cfb3a6ce7527": "This task changed since you opened it. Open it again to start from its current version.",
   "39ca41c35271387c": "At a time",
@@ -4253,6 +4255,18 @@
   "4cdb2df34a972b7a": "Bring this thread's latest turn into its source",
   "2a91e070e09c10f2": "Commit, branches, repositories",
   "0bd50ddaa62021e1": "Commit, files, branches",
+  "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting: it will be dropped and will never go."],
+        "other": [["count"], " starts are waiting: they will be dropped and will never go."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
   "921d084f1108785b": "Machine",
@@ -4695,6 +4709,28 @@
     "Look on ",
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
+  ],
+  "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
+  "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and this step may still be running there."
+  ],
+  "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
+  "ec3dfc92e5d64016": [
+    "The thread of this step is no longer on ",
+    ["machine"],
+    ", so it cannot go on there."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "The thread of this step on ",
+    ["machine"],
+    " has had another turn since the restart, so Yunoo added nothing to it."
+  ],
+  "1a69931315a84b87": [
+    "Look on ",
+    ["machine"],
+    " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
   ],
   "62a330c41214d814": [
     "This step may still be running on ",
@@ -10590,6 +10626,7 @@
   "ef1f8206321b1c8a": "A part of this automation is one this version cannot show. Publish it on a computer, where you can see it.",
   "e40493d791423d3e": ["It was not published: ", ["problem"]],
   "73a678084fb841c7": "It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.",
+  "feeed967137bc08c": "It was not published: more would be dropped than what you were told. Look at it, then publish.",
   "8085c92047ea56db": "No answer came: it may have been published. Close this and look at its state before you try again.",
   "db6dc83cb327adf2": "It may have been published: the computer could not save everything. Close this and look at its state before you try again.",
   "546864fe9f9ce7ef": "It was not published: it was changed or published meanwhile. Close this and look at it again first.",
@@ -10778,7 +10815,6 @@
   "93efe2d31392f93f": "Paused",
   "f0448589a20f31cc": ["Paused since ", ["when"]],
   "a4e59a231ef415b5": "Has not run yet",
-  "f8b9525ede6a6bf5": "The last planned time was missed: Yunoo was off",
   "0876f8935209f047": ["Prompt sent ", ["when"], ", but the agent did not finish"],
   "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
   "de6c216bb395aaed": ["Stopped ", ["when"], ": the step “", ["step"], "” failed"],
@@ -10809,6 +10845,10 @@
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
   "55fdee55f7d2bcac": ["the bot may already be at work on ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
+  "74842e39e1c36553": [["machine"], " has been out of reach for days"],
+  "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
+  "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
   "87f29839b965cde7": ["the bot may still be at work on ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
@@ -10843,6 +10883,19 @@
     "The link to ",
     ["machine"],
     " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
+  ],
+  "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " could not be reached for more than 7 days in all. The bot may still be at work there."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread is no longer there to go on in."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it."
   ],
   "21951c03b2eee137": [
     "The run was stopped, but the bot may still be at work on ",
@@ -11007,6 +11060,21 @@
   "db8da7f38d5e950a": "not started, it failed for an hour",
   "526f7d8229febde6": "not started yet, it has failed for an hour: it will start once it can",
   "322c6b92db96bad5": "given up, the version it waited on could no longer be read",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "the start that was waiting was dropped when the automation changed",
+        "other": [
+          "the ",
+          ["count"],
+          " starts that were waiting were dropped when the automation changed"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "what came in and was not read yet when the automation changed starts nothing",
   "74e5ec583e518cb4": "what came in while the automation could not be read starts nothing",
   "19bdf1a226d109ac": [
     ["project"],
@@ -11964,6 +12032,14 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
+  "f88372f272018497": [
+    "The bot of the step “",
+    ["step"],
+    "” of the workflow “",
+    ["workflow"],
+    "” may still be at work on ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
   "07f42b7869e3f59d": [
     "The bot of the step “",
@@ -14477,52 +14553,5 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
-  "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " could not be reached for more than 7 days in all, and this step may still be running there."
-  ],
-  "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
-  "ec3dfc92e5d64016": [
-    "The thread of this step is no longer on ",
-    ["machine"],
-    ", so it cannot go on there."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "The thread of this step on ",
-    ["machine"],
-    " has had another turn since the restart, so Yunoo added nothing to it."
-  ],
-  "1a69931315a84b87": [
-    "Look on ",
-    ["machine"],
-    " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
-  ],
-  "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
-  "74842e39e1c36553": [["machine"], " has been out of reach for days"],
-  "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
-  "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
-  "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " could not be reached for more than 7 days in all. The bot may still be at work there."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " restarted and cut the bot off, and its thread is no longer there to go on in."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it."
-  ],
-  "f88372f272018497": [
-    "The bot of the step “",
-    ["step"],
-    "” of the workflow “",
-    ["workflow"],
-    "” may still be at work on ",
-    ["machine"]
-  ]
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

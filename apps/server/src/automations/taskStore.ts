@@ -8,6 +8,7 @@ import {
   AutomationId,
   automationProblems,
   type AutomationStep,
+  takesTaskCalls,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -235,6 +236,28 @@ export const missedWhileOff = (sql: SqlClient.SqlClient) => sql`
   )
 `;
 
+/** The calls a task has yet to take in hand: one `running` goes, whatever is published since. */
+const isCallWaiting = (sql: SqlClient.SqlClient) => sql`state IN ('pending', 'dispatching')`;
+/** How many calls wait to start the task `taskId`, a column or a value. */
+export const waitingCalls = (sql: SqlClient.SqlClient, taskId: Statement.Fragment) => sql`(
+  SELECT COUNT(*) FROM scheduled_task_webhook_pending
+  WHERE task_id = ${taskId} AND ${isCallWaiting(sql)}
+)`;
+
+/** What the log of a task's calls says of one that waited for a start it no longer has. */
+export const TRIGGER_CHANGED = "The task's trigger changed before this delivery ran.";
+
+/** What the history says of starts deleted because of a new version, in English for an older app. */
+export const droppedByPublishing = (count: number) =>
+  ({
+    code: "droppedByPublishing",
+    count,
+    reason:
+      count === 1
+        ? "A start that waited was dropped: it no longer matches what starts the automation."
+        : `${count} starts that waited were dropped: they no longer match what starts the automation.`,
+  }) as const;
+
 /** What a write did, for those who follow automations. */
 interface Written {
   /** The versions the engine runs changed. */
@@ -345,6 +368,32 @@ export const makeTaskStore = (input: {
   });
 
   /**
+   * Calls no longer start a task: those that wait are deleted with the version that says so, or
+   * they would go once calls start it again. What was sent can be sent again, as after a failure.
+   */
+  const dropCalls = Effect.fnUntraced(function* (id: AutomationId, taskId: string, at: string) {
+    const dropped = yield* sql<{ readonly id: string }>`
+      DELETE FROM scheduled_task_webhook_pending
+      WHERE task_id = ${taskId} AND ${isCallWaiting(sql)}
+      RETURNING delivery_id AS id
+    `;
+    if (dropped.length === 0) return;
+    const ids = sql.in(dropped.map((call) => call.id));
+    yield* sql`
+      UPDATE scheduled_task_webhook_deliveries
+      SET outcome = 'dispatch_failed', error = ${TRIGGER_CHANGED}
+      WHERE delivery_id IN ${ids}
+    `;
+    yield* sql`DELETE FROM scheduled_task_webhook_replay_keys WHERE delivery_id IN ${ids}`;
+    const { code, count, reason } = droppedByPublishing(dropped.length);
+    yield* sql`
+      INSERT INTO automation_events (
+        automation_id, kind, reason, about_json, first_at, last_at, count
+      ) VALUES (${id}, 'skipped', ${reason}, ${`{"code":"${code}","count":${count}}`}, ${at}, ${at}, 1)
+    `;
+  });
+
+  /**
    * After its automation was turned on or off, or published: its thread, its next time, then its
    * copy. A time it missed is past, as after an edit in the settings.
    */
@@ -365,11 +414,8 @@ export const makeTaskStore = (input: {
       }
       const decoded = task === null ? Option.none() : yield* Effect.option(decodeRow(task.row));
       // Its address and key go with the calls: started by them again, it gets new ones.
-      if (
-        graph !== undefined &&
-        Option.isSome(decoded) &&
-        decoded.value.schedule.type !== "webhook"
-      ) {
+      if (graph !== undefined && !takesTaskCalls(graph.published.trigger)) {
+        yield* dropCalls(id, loaded.task_id, at);
         yield* sql`
           UPDATE automation_tasks SET webhook_token = NULL, webhook_secret = NULL
           WHERE automation_id = ${id}
@@ -463,7 +509,8 @@ export const makeTaskStore = (input: {
       if (stored === undefined || Option.isNone(graph)) {
         return yield* new TaskUnreadableError({ taskId: row.task_id });
       }
-      const json = yield* encodeGraph(yield* withSettings(graph.value, changed, task.row.title));
+      const next = yield* withSettings(graph.value, changed, task.row.title);
+      const json = yield* encodeGraph(next);
       // What the owner is still writing keeps what is theirs, and takes what changed.
       const draft = stored.draft === stored.published ? Option.none() : readGraph(stored.draft);
       const draftJson = Option.isNone(draft)
@@ -481,6 +528,7 @@ export const makeTaskStore = (input: {
           updated_at = ${row.updated_at}
         WHERE automation_id = ${id}
       `;
+      if (!takesTaskCalls(next.trigger)) yield* dropCalls(id, row.task_id, row.updated_at);
     }
     if (row.enabled !== task.row.enabled) {
       yield* setEnabled(id, row.enabled === 1, row.updated_at);
