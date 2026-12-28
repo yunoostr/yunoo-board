@@ -128,13 +128,30 @@ export const restartStopRequested = Effect.fn("RestartContinuation.restartStopRe
       !isOrchestrationV2WorkActive(task.status)
     )
       return false;
-    return (
-      (yield* getThreadRecords(lineage.parentThreadId, ["turnItems"], {
-        turnItemTypes: ["run_interrupt_request"],
-        turnItemStatuses: ["completed"],
-        turnItemRunIds: [task.runId],
-      })).turnItems.length > 0
-    );
+    const parentStops = yield* getThreadRecords(lineage.parentThreadId, ["turnItems"], {
+      turnItemTypes: ["run_interrupt_request"],
+      turnItemStatuses: ["completed"],
+      turnItemRunIds: [task.runId],
+    });
+    if (parentStops.turnItems.length === 0) return false;
+    // The stop of a workflow's step leaves a thread that a person wrote in.
+    const { messages } = yield* getThreadRecords(thread.id, ["messages"], {
+      messageRoles: ["user"],
+    });
+    if (!messages.some(({ createdBy }) => createdBy === "user")) return true;
+    for (let above: ThreadId | null = lineage.parentThreadId; above !== null;) {
+      const parent: Pick<ProjectionRecords<never>, "thread"> = yield* getThreadRecords(
+        above,
+        [],
+        {},
+      );
+      if (parent.thread.workflowRun !== undefined) return false;
+      above =
+        parent.thread.lineage.relationshipToParent === "subagent"
+          ? parent.thread.lineage.parentThreadId
+          : null;
+    }
+    return true;
   },
 );
 

@@ -14878,6 +14878,13 @@
     " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
   ],
   "c3624ddc409d3908": ["La reprise attend ", ["machine"], " à nouveau."],
+  "358b0e4fc863e253": [
+    "Regardez sur ",
+    ["machine"],
+    " avant de reprendre. La reprise attend ensuite ",
+    ["machine"],
+    " à nouveau."
+  ],
   "ec3dfc92e5d64016": [
     "Le fil de cette étape n’est plus sur ",
     ["machine"],
