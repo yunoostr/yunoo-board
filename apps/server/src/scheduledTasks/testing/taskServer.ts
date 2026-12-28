@@ -2,7 +2,7 @@
 // all that a prompt has no use for left out.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId } from "@yunoo/contracts";
+import { EnvironmentId, type ManagedPolicyDocument } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -64,6 +64,7 @@ const engine = (isAway: () => boolean) =>
 export const taskServerLayer = <E = never, R = never>(
   settings: { readonly automationsEnabled: boolean },
   isEngineAway: () => boolean = () => false,
+  policy?: ManagedPolicyDocument,
   consent: Layer.Layer<
     WorkflowFilesConsent.WorkflowFilesConsent,
     E,
@@ -79,7 +80,7 @@ export const taskServerLayer = <E = never, R = never>(
     Layer.provideMerge(ServerSettings.layerTest(settings)),
     Layer.provide(
       Layer.mergeAll(
-        ManagedPolicy.layerTest(),
+        ManagedPolicy.layerTest(policy),
         Scheduler.layer,
         Layer.succeed(WorkflowForge.WorkflowForge, {
           ...WorkflowForge.unavailable,

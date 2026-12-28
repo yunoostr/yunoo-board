@@ -370,6 +370,24 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+/**
+ * Lets the files of the workflows folder run, as a person who read them does, or stops them.
+ * Answers whether they could run before.
+ */
+export const setWorkflows = Effect.fn("scenario.setWorkflows")(function* (
+  origin: string,
+  isAllowed: boolean,
+) {
+  const client = yield* rpcClient(YUNOO_HOME, origin);
+  const review = yield* client["workflows.reviewFiles"]({});
+  if (isAllowed && !review.isAllowed) {
+    const answer = yield* client["workflows.allowFiles"]({ digest: review.digest ?? "" });
+    if (!answer.isAllowed) return yield* Effect.die("The workflow files changed as they were read");
+  }
+  if (!isAllowed) yield* client["workflows.stopFiles"]({});
+  return review.isAllowed;
+}, Effect.scoped);
+
 const decodeProviderInstances = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({

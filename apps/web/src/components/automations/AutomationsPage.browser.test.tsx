@@ -79,6 +79,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     environments: store.environments,
     stopped: store.stopped,
     services: store.services,
+    loading: [],
     loaded: true,
     waiting: store.waiting,
   }),

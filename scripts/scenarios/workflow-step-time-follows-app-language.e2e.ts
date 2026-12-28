@@ -4,7 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { makeState, runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 const DEFINITION = `export default yunoo.workflow("slow-step", { version: 1, payload: Schema.Struct({}) },
   Effect.fn(function* () {
@@ -21,13 +21,7 @@ test(
         return (yield* Path.Path).join(YUNOO_HOME, "workflows", "slow-step.ts");
       }),
     );
-    const workflowsOn = (on: boolean) =>
-      runPromise(
-        Effect.gen(function* () {
-          const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-          yield* client["server.updateSettings"]({ patch: { workflowsEnabled: on } });
-        }).pipe(Effect.scoped),
-      );
+    const workflowsOn = (on: boolean) => runPromise(setWorkflows(app.baseUrl ?? "", on));
 
     try {
       await runPromise(

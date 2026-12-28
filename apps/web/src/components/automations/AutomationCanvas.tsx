@@ -13,6 +13,7 @@ import {
   PlusIcon,
   SearchIcon,
   SplitIcon,
+  ShieldOffIcon,
   TriangleAlertIcon,
   UserCheckIcon,
   XIcon,
@@ -488,6 +489,12 @@ function StepCard(props: CardProps) {
         >
           {ran?.line ?? tried?.line ?? text.line}
         </span>
+        {text.access === undefined ? null : (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <ShieldOffIcon aria-hidden className="size-3 shrink-0" />
+            {text.access}
+          </span>
+        )}
       </span>
       <CardMarks {...props} />
       {held === "" ? null : (

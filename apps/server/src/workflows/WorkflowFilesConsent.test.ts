@@ -475,6 +475,7 @@ yunoo.workflow("hold", { version: 1, payload: Schema.Struct({}), returns: Schema
                 taskServerLayer(
                   { automationsEnabled: false },
                   () => false,
+                  undefined,
                   WorkflowFilesConsent.layer,
                 ),
               ),

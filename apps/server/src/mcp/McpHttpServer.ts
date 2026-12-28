@@ -1816,7 +1816,7 @@ export const layerMilestoneEvents = Layer.effectDiscard(
     for (const options of events.threads) {
       yield* McpServer.registerEvent({ ...options, annotations });
     }
-    // Listed only while Labs → Workflows is on, since no run can reach them otherwise.
+    // Listed only while a person allows the workflow files, since no run can reach them otherwise.
     const workflowAnnotations = Context.make(
       McpSchema.EnabledWhen,
       McpInvocationContext.hiddenUnlessWorkflowEvents,

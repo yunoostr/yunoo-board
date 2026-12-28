@@ -1579,7 +1579,11 @@ export const ServerSettings = Schema.Struct({
    * groups and refuses agent edits; threads keep their group.
    */
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Beta: durable workflows from the workflows folder of the yunoo home. Off runs none of them. */
+  /**
+   * Beta: whether the workflow files of this server run. A client is told whether they do, and may
+   * stop them here. In the settings file it is only what was chosen before `workflowFilesConsent`
+   * existed: a server that has it never writes true, and lets a person allow the files instead.
+   */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: automations drawn on a canvas. Off starts none of them, and refuses changes to them. */
   automationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),

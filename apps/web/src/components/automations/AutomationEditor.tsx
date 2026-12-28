@@ -25,7 +25,7 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { part, plural, T, useGT, useLocale } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   EllipsisIcon,
@@ -35,7 +35,7 @@ import {
   Undo2Icon,
   WorkflowIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
@@ -60,6 +60,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
   CanvasView,
   NodeView,
@@ -90,9 +91,11 @@ import {
   draftKeeper,
   draftSaver,
 } from "./automationDraftSaves";
-import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
+import { AutomationStepPanel, type StepMoving, useProblemText } from "./AutomationStepPanel";
+import { isInSamePlace } from "./automationTask.logic";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
 import { useInternetText } from "./AutomationInternet";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
@@ -395,6 +398,12 @@ export function Editor(props: {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** A task being moved, while what it then starts from is read: nothing is applied until then. */
+  const [moving, setMoving] = useState<StepMoving | null>(null);
+  /** Whether that move could be made; null when none is under way. */
+  const moveMade = useRef<Promise<boolean> | null>(null);
+  /** Why the last one was not. */
+  const [unmoved, setUnmoved] = useState<string | null>(null);
   /** Changed in another window: nothing more is saved until one version is chosen. */
   const [conflict, setConflict] = useState(false);
   /** The last save failed: leaving would lose the change, so it asks first. */
@@ -418,6 +427,7 @@ export function Editor(props: {
   const lostText = useLostText();
   const internetText = useInternetText(environmentId);
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  const messages = useMessages();
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
   const published =
@@ -461,6 +471,9 @@ export function Editor(props: {
     environmentId,
     graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
   );
+  const task = useTaskInTab(environmentId, summary, published.graph);
+  const promptStep = graph.steps.find((step) => step.type === "prompt");
+  const access = useAccessWhenRun(environmentId, bots, task, promptStep);
   const botName = useProposalBotName(bots, proposed?.proposal.botId ?? null);
   /** The change a bot proposes to this automation. */
   const offered = useAutomationProposals().find(
@@ -565,6 +578,7 @@ export function Editor(props: {
     if (readOnly) return;
     closeTrial();
     setRefused([]);
+    setUnmoved(null);
     const now = Date.now();
     const last = lastChange.current;
     lastChange.current = key === undefined ? null : { key, at: now };
@@ -573,7 +587,43 @@ export function Editor(props: {
     }
     setGraph(next);
   };
+  const moveStep: ComponentProps<typeof AutomationStepPanel>["onMoveStep"] = (
+    stepId,
+    to,
+    read,
+    unread,
+  ) => {
+    const from = graph.steps.find((each) => each.id === stepId);
+    if (readOnly || from?.type !== "prompt") return;
+    setMoving({ step: stepId, to });
+    setUnmoved(null);
+    moveMade.current = (async () => {
+      const workspaceStrategy = await answeredWithin(read, ANSWER_WITHIN_MS, null);
+      setMoving(null);
+      moveMade.current = null;
+      if (workspaceStrategy === null) {
+        setUnmoved(unread);
+        return false;
+      }
+      // Of the canvas as it is by then, which a page being left saves.
+      const before = latest.current;
+      const found = before.steps.find((each) => each.id === stepId);
+      // Moved another way since, what was read is not of where it is now.
+      if (found?.type !== "prompt" || !isInSamePlace(from, found)) return true;
+      const next = updateStep(before, { ...found, ...to, workspaceStrategy });
+      closeTrial();
+      setRefused([]);
+      lastChange.current = null;
+      setHistory(({ past }) => ({ past: [...past, before].slice(-HISTORY_KEPT), future: [] }));
+      latest.current = next;
+      setGraph(next);
+      return true;
+    })();
+  };
+  // Not while a task is being moved: its move would land on a canvas it was not made on.
   const undo = () => {
+    if (moving !== null) return;
+    setUnmoved(null);
     lastChange.current = null;
     const previous = history.past.at(-1);
     if (previous === undefined) return;
@@ -582,6 +632,8 @@ export function Editor(props: {
     setGraph(previous);
   };
   const redo = () => {
+    if (moving !== null) return;
+    setUnmoved(null);
     const [next, ...rest] = history.future;
     if (next === undefined) return;
     closeTrial();
@@ -656,16 +708,17 @@ export function Editor(props: {
     shouldBlockFn: async () => {
       if (deleted.current) return false;
       setLeaving(true);
+      const isMoved = (await moveMade.current) ?? true;
       const outcome = await saver.save(latest.current);
       setLeaving(false);
       return (
-        outcome !== "saved" &&
+        !(isMoved && outcome === "saved") &&
         !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
           variant: "destructive",
         }) ?? Promise.resolve(false)))
       );
     },
-    enableBeforeUnload: () => conflict || unsent || graph !== saved,
+    enableBeforeUnload: () => conflict || unsent || moving !== null || graph !== saved,
   });
 
   /** A new name, at once and without Apply: it is not part of what runs. */
@@ -1136,6 +1189,8 @@ export function Editor(props: {
         !typing &&
         // Only on the canvas: the same keys in the panel or the sidebar are someone else's.
         canvas.current?.contains(document.activeElement) === true &&
+        // Over the history no step is marked, nor what would go with it said.
+        !showHistory &&
         selected !== null &&
         selected !== AUTOMATION_TRIGGER_ID
       ) {
@@ -1157,7 +1212,7 @@ export function Editor(props: {
   });
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
-    if (busy) return null;
+    if (busy || moving !== null) return null;
     setBusy(true);
     const reach = await internetText({ id, internet: published.internet }, graph);
     setBusy(false);
@@ -1323,8 +1378,13 @@ export function Editor(props: {
                   ? "releasing"
                   : null;
   const { root, loose } = canvasTree(graph);
-  const textOf = (node: CanvasNode) =>
-    node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
+  const textOf = (node: CanvasNode) => {
+    if (node.step === null) return text.trigger(graph.trigger);
+    const said = text.step(node.step);
+    return node.step === promptStep && access === "full-access"
+      ? { ...said, access: messages(runtimeModeConfig[access].label) }
+      : said;
+  };
   const nameOf = (step: AutomationStep) => text.step(step).name;
   // Nothing is held against a step just added, nor against a trigger not chosen yet.
   // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
@@ -1402,7 +1462,7 @@ export function Editor(props: {
           <Button
             variant="outline"
             size="sm"
-            disabled={sendingForReal}
+            disabled={sendingForReal || moving !== null}
             onClick={() => void runForReal()}
           >
             <T>Do it for real</T>
@@ -1471,7 +1531,11 @@ export function Editor(props: {
       <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
         <T>Your changes do not run yet</T>
       </span>
-      <Button size="sm" disabled={busy || conflict} onClick={() => void apply(false)}>
+      <Button
+        size="sm"
+        disabled={busy || moving !== null || conflict}
+        onClick={() => void apply(false)}
+      >
         <T>Apply the changes</T>
       </Button>
     </>
@@ -1539,7 +1603,11 @@ export function Editor(props: {
             </span>
           ) : null}
           {readOnly || trial !== null || reviewing ? null : published.version === null ? (
-            <Button size="sm" disabled={busy || conflict || ended} onClick={() => void apply(true)}>
+            <Button
+              size="sm"
+              disabled={busy || moving !== null || conflict || ended}
+              onClick={() => void apply(true)}
+            >
               <T>Turn on</T>
             </Button>
           ) : null}
@@ -1662,9 +1730,9 @@ export function Editor(props: {
             <T>Take the other one</T>
           </Button>
         </div>
-      ) : error === null ? null : (
+      ) : error === null && unmoved === null ? null : (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
-          <span className="min-w-0 flex-1 text-destructive-foreground">{error}</span>
+          <span className="min-w-0 flex-1 text-destructive-foreground">{error ?? unmoved}</span>
           {unsent ? (
             <Button size="xs" variant="outline" onClick={() => void saveNow()}>
               <T>Try again</T>
@@ -1811,7 +1879,11 @@ export function Editor(props: {
             {lost === null ? null : ` ${lost}`}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
-            <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>
+            <Button
+              size="xs"
+              disabled={busy || moving !== null || conflict}
+              onClick={() => void apply(false)}
+            >
               <T>Publish</T>
             </Button>
           ) : null}
@@ -1959,7 +2031,7 @@ export function Editor(props: {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={gt`Undo`}
-                  disabled={history.past.length === 0}
+                  disabled={moving !== null || history.past.length === 0}
                   onClick={undo}
                 >
                   <Undo2Icon />
@@ -1968,7 +2040,7 @@ export function Editor(props: {
                   variant="ghost"
                   size="icon-sm"
                   aria-label={gt`Redo`}
-                  disabled={history.future.length === 0}
+                  disabled={moving !== null || history.future.length === 0}
                   onClick={redo}
                 >
                   <Redo2Icon />
@@ -2032,6 +2104,7 @@ export function Editor(props: {
             bots={bots}
             run={runOf(open)}
             services={automation.services}
+            task={theirs ? null : task}
             graph={graph}
             selected={open}
             title={selectedTitle}
@@ -2048,6 +2121,8 @@ export function Editor(props: {
                 setFresh(new Set([...fresh].filter((each) => each !== step.id)));
               change(updateStep(graph, step), `step:${step.id}`);
             }}
+            moving={moving}
+            onMoveStep={moveStep}
             onRemove={remove}
             onClose={() => setSelected(null)}
           />

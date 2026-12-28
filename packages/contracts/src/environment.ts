@@ -218,6 +218,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   automationProposals: Schema.optionalKey(Schema.Boolean),
   /** Runs workflow files once a person allowed them; older servers go by a setting. */
   workflowFilesConsent: Schema.optionalKey(Schema.Boolean),
+  /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */
+  automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

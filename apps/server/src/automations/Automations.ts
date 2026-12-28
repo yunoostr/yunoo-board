@@ -288,6 +288,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       taskRunStatus: Schema.NullOr(Schema.String),
       taskRunError: Schema.NullOr(Schema.String),
       taskMissed: Schema.Number,
+      waitingCalls: Schema.Number,
       runStatus: Schema.NullOr(Schema.String),
       runStartedAt: Schema.NullOr(Schema.String),
       runEndedAt: Schema.NullOr(Schema.String),
@@ -603,6 +604,10 @@ const make = Effect.gen(function* () {
           t.last_run_status AS "taskRunStatus",
           t.last_run_error AS "taskRunError",
           ${missedWhileOff(sql)} AS "taskMissed",
+          (
+            SELECT COUNT(*) FROM scheduled_task_webhook_pending p
+            WHERE p.task_id = t.task_id AND p.state IN ('pending', 'dispatching')
+          ) AS "waitingCalls",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
@@ -691,6 +696,7 @@ const make = Effect.gen(function* () {
             taskRunStatus,
             taskRunError,
             taskMissed,
+            waitingCalls,
             taskId,
             scheduleNextAt,
             taskNextAt,
@@ -756,6 +762,7 @@ const make = Effect.gen(function* () {
                 ? { missedWhileOff: true }
                 : {}),
               ...(taskId === null ? {} : { task: taskId }),
+              ...(waitingCalls === 0 ? {} : { waitingCalls }),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),

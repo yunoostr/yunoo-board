@@ -10193,6 +10193,19 @@
   "f2a9f9fb8133013b": "Ingen tidszon matchar.",
   "4c26900b7e4b9819": "Det här är en schemalagd uppgift: ändra den i Inställningar, under Schemalagda uppgifter.",
   "b5b7b65a9b57ffc6": "Öppna i Inställningar",
+  "2b028c697b0e7858": "En gång",
+  "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
+  "08f84137ff220fcd": "Datum och tid",
+  "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
+  "420715a83c9956e8": [
+    "Huvudgrenen för ",
+    ["project"],
+    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
+  ],
+  "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
+  "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
+  "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",
+  "b0287be6ec6a5c05": "Bot och arbetsyta ändras i Inställningar.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
   "3595619162f4901e": "När jag startar den",
@@ -10299,6 +10312,8 @@
   "bd63d2b3f6206fca": "Bara en schemalagd uppgift kan ha det här.",
   "2b9a90538d03767c": "Tiden den skulle köras har passerat. Välj en kommande tid.",
   "eb772925a2512995": "Din organisation tillåter inte den åtkomst som den här schemalagda uppgiften har.",
+  "0fc019abf2f3fa68": "Anrop startar den: ge den först en adress i Inställningar, och en hemlig nyckel om den kontrollerar signaturer.",
+  "d1f2016813935ee7": "Den kan starta högst en gång i minuten.",
   "e65d38126fed2b8f": "Den här schemalagda uppgiften kan inte slås på just nu.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
   "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
@@ -10310,7 +10325,7 @@
   "2f98a75909f507f0": "Ta bort dessa uppgifter",
   "e81e88b9f363a0fb": "Stegets namn",
   "ad68c25dac616b51": "Ta bort det här steget",
-  "176e0600d7e520ef": ["Tas bort samtidigt: ", ["names"], "."],
+  "2182eed7318a9e6f": ["Det här tar också bort: ", ["names"], "."],
   "43bf8936159fc7ae": "Det en automatisering gör startar ingen annan.",
   "ee0d365eb4330a5f": "Det här testet gick inte igenom det här steget.",
   "0c18dc820b81c77d": "Stegen efter går på svaren från den senaste körningen.",
@@ -10481,6 +10496,7 @@
       }
     ]
   ],
+  "b3a38c5ed2df493a": "Anrop till dess adress startar den inte längre.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],
@@ -19667,7 +19683,6 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
-  "aed000dcd004e06f": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns Yunoo-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
   "b43641ed4dc3539a": "Arbetsflöden",
   "47f61db9b8e78955": "Kör automatiseringar som byggts steg för steg på den här servern: vid en tid, med ett intervall eller manuellt. När det är avstängt startar ingen, och pågående stannar vid nästa steg tills det slås på igen.",
   "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
@@ -24834,5 +24849,57 @@
     ["workflow"],
     "” kanske fortfarande arbetar på ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Kör arbetsflöden i flera steg från filer i mappen workflows i den här serverns Yunoo-katalog. Du läser filerna innan du tillåter dem. När det är avstängt körs inget i mappen; körningar väntar tills det slås på igen.",
+  "2e58eaf7e47c6c64": ["Arbetsflöden på ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Granska arbetsflödesfilerna på ", ["name"]],
+  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
+  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
+  "5b360fde63e58856": "Granska filer",
+  "332135eef2e0cf8e": "Stoppa…",
+  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
+  "11a0509575e7f5dd": "Stoppa arbetsflöden",
+  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
+  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
+  "fa04db605a873228": "Arbetsflödesfiler",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter."],
+        "other": [["count"], " oavslutade körningar fortsätter."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
+  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
+  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
+  "064c2ca5c5641c92": "Mapp:",
+  "2d63fb4779c9bec9": "Länk till:",
+  "3d104a68db55b4da": "Den här mappen kan inte läsas",
+  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
+  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
+  "f7ed9a0edd1c6810": "Om du tillåter dem",
+  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
+  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
+  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
+  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
+  "05919f4ef01d04b9": [
+    "Du kan stoppa dem när som helst i",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "62a5418abf797a2b": "Tillåt den här mappen",
+  "cef1325e8426fc2e": "Tillåt de här filerna",
+  "fc85329d00b8a7af": "Läs mappen igen",
+  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
+  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten."
 }

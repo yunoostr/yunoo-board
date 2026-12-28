@@ -780,18 +780,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     `.pipe(Effect.mapError(readFailed));
     return task === undefined ? null : { id: task.id, service: scheduledTasks.value };
   });
+  const refused = (
+    { message, why }: ScheduledTaskService.TurnOnRefusal,
+    step: string,
+  ): AutomationProblem =>
+    why === "policy"
+      ? { code: "blockedByPolicy", step: "trigger", message }
+      : { code: "taskRefused", step, detail: why, message };
   /** A task is turned on here under the same conditions as anywhere else. */
   const turnOnProblems = Effect.fnUntraced(function* (id: AutomationId, graph: AutomationGraph) {
     const task = yield* taskIn(id, graph);
     if (task === null) return [];
     return yield* task.service.turnOnRefusal(task.id).pipe(
-      Effect.map((refusal) => {
-        if (refusal === null) return [];
-        const { message, why } = refusal;
-        return why === "policy"
-          ? [{ code: "blockedByPolicy", step: "trigger", message }]
-          : [{ code: "taskRefused", step: "trigger", detail: why, message }];
-      }),
+      Effect.map((refusal) => (refusal === null ? [] : [refused(refusal, "trigger")])),
       Effect.catch(({ message }) =>
         Effect.succeed([{ code: "taskRefused", step: "trigger", message }]),
       ),
@@ -811,13 +812,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const made = yield* sql`SELECT 1 FROM automation_tasks WHERE automation_id = ${id}`.pipe(
       Effect.mapError(readFailed),
     );
-    return made.length > 0
-      ? []
-      : parts.map((step): AutomationProblem => ({
-          code: "notATask",
-          step,
-          message: "Only an automation made of a scheduled task can have this.",
-        }));
+    if (made.length === 0) {
+      return parts.map((step): AutomationProblem => ({
+        code: "notATask",
+        step,
+        message: "Only an automation made of a scheduled task can have this.",
+      }));
+    }
+    const task = yield* taskIn(id, graph);
+    if (task === null) return [];
+    const prompt = graph.steps.find((each) => each.type === "prompt");
+    return yield* task.service.publishRefusal(task.id, graph).pipe(
+      Effect.map((refusal) =>
+        refusal === null
+          ? []
+          : [refused(refusal, refusal.why === "access" ? (prompt?.id ?? "trigger") : "trigger")],
+      ),
+      Effect.catch(({ message }) =>
+        Effect.succeed([{ code: "taskRefused", step: "trigger", message }]),
+      ),
+    );
   });
 
   /**
