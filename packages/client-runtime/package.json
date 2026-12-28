@@ -476,6 +476,10 @@
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"
     },
+    "./state/shown-bots": {
+      "types": "./src/state/shownBots.ts",
+      "default": "./src/state/shownBots.ts"
+    },
     "./state/source-control": {
       "types": "./src/state/sourceControl.ts",
       "default": "./src/state/sourceControl.ts"

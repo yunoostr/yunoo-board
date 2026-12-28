@@ -4,7 +4,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 
-import { render } from "../../../test/render";
+import "~/index.css";
+import { act, fakeTimers, render } from "../../../test/render";
 
 const ENV = "primary" as EnvironmentId;
 const bot = (id: string, name: string) =>
@@ -31,12 +32,13 @@ const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
 
-const botsState = vi.hoisted(() => ({ loaded: true, arthurMain: null as string | null }));
-const layoutState = vi.hoisted(() => ({
-  loaded: true,
-  status: "ready" as "ready" | "loading" | "unsupported",
-  save: vi.fn(),
+const botsState = vi.hoisted(() => ({
+  /** Nothing is known yet: the environments the sidebar still waits for. */
+  waiting: [] as ReadonlyArray<{ key: string; label: string | null }>,
+  notes: [] as ReadonlyArray<{ key: string; label: string; kind: "away" | "hidden" | "failed" }>,
+  arthurMain: null as string | null,
 }));
+const layoutState = vi.hoisted(() => ({ live: true, away: false, save: vi.fn() }));
 
 const update = vi.hoisted(() => vi.fn());
 const mail = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
@@ -47,34 +49,46 @@ vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentBots: () => ({
-    entries: [
-      { environmentId: ENV, bot: camille },
-      {
-        environmentId: ENV,
-        bot:
-          botsState.arthurMain === null
-            ? arthur
-            : { ...arthur, mainThreadId: botsState.arthurMain as ThreadId },
-      },
-      { environmentId: ENV, bot: bob },
-    ],
-    loaded: botsState.loaded,
-    answered: [ENV],
-  }),
+  useSidebarBots: () =>
+    botsState.waiting.length > 0
+      ? {
+          entries: [],
+          lists: [],
+          waiting: botsState.waiting,
+          unanswered: botsState.waiting,
+          notes: [],
+          nobody: false,
+        }
+      : {
+          entries: [
+            { environmentId: ENV, bot: camille },
+            {
+              environmentId: ENV,
+              bot:
+                botsState.arthurMain === null
+                  ? arthur
+                  : { ...arthur, mainThreadId: botsState.arthurMain as ThreadId },
+            },
+            { environmentId: ENV, bot: bob },
+          ],
+          lists: [
+            {
+              environmentId: ENV,
+              live: layoutState.live,
+              away: layoutState.away,
+              layout: {
+                ungrouped: [camille.id],
+                groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id, bob.id] }],
+              },
+            },
+          ],
+          waiting: [],
+          unanswered: [],
+          notes: botsState.notes,
+          nobody: false,
+        },
   useBotsOf: () => ({ bots: [camille, arthur, bob] }) as never,
   useSaveBotLayout: () => layoutState.save,
-  useBotLayouts: () => [
-    {
-      environmentId: ENV,
-      loaded: layoutState.loaded,
-      status: layoutState.status,
-      layout: {
-        ungrouped: [camille.id],
-        groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id, bob.id] }],
-      },
-    },
-  ],
   useBotMail: () => mail.current as never,
   useCanCreateBot: () => true,
 }));
@@ -114,10 +128,11 @@ const reset = () => {
   useBotListStore.setState({ collapsedGroups: [], collapsedBots: [], openTasks: {} });
   shells.current = [];
   mail.current = [];
-  botsState.loaded = true;
+  botsState.waiting = [];
+  botsState.notes = [];
   botsState.arthurMain = null;
-  layoutState.loaded = true;
-  layoutState.status = "ready";
+  layoutState.live = true;
+  layoutState.away = false;
   layoutState.save.mockClear();
 };
 
@@ -176,6 +191,47 @@ it("lists the ungrouped bots first, then each group with its bots", async () => 
   await expect.element(screen.getByRole("button", { name: /Dev/ })).toBeInTheDocument();
 });
 
+it("holds the bots' place with grey rows of their height, then says who does not answer", async () => {
+  using _timers = fakeTimers();
+  reset();
+  const section = (
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>
+  );
+  await using bots = await render(section);
+  const height = bots.container
+    .querySelector("[data-testid=sidebar-bot-camille]")!
+    .getBoundingClientRect().height;
+  await bots.unmount();
+  botsState.waiting = [{ key: ENV, label: "Laptop" }];
+  await using screen = await render(section);
+  const loading = () => screen.container.querySelector("[data-testid=sidebar-bots-loading]");
+  expect(loading()?.firstElementChild?.getBoundingClientRect().height).toBe(height);
+  expect(screen.container.textContent).not.toContain("Nobody here");
+  expect(screen.container.textContent).not.toContain("not answering");
+  await act(() => vi.advanceTimersByTime(10_000));
+  expect(loading()).toBeNull();
+  expect(screen.container.textContent).toContain("Laptop is not answering yet.");
+  expect(screen.container.textContent).not.toContain("Nobody here");
+});
+
+it("lists the last known bots of a disconnected machine, but opens none", async () => {
+  reset();
+  layoutState.live = false;
+  layoutState.away = true;
+  botsState.notes = [{ key: ENV, label: "Laptop", kind: "away" }];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByText("Laptop is disconnected. These are its last known bots."))
+    .toBeInTheDocument();
+  await expect.element(screen.getByTestId("sidebar-bot-camille")).toBeDisabled();
+});
+
 it("folds a group and keeps it for the next launch", async () => {
   reset();
   await using screen = await render(
@@ -223,7 +279,7 @@ it("keeps a dragged row inside the list, without a sideways offset", async () =>
 
 it("keeps the bots in place until the saved layout has arrived", async () => {
   reset();
-  layoutState.loaded = false;
+  layoutState.live = false;
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
@@ -254,8 +310,7 @@ it("shows a grip on each row once the layout is saved, without moving the rows",
 
 it("shows no grip and no drag on a server too old to save a layout", async () => {
   reset();
-  layoutState.loaded = false;
-  layoutState.status = "unsupported";
+  layoutState.live = false;
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
@@ -598,7 +653,7 @@ it("opens no menu on the list's background when all projects are shown", async (
 
 it("says nothing about an empty project until the bots have loaded", async () => {
   reset();
-  botsState.loaded = false;
+  botsState.waiting = [{ key: ENV, label: "Laptop" }];
   const empty = {
     ...props,
     projectScope: { name: "other", refs: [{ environmentId: ENV, projectId: "p9" as ProjectId }] },

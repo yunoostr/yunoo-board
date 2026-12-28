@@ -65,7 +65,9 @@ export function legacyBotTarget(input: {
 }
 
 /** True when the bots come from more than one environment: only then do they name theirs. */
-export function hasSeveralEnvironments(entries: ReadonlyArray<EnvironmentBot>): boolean {
+export function hasSeveralEnvironments(
+  entries: ReadonlyArray<Pick<EnvironmentBot, "environmentId">>,
+): boolean {
   return entries.some((entry) => entry.environmentId !== entries[0]?.environmentId);
 }
 
