@@ -213,6 +213,7 @@ const CLEARED_TABLES: ReadonlyArray<string> = [
   "auth_sessions",
   "auth_pairing_links",
   "peer_environment_links",
+  "peer_links_to_close",
   "link_requester_keys",
   "link_requester_sessions",
 ];

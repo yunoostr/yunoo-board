@@ -161,6 +161,9 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     const probes = yield* Ref.make(0);
     const asleep = yield* Ref.make(false);
     const identityDown = yield* Ref.make(false);
+    const revokeDown = yield* Ref.make(false);
+    const refusingCalls = yield* Ref.make(false);
+    const beforeCall = yield* Ref.make<Effect.Effect<void>>(Effect.void);
     const unanswered = yield* Queue.unbounded<void>();
     const wake = yield* Deferred.make<void>();
     const layerEnvironment = Layer.succeed(ServerEnvironment.ServerEnvironment, {
@@ -182,6 +185,13 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
           }
           if (request.url === PEER_LINK_IDENTITY_ROUTE && (yield* Ref.get(identityDown))) {
             return HttpServerResponse.empty({ status: 500 });
+          }
+          if (request.url === "/oauth/mcp/revoke" && (yield* Ref.get(revokeDown))) {
+            return HttpServerResponse.empty({ status: 404 });
+          }
+          if (request.url === "/mcp") {
+            yield* Effect.flatten(Ref.get(beforeCall));
+            if (yield* Ref.get(refusingCalls)) return HttpServerResponse.empty({ status: 503 });
           }
           const authorization = request.headers.authorization;
           if (authorization !== undefined) {
@@ -255,6 +265,12 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       asleep,
       /** While set, it answers for everything but a linked environment's key. */
       identityDown,
+      /** While set, it knows no way to end a session on request, as an older or cut-off machine. */
+      revokeDown,
+      /** While set, `/mcp` answers as a proxy whose machine is down. */
+      refusingCalls,
+      /** Runs as each request reaches `/mcp`, before its credentials are read. */
+      beforeCall,
       /** One entry per descriptor request it left unanswered while asleep. */
       unanswered,
       /** The sessions linking created there, which its Connections lists. */
