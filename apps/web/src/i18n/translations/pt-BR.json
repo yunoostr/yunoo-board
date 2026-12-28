@@ -532,6 +532,24 @@
     ["service"],
     " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução está travada: a versão anterior que ela segue não funciona mais."
+        ],
+        "other": [
+          ["count"],
+          " execuções estão travadas: a versão anterior que elas seguem não funciona mais."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Enquanto isso, as novas execuções esperam.",
+  "519787a8f6955151": "Enquanto isso, os novos inícios são ignorados.",
   "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
   "1d4e445866a39eca": ["Outra resposta a “", ["title"], "” já foi aceita, então a sua não foi."],
   "23eaf78cac5dfe48": [
@@ -9836,6 +9854,8 @@
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
   "10d111f3bca5e174": "Esta automação não pode iniciar. Publique-a de novo antes de ativá-la.",
   "a1ed4b487744fd78": "Esta automação não pode iniciar. Mude as etapas e publique-a antes de ativá-la.",
+  "2b2e413507cab41b": "A versão que estava em execução não pode mais ser lida. O rascunho na tela toma o lugar dela: ele pode ter alterações que você ainda não publicou.",
+  "cdfa22ad683421c5": "Suas alterações ainda não aplicadas também serão publicadas.",
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
   "416d867bba320b95": "Uma ferramenta não está instalada neste computador: ela não vê o que observa.",
@@ -10136,6 +10156,9 @@
   "92c6a06c0a215c51": "A execução já tinha terminado: não havia mais nada para parar.",
   "423d85d939871060": ["Retomada em “", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Retomada em “", ["step"], "”. As etapas anteriores não foram refeitas."],
+  "d71adae435f3f476": "A versão da automação que esta execução segue não pode mais ser lida, por isso as etapas não podem ser mostradas.",
+  "7ac48d156d88da2f": "A execução não pode continuar.",
+  "fa5980d4df006cc6": "Se o Yunoo em que ela roda não estiver atualizado, atualize-o primeiro: isso pode bastar.",
   "3646c113ffaa8f74": "Esta execução não está mais guardada.",
   "67a966484d97b659": "Não foi possível ler esta execução.",
   "b5d56ba601af5621": "A automação",
@@ -10486,6 +10509,11 @@
   "faad47854fe51bdf": "Tentar ativar de novo",
   "2313bc0d4555a50c": "A partir daí, ela roda sozinha. Você pode pausá-la quando quiser.",
   "4decf86257c352ef": "Isso foi decidido em outro lugar: não há mais nada para ativar aqui.",
+  "4d3ee612c6df8636": "As etapas dela não podem mais ser lidas, então ela não pode iniciar nem ser alterada.",
+  "46f968bca10ef2ca": "As alterações que você estava fazendo não podem mais ser lidas, então ela não pode ser aberta. Ela continua funcionando como você a aplicou da última vez.",
+  "c3ea8a2dc12bcc4e": "As alterações que você estava fazendo não podem mais ser lidas, então ela não pode ser aberta. Ela está pausada.",
+  "dd4894bf3cc10310": "As etapas, as configurações e o histórico dela serão perdidos.",
+  "c4759485b1f82dd5": "Caso contrário, você pode excluí-la e criá-la de novo.",
   "3740d3c4485b96f5": "Quando uma issue chegar, estude-a. Se faltar algo, pergunte na issue. Senão, organize-a e me avise.",
   "3debdc22a3a6d457": [
     "Descartar “",
@@ -10959,6 +10987,7 @@
   ],
   "51a79cd943da43c5": "não iniciada, o Yunoo estava desligado naquele momento",
   "a568f6c960c97825": "não iniciada, o Yunoo ficou desligado por mais de doze horas",
+  "ab3429b5d82ffda8": "não iniciada, a versão dela não podia ser executada nesse horário: ela espera o próximo",
   "a9dcf87775524a46": [
     "mudanças demais de uma vez em ",
     ["project"],
@@ -21176,7 +21205,10 @@
   "fc29cdce9f0c7403": "Não foi possível carregar as tarefas agendadas",
   "cb7082b43eca91e3": "Carregando tarefas agendadas…",
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
+  "6c1f9e87864f3770": "Toda execução ainda em andamento para agora.",
   "916cac37cfe13e64": "Isso não pode ser desfeito.",
+  "ad312e97c0b7a734": ["Excluir “", ["name"], "”?"],
+  "dda0b75fc5854fda": "Excluir",
   "b0526919863fa87e": "Não foi possível atualizar a tarefa agendada",
   "1c4e8f979f5fe1f0": "Aguardando",
   "ee29435a561b86a5": "Não agendada",

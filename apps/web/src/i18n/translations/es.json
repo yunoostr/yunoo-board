@@ -536,6 +536,24 @@
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución está bloqueada: la versión anterior que sigue ya no puede funcionar."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones están bloqueadas: la versión anterior que siguen ya no puede funcionar."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Mientras tanto, las nuevas ejecuciones esperan.",
+  "519787a8f6955151": "Mientras tanto, los nuevos inicios se omiten.",
   "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
   "1d4e445866a39eca": [
     "Ya se aceptó otra respuesta a «",
@@ -9790,6 +9808,8 @@
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
   "10d111f3bca5e174": "Esta automatización no puede iniciarse. Publícala de nuevo antes de activarla.",
   "a1ed4b487744fd78": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala antes de activarla.",
+  "2b2e413507cab41b": "La versión que se ejecutaba ya no se puede leer. El borrador en pantalla ocupa su lugar: puede contener cambios que aún no has publicado.",
+  "cdfa22ad683421c5": "También se publicarán tus cambios que aún no se han aplicado.",
   "c6bf9a1c54204423": "Su cuenta no está conectada: no ve lo que vigila.",
   "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
   "416d867bba320b95": "Falta instalar una herramienta en este equipo: no ve lo que vigila.",
@@ -10095,6 +10115,9 @@
   "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
   "423d85d939871060": ["Reanudada en «", ["step"], "»."],
   "1e7c0d96a2553ac1": ["Reanudada en «", ["step"], "». Los pasos anteriores no se repitieron."],
+  "d71adae435f3f476": "La versión de la automatización que sigue esta ejecución ya no se puede leer, así que no se pueden mostrar sus pasos.",
+  "7ac48d156d88da2f": "La ejecución no puede continuar.",
+  "fa5980d4df006cc6": "Si el Yunoo en el que se ejecuta no está actualizado, actualízalo primero: puede ser suficiente.",
   "3646c113ffaa8f74": "Esta ejecución ya no se guarda.",
   "67a966484d97b659": "No se pudo leer esta ejecución.",
   "b5d56ba601af5621": "La automatización",
@@ -10446,6 +10469,11 @@
   "faad47854fe51bdf": "Volver a activar",
   "2313bc0d4555a50c": "A partir de entonces, funciona sola. Puedes pausarla cuando quieras.",
   "4decf86257c352ef": "Se decidió en otro lugar: aquí ya no queda nada que activar.",
+  "4d3ee612c6df8636": "Sus pasos ya no se pueden leer, así que no puede iniciarse ni modificarse.",
+  "46f968bca10ef2ca": "Los cambios que estabas haciendo ya no se pueden leer, así que no se puede abrir. Sigue funcionando tal como la aplicaste por última vez.",
+  "c3ea8a2dc12bcc4e": "Los cambios que estabas haciendo ya no se pueden leer, así que no se puede abrir. Está en pausa.",
+  "dd4894bf3cc10310": "Se perderán sus pasos, sus ajustes y su historial.",
+  "c4759485b1f82dd5": "Si no, puedes eliminarla y volver a crearla.",
   "3740d3c4485b96f5": "Cuando llegue una issue, estúdiala. Si falta algo, pregunta en la issue. Si no, clasifícala y avísame.",
   "3debdc22a3a6d457": [
     "¿Descartar «",
@@ -10913,6 +10941,7 @@
   ],
   "51a79cd943da43c5": "no se inició, Yunoo estaba apagado en ese momento",
   "a568f6c960c97825": "no se inició, Yunoo estuvo apagado más de doce horas",
+  "ab3429b5d82ffda8": "no iniciada, su versión no podía ejecutarse a esa hora: espera a la próxima",
   "a9dcf87775524a46": [
     "demasiados cambios a la vez en ",
     ["project"],
@@ -21163,7 +21192,10 @@
   "fc29cdce9f0c7403": "No se pudieron cargar las tareas programadas",
   "cb7082b43eca91e3": "Cargando tareas programadas…",
   "5c31830a0107114a": ["¿Eliminar \"", ["title"], "\"?"],
+  "6c1f9e87864f3770": "Toda ejecución que siga en curso se detiene ahora.",
   "916cac37cfe13e64": "Esta acción no se puede deshacer.",
+  "ad312e97c0b7a734": ["¿Eliminar «", ["name"], "»?"],
+  "dda0b75fc5854fda": "Eliminar",
   "b0526919863fa87e": "No se pudo actualizar la tarea programada",
   "1c4e8f979f5fe1f0": "Escuchando",
   "ee29435a561b86a5": "No programada",

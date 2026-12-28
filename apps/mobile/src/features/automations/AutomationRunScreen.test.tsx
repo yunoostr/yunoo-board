@@ -3,6 +3,7 @@ import {
   AutomationNotFoundError,
   AutomationId,
   AutomationRunError,
+  AutomationStorageError,
   type AutomationRunSource,
   type AutomationStepToFix,
   EnvironmentId,
@@ -603,6 +604,19 @@ describe("a run that waits for a machine that is off", () => {
     expect(server.refresh).toHaveBeenCalled();
   });
 
+  it("can be stopped though its version can no longer be read", async () => {
+    server.failure = new AutomationStorageError({
+      operation: "read",
+      cause: "steps",
+      unreadable: true,
+    });
+    using screen = mount();
+    expect(screen.page.textContent).toMatch(/The run cannot go on\. .*update it first/);
+    await screen.tap("Stop this run");
+    await answer("Stop here");
+    expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1" } }]);
+  });
+
   it("says when no answer came, and asks nothing of a machine that is away", async () => {
     using screen = mount();
     server.does["stop"] = () => refused(new Error("The connection dropped"));
@@ -622,6 +636,14 @@ it("tells a run no longer kept from one that could not be read", async () => {
   server.failure = new AutomationNotFoundError({ id: AutomationId.make("a-1") });
   screen.render();
   expect(screen.page.textContent).toContain("This automation was deleted.");
+  server.failure = new AutomationStorageError({
+    operation: "read",
+    cause: "steps",
+    unreadable: true,
+  });
+  screen.render();
+  expect(screen.page.textContent).toContain("can no longer be read, so its steps cannot be shown.");
+  expect(screen.button("Try again")).toBeUndefined();
   server.failure = new Error("The connection dropped");
   screen.render();
   expect(screen.page.textContent).toContain("This run could not be read.");
