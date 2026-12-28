@@ -98,6 +98,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -186,6 +187,8 @@ import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
+import * as WorkflowFilesConsent from "./workflows/WorkflowFilesConsent.ts";
+import * as WorkflowFilesConsentWrites from "./workflows/WorkflowFilesConsentWrites.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
@@ -1692,6 +1695,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
+  WorkflowFilesConsent.WorkflowFilesConsent.layerTest(false),
+  Layer.mock(WorkflowFilesConsentWrites.WorkflowFilesConsentWrites)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),
   Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
@@ -5049,6 +5054,172 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+const consentTags = [
+  WS_METHODS.workflowsReviewFiles,
+  WS_METHODS.workflowsAllowFiles,
+  WS_METHODS.workflowsStopFiles,
+  WS_METHODS.serverGetSettings,
+  WS_METHODS.serverUpdateSettings,
+  WS_METHODS.subscribeServerConfig,
+] as const;
+const consentRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof consentTags)[number]
+    > => !(consentTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+/** A client of a server that asks for the consent, over a real settings file and database. */
+const makeConsentClient = Effect.fn("test.makeConsentClient")(function* (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+) {
+  const services = Layer.mergeAll(
+    layerUnusedConfigRpcServices,
+    Layer.mock(ExternalLauncher.ExternalLauncher)({
+      resolveAvailableEditors: () => Effect.succeed([]),
+      resolveSettledAvailableEditors: () => Effect.succeed([]),
+      resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
+      resolveSettledFileManagerRevealKind: () => Effect.succeed("file-explorer"),
+    }),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({
+      getProviders: Effect.succeed([]),
+      streamChanges: Stream.never,
+    }),
+    Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.never }),
+    Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+      resolveTargets: () => Effect.succeed([]),
+      resolveSettledTargets: () => Effect.succeed([]),
+    }),
+    Layer.mock(DirectEndpoints.DirectEndpoints)({
+      resolveAvailable: () => Effect.succeed([]),
+      resolve: () => Effect.succeed([]),
+    }),
+    Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+      scratchRoot: Effect.succeedNone,
+      namedProjectsRoot: "/unused",
+    }),
+    Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+    Layer.mock(ServerEnvironment.ServerEnvironment)({
+      getDescriptor: Effect.succeed({
+        environmentId: EnvironmentId.make("consent-test"),
+        label: "Consent test",
+        platform: { os: "linux", arch: "x64" },
+        serverVersion: "0.0.0",
+        capabilities: { repositoryIdentity: false },
+      }),
+    }),
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+      getDescriptor: () =>
+        Effect.succeed({
+          policy: "loopback-browser",
+          bootstrapMethods: [],
+          sessionMethods: ["browser-session-cookie"],
+          sessionCookieName: "consent-test-session",
+        }),
+    }),
+    WorkflowFilesConsentWrites.layer.pipe(
+      Layer.provideMerge(WorkflowFilesConsent.layer),
+      Layer.provide(ManagedPolicy.layerTest()),
+    ),
+  );
+  return yield* RpcTest.makeClient(consentRpcs).pipe(
+    Effect.provide(
+      layerWsRpc(
+        {
+          sessionId: AuthSessionId.make("consent-test"),
+          subject: "consent-test",
+          method: "browser-session-cookie",
+          scopes: [...scopes],
+        },
+        yield* ServerBrowser.ServerBrowser,
+        () => Effect.void,
+        { secretReferences: true },
+      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+    ),
+  );
+});
+
+it.effect("only a session that may run commands on the server allows its workflow files", () =>
+  Effect.gen(function* () {
+    // Every other scope at once: what a narrower link, a linked environment or an outside
+    // client may hold.
+    const others = AuthEnvironmentScope.literals.filter(
+      (scope) => scope !== AuthTerminalOperateScope,
+    );
+    assert.notInclude(mcpClientScopes("full-access"), AuthTerminalOperateScope);
+    const limited = yield* makeConsentClient(others);
+    const { digest } = yield* limited[WS_METHODS.workflowsReviewFiles]({});
+    const refused = yield* Effect.all([
+      limited[WS_METHODS.workflowsAllowFiles]({ digest: digest ?? "" }).pipe(Effect.flip),
+      limited[WS_METHODS.workflowsStopFiles]({}).pipe(Effect.flip),
+    ]);
+    for (const error of refused) {
+      assert.deepInclude(error, {
+        _tag: "EnvironmentAuthorizationError",
+        requiredScope: AuthTerminalOperateScope,
+      });
+    }
+    assert.isFalse((yield* limited[WS_METHODS.workflowsReviewFiles]({})).isAllowed);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("a settings write cannot turn workflow files on, and still turns them off", () =>
+  Effect.gen(function* () {
+    const client = yield* makeConsentClient(AuthEnvironmentScope.literals);
+    const patch = (workflowsEnabled: boolean) =>
+      client[WS_METHODS.serverUpdateSettings]({
+        patch: { workflowsEnabled, defaultAutoPull: workflowsEnabled },
+      });
+    const read = client[WS_METHODS.serverGetSettings]({});
+
+    const refused = yield* Effect.flip(patch(true));
+    assert.match(refused.message, /open the Workflows page/);
+    assert.deepInclude(yield* read, { workflowsEnabled: false, defaultAutoPull: false });
+
+    const { digest } = yield* client[WS_METHODS.workflowsReviewFiles]({});
+    assert.isTrue((yield* client[WS_METHODS.workflowsAllowFiles]({ digest: digest! })).isAllowed);
+    // Clients from before read the setting to know whether workflows run.
+    assert.isTrue((yield* read).workflowsEnabled);
+    assert.deepInclude(yield* patch(true), { workflowsEnabled: true, defaultAutoPull: true });
+    const settings = yield* ServerSettings.ServerSettingsService;
+    assert.isFalse((yield* settings.getSettings).workflowsEnabled);
+
+    assert.deepInclude(yield* patch(false), { workflowsEnabled: false, defaultAutoPull: false });
+    assert.isFalse((yield* client[WS_METHODS.workflowsReviewFiles]({})).isAllowed);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("tells every client at once that workflow files may run, or not any more", () =>
+  Effect.gen(function* () {
+    const client = yield* makeConsentClient(AuthEnvironmentScope.literals);
+    const seen: Array<boolean> = [];
+    const { digest } = yield* client[WS_METHODS.workflowsReviewFiles]({});
+    yield* client[WS_METHODS.subscribeServerConfig]({}).pipe(
+      Stream.filterMap((event) =>
+        event.type === "snapshot"
+          ? Result.succeed(event.config.settings.workflowsEnabled)
+          : event.type === "settingsUpdated"
+            ? Result.succeed(event.payload.settings.workflowsEnabled)
+            : Result.failVoid,
+      ),
+      Stream.changes,
+      Stream.take(3),
+      Stream.runForEach((isOn) => {
+        seen.push(isOn);
+        if (isOn) return client[WS_METHODS.workflowsStopFiles]({});
+        return seen.length === 1
+          ? client[WS_METHODS.workflowsAllowFiles]({ digest: digest! }).pipe(Effect.asVoid)
+          : Effect.void;
+      }),
+    );
+    assert.deepStrictEqual(seen, [false, true, false]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

@@ -16,7 +16,6 @@ import type {
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
-import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -35,7 +34,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
-import * as ServerConfig from "../config.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { ServerStop } from "../serverStop.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -52,14 +50,13 @@ import type * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
+import * as WorkflowFilesConsent from "./WorkflowFilesConsent.ts";
+import { DEFINITION_FILE, definitionTarget } from "./definitionTarget.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
 import * as AutomationTasks from "../automations/AutomationTasks.ts";
 import * as Automations from "../automations/Automations.ts";
 import { automationDefinition, closesRequests } from "../automations/automationWorkflow.ts";
-
-/** A folder of definition files, or one file, in place of the folder in the yunoo home. */
-const definitionsOverride = Config.String("YUNOO_WORKFLOWS").pipe(Config.option);
 
 // An editor saves in several writes, and a save from here is followed by its own file event.
 const RELOAD_SETTLE = "300 millis";
@@ -82,7 +79,6 @@ const BOOT_TRIES = 6;
 const LIST_RETRY = "30 seconds";
 // A leading dot is how a file is kept out: a draft being checked, an editor's swap file.
 // One name in the folder, never a path: the name is also the key a save and a removal go by.
-const DEFINITION_FILE = /^[A-Za-z0-9_][\w.-]*\.(ts|mts|js|mjs)$/;
 const NAMING =
   "Name the file with letters, digits, dashes, underscores and dots, ending in .ts: for example release.ts.";
 
@@ -1498,12 +1494,13 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
 /**
  * The workflow service for this server, and its definition files: those in the `workflows`
  * folder of the yunoo home, or wherever `YUNOO_WORKFLOWS` points instead. A file that does not
- * load is reported and never stops the server. Nothing runs until `workflowsEnabled` is on.
+ * load is reported and never stops the server. None is loaded until a person allowed them
+ * (`WorkflowFilesConsent`).
  */
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
-    const override = yield* definitionsOverride;
-    const config = yield* ServerConfig.ServerConfig;
+    const where = yield* definitionTarget;
+    const consent = yield* WorkflowFilesConsent.WorkflowFilesConsent;
     const forge = Layer.succeed(WorkflowForge.WorkflowForge, yield* WorkflowForge.WorkflowForge);
     const sql = yield* SqlClient.SqlClient;
     const settings = yield* ServerSettings.ServerSettingsService;
@@ -1516,9 +1513,8 @@ export const layer = Layer.effectContext(
         yield* inbox.made(url).pipe(Effect.ignore);
       }),
     });
-    const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
-    // One engine runs both: workflow files only with Workflows on, automations only with theirs.
+    // One engine runs both: workflow files once allowed, automations only with their switch on.
     // Those that hold a scheduled task run all the same, as tasks are no part of Labs.
     let mode = { files: false, automations: false, isUp: false };
     const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
@@ -1587,12 +1583,10 @@ export const layer = Layer.effectContext(
       Effect.sync(() => mode.files),
     );
     const modeNow = Effect.gen(function* () {
-      const { automations, files } = yield* settings.getSettings.pipe(
-        Effect.map((current) => ({
-          files: current.workflowsEnabled,
-          automations: current.automationsEnabled,
-        })),
-        Effect.orElseSucceed(() => ({ files: false, automations: false })),
+      const files = yield* consent.isAllowed;
+      const automations = yield* settings.getSettings.pipe(
+        Effect.map((current) => current.automationsEnabled),
+        Effect.orElseSucceed(() => false),
       );
       const hasTask = yield* sql`SELECT 1 FROM automation_tasks LIMIT 1`.pipe(
         Effect.map((rows) => rows.length > 0),
@@ -1604,7 +1598,7 @@ export const layer = Layer.effectContext(
       return { files, automations, isUp };
     });
     const turns = yield* Semaphore.make(1);
-    // A change of either switch starts the engine again with what is on, and the first task starts
+    // A change of either starts the engine again with what is on, and the first task starts
     // one when there is none.
     const turn = Effect.gen(function* () {
       const next = yield* modeNow;
@@ -1620,10 +1614,15 @@ export const layer = Layer.effectContext(
       yield* gated.turn(next.isUp);
     }).pipe(turns.withPermits(1), Effect.withSpan("WorkflowRuntime.turnMode"));
     yield* turn;
-    // The first of `touches` comes once it is followed: what was made since `turn` is seen too.
-    yield* Stream.merge(
-      Stream.map(changes, () => undefined),
-      automations.touches,
+    // The first of `touches` and of the consent comes once each is followed: what was made or
+    // decided since `turn` is seen too.
+    yield* Stream.mergeAll(
+      [
+        Stream.map(changes, () => undefined),
+        Stream.map(consent.changes, () => undefined),
+        automations.touches,
+      ],
+      { concurrency: "unbounded" },
     ).pipe(
       Stream.runForEach(() => turn),
       Effect.forkScoped,
