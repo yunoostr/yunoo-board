@@ -164,6 +164,8 @@ export function botInstructions(
     readonly skillDraft?: boolean;
     /** The thread prepares an automation, from the user's request. */
     readonly automationDraft?: boolean;
+    /** A link below full access started the thread: `remember` refuses it. */
+    readonly memoryReadOnly?: boolean;
     /** Own skills the thread's project has a version of, which it uses instead. */
     readonly replacedOwn?: ReadonlyArray<string>;
   } = {},
@@ -179,7 +181,9 @@ export function botInstructions(
     [
       "<memory>",
       `Your memory is ${memoryIndexPath}, an index with one dated line per note in ${memoryDir}, newest first. Read the notes that matter for this task.`,
-      "When you learn a preference, a decision or a lesson worth keeping, call the `remember` tool with a topic and the note. It writes the note and its line in the index. Do not edit these files yourself.",
+      options.memoryReadOnly === true
+        ? "This task came through a link with limited access, so you can read your memory but not add to it: the `remember` tool refuses. If something is worth keeping, say it in your answer. Do not edit these files yourself."
+        : "When you learn a preference, a decision or a lesson worth keeping, call the `remember` tool with a topic and the note. It writes the note and its line in the index. Do not edit these files yourself.",
       memoryIndex === ""
         ? "The index is empty."
         : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, `read ${memoryIndexPath}`),
