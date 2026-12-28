@@ -85,6 +85,7 @@ vi.mock("../../state/server", () => ({
   },
 }));
 vi.mock("../../state/automation-inbox", () => ({
+  automationInbox: { answer: { permissionAtom: () => "may" } },
   useWaitingApprovals: () => server.approvals,
 }));
 vi.mock("../../state/automations", () => ({

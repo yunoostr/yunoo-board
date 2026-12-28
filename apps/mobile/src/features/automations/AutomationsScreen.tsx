@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
@@ -21,7 +22,7 @@ import {
   useAutomations,
 } from "../../state/automations";
 import { useMachineCodeWorkflows } from "../../state/code-workflows";
-import { useWaitingApprovals } from "../../state/automation-inbox";
+import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
@@ -85,6 +86,7 @@ function AutomationRow(props: {
   const navigation = useNavigation();
   const { automation, environmentId } = props;
   const approvals = useWaitingApprovals(environmentId, automation.id);
+  const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const [oldest] = approvals;
   const lineOf = useAutomationLine();
   const approvalLine = useApprovalLine();
@@ -128,6 +130,7 @@ function AutomationRow(props: {
             size="compact"
             label={approvals.length === 1 ? gt`Reply` : gt`Reply (${{ count: approvals.length }})`}
             accessibilityLabel={gt`Reply to ${{ automation: automation.name }}`}
+            disabled={!mayAnswer}
             onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: oldest.id })}
           />
         </View>

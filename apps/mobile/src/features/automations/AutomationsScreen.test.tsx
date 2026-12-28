@@ -213,6 +213,7 @@ vi.mock("../../state/presentation", () => ({
   }),
 }));
 vi.mock("../../state/automation-inbox", () => ({
+  automationInbox: { answer: { permissionAtom: () => "may" } },
   useWaitingApprovals: (_: string, id: string) => server.approvals[id] ?? [],
 }));
 vi.mock("../../state/automations", () => ({
@@ -419,6 +420,10 @@ describe("the list", () => {
       environmentId: "mac",
       itemId: "old",
     });
+    // Not to who may only read.
+    server.mayWrite = false;
+    using readOnly = list();
+    expect(readOnly.button("Reply (2)").disabled).toBe(true);
   });
 
   it("keeps to what is on or paused; a draft is neither", async () => {

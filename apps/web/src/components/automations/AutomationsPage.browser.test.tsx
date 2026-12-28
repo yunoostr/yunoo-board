@@ -235,7 +235,11 @@ it("lists the automations of every machine in one list, each state in words", as
   await expect.element(list.getByText("Paused", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Waits for your approval: Fermer VEL-55 ?")).toBeVisible();
   // Two approvals wait: it says so, and opens the oldest.
-  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeEnabled();
+  // Not to who may only read.
+  written.cannotRead = true;
+  await screen.rerender(<AutomationsPage key="read-only" search={{}} />);
+  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeDisabled();
 });
 
 it("lists a scheduled task with its next time, its bot, and a clock", async () => {

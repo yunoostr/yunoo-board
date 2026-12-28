@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import {
   isWorkflowAtWork,
@@ -31,7 +32,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { automationEnvironment, useEnvironmentAutomations } from "../../state/automations";
-import { useWaitingApprovals } from "../../state/automation-inbox";
+import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkflowThreadOpener } from "../workflows/WorkflowStepCard";
 import { StepMark, type StepTone, usePalette } from "../workflows/WorkflowTimeline";
@@ -255,6 +256,7 @@ function StepNews(
       ? written(step.question, props.results)
       : "";
   const approvals = useWaitingApprovals(environmentId, props.automationId);
+  const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const request =
     ran.state === "waiting"
       ? approvals.find((item) => item.runId === detail.run.runId && item.step === step.id)
@@ -283,6 +285,7 @@ function StepNews(
         <Button
           size="compact"
           label={gt`Reply`}
+          disabled={!mayAnswer}
           onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: request.id })}
         />
       )}
