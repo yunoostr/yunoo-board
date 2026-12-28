@@ -7,6 +7,7 @@ import {
   type AutomationRunSource,
   type AutomationStep,
   type EnvironmentId,
+  isAutomationUnreadable,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import {
@@ -59,6 +60,7 @@ import type { StepDraft } from "./AutomationStepFix";
 import { AutomationRunStep, awaitsResume, useRanLine } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
+import { StopStuckRun } from "./AutomationStuckRuns";
 import { useServiceConnection } from "./serviceConnection";
 import { useWithheldText } from "./withheldText";
 
@@ -471,7 +473,8 @@ export function AutomationRunPage(props: RunPageProps) {
 
   const body = ((): ReactNode => {
     const wasDeleted = isDeleted(source.failure);
-    const isOver = wasDeleted || isGone(source.failure);
+    const cannotBeRead = isAutomationUnreadable(source.failure);
+    const isOver = wasDeleted || isGone(source.failure) || cannotBeRead;
     if (!wasDeleted && source.data !== null && detail !== null) {
       return (
         <RunCanvas
@@ -490,13 +493,32 @@ export function AutomationRunPage(props: RunPageProps) {
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">
+              <p className="max-w-lg px-6 text-center text-sm text-muted-foreground">
                 {wasDeleted
                   ? gt`This automation was deleted.`
-                  : isOver
-                    ? gt`This run is no longer kept.`
-                    : gt`This run could not be read.`}
+                  : cannotBeRead
+                    ? [
+                        gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
+                        // It went on by those steps: with none to read, nothing does it.
+                        ...(detail?.run.endedAt === null
+                          ? [
+                              gt`The run cannot go on.`,
+                              gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
+                            ]
+                          : []),
+                      ].join(" ")
+                    : isOver
+                      ? gt`This run is no longer kept.`
+                      : gt`This run could not be read.`}
               </p>
+              {cannotBeRead && detail?.run.endedAt === null ? (
+                <StopStuckRun
+                  key={runId}
+                  environmentId={environmentId}
+                  run={detail.run}
+                  onOver={steps.refresh}
+                />
+              ) : null}
               {isOver ? null : (
                 <Button
                   size="sm"

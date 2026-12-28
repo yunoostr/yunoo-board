@@ -4788,6 +4788,24 @@
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning har fastnat: den äldre versionen som den följer kan inte längre köras."
+        ],
+        "other": [
+          ["count"],
+          " körningar har fastnat: den äldre versionen som de följer kan inte längre köras."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Under tiden väntar nya körningar.",
+  "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
@@ -10785,8 +10803,13 @@
   "c10f2c8f6ac07e1c": "Återuppta eller stoppa den i Arbetsflöden",
   "b5d56ba601af5621": "Automatiseringen",
   "1233ab3a16c68f1f": "Den har tagits bort, eller så finns den i en miljö som appen inte är ansluten till.",
+  "d71adae435f3f476": "Versionen av automatiseringen som den här körningen följer går inte längre att läsa, så dess steg kan inte visas.",
+  "7ac48d156d88da2f": "Körningen kan inte fortsätta.",
+  "fa5980d4df006cc6": "Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka.",
   "3646c113ffaa8f74": "Den här körningen sparas inte längre.",
   "67a966484d97b659": "Den här körningen kunde inte läsas.",
+  "4d3ee612c6df8636": "Dess steg går inte längre att läsa, så den kan varken starta eller ändras.",
+  "cde6955250dd1472": "Annars kan du ta bort den på en dator och skapa den på nytt.",
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
   "10d111f3bca5e174": "Den här automatiseringen kan inte starta. Publicera den igen innan du slår på den.",
@@ -11114,6 +11137,7 @@
   ],
   "51a79cd943da43c5": "startades inte, Yunoo var avstängt då",
   "a568f6c960c97825": "startades inte, Yunoo var avstängt i mer än tolv timmar",
+  "ab3429b5d82ffda8": "startades inte, dess version kunde inte köras vid den tiden: den väntar på nästa",
   "a9dcf87775524a46": [
     "för många ändringar på en gång i ",
     ["project"],

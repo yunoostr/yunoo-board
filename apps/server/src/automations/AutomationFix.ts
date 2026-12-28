@@ -162,7 +162,7 @@ const make = Effect.gen(function* () {
 
   /** The step a run is paused on and what it was to write, for the pause the person sees. */
   const pausedOn = Effect.fn("AutomationFix.pausedOn")(function* (input: AutomationStepToFixInput) {
-    yield* automations.find({ id: input.id });
+    yield* automations.findPublished({ id: input.id });
     const [source] = yield* sql`
       SELECT versions.graph_json AS "graph"
       FROM workflow_runs AS runs JOIN automation_versions AS versions

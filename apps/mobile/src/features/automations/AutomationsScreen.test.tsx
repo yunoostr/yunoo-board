@@ -479,6 +479,31 @@ describe("publishing again", () => {
     server.tellsLoss = false;
   });
 
+  it("tells of runs stuck on an older version, and leads to the first", async () => {
+    const stuckRuns = { runIds: ["r-1", "r-2"], holds: "queue" };
+    server.machines = [listed([automation({ stuckRuns })])];
+    using screen = one();
+    expect(screen.page.textContent).toContain("2 runs are stuck");
+    expect(screen.page.textContent).toContain("Meanwhile, new runs wait.");
+    await tap(screen.button("See the run"));
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: "a-1",
+      runId: "r-1",
+    });
+  });
+
+  it("says of one nobody can read that it can only be deleted, on or paused", () => {
+    for (const enabled of [true, false]) {
+      server.machines = [listed([stuck({ enabled, cannotStart: "unreadable" })])];
+      using screen = one();
+      expect(screen.page.textContent).toContain(
+        "update it first: that may be enough. Otherwise, you can delete it on a computer",
+      );
+      expect(screen.button("Publish")).toBeUndefined();
+    }
+  });
+
   it("counts what is lost as the server does, and shows it again when it is more by then", async () => {
     const losing = (starts: number) => ({ starts, deletesAddress: false, isMoreUnread: false });
     server.tellsLoss = true;

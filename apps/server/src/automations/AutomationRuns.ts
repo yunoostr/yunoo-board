@@ -38,6 +38,7 @@ import {
   type AutomationSetEnabledInput,
   type AutomationSummary,
   AutomationsDisabledError,
+  AutomationNotFoundError,
   AutomationStorageError,
   takesTaskCalls,
   managedPolicyDeniedMessage,
@@ -81,7 +82,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { ServerStop } from "../serverStop.ts";
 import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import { END_STEP, engineTag } from "../workflows/workflow.ts";
-import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
+import { WorkflowDefinitions, type WorkflowHealth } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -204,6 +205,8 @@ type EventCode =
   /** The server was off at that time. */
   | "skippedWhileOff"
   | "offTooLong"
+  /** Its version could not run at that time. */
+  | "couldNotRun"
   /** Only the latest `count` items of `project` were read. */
   | "readIncomplete"
   /** It could not start on `item` for an hour, and never will. */
@@ -569,7 +572,12 @@ const lastSlot = (trigger: TimeTrigger, now: DateTime.Utc) => {
   return last;
 };
 
-const encodeTrigger = Schema.encodeEffect(Schema.fromJsonString(AutomationTrigger));
+const ScheduledTrigger = Schema.fromJsonString(AutomationTrigger);
+const encodeTrigger = Schema.encodeEffect(ScheduledTrigger);
+const decodeTrigger = Schema.decodeOption(ScheduledTrigger);
+/** What the engine calls one version of an automation. */
+const tagOf = (id: AutomationId, version: number) =>
+  engineTag({ name: Automations.workflowName(id), version });
 const ScheduleRow = Schema.Struct({ trigger: Schema.String, nextAt: Schema.String });
 const decodeScheduleRows = Schema.decodeUnknownEffect(Schema.Array(ScheduleRow));
 const RunRow = Schema.Struct({ runId: Schema.String });
@@ -1822,7 +1830,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // starts what it kept first, which came before.
     const read = startWatching(input.id).pipe(Effect.ignore);
     if (!reading) yield* read;
-    yield* inPass((pass) => releaseHeld(input.id, false, newSweep(pass)));
+    // It is on by now, whatever comes of them: the next sweep takes those that did not go.
+    yield* inPass((pass) => releaseHeld(input.id, false, newSweep(pass))).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Kept starts did not start", { id: input.id, cause }),
+      ),
+    );
     if (reading) yield* read;
     return automation;
   });
@@ -2183,6 +2196,63 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         trigger_json = excluded.trigger_json, next_at = excluded.next_at
     `;
 
+  /** When a trigger is next due after `from`; null when it is no time, or is not all set. */
+  const nextOf = (trigger: AutomationGraph["trigger"], from: DateTime.Utc) =>
+    trigger?.type === "interval"
+      ? trigger.everyMinutes === undefined
+        ? null
+        : DateTime.add(from, { minutes: trigger.everyMinutes })
+      : trigger?.type === "time"
+        ? slotAfter(trigger, from)
+        : null;
+
+  /**
+   * Leaves behind a time that came while its version could not run: once mended, it starts at the
+   * next one. After a server that was off, `sweepOne` makes up for the last one instead.
+   */
+  const passOver = Effect.fn("AutomationRuns.passOver")(function* (
+    id: AutomationId,
+    now: DateTime.Utc,
+  ) {
+    const [due] = yield* sql<{ readonly trigger: string }>`
+      SELECT trigger_json AS "trigger" FROM automation_schedules
+      WHERE automation_id = ${id} AND next_at <= ${DateTime.formatIso(now)}
+    `;
+    if (due === undefined) return;
+    // Read from the schedule: the version it was made of may be one nobody can read.
+    const next = nextOf(
+      Option.getOrElse(decodeTrigger(due.trigger), () => null),
+      now,
+    );
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* next === null
+          ? sql`DELETE FROM automation_schedules WHERE automation_id = ${id}`
+          : setNext(id, due.trigger, next);
+        yield* noted(id, "missed", "It could not run at that time: it waits for the next one.", {
+          code: "couldNotRun",
+        });
+      }),
+    );
+  });
+  /** Whether a version cannot run now. */
+  const isStopped = Effect.fnUntraced(function* (id: AutomationId, version: number) {
+    const { aside } = yield* definitions.health;
+    return aside.has(tagOf(id, version)) || Option.isNone(yield* automations.version(id, version));
+  });
+  /** Those that are on, whose time came and whose version cannot run now. */
+  const dueButStopped = Effect.fnUntraced(function* (now: DateTime.Utc) {
+    const { aside } = yield* definitions.health;
+    if (aside.size === 0) return [];
+    const due = yield* sql<{ readonly id: AutomationId; readonly version: number }>`
+      SELECT a.automation_id AS "id", a.published_version AS "version"
+      FROM automation_schedules s JOIN automations a ON a.automation_id = s.automation_id
+      WHERE a.enabled = 1 AND a.published_version IS NOT NULL
+        AND s.next_at <= ${DateTime.formatIso(now)}
+    `;
+    return due.filter(({ id, version }) => aside.has(tagOf(id, version)));
+  });
+
   const sweepOne = Effect.fn("AutomationRuns.sweepOne")(function* (
     version: Automations.RunnableVersion,
     now: DateTime.Utc,
@@ -2190,12 +2260,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const trigger = version.graph.trigger;
     if (trigger === null || (trigger.type !== "time" && trigger.type !== "interval")) return;
     const triggerKey = yield* encodeTrigger(trigger);
-    const nextOf = (from: DateTime.Utc) =>
-      trigger.type === "interval"
-        ? trigger.everyMinutes === undefined
-          ? null
-          : DateTime.add(from, { minutes: trigger.everyMinutes })
-        : slotAfter(trigger, from);
     const rows = yield* sql`
       SELECT trigger_json AS "trigger", next_at AS "nextAt"
       FROM automation_schedules WHERE automation_id = ${version.id}
@@ -2209,7 +2273,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       due === undefined ||
       Option.isNone(due)
     ) {
-      const next = nextOf(now);
+      const next = nextOf(trigger, now);
       if (next !== null) yield* setNext(version.id, triggerKey, next);
       return;
     }
@@ -2242,7 +2306,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
       }
     }
-    const next = nextOf(now);
+    const next = nextOf(trigger, now);
     if (next !== null) yield* setNext(version.id, triggerKey, next);
   });
 
@@ -3445,6 +3509,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const health = yield* StorageHealth;
+  /** An outage is said once by `health`, not by each that meets it. */
+  const orNotLeftBehind = (id?: AutomationId) =>
+    Effect.catchCause(<E>(cause: Cause.Cause<E>) =>
+      isOutageCause(cause)
+        ? health.refused
+        : Effect.logWarning("The time of an automation that cannot run was not left behind", {
+            id,
+            cause,
+          }),
+    );
   let outageSeen = health.last();
   const sweep = Effect.gen(function* () {
     const now = yield* DateTime.now;
@@ -3546,6 +3620,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           );
         }
       }),
+    );
+    // Before the others: what is left behind here is no longer due below. Whatever comes of it,
+    // they start on time.
+    yield* dueButStopped(now).pipe(
+      Effect.flatMap((due) =>
+        Effect.forEach(due, ({ id }) => passOver(id, now).pipe(orNotLeftBehind(id)), {
+          discard: true,
+        }),
+      ),
+      orNotLeftBehind(),
     );
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
@@ -3714,14 +3798,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** On, and still the version the person saw: published again meanwhile, it is a conflict. */
   const runnable = Effect.fnUntraced(function* (input: TriedRun) {
-    const automation = yield* automations.find(input);
+    const automation = yield* automations.findPublished(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
     }
     if (input.version !== automation.publishedVersion) {
       return yield* new AutomationConflictError({ what: "version" });
     }
-    return { automation, version: automation.publishedVersion };
+    return {
+      graph: automation.published ?? (yield* automations.find(input)).draft.graph,
+      version: automation.publishedVersion,
+    };
   });
 
   /** A service that could not be read, with why, so the person is told in their language. */
@@ -3774,7 +3861,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     by: string,
     fired: { readonly [key: string]: Schema.Json } | null,
   ) {
-    const { automation, version } = yield* runnable(input);
+    const { graph, version } = yield* runnable(input);
     // Read again under the lock: the same try, or one of the same item, may just have run.
     const tried = yield* tryOf(input);
     if (tried.stopped) {
@@ -3783,7 +3870,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         code: "tryStopped",
       });
     }
-    const graph = automation.published ?? automation.draft.graph;
     if ((yield* textDigest(automationGraphText(graph))) !== tried.graph) {
       return yield* new AutomationRunError({
         problem: "What was tried is not what runs, so nothing was written. Try it again.",
@@ -3909,15 +3995,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       });
     }
     const run: TriedRun = { id, tryId, version };
-    const { automation } = yield* runnable(run);
+    const { graph } = yield* runnable(run);
     const { on } = yield* tryOf(run);
-    const fired = yield* itemToRun(automation.published ?? automation.draft.graph, on);
+    const fired = yield* itemToRun(graph, on);
     return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
   /** Stops the runs that are not over, then deletes the automation. */
   const removeLocked = Effect.fnUntraced(function* (input: AutomationDeleteInput) {
-    yield* automations.find(input);
+    yield* requireOn;
+    // Not read: one whose steps make no sense any more can only be deleted.
+    const known = yield* sql`
+      SELECT 1 FROM automations WHERE automation_id = ${input.id}
+    `.pipe(Effect.mapError(storageFailed));
+    if (known.length === 0) return yield* new AutomationNotFoundError({ id: input.id });
     const running = yield* unfinished(input.id);
     for (const runId of running) {
       yield* workflows
@@ -4092,6 +4183,48 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     (loss.deletesAddress && !agreed.deletesAddress) ||
     (loss.isMoreUnread && !agreed.isMoreUnread);
 
+  /** The runs left on older versions that cannot run, by workflow, in the order they started. */
+  const stuckRuns = Effect.fnUntraced(function* (aside: WorkflowHealth["aside"]) {
+    if (aside.size === 0) return new Map<string, never>();
+    const rows = yield* sql<{
+      readonly workflow: string;
+      readonly version: number;
+      readonly runId: string;
+      readonly status: string;
+    }>`
+      SELECT r.workflow, r.version, r.run_id AS "runId", r.status
+      FROM workflow_runs r JOIN automations a
+        ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
+      WHERE r.ended_at IS NULL AND r.version IS NOT a.published_version
+      ORDER BY r.started_at, r.run_id
+    `.pipe(Effect.mapError(readFailed));
+    return Map.groupBy(
+      rows.filter(({ version, workflow }) => aside.has(engineTag({ name: workflow, version }))),
+      ({ workflow }) => workflow,
+    );
+  });
+  /** Those runs, and what they do to the starts of the version that runs now. */
+  const withStuck = Effect.fnUntraced(function* (
+    each: AutomationSummary,
+    stuck: Effect.Success<ReturnType<typeof stuckRuns>>,
+  ) {
+    const runs = stuck.get(Automations.workflowName(each.id));
+    if (runs === undefined || each.publishedVersion === null) return each;
+    const graph = yield* automations.version(each.id, each.publishedVersion);
+    const whileRunning = Option.getOrNull(Option.map(graph, whileRunningOf));
+    // One that stopped on an error gave its place back: the next goes in.
+    const isHolding =
+      whileRunning === "skip" ||
+      (whileRunning === "queue" && runs.some(({ status }) => status !== "paused"));
+    return {
+      ...each,
+      stuckRuns: {
+        runIds: runs.map(({ runId }) => runId),
+        ...(isHolding ? { holds: whileRunning } : {}),
+      },
+    };
+  });
+
   /** Those with as many unfinished runs as a queue takes, and how many an error blocks. */
   const filledQueues = sql<{
     readonly workflow: string;
@@ -4177,33 +4310,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const listed = yield* automations.list;
     const { stopped, aside } = yield* definitions.health;
     const filled = yield* filledQueues;
+    const stuck = yield* stuckRuns(aside);
     return {
       ...listed,
       ...(stopped ? { stopped } : {}),
-      automations: yield* Effect.forEach(listed.automations, (each) =>
+      automations: yield* Effect.forEach(listed.automations, (found) =>
         Effect.gen(function* () {
+          const each = yield* withStuck(found, stuck);
           const why =
             each.publishedVersion === null
               ? undefined
-              : aside.get(
-                  engineTag({
-                    name: Automations.workflowName(each.id),
-                    version: each.publishedVersion,
-                  }),
-                );
+              : aside.get(tagOf(each.id, each.publishedVersion));
           if (why === undefined) {
             return yield* withQueue(yield* withReleasing(each, listed.automations), filled);
           }
+          const read = yield* Effect.option(automations.find({ id: each.id }));
+          if (Option.isNone(read)) return { ...each, cannotStart: "unreadable" };
           // Published as it is, the same graph breaks the same way.
           if (why === "broken") return { ...each, cannotStart: "change" };
-          const found = yield* Effect.option(automations.find({ id: each.id }));
-          if (Option.isNone(found)) return { ...each, cannotStart: "unreadable" };
-          const { trigger } = found.value.draft.graph;
+          const { draft } = read.value;
+          const { trigger } = draft.graph;
           const lost = yield* lossOf(each.id, each.publishedVersion, trigger, hadNames(trigger));
           return {
             ...each,
             // One that would be refused as it is has to be changed first.
-            cannotStart: found.value.draft.problems.length === 0 ? "publish" : "change",
+            cannotStart: draft.problems.length === 0 ? "publish" : "change",
             ...(lost.starts > 0 || lost.isMoreUnread
               ? { publishGivesUp: true, ...(lost.keepsHeld ? { publishKeepsHeld: true } : {}) }
               : {}),
@@ -4359,7 +4490,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     forgetKey,
 
     events: Effect.fn("AutomationRuns.events")(function* (input) {
-      yield* automations.find(input);
+      yield* automations.findPublished(input);
       const events = yield* sql`
         SELECT kind, reason, about_json AS "about", first_at AS "firstAt", last_at AS "lastAt", count
         FROM automation_events WHERE automation_id = ${input.id}
@@ -4413,6 +4544,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             }
             given = loss;
             yield* checkInternet(input.id, trigger);
+            if (input.baseVersion !== null && (yield* isStopped(input.id, input.baseVersion))) {
+              yield* Effect.flatMap(DateTime.now, (now) => passOver(input.id, now)).pipe(
+                Effect.mapError(storageFailed),
+              );
+            }
             // All of it is stored with the version, or a server stopped in between would start on
             // what was given up, or read on from the place of the last.
             yield* giveUp(input.id, loss).pipe(Effect.mapError(storageFailed));
