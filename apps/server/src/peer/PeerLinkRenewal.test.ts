@@ -172,10 +172,11 @@ it.effect("a link that is not made again leaves the one that worked", () =>
       // It signs in, then its calls are refused: the new link does not work.
       yield* Ref.set(b.refusingCalls, true);
       const refused = yield* linkTo(a.links, b).pipe(Effect.flip);
-      expect(refused.reason).toBe("unreachable");
+      expect(refused).toMatchObject({ _tag: "PeerLinkError", reason: "unreachable" });
       yield* Ref.set(b.refusingCalls, false);
       expect((yield* a.caller).sessionId).toBe(first);
       // The access it was given is not left behind either.
+      yield* a.links.closeReplaced;
       expect(yield* sessionIds(b)).toEqual([first]);
       expect(yield* a.toClose).toEqual([]);
     }),
@@ -191,15 +192,17 @@ it.effect("a link stopped halfway leaves the one that worked, and no other acces
       const [first] = yield* sessionIds(b);
 
       const reached = yield* Deferred.make<void>();
+      const answer = yield* Deferred.make<void>();
       yield* Ref.set(
         b.beforeCall,
-        Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never)),
+        Deferred.succeed(reached, undefined).pipe(Effect.andThen(Deferred.await(answer))),
       );
       const linking = yield* linkTo(a.links, b).pipe(Effect.forkScoped);
       yield* Deferred.await(reached);
       expect(yield* sessionIds(b)).toHaveLength(2);
       yield* Ref.set(b.beforeCall, Effect.void);
       yield* Fiber.interrupt(linking);
+      yield* Deferred.succeed(answer, undefined);
 
       expect((yield* a.caller).sessionId).toBe(first);
       yield* a.links.closeReplaced;
@@ -292,6 +295,7 @@ it.effect("a call on its way while the link is made again gets its answer", () =
       const held = yield* a.hold.pipe(Effect.forkScoped);
       yield* Deferred.await(b.held);
       yield* linkTo(a.links, b);
+      expect(yield* sessionIds(b)).not.toContain(first);
       yield* Deferred.succeed(b.release, undefined);
       expect((yield* Fiber.join(held)).sessionId).toBe(first);
       expect((yield* a.caller).sessionId).not.toBe(first);

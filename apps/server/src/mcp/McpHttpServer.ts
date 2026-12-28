@@ -173,7 +173,10 @@ export class McpClientAuthenticator extends Context.Service<
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<McpInvocationContext.McpInvocationScope | undefined>;
     /** Who a link session's workflow engine asks for. Undefined when it could not be read. */
-    readonly requesterOf: (sessionId: string) => Effect.Effect<LinkRequester | undefined>;
+    readonly requesterOf: (
+      sessionId: string,
+      workflowEngine: boolean,
+    ) => Effect.Effect<LinkRequester | undefined>;
   }
 >()("yunoo/mcp/McpHttpServer/McpClientAuthenticator") {}
 
@@ -357,7 +360,7 @@ const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   { status: 403, headers: { "cache-control": "no-store" } },
 );
 
-// Under another name the engine would miss the thread it opened, and open a second one.
+// Under another name the caller would miss the thread it opened, and open a second one.
 const requesterUnread = HttpServerResponse.jsonUnsafe(
   { error: "link_requester_unread", message: "Who asks could not be read. Try again." },
   { status: 503, headers: { "cache-control": "no-store" } },
@@ -473,9 +476,12 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const { automations, linkedEnvironments, workflows, threadGroups } = yield* settingsFlags;
     if (admitted.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     let limited = admitted;
-    // The engine alone is followed from link to link; everyone else there stays within this one.
-    if (admitted.client?.workflowEngine === true && Option.isSome(clients)) {
-      const requester = yield* clients.value.requesterOf(admitted.client.sessionId);
+    // A link made again is the same environment's once it proved the same key.
+    if (admitted.client?.linked === true && Option.isSome(clients)) {
+      const requester = yield* clients.value.requesterOf(
+        admitted.client.sessionId,
+        admitted.client.workflowEngine === true,
+      );
       if (requester === undefined) return requesterUnread;
       limited = {
         ...admitted,

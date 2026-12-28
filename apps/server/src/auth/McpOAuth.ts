@@ -620,10 +620,9 @@ export const layerMcpClientAuthenticator = Layer.effect(
     const environmentId = yield* environment.getEnvironmentId;
     const requesters = yield* LinkRequesters.LinkRequesters;
     return McpHttpServer.McpClientAuthenticator.of({
-      requesterOf: Effect.fn("McpHttpServer.McpClientAuthenticator.requesterOf")((sessionId) =>
-        requesters
-          .of(sessionId)
-          .pipe(
+      requesterOf: Effect.fn("McpHttpServer.McpClientAuthenticator.requesterOf")(
+        (sessionId, workflowEngine) =>
+          (workflowEngine ? requesters.of(sessionId) : requesters.known(sessionId)).pipe(
             Effect.catch((cause) =>
               Effect.logWarning("Could not read who a linked environment is.", { cause }).pipe(
                 Effect.as(undefined),

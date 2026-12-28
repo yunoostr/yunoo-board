@@ -113,11 +113,11 @@ const makeLinking = (
     Layer.build,
     Effect.map((context) => {
       const peer = Context.get(context, PeerMcpClient.PeerMcpClient);
-      const ask = (workflowEngine: boolean) =>
+      const ask = (workflowEngine: boolean, args: Record<string, unknown> = {}) =>
         peer.call({
           environmentId: box.environmentId,
           tool: "asked",
-          arguments: {},
+          arguments: args,
           limits: { runtimeMode: "full-access", interactionMode: "default" },
           ...(workflowEngine ? { workflowEngine } : {}),
           success: Asked,
@@ -128,6 +128,8 @@ const makeLinking = (
         sql: Context.get(context, SqlClient.SqlClient),
         asEngine: ask(true),
         asAgent: ask(false),
+        /** An agent's request that may have been sent before. */
+        asAgentAgain: ask(false, { clientRequestId: "again" }),
       };
     }),
   );
@@ -164,7 +166,7 @@ const proofFor = (peer: ServedPeer, key: ReturnType<typeof makeDpopKey>, token: 
     environmentId: box.environmentId,
   });
 
-it.effect("knows a workflow engine again over a new link, and nobody else", () =>
+it.effect("knows an environment again over a new link, and no other", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const b = yield* serveBox();
@@ -178,8 +180,8 @@ it.effect("knows a workflow engine again over a new link, and nobody else", () =
       const again = yield* a.asEngine;
       expect(again.namespace).toBe(`client:${first}`);
       expect(new Set(again.proven)).toEqual(new Set([first, second]));
-      // An agent's own calls stay with the link they go over.
-      expect(yield* a.asAgent).toEqual({ namespace: `client:${second}`, proven: [] });
+      // An agent's own calls too, so a request sent again there is the same one.
+      expect(yield* a.asAgent).toEqual(again);
 
       // Forgotten here and ended there, then linked with a new code.
       yield* a.links.unlink(box.environmentId);
@@ -222,6 +224,7 @@ it.effect(
         yield* linkTo(a.links, b);
         yield* a.asEngine;
         const held = [...new Set(yield* Ref.get(b.bearers))];
+        const [first] = yield* sessionIds(b);
         expect(held).toHaveLength(1);
 
         yield* Ref.set(b.descriptor, box);
@@ -237,8 +240,9 @@ it.effect(
           expectedEnvironmentId: box.environmentId,
         });
         expect(yield* Ref.get(claims.bearers)).not.toContain(held[0]);
-        const [first] = yield* sessionIds(b);
         expect((yield* b.requesters.of(first!)).provenSessions).toEqual([first]);
+        // The replaced access is closed there, where that link went.
+        expect(yield* sessionIds(b)).toEqual(new Set());
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -271,7 +275,11 @@ it.effect("sends no workflow call before the peer has answered about the key", (
       // The replay marker cannot be written there, so the proof is neither taken nor refused.
       yield* Ref.set(b.identityDown, true);
       expect((yield* Effect.flip(a.asEngine)).code).toBe("orchestration_error");
-      expect((yield* a.asAgent).proven).toEqual([]);
+      // An agent's read goes on without it, but not a request that may be a repeat.
+      expect((yield* a.asAgent).namespace).toMatch(/^client:/);
+      expect(yield* Effect.flip(a.asAgentAgain)).toEqual(
+        PeerMcpClient.transportFailure.keyNotChecked,
+      );
       yield* Ref.set(b.identityDown, false);
       expect((yield* a.asEngine).proven).toHaveLength(1);
     }),
@@ -429,7 +437,8 @@ it.effect("lets a new link stop what one worked at under its own name before its
     Effect.gen(function* () {
       const b = yield* serveBox();
       const key = makeDpopKey();
-      const [first, second, third] = yield* Effect.all([
+      const [first, second, third, fourth] = yield* Effect.all([
+        linkSession(b),
         linkSession(b),
         linkSession(b),
         linkSession(b),
@@ -440,7 +449,12 @@ it.effect("lets a new link stop what one worked at under its own name before its
       expect(own.requesterId).not.toBe(name);
       expect(yield* b.requesters.bind(second.sessionId, key.thumbprint)).toBe(own.requesterId);
       expect(yield* b.requesters.bind(third.sessionId, key.thumbprint)).toBe(name);
-      const all = new Set([first.sessionId, second.sessionId, third.sessionId]);
+      // An agent's call before the proof settles no name, so the engine still finds its steps.
+      expect((yield* b.requesters.known(fourth.sessionId)).requesterId).not.toBe(name);
+      expect(yield* b.requesters.bind(fourth.sessionId, key.thumbprint)).toBe(name);
+      const all = new Set(
+        [first, second, third, fourth].map((session): string => session.sessionId),
+      );
       for (const session of [first, second, third]) {
         const { provenSessions } = yield* b.requesters.of(session.sessionId);
         expect(new Set(provenSessions)).toEqual(all);

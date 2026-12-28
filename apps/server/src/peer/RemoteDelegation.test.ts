@@ -32,6 +32,7 @@ import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -70,6 +71,7 @@ import * as SourceControlRepositoryService from "../sourceControl/SourceControlR
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as PeerMcpClient from "./PeerMcpClient.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 import * as RemoteDelegation from "./RemoteDelegation.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
@@ -84,6 +86,8 @@ const laptop = descriptorOf("environment-laptop", "Laptop");
 const box = descriptorOf("environment-box", "Box", { runScopedThreadWait: true });
 /** The box on a version whose thread waits name the thread's latest answer, whoever sent it. */
 const olderBox = descriptorOf("environment-box", "Box");
+/** A box that knows an environment again over a new link, by its key. */
+const knowingBox = { ...box, capabilities: { ...box.capabilities, linkRequester: true } };
 const boxProject = ProjectId.make("project:box");
 const instanceId = ProviderInstanceId.make("codex");
 const driver = ProviderDriverKind.make("codex");
@@ -246,9 +250,8 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
-};
+const serveBox = (thread: BoxThread, descriptor = box) =>
+  servePeer(descriptor, boxToolkitLayer(thread));
 
 const boxRunId = RunId.make("run:box");
 const boxLaterRunId = RunId.make("run:box-later");
@@ -263,9 +266,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Effect.gen(function* () {
       if ((yield* Ref.get(thread.launched)) !== threadId) return null;
       const linkOrigin = yield* Ref.get(thread.linkOrigin);
+      const delegatedFrom = yield* Ref.get(thread.delegatedFrom);
+      const runtimeMode = (yield* Ref.get(thread.launchedWith))?.runtimeMode ?? "full-access";
       return {
-        ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
+        ...liveThreadShell(threadId, { runtimeMode }),
         projectId: boxProject,
+        ...(delegatedFrom === null ? {} : { delegatedFrom }),
         ...(linkOrigin === null ? {} : { linkOrigin }),
       };
     });
@@ -2608,6 +2614,114 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
       expect(yield* Ref.get(thread.stops)).toEqual(["thread.stop", "delegated-tasks"]);
       // The result here is still the cancel's.
       expect(yield* taskResult(after, delegated.taskId)).toMatchObject({ status: "cancelled" });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** A task the laptop's agent gave the box over a link with `access`. */
+const taskOverLink = Effect.fnUntraced(function* (access: "auto" | "full-access") {
+  const thread = yield* makeBoxThread;
+  const b = yield* serveBox(thread, knowingBox);
+  const offers = yield* SubscriptionRef.make<
+    ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+  >([]);
+  const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+  const a = yield* makeLaptop(database, offers);
+  yield* linkTo(a.links, b, access);
+  yield* seedParent(a);
+  return { a, b, thread };
+});
+
+it.effect.each(["auto", "full-access"] as const)(
+  "a task whose launch got no reply is asked for once, also over a link made again (%s)",
+  (access) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { a, b, thread } = yield* taskOverLink(access);
+        yield* Ref.set(thread.afterLaunch, Effect.die("the reply was lost"));
+        const lost = yield* a.call("delegate_task", {
+          task: "Run the full suite on the box.",
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: instanceId,
+            model: "gpt-5.4",
+          },
+          mode: "async",
+          clientRequestId: "suite-on-box",
+        });
+        expect(lost.isError).toBe(true);
+        const launched = yield* Ref.get(thread.launched);
+        expect(launched).not.toBeNull();
+        yield* Ref.set(thread.afterLaunch, Effect.void);
+
+        yield* linkTo(a.links, b, access);
+        const delegated = yield* delegateToBox(a);
+        expect(delegated.remoteChild.threadId).toBe(launched);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect.each(["auto", "approval-required"] as const)(
+  "a task goes on and can be stopped once its link is made again with %s access",
+  (access) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { a, b, thread } = yield* taskOverLink("auto");
+        const delegated = yield* delegateToBox(a);
+        yield* linkTo(a.links, b, access);
+
+        const running = yield* a.call("task_status", { taskId: delegated.taskId });
+        expect(running.structuredContent).toMatchObject({ status: "running" });
+        yield* a.call("task_cancel", { taskId: delegated.taskId });
+        expect(yield* Ref.get(thread.stops)).toEqual(["thread.stop", "delegated-tasks"]);
+        expect(yield* taskResult(a, delegated.taskId)).toMatchObject({
+          status: "cancelled",
+          result: "Cancelled.",
+        });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a task still followed over a link made again gives its answer here", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { a, b, thread } = yield* taskOverLink("auto");
+      const delegated = yield* delegateToBox(a);
+      yield* linkTo(a.links, b);
+      yield* Ref.set(thread.reply, "All green.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      expect(yield* taskResult(a, delegated.taskId)).toMatchObject({
+        status: "completed",
+        result: "All green.",
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("another machine's link never stops a task, whatever it calls itself", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { a, b, thread } = yield* taskOverLink("auto");
+      const delegated = yield* delegateToBox(a);
+      const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+      yield* linkTo(Context.get(linking, PeerLinks.PeerLinks), b);
+      const refused = yield* Context.get(linking, PeerMcpClient.PeerMcpClient)
+        .call({
+          environmentId: box.environmentId,
+          tool: "yunoo_thread_interrupt",
+          arguments: { threadId: delegated.remoteChild.threadId, stop: true },
+          limits: { runtimeMode: "full-access", interactionMode: "default" },
+          sender: {
+            environmentId: laptop.environmentId,
+            threadId: parentThreadId,
+            title: "Laptop parent",
+          },
+          success: Schema.Struct({ status: Schema.String }),
+        })
+        .pipe(Effect.flip);
+      expect(refused.code).toBe("capability_denied");
+      expect(yield* Ref.get(thread.stops)).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
