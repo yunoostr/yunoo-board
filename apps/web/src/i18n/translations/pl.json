@@ -11534,7 +11534,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Wywołania jej adresu nie będą jej już uruchamiać.",
+  "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],

@@ -67,7 +67,9 @@ export function useLostText() {
             },
           )}`;
     return stopsCalls
-      ? [gt`Calls to its address will no longer start it.`, dropped].filter(Boolean).join(" ")
+      ? [gt`Its address will be deleted: calls to it will no longer start this task.`, dropped]
+          .filter(Boolean)
+          .join(" ")
       : dropped;
   };
 }

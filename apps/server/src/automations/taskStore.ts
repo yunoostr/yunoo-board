@@ -363,11 +363,21 @@ export const makeTaskStore = (input: {
       if (graph !== undefined && task !== null && leavesThread(before, task.row)) {
         yield* sql`UPDATE automation_tasks SET thread_id = NULL WHERE automation_id = ${id}`;
       }
+      const decoded = task === null ? Option.none() : yield* Effect.option(decodeRow(task.row));
+      // Its address and key go with the calls: started by them again, it gets new ones.
+      if (
+        graph !== undefined &&
+        Option.isSome(decoded) &&
+        decoded.value.schedule.type !== "webhook"
+      ) {
+        yield* sql`
+          UPDATE automation_tasks SET webhook_token = NULL, webhook_secret = NULL
+          WHERE automation_id = ${id}
+        `;
+      }
       // Only another time restarts the clock: changing the prompt neither delays a run nor repeats it.
       if (before === null || before.schedule_json !== task?.row.schedule_json) {
-        const decoded = task === null ? null : yield* Effect.option(decodeRow(task.row));
-        const next =
-          decoded === null || Option.isNone(decoded) ? null : nextRunAt(decoded.value, now);
+        const next = Option.isNone(decoded) ? null : nextRunAt(decoded.value, now);
         yield* sql`UPDATE automation_tasks SET next_run_at = ${next} WHERE automation_id = ${id}`;
       }
     }
