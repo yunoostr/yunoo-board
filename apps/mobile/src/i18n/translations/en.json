@@ -2378,8 +2378,6 @@
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Thread groups",
-  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "1c1929d5704758d3": "Linked environments",
   "c7bf5f50c9f01bd4": "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -7509,6 +7507,8 @@
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
+  "21827046383a713a": "Could not start",
+  "b4d05a8f69b520c7": "Out of the queue",
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
@@ -10834,6 +10834,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Author",
   "543181390566de04": "What it returned",
+  "7fca4f2e7626d5a2": "Planned time",
+  "9f4ebe9509570018": "Started late",
+  "ccdca51f0b3f2031": "Started by",
+  "b8015854d3985163": "Start time",
   "43b09b5c335f7564": "An answer",
   "d2d98313911a1fe2": "What it sent",
   "7fc107b7cd837e7b": "Cannot see what it watches: its account is not connected",
@@ -11553,10 +11557,6 @@
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -11627,10 +11627,6 @@
   "863dfb9980315e7c": "With a bot",
   "7c3bf162baeac199": "Without a bot",
   "76b93e1b30d08cb9": "Open a thread",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Your turn",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Threads",
   "68123866aa78d2ed": [
@@ -14587,6 +14583,13 @@
     " could not be reached for more than 7 days in all, and this step may still be running there."
   ],
   "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
+  "358b0e4fc863e253": [
+    "Look on ",
+    ["machine"],
+    " before you resume. Resuming then waits for ",
+    ["machine"],
+    " again."
+  ],
   "ec3dfc92e5d64016": [
     "The thread of this step is no longer on ",
     ["machine"],
@@ -14782,5 +14785,63 @@
   "708b1dde6171c5ee": [["count"], " machines cannot save"],
   "02a2c168c5ae3305": [["name"], " cannot save"],
   "4a2d1efa2d073d73": "Yunoo cannot save",
-  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves."
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
+  "47dac3444d320d41": "Waiting for your answer",
+  "e76a49b86c75799f": "Failed",
+  "1f42f237d92f5e2c": "Deleted",
+  "fc0d41e9fa5039e8": "Pull request closed",
+  "e7381988a698b3e9": "Your turn",
+  "29e84417e605e8b7": "Working",
+  "96dbf65ec6b89f1e": "Queued",
+  "5dd2b6fc2ff87e3f": "It will not start by itself.",
+  "1bdda3557e6beae6": "It will not start by itself: it is archived.",
+  "b6413f018e34bc0b": "It will not start by itself: it is settled.",
+  "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
+  "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
+  "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
+  "503ca4f9310e3a9c": [
+    "It will not start by itself: the pull request of “",
+    ["title"],
+    "” was closed without being merged."
+  ],
+  "3252d3d6c1c37fea": ["It will not start by itself: “", ["title"], "” is out of the queue."],
+  "3c191e6656eed394": "It starts by itself as soon as a place is free.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It waits for a place: ", ["name"], " already works on ", ["count"], " thread."],
+        "other": ["It waits for a place: ", ["name"], " already works on ", ["count"], " threads."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "It starts by itself.",
+  "47b0970bc42e7973": ["It starts by itself after “", ["title"], "”."],
+  "998820b1e263786a": ["It starts by itself after these ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "It starts by itself once these ",
+    ["count"],
+    " threads are done: pull request merged or, without one, thread settled."
+  ],
+  "b9eb994f8b8859d1": ["It starts by itself once you settle “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It starts by itself once the pull request of “", ["title"], "” is merged."],
+        "other": ["It starts by itself once the pull requests of “", ["title"], "” are merged."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
+  "7fe5aba70155eded": "Done",
+  "9102cb28311fb590": "In review",
+  "f12df4b987296293": "Stopped",
+  "ee97df78d0ea255d": "Replied",
+  "b78caf7208c153bf": "Failed: usage limit reached",
+  "74314e937c421c09": "Not started",
+  "81637e5d81ca080e": "Connecting",
+  "290697130e4e1406": "Reconnecting"
 }

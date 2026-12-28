@@ -3321,6 +3321,8 @@
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",
+  "21827046383a713a": "Kunde inte starta",
+  "b4d05a8f69b520c7": "Inte längre i kön",
   "bc5b3e98befaf0e5": ["Miljön ", ["environmentId"], " är offline."],
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
@@ -7523,6 +7525,18 @@
   "98fc8937fe327596": "Trådens titel får inte vara tom",
   "44d341907571bd4f": "Det gick inte att byta namn på tråden",
   "19180f7cff28da58": "Det gick inte att markera tråden som klar",
+  "8bede1e2bcf7f4cd": "Det gick inte att markera trådarna som klara",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd arbetar fortfarande. Den förblir öppen."],
+        "other": [["count"], " trådar arbetar fortfarande. De förblir öppna."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["”", ["title"], "” arbetar fortfarande. Den förblir öppen."],
   "a2443e01cb5501bc": "Det gick inte att markera tråden som ej klar",
   "99b72aeecee88e20": "Det gick inte att väcka tråden",
   "aaaf9d1c347e7d96": "Det gick inte att fästa tråden",
@@ -7659,12 +7673,26 @@
   "109d9b2e249f0b3b": "Vissa trådar kunde inte uppdateras",
   "69b4919df47f81df": "Kontrollera anslutningen och försök igen.",
   "e383e5fef833243b": "Byt namn på grupp",
+  "06d824749013e56a": "Ny tråd i gruppen",
+  "11808094777900f8": "Öppna gruppen igen",
+  "6e8a03b314b28718": "Avsluta grupp",
+  "215831c1ff3fa4da": "Bara gruppen försvinner. Trådarna finns kvar, och de som arbetar fortsätter.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Klara trådar: ", ["done"], " av ", ["count"]],
+        "other": ["Klara trådar: ", ["done"], " av ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " av ", ["count"]],
   "016a8894ec3445da": "Dela upp gruppen",
   "3f6d72fd4277b411": "Lägg till i grupp",
   "1d712cbfb1c36bc6": "Gruppnamn",
   "ab72d114d0d156a9": "Spara",
   "17a26127d9e6c769": "Skapa grupp",
-  "b1d47cb8da547ee1": "Trådarna stannar i sina nuvarande listor.",
   "91dd9851247de1ac": "den här miljön",
   "02158996aa76f7f1": "Söker…",
   "4fb8f22ba6bb3b31": "Sökningen misslyckades",
@@ -9633,7 +9661,6 @@
   "5720adb7685abf3b": "Inte känt i förväg",
   "9837760fcc366780": "Testet gick igenom här",
   "f534f0a31bee9139": "Något saknas",
-  "7ecdff2691687619": "En uppgift blir tom",
   "e41ca0c0c13ad401": ["Fortsätter med ”", ["name"], "”"],
   "18e59ad8bd829de9": "Automatiseringens steg",
   "d14a69aabac45068": "Zooma ut",
@@ -9693,24 +9720,6 @@
     ":"
   ],
   "3947010c65ccb2c6": ["”", ["name"], "”"],
-  "80ff80ab85b40f84": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Steget ",
-          ["steps"],
-          " använder något som det som startar automatiseringen aldrig ger: det blir tomt på den platsen."
-        ],
-        "other": [
-          "Stegen ",
-          ["steps"],
-          " använder något som det som startar automatiseringen aldrig ger: det blir tomt på den platsen."
-        ]
-      }
-    ]
-  ],
   "dc7e7191d4d0f65e": "inget mer skrivs",
   "4a22f0d1ddcf24d9": "Göra det på riktigt?",
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
@@ -9843,7 +9852,6 @@
   "9dc22774232e58d9": "Den här automatiseringen kunde inte läsas.",
   "f65a5f58a1a1ca3d": "Testa på ett annat",
   "9136d176885f47ad": "Testa på det",
-  "24873842ade524da": "Visa steget",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
   "e20c131d6ea42c01": "Dina ändringar körs inte än",
@@ -10047,7 +10055,6 @@
   "3cbf8b95cfbdd24b": ["Efter ett ”Nej” till ”", ["name"], "”"],
   "7faadb9a3821ed4d": "Inget annat tidigare steg kommer efter",
   "0951c78daa7555e6": "Hela automatiseringen",
-  "1af1c7b3f044511a": "Vad som blir tomt",
   "0bb3477fe4533a5d": [["name"], " föreslår en ändring"],
   "fa61f3c629164368": ["Förberett i sin tråd ", ["when"]],
   "dbce20cd99b17549": "Inget ändras innan du godkänner",
@@ -10386,17 +10393,11 @@
   "e65d38126fed2b8f": "Den här schemalagda uppgiften kan inte slås på just nu.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
   "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
-  "25ee0b26a1d408a5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Det som startar den ger aldrig ", ["infos"], ": det blir tomt på den platsen."],
-        "other": ["Det som startar den ger aldrig ", ["infos"], ": det blir tomt på de platserna."]
-      }
-    ]
+  "29a3d216caff1f8d": [
+    "Det som startar den ger aldrig ",
+    ["infos"],
+    ". Ta bort det som saknas eller välj en annan start."
   ],
-  "5f352a60c4b326b7": "Ta bort det som saknas eller välj en annan start.",
   "71498895a7e139b8": ["Ta bort ", ["infos"]],
   "3c7979e65b20b1be": "Välj boten som gör det.",
   "c95dfa2abf7e58f8": "Stegets inställningar",
@@ -10677,6 +10678,10 @@
   "61de31c970e377fb": "Författare",
   "d37430d49c7b81e2": "Tilldelade",
   "543181390566de04": "Vad det gav tillbaka",
+  "7fca4f2e7626d5a2": "Planerad tid",
+  "9f4ebe9509570018": "Startades sent",
+  "ccdca51f0b3f2031": "Startades av",
+  "b8015854d3985163": "Starttid",
   "43b09b5c335f7564": "Ett svar",
   "4e5991e52a293103": "(dess steg finns inte längre)",
   "d3dce76db36f3631": "(blir tomt)",
@@ -12546,6 +12551,17 @@
   "aceb78595febfcf9": "Skickat av Yunoo",
   "ded43a280aed9f20": "Öppna tråd",
   "7635dd64bbbe10ec": "Öppna automatisering",
+  "06223ec519337577": "Starta den här tråden först för att skriva i den",
+  "60950eaff77b1222": "Det gick inte att starta tråden",
+  "50fb32d957ddb309": "Väntar på",
+  "fbf22835aea56cad": "Sedan",
+  "ce2793f5cbdab865": "Svara",
+  "d22d2a79a27dcc7b": "Visa felet",
+  "8406448579abbb62": "Öppna tråden",
+  "bba1e3a22505b87f": "Startar …",
+  "3cbe2c0085e80233": "Starta nu",
+  "2d11c43556c2108b": "Lägg tillbaka i kön",
+  "b195bb265ce51ca1": "Ändra",
   "a5f0bcfda41e0b8c": "Fortsätt läsa upp",
   "945aec5c9eb93728": "Pausa uppläsningen",
   "e8390228d598643b": "Läs upp",
@@ -18267,6 +18283,10 @@
   "385b8dd75c6d4c5d": "Hur mycket boten får göra utan att fråga.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
+  "b24368adedb14af5": "Trådar samtidigt",
+  "67d95b1badf4921d": "Hur många av trådarna som boten har öppnat som den arbetar med samtidigt. De andra väntar i kön och startar av sig själva.",
+  "cafcfcef44d6c97c": "Färre trådar samtidigt",
+  "da583f96e4c5b5b7": "Fler trådar samtidigt",
   "c62bdb086fa144a4": "Minnesmapp",
   "7c755515d2f3b923": "En fil per ämne och datum, länkad från MEMORY.md.",
   "7a239ad2f0a2f18c": [
@@ -19852,8 +19872,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
-  "450a2adc716f74ab": "Håll den här datorns relaterade trådar samlade i sidofältet, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. När det är av behåller trådarna sina grupper, men inget visar dem.",
-  "2f50aa20dc2b1bf0": "Trådgrupper",
   "d15c3375b72fa1de": "Visa trådar i mappar på två rader: rubriken och därunder de objekt du placerar på sidofältets trådkort under Utseende.",
   "6601877529f4e924": "Mapprader på två rader",
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
@@ -21173,6 +21191,11 @@
   "a75a0689bcb3fae9": "Varje körning startar en ny session i den här tråden, utan kontext från tidigare körningar.",
   "5c4e7c23312b0d86": "Måltråd",
   "8b479a8cc85ec5d8": "Sök trådar",
+  "332189ae2033dfae": "Den här tråden startar efter",
+  "e2a3a4aa27b4d4d9": "Om ingen tråd är vald startar den så snart en plats är ledig.",
+  "82199f16002511da": "Den startar av sig själv när alla är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar.",
+  "9dd339243a3740ae": "Det finns ingen annan tråd att vänta på.",
+  "29c3ff141164c916": "Ingen tråd matchar.",
   "93b04434101c9bf1": "Sök bland alla trådar...",
   "541e21fa1e96b792": "Den schemalagda uppgiften är ofullständig",
   "e27927a14d0cbb8a": "Lägg till en titel, prompt, ett projekt och en modell.",
@@ -21941,7 +21964,6 @@
   "6d49999f19231b80": "Återställ",
   "5a0b65cefe9ba43f": "Layout · dra objekt för att flytta dem",
   "7a867ef413c4517b": "Mellanrum",
-  "0f7bd4a3bc5eb8e5": "En tråds status, till exempel Arbetar eller Klar, visas i stället för tiden. Om tiden är dold stannar statusen i slutet av översta raden.",
   "53943fffe1a49f5a": "Släpp ett objekt här för att dölja det.",
   "a6fdb122dbfc803d": "mellanrum",
   "fa7abddc6635a0c7": "Förhandsvisning",
@@ -23541,7 +23563,6 @@
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "fb5930b624619d64": "bots trådar sidofält lista läge workers subagenter",
   "743dda5e37bdd614": "beta mappar projektträd klassiskt sidofält",
-  "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
   "43eeee8c6cc810b8": "beta enkelt sidofält mapprader flera rader gren pull request detaljer",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "87826b0c9c56666e": "dölj verktygsanrop kommandon redigeringar sökningar arbetslogg aktivitet tyst chatt zen bara slutliga svar",
@@ -23893,16 +23914,7 @@
   ],
   "5b43574dce682f85": "Ett fel uppstod",
   "f923e3ed6cf7fd31": "Snooza tråd",
-  "9440a93941cd8f94": "Konfigurerar",
-  "9d97a7f9e1151ede": "Mål",
-  "a64bf8a49e0b84ca": "Arbetar",
-  "9842880493c5d4b3": "Väntar",
-  "4e36ecfa529e06a6": "Godkännande",
-  "853f8ef3cf7eddc8": "Indata",
-  "4e2cda7e59c8b279": "Begränsad",
-  "f2c2d92538d121a6": "Misslyckades",
   "615d2fdc0a93bb24": "Väckt",
-  "3289313a9cc92802": "Klar",
   "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -24791,6 +24803,13 @@
     " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
   ],
   "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "358b0e4fc863e253": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar. Sedan väntar körningen på ",
+    ["machine"],
+    " igen."
+  ],
   "ec3dfc92e5d64016": [
     "Stegets tråd finns inte längre på ",
     ["machine"],
@@ -25120,5 +25139,77 @@
   "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
   "02a2c168c5ae3305": [["name"], " kan inte spara"],
   "4a2d1efa2d073d73": "Yunoo kan inte spara",
-  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva.",
+  "47dac3444d320d41": "Väntar på ditt svar",
+  "e76a49b86c75799f": "Misslyckades",
+  "1f42f237d92f5e2c": "Borttagen",
+  "fc0d41e9fa5039e8": "Pull request stängd",
+  "e7381988a698b3e9": "Din tur",
+  "29e84417e605e8b7": "Arbetar",
+  "96dbf65ec6b89f1e": "I kö",
+  "5dd2b6fc2ff87e3f": "Den startar inte av sig själv.",
+  "1bdda3557e6beae6": "Den startar inte av sig själv: den är arkiverad.",
+  "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
+  "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
+  "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
+  "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
+  "503ca4f9310e3a9c": [
+    "Den startar inte av sig själv: pull requesten för ”",
+    ["title"],
+    "” stängdes utan att slås ihop."
+  ],
+  "3252d3d6c1c37fea": ["Den startar inte av sig själv: ”", ["title"], "” är inte längre i kön."],
+  "3c191e6656eed394": "Den startar av sig själv så snart en plats är ledig.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Den väntar på en plats: ", ["name"], " arbetar redan med ", ["count"], " tråd."],
+        "other": [
+          "Den väntar på en plats: ",
+          ["name"],
+          " arbetar redan med ",
+          ["count"],
+          " trådar."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Den startar av sig själv.",
+  "47b0970bc42e7973": ["Den startar av sig själv efter ”", ["title"], "”."],
+  "998820b1e263786a": ["Den startar av sig själv efter de här ", ["count"], " trådarna."],
+  "819c73af4bf26c6c": [
+    "Den startar av sig själv när de här ",
+    ["count"],
+    " trådarna är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar."
+  ],
+  "b9eb994f8b8859d1": ["Den startar av sig själv när du markerar ”", ["title"], "” som klar."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Den startar av sig själv när pull requesten för ”",
+          ["title"],
+          "” har slagits ihop."
+        ],
+        "other": [
+          "Den startar av sig själv när alla pull requests för ”",
+          ["title"],
+          "” har slagits ihop."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
+  "7fe5aba70155eded": "Klar",
+  "9102cb28311fb590": "Granskas",
+  "f12df4b987296293": "Stoppad",
+  "ee97df78d0ea255d": "Har svarat",
+  "b78caf7208c153bf": "Misslyckades: användningsgränsen har nåtts",
+  "74314e937c421c09": "Inte påbörjad",
+  "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
+  "33db9717f03232b4": "Oläst"
 }

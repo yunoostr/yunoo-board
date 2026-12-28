@@ -247,6 +247,12 @@ import {
   threadHandoffSendBlockReason,
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
+import { isThreadHeldInQueue } from "@yunoo/client-runtime/state/queued-thread";
+import {
+  QUEUED_THREAD_COMPOSER_REASON,
+  useQueuedThreadBannerItem,
+} from "./chat/QueuedThreadBanner";
+import { queuedThreadEntries } from "./chat/queuedThreadMessage";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -1577,7 +1583,8 @@ export default function ChatView(props: ChatViewProps) {
   const envLocked =
     Boolean(activeThread) &&
     isThreadEnvironmentLocked({
-      messageCount: activeMessageCount,
+      // A queued thread keeps its first message, and starts where that one says.
+      messageCount: isThreadHeldInQueue(serverThread) ? 1 : activeMessageCount,
       hasRuntime: activeRuntime !== null,
       activeProviderThreadId: serverThread?.activeProviderThreadId ?? null,
     });
@@ -1898,7 +1905,10 @@ export default function ChatView(props: ChatViewProps) {
         message,
       }) as const,
   );
-  const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
+  const queuedTimelineEntries = queuedThreadEntries(serverProjection?.thread);
+  const timelineEntries = isServerThread
+    ? (queuedTimelineEntries ?? serverTimelineEntries)
+    : draftTimelineEntries;
   const readPromptHistory = createPromptHistoryReader({
     threadRef: isServerThread ? routeThreadDetailRef : null,
     entries: timelineEntries,
@@ -3049,8 +3059,13 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const queuedThreadBannerItem = useQueuedThreadBannerItem(
+    activeThreadShell,
+    onOpenRelatedThreadStable,
+  );
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
+    const queuedItems = queuedThreadBannerItem === null ? [] : [queuedThreadBannerItem];
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -3131,6 +3146,7 @@ export default function ChatView(props: ChatViewProps) {
         ...heldSendItems,
         ...systemComposerBannerItems,
         ...handoffItems,
+        ...queuedItems,
       ];
     }
     return [
@@ -3144,6 +3160,7 @@ export default function ChatView(props: ChatViewProps) {
       ...heldSendItems,
       ...systemComposerBannerItems,
       ...handoffItems,
+      ...queuedItems,
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,
@@ -4068,7 +4085,7 @@ export default function ChatView(props: ChatViewProps) {
                   canOperateThread={canOperateThread}
                   threadDetailRef={routeThreadDetailRef}
                   entriesInput={timelineEntriesInput}
-                  draftEntries={isServerThread ? null : draftTimelineEntries}
+                  draftEntries={isServerThread ? queuedTimelineEntries : draftTimelineEntries}
                   activeThreadKey={activeThreadKey}
                   syncing={threadSyncPhase !== null}
                   detailLoading={threadDetailLoading}
@@ -4298,6 +4315,11 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 projectSelectionRequired={
                                   isLocalDraftThread && activeProject === null
+                                }
+                                closedReason={
+                                  isThreadHeldInQueue(activeThreadShell)
+                                    ? messages(QUEUED_THREAD_COMPOSER_REASON)
+                                    : null
                                 }
                                 phase={phase}
                                 canSteer={canSteer}

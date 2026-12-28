@@ -181,6 +181,13 @@ export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThr
   );
 }
 
+/** The quiet shells while `wanted`, else none: a view that rarely needs them must not follow all. */
+export function useQuietThreadShellsWhile(wanted: boolean): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(
+    wanted ? environmentThreadShells.quietThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
+  );
+}
+
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_SHELLS_ATOM : environmentThreadShells.childThreadInputsAtom(ref),
@@ -413,7 +420,7 @@ export function readEnvironmentSupportsAutoSettleOptOut(environmentId: Environme
   );
 }
 
-/** Whether the environment's Labs → Thread groups setting is on. */
+/** Off on a server from before groups left Labs, until its own setting is on, or by its policy. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
   return (
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings

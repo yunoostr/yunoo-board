@@ -20,7 +20,7 @@ const groupName = (title: string) => {
 };
 
 /**
- * A new group for an ungrouped thread and the thread it just launched or forked, named after it.
+ * A new group for an ungrouped thread and its first fork, named after it.
  * Undefined for a thread that thread lists show under another thread or run. The id is new each
  * time, so a thread the user took out of a group never rejoins the threads it left there.
  */

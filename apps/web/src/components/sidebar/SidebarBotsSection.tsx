@@ -4,7 +4,6 @@ import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import {
-  cloneElement,
   createContext,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -21,11 +20,19 @@ import {
   type ContextMenuSource,
   type EnvironmentId,
   type ScopedThreadRef,
+  type ThreadGroup,
 } from "@yunoo/contracts";
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
+import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 
-import { botFoldKey, botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
-import { contextMenuSourceOf } from "~/contextMenuSource";
+import {
+  botFoldKey,
+  botGroupKey,
+  botTaskKey,
+  botThreadGroupKey,
+  useBotListStore,
+} from "~/botListStore";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import {
@@ -39,12 +46,14 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
+import { useUiStateStore } from "~/uiStateStore";
 import { useDelayedStatus } from "~/hooks/useDelayedStatus";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
-import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
-import { BotAvatar, StillBotAvatar } from "../bots/BotAvatar";
+import { ThreadDot, useThreadDot } from "../ThreadDot";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { BotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
@@ -55,17 +64,20 @@ import {
   type BotMood,
   type BotThread,
   type BotTask,
+  type BotTaskGroup,
   botLine,
   botLineMessage,
   botTasks,
   botThreads,
   botsWaitedOn,
   formatBotTime,
+  groupBotTasks,
   isTaskOngoing,
   isWaiting,
   latestBotMessage,
   needsDecision as threadNeedsDecision,
   summarizeBotThreads,
+  taskDotThread,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -87,6 +99,17 @@ import {
 export interface BotThreadActions {
   onContextMenu: (
     threadRef: ScopedThreadRef,
+    position: { x: number; y: number },
+    source: ContextMenuSource,
+  ) => void;
+  /** The menu of a group's heading, for the bot whose threads it holds. */
+  onGroupContextMenu: (
+    target: {
+      readonly group: ThreadGroup;
+      readonly bot: { readonly environmentId: EnvironmentId; readonly id: BotId };
+      /** The threads under the heading. */
+      readonly threads: ReadonlyArray<BotThread>;
+    },
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
@@ -125,10 +148,18 @@ function BotThreadButton(props: {
   const { thread, status } = props;
   const waited = props.waitedOn(status);
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const dot = useThreadDot(status);
+  const localLastVisitedAt = useUiStateStore(
+    (state) => state.threadLastVisitedAtById[scopedThreadKey(threadRef)],
+  );
+  const isUnread = hasUnseenCompletion({
+    latestRun: thread.latestRun,
+    lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
+  });
   if (actions !== null && actions.renamingThreadKey === scopedThreadKey(threadRef)) {
     return (
       <div className="flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-0.5 text-sm">
-        <ThreadRowLeadingStatus thread={status} compact />
+        <ThreadDot {...dot} />
         <ThreadRenameInput
           title={actions.renamingTitle}
           onTitleChange={actions.onRenameTitleChange}
@@ -141,8 +172,10 @@ function BotThreadButton(props: {
   }
   const project = actions?.projectOf(thread) ?? null;
   const waits = isWaiting(status, waited);
-  // One tooltip per row, on hover and keyboard focus: the project, then whom the thread waits on.
+  // One tooltip per row, on hover and keyboard focus: the state, the project, then whom the thread
+  // waits on.
   const tooltip = [
+    dot.label,
     ...(project === null ? [] : [project.name]),
     ...(waits ? waited.map((bot) => gt`Waiting on ${{ names: bot.name }}`) : []),
   ].join("\n");
@@ -151,6 +184,7 @@ function BotThreadButton(props: {
       type="button"
       data-testid={props.testId ?? `sidebar-bot-thread-${thread.id}`}
       onClick={() => props.onOpenThread(threadRef)}
+      onKeyDown={openContextMenuFromKeyboard}
       onContextMenu={
         actions === null
           ? undefined
@@ -171,12 +205,9 @@ function BotThreadButton(props: {
   );
   const content = (
     <>
-      {/* Keeps the title in line with its neighbors when the thread has no status to show. */}
-      <span className="flex min-w-3.5 shrink-0">
-        <ThreadRowLeadingStatus thread={status} compact />
-      </span>{" "}
+      <ThreadDot {...dot} />{" "}
       <span className="flex min-w-0 flex-col">
-        <span className="truncate">{thread.title}</span>
+        <span className={cn("truncate", isUnread && "font-semibold")}>{thread.title}</span>
         {props.orphanOf == null ? null : (
           <span
             data-testid={`sidebar-bot-thread-orphan-${thread.id}`}
@@ -192,7 +223,14 @@ function BotThreadButton(props: {
           </span>
         )}
       </span>{" "}
-      {project === null && !waits && props.trailing === undefined ? null : (
+      {/* The row shows the dot alone; the tooltip and this text say the rest. */}
+      {isUnread ? <span className="sr-only">{gt`Unread`} </span> : null}
+      {waits ? (
+        <span className="sr-only">
+          {waited.map((bot) => gt`Waiting on ${{ names: bot.name }}`).join(", ")}{" "}
+        </span>
+      ) : null}
+      {project === null && props.trailing === undefined ? null : (
         <span className="ms-auto flex shrink-0 items-center gap-1">
           {project === null ? null : (
             <span data-testid={`sidebar-bot-thread-project-${thread.id}`} className="flex shrink-0">
@@ -206,22 +244,12 @@ function BotThreadButton(props: {
               <span className="sr-only">{project.name}</span>
             </span>
           )}{" "}
-          {waits ? (
-            <span className="flex shrink-0 items-center gap-0.5">
-              {waited.map((bot) => (
-                <WaitedBotFace key={bot.id} environmentId={thread.environmentId} bot={bot} />
-              ))}
-            </span>
-          ) : (
-            props.trailing
-          )}
+          {props.trailing}
         </span>
       )}
     </>
   );
-  return tooltip === "" ? (
-    cloneElement(button, {}, content)
-  ) : (
+  return (
     <SharedTooltipTrigger
       render={button}
       label={tooltip}
@@ -230,22 +258,6 @@ function BotThreadButton(props: {
     >
       {content}
     </SharedTooltipTrigger>
-  );
-}
-
-/** The face of a bot the thread waits on, moving with that bot's mood; the row's tooltip names it. */
-function WaitedBotFace(props: { environmentId: EnvironmentId; bot: ShownBot }) {
-  const gt = useGT();
-  const mood = useBotMood(botThreads(useVisibleThreadShells(), props.environmentId, props.bot.id));
-  return (
-    <span
-      role="img"
-      aria-label={gt`Waiting on ${{ names: props.bot.name }}`}
-      data-testid={`sidebar-bot-thread-waited-${props.bot.id}`}
-      className="flex shrink-0"
-    >
-      <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={20} state={mood} />
-    </span>
   );
 }
 
@@ -269,7 +281,7 @@ function BotTaskRow(props: {
         <div className="min-w-0 flex-1">
           <BotThreadButton
             thread={thread}
-            status={open ? thread : taskStatusThread(props.task)}
+            status={open ? thread : taskDotThread(props.task)}
             waitedOn={props.waitedOn}
             orphanOf={orphan}
             dimmed={dimmed}
@@ -317,6 +329,102 @@ function BotTaskRow(props: {
                 onOpenThread={props.onOpenThread}
               />
             </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+/** The dot of a thread that calls for the user from inside a folded group. */
+function CallDot(props: { thread: BotThread }) {
+  return <ThreadDot {...useThreadDot(props.thread)} />;
+}
+
+/** A thread group of a bot: its heading, and all its threads while it is open. */
+function BotThreadGroup(props: {
+  environmentId: EnvironmentId;
+  botId: BotId;
+  tasks: BotTaskGroup;
+  waitedOn: (thread: BotThread) => ReadonlyArray<ShownBot>;
+  onOpenThread: (threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const actions = use(BotThreadActionsContext);
+  const { group, tasks, doneCount, finished, calls } = props.tasks;
+  const key = botThreadGroupKey(props.environmentId, props.botId, group.id);
+  const open = useBotListStore((state) => state.openThreadGroups[key]) ?? !finished;
+  const setOpen = useBotListStore((state) => state.setThreadGroupOpen);
+  const count = tasks.length;
+  const progress = gt`${plural(
+    { count },
+    {
+      one: part`${{ done: doneCount }} of ${{ count }} thread done`,
+      other: part`${{ done: doneCount }} of ${{ count }} threads done`,
+    },
+  )}`;
+  const heading = (
+    <button
+      type="button"
+      aria-expanded={open}
+      data-testid={`sidebar-bot-thread-group-${group.id}`}
+      onClick={() => setOpen(key, !open)}
+      onKeyDown={openContextMenuFromKeyboard}
+      onContextMenu={
+        actions === null
+          ? undefined
+          : (event) => {
+              event.preventDefault();
+              actions.onGroupContextMenu(
+                {
+                  group,
+                  bot: { environmentId: props.environmentId, id: props.botId },
+                  threads: tasks.map((task) => task.thread),
+                },
+                { x: event.clientX, y: event.clientY },
+                contextMenuSourceOf(event),
+              );
+            }
+      }
+      className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+    />
+  );
+  return (
+    <li className="mt-1 list-none">
+      <SharedTooltipTrigger
+        render={heading}
+        label={`${group.name}\n${progress}`}
+        side="right"
+        className="whitespace-pre-line"
+      >
+        {/* As wide as a thread's dot, so the name lines up with the titles below. */}
+        <span aria-hidden className="flex w-3.5 shrink-0 justify-center">
+          <ChevronDownIcon className={cn("size-3 transition-transform", !open && "-rotate-90")} />
+        </span>
+        <span className="min-w-0 truncate">{group.name}</span>{" "}
+        <span className="ms-auto flex shrink-0 items-center gap-1.5 tabular-nums">
+          {open
+            ? null
+            : calls.map((thread) => (
+                <CallDot key={`${thread.environmentId}:${thread.id}`} thread={thread} />
+              ))}{" "}
+          <span aria-hidden>
+            {gt({
+              context: "how many threads of a group are done",
+            })`${{ done: doneCount }} of ${{ count }}`}
+          </span>
+          <span className="sr-only">{progress}</span>
+        </span>
+      </SharedTooltipTrigger>
+      {open ? (
+        <ul className="flex flex-col gap-px">
+          {tasks.map((task) => (
+            <BotTaskRow
+              key={task.thread.id}
+              task={task}
+              waitedOn={props.waitedOn}
+              onOpenThread={props.onOpenThread}
+            />
           ))}
         </ul>
       ) : null}
@@ -408,6 +516,7 @@ function BotRow(props: {
   jumpLabel: string | null;
 }) {
   const gt = useGT();
+  const { environmentId } = props;
   const [showDone, setShowDone] = useState(false);
   const foldKey = botFoldKey(props.environmentId, props.bot.id);
   const collapsed = useBotListStore((state) => state.collapsedBots.includes(foldKey));
@@ -508,10 +617,11 @@ function BotRow(props: {
           locale,
           yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
         });
-  const ongoing = props.tasks.filter((task) =>
-    isTaskOngoing(task, isWaiting(taskStatusThread(task), waitedOn(taskStatusThread(task)))),
-  );
-  const done = props.tasks.filter((task) => !ongoing.includes(task));
+  const waitsOnBot = (task: BotTask) =>
+    isWaiting(taskStatusThread(task), waitedOn(taskStatusThread(task)));
+  const { ungrouped, groups: threadGroups } = groupBotTasks(props.tasks, waitsOnBot);
+  const ongoing = ungrouped.filter((task) => isTaskOngoing(task, waitsOnBot(task)));
+  const done = ungrouped.filter((task) => !ongoing.includes(task));
   const trailing =
     props.jumpLabel !== null ? (
       <JumpHintBadge label={props.jumpLabel} />
@@ -675,6 +785,18 @@ function BotRow(props: {
               </button>
             </li>
           )}
+          {environmentId === null
+            ? null
+            : threadGroups.map((tasks) => (
+                <BotThreadGroup
+                  key={tasks.group.id}
+                  environmentId={environmentId}
+                  botId={props.bot.id}
+                  tasks={tasks}
+                  waitedOn={waitedOn}
+                  onOpenThread={props.onOpenThread}
+                />
+              ))}
         </ul>
       )}
     </li>
@@ -721,7 +843,9 @@ function EnvironmentBotList(props: {
     shown(ids).map((id) => {
       const bot = byId.get(id);
       if (bot === undefined) return null;
-      const tasks = botTasks(threads, environmentId, bot.id, bot.mainThreadId);
+      const tasks = botTasks(threads, environmentId, bot.id, bot.mainThreadId, {
+        settledInGroups: true,
+      });
       // Whatever project is chosen: the chat is in none.
       const main = shells.find(
         (thread) =>

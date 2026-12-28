@@ -5,7 +5,7 @@ import {
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
-import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import type { BotTask, BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
@@ -160,7 +160,7 @@ function BotPageContent(props: {
   readonly entry: DirectoryBot;
   readonly onNewTask: (() => void) | null;
   readonly list: ReturnType<typeof useBotPageTasks>;
-  readonly renderTask: (thread: BotThread) => ReactNode;
+  readonly renderTask: (task: BotTask) => ReactNode;
 }) {
   const gt = useGT();
   const { entry, list } = props;
@@ -176,7 +176,7 @@ function BotPageContent(props: {
           {gt`${{ name }} has no task yet.`}
         </Text>
       ) : (
-        list.tasks.map((thread) => <View key={thread.id}>{props.renderTask(thread)}</View>)
+        list.tasks.map((task) => <View key={task.thread.id}>{props.renderTask(task)}</View>)
       )}
       {list.hasMore ? (
         <View className="px-5 pt-2">
@@ -209,7 +209,7 @@ function BotPageScroll(props: {
   const threadSelection = useWithoutBotSelection({
     selection,
     onSelectionChange: setSelection,
-    threads: list.tasks,
+    threads: list.tasks.map(({ thread }) => thread),
     visible: props.interactive,
     now,
     actions: rows.actions,
@@ -222,14 +222,14 @@ function BotPageScroll(props: {
           entry={props.entry}
           onNewTask={props.onNewTask}
           list={list}
-          renderTask={(thread) => (
+          renderTask={(task) => (
             <BotTaskReadOnlyRow
-              thread={thread}
+              task={task}
               now={now}
               onPress={() =>
                 openThread({
-                  environmentId: String(thread.environmentId),
-                  threadId: String(thread.id),
+                  environmentId: String(task.thread.environmentId),
+                  threadId: String(task.thread.id),
                 })
               }
             />
@@ -253,7 +253,7 @@ function BotPageScroll(props: {
                   entry={props.entry}
                   onNewTask={props.onNewTask}
                   list={list}
-                  renderTask={(thread) => <BotTaskRow thread={thread} now={now} />}
+                  renderTask={(task) => <BotTaskRow task={task} now={now} />}
                 />
               </ScreenScrollView>
             </GestureDetector>

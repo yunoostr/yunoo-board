@@ -31,13 +31,7 @@ import {
 import { ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { useProposalText } from "./AutomationProposalCanvas";
 import { type ToldChain, type ToldPath, wholeAutomation } from "./automationReview.logic";
-import {
-  Changes,
-  EmptyInfos,
-  Section,
-  useProposalBotName,
-  useProposalNeeds,
-} from "./AutomationReviewPanel";
+import { Changes, Section, useProposalBotName, useProposalNeeds } from "./AutomationReviewPanel";
 import { useProblemText, useRefusalText } from "./AutomationStepPanel";
 import { servicePresentation } from "./automationStepText";
 
@@ -235,7 +229,6 @@ function TurnOn(
         </DialogHeader>
         <DialogPanel>
           <div className="flex flex-col gap-6">
-            <EmptyInfos graph={read.graph} nameOf={nameOf} />
             <Section title={gt`What it will do`}>
               <WholeAutomation graph={read.graph} services={services} bots={bots} nameOf={nameOf} />
             </Section>

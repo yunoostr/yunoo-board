@@ -81,6 +81,8 @@ export function useComposerAttachmentIntake(input: {
   readonly supportsQuestionAttachments: boolean;
   readonly isLiteralPendingAnswer: boolean;
   readonly projectSelectionRequired: boolean;
+  /** The composer takes no message, so nothing can be attached to one. */
+  readonly composerClosed: boolean;
   readonly questionAttachmentTarget: DraftId | null;
   readonly attachmentTargetKey: string;
   readonly fileStagingLimit: number | null;
@@ -126,6 +128,7 @@ export function useComposerAttachmentIntake(input: {
     supportsQuestionAttachments,
     isLiteralPendingAnswer,
     projectSelectionRequired,
+    composerClosed,
     questionAttachmentTarget,
     attachmentTargetKey,
     fileStagingLimit,
@@ -160,7 +163,14 @@ export function useComposerAttachmentIntake(input: {
     },
   ): Promise<{ readonly inserted: boolean; readonly staged: number }> => {
     const notStaged = { inserted: false, staged: 0 };
-    if (!activeThreadId || files.length === 0 || isRevertingCheckpointRef.current) return notStaged;
+    if (
+      !activeThreadId ||
+      composerClosed ||
+      files.length === 0 ||
+      isRevertingCheckpointRef.current
+    ) {
+      return notStaged;
+    }
     if (
       pendingUserInputs.length > 0 &&
       (!supportsQuestionAttachments ||

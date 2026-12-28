@@ -16,6 +16,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2OriginBot,
   type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadShellQueue,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
   OrchestratorMcpFailure,
@@ -48,6 +49,7 @@ import {
   type OrchestratorMcpThreadListInput,
   type OrchestratorMcpThreadListItem,
   type OrchestratorMcpThreadListResult,
+  type OrchestratorMcpThreadQueue,
   type OrchestratorMcpThreadReadInput,
   type OrchestratorMcpThreadReadResult,
   type OrchestratorMcpThreadRun,
@@ -94,6 +96,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
@@ -143,8 +146,8 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
-import { isOwnStep } from "./linkOrigin.ts";
-import * as SpawnGroup from "./spawnGroup.ts";
+import { assertSameLink, isOwnStep } from "./linkOrigin.ts";
+import { newThreadLinks, newThreadGroupId } from "./newThreadLinks.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import {
   refuseAgentModePick,
@@ -1076,11 +1079,51 @@ function threadPullRequests(
 
 // Awaited background work keeps a thread live after its turn ends, as auto-settle and the sidebar treat it.
 function threadStatus(shell: OrchestrationV2ThreadShell): OrchestratorMcpThreadListItem["status"] {
+  if (isThreadQueued(shell)) return "queued";
   if (shell.activityRunStatus != null) return shell.activityRunStatus;
   if (shell.status === "failed") return shell.status;
   return backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])
     ? "waiting"
     : shell.status;
+}
+
+const QUEUE_REASONS = {
+  threads: "waits_for_threads",
+  place: "waits_for_place",
+  blocked: "blocked",
+  start_failed: "start_failed",
+  removed: "removed",
+} as const;
+
+/** Why a thread has not started, as its `queue` field. Nothing for one that has. */
+function threadQueueField(queue: OrchestrationV2ThreadShellQueue | null | undefined): {
+  readonly queue?: OrchestratorMcpThreadQueue;
+} {
+  if (queue == null) return {};
+  const { hold } = queue;
+  const stateOf = (threadId: ThreadId) => {
+    switch (hold.type) {
+      case "threads":
+        return hold.threadIds.includes(threadId) ? "unfinished" : "finished";
+      case "blocked":
+        return hold.blockers.find((blocker) => blocker.threadId === threadId)?.reason;
+      case "place":
+      case "start_failed":
+        return "finished";
+      case "removed":
+        return undefined;
+    }
+  };
+  return {
+    queue: {
+      reason: QUEUE_REASONS[hold.type],
+      waitsFor: queue.waitsFor.map(({ threadId, title }) => {
+        const state = stateOf(threadId);
+        return { threadId, title, ...(state === undefined ? {} : { state }) };
+      }),
+      ...(hold.type === "start_failed" ? { message: hold.message } : {}),
+    },
+  };
 }
 
 const LIVE_LISTED_THREAD_STATUSES: ReadonlySet<OrchestratorMcpThreadListItem["status"]> = new Set([
@@ -1104,6 +1147,7 @@ function listItemFromShell(
     createdBy: shell.createdBy,
     creationSource: shell.creationSource,
     status: threadStatus(shell),
+    ...threadQueueField(shell.queue),
     latestRunId: shell.latestRunId,
     providerInstanceId: shell.modelSelection.instanceId,
     model: shell.modelSelection.model,
@@ -1156,6 +1200,7 @@ function threadDetail(
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
     status: threadStatus(shell),
+    ...threadQueueField(shell.queue),
     latestRunId: shell.latestRunId,
     activeRunId: detailActiveRunId(shell, projection),
     providerInstanceId: projection.thread.modelSelection.instanceId,
@@ -1725,6 +1770,36 @@ const make = Effect.gen(function* () {
     const run = runs.find(({ id }) => id === message?.runId);
     return run === undefined ? null : { runId: run.id, messageId: message?.id };
   });
+
+  /** Stops what a step's turn, itself stopped or over, leaves at work, and says whether a person's was spared. */
+  const stopWorkOfTurn = Effect.fn("OrchestratorMcpService.stopWorkOfTurn")(
+    function* (
+      input: Parameters<
+        ThreadManagementService.ThreadManagementService["Service"]["stopWorkOfTurn"]
+      >[0],
+      limits: Omit<NonNullable<(typeof DispatchModeLimit)["Service"]>, "refused">,
+    ) {
+      const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
+      return yield* threadManagement
+        .stopWorkOfTurn(input)
+        .pipe(Effect.provideService(DispatchModeLimit, { ...limits, refused }));
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.tapError((error) =>
+          Effect.logWarning("orchestrator-mcp.turn-work-stop-failed", {
+            threadId: input.threadId,
+            error,
+          }),
+        ),
+        Effect.mapError(() =>
+          failure(
+            "orchestration_error",
+            `Unable to stop all that thread ${input.threadId} delegated.`,
+          ),
+        ),
+      ),
+  );
 
   /** What the linked environment that runs this thread's workflow reads of it, never its contents. */
   const workflowStepOf = Effect.fn("OrchestratorMcpService.workflowStepOf")(
@@ -3787,258 +3862,344 @@ const make = Effect.gen(function* () {
         const accepted = yield* Effect.forEach(input.threads, (_, index) =>
           threadManagement.hasReceipt(createCommandId(index)),
         );
-        // A thread that names a project starts there. All are checked first: one refused, none starts.
-        // A retry of an accepted thread replays it and skips these checks, which the project may
-        // no longer pass (a base branch deleted since), as `yunoo_thread_launch` does.
+        const createThreadId = (index: number) => stableThreadId({ scope, requestKey: key, index });
+        // Everything a call can be refused for is checked first: one refused, none starts.
+        // A retry of an accepted thread replays it and skips these checks, which it may no longer
+        // pass (a base branch or an awaited thread deleted since), as `yunoo_thread_launch` does.
+        const { links, order } = yield* newThreadLinks({
+          threads: input.threads,
+          threadIdOf: createThreadId,
+        });
+        if (
+          scope.threadGroups !== true &&
+          input.threads.some(({ group }, index) => group !== undefined && !accepted[index])
+        )
+          return yield* failure(
+            "capability_denied",
+            "Thread groups are off on this machine. No thread was created. Call again without `group`.",
+          );
+        const awaited = new Map<ThreadId, number>();
+        links.forEach(({ existing }, index) => {
+          if (accepted[index] === true) return;
+          for (const threadId of existing) if (!awaited.has(threadId)) awaited.set(threadId, index);
+        });
+        if (awaited.size > 0) {
+          const caller =
+            (yield* threadManagement
+              .getThreadShell(scope.thread.threadId)
+              .pipe(Effect.mapError(threadManagementFailure))) ?? undefined;
+          for (const [threadId, index] of awaited) {
+            const shell = yield* threadManagement
+              .getThreadShell(threadId)
+              .pipe(Effect.mapError(threadManagementFailure));
+            if (shell === null || shell.deletedAt !== null)
+              return yield* threadNotFound(
+                threadManagement,
+                scope,
+                threadId,
+                `Thread ${index + 1}: "${threadId}" in \`after\` is neither a \`key\` of this call nor a thread. No thread was created.`,
+              );
+            // Waiting for a thread takes the same rights as managing it.
+            yield* assertTargetWithinLimits(parent.thread, shell, scope.client).pipe(
+              Effect.andThen(assertSameLink({ scope, caller }, shell)),
+              Effect.mapError((error) =>
+                failure(
+                  error.code,
+                  `Thread ${index + 1} cannot wait for "${shell.title}". No thread was created. ${error.message}`,
+                ),
+              ),
+            );
+          }
+        }
         const placements = yield* Effect.forEach(input.threads, (request, index) =>
           request.projectId === undefined || accepted[index] === true
             ? Effect.undefined
             : projectPlacement(request.projectId, request.prompt, botId, index),
         );
-        const created = yield* Effect.forEach(
-          input.threads,
-          (request, index) =>
-            Effect.gen(function* () {
-              const placement = placements[index];
-              // The target resolves against the project the thread runs in.
-              const home =
-                placement === undefined
-                  ? parent
-                  : { thread: { ...parent.thread, projectId: placement.project.id } };
-              const commandId = createCommandId(index);
-              const threadId = stableThreadId({
-                scope,
-                requestKey: key,
-                index,
-              });
-              const isRetryOfAcceptedCreation = accepted[index] === true;
-              const committedThread = isRetryOfAcceptedCreation
-                ? yield* threadManagement
-                    .getThreadShell(threadId)
-                    .pipe(Effect.mapError(threadManagementFailure))
-                : null;
-              const target = yield* resolveTargetRechecking({
-                parent: home,
-                target:
-                  committedThread === null
-                    ? request.target
-                    : {
-                        ...request.target,
-                        providerInstanceId: committedThread.modelSelection.instanceId,
-                      },
-                providers,
-                cwd: placement?.project.workspaceRoot ?? cwd,
-                skipProjectEnablementFilter: isRetryOfAcceptedCreation,
-                skipAgentModeRefusal: isRetryOfAcceptedCreation,
-              });
-              const runtimeMode = yield* resolveRuntimeMode(
-                parent.thread.runtimeMode,
-                request.runtimeMode,
-                target,
-              );
-              const interactionMode = yield* resolveInteractionMode(
-                parent.thread.interactionMode,
-                request.interactionMode,
-              );
-              yield* assertTargetEnabledForProject(home, commandId, target);
-              yield* inheritChain(scope.thread.threadId, threadId);
-              const title = threadTitle({
-                parentTitle: parent.thread.title,
-                prompt: request.prompt,
-                title: request.title,
-                index,
-              });
-              const initialMessage =
-                request.prompt === undefined
-                  ? undefined
+        const planned = yield* Effect.forEach(input.threads, (request, index) =>
+          Effect.gen(function* () {
+            const placement = placements[index];
+            // The target resolves against the project the thread runs in.
+            const home =
+              placement === undefined
+                ? parent
+                : { thread: { ...parent.thread, projectId: placement.project.id } };
+            const commandId = createCommandId(index);
+            const threadId = createThreadId(index);
+            const isRetryOfAcceptedCreation = accepted[index] === true;
+            const committedThread = isRetryOfAcceptedCreation
+              ? yield* threadManagement
+                  .getThreadShell(threadId)
+                  .pipe(Effect.mapError(threadManagementFailure))
+              : null;
+            const target = yield* resolveTargetRechecking({
+              parent: home,
+              target:
+                committedThread === null
+                  ? request.target
                   : {
-                      senderThreadId: scope.thread.threadId,
-                      messageId: stableMessageId({
-                        scope,
-                        requestKey: key,
-                        index,
-                      }),
-                      text: request.prompt,
-                      attachments: [],
-                    };
-              const created = yield* threadManagement
-                .dispatch({
-                  type: "thread.create",
-                  createdBy: "agent",
-                  creationSource: "mcp",
-                  commandId,
-                  threadId,
-                  projectId: home.thread.projectId,
-                  title,
-                  ...(request.title?.trim() ? { titleRenamed: true } : {}),
-                  modelSelection: target.modelSelection,
-                  runtimeMode,
-                  interactionMode,
-                  // In another project, the run prepares its own workspace before it starts.
-                  branch: placement === undefined ? parent.thread.branch : null,
-                  worktreePath: placement === undefined ? parent.thread.worktreePath : null,
-                  ...(parent.thread.toolOverrides === undefined
-                    ? {}
-                    : { toolOverrides: parent.thread.toolOverrides }),
-                  ...(botId === undefined ? {} : { botId }),
-                  ...(originBot === undefined ? {} : { originBot }),
-                  spawnedBy: { threadId: scope.thread.threadId },
-                  ...(parent.thread.linkOrigin === undefined
-                    ? {}
-                    : { linkOrigin: parent.thread.linkOrigin }),
-                  ...(initialMessage === undefined
-                    ? {}
-                    : {
-                        initialMessage:
-                          placement === undefined
-                            ? initialMessage
-                            : { ...initialMessage, workspaceStrategy: placement.workspaceStrategy },
-                      }),
-                  // A bot works on a few threads at once; the others wait for a place.
-                  ...(botId === undefined || initialMessage === undefined
-                    ? {}
-                    : { queue: { waitsFor: [] } }),
-                })
-                .pipe(
-                  Effect.mapError((error) =>
-                    failure(
-                      "orchestration_error",
-                      `Unable to create thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                    ),
-                  ),
-                );
-              // A receipt can appear after target resolution; use the committed thread's selection.
-              const resolvedModelSelection = (yield* threadManagement
-                .getThreadRecords(threadId, [])
-                .pipe(Effect.mapError(threadManagementFailure))).thread.modelSelection;
-              // A replay tells what the first call created, which can be older than the queue.
-              const queued = created.storedEvents.some(
-                ({ event }) => event.type === "thread.created" && event.payload.queue != null,
-              );
-              // The queue looks again by itself, so a failure here only delays the start.
-              if (queued)
-                yield* threadQueue.advance.pipe(
-                  Effect.catch((cause) =>
-                    Effect.logWarning("a new thread stays in the queue for now", {
-                      threadId,
-                      cause,
-                    }),
-                  ),
-                );
-              // A replayed creation that carried no prompt has no run yet.
-              if (
-                initialMessage !== undefined &&
-                !queued &&
-                !created.storedEvents.some(({ event }) => event.type === "run.created")
-              ) {
-                const currentParent = (yield* loadThreadRecords(scope.thread.threadId, [])).thread;
-                const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
-                yield* threadManagement
-                  .dispatch({
-                    ...initialMessage,
-                    type: "message.dispatch",
-                    createdBy: "agent",
-                    creationSource: "mcp",
-                    commandId: stableCommandId({
+                      ...request.target,
+                      providerInstanceId: committedThread.modelSelection.instanceId,
+                    },
+              providers,
+              cwd: placement?.project.workspaceRoot ?? cwd,
+              skipProjectEnablementFilter: isRetryOfAcceptedCreation,
+              skipAgentModeRefusal: isRetryOfAcceptedCreation,
+            });
+            const runtimeMode = yield* resolveRuntimeMode(
+              parent.thread.runtimeMode,
+              request.runtimeMode,
+              target,
+            );
+            const interactionMode = yield* resolveInteractionMode(
+              parent.thread.interactionMode,
+              request.interactionMode,
+            );
+            yield* assertTargetEnabledForProject(home, commandId, target);
+            const title = threadTitle({
+              parentTitle: parent.thread.title,
+              prompt: request.prompt,
+              title: request.title,
+              index,
+            });
+            const initialMessage =
+              request.prompt === undefined
+                ? undefined
+                : {
+                    senderThreadId: scope.thread.threadId,
+                    messageId: stableMessageId({
                       scope,
                       requestKey: key,
-                      operation: "dispatch-thread",
                       index,
                     }),
-                    threadId,
-                    modelSelection: resolvedModelSelection,
-                    dispatchMode:
-                      placement === undefined
-                        ? { type: "start_immediately" }
-                        : { type: "defer_start", workspaceStrategy: placement.workspaceStrategy },
-                  })
-                  .pipe(
-                    Effect.provideService(DispatchModeLimit, {
-                      runtimeMode: currentParent.runtimeMode,
-                      interactionMode: currentParent.interactionMode,
-                      refused,
+                    text: request.prompt,
+                    attachments: [],
+                  };
+            const waitsFor = links[index]!.waitsFor;
+            const create = threadManagement
+              .dispatch({
+                type: "thread.create",
+                createdBy: "agent",
+                creationSource: "mcp",
+                commandId,
+                threadId,
+                projectId: home.thread.projectId,
+                title,
+                ...(request.title?.trim() ? { titleRenamed: true } : {}),
+                modelSelection: target.modelSelection,
+                runtimeMode,
+                interactionMode,
+                // In another project, the run prepares its own workspace before it starts.
+                branch: placement === undefined ? parent.thread.branch : null,
+                worktreePath: placement === undefined ? parent.thread.worktreePath : null,
+                ...(parent.thread.toolOverrides === undefined
+                  ? {}
+                  : { toolOverrides: parent.thread.toolOverrides }),
+                ...(request.group === undefined
+                  ? {}
+                  : {
+                      group: {
+                        id: newThreadGroupId([scope.requestNamespace, key, request.group]),
+                        name: request.group,
+                      },
                     }),
-                    Effect.mapError((error) =>
-                      error._tag === "ThreadManagementProviderInstanceDisabledError"
-                        ? threadManagementFailure(error)
+                ...(botId === undefined ? {} : { botId }),
+                ...(originBot === undefined ? {} : { originBot }),
+                spawnedBy: { threadId: scope.thread.threadId },
+                ...(parent.thread.linkOrigin === undefined
+                  ? {}
+                  : { linkOrigin: parent.thread.linkOrigin }),
+                ...(initialMessage === undefined
+                  ? {}
+                  : {
+                      initialMessage:
+                        placement === undefined
+                          ? initialMessage
+                          : { ...initialMessage, workspaceStrategy: placement.workspaceStrategy },
+                    }),
+                // A bot works on a few threads at once; the others wait for a place.
+                ...(initialMessage === undefined || (botId === undefined && waitsFor.length === 0)
+                  ? {}
+                  : { queue: { waitsFor } }),
+              })
+              .pipe(
+                Effect.mapError((error) =>
+                  failure(
+                    "orchestration_error",
+                    `Unable to create thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                  ),
+                ),
+              );
+            return { index, commandId, threadId, placement, initialMessage, create };
+          }),
+        );
+        yield* Effect.forEach(planned, ({ threadId }) =>
+          inheritChain(scope.thread.threadId, threadId),
+        );
+
+        const finish = Effect.fnUntraced(function* (
+          plan: (typeof planned)[number],
+          created: Effect.Success<(typeof planned)[number]["create"]>,
+          queued: boolean,
+        ) {
+          const { index, commandId, threadId, placement, initialMessage } = plan;
+          // A receipt can appear after target resolution; use the committed thread's selection.
+          const resolvedModelSelection = (yield* threadManagement
+            .getThreadRecords(threadId, [])
+            .pipe(Effect.mapError(threadManagementFailure))).thread.modelSelection;
+          // A replayed creation that carried no prompt has no run yet.
+          if (
+            initialMessage !== undefined &&
+            !queued &&
+            !created.storedEvents.some(({ event }) => event.type === "run.created")
+          ) {
+            const currentParent = (yield* loadThreadRecords(scope.thread.threadId, [])).thread;
+            const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
+            yield* threadManagement
+              .dispatch({
+                ...initialMessage,
+                type: "message.dispatch",
+                createdBy: "agent",
+                creationSource: "mcp",
+                commandId: stableCommandId({
+                  scope,
+                  requestKey: key,
+                  operation: "dispatch-thread",
+                  index,
+                }),
+                threadId,
+                modelSelection: resolvedModelSelection,
+                dispatchMode:
+                  placement === undefined
+                    ? { type: "start_immediately" }
+                    : { type: "defer_start", workspaceStrategy: placement.workspaceStrategy },
+              })
+              .pipe(
+                Effect.provideService(DispatchModeLimit, {
+                  runtimeMode: currentParent.runtimeMode,
+                  interactionMode: currentParent.interactionMode,
+                  refused,
+                }),
+                Effect.mapError((error) =>
+                  error._tag === "ThreadManagementProviderInstanceDisabledError"
+                    ? threadManagementFailure(error)
+                    : failure(
+                        "orchestration_error",
+                        `Unable to start thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                      ),
+                ),
+                Effect.catch((error) =>
+                  Effect.flatMap(Ref.get(refused), (refusal) =>
+                    Effect.fail(
+                      refusal === undefined
+                        ? error
                         : failure(
-                            "orchestration_error",
-                            `Unable to start thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                            refusal.mode === "runtime"
+                              ? "runtime_mode_escalation_denied"
+                              : "interaction_mode_escalation_denied",
+                            `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's.`,
                           ),
                     ),
-                    Effect.catch((error) =>
-                      Effect.flatMap(Ref.get(refused), (refusal) =>
-                        Effect.fail(
-                          refusal === undefined
-                            ? error
-                            : failure(
-                                refusal.mode === "runtime"
-                                  ? "runtime_mode_escalation_denied"
-                                  : "interaction_mode_escalation_denied",
-                                `Thread ${refusal.threadId} now runs in ${refusal.runtimeMode}/${refusal.interactionMode} mode, above this thread's.`,
-                              ),
-                        ),
-                      ),
-                    ),
-                  );
-              }
-              const projection = yield* loadThreadRecords(threadId, ["runs"]);
-              const run = projection.runs.at(-1);
-              // Only a thread in another project waits on its workspace. A retry schedules again a
-              // preparation the first call never did; one already scheduled is left alone. The queue
-              // prepares what it starts.
-              if (run?.status === "preparing" && !queued)
-                yield* threadLaunch.prepareRun({ commandId, threadId, runId: run.id });
-              yield* threadManagement
-                .dispatch({
-                  type: "thread.created.record",
-                  commandId: stableCommandId({
-                    scope,
-                    requestKey: key,
-                    operation: "record-created-thread",
-                    index,
-                  }),
-                  parentThreadId: scope.thread.threadId,
-                  parentRunId: parentRun.id,
-                  parentNodeId,
-                  targetThreadId: threadId,
-                  targetRunId: run?.id ?? null,
-                })
-                .pipe(
-                  Effect.mapError((error) =>
-                    failure(
-                      "orchestration_error",
-                      `Unable to record thread ${index + 1} in the parent timeline: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                    ),
                   ),
-                );
-              // A retry leaves the thread's group to the user. One that raced the first call
-              // only shows as a replay.
-              if (!isRetryOfAcceptedCreation && !created.replayed)
-                yield* SpawnGroup.groupSpawnedThread(
-                  scope,
-                  threadManagement,
-                  scope.thread.threadId,
-                  (group) => SpawnGroup.joinSpawnGroup(threadManagement, threadId, group),
-                );
-              return {
-                threadId,
-                link: formatThreadLink(
-                  { environmentId: scope.environmentId, threadId },
-                  projection.thread.title,
                 ),
-                runId: run?.id ?? null,
-                status: run?.status ?? (isThreadQueued(projection.thread) ? "queued" : "idle"),
-                title: projection.thread.title,
-                createdBy: projection.thread.createdBy,
-                creationSource: projection.thread.creationSource,
-                providerInstanceId: resolvedModelSelection.instanceId,
-                model: resolvedModelSelection.model,
-              } satisfies OrchestratorMcpCreatedThread;
-            }),
-          { concurrency: 1 },
-        );
-        return { threads: created };
+              );
+          }
+          const projection = yield* loadThreadRecords(threadId, ["runs"]);
+          const run = projection.runs.at(-1);
+          // Only a thread in another project waits on its workspace. A retry schedules again a
+          // preparation the first call never did; one already scheduled is left alone. The queue
+          // prepares what it starts.
+          if (run?.status === "preparing" && !queued)
+            yield* threadLaunch.prepareRun({ commandId, threadId, runId: run.id });
+          yield* threadManagement
+            .dispatch({
+              type: "thread.created.record",
+              commandId: stableCommandId({
+                scope,
+                requestKey: key,
+                operation: "record-created-thread",
+                index,
+              }),
+              parentThreadId: scope.thread.threadId,
+              parentRunId: parentRun.id,
+              parentNodeId,
+              targetThreadId: threadId,
+              targetRunId: run?.id ?? null,
+            })
+            .pipe(
+              Effect.mapError((error) =>
+                failure(
+                  "orchestration_error",
+                  `Unable to record thread ${index + 1} in the parent timeline: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                ),
+              ),
+            );
+          const { thread } = projection;
+          return {
+            threadId,
+            link: formatThreadLink({ environmentId: scope.environmentId, threadId }, thread.title),
+            runId: run?.id ?? null,
+            status: run?.status ?? (isThreadQueued(thread) ? "queued" : "idle"),
+            ...threadQueueField(thread.queue),
+            ...(scope.threadGroups === true && thread.group ? { group: thread.group } : {}),
+            title: thread.title,
+            createdBy: thread.createdBy,
+            creationSource: thread.creationSource,
+            providerInstanceId: resolvedModelSelection.instanceId,
+            model: resolvedModelSelection.model,
+          } satisfies OrchestratorMcpCreatedThread;
+        });
+
+        // An awaited thread is created before those that wait for it, so a failure on the way leaves
+        // no thread that waits for one that does not exist. A caller that hangs up stops nothing.
+        return yield* Effect.gen(function* () {
+          const created = new Map<number, Effect.Success<(typeof planned)[number]["create"]>>();
+          let failed: OrchestratorMcpFailure | undefined;
+          for (const index of order) {
+            const result = yield* Effect.result(planned[index]!.create);
+            if (Result.isFailure(result)) {
+              failed = result.failure;
+              break;
+            }
+            created.set(index, result.success);
+          }
+          // A replay tells what the first call created, which can be older than the queue.
+          const isQueued = (index: number) =>
+            created
+              .get(index)
+              ?.storedEvents.some(
+                ({ event }) => event.type === "thread.created" && event.payload.queue != null,
+              ) === true;
+          // The queue looks again by itself, so a failure here only delays the start.
+          if (planned.some(({ index }) => isQueued(index)))
+            yield* threadQueue.advance.pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("new threads stay in the queue for now", { cause }),
+              ),
+            );
+          // One that cannot be finished holds up no other, and the caller learns that all exist.
+          const threads: Array<OrchestratorMcpCreatedThread> = [];
+          for (const plan of planned.filter(({ index }) => created.has(index))) {
+            const result = yield* Effect.result(
+              finish(plan, created.get(plan.index)!, isQueued(plan.index)),
+            );
+            if (Result.isSuccess(result)) threads.push(result.success);
+            else failed ??= result.failure;
+          }
+          if (failed === undefined) return { threads };
+          if (created.size === 0) return yield* failed;
+          return yield* failure(
+            failed.code,
+            `${failed.message} These threads were created and stay: ${planned
+              .filter(({ index }) => created.has(index))
+              .map(({ index, threadId }) => `thread ${index + 1} is "${threadId}"`)
+              .join(", ")}. ${
+              created.size === planned.length
+                ? "Do not create them again."
+                : "Create only the others in a new call, with these ids in `after`."
+            }`,
+          );
+        }).pipe(Effect.uninterruptible);
       },
     ),
     listThreads: Effect.fn("OrchestratorMcpService.listThreads")(function* (scope, input) {
@@ -4081,8 +4242,16 @@ const make = Effect.gen(function* () {
               ),
             )
           : null;
+      // A thread that has not started has no run, so the index does not count it as live.
+      const queuedIds =
+        mayBeLiveIds !== null && statuses?.has("queued")
+          ? yield* threadQueue.queuedThreadIds.pipe(Effect.mapError(listFailure))
+          : new Set<ThreadId>();
       const candidates = projectThreads
-        .filter((thread) => mayBeLiveIds === null || mayBeLiveIds.has(thread.id))
+        .filter(
+          (thread) =>
+            mayBeLiveIds === null || mayBeLiveIds.has(thread.id) || queuedIds.has(thread.id),
+        )
         .filter(
           (thread) =>
             input.settled === undefined || threadSettlement(thread).settled === input.settled,
@@ -4534,11 +4703,29 @@ const make = Effect.gen(function* () {
           status: result.type,
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
+      const isPersonAtWork =
+        own !== undefined &&
+        result.type !== "not_own_turn" &&
+        (yield* stopWorkOfTurn(
+          {
+            threadId: input.threadId,
+            ...own,
+            endedRunId: result.run.id,
+            commandId: stableCommandId({
+              scope,
+              requestKey: key,
+              operation: "thread-interrupt-work",
+            }),
+            reason: agentStopReason(input.reason),
+          },
+          limits,
+        )).isShared;
       return {
         threadId: input.threadId,
         runId: result.run.id,
-        status:
-          result.type === "already_terminal"
+        status: isPersonAtWork
+          ? "not_own_turn"
+          : result.type === "already_terminal"
             ? result.run.status
             : result.type === "not_own_turn"
               ? "not_own_turn"

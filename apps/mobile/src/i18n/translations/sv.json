@@ -2375,8 +2375,6 @@
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Trådgrupper",
-  "af6b4f3907152a1f": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Skapa och redigera grupper på webben eller datorn.",
   "1c1929d5704758d3": "Länkade miljöer",
   "c7bf5f50c9f01bd4": "Låt agenter på en dator arbeta på dina andra datorer, och deras på den. Aktivera det på varje dator. När det är av startar inget nytt via en länk; pågående uppgifter slutförs.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
@@ -7574,6 +7572,8 @@
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",
+  "21827046383a713a": "Kunde inte starta",
+  "b4d05a8f69b520c7": "Inte längre i kön",
   "bc5b3e98befaf0e5": ["Miljön ", ["environmentId"], " är offline."],
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
@@ -10933,6 +10933,10 @@
   "83e7fe6401f0176f": "Länk",
   "61de31c970e377fb": "Författare",
   "543181390566de04": "Vad det gav tillbaka",
+  "7fca4f2e7626d5a2": "Planerad tid",
+  "9f4ebe9509570018": "Startades sent",
+  "ccdca51f0b3f2031": "Startades av",
+  "b8015854d3985163": "Starttid",
   "43b09b5c335f7564": "Ett svar",
   "d2d98313911a1fe2": "Vad det skickade",
   "7fc107b7cd837e7b": "Ser inte det den bevakar: kontot är inte anslutet",
@@ -11660,10 +11664,6 @@
   "5ed58f4bd714f5b2": "Uppgiften kunde inte sparas i utkorgen.",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -11734,10 +11734,6 @@
   "863dfb9980315e7c": "Med en bot",
   "7c3bf162baeac199": "Utan bot",
   "76b93e1b30d08cb9": "Öppna en tråd",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Din tur",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Trådar",
   "68123866aa78d2ed": [
@@ -14697,6 +14693,13 @@
     " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
   ],
   "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "358b0e4fc863e253": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar. Sedan väntar körningen på ",
+    ["machine"],
+    " igen."
+  ],
   "ec3dfc92e5d64016": [
     "Stegets tråd finns inte längre på ",
     ["machine"],
@@ -14892,5 +14895,77 @@
   "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
   "02a2c168c5ae3305": [["name"], " kan inte spara"],
   "4a2d1efa2d073d73": "Yunoo kan inte spara",
-  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva.",
+  "47dac3444d320d41": "Väntar på ditt svar",
+  "e76a49b86c75799f": "Misslyckades",
+  "1f42f237d92f5e2c": "Borttagen",
+  "fc0d41e9fa5039e8": "Pull request stängd",
+  "e7381988a698b3e9": "Din tur",
+  "29e84417e605e8b7": "Arbetar",
+  "96dbf65ec6b89f1e": "I kö",
+  "5dd2b6fc2ff87e3f": "Den startar inte av sig själv.",
+  "1bdda3557e6beae6": "Den startar inte av sig själv: den är arkiverad.",
+  "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
+  "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
+  "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
+  "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
+  "503ca4f9310e3a9c": [
+    "Den startar inte av sig själv: pull requesten för ”",
+    ["title"],
+    "” stängdes utan att slås ihop."
+  ],
+  "3252d3d6c1c37fea": ["Den startar inte av sig själv: ”", ["title"], "” är inte längre i kön."],
+  "3c191e6656eed394": "Den startar av sig själv så snart en plats är ledig.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Den väntar på en plats: ", ["name"], " arbetar redan med ", ["count"], " tråd."],
+        "other": [
+          "Den väntar på en plats: ",
+          ["name"],
+          " arbetar redan med ",
+          ["count"],
+          " trådar."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Den startar av sig själv.",
+  "47b0970bc42e7973": ["Den startar av sig själv efter ”", ["title"], "”."],
+  "998820b1e263786a": ["Den startar av sig själv efter de här ", ["count"], " trådarna."],
+  "819c73af4bf26c6c": [
+    "Den startar av sig själv när de här ",
+    ["count"],
+    " trådarna är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar."
+  ],
+  "b9eb994f8b8859d1": ["Den startar av sig själv när du markerar ”", ["title"], "” som klar."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Den startar av sig själv när pull requesten för ”",
+          ["title"],
+          "” har slagits ihop."
+        ],
+        "other": [
+          "Den startar av sig själv när alla pull requests för ”",
+          ["title"],
+          "” har slagits ihop."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
+  "7fe5aba70155eded": "Klar",
+  "9102cb28311fb590": "Granskas",
+  "f12df4b987296293": "Stoppad",
+  "ee97df78d0ea255d": "Har svarat",
+  "b78caf7208c153bf": "Misslyckades: användningsgränsen har nåtts",
+  "74314e937c421c09": "Inte påbörjad",
+  "81637e5d81ca080e": "Ansluter",
+  "290697130e4e1406": "Återansluter"
 }

@@ -10,6 +10,7 @@ import {
   type AutomationInboxChange,
   type AutomationInboxList,
   type AutomationValue,
+  isAutomationReferencePart,
   EnvironmentId,
   type IssueDetail,
   IssueOperationError,
@@ -4025,6 +4026,68 @@ it.effect("a step that takes failure goes on only without a start that may be at
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a step that takes failure waits for a person once its bot was at work for a week", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    const { wentOn, children } = trying();
+    const { boot } = yield* harness(unavailable, layer, undefined, children);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("trying", {}, { idempotencyKey: "trying" });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        mac.on = false;
+        yield* isAway(runId);
+        yield* wasAway(runId, 7);
+        yield* isSaid(runId);
+        assert.deepStrictEqual(wentOn, []);
+        // Resumed, it waits for the same turn.
+        yield* workflows.resume(runId);
+        yield* isAway(runId);
+        Object.assign(mac, { on: true, finished: true });
+        yield* pass(3);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
+        assert.deepStrictEqual(wentOn, ["done"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("stopping a run leaves the turn that a person wrote in, and says to look there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.hasPerson = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.deepStrictEqual(mac.stops, []);
+        const failureOf = Effect.map(
+          workflows.get(runId),
+          ({ steps }) => steps.find((each) => each.name === "study")?.failure,
+        );
+        assert.deepStrictEqual(yield* failureOf, {
+          code: "mayStillWork",
+          name: "Mac",
+          unsure: true,
+          notAsked: true,
+        });
+        // Their exchange is over: the next look closes the step.
+        mac.hasPerson = false;
+        yield* pass(2);
+        assert.lengthOf(mac.stops, 1);
+        assert.isUndefined(yield* failureOf);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a machine that answered again is not given up at its next short absence", () =>
   Effect.gen(function* () {
     // Its week goes by at the start, or in the turn that is at work.
@@ -4609,7 +4672,7 @@ it.effect("a run that starts while its automation is deleted is stopped too", ()
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-/** What a comment step on `target` says, with the title of what started the run in it. */
+/** What a comment step on `target` says; on what started the run, with its title in it. */
 const commentOn = (target: AutomationValue, project = "project-1") =>
   ({
     id: "say",
@@ -4618,7 +4681,9 @@ const commentOn = (target: AutomationValue, project = "project-1") =>
     action: "comment",
     project,
     issue: target,
-    body: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+    body: target.some(isAutomationReferencePart)
+      ? [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }]
+      : text("Bonjour"),
   }) as const;
 
 it.effect.each([
@@ -5858,13 +5923,15 @@ it.effect("a workflow is not started on what does not fit, and waits for a perso
     );
     const files: Array<WorkflowDefinition> = [strict as WorkflowDefinition];
     const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
-    const id = yield* automationWith(
-      givesReport([
+    // Started by hand, it has no time it was due at.
+    const id = yield* automationWith({
+      ...givesReport([
         { text: '{"title":' },
-        { ref: { step: "trigger", path: ["title"] } },
+        { ref: { step: "trigger", path: ["scheduledAt"] } },
         { text: ',"count":"hunter2"}' },
       ]),
-    ).pipe(Effect.provide(storage));
+      trigger: { type: "interval", everyMinutes: 527_040 },
+    }).pipe(Effect.provide(storage));
     const runId = yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;

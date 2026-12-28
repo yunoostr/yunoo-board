@@ -2380,6 +2380,36 @@ it.effect("a step that takes failure as an answer has one when its machine is ne
   }),
 );
 
+it.effect("a turn that a person wrote in is not given up at its step's time limit", () =>
+  Effect.gen(function* () {
+    for (const onFailure of ["pause", "return"] as const) {
+      const agents = WorkflowAgents.of({
+        start: () => Effect.die("the agent already started"),
+        uses: () => Effect.succeed({ used: [], unused: [] }),
+        asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
+        result: () => Effect.never,
+        interrupt: () =>
+          Effect.fail(
+            new WorkflowAgentError({ reason: "someone else's", machine: "Mac", notAsked: true }),
+          ),
+      });
+      const settling = yield* settleTurn({
+        agent: {
+          step: "write",
+          turn: { threadId: "thread-1", turnId: "turn-1", environment: "mac", bot: "hugo" },
+          startedAt: yield* Clock.currentTimeMillis,
+          timeoutMs: 60 * 60_000,
+          owesOutput: false,
+          onFailure,
+        },
+      }).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+      yield* TestClock.adjust("2 hours");
+      // It pauses the run: a step that takes failure as an answer would do the work again.
+      assert.deepStrictEqual(yield* Fiber.join(settling), { lost: "someone else's" });
+    }
+  }),
+);
+
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();

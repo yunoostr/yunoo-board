@@ -1,10 +1,12 @@
 import {
+  type BotTask,
   type BotThread,
+  botTasks,
   botThreads,
-  needsDecision,
-  summarizeBotThreads,
+  taskDotThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
+import { resolveThreadDot, type ThreadDot } from "@yunoo/client-runtime/state/thread-dot";
 import {
   type BotId,
   type EnvironmentId,
@@ -15,26 +17,17 @@ import {
 
 import { lastKnown } from "../../state/bot-directory.logic";
 
-export type BotTaskState = "working" | "waiting" | "error" | "done";
-
-/** What a task's dot shows: a decision before work, work before a failure, then done. */
-export function botTaskState(thread: BotThread): BotTaskState {
-  if (needsDecision(thread)) return "waiting";
-  if (summarizeBotThreads([thread]).running > 0) return "working";
-  return thread.latestRun?.status === "failed" ? "error" : "done";
-}
-
-/** Settled work: the task neither runs nor waits for a decision; it is shown grey. */
-export const botTaskIsDone = (thread: BotThread) => {
-  const state = botTaskState(thread);
-  return state === "done" || state === "error";
-};
+/** Whether a row is grey: the thread is done or put away. A failure never is, so it always shows. */
+export const threadRowIsFaded = (
+  dot: ThreadDot,
+  info: { readonly settled: boolean; readonly snoozed: boolean },
+): boolean => dot === "done" || (dot !== "failed" && (info.settled || info.snoozed));
 
 /**
  * The bot's threads besides its main chat, those it launched included, as its page and its sheet
- * list them: no subagents or side chats, the pinned ones first, then those at work or waiting,
- * then the finished ones, each group newest first.
- * An environment that is not connected shows each task as it was last seen.
+ * list them: the pinned ones first, then those at work or waiting for you, then the others, each
+ * part newest first. No side chats; a subagent comes with the thread it works for, whose dot it can
+ * change. An environment that is not connected shows each thread as it was last seen.
  */
 export function botPageTasks(
   shells: ReadonlyArray<BotThread>,
@@ -42,23 +35,26 @@ export function botPageTasks(
   botId: BotId,
   offline: boolean,
   mainThreadId: ThreadId | undefined,
-): ReadonlyArray<BotThread> {
-  const own = botThreads(shells, environmentId, botId).filter(
-    (thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage),
+): ReadonlyArray<BotTask> {
+  const known = offline ? shells.map(lastKnown) : shells;
+  // The sidebar's tasks leave out settled threads, which this list keeps.
+  const tasks = new Map(
+    botTasks(known, environmentId, botId, mainThreadId).map((task) => [task.thread.id, task]),
   );
-  return sortBotTasks(offline ? own.map(lastKnown) : own);
-}
-
-/** The bot page's order: the pinned tasks first, then those at work or waiting, then the finished ones, each group newest first. */
-export function sortBotTasks<Thread extends BotThread>(
-  threads: ReadonlyArray<Thread>,
-): ReadonlyArray<Thread> {
-  return [...threads].sort(
-    (left, right) =>
-      Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
-      Number(botTaskIsDone(left)) - Number(botTaskIsDone(right)) ||
-      right.updatedAt.localeCompare(left.updatedAt),
-  );
+  return botThreads(known, environmentId, botId)
+    .filter((thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage))
+    .map((thread) => {
+      const task = tasks.get(thread.id) ?? { thread, children: [], dimmed: false, orphan: null };
+      const { dot } = resolveThreadDot(taskDotThread(task));
+      return { task, isMoving: dot === "input" || dot === "working" };
+    })
+    .sort(
+      (left, right) =>
+        Number(right.task.thread.pinnedAt != null) - Number(left.task.thread.pinnedAt != null) ||
+        Number(right.isMoving) - Number(left.isMoving) ||
+        right.task.thread.updatedAt.localeCompare(left.task.thread.updatedAt),
+    )
+    .map(({ task }) => task);
 }
 
 /** The ticket's key, then the title: "COU-859 · Date picker". */
@@ -104,16 +100,16 @@ export function botLaunchProject<P extends Pick<EnvironmentProject, "id">>(
 }
 
 /**
- * What a screen reads for a task: its title, state, flags (settled, snoozed, pinned), last
+ * What a screen reader says for a task: its state, title, flags (settled, snoozed, pinned), last
  * message and time, without the empty ones.
  */
 export const botTaskAccessibilityLabel = (parts: {
-  readonly title: string;
   readonly state: string;
+  readonly title: string;
   readonly flags: ReadonlyArray<string>;
   readonly message: string;
   readonly time: string;
 }): string =>
-  [parts.title, parts.state, ...parts.flags, parts.message, parts.time]
+  [parts.state, parts.title, ...parts.flags, parts.message, parts.time]
     .filter((part) => part !== "")
     .join(", ");

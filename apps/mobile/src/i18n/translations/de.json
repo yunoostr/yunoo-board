@@ -2353,8 +2353,6 @@
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Thread-Gruppen",
-  "af6b4f3907152a1f": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Gruppen erstellst und bearbeitest du im Web oder auf dem Desktop.",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
   "c7bf5f50c9f01bd4": "Lass Agenten auf einem Rechner auf deinen anderen Rechnern arbeiten und deren Agenten auf ihm. Schalte es für jeden Rechner ein. Solange es aus ist, startet nichts Neues über eine Verknüpfung; laufende Aufgaben werden beendet.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
@@ -7620,6 +7618,8 @@
   "f35ed412353e4761": "Die Umgebung hat nicht auf die PR-Anfrage geantwortet.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "d08ccb18ce9f350f": "Die HTTP-Verbindung der Umgebung ist nicht bereit.",
+  "21827046383a713a": "Konnte nicht starten",
+  "b4d05a8f69b520c7": "Nicht mehr in der Warteschlange",
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
@@ -11024,6 +11024,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Was er zurückgab",
+  "7fca4f2e7626d5a2": "Geplante Zeit",
+  "9f4ebe9509570018": "Verspätet gestartet",
+  "ccdca51f0b3f2031": "Gestartet von",
+  "b8015854d3985163": "Startzeit",
   "43b09b5c335f7564": "Eine Antwort",
   "d2d98313911a1fe2": "Was er gesendet hat",
   "7fc107b7cd837e7b": "Sieht nicht, was sie beobachtet: Ihr Konto ist nicht verbunden",
@@ -11797,10 +11801,6 @@
   "5ed58f4bd714f5b2": "Die Aufgabe konnte nicht im Postausgang gespeichert werden.",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -11875,10 +11875,6 @@
   "863dfb9980315e7c": "Mit einem Bot",
   "7c3bf162baeac199": "Ohne Bot",
   "76b93e1b30d08cb9": "Thread öffnen",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Du bist dran",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Threads",
   "68123866aa78d2ed": [
@@ -14886,6 +14882,13 @@
     " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
   ],
   "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "358b0e4fc863e253": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt. Danach wird wieder auf ",
+    ["machine"],
+    " gewartet."
+  ],
   "ec3dfc92e5d64016": [
     "Der Thread dieses Schritts ist nicht mehr auf ",
     ["machine"],
@@ -15095,5 +15098,87 @@
   "708b1dde6171c5ee": [["count"], " Rechner können nicht speichern"],
   "02a2c168c5ae3305": [["name"], " kann nicht speichern"],
   "4a2d1efa2d073d73": "Yunoo kann nicht speichern",
-  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter."
+  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter.",
+  "47dac3444d320d41": "Wartet auf Ihre Antwort",
+  "e76a49b86c75799f": "Fehlgeschlagen",
+  "1f42f237d92f5e2c": "Gelöscht",
+  "fc0d41e9fa5039e8": "Pull Request geschlossen",
+  "e7381988a698b3e9": "Du bist dran",
+  "29e84417e605e8b7": "In Arbeit",
+  "96dbf65ec6b89f1e": "In der Warteschlange",
+  "5dd2b6fc2ff87e3f": "Er startet nicht von selbst.",
+  "1bdda3557e6beae6": "Er startet nicht von selbst: Er ist archiviert.",
+  "b6413f018e34bc0b": "Er startet nicht von selbst: Er ist erledigt.",
+  "8801581702bc8a3f": ["„", ["title"], "“ wartet auf deine Antwort."],
+  "cb80ed10c0faa80e": ["Er startet nicht, solange „", ["title"], "“ fehlgeschlagen ist."],
+  "c6ae124a277303a4": ["Er startet nicht von selbst: „", ["title"], "“ wurde gelöscht."],
+  "503ca4f9310e3a9c": [
+    "Er startet nicht von selbst: Der Pull Request von „",
+    ["title"],
+    "“ wurde geschlossen, ohne gemergt zu werden."
+  ],
+  "3252d3d6c1c37fea": [
+    "Er startet nicht von selbst: „",
+    ["title"],
+    "“ ist nicht mehr in der Warteschlange."
+  ],
+  "3c191e6656eed394": "Er startet von selbst, sobald ein Platz frei ist.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Thread."
+        ],
+        "other": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Threads."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Er startet von selbst.",
+  "47b0970bc42e7973": ["Er startet von selbst nach „", ["title"], "“."],
+  "998820b1e263786a": ["Er startet von selbst nach diesen ", ["count"], " Threads."],
+  "819c73af4bf26c6c": [
+    "Er startet von selbst, sobald diese ",
+    ["count"],
+    " Threads fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt."
+  ],
+  "b9eb994f8b8859d1": ["Er startet von selbst, sobald du „", ["title"], "“ erledigst."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er startet von selbst, sobald der Pull Request von „",
+          ["title"],
+          "“ gemergt ist."
+        ],
+        "other": [
+          "Er startet von selbst, sobald die Pull Requests von „",
+          ["title"],
+          "“ gemergt sind."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Diese Threads würden aufeinander warten: ", ["threads"], "."],
+  "7fe5aba70155eded": "Fertig",
+  "9102cb28311fb590": "Im Review",
+  "f12df4b987296293": "Gestoppt",
+  "ee97df78d0ea255d": "Hat geantwortet",
+  "b78caf7208c153bf": "Fehlgeschlagen: Nutzungslimit erreicht",
+  "74314e937c421c09": "Nicht gestartet",
+  "81637e5d81ca080e": "Verbinde",
+  "290697130e4e1406": "Verbindung wird wiederhergestellt"
 }

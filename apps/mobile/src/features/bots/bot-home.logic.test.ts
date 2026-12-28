@@ -113,7 +113,7 @@ describe("botHomeContent", () => {
   });
 
   it("lists the threads as the bot's page does: at work first, then done, newest first", () => {
-    expect(content({ shells, threadId: "chat" }).threads.map((entry) => entry.id)).toEqual([
+    expect(content({ shells, threadId: "chat" }).tasks.map(({ thread }) => thread.id)).toEqual([
       "working",
       "waiting",
       "done",
@@ -131,8 +131,8 @@ describe("botHomeContent", () => {
       mainThreadId,
     });
     expect(onStarted.isHome).toBe(false);
-    expect(onStarted.threads.map((entry) => entry.id)).toContain("started");
-    expect(onStarted.threads.map((entry) => entry.id)).not.toContain("chat");
+    expect(onStarted.tasks.map(({ thread }) => thread.id)).toContain("started");
+    expect(onStarted.tasks.map(({ thread }) => thread.id)).not.toContain("chat");
   });
 
   it("lists the threads the bot launched, as its page does", () => {
@@ -140,12 +140,12 @@ describe("botHomeContent", () => {
       source: { ...chat.source, originBot: { botId: arthur }, spawnedBy: { threadId: chat.id } },
     });
     const onChat = content({ shells: [...shells, launched], threadId: "chat" });
-    expect(onChat.threads.map((entry) => entry.id)).toEqual(
+    expect(onChat.tasks.map(({ thread }) => thread.id)).toEqual(
       botPageTasks([...shells, launched], atelier, arthur, false, mainThreadId).map(
-        (entry) => entry.id,
+        ({ thread }) => thread.id,
       ),
     );
-    expect(onChat.threads.map((entry) => entry.id)).toContain("launched");
+    expect(onChat.tasks.map(({ thread }) => thread.id)).toContain("launched");
   });
 
   it("counts no thread at work when only a decision waits", () => {
@@ -195,7 +195,7 @@ describe("botHomeContent, past a page of threads", () => {
       threadId: "chat",
       mainThreadId,
     });
-    expect(content.threads).toHaveLength(50);
-    expect(content.moreThreads).toBe(true);
+    expect(content.tasks).toHaveLength(50);
+    expect(content.moreTasks).toBe(true);
   });
 });

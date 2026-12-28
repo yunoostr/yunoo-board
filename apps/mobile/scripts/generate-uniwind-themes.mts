@@ -152,6 +152,14 @@ const ADAPTIVE_COLORS: Readonly<Record<string, readonly [light: string, dark: st
   "--color-adaptive-zinc-500-a12-a16": [color("zinc", 500, 0.12), color("zinc", 500, 0.16)],
   "--color-adaptive-zinc-500-400": [color("zinc", 500), color("zinc", 400)],
   "--color-adaptive-zinc-600-300": [color("zinc", 600), color("zinc", 300)],
+  // A thread's state in the lists (ThreadDot): the colors of `--thread-dot-*` in the web's index.css.
+  "--color-thread-dot-idle": ["#74757e", "#a0a1ab"],
+  "--color-thread-dot-working": ["#b87a00", "#f0b93a"],
+  "--color-thread-dot-review": ["#1c8a4d", "#4cc380"],
+  "--color-thread-dot-done": ["#5a61d2", "#8a91f0"],
+  "--color-thread-dot-input": ["#d4570a", "#ff9147"],
+  "--color-thread-dot-failed": ["#d42f36", "#f4646a"],
+  "--color-thread-dot-mark": ["#ffffff", "#1b1b1f"],
 };
 
 export const customThemeNames = BUILT_IN_THEME_IDS.flatMap((themeId) =>

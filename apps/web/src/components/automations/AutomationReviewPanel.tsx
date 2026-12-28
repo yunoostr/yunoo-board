@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
   AUTOMATION_TRIGGER_ID,
-  automationEmptyInfos,
   type AutomationGraph,
   type AutomationProposal,
   type AutomationTryStep,
@@ -26,7 +25,7 @@ import {
   unseenSettings,
 } from "./automationReview.logic";
 import { type SettingText, useSettingText } from "./automationReviewText";
-import { useEmptyInfoText, useProblemText } from "./AutomationStepPanel";
+import { useProblemText } from "./AutomationStepPanel";
 import {
   servicePresentation,
   type StepText,
@@ -391,43 +390,6 @@ export function useProposalNeeds(
   };
 }
 
-/** What will be empty at each run, by step: said before it is accepted, and never in its way. */
-export function EmptyInfos(props: {
-  readonly graph: AutomationGraph;
-  readonly nameOf: (id: string) => string;
-  /** Opens a step; absent where there is no canvas. */
-  readonly onSelect?: (id: string) => void;
-}) {
-  const gt = useGT();
-  const emptyText = useEmptyInfoText();
-  const { graph, nameOf, onSelect } = props;
-  const empty = automationEmptyInfos(graph);
-  if (empty.length === 0) return null;
-  return (
-    <Section title={gt`What will be empty`}>
-      <ul className={ROWS}>
-        {empty.map(({ step, paths }) => (
-          <Row key={step} name={nameOf(step)}>
-            {onSelect === undefined ? (
-              <span className="text-warning-foreground">
-                {emptyText.says(graph.trigger, paths)}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="rounded-md text-left text-warning-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => onSelect(step)}
-              >
-                {emptyText.says(graph.trigger, paths)}
-              </button>
-            )}
-          </Row>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
 export interface ReviewPanelProps {
   readonly environmentId: EnvironmentId;
   readonly proposal: AutomationProposal;
@@ -565,7 +527,6 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
             )}
           </Section>
         )}
-        <EmptyInfos graph={graph} nameOf={stepName} onSelect={props.onSelect} />
         {change === null || automation === null || proposal.isStale ? null : (
           <Section title={gt`What changes`}>
             {byBot.length === 0 ? (

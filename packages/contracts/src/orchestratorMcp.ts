@@ -287,6 +287,22 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
         "A project on this machine to start in, with a prompt; a bot's thread gets its own worktree there. Omit to inherit yours.",
     }),
   ),
+  key: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(64)).annotate({
+      description: "Names this thread for `after` in this call.",
+    }),
+  ),
+  after: Schema.optional(
+    Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50)).annotate({
+      description:
+        "Start once these threads are done: a `key` of this call or a thread id. Done: pull request merged or, without one, settled. Needs a prompt.",
+    }),
+  ),
+  group: Schema.optional(
+    ThreadGroup.fields.name.annotate({
+      description: "Group name. The same name in this call is one new group. Omit for none.",
+    }),
+  ),
   target: Schema.optional(OrchestratorMcpTarget),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
@@ -310,11 +326,39 @@ export const OrchestratorMcpCreatedThreadStatus = Schema.Union([
 ]);
 export type OrchestratorMcpCreatedThreadStatus = typeof OrchestratorMcpCreatedThreadStatus.Type;
 
+/** Why a thread has not started: the threads it waits for, or a place among its bot's threads. */
+export const OrchestratorMcpThreadQueue = Schema.Struct({
+  /** `blocked`: a thread it waits for will not finish by itself. `removed`: only a person starts it. */
+  reason: Schema.Literals([
+    "waits_for_threads",
+    "waits_for_place",
+    "blocked",
+    "start_failed",
+    "removed",
+  ]),
+  waitsFor: Schema.Array(
+    Schema.Struct({
+      threadId: ThreadId,
+      title: Schema.String,
+      /** Absent while another awaited thread is the one that blocks. */
+      state: Schema.optional(
+        Schema.Literals(["finished", "unfinished", "failed", "deleted", "pull_request_closed"]),
+      ),
+    }),
+  ),
+  /** Why the start failed. */
+  message: Schema.optional(Schema.String),
+});
+export type OrchestratorMcpThreadQueue = typeof OrchestratorMcpThreadQueue.Type;
+
 export const OrchestratorMcpCreatedThread = Schema.Struct({
   threadId: ThreadId,
   link: Schema.optional(Schema.String),
   runId: Schema.NullOr(RunId),
   status: OrchestratorMcpCreatedThreadStatus,
+  /** Set while it has not started. */
+  queue: Schema.optional(OrchestratorMcpThreadQueue),
+  group: Schema.optional(ThreadGroup),
   title: Schema.String,
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
@@ -412,6 +456,8 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
   status: OrchestratorMcpThreadStatus,
+  /** Set while the thread has not started. Absent from linked environments that predate it. */
+  queue: Schema.optional(OrchestratorMcpThreadQueue),
   latestRunId: Schema.NullOr(RunId),
   providerInstanceId: ProviderInstanceId,
   model: Schema.String,
@@ -477,6 +523,8 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
   status: OrchestratorMcpThreadStatus,
+  /** Set while the thread has not started. Absent from linked environments that predate it. */
+  queue: Schema.optional(OrchestratorMcpThreadQueue),
   latestRunId: Schema.NullOr(RunId),
   activeRunId: Schema.NullOr(RunId),
   providerInstanceId: ProviderInstanceId,
@@ -669,10 +717,10 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
     unadvertised: true,
   }),
   /**
-   * Set by a linked environment whose stop comes late: stop only the turn its launch opened, or the
-   * message sent with `sendRequestId`, and only while no person has written in it. Otherwise nothing
-   * is stopped and the status is `not_own_turn`. `runId` is then not used with `sendRequestId`, nor
-   * `stop`. Sent only to a peer with the `ownTurnStop` capability: an older one would ignore it.
+   * Set by a linked environment that stops a step: only the turn its launch opened, or the message
+   * sent with `sendRequestId`, with what that delegated and no person wrote in. `not_own_turn` when
+   * something was left at work. `runId` is not used with `sendRequestId`, nor `stop`. Sent only to a
+   * peer with `ownTurnStop`: the first ones leave the delegated tasks at work.
    */
   ownTurnOnly: Schema.optional(
     Schema.Struct({ sendRequestId: Schema.optional(OrchestratorMcpClientRequestId) }),

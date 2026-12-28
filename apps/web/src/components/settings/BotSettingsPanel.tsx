@@ -5,6 +5,8 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   BOT_PICTURE_MAX_BYTES,
+  BOT_THREADS_AT_ONCE_DEFAULT,
+  BOT_THREADS_AT_ONCE_MAX,
   type Bot,
   type BotSetPictureInput,
   type BotOldSettings,
@@ -58,6 +60,13 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from "../ui/number-field";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -71,6 +80,7 @@ import {
 import { BotFieldError, type BotSave } from "./BotFieldError";
 import { BotProjectsRow } from "./BotProjectsRow";
 import { BotSkillsRow } from "./BotSkillsRow";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useAutosave } from "./useAutosave";
 
 // Bots run on Claude, Codex or OhMyPi for now.
@@ -398,6 +408,60 @@ function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
   );
 }
 
+function BotThreadsAtOnceRow(props: { bot: Bot; save: BotSave }) {
+  const gt = useGT();
+  const saved = props.bot.threadsAtOnce ?? BOT_THREADS_AT_ONCE_DEFAULT;
+  const [error, setError] = useState<string | null>(null);
+  // `sent` can be ahead of `saved` until the bot's new settings arrive.
+  const [field, setField] = useState({ saved, sent: saved, draft: saved as number | null });
+  if (field.saved !== saved) setField({ saved, sent: saved, draft: saved });
+  return (
+    <SettingsRow
+      title={gt`Threads at once`}
+      description={gt`How many of the threads it opened the bot works on at the same time. The others wait in the queue and start by themselves.`}
+      status={<BotFieldError message={error} />}
+      control={
+        <NumberField
+          value={field.draft}
+          min={1}
+          max={BOT_THREADS_AT_ONCE_MAX}
+          step={1}
+          size="sm"
+          className="w-28"
+          onValueChange={(draft) => setField((current) => ({ ...current, draft }))}
+          onValueCommitted={async (value) => {
+            const next =
+              value === null
+                ? field.sent
+                : Math.min(BOT_THREADS_AT_ONCE_MAX, Math.max(1, Math.round(value)));
+            setField((current) => ({ ...current, sent: next, draft: next }));
+            if (next === field.sent) return;
+            const failure = await props.save({ threadsAtOnce: next });
+            setError(failure);
+            // Nothing is saved yet while the person decides about the bot's old settings.
+            if (failure !== null || props.bot.settingsNotice === "changed") {
+              setField((current) =>
+                current.sent === next
+                  ? { ...current, sent: current.saved, draft: current.saved }
+                  : current,
+              );
+            }
+          }}
+        >
+          <NumberFieldGroup>
+            <NumberFieldDecrement aria-label={gt`Fewer threads at once`} />
+            <NumberFieldInput
+              aria-label={gt`Threads at once`}
+              onKeyDown={commitNumberFieldOnEnter}
+            />
+            <NumberFieldIncrement aria-label={gt`More threads at once`} />
+          </NumberFieldGroup>
+        </NumberField>
+      }
+    />
+  );
+}
+
 /** The name of the machine a bot lives on, or null when that machine is this one. */
 function useRemoteEnvironmentLabel(environmentId: EnvironmentId): string | null {
   const isLocal = useAtomValue(localEnvironmentIdAtom) === environmentId;
@@ -678,6 +742,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
       <SettingsSection id="bot-work" title={gt`Work`}>
         <BotModelRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotPermissionsRow bot={bot} save={saveWork} />
+        <BotThreadsAtOnceRow bot={bot} save={saveWork} />
         <BotMergesAloneRow bot={bot} save={saveWork} />
         <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotSkillsRow environmentId={environmentId} bot={bot} />
@@ -723,6 +788,7 @@ const WORK_FIELDS = [
   "permissions",
   "skills",
   "mergesAlone",
+  "threadsAtOnce",
   "addProjects",
   "removeProjects",
   "addSkills",

@@ -6,6 +6,7 @@ import {
   type RunId,
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
+  type ThreadGroup,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import { modelSelectionCommandType } from "@yunoo/shared/model";
@@ -14,7 +15,9 @@ import { topOfPinnedRunOrderKey } from "@yunoo/shared/pinOrderKey";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertSameLink } from "../../linkOrigin.ts";
 import {
+  assertTargetWithinLimits,
   dispatchFailure,
   newCommandId,
   readCaller,
@@ -120,12 +123,52 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "capability_denied",
-            message:
-              "Thread groups is off on this machine. The user can turn it on in its Settings → Labs.",
+            message: "Thread groups are kept off on this machine by its organization's policy.",
           }),
         ),
   ),
 );
+
+/** Renames a group for all its threads here, or for none when the caller may not change one of them. */
+const renameGroup = Effect.fn("mcp.renameGroup")(function* (group: ThreadGroup) {
+  const caller = yield* readCaller();
+  const { threads } = caller;
+  const members = (yield* threads
+    .getShellSnapshot({ location: "active" })
+    .pipe(Effect.mapError(unavailable))).threads.filter((shell) => shell.group?.id === group.id);
+  if (members.length === 0)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: `No thread here is in a group with the id "${group.id}".`,
+    });
+  for (const member of members) {
+    if (member.id === caller.scope.thread?.threadId) continue;
+    yield* assertTargetWithinLimits(caller.limits, member, caller.scope.client);
+    yield* assertSameLink(caller, member);
+  }
+  let sequence = 0;
+  for (const [renamed, member] of members.entries()) {
+    const result = yield* threads
+      .dispatch({
+        type: "thread.group.set",
+        commandId: yield* newCommandId(),
+        threadId: member.id,
+        group,
+        expectedGroup: member.group ?? null,
+      })
+      .pipe(
+        Effect.mapError((error) => {
+          const failed = dispatchFailure(error);
+          return new OrchestratorMcpFailure({
+            code: failed.code,
+            message: `${failed.message} ${renamed} of ${members.length} threads have the new name. Call again to rename the others.`,
+          });
+        }),
+      );
+    sequence = Math.max(sequence, result.sequence);
+  }
+  return { sequence };
+});
 
 export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   run_scheduled_task_now: McpToolAccess.writesEnvironment((input) =>
@@ -437,51 +480,64 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  yunoo_thread_organize: writesThread((input) =>
-    Effect.gen(function* () {
-      const { threads, projection, caller } = yield* readThread(input.threadId);
-      const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
-      if (input.action === "settle") {
-        return yield* threads
-          .settleThread({ ...common, byOwnAgent: caller?.id === projection.thread.id })
-          .pipe(Effect.mapError(dispatchFailure));
-      }
-      let command: OrchestrationV2Command;
-      switch (input.action) {
-        case "snooze":
-          if (input.snoozedUntil === undefined) {
-            return yield* new OrchestratorMcpFailure({
-              code: "invalid_request",
-              message: "snooze requires snoozedUntil.",
-            });
-          }
-          command = { ...common, type: "thread.snooze", snoozedUntil: input.snoozedUntil };
-          break;
-        case "unsnooze":
-        case "unsettle":
-          command = { ...common, type: `thread.${input.action}`, reason: "user" };
-          break;
-        case "mark_unread":
-          command = { ...common, type: "thread.mark-unread" };
-          break;
-        case "pin": {
-          // Always send a key, as the client does: the reducer ignores it for a
-          // thread that is already pinned, and a projection read before this
-          // command can be stale if an unpin commits in between.
-          const orderKey = yield* topOfPinnedRunKey(threads);
-          command = { ...common, type: "thread.pin", ...(orderKey ? { orderKey } : {}) };
-          break;
+  yunoo_thread_organize: McpToolAccess.writesThreads(
+    // Waiting for a thread takes the same rights as managing it.
+    (input) => [input.threadId, ...(input.after ?? [])],
+    (input) =>
+      Effect.gen(function* () {
+        const { threads, projection, caller } = yield* readThread(input.threadId);
+        const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
+        if (input.action === "settle") {
+          return yield* threads
+            .settleThread({ ...common, byOwnAgent: caller?.id === projection.thread.id })
+            .pipe(Effect.mapError(dispatchFailure));
         }
-        default:
-          command = { ...common, type: `thread.${input.action}` };
-      }
-      const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
-      return { sequence: result.sequence };
-    }),
+        let command: OrchestrationV2Command;
+        switch (input.action) {
+          case "snooze":
+            if (input.snoozedUntil === undefined) {
+              return yield* new OrchestratorMcpFailure({
+                code: "invalid_request",
+                message: "snooze requires snoozedUntil.",
+              });
+            }
+            command = { ...common, type: "thread.snooze", snoozedUntil: input.snoozedUntil };
+            break;
+          case "unsnooze":
+          case "unsettle":
+            command = { ...common, type: `thread.${input.action}`, reason: "user" };
+            break;
+          case "mark_unread":
+            command = { ...common, type: "thread.mark-unread" };
+            break;
+          case "set_after":
+            command = {
+              ...common,
+              type: "thread.queue.update",
+              waitsFor: yield* required(input.after, "after"),
+              byAgent: true,
+            };
+            break;
+          case "pin": {
+            // Always send a key, as the client does: the reducer ignores it for a
+            // thread that is already pinned, and a projection read before this
+            // command can be stale if an unpin commits in between.
+            const orderKey = yield* topOfPinnedRunKey(threads);
+            command = { ...common, type: "thread.pin", ...(orderKey ? { orderKey } : {}) };
+            break;
+          }
+          default:
+            command = { ...common, type: `thread.${input.action}` };
+        }
+        const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
+        return { sequence: result.sequence };
+      }),
   ),
   yunoo_thread_group: writesThread((input) =>
     Effect.gen(function* () {
       yield* threadGroupsOn;
+      if (input.action === "rename")
+        return yield* renameGroup(yield* required(input.group, "group"));
       const { threads, projection } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       const current = projection.thread.group ?? null;

@@ -2397,8 +2397,6 @@
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "7f4410b72f4ab572": ["Bêta : ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Groupes de fils",
-  "af6b4f3907152a1f": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
   "1c1929d5704758d3": "Environnements associés",
   "c7bf5f50c9f01bd4": "Permet aux agents d’une machine de travailler sur vos autres machines, et aux leurs de travailler sur celle-ci. Activez l’option sur chaque machine. Tant qu’elle est désactivée, rien de nouveau ne démarre via une association ; les tâches en cours se terminent.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
@@ -7656,6 +7654,8 @@
   "f35ed412353e4761": "L’environnement n’a pas répondu à la requête de PR.",
   "fbd8f6c6e68baa18": "L’environnement a été supprimé.",
   "d08ccb18ce9f350f": "La connexion HTTP de l’environnement n’est pas prête.",
+  "21827046383a713a": "N’a pas pu démarrer",
+  "b4d05a8f69b520c7": "Hors de la file",
   "bc5b3e98befaf0e5": ["L’environnement ", ["environmentId"], " est hors ligne."],
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
@@ -11056,6 +11056,10 @@
   "83e7fe6401f0176f": "Lien",
   "61de31c970e377fb": "Auteur",
   "543181390566de04": "Ce qu'il a rendu",
+  "7fca4f2e7626d5a2": "Heure prévue",
+  "9f4ebe9509570018": "Lancée en retard",
+  "ccdca51f0b3f2031": "Lancée par",
+  "b8015854d3985163": "Heure de lancement",
   "43b09b5c335f7564": "Une réponse",
   "d2d98313911a1fe2": "Ce qu’il a envoyé",
   "7fc107b7cd837e7b": "Ne voit pas ce qu'elle surveille : son compte n'est pas connecté",
@@ -11805,10 +11809,6 @@
   "5ed58f4bd714f5b2": "La tâche n’a pas pu être enregistrée dans la boîte d’envoi.",
   "55c1f1fbda09abfe": ["Projet : ", ["project"]],
   "28eccb381ad7a6fc": ["Nouvelle tâche pour ", ["name"], "…"],
-  "2d8b347557076f3f": "En cours",
-  "911a5cb009ad2491": "Décision attendue",
-  "174b9ed2a744c635": "Erreur",
-  "2ba093a49fb670fa": "Terminée",
   "62168a27a854f9b3": ["Aucun résultat pour “", ["query"], "”"],
   "b508164f8a738e08": "Aucun bot à afficher pour le moment.",
   "04ec3abe9a3aecbc": "Pas encore de bot.",
@@ -11879,10 +11879,6 @@
   "863dfb9980315e7c": "Avec un bot",
   "7c3bf162baeac199": "Sans bot",
   "76b93e1b30d08cb9": "Ouvrir un fil",
-  "088ac7f7d239222e": "Décision en attente",
-  "eba24f09bb77b51a": "En cours",
-  "60292cd6ffd23039": "À vous",
-  "d94a28afba3aa723": "Erreur",
   "50708cc78831cecd": "Brouillon",
   "6eb22db7025a3eb8": "Fils",
   "68123866aa78d2ed": [
@@ -14876,6 +14872,13 @@
     " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
   ],
   "c3624ddc409d3908": ["La reprise attend ", ["machine"], " à nouveau."],
+  "358b0e4fc863e253": [
+    "Regardez sur ",
+    ["machine"],
+    " avant de reprendre. La reprise attend ensuite ",
+    ["machine"],
+    " à nouveau."
+  ],
   "ec3dfc92e5d64016": [
     "Le fil de cette étape n’est plus sur ",
     ["machine"],
@@ -15093,5 +15096,71 @@
   "708b1dde6171c5ee": [["count"], " machines ne peuvent plus enregistrer"],
   "02a2c168c5ae3305": [["name"], " ne peut plus enregistrer"],
   "4a2d1efa2d073d73": "Yunoo ne peut plus enregistrer",
-  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules."
+  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules.",
+  "47dac3444d320d41": "Attend votre réponse",
+  "e76a49b86c75799f": "Échec",
+  "1f42f237d92f5e2c": "Supprimé",
+  "fc0d41e9fa5039e8": "Pull request fermée",
+  "e7381988a698b3e9": "À vous",
+  "29e84417e605e8b7": "En cours",
+  "96dbf65ec6b89f1e": "En file",
+  "5dd2b6fc2ff87e3f": "Il ne partira pas tout seul.",
+  "1bdda3557e6beae6": "Il ne partira pas tout seul : il est archivé.",
+  "b6413f018e34bc0b": "Il ne partira pas tout seul : il est clos.",
+  "8801581702bc8a3f": ["« ", ["title"], " » attend votre réponse."],
+  "cb80ed10c0faa80e": ["Il ne partira pas tant que « ", ["title"], " » est en échec."],
+  "c6ae124a277303a4": ["Il ne partira pas tout seul : « ", ["title"], " » a été supprimé."],
+  "503ca4f9310e3a9c": [
+    "Il ne partira pas tout seul : la pull request de « ",
+    ["title"],
+    " » a été fermée sans être fusionnée."
+  ],
+  "3252d3d6c1c37fea": ["Il ne partira pas tout seul : « ", ["title"], " » est hors de la file."],
+  "3c191e6656eed394": "Il partira tout seul dès qu’une place se libère.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Il attend une place : ", ["name"], " travaille déjà sur ", ["count"], " fil."],
+        "other": ["Il attend une place : ", ["name"], " travaille déjà sur ", ["count"], " fils."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Il partira tout seul.",
+  "47b0970bc42e7973": ["Il partira tout seul après « ", ["title"], " »."],
+  "998820b1e263786a": ["Il partira tout seul après ces ", ["count"], " fils."],
+  "819c73af4bf26c6c": [
+    "Il partira tout seul quand ces ",
+    ["count"],
+    " fils seront finis : pull request fusionnée ou, sans pull request, fil clos."
+  ],
+  "b9eb994f8b8859d1": ["Il partira tout seul quand vous aurez clos « ", ["title"], " »."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Il partira tout seul quand la pull request de « ",
+          ["title"],
+          " » sera fusionnée."
+        ],
+        "other": [
+          "Il partira tout seul quand les pull requests de « ",
+          ["title"],
+          " » seront fusionnées."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Ces fils s'attendraient les uns les autres : ", ["threads"], "."],
+  "7fe5aba70155eded": "Terminé",
+  "9102cb28311fb590": "En relecture",
+  "f12df4b987296293": "Arrêté",
+  "ee97df78d0ea255d": "A répondu",
+  "b78caf7208c153bf": "Échec : limite d’utilisation atteinte",
+  "74314e937c421c09": "Pas commencé",
+  "81637e5d81ca080e": "Connexion",
+  "290697130e4e1406": "Reconnexion"
 }

@@ -7,6 +7,7 @@ import {
   type OrchestrationV2ThreadQueueHold,
   type RunId,
   type ThreadId,
+  isThreadQueued,
 } from "@yunoo/contracts";
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import { turnItemCanChangeUserWait } from "@yunoo/shared/agentAwareness";
@@ -24,7 +25,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import * as Bots from "../bots/Bots.ts";
-import { forkParked } from "../serverActivation.ts";
+import { forkParked, withoutParentSpan } from "../serverActivation.ts";
+import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -37,6 +39,7 @@ const MAX_PREPARATIONS = 3;
 
 type QueueError =
   | ProjectionStore.ProjectionStoreV2Error
+  | EffectOutbox.EffectOutboxError
   | Effect.Error<
       ReturnType<ThreadManagementService.ThreadManagementService["Service"]["dispatch"]>
     >;
@@ -52,6 +55,11 @@ export class ThreadQueue extends Context.Service<
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
     /** Starts every thread whose turn has come and records why the others wait. */
     readonly advance: Effect.Effect<void, QueueError>;
+    /** The threads that have not started, those taken out of the queue left aside. */
+    readonly queuedThreadIds: Effect.Effect<
+      ReadonlySet<ThreadId>,
+      ProjectionStore.ProjectionStoreV2Error
+    >;
   }
 >()("yunoo/orchestration-v2/ThreadQueue") {}
 
@@ -86,6 +94,7 @@ const sameHold = (left: OrchestrationV2ThreadQueueHold, right: OrchestrationV2Th
 
 const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const outbox = yield* EffectOutbox.EffectOutboxV2;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
   const bots = yield* Bots.Bots;
@@ -93,6 +102,25 @@ const make = Effect.gen(function* () {
   const passes = yield* Semaphore.make(1);
   // Runs this process already began to prepare. The others were left by a server that stopped.
   const begun = new Set<RunId>();
+  // One slot: whatever changes during a pass asks for a single one after it.
+  const wakes = yield* Queue.sliding<void>(1);
+  const scope = yield* Effect.scope;
+  const watched = new Set<string>();
+  /** Runs a pass once a continuation settles: one given up leaves no event to wake for. */
+  const wakeWhenSettled = (effectId: string) =>
+    Effect.suspend(() => {
+      if (watched.has(effectId)) return Effect.void;
+      watched.add(effectId);
+      return outbox
+        .awaitSettled(effectId)
+        .pipe(
+          Effect.ignore({ log: true }),
+          Effect.andThen(Effect.sync(() => watched.delete(effectId))),
+          Effect.andThen(Queue.offer(wakes, undefined)),
+          withoutParentSpan,
+          Effect.forkIn(scope),
+        );
+    });
 
   const newCommandId = (operation: string, threadId: ThreadId) =>
     Effect.map(random.uuidV4(), (uuid) =>
@@ -116,14 +144,32 @@ const make = Effect.gen(function* () {
       Effect.map((limit) => limit ?? BOT_THREADS_AT_ONCE_DEFAULT),
     );
 
-  /** How many threads each bot has at work, of those opened with `create_threads`. */
+  /**
+   * How many threads each bot has at work, of those opened with `create_threads`. One whose turn a
+   * restart cut has no active run until it goes on, but keeps its place until then.
+   */
   const threadsAtWork = Effect.fn("ThreadQueue.threadsAtWork")(function* () {
-    const atWork = new Map<BotId, number>();
-    for (const threadId of yield* projections.getRecoveryThreadIds("runtime")) {
+    const working = new Map<ThreadId, BotId>();
+    const count = Effect.fnUntraced(function* (threadId: ThreadId, isResuming: boolean) {
+      if (working.has(threadId)) return;
       const shell = yield* projections.getThreadShell(threadId);
-      if (shell?.botId === undefined || shell.spawnedBy === undefined) continue;
-      if (threadIsAtWork(shell)) atWork.set(shell.botId, (atWork.get(shell.botId) ?? 0) + 1);
+      if (shell?.botId === undefined || shell.spawnedBy === undefined) return;
+      if (isResuming || threadIsAtWork(shell)) working.set(threadId, shell.botId);
+    });
+    const countResuming = Effect.gen(function* () {
+      for (const { effectId, threadId } of yield* outbox.listRestartContinuations) {
+        yield* wakeWhenSettled(effectId);
+        yield* count(threadId, true);
+      }
+    });
+    // Read on both sides of the runs: a turn can be cut, or taken up again, between two reads.
+    yield* countResuming;
+    for (const threadId of yield* projections.getRecoveryThreadIds("runtime")) {
+      yield* count(threadId, false);
     }
+    yield* countResuming;
+    const atWork = new Map<BotId, number>();
+    for (const botId of working.values()) atWork.set(botId, (atWork.get(botId) ?? 0) + 1);
     return atWork;
   });
 
@@ -265,8 +311,6 @@ const make = Effect.gen(function* () {
   );
 
   const start: ThreadQueue["Service"]["start"] = Effect.fn("ThreadQueue.start")(function* () {
-    // One slot: whatever changes during a pass asks for a single one after it.
-    const wakes = yield* Queue.sliding<void>(1);
     yield* Queue.offer(wakes, undefined);
     yield* forkParked(
       Stream.merge(
@@ -303,7 +347,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return ThreadQueue.of({ start, advance });
+  const queuedThreadIds = projections
+    .getQueuedThreads()
+    .pipe(Effect.map((threads) => new Set(threads.filter(isThreadQueued).map(({ id }) => id))));
+
+  return ThreadQueue.of({ start, advance, queuedThreadIds });
 });
 
 export const layer = Layer.effect(ThreadQueue, make);

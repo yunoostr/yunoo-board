@@ -2390,8 +2390,6 @@
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
   "1c1929d5704758d3": "Entornos vinculados",
   "c7bf5f50c9f01bd4": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Actívalo en cada máquina. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
@@ -7637,6 +7635,8 @@
   "f35ed412353e4761": "El entorno no respondió a la solicitud de la PR.",
   "fbd8f6c6e68baa18": "Se eliminó el entorno.",
   "d08ccb18ce9f350f": "La conexión HTTP del entorno no está lista.",
+  "21827046383a713a": "No pudo empezar",
+  "b4d05a8f69b520c7": "Fuera de la cola",
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
@@ -11033,6 +11033,10 @@
   "83e7fe6401f0176f": "Enlace",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Lo que devolvió",
+  "7fca4f2e7626d5a2": "Hora prevista",
+  "9f4ebe9509570018": "Iniciada con retraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Hora de inicio",
   "43b09b5c335f7564": "Una respuesta",
   "d2d98313911a1fe2": "Lo que ha enviado",
   "7fc107b7cd837e7b": "No ve lo que vigila: su cuenta no está conectada",
@@ -11772,10 +11776,6 @@
   "5ed58f4bd714f5b2": "No se pudo guardar la tarea en la bandeja de salida.",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
-  "2d8b347557076f3f": "In progress",
-  "911a5cb009ad2491": "Decision needed",
-  "174b9ed2a744c635": "Error",
-  "2ba093a49fb670fa": "Done",
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -11846,10 +11846,6 @@
   "863dfb9980315e7c": "Con un bot",
   "7c3bf162baeac199": "Sin bot",
   "76b93e1b30d08cb9": "Abrir un hilo",
-  "088ac7f7d239222e": "Decision waiting",
-  "eba24f09bb77b51a": "Working",
-  "60292cd6ffd23039": "Tu turno",
-  "d94a28afba3aa723": "Error",
   "50708cc78831cecd": "Draft",
   "6eb22db7025a3eb8": "Hilos",
   "68123866aa78d2ed": [
@@ -14825,6 +14821,13 @@
     " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
   ],
   "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Mira en ",
+    ["machine"],
+    " antes de reanudar. Al reanudar, se vuelve a esperar a ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "El hilo de este paso ya no está en ",
     ["machine"],
@@ -15049,5 +15052,63 @@
   "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
   "02a2c168c5ae3305": [["name"], " no puede guardar"],
   "4a2d1efa2d073d73": "Yunoo no puede guardar",
-  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas."
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas.",
+  "47dac3444d320d41": "Espera tu respuesta",
+  "e76a49b86c75799f": "Falló",
+  "1f42f237d92f5e2c": "Eliminado",
+  "fc0d41e9fa5039e8": "Pull request cerrada",
+  "e7381988a698b3e9": "Te toca",
+  "29e84417e605e8b7": "En curso",
+  "96dbf65ec6b89f1e": "En cola",
+  "5dd2b6fc2ff87e3f": "No empezará por sí solo.",
+  "1bdda3557e6beae6": "No empezará por sí solo: está archivado.",
+  "b6413f018e34bc0b": "No empezará por sí solo: está resuelto.",
+  "8801581702bc8a3f": ["«", ["title"], "» espera tu respuesta."],
+  "cb80ed10c0faa80e": ["No empezará mientras «", ["title"], "» siga con errores."],
+  "c6ae124a277303a4": ["No empezará por sí solo: «", ["title"], "» se eliminó."],
+  "503ca4f9310e3a9c": [
+    "No empezará por sí solo: la pull request de «",
+    ["title"],
+    "» se cerró sin fusionarse."
+  ],
+  "3252d3d6c1c37fea": ["No empezará por sí solo: «", ["title"], "» está fuera de la cola."],
+  "3c191e6656eed394": "Empezará por sí solo en cuanto haya un lugar libre.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Espera un lugar: ", ["name"], " ya trabaja en ", ["count"], " hilo."],
+        "other": ["Espera un lugar: ", ["name"], " ya trabaja en ", ["count"], " hilos."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Empezará por sí solo.",
+  "47b0970bc42e7973": ["Empezará por sí solo después de «", ["title"], "»."],
+  "998820b1e263786a": ["Empezará por sí solo después de estos ", ["count"], " hilos."],
+  "819c73af4bf26c6c": [
+    "Empezará por sí solo cuando estos ",
+    ["count"],
+    " hilos hayan terminado: pull request fusionada o, si no la hay, hilo resuelto."
+  ],
+  "b9eb994f8b8859d1": ["Empezará por sí solo cuando resuelvas «", ["title"], "»."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Empezará por sí solo cuando se fusione la pull request de «", ["title"], "»."],
+        "other": ["Empezará por sí solo cuando se fusionen las pull requests de «", ["title"], "»."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estos hilos se esperarían unos a otros: ", ["threads"], "."],
+  "7fe5aba70155eded": "Terminado",
+  "9102cb28311fb590": "En revisión",
+  "f12df4b987296293": "Detenido",
+  "ee97df78d0ea255d": "Ha respondido",
+  "b78caf7208c153bf": "Falló: límite de uso alcanzado",
+  "74314e937c421c09": "Sin empezar",
+  "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando"
 }

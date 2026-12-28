@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { BotId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
 
 import {
   botForMenuAction,
   buildThreadActionMenuItems,
+  buildThreadGroupMenuItems,
   type ThreadActionMenuState,
 } from "./threadActionMenu.logic";
 
@@ -106,5 +107,51 @@ describe("buildThreadActionMenuItems", () => {
     expect(botForMenuAction("bot:", choices)).toBeNull();
     expect(botForMenuAction("bot:gone", choices)).toBeUndefined();
     expect(botForMenuAction("group:hugo", choices)).toBeUndefined();
+  });
+});
+
+describe("buildThreadGroupMenuItems", () => {
+  const destination = (projectLabel: string, environmentLabel: string | null = null) => ({
+    projectRef: {
+      environmentId: EnvironmentId.make("local"),
+      projectId: ProjectId.make(projectLabel),
+    },
+    projectLabel,
+    environmentLabel,
+  });
+  const state = { settled: false, canEdit: true, canSettle: true };
+
+  it("starts a thread, settles, renames and ungroups", () => {
+    const items = buildThreadGroupMenuItems({ ...state, destinations: [destination("Shop")] });
+    expect(items.map((item) => [item.id, item.label])).toEqual([
+      ["new-thread:0", "New thread in group"],
+      ["settle", "Settle group"],
+      ["rename", "Rename group"],
+      ["dissolve", "Ungroup threads"],
+    ]);
+    expect(items.some((item) => item.disabled)).toBe(false);
+  });
+
+  it("asks where to start the thread, and reopens a settled group", () => {
+    const [start, settle] = buildThreadGroupMenuItems({
+      ...state,
+      settled: true,
+      destinations: [destination("Shop", "Laptop"), destination("Shop", "Server")],
+    });
+    expect(start?.children?.map((item) => [item.id, item.detail])).toEqual([
+      ["new-thread:0", "Laptop"],
+      ["new-thread:1", "Server"],
+    ]);
+    expect(settle?.id).toBe("unsettle");
+  });
+
+  it("offers nothing a connection cannot do", () => {
+    const items = buildThreadGroupMenuItems({
+      settled: false,
+      canEdit: false,
+      canSettle: false,
+      destinations: [],
+    });
+    expect(items.every((item) => item.disabled)).toBe(true);
   });
 });
