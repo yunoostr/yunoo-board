@@ -25,6 +25,8 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
+  ScrollView: Children,
   View: Children,
   TextInput: () => null,
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) => (
@@ -34,6 +36,7 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
   usePreventRemove: () => {},
+  useFocusEffect: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@expo/ui/community/datetime-picker", () => ({
@@ -155,7 +158,10 @@ import {
   scheduledTaskEditorSessionAtom,
   startScheduledTaskEditor,
 } from "./scheduled-task-editor-state";
-import { SettingsScheduledTaskEditRouteScreen } from "./SettingsScheduledTasksRouteScreen";
+import {
+  SettingsScheduledTaskEditRouteScreen,
+  SettingsScheduledTasksRouteScreen,
+} from "./SettingsScheduledTasksRouteScreen";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -218,6 +224,26 @@ function button(label: string) {
   if (!element) throw new Error(`Missing button: ${label}`);
   return element;
 }
+it("says that a time was missed, not that a run failed", () => {
+  const [task] = mocks.tasks;
+  const missed = { lastRunStatus: "failed", lastRunError: "Missed a scheduled run" } as const;
+  const shown = (extra: Partial<ScheduledTask>) => {
+    mocks.tasks = [{ ...task!, ...missed, ...extra }];
+    act(() =>
+      root.render(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <SettingsScheduledTasksRouteScreen key={String(extra.missedWhileOff)} />
+        </RegistryContext.Provider>,
+      ),
+    );
+    return container.textContent;
+  };
+  const text = shown({ missedWhileOff: true });
+  expect(text).toContain("The last planned time was missed: Yunoo was off");
+  expect(text).not.toContain("Last run failed");
+  // An older server says it in its own words.
+  expect(shown({})).toContain("Last run failed: Missed a scheduled run");
+});
 describe("scheduled task batched edits", () => {
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {

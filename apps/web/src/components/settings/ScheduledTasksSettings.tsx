@@ -81,6 +81,7 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
+import { useAutomationOfTask } from "../../state/automations";
 import { useEnvironmentBots } from "../../state/bots";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -811,6 +812,7 @@ export function ScheduledTaskRow({
   const [busy, setBusy] = useState(false);
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const isWebhook = task.schedule.type === "webhook";
+  const automationId = useAutomationOfTask()(environmentId, task.id);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -894,7 +896,11 @@ export function ScheduledTaskRow({
               gt`Not scheduled`
             )}
           </span>
-          {task.lastRunStatus !== "never" ? (
+          {task.missedWhileOff === true ? (
+            <span className="text-warning-foreground">
+              {gt`The last planned time was missed: Yunoo was off`}
+            </span>
+          ) : task.lastRunStatus !== "never" ? (
             <Badge variant={statusVariant(task.lastRunStatus)}>
               {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
             </Badge>
@@ -902,7 +908,18 @@ export function ScheduledTaskRow({
           {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
             <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
           ) : null}
-          {task.lastRunError ? <span className="text-destructive">{task.lastRunError}</span> : null}
+          {automationId === undefined ? null : (
+            <Link
+              to="/automations/$environmentId/$automationId"
+              params={{ environmentId, automationId }}
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              <T>Open in Automations</T>
+            </Link>
+          )}
+          {task.lastRunError && task.missedWhileOff !== true ? (
+            <span className="text-destructive">{task.lastRunError}</span>
+          ) : null}
         </div>
       }
       control={

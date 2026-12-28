@@ -20,11 +20,12 @@ import {
   scheduledTaskPromptOf,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
+import { Link } from "@tanstack/react-router";
 import { useGT, useLocale } from "gt-react";
 import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
-import { use, useState } from "react";
+import { type ReactNode, use, useId, useState } from "react";
 
-import { automationEnvironment } from "~/state/automations";
+import { automationEnvironment, useAutomations } from "~/state/automations";
 import { useProjects } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
@@ -55,7 +56,7 @@ import {
   useAnswerText,
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
-import { mapValues, runsBefore, triedSteps } from "./automationCanvas.logic";
+import { mapValues, runsBefore, takenWith, triedSteps } from "./automationCanvas.logic";
 import { isStartingItem } from "./automationReview.logic";
 import {
   Choice,
@@ -343,7 +344,7 @@ function Shown(props: {
   readonly label: string;
   readonly name?: string;
   readonly text: string;
-  readonly note?: string;
+  readonly note?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -357,8 +358,40 @@ function Shown(props: {
   );
 }
 
+/** Where a scheduled task is changed, with the way there from its own automation. */
+function TaskNote(props: {
+  readonly environmentId: EnvironmentId;
+  readonly called: CalledAutomation | null;
+}) {
+  const gt = useGT();
+  const { entries } = useAutomations();
+  const task = entries.find(
+    ({ automation, environmentId }) =>
+      environmentId === props.environmentId && automation.id === props.called?.id,
+  )?.automation.task;
+  return (
+    <>
+      {gt`This is a scheduled task: change it in Settings, under Scheduled tasks.`}
+      {task === undefined ? null : (
+        <>
+          {" "}
+          <Link
+            to="/settings/scheduled-tasks"
+            search={{ environmentId: props.environmentId, taskId: task }}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {gt`Open in Settings`}
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 /** What a scheduled task sends, and how, as the task has it. */
 function PromptShown(props: {
+  readonly environmentId: EnvironmentId;
+  readonly called: CalledAutomation | null;
   readonly bots: StepBots;
   readonly step: Extract<AutomationStep, { readonly type: "prompt" }>;
   readonly text: ReturnType<typeof useStepText>;
@@ -394,7 +427,7 @@ function PromptShown(props: {
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        {gt`This is a scheduled task: change it in Settings, under Scheduled tasks.`}
+        <TaskNote environmentId={props.environmentId} called={props.called} />
       </p>
     </>
   );
@@ -454,7 +487,7 @@ function TriggerFields(props: {
         label={gt`What starts it`}
         text={props.nameOf(trigger)}
         name="schedule"
-        note={gt`This is a scheduled task: change it in Settings, under Scheduled tasks.`}
+        note={<TaskNote environmentId={props.environmentId} called={props.called} />}
       />
     );
   }
@@ -698,6 +731,7 @@ export function useOperators() {
 
 function StepFields(props: {
   readonly environmentId: EnvironmentId;
+  readonly called: CalledAutomation | null;
   readonly bots: StepBots;
   readonly services?: Services;
   readonly graph: AutomationGraph;
@@ -1131,7 +1165,7 @@ function StepFields(props: {
         />
       );
     case "prompt":
-      return <PromptShown bots={props.bots} step={step} text={props.text} />;
+      return <PromptShown {...props} step={step} />;
     case "workflow":
       return (
         <Field label={gt`The workflow`} name="workflow">
@@ -1267,6 +1301,7 @@ export function AutomationStepPanel(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const problemText = useProblemText();
   const step =
     props.selected === "trigger"
@@ -1355,6 +1390,13 @@ export function AutomationStepPanel(props: {
       ? undefined
       : triedSteps(props.trial).find((each) => each.step === props.selected);
   const [view, setView] = useState<"settings" | "last">("settings");
+  // What only the path left out led to: said before the step is taken out.
+  const leavingId = useId();
+  const leaving = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    step === null || props.readOnly
+      ? []
+      : takenWith(graph, step.id).map((each) => gt`“${{ name: text.step(each).name }}”`),
+  );
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" && props.trial === null ? props.run : null;
   const last = step?.type === "bot" && run !== null && view === "last" ? { step, run } : null;
@@ -1450,6 +1492,7 @@ export function AutomationStepPanel(props: {
                           </Field>
                           <StepFields
                             environmentId={props.environmentId}
+                            called={props.called}
                             bots={props.bots}
                             services={props.services}
                             brings={
@@ -1467,15 +1510,22 @@ export function AutomationStepPanel(props: {
                             onChange={props.onChangeStep}
                           />
                           {props.readOnly || step.type === "prompt" ? null : (
-                            <Button
-                              variant="ghost-destructive"
-                              size="sm"
-                              className="mt-2 self-start"
-                              onClick={() => props.onRemove(step.id)}
-                            >
-                              <Trash2Icon />
-                              {gt`Take this step out`}
-                            </Button>
+                            <div className="mt-2 flex flex-col items-start gap-1">
+                              <Button
+                                variant="ghost-destructive"
+                                size="sm"
+                                aria-describedby={leaving === "" ? undefined : leavingId}
+                                onClick={() => props.onRemove(step.id)}
+                              >
+                                <Trash2Icon />
+                                {gt`Take this step out`}
+                              </Button>
+                              {leaving === "" ? null : (
+                                <p id={leavingId} className="text-xs text-muted-foreground">
+                                  {gt`Taken out with it: ${{ names: leaving }}.`}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </>
                       )}

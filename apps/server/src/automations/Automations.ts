@@ -25,6 +25,7 @@ import {
   AutomationTrigger,
   type AutomationUpdateDraftInput,
   EMPTY_AUTOMATION_GRAPH,
+  ScheduledTaskId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -234,6 +235,17 @@ export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
         ),
       ),
     ],
+    bots: [
+      ...new Set(
+        graph.steps.flatMap((step) =>
+          // One on a linked machine is no bot of this one's.
+          (step.type === "prompt" || (step.type === "bot" && step.environment === undefined)) &&
+          step.bot !== undefined
+            ? step.bot
+            : [],
+        ),
+      ),
+    ],
     stepProjects: steps.filter((step) => step.type === "issue" || step.type === "pullRequest"),
     titles: new Map(graph.steps.map((step) => [String(step.id), step.title])),
   };
@@ -270,6 +282,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       heldFull: Schema.Number,
       pausedByPerson: Schema.Number,
       scheduleNextAt: Schema.NullOr(Schema.String),
+      taskId: Schema.NullOr(ScheduledTaskId),
       taskNextAt: Schema.NullOr(Schema.String),
       taskRunAt: Schema.NullOr(Schema.String),
       taskRunStatus: Schema.NullOr(Schema.String),
@@ -584,6 +597,7 @@ const make = Effect.gen(function* () {
           ) AS "heldFull",
           g.enabled = 0 AND g.paused_by IS NOT 'starts' AS "pausedByPerson",
           s.next_at AS "scheduleNextAt",
+          t.task_id AS "taskId",
           t.next_run_at AS "taskNextAt",
           t.last_run_at AS "taskRunAt",
           t.last_run_status AS "taskRunStatus",
@@ -677,6 +691,7 @@ const make = Effect.gen(function* () {
             taskRunStatus,
             taskRunError,
             taskMissed,
+            taskId,
             scheduleNextAt,
             taskNextAt,
             ...row
@@ -740,6 +755,7 @@ const make = Effect.gen(function* () {
                 ["completed", "cancelled", "unfinished"].includes(lastRun.status))
                 ? { missedWhileOff: true }
                 : {}),
+              ...(taskId === null ? {} : { task: taskId }),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),

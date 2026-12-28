@@ -357,7 +357,9 @@ const decodeHeld = Effect.fnUntraced(function* (stored: StoredTask) {
 
 /** The task as it is shown: a time it missed is said in place of how the run before it went. */
 const shownTask = ({ stored, task }: HeldTask): ScheduledTask =>
-  stored.missedWhileOff ? { ...task, lastRunStatus: "failed", lastRunError: MISSED_ERROR } : task;
+  stored.missedWhileOff
+    ? { ...task, lastRunStatus: "failed", lastRunError: MISSED_ERROR, missedWhileOff: true }
+    : task;
 
 /** `row` as `task` has it, for what a person can change of it. */
 const withTask = (
@@ -574,11 +576,12 @@ export const layer = Layer.effect(
                     ...withTask(task),
                     created_by: task.createdBy,
                     creation_source: task.creationSource,
-                    created_at: task.createdAt,
-                    last_run_at: task.lastRunAt,
-                    last_run_status: task.lastRunStatus,
-                    last_run_error: task.lastRunError,
-                    run_count: task.runCount,
+                    // Deleted since it was read, it is another task: none of its runs are this one's.
+                    created_at: task.updatedAt,
+                    last_run_at: null,
+                    last_run_status: "never",
+                    last_run_error: null,
+                    run_count: 0,
                     last_run_webhook_delivery_id: null,
                     pending_outcome_thread_id: null,
                     pending_outcome_message_id: null,
@@ -997,7 +1000,7 @@ export const layer = Layer.effect(
             if (counted.length > 0) written = yield* completion;
           }
           // Said as its call is done with: a server cut after that never looks at it again.
-          if (isPaused) yield* markDeliveryFailed(deliveryId, CALL_PAUSED);
+          if (isPaused) yield* noteDeliveryFailed(deliveryId, CALL_PAUSED);
         }
         // A row recreated mid-run is not this run's, so report what is stored.
         return { recorded: written ? completed : current, written };
@@ -2237,22 +2240,22 @@ export const layer = Layer.effect(
         );
     });
 
+    const noteDeliveryFailed = (deliveryId: string, message: string) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const [updated] = yield* sql<{ task_id: string }>`
+            UPDATE scheduled_task_webhook_deliveries
+            SET outcome = 'dispatch_failed', error = ${message}
+            WHERE delivery_id = ${deliveryId}
+            RETURNING task_id
+          `;
+          // An oversized prompt moves the row into the suppression bucket.
+          if (updated !== undefined)
+            yield* pruneDeliveries(updated.task_id, deliveryBucket("dispatch_failed", message));
+        }),
+      );
     const markDeliveryFailed = (deliveryId: string, message: string) =>
-      sql
-        .withTransaction(
-          Effect.gen(function* () {
-            const [updated] = yield* sql<{ task_id: string }>`
-              UPDATE scheduled_task_webhook_deliveries
-              SET outcome = 'dispatch_failed', error = ${message}
-              WHERE delivery_id = ${deliveryId}
-              RETURNING task_id
-            `;
-            // An oversized prompt moves the row into the suppression bucket.
-            if (updated !== undefined)
-              yield* pruneDeliveries(updated.task_id, deliveryBucket("dispatch_failed", message));
-          }),
-        )
-        .pipe(Effect.ignore);
+      noteDeliveryFailed(deliveryId, message).pipe(Effect.ignore);
 
     /** Sliding one-minute window for deliveries that can start work. */
     const takeRateSlot = (

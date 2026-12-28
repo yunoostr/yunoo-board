@@ -276,6 +276,11 @@ export const ScheduledTask = Schema.Struct({
   lastRunError: Schema.NullOr(Schema.String),
   runCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   webhook: Schema.optional(ScheduledTaskWebhookEndpoint),
+  /**
+   * The last run is a time missed while the server was off. A client that predates this reads it in
+   * `lastRunStatus` and `lastRunError`.
+   */
+  missedWhileOff: Schema.optionalKey(Schema.Boolean),
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
   blockedByPolicy: Schema.optionalKey(Schema.String),
   /** How many steps its owner added around the prompt, in its automation. Absent: none. */
