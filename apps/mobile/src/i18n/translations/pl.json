@@ -5010,6 +5010,7 @@
   "567efb954f9823af": "Twoja odpowiedź nie została przyjęta: to uruchomienie nie może być kontynuowane, bo wersja workflowu, według której działa, nie jest wczytana. Jej plik może być uszkodzony lub usunięty albo pliki workflowów są wyłączone. Pytanie pozostaje otwarte: odpowiedz, gdy workflow wróci, albo zatrzymaj uruchomienie.",
   "1560a58bf4798312": "To uruchomienie jest wstrzymane: Twoja odpowiedź zostanie zachowana, a uruchomienie ruszy dalej, gdy zostanie też wznowione.",
   "87920397c2e5ad86": "przerwany",
+  "bc846861972cf58a": "ruszy dalej po wznowieniu",
   "f1e5e7a99066b24d": [
     "Twoja odpowiedź to „",
     ["choice"],

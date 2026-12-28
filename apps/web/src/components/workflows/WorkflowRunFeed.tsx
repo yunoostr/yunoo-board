@@ -1414,7 +1414,7 @@ function WorkflowBeatRow({
     }
   })();
   const aside = (() => {
-    if (isCut) return workflowStepCutText(m);
+    if (isCut) return workflowStepCutText(beat, m);
     if (failed) return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (under) return null;
     switch (beat.kind) {
@@ -1655,7 +1655,7 @@ function WorkflowBeatCard({
   const length = formatDuration(elapsedOf(beat), m);
   const tries = beat.attempts > 1 ? ` · ${nthTry(beat.attempts, m)}` : "";
   if (beat.status === "cut" && beat.kind !== "agent") {
-    return <Note label={beat.name}>{`${workflowStepCutText(m)}${tries}`}</Note>;
+    return <Note label={beat.name}>{`${workflowStepCutText(beat, m)}${tries}`}</Note>;
   }
   switch (beat.kind) {
     case "agent":
@@ -1876,7 +1876,7 @@ function WorkflowAgentCard({
   const sub = [
     shell === null ? null : formatModelSlugName(shell.modelSelection.model),
     liveWord,
-    beat.status === "cut" ? workflowStepCutText(m) : length,
+    beat.status === "cut" ? workflowStepCutText(beat, m) : length,
     beat.attempts > 1 ? nthTry(beat.attempts, m) : null,
     elsewhere ? gt`on ${{ environment: threadOpen.label ?? threadEnvironmentId }}` : null,
   ]

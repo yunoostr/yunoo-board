@@ -4839,6 +4839,7 @@
   "567efb954f9823af": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão do workflow que ela segue não está carregada. O arquivo pode estar com erro ou ter sumido, ou os arquivos de workflow podem estar desativados. A pergunta continua aberta: responda quando o workflow voltar ou pare a execução.",
   "1560a58bf4798312": "Esta execução está pausada: sua resposta fica guardada, e a execução continua quando também for retomada.",
   "87920397c2e5ad86": "interrompida",
+  "bc846861972cf58a": "continua ao retomar",
   "f1e5e7a99066b24d": [
     "Você respondeu “",
     ["choice"],

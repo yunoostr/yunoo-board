@@ -251,7 +251,7 @@ export function BeatCard(props: {
             : beat.status === "failed"
               ? m(msg({ context: "workflow step status" })`Failed`)
               : beat.status === "cut"
-                ? workflowStepCutText(m)
+                ? workflowStepCutText(beat, m)
                 : m(msg({ context: "workflow step status" })`Done`)}
         </Text>
       </View>

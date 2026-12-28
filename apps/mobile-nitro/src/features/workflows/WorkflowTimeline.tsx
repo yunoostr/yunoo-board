@@ -330,7 +330,7 @@ export function WorkflowTimeline(props: {
     if (beat.status === "failed")
       return workflowOneLine(workflowBeatProblem(beat, m) ?? m(msg("failed")));
     if (beat.status === "running") return null;
-    if (beat.status === "cut") return workflowStepCutText(m);
+    if (beat.status === "cut") return workflowStepCutText(beat, m);
     switch (beat.kind) {
       case "agent": {
         const said = workflowAgentSummary(beat).said;

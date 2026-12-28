@@ -1406,9 +1406,17 @@ export const workflowPausedDetail = (detail: string, resolve: M = mFallback): st
 export const isWorkflowRunCutOff = (run: Pick<WorkflowRun, "status" | "detail">) =>
   run.status === "paused" && run.detail === WORKFLOW_RUN_CUT_OFF;
 
-/** Said of the step a run was cut off in, in place of how long it took. */
-export const workflowStepCutText = (resolve: M = mFallback): string =>
-  resolve(msg({ context: "a workflow step stopped before its end" })`cut off`);
+/**
+ * Said of the step a run was cut off in, in place of how long it took. What only waited is not done
+ * again: an answer is kept.
+ */
+export const workflowStepCutText = (
+  { kind }: Pick<WorkflowBeat, "kind">,
+  resolve: M = mFallback,
+): string =>
+  kind === "step" || kind === "agent"
+    ? resolve(msg({ context: "a workflow step stopped before its end" })`cut off`)
+    : resolve(msg({ context: "a workflow step, of a run that is paused" })`goes on once resumed`);
 
 /** Said beside a question of a paused run, whose answer alone does not make it go on. */
 export const workflowPausedQuestionText = (resolve: M = mFallback): string =>

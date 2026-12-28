@@ -47,6 +47,7 @@ import {
   isWorkflowRunFinal,
   workflowAnswerHeldText,
   workflowPausedDetail,
+  workflowStepCutText,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -446,6 +447,13 @@ describe("buildWorkflowTimeline", () => {
     });
     const cut = rows.flatMap((row) => (row.kind !== "quick" && row.status === "cut" ? [row] : []));
     expect(cut.map(({ name }) => name)).toEqual(["write", "study", "answered", "nap over"]);
+    // An answer is kept: it is not said to be cut off.
+    expect(cut.map((beat) => workflowStepCutText(beat))).toEqual([
+      "cut off",
+      "cut off",
+      "goes on once resumed",
+      "goes on once resumed",
+    ]);
     // Its time stopped with the run.
     expect(cut[0]?.endMs).toBe(Date.parse(at(5)));
     const stillUnder = rows.filter((row) => row.kind !== "quick" && row.status === "running");
