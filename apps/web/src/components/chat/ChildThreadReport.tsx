@@ -1,6 +1,13 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { childThreadReport, hasActiveRun } from "@yunoo/client-runtime/state/botStatus";
-import type { EnvironmentId, OrchestrationV2Notification, ThreadId } from "@yunoo/contracts";
+import { isThreadHeldInQueue } from "@yunoo/client-runtime/state/queued-thread";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import {
+  type EnvironmentId,
+  isThreadQueued,
+  type OrchestrationV2Notification,
+  type ThreadId,
+} from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -8,6 +15,7 @@ import { type ReactNode, useState } from "react";
 import { useThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ThreadDot, useThreadDot } from "../ThreadDot";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { Button } from "../ui/button";
 
@@ -69,7 +77,23 @@ export function ChildThreadReportRow(props: {
   );
 }
 
-/** A launched thread's live status and, while it runs, its Stop button. */
+/** A launched thread that has not started: its state in words. */
+function QueuedStatus({ thread }: { readonly thread: EnvironmentThreadShell }) {
+  const { state, label } = useThreadDot(thread);
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span aria-hidden className="inline-flex">
+        <ThreadDot state={state} label="" />
+      </span>
+      {label}
+    </span>
+  );
+}
+
+/**
+ * A launched thread's live status and, while it runs or waits for its turn, its Stop button. Stop
+ * takes a waiting one out of the queue; it keeps its message.
+ */
 export function ChildThreadControls(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -80,10 +104,15 @@ export function ChildThreadControls(props: {
   const [stopping, setStopping] = useState(false);
   if (shell === null) return null;
   const title = shell.title;
+  const inLine = isThreadQueued(shell.source) && shell.settledOverride !== "settled";
   return (
     <>
-      <ThreadRowLeadingStatus thread={shell} />
-      {hasActiveRun(shell) ? (
+      {isThreadHeldInQueue(shell) ? (
+        <QueuedStatus thread={shell} />
+      ) : (
+        <ThreadRowLeadingStatus thread={shell} />
+      )}
+      {hasActiveRun(shell) || inLine ? (
         <Button
           size="xs"
           variant="outline"

@@ -29,7 +29,7 @@ export function ThreadTimeline({
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
-  /** A local draft's optimistic rows; null for a server thread. */
+  /** A local draft's optimistic rows, or the message a queued thread keeps; else null. */
   draftEntries: ReadonlyArray<TimelineEntry> | null;
   activeThreadKey: string | null;
   syncing: boolean;

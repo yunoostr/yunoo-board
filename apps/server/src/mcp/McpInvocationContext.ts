@@ -185,7 +185,7 @@ export interface McpInvocationScope {
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while a person allows the workflow files here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
-  /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
+  /** True unless a policy keeps thread groups off here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
   /** True while automations run here; `/mcp` reads it per request. Unset is off. */
   readonly automations?: boolean;

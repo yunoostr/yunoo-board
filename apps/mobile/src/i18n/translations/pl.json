@@ -2517,8 +2517,6 @@
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "2f50aa20dc2b1bf0": "Grupy wątków",
-  "af6b4f3907152a1f": "Trzymaj powiązane wątki komputera razem na liście wątków, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Grupy twórz i edytuj w wersji internetowej lub na komputerze.",
   "1c1929d5704758d3": "Powiązane środowiska",
   "c7bf5f50c9f01bd4": "Pozwól agentom na maszynie pracować na Twoich innych maszynach, a ich agentom na niej. Włącz to dla każdej maszyny. Gdy wyłączone, nic nowego nie startuje przez łącze; działające zadania się kończą.",
   "eaa192350a5a77de": "Szybki checkout worktree",
@@ -8383,6 +8381,8 @@
   "f35ed412353e4761": "Środowisko nie odpowiedziało na żądanie PR.",
   "fbd8f6c6e68baa18": "Środowisko zostało usunięte.",
   "d08ccb18ce9f350f": "Połączenie HTTP środowiska nie jest gotowe.",
+  "21827046383a713a": "Nie udało się uruchomić",
+  "b4d05a8f69b520c7": "Poza kolejką",
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
@@ -16044,6 +16044,13 @@
     " nie było połączenia przez łącznie ponad 7 dni, a ten krok może tam nadal działać."
   ],
   "c3624ddc409d3908": ["Po wznowieniu przebieg znów czeka na ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    ". Po wznowieniu przebieg znów czeka na ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "Wątku tego kroku nie ma już na ",
     ["machine"],
@@ -16302,8 +16309,39 @@
   "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same.",
   "47dac3444d320d41": "Czeka na Twoją odpowiedź",
   "e76a49b86c75799f": "Niepowodzenie",
+  "1f42f237d92f5e2c": "Usunięty",
+  "fc0d41e9fa5039e8": "Pull request zamknięty",
+  "e7381988a698b3e9": "Twoja kolej",
   "29e84417e605e8b7": "W toku",
   "96dbf65ec6b89f1e": "W kolejce",
+  "5dd2b6fc2ff87e3f": "Nie uruchomi się sam.",
+  "1bdda3557e6beae6": "Nie uruchomi się sam: jest zarchiwizowany.",
+  "b6413f018e34bc0b": "Nie uruchomi się sam: jest dokończony.",
+  "8801581702bc8a3f": ["„", ["title"], "” czeka na Twoją odpowiedź."],
+  "cb80ed10c0faa80e": ["Nie uruchomi się, dopóki „", ["title"], "” ma błąd."],
+  "c6ae124a277303a4": ["Nie uruchomi się sam: „", ["title"], "” został usunięty."],
+  "503ca4f9310e3a9c": [
+    "Nie uruchomi się sam: pull request wątku „",
+    ["title"],
+    "” zamknięto bez scalenia."
+  ],
+  "3252d3d6c1c37fea": ["Nie uruchomi się sam: „", ["title"], "” jest poza kolejką."],
+  "3c191e6656eed394": "Uruchomi się sam, gdy tylko zwolni się miejsce.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."],
+        "many": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."],
+        "one": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkiem."],
+        "other": ["Czeka na miejsce: ", ["name"], " pracuje już nad ", ["count"], " wątkami."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Uruchomi się sam.",
+  "47b0970bc42e7973": ["Uruchomi się sam po „", ["title"], "”."],
+  "998820b1e263786a": ["Uruchomi się sam po tych wątkach (", ["count"], ")."],
   "7fe5aba70155eded": "Gotowe",
   "9102cb28311fb590": "W recenzji",
   "f12df4b987296293": "Zatrzymano",

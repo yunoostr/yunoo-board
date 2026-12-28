@@ -207,6 +207,7 @@ import {
   botForMenuAction,
   buildDraftActionMenuItems,
   buildGroupMenuItems,
+  buildThreadGroupMenuItems,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
@@ -297,7 +298,11 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
-import { type BotThreadProject, SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import {
+  type BotThreadActions,
+  type BotThreadProject,
+  SidebarBotsSection,
+} from "./sidebar/SidebarBotsSection";
 import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
 import {
   joinableGroups,
@@ -3624,6 +3629,93 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>
       handleThreadContextMenu(threadRef, position, source, "bot"),
   );
+  const newThreadDestinationsOf = (members: readonly EnvironmentThreadShell[]) =>
+    threadGroupDestinations({
+      members,
+      projectLabel: (projectRef) => {
+        const key = `${projectRef.environmentId}:${projectRef.projectId}` as const;
+        const project = projectByKey.get(key);
+        return project &&
+          project.archivedAt == null &&
+          connectedEnvironmentIds.includes(projectRef.environmentId) &&
+          readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
+          readEnvironmentScope(projectRef.environmentId, AuthOrchestrationOperateScope)
+          ? (projectDisplayNameByKey.get(key) ?? project.title)
+          : null;
+      },
+      environmentLabel: (environmentId) => environmentLabelById.get(environmentId) ?? null,
+    });
+  const handleBotGroupContextMenu = useStableCallback(
+    (
+      ...[{ group, bot, threads: members }, position, source]: Parameters<
+        BotThreadActions["onGroupContextMenu"]
+      >
+    ) => {
+      void (async () => {
+        const api = readLocalApi();
+        if (!api) return;
+        const destinations = newThreadDestinationsOf(members);
+        const clicked = await settlePromise(() =>
+          api.contextMenu.show(
+            buildThreadGroupMenuItems({
+              destinations,
+              settled: members.every((thread) => thread.settledOverride === "settled"),
+              canEdit: canOperateThreads(members),
+              canSettle: canOperateThreads(members, true),
+            }),
+            position,
+            source,
+          ),
+        );
+        if (clicked._tag === "Failure" || clicked.value === null) return;
+        // Read again: threads can settle, join or leave while the menu is open.
+        const current = members.flatMap((member) => {
+          const thread = readThreadShell(scopeThreadRef(member.environmentId, member.id));
+          return thread?.group?.id === group.id ? [thread] : [];
+        });
+        switch (clicked.value) {
+          case "settle":
+          case "unsettle": {
+            const settles = clicked.value === "settle";
+            const targets = current.filter(
+              (thread) => (thread.settledOverride === "settled") !== settles,
+            );
+            if (!checkThreadOperations(targets, true)) return;
+            const coSettlingKeys = new Set(targets.map(threadShellKey));
+            for (const thread of targets) {
+              const ref = scopeThreadRef(thread.environmentId, thread.id);
+              if (settles) attemptSettle(ref, { coSettlingKeys });
+              else attemptUnsettle(ref);
+            }
+            return;
+          }
+          case "rename":
+          case "dissolve":
+            if (checkThreadOperations(current))
+              openThreadGroupDialog({
+                kind: clicked.value,
+                group: current[0]?.group ?? group,
+                threads: current,
+              });
+            return;
+          case "new-threads":
+            return;
+          default: {
+            const destination = destinations[Number(clicked.value.slice("new-thread:".length))];
+            if (!destination) return;
+            if (isMobile) setOpenMobile(false);
+            // Started from a bot's list, it is that bot's: else it would not show under the heading.
+            const started = await handleNewThread(destination.projectRef, { group });
+            if (started) {
+              useComposerDraftStore
+                .getState()
+                .setDraftThreadContext(started.draftId, { botId: bot.id });
+            }
+          }
+        }
+      })();
+    },
+  );
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
@@ -4049,6 +4141,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onOpenThread={(threadRef) => void navigateToThread(threadRef)}
               threadActions={{
                 onContextMenu: handleBotThreadContextMenu,
+                onGroupContextMenu: handleBotGroupContextMenu,
                 renamingThreadKey: renamingInBots ? renamingThreadKey : null,
                 renamingTitle,
                 onRenameTitleChange: setRenamingTitle,
@@ -4450,28 +4543,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               }
                             }}
                             newThreadDestinations={() =>
-                              threadGroupDestinations({
-                                members: threads.filter(
+                              newThreadDestinationsOf(
+                                threads.filter(
                                   (t) => t.group?.id === outline.group.id && t.archivedAt === null,
                                 ),
-                                projectLabel: (projectRef) => {
-                                  const key =
-                                    `${projectRef.environmentId}:${projectRef.projectId}` as const;
-                                  const project = projectByKey.get(key);
-                                  return project &&
-                                    project.archivedAt == null &&
-                                    connectedEnvironmentIds.includes(projectRef.environmentId) &&
-                                    readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
-                                    readEnvironmentScope(
-                                      projectRef.environmentId,
-                                      AuthOrchestrationOperateScope,
-                                    )
-                                    ? (projectDisplayNameByKey.get(key) ?? project.title)
-                                    : null;
-                                },
-                                environmentLabel: (environmentId) =>
-                                  environmentLabelById.get(environmentId) ?? null,
-                              })
+                              )
                             }
                             onNewThread={(projectRef) => {
                               if (isMobile) setOpenMobile(false);

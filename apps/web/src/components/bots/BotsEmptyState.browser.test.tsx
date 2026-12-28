@@ -44,6 +44,7 @@ it("says there is nobody only once the server has answered", async () => {
     onOpenThread: vi.fn(),
     threadActions: {
       onContextMenu: vi.fn(),
+      onGroupContextMenu: vi.fn(),
       renamingThreadKey: null,
       renamingTitle: "",
       onRenameTitleChange: vi.fn(),

@@ -27,7 +27,7 @@ export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()
     final: Schema.optional(Schema.Boolean),
     /** The linked machine that did not confirm a stop. */
     machine: Schema.optional(Schema.String),
-    /** The stop was not sent: the turn to stop is not known, and another could be a person's. */
+    /** Something was left at work, which may be a person's: they have to look there. */
     notAsked: Schema.optional(Schema.Boolean),
     /** The linked machine an earlier try of this start may have reached: it was not sent again. */
     maybeStartedOn: Schema.optional(Schema.String),
@@ -230,7 +230,8 @@ export class WorkflowAgents extends Context.Service<
     ) => Effect.Effect<AgentResult, WorkflowAgentError>;
     /**
      * Stop the turn, when its run is cancelled. `ended` when there was nothing to stop: the turn
-     * had already ended. On a linked machine, only a turn or a thread this run started is stopped.
+     * had already ended. On a linked machine, only a turn or a thread this run started is stopped,
+     * with the tasks it delegated, and one that a person wrote in is left alone, which is `notAsked`.
      */
     readonly interrupt: (
       thread: {
@@ -244,8 +245,8 @@ export class WorkflowAgents extends Context.Service<
       options?: {
         readonly once?: boolean;
         /**
-         * Asked for after the cancel, maybe long after: a linked machine then leaves a turn that a
-         * person wrote in, which is `notAsked`.
+         * Asked for after the cancel, maybe long after: a linked machine too old to tell whether a
+         * person wrote in the turn is then not asked, which is `notAsked`.
          */
         readonly late?: boolean;
       },

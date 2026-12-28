@@ -112,6 +112,43 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("has thread groups on for someone who had turned them off, and keeps them on", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({ threadGroupsEnabled: false, defaultAutoPull: true }),
+      );
+      const settings = yield* service.getSettings;
+      assert.isTrue(settings.threadGroupsEnabled);
+      assert.isTrue(settings.defaultAutoPull);
+      // An older app still has the switch: turning it off fails nothing and changes nothing.
+      const updated = yield* service.updateSettings({ threadGroupsEnabled: false });
+      assert.isTrue(updated.threadGroupsEnabled);
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps thread groups off where a policy locks them off", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.isFalse((yield* service.getSettings).threadGroupsEnabled);
+      const updated = yield* service.updateSettings({ defaultAutoPull: true });
+      assert.isFalse(updated.threadGroupsEnabled);
+      assert.isTrue(updated.defaultAutoPull);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          settings: { threadGroupsEnabled: { value: false, locked: true } },
+        }),
+      ),
+    ),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
