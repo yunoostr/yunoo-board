@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { InboxPage } from "../components/inbox/InboxPage";
 
-const PARAM_MAX = 200;
+const PARAM_MAX = 1000;
+// Never cut: half an id names no request, and the page would say that it was handled.
 const param = (value: unknown) =>
-  typeof value === "string" && value !== "" ? value.slice(0, PARAM_MAX) : undefined;
+  typeof value === "string" && value !== "" && value.length <= PARAM_MAX ? value : undefined;
 
 export const Route = createFileRoute("/_chat/inbox")({
   // The request a link opens, on its machine: an automation's row answers there.

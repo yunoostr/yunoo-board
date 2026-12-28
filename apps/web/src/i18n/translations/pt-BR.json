@@ -25174,5 +25174,11 @@
         ]
       }
     ]
-  ]
+  ],
+  "705601744d5e9002": [
+    "Há execuções demais aguardando em ",
+    ["machine"],
+    " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
+  ],
+  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…"
 }
