@@ -1039,7 +1039,7 @@ it("says that a run nobody can make go on took no answer, and leads to where it 
       onSent={onSent}
     />,
   );
-  const run = screen.getByRole("button", { name: "See the run" });
+  const run = screen.getByRole("link", { name: "See the run" });
   await expect.element(run).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Fermer VEL-55" }));
   const why = /^Your answer was not taken: this run cannot go on.*open the run to stop it/;
