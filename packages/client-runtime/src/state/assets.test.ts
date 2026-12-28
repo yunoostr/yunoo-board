@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   type AssetResource,
   AssetWorkspaceAssetNotFoundError,
+  BotId,
   EnvironmentId,
   ThreadId,
   WS_METHODS,
@@ -13,6 +14,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { vi } from "vite-plus/test";
 
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -22,11 +24,13 @@ import {
 } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { createProjectFaviconCache, type ProjectFaviconEntry } from "../projectFaviconCache.ts";
 import { resolveMediaSource } from "../mediaSource.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import {
   ASSET_URL_MAX_IN_FLIGHT,
   createAssetEnvironmentAtoms,
+  createBotPhotoUrlAtomFamily,
   makeRevisionedAssetUrlFamily,
 } from "./assets.ts";
 
@@ -386,4 +390,146 @@ describe("makeRevisionedAssetUrlFamily", () => {
     expect(url("mutation-4")).toBe("/a/5");
     edited();
   });
+});
+
+describe("createBotPhotoUrlAtomFamily", () => {
+  const environmentId = EnvironmentId.make("bot-photos");
+  const botId = BotId.make("arthur");
+  const old = "data:image/png;base64,b2xk";
+  const fresh = "data:image/png;base64,bmV3";
+  const answer = (revision: string) =>
+    AsyncResult.success({
+      relativeUrl: `/api/assets/token/v${revision.repeat(64)}-arthur-avatar`,
+      expiresAt: Number.MAX_SAFE_INTEGER,
+    });
+  const shows = (seen: ReadonlyArray<string | null>, photo: string) =>
+    Effect.promise(() => vi.waitFor(() => expect(seen.at(-1)).toBe(photo)));
+
+  function setupPhoto(load: (url: string) => Promise<string | null>) {
+    const kept: ProjectFaviconEntry = {
+      environmentId,
+      botId,
+      revision: `v${"a".repeat(64)}`,
+      dataUrl: old,
+    };
+    const loads: Array<string> = [];
+    const server = Atom.make<ReturnType<typeof answer> | AsyncResult.AsyncResult<never>>(
+      AsyncResult.initial(true),
+    ).pipe(Atom.keepAlive);
+    const connection = Atom.make(Option.none<{ readonly httpBaseUrl: string }>()).pipe(
+      Atom.keepAlive,
+    );
+    const registry = AtomRegistry.make();
+    const asked: Array<AssetResource> = [];
+    let revision = "a";
+    const query = Atom.readable(
+      (get) => get(server),
+      () => {
+        registry.set(server, AsyncResult.waiting(registry.get(server)));
+        queueMicrotask(() => registry.set(server, answer(revision)));
+      },
+    ).pipe(Atom.keepAlive);
+    const cache = createProjectFaviconCache({
+      storage: { list: async () => [kept], put: async () => {}, remove: async () => {} },
+      load: (url) => {
+        loads.push(url);
+        return load(url);
+      },
+    });
+    // Each URL the server gave, once the cache has said which picture to show for it.
+    const decided: Array<string> = [];
+    const photo = createBotPhotoUrlAtomFamily({
+      imageCache: {
+        ...cache,
+        resolve: async (target, url, signal) => {
+          const shown = await cache.resolve(target, url, signal);
+          if (url !== null) decided.push(url);
+          return shown;
+        },
+      },
+      createUrl: ({ input }) => {
+        asked.push(input.resource);
+        return query;
+      },
+      preparedConnection: () => connection,
+    });
+    return {
+      asked,
+      decided,
+      loads,
+      connect: () => registry.set(connection, Option.some({ httpBaseUrl: "https://remote.test" })),
+      answers: () => registry.set(server, answer(revision)),
+      changePhoto: () => (revision = "b"),
+      drawCharacter: () => cache.forgetBotPhoto({ environmentId, botId }),
+      mount: (updatedAt: string) => {
+        const seen: Array<string | null> = [];
+        const release = registry.subscribe(
+          photo({ environmentId, botId, updatedAt }),
+          (value) => seen.push(value),
+          { immediate: true },
+        );
+        return { seen, release };
+      },
+    };
+  }
+
+  it.effect("shows the kept photo before any connection, and loads nothing while it is right", () =>
+    Effect.gen(function* () {
+      const { answers, asked, connect, decided, loads, mount } = setupPhoto(async () => fresh);
+      const { seen } = mount("1");
+      yield* shows(seen, old);
+      expect(asked).toEqual([{ _tag: "bot-avatar", botId, thumbnail: true }]);
+      connect();
+      answers();
+      yield* Effect.promise(() => vi.waitFor(() => expect(decided).not.toEqual([])));
+      expect(seen.at(-1)).toBe(old);
+      expect(loads).toEqual([]);
+    }),
+  );
+
+  it.effect(
+    "never shows the old photo again after a drawn character, even if the new one fails",
+    () =>
+      Effect.gen(function* () {
+        let fail = (_: Error) => {};
+        const { answers, changePhoto, connect, drawCharacter, loads, mount } = setupPhoto(
+          () => new Promise((_, reject) => (fail = reject)),
+        );
+        connect();
+        answers();
+        const before = mount("1");
+        yield* shows(before.seen, old);
+        before.release();
+        drawCharacter();
+        changePhoto();
+        const { seen } = mount("3");
+        yield* Effect.promise(() => vi.waitFor(() => expect(loads).toHaveLength(1)));
+        fail(new Error("no network"));
+        yield* Effect.promise(() => vi.waitFor(() => expect(seen.at(-1)).toContain("https://")));
+        expect(seen).not.toContain(old);
+      }),
+  );
+
+  it.effect("keeps the old photo until the new one is there, then swaps it everywhere", () =>
+    Effect.gen(function* () {
+      let arrive = (_: string) => {};
+      const { answers, changePhoto, connect, loads, mount } = setupPhoto(
+        () => new Promise((resolve) => (arrive = resolve)),
+      );
+      connect();
+      answers();
+      const before = mount("1");
+      yield* shows(before.seen, old);
+      changePhoto();
+      const [row, header] = [mount("2").seen, mount("2").seen];
+      before.release();
+      yield* Effect.promise(() => vi.waitFor(() => expect(loads).toHaveLength(1)));
+      expect([row.at(-1), header.at(-1)]).toEqual([old, old]);
+      arrive(fresh);
+      yield* shows(row, fresh);
+      yield* shows(header, fresh);
+      expect([row, header].flat()).not.toContain(null);
+      expect(loads).toHaveLength(1);
+    }),
+  );
 });

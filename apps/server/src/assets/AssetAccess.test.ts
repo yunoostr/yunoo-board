@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeZlib from "node:zlib";
 import {
   AssetAccessError,
   AssetCreateUrlInput,
@@ -13,6 +14,7 @@ import {
   TurnItemId,
 } from "@yunoo/contracts";
 import { PROJECT_FAVICON_FALLBACK_MARKER } from "@yunoo/shared/projectFavicon";
+import { readImageDimensions } from "@yunoo/shared/imageDimensions";
 import { MCP_APP_MAX_HTML_BYTES } from "@yunoo/shared/mcpApp";
 import { describe, expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
@@ -61,6 +63,25 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const layerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
   prefix: "yunoo-asset-access-test-",
 });
+/** A square black picture. */
+const flatPng = (size: number) => {
+  const chunk = (type: string, data: Uint8Array) => {
+    const named = Buffer.concat([Buffer.from(type), data]);
+    const [length, crc] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    crc.writeUInt32BE(NodeZlib.crc32(named));
+    return Buffer.concat([length, named, crc]);
+  };
+  const header = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0]);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", NodeZlib.deflateSync(Buffer.alloc((size * 3 + 1) * size))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+};
 const screenshotPng = new Uint8Array(24);
 screenshotPng.set([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
@@ -265,6 +286,59 @@ describe("AssetAccess", () => {
           missingSuffix.slice(missingSeparator + 1),
         ),
       ).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect("sends a small version of a bot's picture, named by its revision", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const picture = `${botsDir}/arthur/avatar.png`;
+      yield* fs.makeDirectory(`${botsDir}/arthur`, { recursive: true });
+      yield* fs.writeFileString(
+        `${botsDir}/arthur/bot.json`,
+        JSON.stringify({ picture: { kind: "image", file: "avatar.png" } }),
+      );
+      const open = Effect.fn(function* (thumbnail: boolean) {
+        const botId = BotId.make("arthur");
+        const { relativeUrl } = yield* issueAssetUrl({
+          resource: { _tag: "bot-avatar", botId, ...(thumbnail ? { thumbnail: true } : {}) },
+        });
+        const [token = "", name = ""] = relativeUrl
+          .slice(`${ASSET_ROUTE_PREFIX}/`.length)
+          .split("/");
+        return { name, asset: yield* resolveAsset(token, name) };
+      });
+      yield* fs.writeFile(picture, flatPng(400));
+
+      const small = yield* open(true);
+      expect(small.name).toMatch(/^v[0-9a-f]{64}-arthur-avatar$/);
+      if (small.asset?.kind !== "bytes") return expect(small.asset?.kind).toBe("bytes");
+      expect(readImageDimensions(small.asset.bytes)).toEqual({ width: 192, height: 192 });
+      const again = yield* open(true);
+      expect(again.name).toBe(small.name);
+      // Made once: the same bytes, not equal ones.
+      expect(again.asset?.kind === "bytes" && again.asset.bytes === small.asset.bytes).toBe(true);
+
+      const original = yield* open(false);
+      expect(original.name).toBe("arthur-avatar");
+      expect(original.asset?.kind).toBe("file");
+      expect(flatPng(400).equals(yield* fs.readFile(picture))).toBe(true);
+
+      yield* fs.writeFile(picture, flatPng(500));
+      const changed = yield* open(true);
+      expect(changed.name).not.toBe(small.name);
+
+      yield* fs.writeFileString(picture, "not a picture");
+      const damaged = yield* open(true);
+      if (damaged.asset?.kind !== "file") return expect(damaged.asset?.kind).toBe("file");
+      const response = yield* assetFileResponse(damaged.asset);
+      expect(response.status).toBe(200);
+      expect(response.headers["content-type"]).toBe("image/png");
+
+      yield* fs.remove(picture);
+      const gone = yield* open(true);
+      expect(gone).toEqual({ name: "arthur-avatar", asset: null });
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 

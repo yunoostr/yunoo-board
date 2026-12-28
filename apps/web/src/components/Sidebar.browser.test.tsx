@@ -56,6 +56,7 @@ import { readLocalApi } from "../localApi";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { useEmptyShell } from "../state/emptyShell";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
@@ -70,6 +71,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/entities", { spy: true });
+vi.mock("../state/emptyShell", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
@@ -97,17 +99,23 @@ vi.mock("../commandPaletteBus", () => ({
 const botsState = vi.hoisted(() => ({
   entries: [] as ReadonlyArray<unknown>,
   loaded: true,
+  /** A linked machine that has not answered yet, besides this one. */
+  slowMachine: false,
   layouts: [] as ReadonlyArray<object>,
 }));
 vi.mock(import("../state/bots"), async (original) => ({
   ...(await original()),
-  useEnvironmentBots: () =>
-    ({
-      entries: botsState.entries,
-      loaded: botsState.loaded,
-      answered: [],
-    }) as unknown as ReturnType<Awaited<ReturnType<typeof original>>["useEnvironmentBots"]>,
-  useBotLayouts: () => botsState.layouts as never,
+  useSidebarBots: () => ({
+    entries: botsState.entries as never,
+    lists: botsState.layouts as never,
+    waiting: [
+      ...(botsState.loaded ? [] : [{ key: "local", label: "Local" }]),
+      ...(botsState.slowMachine ? [{ key: "remote", label: "Remote" }] : []),
+    ],
+    unanswered: [],
+    notes: [],
+    nobody: botsState.loaded && botsState.entries.length === 0,
+  }),
 }));
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
@@ -289,8 +297,8 @@ describe("sidebar modes", () => {
       : [
           {
             environmentId: web.environmentId,
-            loaded: true,
-            status: "ready",
+            live: true,
+            away: false,
             layout: { ungrouped: [arthur.id], groups: [] },
           },
         ];
@@ -361,6 +369,71 @@ describe("sidebar modes", () => {
     expect(listed()).not.toContain("Arthur's chat");
     expect(screen.container.querySelector("[data-testid=sidebar-bots]")).toBeNull();
     expect(screen.container.querySelector("[data-testid=sidebar-loose-threads]")).toBeNull();
+  });
+
+  it.each(["threads", "bots"] as const)(
+    "keeps a bot's chats and work out of the %s list while a linked machine is slow to answer",
+    async (mode) => {
+      await using stack = new AsyncDisposableStack();
+      botsState.slowMachine = true;
+      stack.defer(() => void (botsState.slowMachine = false));
+      const worker = {
+        ...threadShell(ProjectId.make("web"), 3),
+        title: "Worker work",
+        source: { spawnedBy: { threadId: threadShell(ProjectId.make("web"), 0).id } },
+        lineage: { relationshipToParent: "worker" },
+      };
+      await setup(stack, mode, true, false, {}, [worker] as never);
+      expect(listed()).toContain("Plain work");
+      expect(listed()).not.toContain("Arthur's chat");
+      if (mode === "bots") expect(listed()).not.toContain("Worker work");
+    },
+  );
+
+  it("names who is missing when another machine answered without a project", async () => {
+    await using stack = new AsyncDisposableStack();
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "threads" });
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    vi.mocked(useEmptyShell).mockReturnValue({
+      status: "silent",
+      answered: true,
+      missing: [{ key: "local", label: "Studio" }],
+    });
+    stack.defer(() => void vi.mocked(useEmptyShell).mockReset());
+    const screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    stack.use(screen);
+    expect(screen.container.textContent).toContain("Studio is not answering yet.");
+    expect(screen.container.textContent).not.toContain("No server is answering yet.");
+    expect(screen.container.textContent).not.toContain("No projects yet");
+    await expect.element(screen.getByRole("button", { name: "Add project" })).toBeVisible();
+  });
+
+  it("holds the place of the first threads, then says that no server answers", async () => {
+    using _timers = fakeTimers();
+    await using stack = new AsyncDisposableStack();
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "threads" });
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    vi.mocked(useEmptyShell).mockReturnValue({ status: "loading", answered: false, missing: [] });
+    stack.defer(() => void vi.mocked(useEmptyShell).mockReset());
+    const screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    stack.use(screen);
+    const loading = () => screen.container.querySelector("[data-testid=sidebar-threads-loading]");
+    expect(loading()).not.toBeNull();
+    expect(screen.container.textContent).not.toContain("No projects yet");
+    await act(() => vi.advanceTimersByTime(10_000));
+    expect(loading()).toBeNull();
+    expect(screen.container.textContent).toContain("No server is answering yet.");
+    expect(screen.container.textContent).not.toContain("No projects yet");
   });
 
   it("folds the threads without a bot behind one row in the bots mode, with their count", async () => {

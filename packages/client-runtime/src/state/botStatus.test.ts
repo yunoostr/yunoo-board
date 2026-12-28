@@ -652,6 +652,26 @@ describe("withoutBotThreads", () => {
     ];
     expect(ids(withoutBotThreads(shells, null))).toEqual(["pinned", "plain"]);
   });
+
+  it("files the threads of an environment that answered while another one is still awaited", () => {
+    const remote = EnvironmentId.make("remote");
+    const worker = {
+      source: { spawnedBy: { threadId: "mine" } },
+      lineage: { relationshipToParent: "worker" },
+    };
+    const shells = [
+      thread("mine", { source: { botId: arthur } }),
+      thread("worker", worker),
+      thread("ghost", { source: { botId: BotId.make("deleted") } }),
+      thread("far", { environmentId: remote, source: { botId: arthur } }),
+      thread("far-plain", { environmentId: remote }),
+    ];
+    const bots = [{ environmentId, bot: { id: arthur } }];
+    expect(ids(withoutBotThreads(shells, bots, new Set(["remote"])))).toEqual([
+      "ghost",
+      "far-plain",
+    ]);
+  });
 });
 
 describe("botLine", () => {
