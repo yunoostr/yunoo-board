@@ -57,7 +57,7 @@ import {
   botNameOf,
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
-import { mapValues, runsBefore, takenWith, triedSteps } from "./automationCanvas.logic";
+import { drawnOrder, mapValues, runsBefore, takenWith, triedSteps } from "./automationCanvas.logic";
 import { ProjectChoice, type Services } from "./AutomationProjectChoice";
 import { isStartingItem } from "./automationReview.logic";
 import {
@@ -1287,6 +1287,31 @@ export function useProblemText() {
       default:
         return gt`It cannot be turned on like this yet.`;
     }
+  };
+}
+
+/** Why it was refused: one line for each step that holds it back, by its name, in their order. */
+export function useRefusalText() {
+  const gt = useGT();
+  const problemText = useProblemText();
+  return (
+    graph: AutomationGraph,
+    problems: ReadonlyArray<AutomationProblem>,
+    nameOf: (id: string) => string,
+  ) => {
+    const said = new Map<string, Set<string>>();
+    for (const problem of problems) {
+      said.set(problem.step, (said.get(problem.step) ?? new Set()).add(problemText(problem)));
+    }
+    const order = drawnOrder(graph);
+    const lineOf = (id: string) => [...(said.get(id) ?? [])].join(" ");
+    return [
+      ...order.flatMap((id) =>
+        said.has(id) ? [gt`${{ name: nameOf(id) }}: ${{ problem: lineOf(id) }}`] : [],
+      ),
+      // Of a step that is not there, only the reason.
+      ...[...said.keys()].flatMap((id) => (order.includes(id) ? [] : [lineOf(id)])),
+    ].join("\n");
   };
 }
 

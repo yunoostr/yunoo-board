@@ -31,7 +31,7 @@ While the workflow waits for an answer, the page of the automation's run says so
 
 ## An info will be empty
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A setting that held only that info is empty once you take it out. If the step cannot do without that setting, the editor says what to fill in, and you cannot publish until you do. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
 
 ## Automations are stopped
 

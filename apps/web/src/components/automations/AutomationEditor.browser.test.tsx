@@ -999,7 +999,9 @@ it("says why the server refused to apply, and marks the step", async () => {
   ];
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
-  await expect.element(screen.getByText("This server does not know its time zone.")).toBeVisible();
+  await expect
+    .element(screen.getByText(/^\S.*: This server does not know its time zone\.$/))
+    .toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
 });
 
@@ -1555,7 +1557,10 @@ it("says which infos its start never gives, takes only those out, and undoes it"
   await expect
     .element(screen.getByText(/^The step “Notify me” uses something that what starts/))
     .toBeVisible();
-  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "An info will be empty" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("img", { name: "Something is missing" }))
+    .not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "See the step" }));
   await expect
     .element(
@@ -1575,6 +1580,126 @@ it("says which infos its start never gives, takes only those out, and undoes it"
   await userEvent.keyboard("{Control>}z{/Control}");
   await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject({ message }));
   await expect.element(screen.getByText(/^What starts it never gives/)).toBeVisible();
+});
+
+it("tells the steps that keep it from being turned on from those that only warn", async () => {
+  freshServer();
+  const title = { ref: { step: "trigger", path: ["title"] } };
+  const notify = (id: string, name: string, message: ReadonlyArray<typeof title>) =>
+    ({ id, title: name, type: "notify", message }) as const;
+  server.graph = {
+    ...onIssue([
+      notify("a", "Only warns", [title]),
+      notify("b", "First gap", []),
+      notify("c", "Second gap", []),
+    ]),
+    trigger: { type: "manual" },
+  };
+  server.refuse = ["b", "c"].map((step) => ({
+    code: "required",
+    step,
+    detail: "message",
+    message: "",
+  }));
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  // Each step that holds it back, by its name, and no other.
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent(
+      "First gap: Some of its settings are still empty. Second gap: Some of its settings are still empty.",
+    );
+  const cardOf = (name: RegExp) => screen.getByRole("button", { name });
+  for (const name of [/^First gap/, /^Second gap/]) {
+    await expect
+      .element(cardOf(name).getByRole("img", { name: "Something is missing" }))
+      .toBeVisible();
+  }
+  await expect
+    .element(cardOf(/^Only warns/).getByRole("img", { name: "An info will be empty" }))
+    .toBeVisible();
+  await expect
+    .element(cardOf(/^Only warns/).getByRole("img", { name: "Something is missing" }))
+    .not.toBeInTheDocument();
+});
+
+it("names every step that holds it back, though the server tells some of them only", async () => {
+  freshServer();
+  server.bots = [bot("juno", "Juno")];
+  const title = { ref: { step: "trigger", path: ["title"] } };
+  server.graph = {
+    trigger: { type: "manual" },
+    // Drawn in another order than they were added.
+    steps: [
+      { id: "last", title: "Rename", type: "workflow", workflow: "tidy" },
+      // A comment that will be empty, on an issue that is not named.
+      {
+        id: "both",
+        title: "Both",
+        type: "issue",
+        action: "comment",
+        project: "p",
+        issue: [],
+        body: [title],
+      },
+      { id: "gap", title: "Gap", type: "notify", message: [] },
+      { ...study, title: "Lost bot", project: "p" },
+    ],
+    links: [
+      { from: "trigger", to: "study" },
+      { from: "study", to: "gap" },
+      { from: "gap", to: "last" },
+      { from: "last", to: "both" },
+    ],
+  };
+  // Its own checks go first: the message left empty is not among them.
+  server.refuse = [
+    { code: "unknownWorkflow", step: "last", detail: "workflow", message: "" },
+    { code: "unknownBot", step: "study", detail: "bot", message: "" },
+  ];
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  const alert = screen.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  const lines = () => (alert.element() as HTMLElement).innerText.split("\n");
+  const names = () => lines().map((line) => line.split(":")[0]);
+  expect(names()).toEqual(["Lost bot", "Gap", "Rename", "Both"]);
+  expect(lines()[0]).toBe(
+    "Lost bot: This bot was deleted. Choose another one: what it had to do is kept.",
+  );
+  // It warns and it blocks: the mark is that of what blocks.
+  const both = screen.getByRole("button", { name: /^Both/ });
+  await expect.element(both.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await expect
+    .element(both.getByRole("img", { name: "An info will be empty" }))
+    .not.toBeInTheDocument();
+  // One corrected, its line goes; what the server said of the others stays.
+  await userEvent.click(screen.getByRole("button", { name: /^Gap/ }));
+  await userEvent.click(screen.getByRole("textbox", { name: "The message" }));
+  await userEvent.keyboard("Hi");
+  await vi.waitFor(() => expect(names()).not.toContain("Gap"));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[2]).toMatchObject({ message: [{ text: "Hi" }] }),
+  );
+  expect(names()).toEqual(["Lost bot", "Rename", "Both"]);
+});
+
+it("names what a call gave in words once another start is chosen", async () => {
+  freshServer();
+  const email = { ref: { step: "trigger", path: ["body", "customer", "email"] } };
+  server.graph = {
+    ...onIssue([{ id: "tell", title: "", type: "notify", message: [email, { text: "!" }] }]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+  await expect
+    .element(screen.getByText(/^What starts it never gives “Customer › Email”/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Take out “Customer › Email”" }))
+    .toBeVisible();
+  await expect.element(screen.getByText(/body\.customer/)).not.toBeInTheDocument();
 });
 
 it("turns on all the same with an info its start never gives", async () => {

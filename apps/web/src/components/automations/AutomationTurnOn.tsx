@@ -38,7 +38,7 @@ import {
   useProposalBotName,
   useProposalNeeds,
 } from "./AutomationReviewPanel";
-import { useProblemText } from "./AutomationStepPanel";
+import { useProblemText, useRefusalText } from "./AutomationStepPanel";
 import { servicePresentation } from "./automationStepText";
 
 const isConflict = Schema.is(AutomationConflictError);
@@ -171,6 +171,7 @@ function TurnOn(
   );
   const review = useOpenReview(environmentId);
   const problemText = useProblemText();
+  const refusalText = useRefusalText();
   const name = useProposalBotName(bots, read.botId);
   const { nameOf } = useProposalText(read, services, bots);
   const { accounts, problems } = useProposalNeeds(environmentId, read, services);
@@ -208,7 +209,7 @@ function TurnOn(
           isConflict(failure) || isGone(failure)
             ? gt`It changed meanwhile: nothing was done.`
             : isRefusedGraph(failure) && failure.problems.length > 0
-              ? [...new Set(failure.problems.map(problemText))].join(" ")
+              ? refusalText(read.graph, failure.problems, nameOf)
               : gt`It could not be applied.`,
         );
       }
@@ -254,7 +255,10 @@ function TurnOn(
         <DialogFooter variant="bare" className="items-center">
           <div className="me-auto min-w-0 text-sm">
             {error !== null ? (
-              <p role="alert" className="text-destructive-foreground">
+              <p
+                role="alert"
+                className="max-h-40 overflow-y-auto whitespace-pre-line text-destructive-foreground wrap-anywhere"
+              >
                 {error}
               </p>
             ) : hasMoved ? (

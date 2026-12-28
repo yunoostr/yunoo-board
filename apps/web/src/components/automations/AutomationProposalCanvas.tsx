@@ -60,9 +60,8 @@ export function ProposalCanvas(
   const { root, loose } = canvasTree(proposal.graph);
   const canvasProps = {
     selected: props.selected,
-    problems: new Set(
-      [...proposal.problems, ...automationEmptyInfos(proposal.graph)].map(({ step }) => step),
-    ),
+    problems: new Set(proposal.problems.map(({ step }) => step)),
+    empty: new Set(automationEmptyInfos(proposal.graph).map(({ step }) => step)),
     readOnly: true,
     afterName: () => "",
     ...(props.marks === undefined ? {} : { marks: props.marks }),
