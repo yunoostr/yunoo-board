@@ -1183,6 +1183,19 @@ function WorkflowChoice(props: {
 }) {
   const gt = useGT();
   const { names, state } = useStartableWorkflows(props.environmentId);
+  const isTold = use(Missing).has("workflow");
+  const isGone = names.length > 0 && Boolean(props.value) && !names.includes(props.value ?? "");
+  const note =
+    names.length > 0
+      ? // Renamed or deleted since it was chosen. Refused for it, the setting says so itself.
+        isGone && !isTold
+        ? gt`No workflow of this name runs on this server.`
+        : null
+      : state === "loading"
+        ? null
+        : state === "unread"
+          ? gt`The workflows could not be read.`
+          : gt`No workflow written in code runs on this machine.`;
   return (
     <>
       <Choice
@@ -1193,13 +1206,7 @@ function WorkflowChoice(props: {
         disabled={names.length === 0}
         onChange={props.onChange}
       />
-      {names.length > 0 || state === "loading" ? null : (
-        <p className="text-xs text-muted-foreground">
-          {state === "unread"
-            ? gt`The workflows could not be read.`
-            : gt`No workflow written in code runs on this machine.`}
-        </p>
-      )}
+      {note === null ? null : <p className="text-xs text-muted-foreground">{note}</p>}
     </>
   );
 }

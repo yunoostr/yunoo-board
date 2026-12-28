@@ -902,22 +902,47 @@ it.each([
   expect(page.getByRole("button", { name: "Run a workflow" }).elements()).toHaveLength(0);
 });
 
-it("keeps the name of a workflow that no longer runs, and says that none does", async () => {
+it.each([
+  { code: { names: [], state: "none" }, says: "No workflow written in code runs on this machine." },
+  { code: { names: [], state: "unread" }, says: "The workflows could not be read." },
+  {
+    code: { names: ["report"], state: "read" },
+    says: "No workflow of this name runs on this server.",
+  },
+] as const)("keeps the name of a workflow that is not there: $says", async ({ code, says }) => {
   freshServer();
+  server.code = code;
   server.graph = {
     trigger: { type: "manual" },
     steps: [{ id: "it", title: "", type: "workflow", workflow: "tidy" }],
     links: [{ from: "trigger", to: "it" }],
   };
   await using _screen = await render(editor());
-  openCard("it");
+  await openCard("it");
   const panel = page.elementLocator(await openedPanel());
   await expect
     .element(panel.getByRole("combobox", { name: "The workflow" }))
     .toHaveTextContent("tidy");
-  await expect
-    .element(panel.getByText("No workflow written in code runs on this machine."))
-    .toBeVisible();
+  await expect.element(panel.getByText(says)).toBeVisible();
+});
+
+it("says once that a workflow is not there when that is why it was refused", async () => {
+  freshServer();
+  server.code = { names: ["report"], state: "read" };
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [{ id: "it", title: "", type: "workflow", workflow: "tidy" }],
+    links: [{ from: "trigger", to: "it" }],
+  };
+  server.refuse = [{ code: "unknownWorkflow", step: "it", detail: "workflow", message: "" }];
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect.element(screen.getByRole("alert")).toBeVisible();
+  await openCard("it");
+  const panel = page.elementLocator(await openedPanel());
+  const said = panel.getByText("No workflow of this name runs on this server.");
+  await expect.element(said).toBeVisible();
+  expect(said.elements()).toHaveLength(1);
 });
 
 it("takes a step out with Delete only from the canvas, and says so with the focus after it", async () => {
