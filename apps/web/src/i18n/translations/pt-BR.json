@@ -24396,11 +24396,6 @@
   "eb70fb86f07d8766": [["name"], " não está conectado"],
   "afa988b92bfd930b": "Os fluxos de trabalho dele voltam a aparecer quando ele se reconectar. Escolha outro ambiente para ver as execuções dele.",
   "a35e203303a6dbf6": "Não foi possível ler os arquivos de workflow",
-  "d06916c7f844b313": [
-    "Excluir ",
-    ["file"],
-    "? Os workflows que ele define não poderão mais ser iniciados."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " não está conectado. O que você escrever aqui fica guardado e pode ser salvo assim que ele voltar."
@@ -25210,5 +25205,63 @@
   ],
   "1ffe9581ff6c8f4f": "Ver os arquivos",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Nenhuma execução recente"
+  "f755144cc2db7f95": "Nenhuma execução recente",
+  "ea3d111669057a3d": "O arquivo foi excluído: a última versão continua até suas execuções terminarem",
+  "0b89b2328246abfe": "Responder",
+  "91afc5d888dfc3b6": [
+    "Os arquivos de workflow estão parados em ",
+    ["label"],
+    ". Você poderá responder quando forem permitidos novamente."
+  ],
+  "62325f53a7a0fe6b": "O workflow aguarda sua resposta para continuar.",
+  "63116f18ff3fa547": ["Excluir ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Excluir ",
+    ["file"],
+    "? O que ele define não poderá mais ser iniciado: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Este arquivo não está mais aqui",
+  "3ad2b4a2c8623202": [["file"], " foi excluído da pasta de workflows ou renomeado."],
+  "20abeaf3ebb5af61": "Esta conexão pode ler a pergunta, mas não respondê-la.",
+  "d4d1d03b08642098": "Esta pergunta não espera mais por você.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução inacabada de “",
+          ["workflow"],
+          "” ainda precisa da versão ",
+          ["version"],
+          ". Mantenha essa versão até a execução terminar ou pare-a primeiro."
+        ],
+        "other": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ],
+        "many": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Há execuções demais aguardando em ",
+    ["machine"],
+    " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
+  ],
+  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…"
 }

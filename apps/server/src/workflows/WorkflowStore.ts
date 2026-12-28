@@ -2474,8 +2474,9 @@ export const make = Effect.gen(function* () {
       `.pipe(Effect.orDie, Effect.flatMap(cacheResultPreviews));
     }),
     skippedOf: Effect.fn("WorkflowStore.skippedOf")(function* (workflow) {
+      // Named, or SQLite counts every run of the workflow to find the skipped ones.
       const rows = yield* sql<{ readonly count: number }>`
-        SELECT COUNT(*) AS count FROM workflow_runs
+        SELECT COUNT(*) AS count FROM workflow_runs INDEXED BY workflow_runs_skipped
         WHERE workflow = ${workflow} AND status = 'skipped' AND parent_run_id IS NULL
       `.pipe(Effect.orDie);
       return Number(rows[0]?.count ?? 0);

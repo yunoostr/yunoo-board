@@ -1,5 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import type { CodeWorkflow } from "@yunoo/client-runtime/workflows";
+import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
 import { CodeIcon, TriangleAlertIcon } from "lucide-react";
@@ -40,7 +41,12 @@ export function CodeWorkflowRow(props: {
   const { code, environmentId } = props;
   const { latest, needsYou, workflow } = code;
   const { isWarning, text } = line(code, props.hasLatestRuns);
-  const run = (needsYou ?? latest)?.run.runId;
+  const asking = needsYou === null ? undefined : workflowRunAsking(needsYou);
+  const canAnswer = useAtomValue(
+    serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
+  );
+  // The run that asks, which can be one it started: its question is answered there.
+  const run = (asking ?? needsYou ?? latest)?.run.runId;
   const open = () =>
     void navigate({
       to: "/automations/$environmentId/code",
@@ -74,7 +80,11 @@ export function CodeWorkflowRow(props: {
             <Active />
           ) : (
             <Button variant="outline" size="sm" onClick={see}>
-              <T>See</T>
+              {asking !== undefined && canAnswer ? (
+                <T context="verb, answer the question a workflow asks">Reply</T>
+              ) : (
+                <T>See</T>
+              )}
             </Button>
           )}
         </span>
@@ -178,6 +188,7 @@ export function StoppedWorkflowFiles(props: {
       name={gt`Workflow files`}
       note={props.machine}
       wraps
+      stacks
       description={text}
       trailing={
         cannotRead || offBy !== null ? null : (

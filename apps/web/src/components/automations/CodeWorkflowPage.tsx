@@ -144,7 +144,11 @@ function CodeWorkflowHistory(props: {
   );
 }
 
-/** The run the page is about: from the live list, or read on its own when that leaves it out. */
+/**
+ * The run the page is about: from the live list, or read on its own when that leaves it out. When
+ * the address names none, the one it opened on stays: a run that starts or asks later would take
+ * the place of what is being read, and of an answer being typed.
+ */
 function useShownRun(environmentId: EnvironmentId, search: CodeWorkflowSearch, isOn: boolean) {
   const live = useEnvironmentQuery(
     isOn ? serverEnvironment.workflowsLive({ environmentId, input: {} }) : null,
@@ -153,7 +157,13 @@ function useShownRun(environmentId: EnvironmentId, search: CodeWorkflowSearch, i
     live.data === null || search.workflow === undefined
       ? undefined
       : codeWorkflows(live.data).find(({ workflow }) => workflow.name === search.workflow);
-  const runId = search.run ?? (code?.needsYou ?? code?.latest)?.run.runId ?? null;
+  const [held, setHeld] = useState<{ readonly of: string; readonly runId: string } | null>(null);
+  const of = `${environmentId} ${search.workflow ?? ""}`;
+  const first = held?.of === of ? held.runId : (code?.needsYou ?? code?.latest)?.run.runId;
+  if (search.run === undefined && first !== undefined && held?.of !== of) {
+    setHeld({ of, runId: first });
+  }
+  const runId = search.run ?? first ?? null;
   const unlisted = useEnvironmentQuery(
     runId === null || live.data === null || live.data.runs.some((run) => run.runId === runId)
       ? null
@@ -323,7 +333,11 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
   const isEditing = search.file !== undefined || search.files === true;
   // An older server does not say which file a workflow is in; its files do.
   const definitions = useEnvironmentQuery(
-    !isOn || cannotRead || code === undefined || code.workflow.file !== undefined
+    !isOn ||
+      cannotRead ||
+      code === undefined ||
+      code.workflow.file !== undefined ||
+      code.workflow.isFileGone === true
       ? null
       : serverEnvironment.workflowDefinition({ environmentId, input: {} }),
   );
@@ -422,6 +436,7 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
             environmentId={environmentId}
             file={search.file ?? null}
             away={isConnected ? null : label}
+            isExisting={search.files !== true}
             onOpen={(opened) =>
               onGo(
                 opened !== null
@@ -474,6 +489,10 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
         {live.data !== null && name !== undefined && code === undefined && node !== undefined ? (
           <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
             {gt`This workflow is not loaded now: nothing starts it.`}
+          </p>
+        ) : code?.workflow.isFileGone === true ? (
+          <p role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">
+            {gt`Its file was deleted: its last version runs until its runs are over`}
           </p>
         ) : code?.workflow.hasProblem === true ? (
           <p role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">

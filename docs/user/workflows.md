@@ -88,7 +88,9 @@ yunoo workflow store set <key> '<json>'
 
 ## Follow runs, agent threads, and failures
 
-Each workflow of your files has a row in **Automations** on the web and on desktop, marked _written in code_, with how its latest run went. **See** opens that run; from there, **History** lists the runs it still has, and **Code** opens its file. A workflow cannot be paused on its own. Until the files are allowed, or while they are stopped, one line, **Workflow files**, stands for all of them and leads to the review.
+Each workflow of your files has a row in **Automations** on the web and on desktop, marked _written in code_, with how its latest run went. **See** opens that run, or **Reply** when it waits for your answer; from there, **History** lists the runs it still has, and **Code** opens its file. A workflow cannot be paused on its own. Until the files are allowed, or while they are stopped, one line, **Workflow files**, stands for all of them and leads to the review. The questions they ask are also in the [Inbox](./inbox.md), and count on its badge.
+
+If the file of a workflow is deleted while one of its runs is not over, its last version stays until its runs are over, and its page says so.
 
 Open **Open workflows** from the command palette. **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 

@@ -24045,7 +24045,6 @@
   "eb70fb86f07d8766": [["name"], " is not connected"],
   "afa988b92bfd930b": "Its workflows show again when it reconnects. Pick another environment to see its runs.",
   "a35e203303a6dbf6": "Could not read the workflow files",
-  "d06916c7f844b313": ["Delete ", ["file"], "? The workflows it defines can no longer be started."],
   "a2ffa16af33852b3": [
     ["name"],
     " is not connected. What you write here stays, and saves once it is back."
@@ -24838,5 +24837,55 @@
   ],
   "1ffe9581ff6c8f4f": "See the files",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "No recent run"
+  "f755144cc2db7f95": "No recent run",
+  "ea3d111669057a3d": "Its file was deleted: its last version runs until its runs are over",
+  "0b89b2328246abfe": "Reply",
+  "91afc5d888dfc3b6": [
+    "The workflow files are stopped on ",
+    ["label"],
+    ". You can answer once they are allowed again."
+  ],
+  "62325f53a7a0fe6b": "The workflow waits for your answer to go on.",
+  "63116f18ff3fa547": ["Delete ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Delete ",
+    ["file"],
+    "? What it defines can no longer be started: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "This file is no longer there",
+  "3ad2b4a2c8623202": [["file"], " was deleted from the workflows folder, or renamed."],
+  "20abeaf3ebb5af61": "This connection can read the question, not answer it.",
+  "d4d1d03b08642098": "This question no longer waits for you.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " unfinished run of “",
+          ["workflow"],
+          "” still needs its version ",
+          ["version"],
+          ". Keep that version until the run is over, or stop the run first."
+        ],
+        "other": [
+          ["count"],
+          " unfinished runs of “",
+          ["workflow"],
+          "” still need its version ",
+          ["version"],
+          ". Keep that version until they are over, or stop them first."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Too many runs wait on ",
+    ["machine"],
+    " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
+  ],
+  "edba0d3120f30cf5": "Checking that this still waits for you…"
 }
