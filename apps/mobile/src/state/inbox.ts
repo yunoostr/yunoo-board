@@ -15,6 +15,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import { automationInboxCountAtom } from "./automation-inbox";
 import { botEnvironment } from "./bots";
+import { workflowQuestionCountAtom } from "./code-workflows";
 import { inboxDecision as decisionStore, sentDecisionsAtom } from "./inbox-decision";
 import { environmentIdsAtom, environmentPresentations } from "./presentation";
 
@@ -92,11 +93,12 @@ export function useInbox() {
   };
 }
 
-/** What waits for the owner over every environment, automations' requests included. */
+/** What waits for the owner over every environment, automations and workflows included. */
 export function useInboxBadgeCount() {
   return (
     useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount) +
-    useAtomValue(automationInboxCountAtom, ({ count }) => count)
+    useAtomValue(automationInboxCountAtom, ({ count }) => count) +
+    useAtomValue(workflowQuestionCountAtom, ({ count }) => count)
   );
 }
 
@@ -105,7 +107,8 @@ export function useInboxIconBadge() {
   const count = useInboxBadgeCount();
   const isLoaded = useAtomValue(inboxAtom, ({ loaded }) => loaded);
   const automationsLoaded = useAtomValue(automationInboxCountAtom, ({ loaded }) => loaded);
-  return isLoaded && automationsLoaded ? count : null;
+  const workflowsLoaded = useAtomValue(workflowQuestionCountAtom, ({ loaded }) => loaded);
+  return isLoaded && automationsLoaded && workflowsLoaded ? count : null;
 }
 
 /** True once the environment sent its list. */

@@ -6,7 +6,7 @@ import { part, plural, T, useGT } from "gt-react";
 import { CodeIcon, TriangleAlertIcon } from "lucide-react";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import type { EnvironmentCodeWorkflows } from "~/state/codeWorkflows";
+import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScopeDenied } from "~/state/session";

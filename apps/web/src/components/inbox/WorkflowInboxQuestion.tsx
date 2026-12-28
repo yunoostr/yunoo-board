@@ -4,7 +4,7 @@ import { useGT } from "gt-react";
 import { ArrowRightIcon, CodeIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
-import type { EnvironmentWorkflowQuestion } from "~/state/codeWorkflows";
+import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/codeWorkflows";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { WorkflowQuestionAnswer } from "../workflows/WorkflowQuestionAnswer";
 import { InboxAge } from "./InboxItemParts";

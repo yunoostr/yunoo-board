@@ -109,7 +109,6 @@ export function initialWorkspaceTabsState(selectedTab: WorkspaceTab = "bots"): W
       more: emptyTab(),
       pullRequests: emptyTab(),
       issues: emptyTab(),
-      workflows: emptyTab(),
       settings: emptyTab(),
     },
   };

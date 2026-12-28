@@ -3996,7 +3996,6 @@
   "6b3d4937bd201f1a": "No environment connected",
   "1f4cbbe2dbf718ea": "Connect an environment to see its workflow runs.",
   "fe37795066feca8e": "No workflow runs yet",
-  "ae256243ff39801c": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
   "4a5656545d7afcc7": "All kinds",
   "4ac409f8bf70ce6e": "Other",
   "3abbdc3094b1008f": "Review guide",
@@ -10710,7 +10709,6 @@
   "eb22a422d869022d": "The automation has changed since this run. These are its steps as they were then.",
   "dea4bca828d0aa85": "This run was stopped before the end. What came next was not done.",
   "a109a66fc8f40ba0": "This run has stopped before the end.",
-  "c10f2c8f6ac07e1c": "Resume or stop it in Workflows",
   "b5d56ba601af5621": "The automation",
   "1233ab3a16c68f1f": "It was deleted, or it is on an environment this app is not connected to.",
   "d71adae435f3f476": "The version of the automation this run follows can no longer be read, so its steps cannot be shown.",
@@ -14639,11 +14637,61 @@
       }
     ]
   ],
+  "d81c69eb6b513185": "Workflow",
+  "9f0a4ad5bc143426": [["organization"], " keeps them off."],
+  "e5d9c771846d7332": "written in code",
+  "e59de754be1a0f64": "The workflow files could not be read",
+  "519eb91af49f4b60": [["organization"], " keeps workflows off on ", ["name"], "."],
+  "fa05ba386f09e4ff": "The workflow files are stopped until you allow them on a computer.",
+  "1dbf7edafd60c55e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "The workflow files are stopped until you allow them on a computer, with ",
+          ["count"],
+          " unfinished run."
+        ],
+        "other": [
+          "The workflow files are stopped until you allow them on a computer, with ",
+          ["count"],
+          " unfinished runs."
+        ]
+      }
+    ]
+  ],
+  "ebe03b1a9b98ac2f": ["The workflows written in code on ", ["machine"], " could not be read."],
+  "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
+  "d4c7d856c3b77f01": "This workflow is not here",
+  "737aaf34232cce1e": "It is on an environment this app is not connected to.",
+  "fa04db605a873228": "Workflow files",
+  "dac557517b79a01e": "Older runs may be missing here. Update Yunoo on the machine they ran on to see them all.",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "ea3d111669057a3d": "Its file was deleted: its last version runs until its runs are over",
+  "a9e10f6a22b5ba0b": "Its file has a problem: its last change does not run",
+  "f755144cc2db7f95": "No recent run",
+  "705601744d5e9002": [
+    "Too many runs wait on ",
+    ["machine"],
+    " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
+  ],
+  "62325f53a7a0fe6b": "The workflow waits for your answer to go on.",
+  "91afc5d888dfc3b6": [
+    "The workflow files are stopped on ",
+    ["label"],
+    ". You can answer once they are allowed again."
+  ],
+  "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
+  "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "1166af0fbb9e46c6": "This question no longer waits for you.",
+  "fdbc62039b0f4f93": ["You answered “", ["choice"], "”. The workflow goes on."],
   "63efce655ee576e9": "Could not close the step",
   "9c4f119bf34184d8": "The work has stopped, close the step",
+  "c2e8213f0aa7ac20": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Automations.",
+  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
   "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
   "592bd9a142a6e2be": "The bot has stopped, close the step",
   "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
-  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
-  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute."
+  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."]
 }

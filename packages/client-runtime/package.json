@@ -76,6 +76,10 @@
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"
     },
+    "./historyPages": {
+      "types": "./src/historyPages.ts",
+      "default": "./src/historyPages.ts"
+    },
     "./workflows": {
       "types": "./src/workflows.ts",
       "default": "./src/workflows.ts"
@@ -287,6 +291,10 @@
     "./state/inboxAsk": {
       "types": "./src/state/inboxAsk.ts",
       "default": "./src/state/inboxAsk.ts"
+    },
+    "./state/codeWorkflows": {
+      "types": "./src/state/codeWorkflows.ts",
+      "default": "./src/state/codeWorkflows.ts"
     },
     "./state/automationInbox": {
       "types": "./src/state/automationInbox.ts",

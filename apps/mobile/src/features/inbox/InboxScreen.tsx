@@ -10,6 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useAutomationInbox } from "../../state/automation-inbox";
+import { useWorkflowQuestions } from "../../state/code-workflows";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
@@ -20,6 +21,7 @@ import { AutomationRequestRow } from "./AutomationRequestRow";
 import { InboxRow } from "./InboxRow";
 import { inboxPage } from "./inbox-page";
 import { inboxItemKey, openInboxItemKey } from "./inbox-item-route";
+import { WorkflowQuestionRow } from "./WorkflowQuestion";
 
 type InboxList = "for-you" | "done";
 
@@ -40,6 +42,24 @@ function OfflineNotice(props: {
   );
 }
 
+/** Why questions of the workflows written in code may be missing. */
+function WorkflowsNotice(props: {
+  readonly environmentId: EnvironmentId;
+  /** Too many wait for the machine to list them all; else its list could not be read. */
+  readonly isCut: boolean;
+}) {
+  const gt = useGT();
+  const { presentation } = useEnvironmentPresentation(props.environmentId);
+  const machine = presentation?.entry.target.label ?? "";
+  return (
+    <Text textRole="caption" className="text-foreground-muted">
+      {props.isCut
+        ? gt`Too many runs wait on ${{ machine }} to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others.`
+        : gt`The workflows written in code on ${{ machine }} could not be read.`}
+    </Text>
+  );
+}
+
 /** The Inbox tab: the decisions that wait for the owner, and the ones already taken. */
 export function InboxScreen() {
   const gt = useGT();
@@ -51,9 +71,11 @@ export function InboxScreen() {
   const inbox = useInbox();
   const { othersCount, offlineEnvironmentIds, unansweredEnvironmentIds } = inbox;
   const automations = useAutomationInbox();
-  const loaded = inbox.loaded && automations.loaded;
-  const pending = inboxPage(inbox.pending, automations.waiting, "createdAt");
-  const done = inboxPage(inbox.done, automations.done, "doneAt");
+  const workflows = useWorkflowQuestions();
+  const loaded = inbox.loaded && automations.loaded && workflows.loading.length === 0;
+  const pending = inboxPage(inbox.pending, automations.waiting, workflows.entries, "createdAt");
+  // A workflow's run keeps what it was answered: its question is not listed again.
+  const done = inboxPage(inbox.done, automations.done, [], "doneAt");
   const [list, setList] = useState<InboxList>("for-you");
   const entries = list === "for-you" ? pending : done;
   return (
@@ -99,6 +121,16 @@ export function InboxScreen() {
           ))}
         </View>
       ) : null}
+      {list === "for-you" && workflows.unread.length + workflows.cut.length > 0 ? (
+        <View className="mt-3 gap-1">
+          {workflows.unread.map((environmentId) => (
+            <WorkflowsNotice key={environmentId} environmentId={environmentId} isCut={false} />
+          ))}
+          {workflows.cut.map((environmentId) => (
+            <WorkflowsNotice key={environmentId} environmentId={environmentId} isCut />
+          ))}
+        </View>
+      ) : null}
       {!loaded && entries.length === 0 ? (
         <View className="items-center py-16">
           <AppActivityIndicator />
@@ -128,6 +160,13 @@ export function InboxScreen() {
                 environmentId={environmentId}
                 item={entry.item}
                 {...row}
+              />
+            ) : entry.source === "workflow" ? (
+              <WorkflowQuestionRow
+                key={key}
+                item={entry.item}
+                selected={row.selected}
+                onPress={row.onPress}
               />
             ) : (
               <InboxRow key={key} environmentId={environmentId} item={entry.item} {...row} />

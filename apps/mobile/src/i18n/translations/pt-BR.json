@@ -4036,7 +4036,6 @@
   "6b3d4937bd201f1a": "Nenhum ambiente conectado",
   "1f4cbbe2dbf718ea": "Conecte um ambiente para ver as execuções de workflow dele.",
   "fe37795066feca8e": "Nenhuma execução de workflow ainda",
-  "ae256243ff39801c": "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que sobrevive a reinicializações. Escreva um no seu computador, em Workflows e depois Definições.",
   "4a5656545d7afcc7": "Todos os tipos",
   "4ac409f8bf70ce6e": "Outras",
   "3abbdc3094b1008f": "Guia de revisão",
@@ -10874,7 +10873,6 @@
   "eb22a422d869022d": "A automação mudou desde esta execução. Estas são as etapas como eram na época.",
   "dea4bca828d0aa85": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
   "a109a66fc8f40ba0": "Esta execução parou antes do fim.",
-  "c10f2c8f6ac07e1c": "Retomar ou interromper em Workflows",
   "b5d56ba601af5621": "A automação",
   "1233ab3a16c68f1f": "Ela foi excluída ou está em um ambiente ao qual este app não está conectado.",
   "d71adae435f3f476": "A versão da automação que esta execução segue não pode mais ser lida, por isso as etapas não podem ser mostradas.",
@@ -14876,8 +14874,68 @@
       }
     ]
   ],
+  "d81c69eb6b513185": "Workflow",
+  "9f0a4ad5bc143426": [["organization"], " as mantém desligadas."],
+  "e5d9c771846d7332": "escrito em código",
+  "e59de754be1a0f64": "Não foi possível ler os arquivos de workflow",
+  "519eb91af49f4b60": [["organization"], " mantém os workflows desativados em ", ["name"], "."],
+  "fa05ba386f09e4ff": "Os arquivos de workflow estão parados até que você os permita em um computador.",
+  "1dbf7edafd60c55e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Os arquivos de workflow estão parados até que você os permita em um computador, com ",
+          ["count"],
+          " execução inacabada."
+        ],
+        "many": [
+          "Os arquivos de workflow estão parados até que você os permita em um computador, com ",
+          ["count"],
+          " execuções inacabadas."
+        ],
+        "other": [
+          "Os arquivos de workflow estão parados até que você os permita em um computador, com ",
+          ["count"],
+          " execuções inacabadas."
+        ]
+      }
+    ]
+  ],
+  "ebe03b1a9b98ac2f": [
+    "Não foi possível ler os workflows escritos em código em ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
+  "d4c7d856c3b77f01": "Este workflow não está aqui",
+  "737aaf34232cce1e": "Ele está em um ambiente ao qual este app não está conectado.",
+  "fa04db605a873228": "Arquivos de workflow",
+  "dac557517b79a01e": "Execuções mais antigas podem faltar aqui. Atualize o Yunoo na máquina em que ocorreram para ver todas.",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "ea3d111669057a3d": "O arquivo foi excluído: a última versão continua até suas execuções terminarem",
+  "a9e10f6a22b5ba0b": "O arquivo tem um problema: a última alteração não é executada",
+  "f755144cc2db7f95": "Nenhuma execução recente",
+  "705601744d5e9002": [
+    "Há execuções demais aguardando em ",
+    ["machine"],
+    " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
+  ],
+  "62325f53a7a0fe6b": "O workflow aguarda sua resposta para continuar.",
+  "91afc5d888dfc3b6": [
+    "Os arquivos de workflow estão parados em ",
+    ["label"],
+    ". Você poderá responder quando forem permitidos novamente."
+  ],
+  "407444342de3e1d0": "Não foi possível ler o que os workflows perguntam. Você poderá responder assim que for lido.",
+  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…",
+  "1166af0fbb9e46c6": "Esta pergunta não espera mais por você.",
+  "fdbc62039b0f4f93": ["Você respondeu “", ["choice"], "”. O workflow continua."],
   "63efce655ee576e9": "Não foi possível fechar a etapa",
   "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
+  "c2e8213f0aa7ac20": "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que sobrevive a reinicializações. Escreva um no seu computador, em Automações.",
+  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
   "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
   "592bd9a142a6e2be": "O bot parou, fechar a etapa",
   "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
@@ -14885,6 +14943,5 @@
     "Uma execução esperava pela máquina ",
     ["machine"],
     ", que estava desligada."
-  ],
-  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto."
+  ]
 }

@@ -1291,6 +1291,41 @@ it("keeps what came of Stop when the answer to Resume comes after it", async () 
   expect(nothingLeft.elements()).toHaveLength(1);
 });
 
+it("says what came of Resume when it was pressed after Stop", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  server.refuse = true;
+  await using screen = await withDialog();
+  const banner = screen.getByRole("status");
+  await userEvent.click(banner.getByRole("button", { name: "Stop" }));
+  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText(/^The run could not be stopped/)).toBeVisible();
+  await userEvent.click(banner.getByRole("button", { name: "Resume" }));
+  // Sooner than the note on Stop goes away by itself.
+  await expect
+    .element(screen.getByText(/^The run could not be resumed/), { timeout: 1_000 })
+    .toBeVisible();
+  await expect.element(screen.getByText(/could not be stopped/)).not.toBeInTheDocument();
+});
+
+it("does not say again on another pause that no answer came to Resume", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  server.refuse = "lost";
+  await using screen = await render(<RoutedRun />);
+  const banner = screen.getByRole("status");
+  await userEvent.click(banner.getByRole("button", { name: "Resume" }));
+  const noAnswer = screen.getByText(/^No answer came\. Look at where the run is/);
+  await expect.element(noAnswer).toBeVisible();
+  const working = [...approved, step("say", { status: "running", endedAt: null })];
+  nowRan(ran("running", working, { updatedAt: at(24, 16) }));
+  await expect.element(banner.getByText("Running…")).toBeVisible();
+  const { pauses } = pausedWithoutFailure().run;
+  nowRan(ran("paused", working, { pauses: pauses + 1, updatedAt: at(24, 16, 1) }));
+  await expect.element(banner.getByRole("button", { name: "Resume" })).toBeEnabled();
+  expect(noAnswer.elements()).toHaveLength(0);
+});
+
 it("does not resume a run whose version is no longer loaded, and says why", async () => {
   await using _window = await seed();
   server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })], {

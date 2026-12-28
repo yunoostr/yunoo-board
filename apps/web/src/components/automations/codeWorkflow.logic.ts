@@ -1,5 +1,3 @@
-import type { WorkflowRun } from "@yunoo/contracts";
-
 import { readWorkflowPane, type WorkflowPaneState } from "../workflows/workflowPane.logic";
 
 /** What the page of a workflow written in code shows, as its address says it. */
@@ -29,15 +27,6 @@ export const readCodeWorkflowSearch = (raw: Record<string, unknown>): CodeWorkfl
   file: text(raw.file),
   files: flag(raw.files),
   ...readWorkflowPane(raw.pane, raw.tab),
-});
-
-/** A run as a line of a history. */
-export const historyRun = (run: WorkflowRun) => ({
-  kind: "run" as const,
-  runId: run.runId,
-  startedAt: run.startedAt,
-  endedAt: run.endedAt,
-  run,
 });
 
 /** The file that defines `workflow`, by what each file says it defines: `name@version`. */

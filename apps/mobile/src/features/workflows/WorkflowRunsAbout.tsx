@@ -16,7 +16,7 @@ import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { PullRequestSectionHeading } from "../pull-requests/PullRequestSectionHeading";
-import { WORKFLOW_TONE_CLASS, WorkflowChip } from "./WorkflowsScreen";
+import { WORKFLOW_TONE_CLASS, WorkflowChip } from "./WorkflowChip";
 
 /** The workflow runs whose subject is `item`, on its own screen; hidden while there are none. */
 export function WorkflowRunsAbout(props: {
