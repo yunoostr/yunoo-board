@@ -157,7 +157,7 @@ describe("why a queued thread has not started", () => {
       queued("Address", [], { type: "place" }, { settledOverride: "settled" }),
       [],
       {
-        title: "Queued",
+        title: "Done",
         sentence: "It will not start by itself: it is settled.",
         opens: null,
       },

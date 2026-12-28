@@ -104,6 +104,7 @@ export function ChildThreadControls(props: {
   const [stopping, setStopping] = useState(false);
   if (shell === null) return null;
   const title = shell.title;
+  const inLine = isThreadQueued(shell.source) && shell.settledOverride !== "settled";
   return (
     <>
       {isThreadHeldInQueue(shell) ? (
@@ -111,7 +112,7 @@ export function ChildThreadControls(props: {
       ) : (
         <ThreadRowLeadingStatus thread={shell} />
       )}
-      {hasActiveRun(shell) || isThreadQueued(shell.source) ? (
+      {hasActiveRun(shell) || inLine ? (
         <Button
           size="xs"
           variant="outline"

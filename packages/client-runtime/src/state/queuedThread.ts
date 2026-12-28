@@ -158,6 +158,7 @@ export function queuedThreadView(
     return waits != null &&
       waits.hold.type !== "removed" &&
       candidate.archivedAt === null &&
+      candidate.settledOverride !== "settled" &&
       waits.waitsFor.some((link) => link.threadId === thread.id)
       ? [
           {
@@ -196,6 +197,8 @@ export function queuedThreadTitle(reason: QueuedThreadReason, resolve: M = mFall
       return resolve(msg("Could not start"));
     case "removed":
       return resolve(msg("Out of the queue"));
+    case "settled":
+      return resolve(msg({ context: "a thread's state: merged or closed" })`Done`);
     default:
       return resolve(msg({ context: "a thread's state: it starts by itself at its turn" })`Queued`);
   }
