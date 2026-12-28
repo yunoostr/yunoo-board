@@ -24,7 +24,7 @@ export type ThreadDot =
   | "done"
   /** A pull request is open, not a draft, and nothing runs. */
   | "review"
-  /** Its last run was stopped. */
+  /** Its last run was stopped, or it was taken out of the queue before its first one. */
   | "stopped"
   /** The agent answered and nothing runs: no other state is true. */
   | "replied";
@@ -101,6 +101,8 @@ function resolveDot(thread: ThreadDotInput): ThreadDot {
   ) {
     return "review";
   }
+  // Not queued any more, so a queue still there is one the thread was taken out of.
+  if (thread.latestRun === null && thread.source.queue != null) return "stopped";
   switch (thread.latestRun?.status) {
     case "interrupted":
     case "cancelled":

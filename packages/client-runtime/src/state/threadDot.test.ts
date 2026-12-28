@@ -121,7 +121,7 @@ describe("resolveThreadDot", () => {
       ),
       "queued",
     ],
-    ["a thread taken out of the queue", present(queue({ type: "removed" })), "replied"],
+    ["a thread taken out of the queue", present(queue({ type: "removed" })), "stopped"],
     [
       "a merged pull request",
       present({ ...answered, pullRequests: [pullRequest("merged")] }),
