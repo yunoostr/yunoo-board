@@ -108,8 +108,12 @@ export class RunContext extends Context.Service<
     ) => Effect.Effect<void>;
     /** Hands out the places a pause gave back. */
     readonly placesFreed: Effect.Effect<void>;
+    /** Before each step: once its version was replaced, the run begins its body again on the new one. */
+    readonly onNewest: OnNewest;
   }
 >()("yunoo/workflows/workflow/RunContext") {}
+/** What is done already is read back, so only the steps to come differ. */
+export type OnNewest = Effect.Effect<void, never, WorkflowEngine.WorkflowInstance>;
 
 /** What a workflow body may require: the run it is in, the engine, and somewhere to run agents. */
 export type InRun =
@@ -251,7 +255,7 @@ export const journaled = <A, I, E>(
       ? Effect.fail(new StepFailed({ step: name, reason: "The run is paused." }))
       : Effect.void,
   );
-  return Activity.make({
+  const activity = Activity.make({
     name: action,
     success: returns,
     error: StepFailed,
@@ -269,6 +273,7 @@ export const journaled = <A, I, E>(
       (attempt) => Effect.andThen(unlessPaused, attempt),
     ),
   });
+  return Effect.andThen(run.onNewest, activity);
 };
 
 /** How an invoked run ended, as its parent's wait receives it. */
@@ -1291,7 +1296,8 @@ export const unsound = (definition: WorkflowDefinition): string | null => {
     for (const rest of definition.resumeAfter) {
       durationOf(`workflow("${definition.name}")'s resumeAfter`, rest);
     }
-    layerDefinition(definition, engineWorkflow(definition));
+    engineWorkflow(definition);
+    runnerOf(definition);
     return null;
   } catch (error) {
     return wholeText(error);
@@ -1393,22 +1399,31 @@ export const pauseAt = Effect.fn("workflow.pauseAt")(function* (
   if (!isSaid && beside !== undefined) link.unsaid.set(runId, beside);
 });
 
-/** At once: an engine that stops waits for every run under way. */
-const rest = Effect.flatMap(WorkflowEngine.WorkflowInstance, (instance) => {
-  // Marked as a failure, so what comes for the run is kept without waking it each time.
+/** Marked as a failure, so what comes for the run is kept without waking it each time. */
+const atRest = Effect.map(WorkflowEngine.WorkflowInstance, (instance) => {
   instance.failed = true;
   instance.cause = Cause.die(AT_REST);
-  return Workflow.suspend(instance);
+  return instance;
 });
+/** At once: an engine that stops waits for every run under way. */
+export const rest = Effect.flatMap(atRest, Workflow.suspend);
+/** Once no step of the run is under way: one beside it would be cut, and run again. */
+export const restAfterSteps = Effect.flatMap(atRest, (instance) =>
+  Effect.andThen(
+    Workflow.wrapActivityResult(Effect.void, () => true),
+    Workflow.suspend(instance),
+  ),
+);
 
-export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWorkflow) => {
-  if (definition.parked) return engine.toLayer(() => rest);
+/** What the engine does with each run of `definition`. Throws for one no engine can run. */
+export const runnerOf = (definition: WorkflowDefinition) => {
   const payloadCodec = Schema.toCodecJson(definition.payload);
   const decodePayload = Schema.decodeEffect(payloadCodec);
   const returnsCodec = Schema.toCodecJson(definition.returns);
   const encodeResult = Schema.encodeUnknownEffect(returnsCodec);
-  return engine.toLayer((payload, runId) =>
-    Effect.gen(function* () {
+  return (payload: EngineWorkflow["payloadSchema"]["Type"], runId: string, onNewest: OnNewest) => {
+    if (definition.parked) return rest;
+    return Effect.gen(function* () {
       const store = yield* WorkflowStore.WorkflowStore;
       const keyValues = yield* KeyValues;
       const link = yield* EngineLink;
@@ -1464,6 +1479,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               reason: stopped.reason,
             }),
         }),
+        Effect.tap(() => onNewest),
         // A step like any other: a cleanup that fails pauses the run, and resuming tries it again.
         Effect.tap((ended) =>
           definition.onEnd === undefined
@@ -1513,6 +1529,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               yield* placesFreed;
             }),
             placesFreed,
+            onNewest,
           }),
         ),
       );
@@ -1546,6 +1563,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
         Effect.flatMap(StorageWaits, ({ through }) =>
           Effect.provideService(run, StorageWait, through),
         ),
-    ),
-  );
+    );
+  };
 };
+export type Runner = ReturnType<typeof runnerOf>;

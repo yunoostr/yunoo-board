@@ -2535,11 +2535,10 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("WorkflowStore.triggerIds"),
     ),
     triggersKeep: Effect.fn("WorkflowStore.triggersKeep")(function* (triggerIds) {
-      const kept = yield* sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers`;
-      for (const { trigger_id } of kept) {
-        if (triggerIds.includes(trigger_id)) continue;
-        yield* sql`DELETE FROM workflow_triggers WHERE trigger_id = ${trigger_id}`;
-      }
+      yield* sql`
+        DELETE FROM workflow_triggers
+        WHERE trigger_id NOT IN (SELECT value FROM json_each(${jsonText(triggerIds)}))
+      `;
     }, Effect.orDie),
     hookToken: Effect.fn("WorkflowStore.hookToken")(function* (hookId, fresh) {
       yield* sql`

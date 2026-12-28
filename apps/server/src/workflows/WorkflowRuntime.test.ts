@@ -871,16 +871,14 @@ const slowStore = (before: Effect.Effect<void>, after: Effect.Effect<void> = Eff
 
 it.effect.each([
   {
-    title: "waits for a start under way before it replaces the engine",
+    title: "goes on with a run stored just after its version was replaced",
     lateBy: "2 seconds",
-    readings: 2,
   },
   {
-    title: "takes in the version of a run stored long after its engine went",
+    title: "goes on with a run stored long after its version was replaced",
     lateBy: "30 seconds",
-    readings: 4,
   },
-] as const)("$title", ({ lateBy, readings }) =>
+] as const)("$title", ({ lateBy }) =>
   Effect.gen(function* () {
     const starting = yield* Deferred.make<void>();
     const { publish, reads, runtime } = yield* published({
@@ -901,7 +899,8 @@ it.effect.each([
       yield* Fiber.join(start);
       yield* clockRuns.open;
       assert.strictEqual(yield* seeThrough("late"), "completed");
-      assert.strictEqual(reads.count, readings);
+      // Its version stayed for it: the definitions are not read again to find it.
+      assert.strictEqual(reads.count, 2);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -1076,12 +1075,12 @@ it.effect("does not say a call is accepted when whether its run is stored cannot
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("waits for a start that came during a reload when another publication follows", () =>
+it.effect("keeps the version of a start that came during a change when another follows", () =>
   Effect.gen(function* () {
     const { hold, reached, reading, release } = yield* holding;
     const { publish, reads, runtime } = yield* published({
       reading,
-      // The start takes two seconds, and nothing else moves the clock until it is over.
+      // The start takes two seconds, and is over only after the first change.
       store: slowStore(
         clockRuns.open.pipe(
           Effect.andThen(Effect.sleep("2 seconds")),
@@ -1095,11 +1094,10 @@ it.effect("waits for a start that came during a reload when another publication 
       yield* publish(2);
       yield* reached;
       const start = yield* workflows
-        .start("beside", {}, { idempotencyKey: "between", version: 2 })
+        .start("beside", {}, { idempotencyKey: "between", version: 1 })
         .pipe(Effect.exit, Effect.forkScoped);
       yield* Effect.sleep("1 second");
       yield* publish(3);
-      yield* clockRuns.close;
       yield* release;
       assert.isTrue(Exit.isSuccess(yield* Fiber.join(start)));
       yield* clockRuns.open;
@@ -1477,13 +1475,7 @@ it.live("a load that cannot find a helper counts it among the files it imports",
 it.effect("with no engine up, a change still keeps a version a waiting run needs", () =>
   Effect.gen(function* () {
     const changed = yield* Queue.unbounded<FileSystem.WatchEvent>();
-    let failing = false;
-    const store = Layer.effect(
-      WorkflowStore.WorkflowStore,
-      Effect.suspend(() =>
-        failing ? Effect.die(new Error("database temporarily unavailable")) : WorkflowStore.make,
-      ),
-    );
+    const { down, store } = storeDown(false);
     const { fileSystem, at, runtime } = yield* setup(
       (fileSystem) => ({ ...fileSystem, watch: () => Stream.fromQueue(changed) }),
       undefined,
@@ -1499,14 +1491,14 @@ it.effect("with no engine up, a change still keeps a version a waiting run needs
         );
       const held = yield* workflows.start("hold", {}, { idempotencyKey: "h" });
       yield* workflows.waitFor(held.runId, (run) => run.status === "waiting");
-      // The replacement and the restore both fail, so no engine is left to ask about runs.
-      failing = true;
+      // The change, the replacement and the restore all fail, so no engine is left to ask.
+      down.now = true;
       yield* fileSystem.writeFileString(at("greet.ts"), greet("hello"));
       yield* Queue.offer(changed, { _tag: "Create", path: at("greet.ts") });
       yield* problem((text) => text?.includes("engine did not start") === true);
       yield* fileSystem.writeFileString(at("hold.ts"), greet("bye").replace('"greet"', '"bye"'));
       yield* Queue.offer(changed, { _tag: "Update", path: at("hold.ts") });
-      failing = false;
+      down.now = false;
       yield* problem((text) => text?.includes("hold@1 is no longer defined") === true);
       yield* workflows.signal({ runId: held.runId, wait: "go" }, "go on", { id: "s1" });
       assert.equal(
@@ -1744,10 +1736,36 @@ const storeDown = (now: boolean) => {
     WorkflowStore.WorkflowStore,
     Effect.suspend(() => {
       down.builds += 1;
-      return down.now ? Effect.die(new Error("The database is away.")) : WorkflowStore.make;
+      const away = Effect.suspend(() =>
+        down.now ? Effect.die(new Error("The database is away.")) : Effect.void,
+      );
+      return Effect.andThen(
+        away,
+        Effect.map(WorkflowStore.make, (store) => ({
+          ...store,
+          triggerIds: Effect.andThen(away, store.triggerIds),
+        })),
+      );
     }),
   );
   return { down, store };
+};
+/** A store where the next change made to the engine that runs fails once `next` is set. */
+const changeFails = (error: () => Error) => {
+  const fails = { next: false };
+  const store = Layer.effect(
+    WorkflowStore.WorkflowStore,
+    Effect.map(WorkflowStore.make, (store) => ({
+      ...store,
+      triggersKeep: (...input: Parameters<typeof store.triggersKeep>) =>
+        Effect.suspend(() => {
+          if (!fails.next) return store.triggersKeep(...input);
+          fails.next = false;
+          return Effect.die(error());
+        }),
+    })),
+  );
+  return { fails, store };
 };
 
 it.effect.each(["breaks", "was never made"] as const)(
@@ -2449,10 +2467,11 @@ it.effect(
 );
 
 /** A run paused at a step only a person can have tried again, with what the step did so far. */
-const pausedAtStep = Effect.fn("pausedAtStep")(function* () {
+const pausedAtStep = Effect.fn("pausedAtStep")(function* (store?: typeof WorkflowStore.layer) {
   const seen = { tries: 0, writes: 0, fixed: false, broken: false };
   const gate: { entered?: Deferred.Deferred<void> } = {};
   const { publish, runtime } = yield* published({
+    ...(store === undefined ? {} : { store }),
     made: (version) => {
       const definition = workflow(
         "beside",
@@ -2525,7 +2544,8 @@ it.effect.each(["an engine", "the server"] as const)(
   "goes on with a run resumed just before %s starts again, and writes once",
   (what) =>
     Effect.gen(function* () {
-      const { ends, gate, pause, publish, runtime } = yield* pausedAtStep();
+      const { fails, store } = changeFails(() => new Error("It cannot change."));
+      const { ends, gate, pause, publish, runtime } = yield* pausedAtStep(store);
       const resumed = yield* Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
         const { runId, pausedAt } = yield* pause;
@@ -2534,6 +2554,8 @@ it.effect.each(["an engine", "the server"] as const)(
         assert.isTrue(yield* workflows.resume(runId, { pausedAt }));
         yield* Deferred.await(entered);
         if (what === "an engine") {
+          // As a change it cannot take has another engine start.
+          fails.next = true;
           yield* publish(2);
           yield* ends(runId);
         }

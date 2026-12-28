@@ -16,6 +16,7 @@ import {
   SqlMessageStorage,
   SqlRunnerStorage,
 } from "effect/cluster";
+import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -40,6 +41,7 @@ import {
   type PullRequestListCursors,
   type WorkflowRunProgress,
   type WorkflowRunsUpdate,
+  type WorkflowSummary,
   workflowHistoryPlace,
   workflowQuestionKey,
   WorkflowStepFailure,
@@ -68,9 +70,12 @@ import {
   engineTag,
   engineWorkflow,
   isAtRest,
-  layerDefinition,
   parked,
   pauseAt,
+  rest,
+  restAfterSteps,
+  type Runner,
+  runnerOf,
   waitsForPerson,
   wakeOf,
   type Woke,
@@ -108,6 +113,7 @@ import {
   QUESTION_CLOSED,
   type AtPause,
   hookId as hookIdOf,
+  LiveVersions,
   WorkflowHookBusyError,
   WorkflowInputError,
   WorkflowNotRegisteredError,
@@ -191,12 +197,45 @@ const isSameAnswer = (mask: KnownSecrets.Mask, kept: Schema.Json, given: Schema.
   });
 };
 
-type Registered = readonly [WorkflowDefinition, EngineWorkflow];
+/**
+ * All that follows from the definitions, in one object that `replace` puts another in place of.
+ * Nothing else may keep any of it, so it cannot be read while the engine is still being made.
+ */
+interface Versions {
+  /** What can be started, one definition a version. */
+  readonly startable: ReadonlyArray<WorkflowDefinition>;
+  /** The newest version of each workflow, whose triggers and schedules are the ones that count. */
+  readonly newest: ReadonlyMap<string, WorkflowDefinition>;
+  /** By engine tag, with those that only have runs: `unknown` and `leaving`. */
+  readonly byTag: ReadonlyMap<string, Version>;
+  /** Versions that only their runs name: these wait, and nothing else is to see them. */
+  readonly unknown: ReadonlySet<string>;
+  /** Versions taken away, which their last runs end on. */
+  readonly leaving: ReadonlySet<string>;
+  /** What each schedule and look for new items is stored under, by `triggerKey`. */
+  readonly triggerIds: ReadonlyMap<string, string>;
+  readonly hooks: ReadonlyArray<Hook>;
+  readonly summaries: ReadonlyArray<WorkflowSummary>;
+}
+const triggerKey = (definition: WorkflowDefinition, trigger: { readonly id: string }) =>
+  `${definition.name}/${trigger.id}`;
+interface Version {
+  readonly definition: WorkflowDefinition;
+  readonly engine: EngineWorkflow;
+  readonly run: Runner;
+}
+interface Hook {
+  readonly hookId: string;
+  readonly token: string;
+  readonly trigger: Extract<WorkflowDefinition["triggers"][number], { readonly kind: "webhook" }>;
+  readonly workflow: string;
+  readonly name: string;
+  readonly path: string;
+}
 
 const make = Effect.fn("WorkflowEngine.make")(function* (
-  registered: ReadonlyArray<Registered>,
-  /** Versions that only their runs name: these wait, and nothing else is to see them. */
-  unknown: ReadonlyArray<Registered>,
+  definitions: ReadonlyArray<WorkflowDefinition>,
+  unknownDefinitions: ReadonlyArray<WorkflowDefinition>,
 ) {
   const store = yield* WorkflowStore.WorkflowStore;
   const keyValues = yield* KeyValues;
@@ -246,6 +285,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     },
   });
   const scope = yield* Scope.Scope;
+  // Forked first, so it closes last: the steps under way end once `stopping` lets go of their
+  // writes, all versions at a time.
+  const entitiesScope = yield* Scope.fork(scope, "parallel");
   const health = yield* StorageHealth;
   const { through, stopping } = yield* StorageWaits;
   yield* Effect.addFinalizer(() => stopping);
@@ -277,6 +319,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const secrets = yield* KnownSecrets.mask;
   const digest = yield* Digest.Digest;
   const context = yield* Effect.context<WorkflowEngine.WorkflowEngine>();
+  const cluster = yield* WorkflowEngine.WorkflowEngine;
+  const registering = yield* Effect.context<
+    KeyValues | EngineLink | StorageWaits | WorkflowAgents | WorkflowStore.WorkflowStore
+  >();
   // The engine keeps 64-bit ids, which this SQLite client only reads when asked for BigInts.
   // Callers keep their own span annotations, so a user's start or cancel is not marked routine.
   const withEngine = <A, E>(effect: Effect.Effect<A, E, WorkflowEngine.WorkflowEngine>) =>
@@ -287,22 +333,24 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.provideService(SqlClient.SafeIntegers, true),
       ),
     );
-  const byTag = new Map(
-    [...registered, ...unknown].map(([, engine]) => [engine._tag, engine] as const),
-  );
-  const definitionByTag = new Map(
-    [...registered, ...unknown].map(([definition]) => [engineTag(definition), definition] as const),
-  );
-  const unknownTags = new Set(unknown.map(([definition]) => engineTag(definition)));
-  const latest = (name: string) =>
-    registered
-      .filter(([definition]) => definition.name === name)
-      .toSorted(([left], [right]) => right.version - left.version)[0];
+  let current: Versions | undefined;
+  const versions = (): Versions => {
+    if (current === undefined) {
+      throw new Error("What the definitions give is read when it is needed: it changes.");
+    }
+    return current;
+  };
+  /** The definition a run is on, and what the engine knows it by. */
+  const versionOf = (row: { readonly engine_tag: string }) => versions().byTag.get(row.engine_tag);
+  /** One change of the versions, or of what is stored for their triggers, at a time. */
+  const changing = yield* Semaphore.make(1);
+  /** How many starts are under way on each version, by engine tag. */
+  const starting = new Map<string, number>();
 
   /** When the sweep resumes a paused run; undefined once it has used up its tries. */
   const resumesAt = (row: WorkflowStore.RunSummaryRow) => {
     if (row.status !== "paused" || Number(row.held) === 1) return undefined;
-    const rest = definitionByTag.get(row.engine_tag)?.resumeAfter[Number(row.pauses) - 1];
+    const rest = versionOf(row)?.definition.resumeAfter[Number(row.pauses) - 1];
     if (rest === undefined) return undefined;
     const due = DateTime.addDuration(DateTime.makeUnsafe(row.updated_at), rest);
     return Number.isNaN(DateTime.toDateUtc(due).getTime()) ? undefined : due;
@@ -348,7 +396,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     result: row.result_json === null ? null : mask.json(WorkflowStore.jsonValue(row.result_json)),
     pauses: Number(row.pauses),
     retired:
-      row.ended_at === null && (unknownTags.has(row.engine_tag) || !byTag.has(row.engine_tag)),
+      row.ended_at === null &&
+      (versionOf(row) === undefined || versions().unknown.has(row.engine_tag)),
     resumesAt: resumes,
     parentRunId: row.parent_run_id,
     parentStep: row.parent_wait,
@@ -448,7 +497,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   // A start cut off between its row and the engine left a run nothing executes. Executing one
   // the engine has is a no-op.
   const dispatch = (row: WorkflowStore.RunRow) => {
-    const engine = byTag.get(row.engine_tag);
+    const engine = versionOf(row)?.engine;
     if (engine === undefined || row.input_json === null) return Effect.void;
     return withEngine(
       engine.execute(
@@ -493,147 +542,147 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
 
   const start: Workflows["Service"]["start"] = Effect.fn("Workflows.start")(
     function* (name, input, options) {
-      // A parent written against one version of a child must not get another one's payload.
-      const found =
-        options.version === undefined
-          ? latest(name)
-          : registered.find(
-              ([candidate]) => candidate.name === name && candidate.version === options.version,
-            );
-      if (found === undefined) {
-        return yield* new WorkflowNotRegisteredError({
-          workflow: name,
-          ...(options.version === undefined ? {} : { version: options.version }),
-        });
-      }
-      const [definition, engine] = found;
-      // A key is one run of the workflow: the engine's own id also counts the version, so a
-      // start after a new version would otherwise begin the same work again.
-      const other = Effect.fnUntraced(function* (earlier: WorkflowStore.RunRow) {
-        if (
-          options.parent !== undefined &&
-          (earlier.parent_run_id !== options.parent.runId ||
-            earlier.parent_wait !== options.parent.wait)
-        ) {
-          return yield* new WorkflowInputError({
-            problem: `Run ${earlier.run_id} of ${name} was started by something else under this key, so it cannot be invoked. Give the invoke a key of its own.`,
-          });
-        }
-        if (earlier.ended_at === null) yield* handOver(earlier.run_id, dispatch(earlier));
-        return { runId: earlier.run_id };
-      });
-      const earlier = yield* store.runByKey(name, options.idempotencyKey);
-      // An ended run's journal may be pruned, so executing it again would start the work over.
-      if (
-        earlier !== undefined &&
-        (earlier.engine_tag !== engineTag(definition) || earlier.ended_at !== null)
-      ) {
-        return yield* other(earlier);
-      }
-      if (definition.parked) {
-        if (earlier !== undefined) return yield* other(earlier);
-        return yield* new WorkflowNotRegisteredError({
-          workflow: name,
-          version: definition.version,
-        });
-      }
-      // A pruned run has no row to answer with, and its work must not start again. A live row
-      // another start just wrote is not a receipt: it goes on to the holder check below.
-      if (earlier === undefined && (yield* store.runPruned(name, options.idempotencyKey))) {
-        return yield* new WorkflowInputError({
-          problem: `The run of ${name} under this key was skipped and has since been deleted, so it is not started again. Give the start a key of its own.`,
-          final: true,
-        });
-      }
-      const payloadCodec = Schema.toCodecJson(definition.payload);
-      const encode = Schema.encodeUnknownEffect(payloadCodec);
-      const encoded = yield* encode(input).pipe(
-        Effect.catch((error) =>
-          Effect.flatMap(shown(error), (problem) =>
-            Effect.fail(
-              new WorkflowInputError({
-                problem: `The payload does not fit workflow ${name}: ${problem}`,
-                final: true,
-              }),
-            ),
-          ),
-        ),
+      // Counted with no yield since it was found: until it is over, its version stays.
+      return yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          // A parent written against one version of a child must not get another one's payload.
+          const found =
+            options.version === undefined
+              ? versions().newest.get(name)
+              : versions().startable.find(
+                  (each) => each.name === name && each.version === options.version,
+                );
+          const version = found && versions().byTag.get(engineTag(found));
+          if (version) starting.set(version.engine._tag, countStarts(version) + 1);
+          return version;
+        }),
+        (version) =>
+          version === undefined
+            ? Effect.fail(
+                new WorkflowNotRegisteredError({
+                  workflow: name,
+                  ...(options.version === undefined ? {} : { version: options.version }),
+                }),
+              )
+            : startOn(version, input, options),
+        (version) =>
+          Effect.sync(() => {
+            if (version === undefined) return;
+            const left = countStarts(version) - 1;
+            if (left > 0) starting.set(version.engine._tag, left);
+            else starting.delete(version.engine._tag);
+          }),
       );
-      const payload = { idempotencyKey: options.idempotencyKey, input: encoded as Schema.Json };
-      // The row is written first, with who waits for it: the run's own first step writes the same
-      // row without that, and whichever write lands first is the one that stays.
-      const runId = yield* engine.executionId(payload);
-      yield* store.runStarted({
-        runId,
-        workflow: definition.name,
-        version: definition.version,
-        engineTag: engineTag(definition),
-        idempotencyKey: options.idempotencyKey,
-        input: payload.input,
-        parent: options.parent,
-      });
-      // The key is unique, so the row holding it is the run, even one another version started.
-      const holder = yield* store.runByKey(name, options.idempotencyKey);
-      if (holder !== undefined && holder.run_id !== runId) return yield* other(holder);
-      if (earlier === undefined && options.subject !== undefined) {
-        yield* subjectSet(store, runId, options.subject);
-      }
-      yield* handOver(runId, withEngine(engine.execute(payload, { discard: true })));
-      if (options.parent !== undefined) {
-        // The key named a run that someone else started: it would never tell this parent.
-        const row = yield* store.run(runId);
-        if (
-          row?.parent_run_id !== options.parent.runId ||
-          row.parent_wait !== options.parent.wait
-        ) {
-          return yield* new WorkflowInputError({
-            problem: `Run ${runId} of ${name} was started by something else under this key, so it cannot be invoked. Give the invoke a key of its own.`,
-          });
-        }
-      }
-      return { runId };
     },
   );
-
-  const latestDefinitions = [...new Set(registered.map(([definition]) => definition.name))].map(
-    (name) => latest(name)![0],
-  );
-  // A daily schedule saved under an id that followed its spelling keeps that id, for its next
-  // time and for the keys of its runs: a time it has started is then not started again.
-  const savedIds = yield* store.triggerIds;
-  const stateId = (
-    definition: WorkflowDefinition,
-    trigger: Exclude<WorkflowDefinition["triggers"][number], { readonly kind: "webhook" }>,
-  ) => {
-    const prefix = `${definition.name}/`;
-    const id = `${prefix}${trigger.id}`;
-    if (trigger.kind !== "schedule" || savedIds.includes(id)) return id;
-    const earlier = savedIds
-      .filter(
-        (saved) =>
-          saved.startsWith(prefix) && currentScheduleId(saved.slice(prefix.length)) === trigger.id,
-      )
-      .toSorted();
-    return earlier[0] ?? id;
-  };
-  // A schedule taken out and put back is new again: its first run is one interval away.
-  yield* store.triggersKeep(
-    latestDefinitions.flatMap((definition) =>
-      definition.triggers.flatMap((trigger) =>
-        trigger.kind === "webhook" ? [] : [stateId(definition, trigger)],
+  const countStarts = ({ engine }: Version) => starting.get(engine._tag) ?? 0;
+  const startOn = Effect.fn("WorkflowEngine.startOn")(function* (
+    { definition, engine }: Version,
+    input: Parameters<Workflows["Service"]["start"]>[1],
+    options: Parameters<Workflows["Service"]["start"]>[2],
+  ) {
+    const { name } = definition;
+    // A key is one run of the workflow: the engine's own id also counts the version, so a
+    // start after a new version would otherwise begin the same work again.
+    const other = Effect.fnUntraced(function* (earlier: WorkflowStore.RunRow) {
+      if (
+        options.parent !== undefined &&
+        (earlier.parent_run_id !== options.parent.runId ||
+          earlier.parent_wait !== options.parent.wait)
+      ) {
+        return yield* new WorkflowInputError({
+          problem: `Run ${earlier.run_id} of ${name} was started by something else under this key, so it cannot be invoked. Give the invoke a key of its own.`,
+        });
+      }
+      if (earlier.ended_at === null) yield* handOver(earlier.run_id, dispatch(earlier));
+      return { runId: earlier.run_id };
+    });
+    const earlier = yield* store.runByKey(name, options.idempotencyKey);
+    // An ended run's journal may be pruned, so executing it again would start the work over.
+    if (
+      earlier !== undefined &&
+      (earlier.engine_tag !== engineTag(definition) || earlier.ended_at !== null)
+    ) {
+      return yield* other(earlier);
+    }
+    if (definition.parked) {
+      if (earlier !== undefined) return yield* other(earlier);
+      return yield* new WorkflowNotRegisteredError({
+        workflow: name,
+        version: definition.version,
+      });
+    }
+    // A pruned run has no row to answer with, and its work must not start again. A live row
+    // another start just wrote is not a receipt: it goes on to the holder check below.
+    if (earlier === undefined && (yield* store.runPruned(name, options.idempotencyKey))) {
+      return yield* new WorkflowInputError({
+        problem: `The run of ${name} under this key was skipped and has since been deleted, so it is not started again. Give the start a key of its own.`,
+        final: true,
+      });
+    }
+    const payloadCodec = Schema.toCodecJson(definition.payload);
+    const encode = Schema.encodeUnknownEffect(payloadCodec);
+    const encoded = yield* encode(input).pipe(
+      Effect.catch((error) =>
+        Effect.flatMap(shown(error), (problem) =>
+          Effect.fail(
+            new WorkflowInputError({
+              problem: `The payload does not fit workflow ${name}: ${problem}`,
+              final: true,
+            }),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+    const payload = { idempotencyKey: options.idempotencyKey, input: encoded as Schema.Json };
+    // The row is written first, with who waits for it: the run's own first step writes the same
+    // row without that, and whichever write lands first is the one that stays.
+    const runId = yield* engine.executionId(payload);
+    yield* store.runStarted({
+      runId,
+      workflow: definition.name,
+      version: definition.version,
+      engineTag: engineTag(definition),
+      idempotencyKey: options.idempotencyKey,
+      input: payload.input,
+      parent: options.parent,
+    });
+    // The key is unique, so the row holding it is the run, even one another version started.
+    const holder = yield* store.runByKey(name, options.idempotencyKey);
+    if (holder !== undefined && holder.run_id !== runId) return yield* other(holder);
+    if (earlier === undefined && options.subject !== undefined) {
+      yield* subjectSet(store, runId, options.subject);
+    }
+    yield* handOver(runId, withEngine(engine.execute(payload, { discard: true })));
+    if (options.parent !== undefined) {
+      // The key named a run that someone else started: it would never tell this parent.
+      const row = yield* store.run(runId);
+      if (row?.parent_run_id !== options.parent.runId || row.parent_wait !== options.parent.wait) {
+        return yield* new WorkflowInputError({
+          problem: `Run ${runId} of ${name} was started by something else under this key, so it cannot be invoked. Give the invoke a key of its own.`,
+        });
+      }
+    }
+    return { runId };
+  });
+
+  /** Notes when a trigger is next due, unless it was taken away: put back, it is new again. */
+  const triggerSet = (id: string, nextAt: string) =>
+    Effect.suspend(() =>
+      [...versions().triggerIds.values()].includes(id) ? store.triggerSet(id, nextAt) : Effect.void,
+    ).pipe(changing.withPermits(1));
   const unrepresentableSchedules = new Set<string>();
   /** Start what each schedule is due for, once, however long ago that was. */
   const fireSchedules = Effect.gen(function* () {
     const now = yield* localNow;
-    for (const definition of latestDefinitions) {
+    for (const definition of versions().newest.values()) {
       // Due still, once the version is back.
       if (definition.parked) continue;
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "schedule") continue;
-        const id = stateId(definition, trigger);
+        const id = versions().triggerIds.get(triggerKey(definition, trigger));
+        // Taken away since this look began.
+        if (id === undefined) continue;
         yield* alone(
           id,
           Effect.gen(function* () {
@@ -679,7 +728,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
               }
               return;
             }
-            yield* store.triggerSet(id, nextAt.toISOString());
+            yield* triggerSet(id, nextAt.toISOString());
           }),
         );
       }
@@ -732,17 +781,19 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
    */
   const fireOpened = Effect.gen(function* () {
     const now = yield* DateTime.now;
-    for (const definition of latestDefinitions) {
+    for (const definition of versions().newest.values()) {
       if (definition.parked) continue;
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "issues" && trigger.kind !== "pullRequests") continue;
-        const id = stateId(definition, trigger);
+        const id = versions().triggerIds.get(triggerKey(definition, trigger));
+        // Taken away since this look began.
+        if (id === undefined) continue;
         yield* alone(
           id,
           Effect.gen(function* () {
             const since = yield* store.triggerNext(id);
             if (since === undefined) {
-              yield* store.triggerSet(id, DateTime.formatIso(now));
+              yield* triggerSet(id, DateTime.formatIso(now));
               return;
             }
             const last = lookedAt.get(id);
@@ -818,7 +869,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
                         }),
                       );
                     }
-                    yield* store.triggerSet(id, DateTime.formatIso(DateTime.makeUnsafe(created)));
+                    yield* triggerSet(id, DateTime.formatIso(DateTime.makeUnsafe(created)));
                   }
                 }),
               ),
@@ -880,25 +931,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }
   }).pipe(Effect.withSpan("Workflows.fireWatches"));
 
-  const hooks = yield* Effect.forEach(
-    latestDefinitions.flatMap((definition) =>
-      definition.triggers.flatMap((trigger) =>
-        trigger.kind === "webhook" ? [{ definition, trigger }] : [],
-      ),
-    ),
-    Effect.fnUntraced(function* ({ definition, trigger }) {
-      const hookId = hookIdOf(definition.name, trigger.name);
-      const token = yield* store.hookToken(hookId, yield* random.uuidV4());
-      return {
-        hookId,
-        token,
-        trigger,
-        workflow: definition.name,
-        name: trigger.name,
-        path: `/api/hooks/${encodeURIComponent(hookId)}/${token}`,
-      };
-    }),
-  );
   const hookStarts = new Map<string, ReadonlyArray<number>>();
   /** Whoever called reads why it was refused, in words that can quote the run or its workflow. */
   const refusalMasked = <A, E, R>(effect: Effect.Effect<A, E | WorkflowInputError, R>) =>
@@ -912,7 +944,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const deliver: Workflows["Service"]["deliver"] = Effect.fn("Workflows.deliver")(function* (
     delivery,
   ) {
-    const hook = hooks.find((candidate) => candidate.hookId === delivery.hookId);
+    const hook = versions().hooks.find((candidate) => candidate.hookId === delivery.hookId);
     // A wrong token reads the same as an unknown hook, so the URL does not say which exist.
     const known =
       hook !== undefined &&
@@ -1014,7 +1046,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     { answer = null, along }: ResumeWith = {},
   ) {
     const row = yield* requireRun(runId);
-    const engine = byTag.get(row.engine_tag);
+    const engine = versionOf(row)?.engine;
     if (engine === undefined) {
       return yield* new WorkflowNotRegisteredError({ workflow: row.engine_tag, ofRun: true });
     }
@@ -1055,8 +1087,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // that must be the last word. A crash in between leaves `running`, which the sweep corrects.
       if (row.status === "paused") {
         const goesOn =
-          definitionByTag.get(row.engine_tag)?.onResume?.(runId, { answer }) ??
-          Effect.succeed(Effect.void);
+          versionOf(row)?.definition.onResume?.(runId, { answer }) ?? Effect.succeed(Effect.void);
         const unpaused = yield* orUnsaved(
           store.runUnpaused(
             runId,
@@ -1099,7 +1130,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const isAnswer = isStepDone || at?.along !== undefined;
       if (at?.pausedAt === undefined ? isAnswer : !isAtPause(row, at)) return false;
       // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
-      if (row.ended_at === null && definitionByTag.get(row.engine_tag)?.parked) {
+      if (row.ended_at === null && versionOf(row)?.definition.parked) {
         return yield* new WorkflowNotRegisteredError({
           workflow: row.workflow,
           version: Number(row.version),
@@ -1124,7 +1155,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   /** A run the engine holds as failed while its row says it goes on: paused, after all. */
   const reconcile = Effect.fn("WorkflowEngine.reconcile")(function* (row: WorkflowStore.RunRow) {
     if (resuming.has(row.run_id)) return;
-    const engine = byTag.get(row.engine_tag);
+    const engine = versionOf(row)?.engine;
     if (engine === undefined) return;
     // Resumed already, and held back until it has its places again or its engine is resumed.
     if (yield* store.placesPending(row.run_id)) return;
@@ -1137,14 +1168,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }
     if (Option.isNone(result) || result.value._tag !== "Suspended") return;
     if (isAtRest(result.value)) {
-      if (definitionByTag.get(row.engine_tag)?.parked) return;
+      if (versionOf(row)?.definition.parked) return;
       yield* withEngine(engine.resume(row.run_id));
       return;
     }
     if (result.value.failed !== true) return;
     const cause = result.value.cause;
     const detail = cause === undefined ? "A step failed." : wholeText(Cause.squash(cause));
-    const definition = definitionByTag.get(row.engine_tag);
+    const definition = versionOf(row)?.definition;
     const failed = (yield* store.steps(row.run_id)).findLast((step) => step.status === "failed");
     const input = yield* Option.match(Option.fromNullishOr(definition), {
       onNone: () => Effect.succeedNone,
@@ -1180,7 +1211,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const endCancelled = Effect.fn("WorkflowEngine.endCancelled")(function* (
     row: WorkflowStore.RunRow,
   ) {
-    const definition = definitionByTag.get(row.engine_tag);
+    const definition = versionOf(row)?.definition;
     if (definition?.onEnd === undefined || ending.has(row.run_id)) return;
     const onEnd = definition.onEnd;
     ending.add(row.run_id);
@@ -1344,6 +1375,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const row = yield* store.run(runId);
       if (row === undefined || row.ended_at !== null) dispatched.delete(runId);
     }
+    yield* leave;
     yield* prune(at);
   }).pipe(untilStored, Effect.withSpan("Workflows.sweep"));
 
@@ -1385,25 +1417,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         : ""
     }`;
   };
-  const summaries = [...new Set(registered.map(([definition]) => definition.name))].flatMap(
-    (name) => {
-      const found = latest(name);
-      return found === undefined
-        ? []
-        : [
-            {
-              name,
-              version: found[0].version,
-              triggers: found[0].triggers.map(triggerText),
-              ...(Object.keys(found[0].asks).length === 0
-                ? {}
-                : {
-                    asks: Object.entries(found[0].asks).map(([kind, label]) => ({ kind, label })),
-                  }),
-            },
-          ];
-    },
-  );
   const watch: Workflows["Service"]["watch"] = Stream.unwrap(
     Effect.gen(function* () {
       // Subscribed before the first look, so a change in between is not missed.
@@ -1430,7 +1443,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             .map((row) => row.workflow),
         );
         const latestRuns = yield* store.latestRuns(
-          summaries.flatMap(({ name }) => (ran.has(name) ? [] : [name])),
+          versions().summaries.flatMap(({ name }) => (ran.has(name) ? [] : [name])),
         );
         const known = new Set(listedRows.map((row) => row.run_id));
         const rows = [...listedRows, ...latestRuns.filter((row) => !known.has(row.run_id))];
@@ -1461,7 +1474,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         return {
           whole,
           list: {
-            workflows: summaries,
+            workflows: versions().summaries,
             runs,
             questions: open,
             ...(unlisted.runs === 0 && unlisted.questions === 0 ? {} : { unlisted }),
@@ -1887,7 +1900,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           row.run_id,
           Effect.gen(function* () {
             if (row.ended_at === null || cancelling.has(row.run_id)) return;
-            const engine = byTag.get(row.engine_tag);
+            const engine = versionOf(row)?.engine;
             if (engine !== undefined) yield* withEngine(engine.interrupt(row.run_id));
             yield* stopSteps(row.run_id, true);
           }),
@@ -1903,7 +1916,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   ) {
     const runId = row.run_id;
     if (row.ended_at !== null || cancelling.has(runId)) return false;
-    const engine = byTag.get(row.engine_tag);
+    const engine = versionOf(row)?.engine;
     cancelling.add(runId);
     const cancelled = yield* Effect.gen(function* () {
       const handedOver = handingOver.get(runId);
@@ -1920,7 +1933,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
               reason ?? null,
               null,
               only,
-              definitionByTag.get(row.engine_tag)?.onCancel?.(runId),
+              versionOf(row)?.definition.onCancel?.(runId),
             ),
           );
           if (!cancelled) return false;
@@ -1971,7 +1984,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       if (row.ended_at !== null) {
         return row.status === "cancelled" && row.detail === (yield* secrets).text(reason);
       }
-      const definition = definitionByTag.get(row.engine_tag);
+      const definition = versionOf(row)?.definition;
       // Without its version it begins nothing, whether or not it has its place.
       if (definition === undefined || definition.parked) {
         return yield* cancelRun(row, reason, true, { queued: "placed" });
@@ -1989,20 +2002,211 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       Effect.forever,
       Effect.forkScoped,
     );
-  if (Option.isSome(cutOff)) {
-    yield* cutOff.value
-      .recover((tag) => definitionByTag.get(tag)?.parked !== true && byTag.has(tag))
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("The workflow runs cut off before could not be put right", cause),
-        ),
-      );
-  }
-  // Definition-dependent work needs loaded workflows. Pending stops only need the store.
-  if (byTag.size > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
-  yield* repeatSweep(recoverCancels, STOP_RETRY_EVERY);
+  /** Puts right the runs cut off before on the versions `isKnown` says can run now. */
+  const recover = (isKnown: (tag: string) => boolean) =>
+    Option.match(cutOff, {
+      onNone: () => Effect.void,
+      onSome: (runs) =>
+        runs
+          .recover(isKnown)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("The workflow runs cut off before could not be put right", cause),
+            ),
+          ),
+    });
 
-  // Steps were registered before this engine existed; now they can reach it.
+  /** Works out all that follows from `startable`; the others are only there for their runs. */
+  const versionsOf = Effect.fn("WorkflowEngine.versionsOf")(function* (
+    startable: ReadonlyArray<WorkflowDefinition>,
+    unknown: ReadonlyArray<WorkflowDefinition>,
+    leaving: ReadonlyArray<Version>,
+  ) {
+    const newest = new Map<string, WorkflowDefinition>();
+    for (const each of startable) {
+      if ((newest.get(each.name)?.version ?? -Infinity) < each.version) newest.set(each.name, each);
+    }
+    const byTag = new Map<string, Version>(leaving.map((each) => [each.engine._tag, each]));
+    for (const definition of [...startable, ...unknown]) {
+      const tag = engineTag(definition);
+      const before = current?.byTag.get(tag);
+      // The same one still: its runs have nothing to begin again for.
+      if (before?.definition === definition) byTag.set(tag, before);
+      else {
+        const engine = entities.get(tag) ?? engineWorkflow(definition);
+        byTag.set(tag, { definition, engine, run: runnerOf(definition) });
+      }
+    }
+    const triggers = [...newest.values()].flatMap((definition) =>
+      definition.triggers.map((trigger) => ({ definition, trigger })),
+    );
+    // A daily schedule saved under an id that followed its spelling keeps that id, for its next
+    // time and for the keys of its runs: a time it has started is then not started again.
+    const savedIds = yield* store.triggerIds;
+    const triggerIds = new Map(
+      triggers.flatMap(({ definition, trigger }) => {
+        if (trigger.kind === "webhook") return [];
+        const id = triggerKey(definition, trigger);
+        if (trigger.kind !== "schedule" || savedIds.includes(id)) return [[id, id] as const];
+        const prefix = `${definition.name}/`;
+        const earlier = savedIds
+          .filter(
+            (saved) =>
+              saved.startsWith(prefix) &&
+              currentScheduleId(saved.slice(prefix.length)) === trigger.id,
+          )
+          .toSorted();
+        return [[id, earlier[0] ?? id] as const];
+      }),
+    );
+    const hooks = yield* Effect.forEach(
+      triggers.flatMap(({ definition, trigger }) =>
+        trigger.kind === "webhook" ? [{ definition, trigger }] : [],
+      ),
+      Effect.fnUntraced(function* ({ definition, trigger }) {
+        const hookId = hookIdOf(definition.name, trigger.name);
+        const token = yield* store.hookToken(hookId, yield* random.uuidV4());
+        return {
+          hookId,
+          token,
+          trigger,
+          workflow: definition.name,
+          name: trigger.name,
+          path: `/api/hooks/${encodeURIComponent(hookId)}/${token}`,
+        };
+      }),
+    );
+    const made: Versions = {
+      startable,
+      newest,
+      byTag,
+      unknown: new Set(unknown.map(engineTag)),
+      leaving: new Set(leaving.map(({ engine }) => engine._tag)),
+      triggerIds,
+      hooks,
+      summaries: [...newest.values()].map(({ name, version, triggers, asks }) => ({
+        name,
+        version,
+        triggers: triggers.map(triggerText),
+        ...(Object.keys(asks).length === 0
+          ? {}
+          : { asks: Object.entries(asks).map(([kind, label]) => ({ kind, label })) }),
+      })),
+    };
+    return made;
+  });
+
+  // Every version the cluster was told of. It cannot be told that one went, or changed: it is told
+  // of each once, and asks here what to run.
+  const entities = new Map<string, EngineWorkflow>();
+  const register = Effect.fnUntraced(function* ({ engine }: Version) {
+    const tag = engine._tag;
+    if (entities.has(tag)) return;
+    const runner = () => current?.byTag.get(tag)?.run;
+    const entityScope = yield* Scope.fork(entitiesScope);
+    yield* cluster
+      .register(engine, (payload, runId) =>
+        Effect.suspend(() => {
+          const run = runner();
+          if (run === undefined) return rest;
+          // Once old it stays so, whatever comes back: a step that began would be cut.
+          let isOld = false;
+          const onNewest = Effect.suspend(() => {
+            isOld ||= runner() !== run;
+            return isOld ? restAfterSteps : Effect.void;
+          });
+          return Effect.onExit(run(payload, runId, onNewest), () =>
+            isOld ? goOn(engine, runId) : Effect.void,
+          );
+        }),
+      )
+      .pipe(Effect.provideContext(registering), Effect.provideService(Scope.Scope, entityScope));
+    entities.set(tag, engine);
+  });
+  /** Has a run that comes to rest here begin its body again at once; the sweep would, in a while. */
+  const goOn = (engine: EngineWorkflow, runId: string) =>
+    withEngine(engine.poll(runId)).pipe(
+      Effect.repeat({
+        until: (result) => Option.isSome(result) && isAtRest(result.value),
+        schedule: Schedule.spaced(RESUME_LOOK_EVERY),
+        times: RESUME_LOOKS,
+      }),
+      Effect.flatMap((result) =>
+        Option.isSome(result) && isAtRest(result.value)
+          ? withEngine(engine.resume(runId))
+          : Effect.void,
+      ),
+      Effect.forkIn(scope),
+    );
+
+  // A schedule taken out and put back is new again: its first run is one interval away. What is
+  // stored of the others goes with the change, so both are made or neither is.
+  const change = (next: Versions) =>
+    store.triggersKeep([...next.triggerIds.values()]).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          current = next;
+        }),
+      ),
+      Effect.uninterruptible,
+    );
+
+  const stillNeeded = Effect.map(
+    Effect.all([store.unfinished, store.runsToEnd(END_STEP, END_TRIES)]),
+    ([open, ending]) => [
+      ...open,
+      ...ending
+        .filter((row) => versionOf(row)?.definition.onEnd !== undefined)
+        .map((row) => ({ workflow: row.workflow, version: Number(row.version) })),
+    ],
+  );
+  /** Lets go of the versions taken away that no run is on any more. */
+  const leave = Effect.gen(function* () {
+    // Looked at before the runs: a start that is over by now has stored its own.
+    const idle = [...versions().leaving].filter((tag) => !starting.has(tag));
+    if (idle.length === 0) return;
+    const needed = new Set(
+      (yield* stillNeeded).map(({ workflow, version }) => engineTag({ name: workflow, version })),
+    );
+    const now = versions();
+    const isGone = (tag: string) => idle.includes(tag) && !needed.has(tag);
+    current = {
+      ...now,
+      byTag: new Map([...now.byTag].filter(([tag]) => !isGone(tag))),
+      leaving: new Set([...now.leaving].filter((tag) => !isGone(tag))),
+    };
+  }).pipe(changing.withPermits(1));
+
+  const live = LiveVersions.of({
+    replace: Effect.fn("WorkflowEngine.replace")(function* (definitions) {
+      const back = yield* Effect.gen(function* () {
+        const before = versions();
+        const wanted = new Set(definitions.map(engineTag));
+        const others = [...before.byTag].filter(([tag]) => !wanted.has(tag));
+        const next = yield* versionsOf(
+          definitions,
+          others.flatMap(([tag, { definition }]) => (before.unknown.has(tag) ? [definition] : [])),
+          others.flatMap(([tag, version]) => (before.unknown.has(tag) ? [] : [version])),
+        );
+        yield* Effect.forEach(next.byTag.values(), register, { discard: true });
+        yield* change(next);
+        return new Set(
+          definitions
+            .filter((each) => !each.parked)
+            .map(engineTag)
+            .filter((tag) => before.byTag.get(tag)?.definition.parked === true),
+        );
+      }).pipe(changing.withPermits(1));
+      if (back.size > 0) yield* recover((tag) => back.has(tag));
+      // As an engine that starts does: what is due, and the runs that waited for a version.
+      yield* Effect.forkIn(Effect.ignoreCause(sweep), scope);
+    }),
+    tags: Effect.sync(
+      () => new Set([...versions().startable.map(engineTag), ...versions().leaving]),
+    ),
+  });
+
+  // Steps can reach the engine from here on, and none runs before.
   link.current = {
     // A retried step sends its numbered signals again; to its code they were delivered.
     signal: (address, value, options) =>
@@ -2045,19 +2249,25 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }),
   };
 
-  return Workflows.of({
+  const first = yield* versionsOf(definitions, unknownDefinitions, []);
+  yield* change(first);
+  yield* Effect.forEach(first.byTag.values(), register, { discard: true });
+  const canRun = (all: Versions) => (tag: string) => {
+    const version = all.byTag.get(tag);
+    return version !== undefined && !version.definition.parked;
+  };
+  yield* recover(canRun(first));
+  // Definition-dependent work needs loaded workflows. Pending stops only need the store.
+  if (first.byTag.size > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
+  yield* repeatSweep(recoverCancels, STOP_RETRY_EVERY);
+
+  const service = Workflows.of({
     start,
-    hooks: Effect.succeed(hooks.map(({ workflow, name, path }) => ({ workflow, name, path }))),
-    // A cancelled run whose cleanup has not worked yet still needs its version to run it.
-    unfinished: Effect.map(
-      Effect.all([store.unfinished, store.runsToEnd(END_STEP, END_TRIES)]),
-      ([open, ending]) => [
-        ...open,
-        ...ending
-          .filter((row) => definitionByTag.get(row.engine_tag)?.onEnd !== undefined)
-          .map((row) => ({ workflow: row.workflow, version: Number(row.version) })),
-      ],
+    hooks: Effect.sync(() =>
+      versions().hooks.map(({ workflow, name, path }) => ({ workflow, name, path })),
     ),
+    // A cancelled run whose cleanup has not worked yet still needs its version to run it.
+    unfinished: stillNeeded,
     pausedForPerson: pausedForPerson(),
     deliver,
     signal,
@@ -2236,6 +2446,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     watch,
     sweep: Effect.all([sweep, recoverCancels], { concurrency: 2, discard: true }),
   });
+  const made: Context.Context<Workflows> = Context.make(Workflows, service);
+  // Started with nothing, it has no cluster to run anything on.
+  return first.byTag.size === 0 ? made : Context.add(made, LiveVersions, live);
 });
 
 /**
@@ -2293,9 +2506,6 @@ const layerRunner = Sharding.layer.pipe(
   Layer.provide(ShardingConfig.layerFromEnv()),
 );
 
-const inEngine = (definition: WorkflowDefinition) =>
-  [definition, engineWorkflow(definition)] as const;
-
 /**
  * The versions that runs not over yet are on and that `definitions` lack. When they cannot be read
  * no engine starts, as it would end these runs for good (see `parked`).
@@ -2327,19 +2537,11 @@ const layerWith = (
   unknownDefinitions: ReadonlyArray<WorkflowDefinition>,
   store: typeof WorkflowStore.layer,
 ) => {
-  const registered = definitions.map(inEngine);
-  const unknown = unknownDefinitions.map(inEngine);
-  const all = [...registered, ...unknown];
-  const layerDefinitions = Layer.mergeAll(
-    Layer.empty,
-    ...all.map(([definition, engine]) => layerDefinition(definition, engine)),
-  );
-  return Layer.effect(Workflows, make(registered, unknown)).pipe(
-    Layer.provide(layerDefinitions),
+  return Layer.effectContext(make(definitions, unknownDefinitions)).pipe(
     Layer.provide(store),
     Layer.provide(Layer.merge(layerKeyValues, layerEngineLink)),
     Layer.provide(
-      all.length === 0
+      definitions.length + unknownDefinitions.length === 0
         ? WorkflowEngine.layerMemory
         : ClusterWorkflowEngine.layer.pipe(
             // Merged so the sweep can prune ended runs' journals from the same storage.

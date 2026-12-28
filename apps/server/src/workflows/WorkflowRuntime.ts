@@ -53,6 +53,7 @@ import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowFilesConsent from "./WorkflowFilesConsent.ts";
 import { DEFINITION_FILE, definitionTarget } from "./definitionTarget.ts";
+import { isOutageCause } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
 import * as AutomationTasks from "../automations/AutomationTasks.ts";
@@ -511,6 +512,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** The starts on the engine of `ready`: under way, or waiting for it to be up. */
   let starting = new Set<Deferred.Deferred<void>>();
   let engineScope: Scope.Closeable | undefined;
+  /** The engine of `ready`, when it can go over to other definitions without stopping. */
+  let live: Workflows.LiveVersions["Service"] | undefined;
   let running: ReadonlyArray<WorkflowDefinition> = [];
   /** What the last engine that took what was asked of it ran. */
   let lastRan: ReadonlyArray<WorkflowDefinition> = [];
@@ -612,8 +615,32 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       Layer.buildWithScope(layerEngine(definitions), scope),
     ).pipe(Effect.provideContext(services), Effect.forkIn(outer), Effect.flatMap(Fiber.await));
     if (Exit.isFailure(built)) yield* Scope.close(scope, Exit.void);
-    else engineScope = scope;
+    else {
+      engineScope = scope;
+      live = Option.getOrUndefined(Context.getOption(built.value, Workflows.LiveVersions));
+    }
     return built;
+  });
+  /** Ends once these starts are over, or have taken too long. */
+  const settled = Effect.fnUntraced(function* (starts: ReadonlySet<Deferred.Deferred<void>>) {
+    // Forked, since a timeout cannot cut short what it waits for in here.
+    const all = yield* Effect.forEach([...starts], (start) => Deferred.await(start), {
+      concurrency: "unbounded",
+      discard: true,
+    }).pipe(Effect.timeoutOption(STARTS_SETTLE), Effect.forkIn(outer));
+    yield* Fiber.await(all);
+  });
+  /** Notes that the engine did not take `definitions`, and when they are tried again. */
+  const notTaken = Effect.fnUntraced(function* (
+    definitions: ReadonlyArray<WorkflowDefinition>,
+    tries: number,
+  ) {
+    const wait = Math.min(
+      Duration.toMillis(BOOT_RETRY) * 2 ** tries,
+      Duration.toMillis(BOOT_RETRY_AT_MOST),
+    );
+    failing = { tries: tries + 1, at: (yield* Clock.currentTimeMillis) + wait, down };
+    failedWith = asked(definitions);
   });
 
   const boot = Effect.fn("WorkflowRuntime.boot")(
@@ -623,12 +650,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       ready = next;
       const starts = starting;
       starting = new Set();
-      // Forked, since a timeout cannot cut short what it waits for in here.
-      const settled = yield* Effect.forEach([...starts], (start) => Deferred.await(start), {
-        concurrency: "unbounded",
-        discard: true,
-      }).pipe(Effect.timeoutOption(STARTS_SETTLE), Effect.forkIn(outer));
-      yield* Fiber.await(settled);
+      yield* settled(starts);
+      live = undefined;
       if (engineScope !== undefined) yield* Scope.close(engineScope, Exit.void);
       engineScope = undefined;
       running = [];
@@ -674,21 +697,44 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       }
       // An engine with nothing to run starts when no other does: it runs none of what is asked.
       down = running.length === 0;
-      const wait = Math.min(
-        Duration.toMillis(BOOT_RETRY) * 2 ** tries,
-        Duration.toMillis(BOOT_RETRY_AT_MOST),
-      );
-      failing = {
-        tries: tries + 1,
-        at: (yield* Clock.currentTimeMillis) + wait,
-        down,
-      };
-      failedWith = asked(definitions);
+      yield* notTaken(definitions, tries);
       return `The workflow engine did not start: ${wholeText(Cause.squash(built.cause))}`;
     },
     // Once `ready` is replaced it must be settled, or every caller waits on it for good.
     Effect.uninterruptible,
   );
+
+  /** Runs these definitions: in the engine that is up, which cuts no step, or else in a new one. */
+  const change = Effect.fn("WorkflowRuntime.change")(function* (
+    wanted: Effect.Effect<ReadonlyArray<WorkflowDefinition>>,
+  ) {
+    if (live === undefined) return yield* boot(wanted);
+    const definitions = yield* wanted;
+    const taken = yield* Effect.exit(live.replace(definitions));
+    if (Exit.isSuccess(taken)) {
+      running = definitions;
+      lastRan = definitions;
+      failing = undefined;
+      failedWith = undefined;
+      notStarted = null;
+      // Those under way may be on a version that was just left out: whoever reads the runs next
+      // is to see what they store.
+      const starts = starting;
+      starting = new Set();
+      yield* settled(starts);
+      return null;
+    }
+    if (isOutageCause(taken.cause)) {
+      // Not counted out like an engine that does not start: nothing was stopped for this try.
+      yield* notTaken(definitions, Math.min(failing?.tries ?? 0, BOOT_TRIES - 2));
+      return `The change does not run yet, and what ran before still does. Yunoo tries again by itself: ${wholeText(Cause.squash(taken.cause))}`;
+    }
+    yield* Effect.logWarning(
+      "The workflow engine starts again, as it could not take a change while it runs",
+      taken.cause,
+    );
+    return yield* boot(wanted);
+  }, Effect.uninterruptible);
 
   /** The definitions beside the files as last read. */
   let others: ReadonlyArray<WorkflowDefinition> = [];
@@ -747,7 +793,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   // With no engine up no run can move, so the runs last seen still need their versions.
   let lastUnfinished: Effect.Success<Workflows.Workflows["Service"]["unfinished"]> = [];
   const unfinished = Effect.suspend(() =>
-    running.length === 0
+    live === undefined && running.length === 0
       ? Effect.succeed(lastUnfinished)
       : Effect.flatMap(Deferred.await(ready), (service) => service.unfinished).pipe(
           Effect.tap((runs) =>
@@ -905,7 +951,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     let failed: string | null;
     let late: ReturnType<typeof definitionProblems>;
     do {
-      failed = yield* boot(withMore(gathered(next).flatMap((file) => file.definitions)));
+      failed = yield* change(withMore(gathered(next).flatMap((file) => file.definitions)));
       // A run can start between the check above and the end of the engine it is on: the change
       // that drops its version is held back all the same.
       const stored = failed === null ? yield* (yield* Deferred.await(ready)).unfinished : [];
@@ -958,7 +1004,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     withMore(gathered(good).flatMap((file) => file.definitions)),
   );
   const refresh = Effect.gen(function* () {
-    const failed = yield* boot(wantedNow);
+    const failed = yield* change(wantedNow);
     notStarted = failed;
     if (failed !== null) yield* Effect.logWarning(failed);
     // The files' change is still to be tried: this engine runs without it.
@@ -999,7 +1045,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     // An engine that did not start with them would not now.
     if (failing !== undefined) return;
-    const loaded = new Set(running.map(engineTag));
+    const loaded = live === undefined ? new Set(running.map(engineTag)) : yield* live.tags;
     const runs = yield* (yield* Deferred.await(ready)).unfinished;
     const strays = new Set(
       runs
