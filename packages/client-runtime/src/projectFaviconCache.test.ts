@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId } from "@yunoo/contracts";
 
 import {
+  BOT_PHOTO_THUMBNAIL_SIZE,
   createProjectFaviconCache,
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_CACHE_MAX_BYTES,
@@ -35,6 +36,60 @@ function fixture() {
     cache: createProjectFaviconCache({ storage, load }),
   };
 }
+
+describe("bot photos in the icon cache", () => {
+  const bot = { environmentId: target.environmentId, botId: BotId.make("arthur"), updatedAt: "1" };
+  const photoUrl = (token: string, revision: string) =>
+    `https://remote.test/api/assets/${token}/v${revision.repeat(64)}-arthur-avatar`;
+
+  it("loads a photo once per revision, across launches, and keeps no signed URL", async () => {
+    const { cache, load, records, storage } = fixture();
+    expect(await cache.resolve(bot, photoUrl("token-a", "a"), signal())).toBe(image);
+    expect(load).toHaveBeenCalledWith(
+      photoUrl("token-a", "a"),
+      expect.anything(),
+      BOT_PHOTO_THUMBNAIL_SIZE,
+    );
+    await cache.flush();
+    expect(JSON.stringify([...records])).not.toContain("token-a");
+
+    const reopened = createProjectFaviconCache({ storage, load });
+    await reopened.hydrate();
+    expect(reopened.peek(bot)).toBe(image);
+    // Renamed since: another date, a new signature, the same picture.
+    const renamed = { ...bot, updatedAt: "2" };
+    expect(await reopened.resolve(renamed, photoUrl("token-b", "a"), signal())).toBe(image);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    const next = "data:image/png;base64,bmV3";
+    load.mockResolvedValueOnce(next);
+    expect(await reopened.resolve(renamed, photoUrl("token-c", "b"), signal())).toBe(next);
+    expect(records.size).toBe(1);
+  });
+
+  it("follows the bot's date when the server does not name the picture's revision", async () => {
+    const { cache, load } = fixture();
+    const url = "https://remote.test/api/assets/token/arthur-avatar";
+    await cache.resolve(bot, url, signal());
+    await cache.resolve(bot, url, signal());
+    expect(load).toHaveBeenCalledTimes(1);
+    await cache.resolve({ ...bot, updatedAt: "2" }, url, signal());
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a bot of one environment nowhere else, and forgets it with that environment", async () => {
+    const { cache, records } = fixture();
+    const other = { ...bot, environmentId: EnvironmentId.make("other") };
+    await cache.resolve(bot, photoUrl("token", "a"), signal());
+    await cache.resolve(target, url, signal());
+    expect(cache.peek(other)).toBeNull();
+    await cache.resolve(other, photoUrl("token", "a"), signal());
+    await cache.clearEnvironment(bot.environmentId);
+    expect(cache.peek(bot)).toBeNull();
+    expect(cache.peek(other)).toBe(image);
+    expect(records.size).toBe(1);
+  });
+});
 
 describe("persistent project favicon cache", () => {
   it("isolates environments, workspaces, and icon selections", async () => {

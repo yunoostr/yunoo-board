@@ -70,7 +70,14 @@ export const AssetResource = Schema.Union([
   // to a request that carries a credential, which the client has none of, so the server fetches
   // them with the credential the host's driver holds for the repository at `cwd`. `repository`
   // names the change request's repository, which can differ from the checkout at `cwd`.
-  Schema.TaggedStruct("bot-avatar", { botId: BotId }),
+  Schema.TaggedStruct("bot-avatar", {
+    botId: BotId,
+    /**
+     * Asks for a small version, whose URL then names the picture's revision (`v<sha256>-…`). A server
+     * that does not know this, or cannot shrink the picture, sends the original.
+     */
+    thumbnail: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
   }),

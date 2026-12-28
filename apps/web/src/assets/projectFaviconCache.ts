@@ -2,7 +2,6 @@ import {
   createProjectFaviconCache,
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
-  PROJECT_FAVICON_THUMBNAIL_SIZE,
 } from "@yunoo/client-runtime/project-favicon-cache";
 
 const DATABASE_NAME = "yunoo:project-favicons";
@@ -83,12 +82,13 @@ async function withStore<A>(
 async function downscaleProjectFavicon(
   image: { readonly mimeType: string; readonly bytes: Uint8Array<ArrayBuffer> },
   signal: AbortSignal,
+  maxEdge: number,
 ) {
   const bitmap = await createImageBitmap(new Blob([image.bytes], { type: image.mimeType }));
   try {
     signal.throwIfAborted();
     const canvas = document.createElement("canvas");
-    for (const size of [PROJECT_FAVICON_THUMBNAIL_SIZE, PROJECT_FAVICON_THUMBNAIL_SIZE / 2]) {
+    for (const size of [maxEdge, maxEdge / 2]) {
       const scale = Math.min(1, size / bitmap.width, size / bitmap.height);
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
