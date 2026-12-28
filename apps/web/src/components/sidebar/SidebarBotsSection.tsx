@@ -13,8 +13,8 @@ import {
 } from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import {
-  type Bot,
   BotGroupId,
   type BotId,
   type BotLayout,
@@ -69,7 +69,7 @@ import {
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarRowsSkeleton, SLOW_ANSWER_MS } from "./SidebarRowsSkeleton";
+import { SidebarRowsSkeleton, SLOW_ANSWER_MS, UnansweredLines } from "./SidebarRowsSkeleton";
 import { SidebarThreadBotFace } from "./SidebarThreadBot";
 import { JumpHintBadge, ThreadRenameInput } from "./SidebarThreadRow";
 import { useBotMood } from "./useBotMood";
@@ -112,7 +112,7 @@ function BotThreadButton(props: {
   thread: BotThread;
   /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
   status: BotThread;
-  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<ShownBot>;
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
   /** Shown at the end of the row, such as the face of the bot a pinned thread belongs to. */
@@ -234,7 +234,7 @@ function BotThreadButton(props: {
 }
 
 /** The face of a bot the thread waits on, moving with that bot's mood; the row's tooltip names it. */
-function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
+function WaitedBotFace(props: { environmentId: EnvironmentId; bot: ShownBot }) {
   const gt = useGT();
   const mood = useBotMood(botThreads(useVisibleThreadShells(), props.environmentId, props.bot.id));
   return (
@@ -252,7 +252,7 @@ function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
 /** A task and its subagents: folded unless one of them waits for you, or the user opened it. */
 function BotTaskRow(props: {
   task: BotTask;
-  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<ShownBot>;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
@@ -374,7 +374,7 @@ function useBotLead(mood: BotMood) {
 
 function BotRow(props: {
   environmentId: EnvironmentId | null;
-  bot: Bot;
+  bot: ShownBot;
   /** True when the bots span several environments: the row then names its own. */
   showEnvironment: boolean;
   /** The bot's tasks still in progress, subagents under their parent, workers beside it. */
@@ -384,7 +384,7 @@ function BotRow(props: {
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
   /** The bots of the same environment: the only ones this bot can write to. */
-  team: ReadonlyArray<Bot>;
+  team: ReadonlyArray<ShownBot>;
   /** The groups of the bot's environment, and the one the bot is in. */
   groups: ReadonlyArray<{ readonly id: BotGroupId; readonly name: string }>;
   groupId: BotGroupId | null;
@@ -687,11 +687,11 @@ function EnvironmentBotList(props: {
   layout: BotLayout;
   live: boolean;
   away: boolean;
-  bots: ReadonlyArray<Bot>;
+  bots: ReadonlyArray<ShownBot>;
   showEnvironment: boolean;
   /** The project the list is scoped to, or null for all of them. */
   scope: BotProjectScope | null;
-  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
+  onOpenBot: (environmentId: EnvironmentId, bot: ShownBot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   selectedBotKey: string | null;
   jumpLabelByBotKey: ReadonlyMap<string, string> | null;
@@ -821,7 +821,7 @@ function EnvironmentBotList(props: {
 
 export function SidebarBotsSection(props: {
   onOpenAll: () => void;
-  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
+  onOpenBot: (environmentId: EnvironmentId, bot: ShownBot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   onCreateBot: () => void;
   /** The project chosen in the sidebar's selector; null for all projects. */
@@ -1029,13 +1029,7 @@ export function SidebarBotsSection(props: {
                     : gt`${{ label }} is disconnected. Its bots are hidden until it reconnects.`}
               </p>
             ))}
-            {(slow ? unanswered : []).map(({ key, label }) => (
-              <p key={key}>
-                {label === null
-                  ? gt`The server is not answering yet.`
-                  : gt`${{ label }} is not answering yet.`}
-              </p>
-            ))}
+            {slow ? <UnansweredLines environments={unanswered} /> : null}
           </div>
         )}
         {/* What the dropped "Bots" header did: start a bot, open the Bots page. */}
@@ -1062,4 +1056,4 @@ export function SidebarBotsSection(props: {
   );
 }
 
-const noBotsWaitedOn = (): ReadonlyArray<Bot> => [];
+const noBotsWaitedOn = (): ReadonlyArray<ShownBot> => [];

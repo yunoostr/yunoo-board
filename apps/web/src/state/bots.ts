@@ -26,6 +26,7 @@ import {
   type BotCreationOption,
   type EnvironmentBot,
 } from "../components/bots/botAddress.logic";
+import type { SidebarBot } from "../components/sidebar/botProjectScope.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { saveBotLayout, shownBotLayout, useBotLayoutPendingStore } from "./botLayoutPending";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
@@ -270,7 +271,7 @@ interface SidebarBotNote {
 }
 
 interface SidebarBots {
-  readonly entries: ReadonlyArray<EnvironmentBot>;
+  readonly entries: ReadonlyArray<SidebarBot>;
   readonly lists: ReadonlyArray<SidebarBotList>;
   /** Nothing is known of their bots yet. */
   readonly waiting: ReadonlyArray<SidebarBotWait>;
@@ -289,7 +290,7 @@ const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
 ]);
 
 const sidebarBotsAtom = Atom.make((get): SidebarBots => {
-  const entries: Array<EnvironmentBot> = [];
+  const entries: Array<SidebarBot> = [];
   const lists: Array<SidebarBotList> = [];
   const waiting: Array<SidebarBotWait> = [];
   const remembered: Array<SidebarBotWait> = [];

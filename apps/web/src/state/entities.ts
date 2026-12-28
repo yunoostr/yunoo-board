@@ -39,7 +39,6 @@ import { environmentServerConfigsAtom } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
-  emptyShellReasonAtom,
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
@@ -139,10 +138,6 @@ export function useVisibleThreadShells(enabled = true): ReadonlyArray<Environmen
 
 export function useAllEnvironmentShellsBootstrapped(): boolean {
   return useAtomValue(allEnvironmentShellsBootstrappedAtom);
-}
-
-export function useEmptyShellReason() {
-  return useAtomValue(emptyShellReasonAtom);
 }
 
 export function useAllEnvironmentProjectSnapshotsReady(): boolean {

@@ -18,8 +18,24 @@ import { isAuthorizationFailure } from "../rpc/client.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { environmentConnectionAtom, queryPersistenceKey } from "./runtime.ts";
 
+/**
+ * What a list shows of a bot, and all this device keeps of one. Its settings (model, permissions,
+ * skills) are left out, so a kept bot can never stand in for the server's own `Bot`.
+ */
+const ShownBot = Schema.Struct({
+  id: Bot.fields.id,
+  name: Bot.fields.name,
+  role: Bot.fields.role,
+  picture: Bot.fields.picture,
+  projects: Bot.fields.projects,
+  mainThreadId: Bot.fields.mainThreadId,
+  // Names the revision of the picture.
+  updatedAt: Bot.fields.updatedAt,
+});
+export type ShownBot = typeof ShownBot.Type;
+
 // Null is written over a row when the access is gone: the store has no removal of one row.
-const keptList = persistQuery(Schema.NullOr(Schema.Array(Bot)));
+const keptList = persistQuery(Schema.NullOr(Schema.Array(ShownBot)));
 const keptLayout = persistQuery(Schema.NullOr(BotLayoutSchema));
 const LIST_KEY = queryPersistenceKey("environment-data:bots:list", {});
 const LAYOUT_KEY = queryPersistenceKey("environment-data:bots:layout", {});
@@ -49,7 +65,7 @@ export const keepBotLayout = keepLast(keptLayout, LAYOUT_KEY);
 /** What a list of bots can show for one environment right now. */
 export interface ShownBots {
   /** Null while there is nothing to show; empty only once the server said it has no bot. */
-  readonly bots: ReadonlyArray<Bot> | null;
+  readonly bots: ReadonlyArray<ShownBot> | null;
   /** The owner's order; null when the server could not give one. */
   readonly layout: BotLayout | null;
   /** The bots are the ones this device kept: the server has not sent its own yet. */

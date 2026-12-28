@@ -4,9 +4,16 @@ import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { BadgedPicture, Bouille, type BouilleState } from "./Bouille";
 
+/** What a picture needs of a bot: a list may know no more of it. */
+type PicturedBot = Pick<Bot, "id" | "picture" | "updatedAt">;
+
 const AVATAR_CLASS = "shrink-0 rounded-full object-cover";
 
-function BotImageAvatar(props: { environmentId: EnvironmentId; bot: Bot; className: string }) {
+function BotImageAvatar(props: {
+  environmentId: EnvironmentId;
+  bot: PicturedBot;
+  className: string;
+}) {
   const state = useAssetUrlState(
     props.environmentId,
     { _tag: "bot-avatar", botId: props.bot.id },
@@ -21,7 +28,7 @@ function BotImageAvatar(props: { environmentId: EnvironmentId; bot: Bot; classNa
 
 export function BotAvatar(props: {
   environmentId: EnvironmentId | null;
-  bot: Bot;
+  bot: PicturedBot;
   /** Size, and the colour shown while a picture loads. */
   className: string;
 }) {
@@ -37,7 +44,7 @@ export function BotAvatar(props: {
 /** The bot's picture for lists and menus: a still bouille for a built-in character, the image otherwise. */
 export function StillBotAvatar(props: {
   environmentId: EnvironmentId | null;
-  bot: Bot;
+  bot: PicturedBot;
   /** Edge in px. */
   size: number;
   state?: BouilleState;

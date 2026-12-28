@@ -1,8 +1,24 @@
+import { useGT } from "gt-react";
+
 import { cn } from "~/lib/utils";
 import { Skeleton } from "../ui/skeleton";
 
 /** How long the sidebar shows grey rows before it says that nobody answers. */
 export const SLOW_ANSWER_MS = 10_000;
+
+/** Who the sidebar still waits for, one line each; a null label is the app's own server, before it has said its name. */
+export function UnansweredLines(props: {
+  environments: ReadonlyArray<{ readonly key: string; readonly label: string | null }>;
+}) {
+  const gt = useGT();
+  return props.environments.map(({ key, label }) => (
+    <p key={key}>
+      {label === null
+        ? gt`The server is not answering yet.`
+        : gt`${{ label }} is not answering yet.`}
+    </p>
+  ));
+}
 
 /** Grey rows of the height of the rows to come, so nothing moves when those replace them. */
 export function SidebarRowsSkeleton(props: {

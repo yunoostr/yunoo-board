@@ -1,3 +1,4 @@
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type {
   Bot,
   BotId,
@@ -7,7 +8,11 @@ import type {
   ScopedProjectRef,
 } from "@yunoo/contracts";
 
-import type { EnvironmentBot } from "../bots/botAddress.logic";
+/** A bot as the sidebar lists it, with the environment it lives on. */
+export interface SidebarBot {
+  readonly environmentId: EnvironmentId;
+  readonly bot: ShownBot;
+}
 
 /** The project the sidebar is scoped to: one name, and its project in each environment that has one. */
 export interface BotProjectScope {
@@ -54,7 +59,7 @@ export function threadsInScope<T extends { environmentId: EnvironmentId; project
 
 /** The ids of the bots the section shows (null: all of them, no project is chosen). */
 export function visibleBotIds(
-  entries: ReadonlyArray<EnvironmentBot>,
+  entries: ReadonlyArray<SidebarBot>,
   scope: BotProjectScope | null,
 ): ReadonlySet<BotId> | null {
   if (scope === null) return null;
@@ -84,13 +89,13 @@ export function shownSidebarBots(input: {
     readonly environmentId: EnvironmentId;
     readonly layout: BotLayout;
   }>;
-  readonly bots: ReadonlyArray<EnvironmentBot>;
+  readonly bots: ReadonlyArray<SidebarBot>;
   readonly scope: BotProjectScope | null;
   readonly isGroupCollapsed: (
     environmentId: EnvironmentId,
     groupId: BotLayout["groups"][number]["id"],
   ) => boolean;
-}): ReadonlyArray<EnvironmentBot> {
+}): ReadonlyArray<SidebarBot> {
   return input.layouts.flatMap(({ environmentId, layout }) => {
     const own = input.bots.filter((entry) => entry.environmentId === environmentId);
     const byId = new Map(own.map((entry) => [entry.bot.id, entry]));

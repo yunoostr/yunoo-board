@@ -193,6 +193,22 @@ it.live("shows the kept bots before the server, then what the server says", () =
   }).pipe(Effect.scoped),
 );
 
+it.live("keeps what a list shows of a bot, and none of its settings", () =>
+  Effect.gen(function* () {
+    const rows = yield* kept();
+    const list = [...rows].find(([key]) => key.includes("bots:list"))![1];
+    const { id, name, role, picture, projects, updatedAt } = bot("ada");
+    expect((JSON.parse(list) as ReadonlyArray<object>)[0]).toEqual({
+      id,
+      name,
+      role,
+      picture,
+      projects,
+      updatedAt,
+    });
+  }).pipe(Effect.scoped),
+);
+
 it.live("says there is no bot only once the server did", () =>
   Effect.gen(function* () {
     const rows = new Map<string, string>();
