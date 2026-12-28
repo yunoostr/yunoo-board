@@ -4784,10 +4784,10 @@
     ["machine"],
     " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Cette étape tourne peut-être encore sur ",
     ["machine"],
-    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ". Yunoo ne l’arrête pas, car quelqu’un a peut-être écrit dans le même fil. Ouvrez ce fil sur ",
     ["machine"],
     ", et arrêtez-y le travail si besoin."
   ],
@@ -11048,10 +11048,10 @@
     ["machine"],
     " a été refait avant de savoir si le bot avait démarré, et Yunoo ne peut pas le vérifier : le bot y travaille peut-être déjà."
   ],
-  "22bcc71c34dd3ae7": [
-    "L’exécution a été arrêtée, mais ",
+  "21951c03b2eee137": [
+    "L’exécution a été arrêtée, mais le bot travaille peut-être encore sur ",
     ["machine"],
-    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ". Yunoo ne l’arrête pas, car quelqu’un a peut-être écrit dans le même fil. Ouvrez ce fil sur ",
     ["machine"],
     ", et arrêtez-y le bot si besoin."
   ],

@@ -1716,7 +1716,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
 
   /** A step in flight cannot be interrupted, so the agent it waits on is stopped instead. */
-  const stopSteps = Effect.fn("WorkflowEngine.stopSteps")(function* (runId: string) {
+  const stopSteps = Effect.fn("WorkflowEngine.stopSteps")(function* (runId: string, late: boolean) {
     // A launch already in flight can still record its turn after the run is cancelled.
     const idleBeforeStops = !link.inFlight.busy(runId);
     const threads = yield* store.runningThreads(runId);
@@ -1727,7 +1727,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.gen(function* () {
           const { isSaidStopped, name, turn } = thread;
           if (isSaidStopped) return true;
-          const result = yield* stopTurn(turn, { once: true }).pipe(
+          const result = yield* stopTurn(turn, { once: true, late }).pipe(
             Effect.result,
             Effect.timeoutOption(STOP_TIMEOUT),
           );
@@ -1788,7 +1788,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           if (row.ended_at === null || cancelling.has(row.run_id)) return;
           const engine = byTag.get(row.engine_tag);
           if (engine !== undefined) yield* withEngine(engine.interrupt(row.run_id));
-          yield* stopSteps(row.run_id);
+          yield* stopSteps(row.run_id, true);
         }),
       { discard: true, concurrency: STOP_CONCURRENCY },
     ),
@@ -1831,7 +1831,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           return true;
         }),
       );
-      if (endedNow && stopNow) yield* untilStored(stopSteps(runId));
+      if (endedNow && stopNow) yield* untilStored(stopSteps(runId, false));
       return endedNow;
     }).pipe(Effect.ensuring(Effect.sync(() => cancelling.delete(runId))));
     if (!cancelled || !stopNow) return cancelled;

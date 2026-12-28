@@ -466,10 +466,19 @@ export interface OrchestratorV2Shape {
     childThreadId: ThreadId,
     taskId?: NodeId,
   ) => Effect.Effect<boolean, OrchestratorProjectionError>;
+  /**
+   * With `ownTurnOnly`, a turn at work that another message opened, or that a person wrote in, is
+   * left alone and answered as `isShared`.
+   */
   readonly interruptRunFollowingRestart: (
     command: Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }>,
+    options?: { readonly ownTurnOnly?: boolean },
   ) => Effect.Effect<
-    { readonly run: OrchestrationV2Run; readonly dispatch?: OrchestratorV2DispatchResult },
+    {
+      readonly run: OrchestrationV2Run;
+      readonly dispatch?: OrchestratorV2DispatchResult;
+      readonly isShared?: true;
+    },
     OrchestratorV2Error
   >;
   readonly restartContinuationPending: (run: OrchestrationV2Run) => Effect.Effect<boolean>;
@@ -18347,8 +18356,49 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       : dispatch;
   });
 
+  /** Whether a restart still has to carry this ended run on. */
+  const owesRestartContinuation = Effect.fn("Orchestrator.owesRestartContinuation")(function* (
+    run: OrchestrationV2Run,
+  ) {
+    const continuation = yield* getRestartContinuation(run);
+    if (Option.isSome(continuation)) return isPendingRestartContinuation(continuation.value);
+    // The failure reactor may not have acquired this lock to queue its retry yet.
+    return (
+      run.status === "failed" &&
+      run.restartContinuationOfRunId !== undefined &&
+      (yield* readContinuationStartRetry(run.threadId, run.id)) !== undefined
+    );
+  });
+
+  /** Whether the message that opened `source` is at work in a turn that is not only its own. */
+  const isSharedTurn = Effect.fn("Orchestrator.isSharedTurn")(function* (
+    runs: ReadonlyArray<OrchestrationV2Run>,
+    source: OrchestrationV2Run,
+  ) {
+    const { threadId } = source;
+    const [opener] = (yield* projectionStore.getThreadRecords(threadId, ["messages"], {
+      messageIds: [source.userMessageId],
+    })).messages;
+    // A person can move a waiting message into the turn at work.
+    const holder = runs.find(({ id }) => id === (opener?.runId ?? source.id)) ?? source;
+    const chain = [holder];
+    for (const run of chain) {
+      const next = runs.find((other) => other.restartContinuationOfRunId === run.id);
+      if (next !== undefined && !chain.includes(next)) chain.push(next);
+    }
+    const last = chain.at(-1) ?? holder;
+    const isAtWork = last.status === "queued" || isActiveRun(last);
+    if (!isAtWork && !(yield* owesRestartContinuation(last))) return false;
+    if (opener === undefined || holder.id !== source.id) return true;
+    const { messages } = yield* projectionStore.getThreadRecords(threadId, ["messages"], {
+      messageRoles: ["user"],
+      messageRunIds: chain.map(({ id }) => id),
+    });
+    return messages.some(({ createdBy }) => createdBy === "user");
+  });
+
   const interruptRunFollowingRestart: OrchestratorV2Shape["interruptRunFollowingRestart"] =
-    Effect.fn("Orchestrator.interruptRunFollowingRestart")(function* (command) {
+    Effect.fn("Orchestrator.interruptRunFollowingRestart")(function* (command, options) {
       return yield* threadDispatch.withLock(
         command.threadId,
         Effect.gen(function* () {
@@ -18363,6 +18413,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
           const run = latestRestartContinuation(projection.runs, source);
           const target = { ...command, runId: run.id };
+          const isShared =
+            options?.ownTurnOnly === true &&
+            (yield* isSharedTurn(projection.runs, source).pipe(mapDispatchError(command)));
+          if (isShared) return { run, isShared };
           if (run.status === "queued") {
             const dispatch = yield* dispatchWithReceiptEffect({
               type: "queued-run.cancel",
@@ -18381,16 +18435,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             const dispatch = yield* dispatchWithReceiptEffect(target);
             return { run, dispatch };
           }
-          const continuation = yield* getRestartContinuation(run).pipe(mapDispatchError(command));
-          // The failure reactor may not have acquired this lock to queue its retry yet.
-          const owesContinuation = Option.isSome(continuation)
-            ? isPendingRestartContinuation(continuation.value)
-            : run.status === "failed" &&
-              run.restartContinuationOfRunId !== undefined &&
-              (yield* readContinuationStartRetry(command.threadId, run.id).pipe(
-                mapDispatchError(command),
-              )) !== undefined;
-          if (!owesContinuation) return { run };
+          if (!(yield* owesRestartContinuation(run).pipe(mapDispatchError(command)))) {
+            return { run };
+          }
           if (run.rootNodeId === null || run.providerThreadId === null) {
             return yield* new OrchestratorDispatchError({
               commandId: command.commandId,

@@ -668,6 +668,15 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
   launchRequestId: Schema.optional(OrchestratorMcpClientRequestId).annotateKey({
     unadvertised: true,
   }),
+  /**
+   * Set by a linked environment whose stop comes late: stop only the turn its launch opened, or the
+   * message sent with `sendRequestId`, and only while no person has written in it. Otherwise nothing
+   * is stopped and the status is `not_own_turn`. `runId` is then not used with `sendRequestId`, nor
+   * `stop`. Sent only to a peer with the `ownTurnStop` capability: an older one would ignore it.
+   */
+  ownTurnOnly: Schema.optional(
+    Schema.Struct({ sendRequestId: Schema.optional(OrchestratorMcpClientRequestId) }),
+  ).annotateKey({ unadvertised: true }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;
@@ -678,6 +687,8 @@ export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   status: Schema.Union([
     Schema.Literal("interrupt_requested"),
     Schema.Literal("no_active_run"),
+    /** Only with `ownTurnOnly`. */
+    Schema.Literal("not_own_turn"),
     Schema.Literals(["completed", "failed", "cancelled", "interrupted", "rolled_back"]),
   ]),
 });

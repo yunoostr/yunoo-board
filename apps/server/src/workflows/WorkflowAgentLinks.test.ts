@@ -28,7 +28,11 @@ interface Call {
 const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) => {
   const calls: Array<Call> = [];
   /** The link there is now; a test that replaces it links again. */
-  const over = { linkedAt: "2026-12-27T08:00:00.000Z", requesterId: null as string | null };
+  const over = {
+    linkedAt: "2026-12-27T08:00:00.000Z",
+    requesterId: null as string | null,
+    ownTurnStop: true,
+  };
   /** Whether each look at the machine finds it on; it is once these run out. */
   const looks: Array<boolean> = [];
   const left = new Map(Object.entries(answers).map(([tool, list]) => [tool, [...list]]));
@@ -58,7 +62,7 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
           (looks.shift() ?? true)
             ? Effect.succeed({
                 link: { label: "Box" },
-                capabilities: { linkedBotThreads: true },
+                capabilities: { linkedBotThreads: true, ownTurnStop: over.ownTurnStop },
               } as never)
             : Effect.fail(new PeerLinkError({ reason: "unreachable", message: "No answer." })),
         ),
@@ -593,9 +597,9 @@ it.effect("a stop that cannot name a turn of ours is not sent", () =>
   }),
 );
 
-it.effect("a message without an answer is found by its request, and only its turn is stopped", () =>
+it.effect("a late stop leaves only to a machine that checks whose turn it is", () =>
   Effect.gen(function* () {
-    const sent: AgentSent = {
+    const message: AgentSent = {
       request: "run 1/write/0",
       thread: "thread-1",
       environment: "env-b",
@@ -603,38 +607,65 @@ it.effect("a message without an answer is found by its request, and only its tur
       linkedAt: "2026-12-27T08:00:00.000Z",
       requesterId: null,
     };
-    const from = (messageId: string, runId: string) => ({
-      ...assistant(1, runId, "Go on."),
-      type: "user_message",
-      messageId: `message:mcp:client%3A1:${messageId}`,
-    });
-    const person = from("thread-send:other", "turn-person");
-    const own = from("thread-send:run%201%2Fwrite%2F0", "turn-own");
-    const stopOver = (read: object) => {
-      const there = peer({
-        yunoo_thread_read: [read],
-        yunoo_thread_interrupt: [{ status: "interrupt_requested" }],
-      });
+    const launch: AgentSent = { ...message, thread: null };
+    const stopOver = (
+      reply: unknown,
+      [threadId, runId, sent]: readonly [string, string | undefined, AgentSent | undefined],
+      { late = true, ownTurnStop = true, isOn = true } = {},
+    ) => {
+      const there = peer({ yunoo_thread_interrupt: [reply] });
+      there.over.ownTurnStop = ownTurnStop;
+      there.looks.push(isOn);
       const stop = Effect.flatMap(WorkflowAgentLinks.make, (links) =>
-        links.interrupt("thread-1", "env-b", undefined, { once: true }, sent),
+        links.interrupt(threadId, "env-b", runId, { once: true, late }, sent),
       ).pipe(Effect.provide(there.layer));
-      const stops = () => there.calls.filter(({ tool }) => tool === "yunoo_thread_interrupt");
-      return { stop, stops };
+      return { stop, asked: () => there.calls.map((call) => call.arguments) };
     };
-    const found = stopOver(page([own, person]));
-    assert.equal(yield* found.stop, "stopped");
-    assert.deepInclude(found.stops()[0]?.arguments, { threadId: "thread-1", runId: "turn-own" });
-    // Not there, or not to be read: a person has to look.
-    for (const read of [page([person]), turnedDown]) {
-      const unknown = stopOver(read);
-      assert.isTrue((yield* Effect.flip(unknown.stop)).notAsked);
-      assert.lengthOf(unknown.stops(), 0);
+    const reason = "Its workflow run was cancelled";
+    const starts = [
+      // Its turn is known, but the answer that named it may name the one the message was moved to.
+      [
+        ["thread-1", "turn-1", { ...message, answered: true }],
+        { threadId: "thread-1", runId: "turn-1", ownTurnOnly: { sendRequestId: message.request } },
+      ],
+      [
+        ["thread-1", undefined, message],
+        { threadId: "thread-1", ownTurnOnly: { sendRequestId: message.request } },
+      ],
+      [
+        ["thread-1", "turn-1", { ...launch, answered: true }],
+        { threadId: "thread-1", runId: "turn-1", ownTurnOnly: {} },
+      ],
+      [
+        ["", launch.request, launch],
+        { threadId: launch.request, launchRequestId: launch.request, ownTurnOnly: {} },
+      ],
+    ] as const;
+    for (const [start, args] of starts) {
+      const alone = stopOver({ status: "interrupt_requested" }, start);
+      assert.equal(yield* alone.stop, "stopped");
+      assert.deepStrictEqual(alone.asked(), [{ ...args, reason }]);
+      assert.equal(yield* stopOver({ status: "completed" }, start).stop, "ended");
+      // A person is in it: they have to look.
+      const shared = yield* Effect.flip(stopOver({ status: "not_own_turn" }, start).stop);
+      assert.deepStrictEqual([shared.machine, shared.notAsked], ["Box", true]);
+      // An older machine would stop it without a look.
+      const older = stopOver({ status: "interrupt_requested" }, start, { ownTurnStop: false });
+      assert.isTrue((yield* Effect.flip(older.stop)).notAsked);
+      assert.deepStrictEqual(older.asked(), []);
+      // Off, it is asked once it is back.
+      const off = stopOver({ status: "interrupt_requested" }, start, { isOn: false });
+      const failure = yield* Effect.flip(off.stop);
+      assert.deepStrictEqual([failure.machine, failure.notAsked], ["Box", undefined]);
+      assert.deepStrictEqual(off.asked(), []);
     }
-    // Off, it may be found once it is back.
-    const off = stopOver(lostReply);
-    const failure = yield* Effect.flip(off.stop);
-    assert.deepStrictEqual([failure.machine, failure.notAsked], ["Box", undefined]);
-    assert.lengthOf(off.stops(), 0);
+    // At the cancel itself, a known turn is stopped as before, on any version.
+    const now = stopOver({ status: "interrupt_requested" }, starts[0][0], {
+      late: false,
+      ownTurnStop: false,
+    });
+    assert.equal(yield* now.stop, "stopped");
+    assert.deepStrictEqual(now.asked(), [{ threadId: "thread-1", runId: "turn-1", reason }]);
   }),
 );
 

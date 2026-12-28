@@ -1913,7 +1913,7 @@ export const make = Effect.gen(function* () {
           thread.row,
           detailCut(
             notAsked
-              ? `It may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
+              ? `It may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since someone may have written in it.`
               : `It may still be at work on ${machine}, which did not confirm that it stopped.`,
           ),
           encodeFailure({

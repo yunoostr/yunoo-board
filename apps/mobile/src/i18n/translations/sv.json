@@ -4737,10 +4737,10 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Det här steget kanske fortfarande körs på ",
     ["machine"],
-    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ". Yunoo stoppar det inte, eftersom någon kanske har skrivit i samma tråd. Öppna den tråden på ",
     ["machine"],
     " och stoppa arbetet där vid behov."
   ],
@@ -10935,10 +10935,10 @@
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
   ],
-  "22bcc71c34dd3ae7": [
-    "Körningen stoppades, men ",
+  "21951c03b2eee137": [
+    "Körningen stoppades, men boten kanske fortfarande arbetar på ",
     ["machine"],
-    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ". Yunoo stoppar den inte, eftersom någon kanske har skrivit i samma tråd. Öppna den tråden på ",
     ["machine"],
     " och stoppa boten där vid behov."
   ],

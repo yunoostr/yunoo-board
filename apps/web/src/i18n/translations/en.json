@@ -465,10 +465,10 @@
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "This step may still be running on ",
     ["machine"],
-    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ". Yunoo does not stop it, because someone may have written in the same thread. Open that thread on ",
     ["machine"],
     ", and stop the work there if needed."
   ],
@@ -10563,10 +10563,10 @@
     ["machine"],
     " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
   ],
-  "22bcc71c34dd3ae7": [
-    "The run was stopped, but ",
+  "21951c03b2eee137": [
+    "The run was stopped, but the bot may still be at work on ",
     ["machine"],
-    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ". Yunoo does not stop it, because someone may have written in the same thread. Open that thread on ",
     ["machine"],
     ", and stop the bot there if needed."
   ],

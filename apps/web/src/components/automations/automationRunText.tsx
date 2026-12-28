@@ -172,7 +172,7 @@ export function useFailureText() {
         return gt`${{ machine: name }} restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it.`;
       case "mayStillWork":
         if (failure.notAsked === true) {
-          return gt`The run was stopped, but ${{ machine: name }} never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine: name }}, and stop the bot there if needed.`;
+          return gt`The run was stopped, but the bot may still be at work on ${{ machine: name }}. Yunoo does not stop it, because someone may have written in the same thread. Open that thread on ${{ machine: name }}, and stop the bot there if needed.`;
         }
         return gt`The run was stopped, but ${{ machine: name }} has not confirmed that the bot stopped, so it may still be at work there. Yunoo asks again by itself. A read-only link to ${{ machine: name }} cannot stop it: make the link again with more access, or stop the bot there.`;
       default:

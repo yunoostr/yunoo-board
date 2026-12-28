@@ -186,6 +186,8 @@ export interface ThreadManagementInterruptInput {
   readonly runId?: RunId;
   /** Target the current restart continuation of the named run. */
   readonly followRestart?: boolean;
+  /** With `followRestart`: only a turn that its first message opened and no person wrote in. */
+  readonly ownTurnOnly?: boolean;
   readonly reason?: string;
 }
 
@@ -196,6 +198,7 @@ export type ThreadManagementInterruptResult =
       readonly dispatch: Orchestrator.OrchestratorV2DispatchResult;
     }
   | { readonly type: "no_active_run" }
+  | { readonly type: "not_own_turn"; readonly run: OrchestrationV2Run }
   | {
       readonly type: "already_terminal";
       readonly run: OrchestrationV2Run & { readonly status: ThreadManagementTerminalRunStatus };
@@ -1446,13 +1449,17 @@ const make = Effect.gen(function* () {
       });
     }
     if (input.followRestart === true && explicitRun !== undefined) {
-      const result = yield* orchestrator.interruptRunFollowingRestart({
-        type: "run.interrupt",
-        threadId: input.threadId,
-        commandId: input.commandId,
-        runId: explicitRun.id,
-        ...(input.reason === undefined ? {} : { reason: input.reason }),
-      });
+      const result = yield* orchestrator.interruptRunFollowingRestart(
+        {
+          type: "run.interrupt",
+          threadId: input.threadId,
+          commandId: input.commandId,
+          runId: explicitRun.id,
+          ...(input.reason === undefined ? {} : { reason: input.reason }),
+        },
+        { ownTurnOnly: input.ownTurnOnly === true },
+      );
+      if (result.isShared === true) return { type: "not_own_turn", run: result.run } as const;
       if (result.dispatch !== undefined) {
         return { type: "interrupt_requested", run: result.run, dispatch: result.dispatch } as const;
       }

@@ -241,7 +241,14 @@ export class WorkflowAgents extends Context.Service<
         /** How its last start left for a linked machine. */
         readonly sent?: AgentSent | undefined;
       },
-      options?: { readonly once?: boolean },
+      options?: {
+        readonly once?: boolean;
+        /**
+         * Asked for after the cancel, maybe long after: a linked machine then leaves a turn that a
+         * person wrote in, which is `notAsked`.
+         */
+        readonly late?: boolean;
+      },
     ) => Effect.Effect<"stopped" | "ended", WorkflowAgentError>;
   }
 >()("yunoo/workflows/WorkflowAgents") {}

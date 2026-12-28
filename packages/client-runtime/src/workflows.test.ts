@@ -464,7 +464,7 @@ describe("workflowPauseNote", () => {
       /^Mac has not confirmed that this step stopped, so it may still be running there\./,
     );
     const toLookAt = problem("mayStillWork", true);
-    expect(toLookAt).toMatch(/^This step may still be running on Mac, .* Open that thread on Mac/);
+    expect(toLookAt).toMatch(/^This step may still be running on Mac\. .* Open that thread on Mac/);
     expect(toLookAt).not.toContain("asks again");
   });
 

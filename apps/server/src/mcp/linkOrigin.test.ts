@@ -13,6 +13,7 @@ import {
   CommandId,
   ContextTransferId,
   EnvironmentId,
+  EventId,
   MessageId,
   NodeId,
   type OrchestrationV2Run,
@@ -20,6 +21,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderTurnId,
   RunId,
   type ServerProvider,
   ThreadId,
@@ -27,6 +29,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -541,6 +544,138 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       for (const scope of [laptop, engineOf(desk), engineOf(trusted), claudeCode]) {
         assert.equal(failureCode(yield* stop(scope, "workflow:lost")), "thread_not_found");
       }
+    }),
+  );
+
+  it.effect("stops late only a turn that is the step's own and that no person wrote in", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const engine = engineOf(trusted);
+      const runsOf = (threadId: ThreadId) =>
+        Effect.map(projections.getThreadRecords(threadId, ["runs"]), ({ runs }) =>
+          runs.toSorted((left, right) => left.ordinal - right.ordinal),
+        );
+      const write = (threadId: ThreadId, name: string, createdBy: "agent" | "user") =>
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`${createdBy}:${name}`),
+          threadId,
+          messageId: MessageId.make(`message:${createdBy}:${name}`),
+          text: "And this too.",
+          attachments: [],
+          dispatchMode: { type: createdBy === "user" ? "queue_after_active" : "start_immediately" },
+          createdBy,
+          creationSource: createdBy === "user" ? "web" : "mcp",
+        });
+      /** A step's thread, at work on the message of its launch. */
+      const start = Effect.fnUntraced(function* (name: string) {
+        const threadId = yield* launch(engine, name, { clientRequestId: `workflow:${name}` });
+        yield* write(threadId, name, "agent");
+        // No provider runs here, so its turn is put at work by hand.
+        const now = yield* DateTime.now;
+        const run = (yield* runsOf(threadId))[0]!;
+        const event = { threadId, runId: run.id, occurredAt: now };
+        yield* projections.apply({
+          ...event,
+          id: EventId.make(`event:${name}:run`),
+          type: "run.updated",
+          payload: { ...run, status: "running", startedAt: now },
+        });
+        yield* projections.apply({
+          ...event,
+          id: EventId.make(`event:${name}:turn`),
+          type: "provider-turn.updated",
+          payload: {
+            id: ProviderTurnId.make(`provider-turn:${name}`),
+            providerThreadId: run.providerThreadId!,
+            nodeId: run.rootNodeId!,
+            runAttemptId: run.activeAttemptId!,
+            nativeTurnRef: { driver: adapter.driver, nativeId: name, strength: "strong" },
+            ordinal: 1,
+            status: "running",
+            startedAt: now,
+            completedAt: null,
+          },
+        });
+        return threadId;
+      });
+      /** The step's own message, which waits behind the turn at work. */
+      const send = (threadId: ThreadId, clientRequestId: string) =>
+        call(engine, "yunoo_thread_send", {
+          threadId,
+          message: "Go on.",
+          mode: "queue",
+          clientRequestId,
+        });
+      /** What "Send now" leaves of a waiting message: it is in the turn at work. */
+      const moveIn = Effect.fnUntraced(function* (threadId: ThreadId, name: string) {
+        const [atWork, waiting] = yield* runsOf(threadId);
+        const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+          messageIds: [waiting!.userMessageId],
+        });
+        const event = { threadId, occurredAt: yield* DateTime.now };
+        yield* projections.apply({
+          ...event,
+          id: EventId.make(`event:${name}:moved`),
+          type: "message.updated",
+          runId: atWork!.id,
+          payload: { ...messages[0]!, runId: atWork!.id },
+        });
+        yield* projections.apply({
+          ...event,
+          id: EventId.make(`event:${name}:cancelled`),
+          type: "run.updated",
+          runId: waiting!.id,
+          payload: { ...waiting!, status: "cancelled", queuePosition: null },
+        });
+      });
+      const stop = (args: Record<string, unknown>) =>
+        Effect.map(call(engine, "yunoo_thread_interrupt", args), (result) => {
+          assert.equal(result.isError, false, JSON.stringify(result.content));
+          return (result.structuredContent as { status: string }).status;
+        });
+      const byLaunch = (name: string) => ({
+        threadId: `workflow:${name}`,
+        launchRequestId: `workflow:${name}`,
+        ownTurnOnly: {},
+      });
+
+      // A person's message in the turn of the step's launch, known or not.
+      const joined = yield* start("joined");
+      yield* write(joined, "joined", "user");
+      yield* moveIn(joined, "joined");
+      const [own] = yield* runsOf(joined);
+      assert.equal(yield* stop(byLaunch("joined")), "not_own_turn");
+      const known = { threadId: joined, runId: own!.id };
+      assert.equal(yield* stop({ ...known, ownTurnOnly: {} }), "not_own_turn");
+      assert.equal((yield* runsOf(joined))[0]!.status, own!.status);
+      // At the cancel itself nothing is checked.
+      assert.equal(yield* stop(known), "interrupt_requested");
+
+      // A person's message that only waits behind it stays, and the turn is stopped.
+      const alone = yield* start("alone");
+      yield* write(alone, "alone", "user");
+      assert.equal(yield* stop(byLaunch("alone")), "interrupt_requested");
+
+      // The step's message, moved into a turn that it did not open, is not that turn.
+      const moved = yield* start("moved");
+      assert.equal((yield* send(moved, "run 1/write/0")).isError, false);
+      yield* moveIn(moved, "moved");
+      const late = { threadId: moved, ownTurnOnly: { sendRequestId: "run 1/write/0" } };
+      assert.equal(yield* stop(late), "not_own_turn");
+      const [holder] = yield* runsOf(moved);
+      assert.equal(yield* stop({ ...late, runId: holder!.id }), "not_own_turn");
+      const unsent = { threadId: moved, ownTurnOnly: { sendRequestId: "run 1/write/1" } };
+      assert.equal(yield* stop(unsent), "not_own_turn");
+
+      // Its own, waiting for its turn, is taken back.
+      const waits = yield* start("waits");
+      assert.equal((yield* send(waits, "run 2/write/0")).isError, false);
+      const back = { threadId: waits, ownTurnOnly: { sendRequestId: "run 2/write/0" } };
+      assert.equal(yield* stop(back), "interrupt_requested");
+      assert.equal(yield* stop(back), "cancelled");
+      assert.notEqual((yield* runsOf(waits))[0]!.status, "interrupted");
     }),
   );
 

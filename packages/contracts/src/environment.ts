@@ -182,6 +182,9 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Knows a linked environment by its key too (`PEER_LINK_IDENTITY_ROUTE`), so its workflow engine
       keeps the threads it opened here once the link is made again. */
   linkRequester: Schema.optionalKey(Schema.Boolean),
+  /** `yunoo_thread_interrupt` takes `ownTurnOnly`. An older server drops it, and would stop a turn
+      that a person wrote in. */
+  ownTurnStop: Schema.optionalKey(Schema.Boolean),
   /** Accepts `yunoo_thread_import`, for threads handed off here from a linked environment. */
   threadImport: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */

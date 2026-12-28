@@ -495,10 +495,10 @@
     ["machine"],
     " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
   ],
-  "a172cee35d9c69a7": [
+  "62a330c41214d814": [
     "Esta etapa talvez ainda esteja em execução em ",
     ["machine"],
-    ", que nunca informou se a última mensagem da etapa chegou. O Yunoo não a interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ". O Yunoo não a interrompe, porque alguém pode ter escrito na mesma thread. Abra essa thread em ",
     ["machine"],
     " e pare o trabalho lá, se necessário."
   ],
@@ -10739,10 +10739,10 @@
     ["machine"],
     " foi refeito antes de se saber se o bot começou, e o Yunoo não consegue descobrir: o bot talvez já esteja trabalhando lá."
   ],
-  "22bcc71c34dd3ae7": [
-    "A execução foi interrompida, mas ",
+  "21951c03b2eee137": [
+    "A execução foi interrompida, mas o bot talvez ainda esteja trabalhando em ",
     ["machine"],
-    " nunca informou se o bot recebeu a última mensagem, então ele talvez ainda esteja trabalhando lá. O Yunoo não o interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ". O Yunoo não o interrompe, porque alguém pode ter escrito na mesma thread. Abra essa thread em ",
     ["machine"],
     " e pare o bot lá, se necessário."
   ],

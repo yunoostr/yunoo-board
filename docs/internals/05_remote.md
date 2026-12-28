@@ -99,10 +99,13 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
     an automation or a workflow that one started. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
-    says that the bot has stopped. A stop only leaves if it names what this environment started: the
-    thread made for a launch, or the step's own turn. For a message to a thread there was, without an
-    answer, that turn is looked up in the thread by the id of the message, which holds the request.
-    Not found, the turn at work may be a person's, so the target is not asked (`notAsked`).
+    says that the bot has stopped. A stop that leaves after the cancel, or for a start without an
+    answer, is late: a person may be in that turn by then. It carries `ownTurnOnly`, and the target
+    checks under the thread's lock that the launch or the message (found by its request) opened the
+    turn, and that no person wrote in it. Otherwise it stops nothing and answers `not_own_turn`. The
+    step then says that a person has to look there (`notAsked`), and the target is asked again until
+    that turn has ended. A target without the `ownTurnStop` capability would ignore the field, so it is
+    not asked. The stop at the cancel itself, of a turn already known, is not checked.
     A start without an answer stays noted (`earlier`) when another goes after it, and the step is over
     once all of them have stopped.
   - Known limit: a read-only link stops nothing, not even the engine's own steps. A new link with more

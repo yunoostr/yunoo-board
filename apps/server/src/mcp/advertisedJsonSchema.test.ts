@@ -54,6 +54,7 @@ it("leaves out what only a linked environment's workflow sends", () => {
   const interrupt = names(OrchestratorToolkit.tools.yunoo_thread_interrupt);
   expect(interrupt).toContain("threadId");
   expect(interrupt).not.toContain("launchRequestId");
+  expect(interrupt).not.toContain("ownTurnOnly");
 });
 
 it("advertises only string enum values, which Gemini requires", () => {
