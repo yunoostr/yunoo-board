@@ -27,6 +27,7 @@ import {
   sleep,
   step,
   type StepFailed,
+  stop,
   subject,
   tags as tagged,
   title,
@@ -313,6 +314,84 @@ it.effect("a run changed as it starts another one does not wait for it on the ol
       assert.strictEqual(yield* resultOf(workflows, runId), "over");
     }),
   ),
+);
+
+type Body = Effect.Effect<unknown, StepFailed | WorkflowStop, InRun>;
+/**
+ * A run with a slow step under way in the pool `prod`, of one place, that another run waits for. Its
+ * workflow is changed from `old` to `next`, and the step ends.
+ */
+const inPool = Effect.fn("inPool")(function* (
+  log: Array<string>,
+  old: (slow: Body) => Body,
+  next: typeof old,
+) {
+  const { began, open, through } = yield* gate;
+  const file = (body: typeof old) =>
+    workflow("changes", { version: 1, ...NOTHING }, () =>
+      Effect.as(body(noted(log, "slow", "first", through)), "over"),
+    );
+  const second = workflow("second", { version: 1, ...NOTHING }, () =>
+    within("prod", { limit: 1 }, noted(log, "deploy", "second", Effect.void)),
+  );
+  const { workflows, replace } = yield* engineOn(yield* database, [file(old), second]);
+  const first = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+  yield* began;
+  const other = yield* workflows.start("second", {}, { idempotencyKey: "b" });
+  yield* workflows.waitFor(other.runId, (run) => run.status === "waiting");
+  yield* replace([file(next), second]);
+  yield* open;
+  return { workflows, first: first.runId, second: other.runId };
+});
+const inProd = (body: Body) => within("prod", { limit: 1 }, body);
+/** Long enough for the other run to begin meanwhile, if it could. */
+const deploys = (log: Array<string>, ends: Effect.Effect<void, Error> = Effect.void) =>
+  step(
+    "deploy",
+    { returns: Schema.Void },
+    Effect.gen(function* () {
+      log.push("deploy on first");
+      yield* Effect.sleep("1 minute");
+      log.push("deployed on first");
+      yield* ends;
+    }),
+  );
+const ONE_BY_ONE = ["slow on first", "deploy on first", "deployed on first", "deploy on second"];
+
+it.effect.each(["ends", "stops"] as const)(
+  "a place is kept for what is added to its work, which %s on the old code",
+  (how) =>
+    inTest(
+      Effect.gen(function* () {
+        const log: Array<string> = [];
+        const { first, second, workflows } = yield* inPool(
+          log,
+          (slow) => inProd(how === "ends" ? slow : Effect.andThen(slow, stop("No."))),
+          (slow) => inProd(Effect.andThen(slow, deploys(log))),
+        );
+        assert.strictEqual(yield* resultOf(workflows, first), "over");
+        assert.strictEqual(yield* resultOf(workflows, second), "second");
+        assert.deepStrictEqual(log, ONE_BY_ONE);
+      }),
+    ),
+);
+
+it.effect.each(["ends", "pauses"] as const)(
+  "a place the new code does not ask for is given back as the run %s",
+  (how) =>
+    inTest(
+      Effect.gen(function* () {
+        const log: Array<string> = [];
+        const fails = how === "pauses" ? Effect.fail(new Error("It broke.")) : Effect.void;
+        const { first, second, workflows } = yield* inPool(log, inProd, (slow) =>
+          Effect.andThen(slow, deploys(log, fails)),
+        );
+        assert.strictEqual(yield* resultOf(workflows, second), "second");
+        assert.deepStrictEqual(log, ONE_BY_ONE);
+        const { status } = (yield* workflows.get(first)).run;
+        assert.strictEqual(status, how === "ends" ? "completed" : "paused");
+      }),
+    ),
 );
 
 it.effect("an outage is given back once, whatever changes come right after it", () =>

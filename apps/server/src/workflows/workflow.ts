@@ -868,7 +868,11 @@ const holding = Effect.fn("workflow.within")(function* <A, E, R>(
   if (untilRunEnds) return yield* inside;
   // A run that pauses or ends inside gives its place back there; this is the body finishing,
   // or failing in a way its caller may catch and carry on from.
-  const leave = Activity.make({ name: `${name}/leave`, execute: run.placeLeft(name) });
+  // The new code may have more to do in here, with the place this run has: it is not given back yet.
+  const leave = Effect.andThen(
+    run.onNewest,
+    Activity.make({ name: `${name}/leave`, execute: run.placeLeft(name) }),
+  );
   const value = yield* inside.pipe(
     Effect.tapError((error) => (Predicate.isTagged(error, "StepFailed") ? Effect.void : leave)),
   );
