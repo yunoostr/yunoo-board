@@ -126,8 +126,11 @@ const makeHome = Effect.gen(function* () {
       ),
     /** The engine as it was before it knew the versions of its runs, until it ends them. */
     bootBefore: Effect.sleep("150 seconds").pipe(
-      Effect.provide(SingleRunner.layer({ runnerStorage: "memory" })),
-      Effect.provide(Layer.merge(database, NodeCrypto.layer)),
+      Effect.provide(
+        SingleRunner.layer({ runnerStorage: "memory" }).pipe(
+          Layer.provide(Layer.merge(database, NodeCrypto.layer)),
+        ),
+      ),
       Effect.scoped,
       ticking,
     ),
@@ -485,7 +488,13 @@ const leftAlone: Readonly<
     string,
     {
       readonly tags: ReadonlyArray<string>;
-      readonly cut: (home: Home) => Effect.Effect<string, PlatformError | Workflows.WorkflowError>;
+      readonly cut: (
+        home: Home,
+      ) => Effect.Effect<
+        string,
+        PlatformError | Workflows.WorkflowError,
+        FileSystem.FileSystem | Path.Path
+      >;
     }
   >
 > = {
