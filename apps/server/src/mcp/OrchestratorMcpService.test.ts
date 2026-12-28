@@ -54,6 +54,7 @@ import * as Bots from "../bots/Bots.ts";
 import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
@@ -111,6 +112,7 @@ const layerThreadQueue = <E>(layerDatabase: Layer.Layer<SqlClient.SqlClient, E>)
         Layer.provide(layerDatabase),
       ),
     ),
+    Layer.provide(EffectOutbox.layer.pipe(Layer.provide(layerDatabase))),
   );
 
 describe("OrchestratorMcpService", () => {

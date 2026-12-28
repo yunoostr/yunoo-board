@@ -61,6 +61,8 @@ are finished and its bot has a place free, in the order the threads were created
 - One command removes `queue` and creates the run, so a thread starts once or not at all. The run
   keeps `queueStart` until its workspace is ready: recovery leaves such a run alone and the queue
   prepares it again, at most three times.
+- A thread whose turn a restart cut keeps its place while its continuation is unsettled in the effect
+  outbox. One given up writes no event, so the queue waits for it to settle.
 - Stopping a waiting thread takes it out of the queue (`hold.type` is `removed`) and keeps its prompt.
 - A thread that a queued one waits for never settles automatically, since that would start the
   waiting one after a failure or an unfinished turn. Settled by hand, it counts as finished.
