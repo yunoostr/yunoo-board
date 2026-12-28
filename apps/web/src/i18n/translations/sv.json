@@ -24139,11 +24139,6 @@
   "eb70fb86f07d8766": [["name"], " är inte ansluten"],
   "afa988b92bfd930b": "Dess arbetsflöden visas igen när den ansluter igen. Välj en annan miljö för att se dess körningar.",
   "a35e203303a6dbf6": "Kunde inte läsa arbetsflödesfilerna",
-  "d06916c7f844b313": [
-    "Ta bort ",
-    ["file"],
-    "? Arbetsflödena som den definierar kan inte längre startas."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " är inte ansluten. Det du skriver här finns kvar och kan sparas när den är tillbaka."
@@ -24940,5 +24935,25 @@
   ],
   "1ffe9581ff6c8f4f": "Visa filerna",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Ingen körning nyligen"
+  "f755144cc2db7f95": "Ingen körning nyligen",
+  "ea3d111669057a3d": "Filen har tagits bort: den senaste versionen körs tills dess körningar är klara",
+  "0b89b2328246abfe": "Svara",
+  "91afc5d888dfc3b6": [
+    "Arbetsflödesfilerna är stoppade på ",
+    ["label"],
+    ". Du kan svara när de har tillåtits igen."
+  ],
+  "62325f53a7a0fe6b": "Arbetsflödet väntar på ditt svar för att fortsätta.",
+  "63116f18ff3fa547": ["Ta bort ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Ta bort ",
+    ["file"],
+    "? Det som den definierar kan inte längre startas: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Den här filen finns inte längre",
+  "3ad2b4a2c8623202": [["file"], " har tagits bort från arbetsflödesmappen eller bytt namn."],
+  "20abeaf3ebb5af61": "Den här anslutningen kan läsa frågan men inte svara på den.",
+  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig."
 }

@@ -26002,11 +26002,6 @@
   "eb70fb86f07d8766": [["name"], " nie jest połączony"],
   "afa988b92bfd930b": "Jego workflowy pokażą się ponownie po ponownym połączeniu. Wybierz inne środowisko, aby zobaczyć jego uruchomienia.",
   "a35e203303a6dbf6": "Nie udało się odczytać plików workflowów",
-  "d06916c7f844b313": [
-    "Usunąć ",
-    ["file"],
-    "? Zdefiniowanych w nim workflowów nie będzie można już uruchomić."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " nie jest połączony. To, co tu napiszesz, zostaje i zapisze się, gdy wróci."
@@ -26845,5 +26840,29 @@
   ],
   "1ffe9581ff6c8f4f": "Zobacz pliki",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Brak ostatnich uruchomień"
+  "f755144cc2db7f95": "Brak ostatnich uruchomień",
+  "ea3d111669057a3d": "Plik został usunięty: ostatnia wersja działa do końca swoich uruchomień",
+  "0b89b2328246abfe": "Odpowiedz",
+  "91afc5d888dfc3b6": [
+    "Pliki workflowów na ",
+    ["label"],
+    " są zatrzymane. Odpowiesz, gdy znów zostaną dozwolone."
+  ],
+  "62325f53a7a0fe6b": "Workflow czeka na Twoją odpowiedź, aby kontynuować.",
+  "63116f18ff3fa547": ["Usunąć ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Usunąć ",
+    ["file"],
+    "? Tego, co definiuje, nie będzie można już uruchomić: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Tego pliku już nie ma",
+  "3ad2b4a2c8623202": [
+    "Plik ",
+    ["file"],
+    " został usunięty z folderu workflowów lub zmieniono jego nazwę."
+  ],
+  "20abeaf3ebb5af61": "To połączenie może odczytać pytanie, ale nie może na nie odpowiedzieć.",
+  "d4d1d03b08642098": "To pytanie już na Ciebie nie czeka."
 }

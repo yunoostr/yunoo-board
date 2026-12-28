@@ -24436,10 +24436,6 @@
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
   "afa988b92bfd930b": "Ihre Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
   "a35e203303a6dbf6": "Die Workflow-Dateien konnten nicht gelesen werden",
-  "d06916c7f844b313": [
-    ["file"],
-    " löschen? Die darin definierten Workflows können dann nicht mehr gestartet werden."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " ist nicht verbunden. Was du hier schreibst, bleibt erhalten und lässt sich speichern, sobald die Verbindung wieder da ist."
@@ -25252,5 +25248,24 @@
   ],
   "1ffe9581ff6c8f4f": "Dateien ansehen",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Kein aktueller Durchlauf"
+  "f755144cc2db7f95": "Kein aktueller Durchlauf",
+  "ea3d111669057a3d": "Die Datei wurde gelöscht: Die letzte Version läuft, bis ihre Durchläufe beendet sind",
+  "0b89b2328246abfe": "Antworten",
+  "91afc5d888dfc3b6": [
+    "Die Workflow-Dateien sind auf ",
+    ["label"],
+    " angehalten. Du kannst antworten, sobald sie wieder erlaubt sind."
+  ],
+  "62325f53a7a0fe6b": "Der Workflow wartet auf deine Antwort, um weiterzumachen.",
+  "63116f18ff3fa547": [["file"], " löschen?"],
+  "4e3f2f48d6310701": [
+    ["file"],
+    " löschen? Was darin definiert ist, kann nicht mehr gestartet werden: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Diese Datei ist nicht mehr da",
+  "3ad2b4a2c8623202": [["file"], " wurde aus dem Workflow-Ordner gelöscht oder umbenannt."],
+  "20abeaf3ebb5af61": "Diese Verbindung kann die Frage lesen, aber nicht beantworten.",
+  "d4d1d03b08642098": "Diese Frage wartet nicht mehr auf dich."
 }

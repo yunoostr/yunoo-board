@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
-import type { EnvironmentId } from "@yunoo/contracts";
+import {
+  type CodeWorkflow,
+  type CodeWorkflowQuestion,
+  codeWorkflowQuestions,
+  codeWorkflows,
+} from "@yunoo/client-runtime/workflows";
+import { type EnvironmentId, workflowQuestionKey } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentPresentations, environmentSummaries } from "./presentation";
@@ -41,6 +46,78 @@ const codeWorkflowsAtom = Atom.make((get) => {
 
 export function useCodeWorkflows(): ReadonlyArray<EnvironmentCodeWorkflows> {
   return useAtomValue(codeWorkflowsAtom);
+}
+
+/** A question a workflow written in code asks, as an item of the inbox: listed while it is open. */
+export interface EnvironmentWorkflowQuestion {
+  readonly environmentId: EnvironmentId;
+  readonly item: CodeWorkflowQuestion & {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly doneAt: null;
+  };
+}
+
+interface WorkflowQuestions {
+  readonly entries: ReadonlyArray<EnvironmentWorkflowQuestion>;
+  /** False while a server that runs workflow files has not sent its list. */
+  readonly loaded: boolean;
+  /** The servers whose list could not be read: it is not empty, it is unknown. */
+  readonly unread: ReadonlyArray<EnvironmentId>;
+  /** The servers whose files are stopped: what they ask waits, and takes no answer. */
+  readonly stopped: ReadonlyArray<EnvironmentId>;
+}
+
+const sameIds = (left: ReadonlyArray<EnvironmentId>, right: ReadonlyArray<EnvironmentId>) =>
+  left.length === right.length && left.every((id, index) => id === right[index]);
+
+/** What the workflows written in code ask, on every connected server that runs them. */
+export const workflowQuestionsAtom = Atom.make((get): WorkflowQuestions => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  const entries: Array<EnvironmentWorkflowQuestion> = [];
+  const unread: Array<EnvironmentId> = [];
+  const stopped: Array<EnvironmentId> = [];
+  let loaded = true;
+  for (const environmentId of get(environmentSummaries.connectedEnvironmentIdsAtom)) {
+    const settings = configs.get(environmentId)?.settings;
+    if (settings?.workflowsEnabled === false) stopped.push(environmentId);
+    if (settings?.workflowsEnabled !== true) continue;
+    const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+    const snapshot = AsyncResult.getOrElse(live, () => null);
+    if (snapshot === null) {
+      if (live._tag === "Failure") unread.push(environmentId);
+      else loaded = false;
+      continue;
+    }
+    for (const asked of codeWorkflowQuestions(snapshot)) {
+      const id = `workflow:${workflowQuestionKey(asked.question)}`;
+      const createdAt = asked.question.askedAt;
+      entries.push({ environmentId, item: { ...asked, id, createdAt, doneAt: null } });
+    }
+  }
+  return { entries, loaded, unread, stopped };
+}).pipe(
+  // The list moves with every step of every run: an item keeps its identity until its own changes.
+  Atom.withEquality<WorkflowQuestions>(
+    (left, right) =>
+      left.loaded === right.loaded &&
+      sameIds(left.unread, right.unread) &&
+      sameIds(left.stopped, right.stopped) &&
+      left.entries.length === right.entries.length &&
+      left.entries.every((entry, index) => {
+        const other = right.entries[index];
+        return (
+          entry.environmentId === other?.environmentId &&
+          entry.item.question === other.item.question &&
+          entry.item.run.workflow === other.item.run.workflow
+        );
+      }),
+  ),
+  Atom.withLabel("web-workflow-questions"),
+);
+
+export function useWorkflowQuestions(): WorkflowQuestions {
+  return useAtomValue(workflowQuestionsAtom);
 }
 
 /** The connected servers that run no workflow file until a person allows them. */

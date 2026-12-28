@@ -1,0 +1,230 @@
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  isWorkflowRequestError,
+  readWorkflowQuestion,
+  workflowAnswerNotTakenText,
+  type WorkflowQuestionChoice,
+} from "@yunoo/client-runtime/workflows";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type WorkflowQuestion,
+  workflowQuestionKey,
+} from "@yunoo/contracts";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { ExternalLinkIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScopeDenied } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { workflowReasonsAtom } from "../../state/workflowAnswers";
+import ChatMarkdown from "../ChatMarkdown";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+
+/** What a workflow's question says, and the ways to answer it, wherever it is shown. */
+export function WorkflowQuestionAnswer(props: {
+  readonly environmentId: EnvironmentId;
+  readonly question: WorkflowQuestion;
+  readonly size?: "sm" | "default";
+  /**
+   * The view stays once the question has closed, and says here what became of an answer. Else a
+   * message over the page says it.
+   */
+  readonly outlivesQuestion?: boolean;
+  /** The question no longer waits: what it said stays, with no choice left to make. */
+  readonly isClosed?: boolean;
+  /** The server took the answer, and the person is still here. */
+  readonly onAnswered?: () => void;
+  /** Another way on, beside the reason. */
+  readonly aside?: ReactNode;
+}) {
+  const { environmentId, question, size = "sm" } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const view = readWorkflowQuestion(question);
+  const key = workflowQuestionKey(question);
+  const [reasons, setReasons] = useAtom(workflowReasonsAtom(environmentId));
+  const reason = reasons.get(key) ?? null;
+  const setReason = (next: string | null) =>
+    setReasons((current) => {
+      const kept = new Map(current);
+      if (next === null) kept.delete(key);
+      else kept.set(key, next);
+      return kept;
+    });
+  const [busy, setBusy] = useState(false);
+  const [reasonFor, setReasonFor] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<{
+    readonly text: string;
+    /** The question took another answer: it takes no other. */
+    readonly isAnswered: boolean;
+  } | null>(null);
+  const canAnswer = useAtomValue(
+    serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
+  );
+  const isDenied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const answer = useAtomCommand(serverEnvironment.answerWorkflowQuestion, {
+    label: "workflow answer",
+    reportFailure: false,
+  });
+  const mounted = useRef(true);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- an answer's reply has to know whether the person is still on its question
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const refused = (failure: ReturnType<typeof squashAtomCommandFailure>) => {
+    const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
+    const said = failure instanceof Error ? failure.message : String(failure);
+    if (props.outlivesQuestion === true && mounted.current) {
+      const text = isAnswered
+        ? workflowAnswerNotTakenText({ title: view.title, isAnswered }, m)
+        : said;
+      return setRefusal({ text, isAnswered });
+    }
+    toastManager.add(
+      stackedThreadToast(
+        isAnswered
+          ? {
+              type: "warning",
+              title: workflowAnswerNotTakenText({ title: view.title, isAnswered }, m),
+            }
+          : { type: "error", title: gt`Could not answer the question`, description: said },
+      ),
+    );
+  };
+  const choose = async (choice: WorkflowQuestionChoice) => {
+    if (busy) return;
+    const given = reason?.trim() ?? "";
+    // The server refuses it without a reason, so the field opens and says so instead.
+    if (choice.requireReason && given === "") {
+      setReasonFor(choice.value);
+      if (reason === null) setReason("");
+      return;
+    }
+    setBusy(true);
+    setRefusal(null);
+    const result = await answer({
+      environmentId,
+      input: {
+        runId: question.runId,
+        name: question.name,
+        choice: choice.value,
+        ...(given === "" ? {} : { reason: given }),
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) refused(squashAtomCommandFailure(result));
+      return;
+    }
+    setReason(null);
+    if (mounted.current) props.onAnswered?.();
+  };
+
+  // The question can close before the reply to its answer is here: that reply says what happened.
+  const isOver = refusal?.isAnswered === true || (props.isClosed === true && !busy);
+  const canChoose = !isOver && !isDenied;
+  return (
+    <>
+      {view.body ? (
+        <ChatMarkdown text={view.body} cwd={undefined} className="mt-1 text-sm" />
+      ) : null}
+      {view.links.length === 0 ? null : (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {view.links.map((link) => (
+            <Button
+              key={`${link.label}:${link.url}`}
+              size="sm"
+              variant="outline"
+              render={<a href={link.url} target="_blank" rel="noreferrer" />}
+            >
+              {link.label}
+              <ExternalLinkIcon aria-hidden />
+            </Button>
+          ))}
+        </div>
+      )}
+      {canChoose ? (
+        <div className="mt-2.5 flex flex-wrap items-start gap-2">
+          {view.choices.map((choice, index) => (
+            <div key={choice.value} className="flex flex-col items-start gap-1">
+              <Button
+                size={size}
+                variant={index === 0 ? "default" : "outline"}
+                disabled={busy || !canAnswer}
+                onClick={() => void choose(choice)}
+              >
+                {choice.value}
+              </Button>
+              {choice.description === null ? null : (
+                <span className="max-w-60 text-xs text-muted-foreground">{choice.description}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {!isOver && isDenied ? (
+        <p className="mt-2.5 text-sm text-muted-foreground">
+          <T>This connection can read the question, not answer it.</T>
+        </p>
+      ) : null}
+      {(canChoose && reason === null) || props.aside != null ? (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {canChoose && reason === null ? (
+            <button
+              type="button"
+              disabled={busy}
+              className="cursor-pointer hover:text-foreground disabled:cursor-default"
+              onClick={() => setReason("")}
+            >
+              <T>Add a reason</T>
+            </button>
+          ) : null}
+          {props.aside}
+        </div>
+      ) : null}
+      {reason === null || (!canChoose && reason.trim() === "") ? null : (
+        <div className="mt-2">
+          <Input
+            size="sm"
+            autoFocus={canChoose && reason === ""}
+            value={reason}
+            disabled={busy || (canChoose && !canAnswer)}
+            // What was typed can still be read and copied once the question is over.
+            readOnly={!canChoose}
+            aria-label={gt`Reason for ${{ title: view.title }}`}
+            placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}
+            onChange={(event) => setReason(event.currentTarget.value)}
+          />
+          {!canChoose || reasonFor === null || reason.trim() !== "" ? null : (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <T>
+                <Var>{reasonFor}</Var> needs a reason.
+              </T>
+            </p>
+          )}
+        </div>
+      )}
+      {refusal !== null ? (
+        <p role="alert" className="mt-2 text-sm text-destructive-foreground wrap-anywhere">
+          {refusal.text}
+        </p>
+      ) : isOver ? (
+        <p role="status" className="mt-2.5 text-sm text-muted-foreground">
+          <T>This question no longer waits for you.</T>
+        </p>
+      ) : null}
+    </>
+  );
+}
