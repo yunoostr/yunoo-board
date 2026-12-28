@@ -4647,7 +4647,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
-    // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
+    // Clients hide groups while a policy keeps them off. A thread one still asks to group starts ungrouped.
     const group =
       command.group !== undefined &&
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
@@ -5025,12 +5025,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.type === "thread.group.set") {
       const sameGroup = (group: ThreadGroup | null | undefined) =>
         group?.id === thread.group?.id && group?.name === thread.group?.name;
-      // Clients hide groups while the setting is off. This refuses one that still writes.
+      // Only an organization's policy keeps groups off. Clients hide them then; this refuses one
+      // that still writes.
       if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
+          cause: "Thread groups are kept off on this machine by its organization's policy.",
         });
       }
       if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {

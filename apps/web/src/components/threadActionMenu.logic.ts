@@ -13,6 +13,7 @@ import type { SnoozePreset } from "@yunoo/client-runtime/state/thread-settled";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import type { ThreadGroupDestination } from "./Sidebar.logic";
 
 export type ThreadActionMenuId =
   | "find"
@@ -241,6 +242,71 @@ export function buildGroupMenuItems(
           },
         ]
       : []),
+  ];
+}
+
+/** `new-thread:<index>` starts one in that destination. `new-threads` is the submenu itself. */
+export type ThreadGroupMenuId =
+  | "new-threads"
+  | `new-thread:${number}`
+  | "settle"
+  | "unsettle"
+  | "rename"
+  | "dissolve";
+
+/** The menu of a group's heading in the bots list. */
+export function buildThreadGroupMenuItems(
+  state: {
+    readonly destinations: ReadonlyArray<ThreadGroupDestination>;
+    /** Every thread under the heading is settled, so the menu reopens them. */
+    readonly settled: boolean;
+    readonly canEdit: boolean;
+    readonly canSettle: boolean;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<ContextMenuItem<ThreadGroupMenuId>> {
+  const newThread = {
+    label: resolve(msg("New thread in group")),
+    icon: "message-square-plus",
+  };
+  return [
+    state.destinations.length > 1
+      ? {
+          ...newThread,
+          id: "new-threads",
+          children: state.destinations.map(({ projectLabel, environmentLabel }, index) => ({
+            id: `new-thread:${index}` as const,
+            label: projectLabel,
+            ...(environmentLabel === null ? {} : { detail: environmentLabel }),
+          })),
+        }
+      : { ...newThread, id: "new-thread:0", disabled: state.destinations.length === 0 },
+    state.settled
+      ? {
+          id: "unsettle",
+          label: resolve(msg("Reopen group")),
+          icon: "circle-check",
+          disabled: !state.canSettle,
+        }
+      : {
+          id: "settle",
+          label: resolve(msg("Settle group")),
+          icon: "circle-check",
+          disabled: !state.canSettle,
+        },
+    {
+      id: "rename",
+      label: resolve(msg("Rename group")),
+      icon: "pencil",
+      separatorBefore: true,
+      disabled: !state.canEdit,
+    },
+    {
+      id: "dissolve",
+      label: resolve(msg("Ungroup threads")),
+      icon: "ungroup",
+      disabled: !state.canEdit,
+    },
   ];
 }
 
