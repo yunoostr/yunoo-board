@@ -50,10 +50,14 @@ const thread = (name: string) => ThreadId.make(`thread:${name}`);
 
 /** What outlives the server: its database, the prompts the provider got, the workspaces begun. */
 interface World {
-  readonly databasePath: string;
+  databasePath: string;
   readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
   readonly prepared: Array<RunId>;
   limit: number | undefined;
+  /** Whether the server goes on with the turns its restart cut. */
+  continues: boolean;
+  /** Keeps every turn open, as an agent at work does. */
+  isBusy: boolean;
   /** Runs inside each preparation, before it ends. */
   whilePreparing: Effect.Effect<void>;
 }
@@ -67,6 +71,8 @@ const makeWorld = Effect.gen(function* () {
     turns: yield* Ref.make<ReadonlyArray<CapturedTurn>>([]),
     prepared: [],
     limit: undefined,
+    continues: false,
+    isBusy: false,
     whilePreparing: Effect.void,
   } satisfies World as World;
 });
@@ -77,7 +83,11 @@ const layerServer = (world: World, workspace: "ready" | "never-ready" | "refused
     Layer.provide(NodeServices.layer),
   );
   const adapters = ProviderAdapterRegistry.layerFromAdapters([
-    makeCapturingCodexAdapter(world.turns, { response: "Done.", modelSelection }),
+    makeCapturingCodexAdapter(world.turns, {
+      response: "Done.",
+      modelSelection,
+      ...(world.isBusy ? { holdTurn: Effect.never } : {}),
+    }),
   ]);
   const layerLaunches = Layer.unwrap(
     Effect.map(ThreadManagementService.ThreadManagementService, (threads) =>
@@ -114,7 +124,9 @@ const layerServer = (world: World, workspace: "ready" | "never-ready" | "refused
     Layer.provideMerge(layerLaunches),
     Layer.provideMerge(ThreadManagementService.layer),
     Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-    Layer.provideMerge(ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false })),
+    Layer.provideMerge(
+      ServerSettings.layerTest({ continueThreadsAfterServerUpdate: world.continues }),
+    ),
     Layer.provideMerge(
       Layer.mergeAll(
         ProjectionStore.layer.pipe(
@@ -124,6 +136,7 @@ const layerServer = (world: World, workspace: "ready" | "never-ready" | "refused
         ProviderReplayHarness.layerWithRegistry({ name: "thread-queue" }, adapters, {
           databaseLayer: layerDatabase,
           runEffectWorker: false,
+          continueThreadsAfterServerUpdate: world.continues,
         }),
         Layer.mock(Bots.Bots)({
           events: Stream.never,
@@ -806,4 +819,124 @@ it.effect("accepts no message for a thread that has not started, and keeps its p
       assert.isNull((yield* recordsOf("waiting")).thread.deletedAt);
     }),
   ),
+);
+
+const names = ["a", "b", "c", "d", "e"];
+const startedOf = Effect.filter(names, (name) =>
+  Effect.map(runsOf(name), (runs) => runs.length > 0),
+);
+/** Three threads at work and two that wait, then the server stops. */
+const cutAtWork = (world: World, clean: boolean) =>
+  Effect.gen(function* () {
+    yield* Effect.forEach(names, (name) => create(name));
+    yield* boot;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    yield* Effect.forEach(["a", "b", "c"], (name) =>
+      threads
+        .streamStoredEventsFrom({ threadId: thread(name), eventType: "provider-turn.updated" })
+        .pipe(Stream.runHead),
+    );
+    for (const name of ["a", "b", "c"]) assert.deepEqual(yield* runsOf(name), ["running"], name);
+    assert.deepEqual(yield* startedOf, ["a", "b", "c"]);
+    if (!clean) {
+      // Closing the layers still ends the sessions. A killed server leaves the files as they are now.
+      const fs = yield* FileSystem.FileSystem;
+      const killed = `${world.databasePath}.killed`;
+      yield* fs.copyFile(world.databasePath, killed);
+      yield* fs.copyFile(`${world.databasePath}-wal`, `${killed}-wal`);
+      return killed;
+    }
+    const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+    yield* recovery.prepareForShutdown;
+    yield* recovery.reconcile("shutdown");
+    return world.databasePath;
+  }).pipe(
+    Effect.provide(layerServer(world)),
+    Effect.map((databasePath) => {
+      world.databasePath = databasePath;
+    }),
+  );
+
+it.effect.each([{ clean: false }, { clean: true }])(
+  "keeps the places of threads that go on after a restart (clean: $clean)",
+  ({ clean }) =>
+    Effect.gen(function* () {
+      const world = yield* makeWorld;
+      world.isBusy = true;
+      world.continues = true;
+      yield* cutAtWork(world, clean);
+      yield* Effect.gen(function* () {
+        // The queue looks before the cut turns are taken up again, then after.
+        yield* boot;
+        yield* advance;
+        assert.deepEqual(yield* startedOf, ["a", "b", "c"]);
+        for (const name of ["a", "b", "c"]) {
+          assert.lengthOf(yield* promptsOf(world, name), 2, name);
+        }
+        assert.deepEqual(yield* holdOf("d"), { type: "place" });
+        yield* endTurn("b");
+        yield* advance;
+        assert.deepEqual(yield* startedOf, ["a", "b", "c", "d"]);
+        yield* endTurn("a");
+        yield* boot;
+        assert.deepEqual(yield* startedOf, names);
+        assert.deepEqual(yield* promptsOf(world, "d"), ["Do d"]);
+        assert.deepEqual(yield* promptsOf(world, "e"), ["Do e"]);
+      }).pipe(Effect.provide(layerServer(world)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([{ clean: false }, { clean: true }])(
+  "gives away the places of threads a restart ended for good (clean: $clean)",
+  ({ clean }) =>
+    Effect.gen(function* () {
+      const world = yield* makeWorld;
+      world.isBusy = true;
+      yield* cutAtWork(world, clean);
+      yield* Effect.gen(function* () {
+        yield* boot;
+        assert.deepEqual(yield* startedOf, names);
+        for (const name of names) {
+          assert.deepEqual(yield* promptsOf(world, name), [`Do ${name}`], name);
+        }
+      }).pipe(Effect.provide(layerServer(world)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([{ clean: false }, { clean: true }])(
+  "starts the next threads by itself when the cut ones do not go on (clean: $clean)",
+  ({ clean }) =>
+    Effect.gen(function* () {
+      const world = yield* makeWorld;
+      world.isBusy = true;
+      world.continues = true;
+      yield* cutAtWork(world, clean);
+      yield* Effect.gen(function* () {
+        const queue = yield* ThreadQueue.ThreadQueue;
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+        yield* recovery.recover;
+        // Snoozed threads are not taken up again, and no event says so: nothing else wakes the queue.
+        const snoozedUntil = DateTime.formatIso(DateTime.add(yield* DateTime.now, { days: 1 }));
+        for (const name of ["a", "b", "c"]) {
+          yield* dispatch({
+            type: "thread.snooze",
+            commandId: commandId(),
+            threadId: thread(name),
+            snoozedUntil,
+          });
+        }
+        yield* queue.start();
+        yield* queue.advance;
+        assert.deepEqual(yield* startedOf, ["a", "b", "c"]);
+        yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+        for (const name of ["d", "e"]) {
+          yield* threads
+            .streamStoredEventsFrom({ threadId: thread(name), eventType: "run.created" })
+            .pipe(Stream.runHead);
+        }
+        for (const name of ["a", "b", "c"]) assert.lengthOf(yield* promptsOf(world, name), 1, name);
+        for (const name of ["d", "e"]) assert.lengthOf(yield* runsOf(name), 1, name);
+      }).pipe(Effect.scoped, Effect.provide(layerServer(world)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

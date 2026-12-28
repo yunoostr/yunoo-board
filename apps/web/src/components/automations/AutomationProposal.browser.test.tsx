@@ -3,6 +3,7 @@ import {
   AutomationConflictError,
   type AutomationGraph,
   AutomationGraphError,
+  automationProblems,
   AutomationId,
   type AutomationListResult,
   type AutomationNames,
@@ -461,7 +462,7 @@ it("shows a new draft with its bot's words, its try and what it lacks", async ()
   expect(asked()).toEqual([]);
 });
 
-it("says in its review what will be empty, and applies it all the same", async () => {
+it("says in its review which infos its start never gives, among what it needs", async () => {
   await using _start = await freshStart();
   const tell: AutomationStep = {
     id: "tell",
@@ -469,26 +470,25 @@ it("says in its review what will be empty, and applies it all the same", async (
     type: "notify",
     message: [{ text: "Look: " }, { ref: { step: "trigger", path: ["title"] } }],
   };
+  const graph: AutomationGraph = { ...chain(tell), trigger: { type: "manual" } };
   await using screen = await open(
     proposed({
       trigger: "manual",
       steps: ["notify"],
-      graph: { ...chain(tell), trigger: { type: "manual" } },
+      graph,
+      problems: automationProblems(graph, { publishing: true }),
     }),
   );
-  // On the canvas too, and not as something that holds it back.
-  await expect.element(screen.getByRole("img", { name: "An info will be empty" })).toBeVisible();
-  await expect
-    .element(screen.getByRole("img", { name: "Something is missing" }))
-    .not.toBeInTheDocument();
-  const empty = screen.getByRole("region", { name: "What will be empty" });
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
   await expect
     .element(
-      empty.getByText("What starts it never gives “Title”: there will be nothing in its place."),
+      screen
+        .getByRole("region", { name: "What it needs" })
+        .getByText(
+          "What starts it never gives “Title”. Remove what is missing, or choose another start.",
+        ),
     )
     .toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Turn on", exact: true }));
-  await vi.waitFor(() => expect(asked()).toContain("apply-proposal"));
 });
 
 it("shows a bot's words as text, never as a link, a tag or a button", async () => {

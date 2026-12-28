@@ -2174,7 +2174,7 @@ it.effect("the history names the bot that worked, when it is one", () => {
 it.effect("a comment left empty is not told as written", () => {
   const tracker = tracked();
   return withAutomation(
-    commenting(fromTrigger("nothing")),
+    commenting(fromTrigger("closedAt")),
     tracker.service,
     Effect.fnUntraced(function* (id) {
       const workflows = yield* Workflows.Workflows;
