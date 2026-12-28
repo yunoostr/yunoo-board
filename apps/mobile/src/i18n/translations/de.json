@@ -15102,5 +15102,17 @@
   "708b1dde6171c5ee": [["count"], " Rechner können nicht speichern"],
   "02a2c168c5ae3305": [["name"], " kann nicht speichern"],
   "4a2d1efa2d073d73": "Yunoo kann nicht speichern",
-  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter."
+  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter.",
+  "47dac3444d320d41": "Wartet auf Ihre Antwort",
+  "e76a49b86c75799f": "Fehlgeschlagen",
+  "29e84417e605e8b7": "In Arbeit",
+  "96dbf65ec6b89f1e": "In der Warteschlange",
+  "7fe5aba70155eded": "Fertig",
+  "9102cb28311fb590": "Im Review",
+  "f12df4b987296293": "Gestoppt",
+  "ee97df78d0ea255d": "Hat geantwortet",
+  "b78caf7208c153bf": "Fehlgeschlagen: Nutzungslimit erreicht",
+  "74314e937c421c09": "Nicht gestartet",
+  "81637e5d81ca080e": "Verbinde",
+  "290697130e4e1406": "Verbindung wird wiederhergestellt"
 }

@@ -14789,5 +14789,17 @@
   "708b1dde6171c5ee": [["count"], " machines cannot save"],
   "02a2c168c5ae3305": [["name"], " cannot save"],
   "4a2d1efa2d073d73": "Yunoo cannot save",
-  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves."
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
+  "47dac3444d320d41": "Waiting for your answer",
+  "e76a49b86c75799f": "Failed",
+  "29e84417e605e8b7": "Working",
+  "96dbf65ec6b89f1e": "Queued",
+  "7fe5aba70155eded": "Done",
+  "9102cb28311fb590": "In review",
+  "f12df4b987296293": "Stopped",
+  "ee97df78d0ea255d": "Replied",
+  "b78caf7208c153bf": "Failed: usage limit reached",
+  "74314e937c421c09": "Not started",
+  "81637e5d81ca080e": "Connecting",
+  "290697130e4e1406": "Reconnecting"
 }

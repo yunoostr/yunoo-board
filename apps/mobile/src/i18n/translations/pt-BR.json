@@ -15050,5 +15050,17 @@
   "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
   "02a2c168c5ae3305": [["name"], " não consegue salvar"],
   "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
-  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas."
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas.",
+  "47dac3444d320d41": "Aguarda sua resposta",
+  "e76a49b86c75799f": "Falhou",
+  "29e84417e605e8b7": "Trabalhando",
+  "96dbf65ec6b89f1e": "Na fila",
+  "7fe5aba70155eded": "Concluído",
+  "9102cb28311fb590": "Em revisão",
+  "f12df4b987296293": "Parado",
+  "ee97df78d0ea255d": "Respondeu",
+  "b78caf7208c153bf": "Falhou: limite de uso atingido",
+  "74314e937c421c09": "Não iniciado",
+  "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando"
 }
