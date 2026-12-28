@@ -299,7 +299,6 @@ function StepNews(
 function RunBody(props: BodyProps) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
   const { automationId, detail, environmentId, isAway, source } = props;
   const { graph, item } = source;
   const { run } = detail;

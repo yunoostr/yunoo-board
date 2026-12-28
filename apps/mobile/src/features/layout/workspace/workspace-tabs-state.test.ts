@@ -1,6 +1,6 @@
 import * as NodeModule from "node:module";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { act, createElement, useContext, useState, type ReactNode } from "react";
+import { act, createElement, useContext, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab.android";

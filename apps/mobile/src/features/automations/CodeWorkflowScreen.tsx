@@ -64,7 +64,7 @@ function History(props: {
     const own = [...nodes.values()]
       .map(({ run }) => run)
       .filter((run) => run.workflow === workflow)
-      .toSorted((left, right) => right.startedAt.localeCompare(left.startedAt));
+      .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
     const { runs, skipped } = listedWorkflowRuns(own, withSkipped);
     return (
       <View>

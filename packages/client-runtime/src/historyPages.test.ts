@@ -3,6 +3,7 @@ import {
   automationHistoryPlace,
   type AutomationHistoryResult,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -18,6 +19,7 @@ import {
 
 const PAGE = 50;
 const START = Date.parse("2026-12-23T10:00:00Z");
+const at = (second: number) => DateTime.formatIso(DateTime.makeUnsafe(START + second * 1_000));
 /** Three runs a second: pages end in the middle of one. */
 const run = (number: number, endedAt: string | null = "2026-12-23T12:00:00.000Z") =>
   ({
@@ -25,7 +27,7 @@ const run = (number: number, endedAt: string | null = "2026-12-23T12:00:00.000Z"
     runId: `r${String((number * 7919) % 100_003).padStart(6, "0")}`,
     version: 1,
     status: endedAt === null ? "running" : "completed",
-    startedAt: new Date(START + Math.floor(number / 3) * 1_000).toISOString(),
+    startedAt: at(Math.floor(number / 3)),
     endedAt,
     resumesAt: null,
     did: [],
@@ -39,7 +41,7 @@ const start = (id: string, minute: number) =>
       kind: "skipped",
       reason: "",
       firstAt: "2026-12-23T09:00:00.000Z",
-      lastAt: new Date(START + minute * 60_000).toISOString(),
+      lastAt: at(minute * 60),
       count: 1,
     },
   }) satisfies AutomationHistoryEntry;
