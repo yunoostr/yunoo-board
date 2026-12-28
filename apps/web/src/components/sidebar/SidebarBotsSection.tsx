@@ -13,8 +13,8 @@ import {
 } from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import {
-  type Bot,
   BotGroupId,
   type BotId,
   type BotLayout,
@@ -30,16 +30,16 @@ import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import {
   useBotCreation,
-  useBotLayouts,
   useBotMail,
   useCanCreateBot,
   botEnvironment,
-  useEnvironmentBots,
   useSaveBotLayout,
+  useSidebarBots,
 } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
+import { useDelayedStatus } from "~/hooks/useDelayedStatus";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
@@ -69,6 +69,7 @@ import {
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SidebarRowsSkeleton, SLOW_ANSWER_MS, UnansweredLines } from "./SidebarRowsSkeleton";
 import { SidebarThreadBotFace } from "./SidebarThreadBot";
 import { JumpHintBadge, ThreadRenameInput } from "./SidebarThreadRow";
 import { useBotMood } from "./useBotMood";
@@ -111,7 +112,7 @@ function BotThreadButton(props: {
   thread: BotThread;
   /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
   status: BotThread;
-  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<ShownBot>;
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
   /** Shown at the end of the row, such as the face of the bot a pinned thread belongs to. */
@@ -233,7 +234,7 @@ function BotThreadButton(props: {
 }
 
 /** The face of a bot the thread waits on, moving with that bot's mood; the row's tooltip names it. */
-function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
+function WaitedBotFace(props: { environmentId: EnvironmentId; bot: ShownBot }) {
   const gt = useGT();
   const mood = useBotMood(botThreads(useVisibleThreadShells(), props.environmentId, props.bot.id));
   return (
@@ -251,7 +252,7 @@ function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
 /** A task and its subagents: folded unless one of them waits for you, or the user opened it. */
 function BotTaskRow(props: {
   task: BotTask;
-  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<ShownBot>;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
@@ -373,7 +374,7 @@ function useBotLead(mood: BotMood) {
 
 function BotRow(props: {
   environmentId: EnvironmentId | null;
-  bot: Bot;
+  bot: ShownBot;
   /** True when the bots span several environments: the row then names its own. */
   showEnvironment: boolean;
   /** The bot's tasks still in progress, subagents under their parent, workers beside it. */
@@ -383,12 +384,14 @@ function BotRow(props: {
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
   /** The bots of the same environment: the only ones this bot can write to. */
-  team: ReadonlyArray<Bot>;
+  team: ReadonlyArray<ShownBot>;
   /** The groups of the bot's environment, and the one the bot is in. */
   groups: ReadonlyArray<{ readonly id: BotGroupId; readonly name: string }>;
   groupId: BotGroupId | null;
-  /** False while the saved layout has not arrived: a gesture would start from the default order. */
+  /** False until the server's own list and order are there: a gesture would start from older ones. */
   canEdit: boolean;
+  /** The environment is disconnected: the row is only a memory of the bot, and opens nothing. */
+  away: boolean;
   /** False while the list is filtered: a drop index would count the visible bots only. */
   canReorder: boolean;
   /** The chosen project's name, when the bot is listed under it: the menu can take the bot out. */
@@ -534,12 +537,13 @@ function BotRow(props: {
         ) : null}
         <button
           type="button"
+          disabled={props.away}
           onClick={props.onOpen}
           onContextMenu={handleContextMenu}
           data-testid={`sidebar-bot-${props.bot.id}`}
           aria-current={props.selected ? "page" : undefined}
           className={cn(
-            "flex h-15 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-left text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+            "flex h-15 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-left text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50",
             props.selected
               ? "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70"
               : "group-hover/bot:bg-sidebar-row-hover",
@@ -681,18 +685,19 @@ function BotRow(props: {
 function EnvironmentBotList(props: {
   environmentId: EnvironmentId;
   layout: BotLayout;
-  loaded: boolean;
-  bots: ReadonlyArray<Bot>;
+  live: boolean;
+  away: boolean;
+  bots: ReadonlyArray<ShownBot>;
   showEnvironment: boolean;
   /** The project the list is scoped to, or null for all of them. */
   scope: BotProjectScope | null;
-  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
+  onOpenBot: (environmentId: EnvironmentId, bot: ShownBot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   selectedBotKey: string | null;
   jumpLabelByBotKey: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
-  const { environmentId, layout, loaded } = props;
+  const { environmentId, layout, live } = props;
   const shells = useVisibleThreadShells();
   const threads = threadsInScope(shells, props.scope);
   const save = useSaveBotLayout();
@@ -708,7 +713,7 @@ function EnvironmentBotList(props: {
   const update = useAtomCommand(botEnvironment.update);
   const scopeIds = scope === null ? [] : scopeProjectIds(scope, environmentId);
   const change = (next: BotLayout) => {
-    if (loaded) void save(environmentId, next);
+    if (live) void save(environmentId, next);
   };
   const shown = (ids: ReadonlyArray<BotId>) =>
     visible === null ? ids : ids.filter((id) => visible.has(id));
@@ -737,7 +742,8 @@ function EnvironmentBotList(props: {
           team={props.bots}
           groups={layout.groups}
           groupId={groupId}
-          canEdit={loaded}
+          canEdit={live}
+          away={props.away}
           canReorder={scope === null}
           removeFrom={scope !== null && scopeIds.length > 0 ? scope.name : null}
           onRemoveFromProject={() => {
@@ -757,7 +763,7 @@ function EnvironmentBotList(props: {
       );
     });
   return (
-    <BotLayoutDnd layout={layout} disabled={!loaded || scope !== null} onChange={change}>
+    <BotLayoutDnd layout={layout} disabled={!live || scope !== null} onChange={change}>
       <BotDropList
         container={UNGROUPED}
         items={shown(layout.ungrouped)}
@@ -815,7 +821,7 @@ function EnvironmentBotList(props: {
 
 export function SidebarBotsSection(props: {
   onOpenAll: () => void;
-  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
+  onOpenBot: (environmentId: EnvironmentId, bot: ShownBot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   onCreateBot: () => void;
   /** The project chosen in the sidebar's selector; null for all projects. */
@@ -835,15 +841,20 @@ export function SidebarBotsSection(props: {
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
   const creation = useBotCreation(draft?.environmentId ?? null);
-  const { entries, loaded } = useEnvironmentBots();
+  const { entries, lists, waiting, unanswered, notes, nobody } = useSidebarBots();
   const visible = visibleBotIds(entries, scope);
-  const layouts = useBotLayouts();
+  const slow =
+    useDelayedStatus("sidebar-bots", unanswered.length > 0 || null, SLOW_ANSWER_MS) !== null;
   const showEnvironment = hasSeveralEnvironments(entries);
-  // A bot can only join the project of its own environment.
+  // A bot can only join the project of its own environment, which must be there to change it.
   const candidates =
     scope === null
       ? []
-      : entries.filter((entry) => scopeProjectIds(scope, entry.environmentId).length > 0);
+      : entries.filter(
+          (entry) =>
+            scopeProjectIds(scope, entry.environmentId).length > 0 &&
+            lists.some((list) => list.environmentId === entry.environmentId && list.live),
+        );
   const showProjectMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
     if (!api || scope === null || candidates.length === 0) return;
@@ -923,7 +934,7 @@ export function SidebarBotsSection(props: {
             </ul>
           </div>
         )}
-        {loaded && entries.length === 0 && draft === null ? (
+        {nobody && draft === null ? (
           <div className="flex items-center gap-2 px-2 py-1.5">
             <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
             <div className="flex min-w-0 flex-col items-start">
@@ -964,7 +975,10 @@ export function SidebarBotsSection(props: {
                 </li>
               </ul>
             )}
-            {loaded && scope !== null && visible !== null && visible.size === 0 ? (
+            {(nobody || entries.length > 0) &&
+            scope !== null &&
+            visible !== null &&
+            visible.size === 0 ? (
               <p
                 data-testid="sidebar-bots-no-match"
                 className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"
@@ -972,12 +986,13 @@ export function SidebarBotsSection(props: {
                 {gt`No bot in ${{ project: scope.name }}. Right-click the list to add some.`}
               </p>
             ) : null}
-            {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
+            {lists.map(({ environmentId, layout, live, away }) => (
               <EnvironmentBotList
                 key={environmentId}
                 environmentId={environmentId}
                 layout={layout}
-                loaded={layoutLoaded}
+                live={live}
+                away={away}
                 bots={entries
                   .filter((entry) => entry.environmentId === environmentId)
                   .map((entry) => entry.bot)}
@@ -989,6 +1004,32 @@ export function SidebarBotsSection(props: {
                 jumpLabelByBotKey={props.jumpLabelByBotKey ?? null}
               />
             ))}
+            {waiting.length === 0 || slow ? null : (
+              <SidebarRowsSkeleton
+                testId="sidebar-bots-loading"
+                rowClassName="h-15"
+                count={entries.length === 0 ? 4 : 1}
+                faces
+              />
+            )}
+          </div>
+        )}
+        {notes.length === 0 && !(slow && unanswered.length > 0) ? null : (
+          <div
+            role="status"
+            data-testid="sidebar-bots-notes"
+            className="flex flex-col gap-1 px-2 py-1.5 text-xs text-sidebar-muted-foreground"
+          >
+            {notes.map(({ key, label, kind }) => (
+              <p key={key}>
+                {kind === "failed"
+                  ? gt`Could not load the bots of ${{ label }}.`
+                  : kind === "away"
+                    ? gt`${{ label }} is disconnected. These are its last known bots.`
+                    : gt`${{ label }} is disconnected. Its bots are hidden until it reconnects.`}
+              </p>
+            ))}
+            {slow ? <UnansweredLines environments={unanswered} /> : null}
           </div>
         )}
         {/* What the dropped "Bots" header did: start a bot, open the Bots page. */}
@@ -1015,4 +1056,4 @@ export function SidebarBotsSection(props: {
   );
 }
 
-const noBotsWaitedOn = (): ReadonlyArray<Bot> => [];
+const noBotsWaitedOn = (): ReadonlyArray<ShownBot> => [];

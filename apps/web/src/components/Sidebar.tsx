@@ -214,7 +214,8 @@ import {
   threadBotMenu,
 } from "./threadActionMenu.logic";
 import { useSetThreadBot } from "../hooks/useSetThreadBot";
-import { useBotLayouts, useEnvironmentBots } from "../state/bots";
+import { useSidebarBots } from "../state/bots";
+import { useEmptyShell } from "../state/emptyShell";
 import { botGroupKey, useBotListStore } from "../botListStore";
 import { shownSidebarBots, sidebarBotRowKey } from "./sidebar/botProjectScope.logic";
 import {
@@ -328,6 +329,12 @@ import {
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
+import {
+  SidebarRowsSkeleton,
+  SLOW_ANSWER_MS,
+  UnansweredLines,
+} from "./sidebar/SidebarRowsSkeleton";
+import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import {
   draftTerminalLabel,
   SidebarDraftBlock,
@@ -1263,7 +1270,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
-  const { entries: environmentBots, loaded: botsLoaded } = useEnvironmentBots();
+  const { entries: environmentBots, lists: botLists, waiting: botsWaiting } = useSidebarBots();
   const sidebarMode = useClientSettings((s) => s.sidebarMode);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   // The bots mode files a bot's threads under the bot; the threads mode lists no bot, so no main
@@ -1271,8 +1278,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const unhiddenThreads = isSearchingThreads
     ? threads
     : sidebarMode === "bots"
-      ? withoutBotThreads(threads, botsLoaded ? environmentBots : null)
-      : withoutBotMainChats(threads, botsLoaded ? environmentBots : null);
+      ? // One machine that is slow to answer changes nothing for the threads of the others.
+        withoutBotThreads(threads, environmentBots, new Set(botsWaiting.map(({ key }) => key)))
+      : withoutBotMainChats(threads, environmentBots);
   const listedThreads =
     promotingDraftThreadKeys.length === 0
       ? unhiddenThreads
@@ -2332,6 +2340,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
       ),
   );
+  const addProjectButton = (
+    <button
+      type="button"
+      onClick={openAddProjectCommandPalette}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+    >
+      <PlusIcon className="-mx-0.5 size-3" />
+      <T>Add project</T>
+    </button>
+  );
+  const emptyShell = useEmptyShell();
+  const loadingTooLong =
+    useDelayedStatus("sidebar-threads", emptyShell.status === "loading" || null, SLOW_ANSWER_MS) !==
+    null;
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
       list: readonly EnvironmentThreadShell[],
@@ -2444,13 +2466,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           name: scopedProjectGroups.map((project) => project.displayName).join(", "),
           refs: scopedProjectGroups.flatMap((project) => project.memberProjectRefs),
         };
-  const botLayouts = useBotLayouts();
   const collapsedBotGroups = useBotListStore((state) => state.collapsedGroups);
   const showBotsSection = sidebarMode === "bots" && !isSearchingThreads;
   const botByRowKey = new Map(
     (showBotsSection
       ? shownSidebarBots({
-          layouts: botLayouts,
+          layouts: botLists.filter((list) => !list.away),
           bots: environmentBots,
           scope: botProjectScope,
           isGroupCollapsed: (environmentId, groupId) =>
@@ -4141,21 +4162,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             </button>
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-          {showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
+          {showEmptyState && projects.length === 0 && emptyShell.status !== "none" ? (
+            // In the bots mode the bots above already hold the place, and say who is missing.
+            emptyShell.status === "loading" && !loadingTooLong ? (
+              sidebarMode !== "threads" ? null : (
+                <SidebarRowsSkeleton
+                  testId="sidebar-threads-loading"
+                  rowClassName="h-9"
+                  count={5}
+                />
+              )
+            ) : sidebarMode !== "threads" && !emptyShell.answered ? null : (
+              <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
+                {sidebarMode !== "threads" ? null : (
+                  <div role="status">
+                    {emptyShell.answered ? (
+                      <UnansweredLines environments={emptyShell.missing} />
+                    ) : (
+                      <T>No server is answering yet. Your threads will show once one does.</T>
+                    )}
+                  </div>
+                )}
+                {emptyShell.answered ? addProjectButton : null}
+              </div>
+            )
+          ) : showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
                   <span>
                     <T>No projects yet</T>
                   </span>
-                  <button
-                    type="button"
-                    onClick={openAddProjectCommandPalette}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-                  >
-                    <PlusIcon className="-mx-0.5 size-3" />
-                    <T>Add project</T>
-                  </button>
+                  {addProjectButton}
                 </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>
