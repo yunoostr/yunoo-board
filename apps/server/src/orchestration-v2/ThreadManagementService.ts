@@ -2210,7 +2210,7 @@ const make = Effect.gen(function* () {
     const { runs, hasPerson } = yield* orchestrator.runsOfTurn({ threadId, runId, messageId });
     // First the turns at work, which could delegate again.
     for (const run of hasPerson ? [] : runs) {
-      if (run.id === endedRunId || isTerminalRunStatus(run.status)) continue;
+      if (run.id === endedRunId || !(yield* orchestrator.isRunAtWork(run))) continue;
       const stopped = yield* orchestrator.interruptRunFollowingRestart(
         {
           type: "run.interrupt",

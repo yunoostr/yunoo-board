@@ -1886,19 +1886,34 @@ it.layer(
     }),
   );
 
-  it.effect("stops a turn that a result woke and that a restart is still to take up", () =>
+  it.effect.each([
+    { result: "a result", read: false },
+    { result: "a result, read since,", read: true },
+  ])("stops a turn that $result woke and that a restart is still to take up", ({ read }) =>
     Effect.gen(function* () {
-      const name = "woken and cut";
+      const name = `woken and cut ${read}`;
       const threadId = yield* open(name, instanceId);
       const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
       const child = yield* delegate(threadId);
       yield* until(threadId, ["completed"], end(threadId));
       yield* until(child, ["completed"], end(child));
       const woken = yield* wake(threadId, 0, ["completed", "running"]);
+      if (read) {
+        const { subagents } = yield* (yield* projections).getThreadRecords(threadId, ["subagents"]);
+        yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+          type: "delegated_task.completion-delivery.acknowledge",
+          commandId: CommandId.make(`read:${name}`),
+          parentThreadId: threadId,
+          taskId: subagents[0]!.id,
+          observedByRunId: woken.id,
+        });
+      }
       yield* cut(threadId, woken);
       yield* owe(threadId, woken);
       const late = ways(name, threadId, runId)["its launch and turn"];
-      yield* until(threadId, ["completed", "cancelled"], stop(late));
+      yield* stop(late);
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+      // Nothing takes it up again.
       assert.deepEqual(yield* statuses(threadId), ["completed", "cancelled"]);
     }),
   );
