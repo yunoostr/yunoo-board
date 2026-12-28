@@ -1,7 +1,11 @@
 import { EnvironmentId, type WorkflowRun, type WorkflowRunsSnapshot } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { readWorkflowQuestions, startableWorkflows } from "./codeWorkflows.ts";
+import {
+  isSameWorkflowQuestions,
+  readWorkflowQuestions,
+  startableWorkflows,
+} from "./codeWorkflows.ts";
 
 const laptop = EnvironmentId.make("laptop");
 /** What a server sends while no engine runs. */
@@ -45,6 +49,18 @@ it("tells a list that has yet to come from one that could not be read", () => {
   expect(read(true, null)).toEqual({ ...nothing, loading: [laptop] });
   expect(read(true, null, true)).toEqual({ ...nothing, unread: [laptop] });
   expect(read(undefined, null)).toEqual(nothing);
+});
+
+it("tells a question of a run that is paused, or no longer, from the same one before", () => {
+  const listed = (status: WorkflowRun["status"]) => {
+    const runs = running.runs.map((run) => ({ ...run, status }));
+    const snapshot = { ...running, runs };
+    return readWorkflowQuestions([
+      { environmentId: laptop, isAllowed: true, snapshot, hasFailed: false },
+    ]);
+  };
+  expect(isSameWorkflowQuestions(listed("waiting"), listed("running"))).toBe(true);
+  expect(isSameWorkflowQuestions(listed("paused"), listed("waiting"))).toBe(false);
 });
 
 it("says when a list leaves questions out", () => {

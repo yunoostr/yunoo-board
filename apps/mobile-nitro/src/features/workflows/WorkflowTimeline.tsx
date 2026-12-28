@@ -6,6 +6,7 @@ import {
   workflowResultLines,
   workflowBeatProblem,
   workflowRunNow,
+  workflowStepCutText,
   workflowStepTime,
   workflowWithdrawal,
   type WorkflowBeat,
@@ -302,7 +303,9 @@ export function WorkflowTimeline(props: {
           ? beat.kind === "sleep" || beat.kind === "wait" || beat.kind === "queue"
             ? "quiet"
             : "working"
-          : "done";
+          : beat.status === "cut"
+            ? "ended"
+            : "done";
   const verbOf = (beat: WorkflowBeat): string | null => {
     if (beat.status !== "running") return null;
     if (asks(beat)) return props.question(beat) === null ? null : needsYou();
@@ -327,6 +330,7 @@ export function WorkflowTimeline(props: {
     if (beat.status === "failed")
       return workflowOneLine(workflowBeatProblem(beat, m) ?? m(msg("failed")));
     if (beat.status === "running") return null;
+    if (beat.status === "cut") return workflowStepCutText(beat, m);
     switch (beat.kind) {
       case "agent": {
         const said = workflowAgentSummary(beat).said;
@@ -365,7 +369,9 @@ export function WorkflowTimeline(props: {
   };
   // The page has no ticking clock, so a step under way shows no time.
   const timeOf = (beat: WorkflowBeat) =>
-    beat.status === "running" ? null : workflowStepTime(beat.endMs - beat.startMs, m, locale);
+    beat.status === "running" || beat.status === "cut"
+      ? null
+      : workflowStepTime(beat.endMs - beat.startMs, m, locale);
 
   const beatRow = (beat: WorkflowBeat, sub = false) => {
     const name = beat.childRun?.title ?? beat.name;
@@ -452,6 +458,7 @@ export function WorkflowTimeline(props: {
           beat.kind !== "wait" &&
           beat.kind !== "queue",
       );
+      const isCut = row.beats.some((beat) => beat.status === "cut");
       const startMs = Math.min(...row.beats.map((beat) => beat.startMs));
       const endMs = Math.max(...row.beats.map((beat) => beat.endMs));
       items.push({
@@ -470,12 +477,14 @@ export function WorkflowTimeline(props: {
                       ? "quiet"
                       : row.beats.some((beat) => beat.status === "failed")
                         ? "failed"
-                        : "done"
+                        : isCut
+                          ? "ended"
+                          : "done"
               }
               name={m(msg`${{ count: row.beats.length }} in parallel`)}
               aside={null}
               verb={working ? m(msg`${{ count: running }} running`) : null}
-              time={running > 0 ? null : workflowStepTime(endMs - startMs, m, locale)}
+              time={running > 0 || isCut ? null : workflowStepTime(endMs - startMs, m, locale)}
             />
             <View>
               {row.beats.map((beat, index) => {

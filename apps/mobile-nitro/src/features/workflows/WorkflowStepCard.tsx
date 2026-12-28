@@ -12,6 +12,7 @@ import {
   buildWorkflowFeed,
   buildWorkflowTimeline,
   workflowRunChildren,
+  workflowStepCutText,
   isOwnWorkflowAnswer,
   workflowAgentSummary,
   workflowAnswer,
@@ -249,7 +250,9 @@ export function BeatCard(props: {
             ? m(msg({ context: "workflow step status" })`Working`)
             : beat.status === "failed"
               ? m(msg({ context: "workflow step status" })`Failed`)
-              : m(msg({ context: "workflow step status" })`Done`)}
+              : beat.status === "cut"
+                ? workflowStepCutText(beat, m)
+                : m(msg({ context: "workflow step status" })`Done`)}
         </Text>
       </View>
       {answer === null ? null : (
@@ -331,6 +334,7 @@ export const workflowRunFeedOf = (
       run: node.run,
       steps: detail.steps,
       children: workflowRunChildren(node, detail),
+      questions: node.questions,
       nowMs: Date.parse(node.run.updatedAt),
     }),
   );

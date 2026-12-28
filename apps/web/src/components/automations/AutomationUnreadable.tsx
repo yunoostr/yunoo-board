@@ -119,6 +119,7 @@ export function AutomationUnreadable(props: {
           {onRestarted === null ? null : (
             <Button
               size="sm"
+              variant="outline"
               disabled={busy}
               onClick={() => void askThenRestart(summary, onRestarted)}
             >

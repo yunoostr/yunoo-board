@@ -113,12 +113,18 @@ const setup = Effect.fnUntraced(function* (
     answers: Array<string>;
     /** Why the engine takes no answer. */
     refusal?: string;
+    /** It takes none as the run cannot go on: whether it is only not loaded yet. */
+    held?: boolean;
   } = {
     at: "open",
     answers: [],
   };
   /** What does not run now though it should. */
-  const health = { stopped: false, aside: new Map<string, "unreadable" | "broken">() };
+  const health = {
+    stopped: false,
+    aside: new Map<string, "unreadable" | "broken">(),
+    unread: false,
+  };
   const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
@@ -218,9 +224,11 @@ const setup = Effect.fnUntraced(function* (
                     : [],
               }),
         answer: (_runId, name) =>
-          asked.refusal === undefined
-            ? Effect.sync(() => void asked.answers.push(name))
-            : Effect.fail(new Workflows.WorkflowInputError({ problem: asked.refusal })),
+          asked.held !== undefined
+            ? new Workflows.WorkflowAnswerHeldError({ workflow: "w", isLoading: asked.held })
+            : asked.refusal === undefined
+              ? Effect.sync(() => void asked.answers.push(name))
+              : Effect.fail(new Workflows.WorkflowInputError({ problem: asked.refusal })),
         cancelQueued: (runId) =>
           Effect.sync(() => {
             cancelled.push(runId);
@@ -2326,9 +2334,11 @@ describe("an issue that changes", () => {
             deadline: null,
           },
         });
-        const answer = runs
-          .answer({ id: "held-0:ok", approve: true }, { label: "test", sessionId: "s" })
-          .pipe(Effect.result);
+        const answered = runs.answer(
+          { id: "held-0:ok", approve: true },
+          { label: "test", sessionId: "s" },
+        );
+        const answer = Effect.result(answered);
         const errorOf = (result: Effect.Success<typeof answer>) =>
           result._tag === "Failure" ? result.failure._tag : "taken";
         const waited = (seconds: number) =>
@@ -2353,6 +2363,27 @@ describe("an issue that changes", () => {
         );
         assert.deepInclude(stuck, { _tag: "AutomationRunError", code: "cannotGoOn" });
         health.aside.delete(tag);
+        // Not known, and what runs could not be read: it may only not be loaded yet.
+        const codeOf = Effect.map(Effect.flip(answered), (error) =>
+          "code" in error ? error.code : error._tag,
+        );
+        const codeAfter = Effect.gen(function* () {
+          const answering = yield* Effect.forkChild(codeOf);
+          yield* TestClock.adjust("10 seconds");
+          return yield* Fiber.join(answering);
+        });
+        asked.at = "retired";
+        assert.strictEqual(yield* codeAfter, "cannotGoOn");
+        health.unread = true;
+        assert.strictEqual(yield* codeAfter, "notLoadedYet");
+        health.unread = false;
+        // The version went between the look and the answer: said as when it is seen first.
+        asked.at = "open";
+        asked.held = false;
+        assert.strictEqual(yield* codeOf, "cannotGoOn");
+        asked.held = true;
+        assert.strictEqual(yield* codeOf, "notLoadedYet");
+        delete asked.held;
         asked.at = "soon";
         assert.deepStrictEqual(asked.answers, []);
         const held = yield* Effect.forkChild(answer);

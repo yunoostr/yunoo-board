@@ -60,6 +60,14 @@ export class WorkflowRunNotFoundError extends Schema.TaggedError<WorkflowRunNotF
   }
 }
 
+/**
+ * Whether an engine only stands in for one that did not start. What it runs is not what was asked
+ * for, or nothing at all, so what it does not know is not taken for removed.
+ */
+export const StandsIn = Context.Reference<boolean>("yunoo/workflows/StandsIn", {
+  defaultValue: () => false,
+});
+
 export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()(
   "WorkflowInputError",
   {
@@ -78,6 +86,22 @@ export const ANSWERED_ALREADY =
   "This question already has another answer, so this one was not taken.";
 /** Why an answer is refused when its question ended without one: withdrawn, expired or cancelled. */
 export const QUESTION_CLOSED = "This question is closed, so the answer was not taken.";
+
+/** An answer to a run that cannot go on now: it was not taken, and the question stays open. */
+export class WorkflowAnswerHeldError extends Schema.TaggedError<WorkflowAnswerHeldError>()(
+  "WorkflowAnswerHeldError",
+  {
+    workflow: Schema.String,
+    /** Its version may only not be loaded yet: it is read again by itself, in a moment. */
+    isLoading: Schema.Boolean,
+  },
+) {
+  override get message(): string {
+    return this.isLoading
+      ? "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment."
+      : "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.";
+  }
+}
 
 /** A hook that has started as many runs as it may for now. */
 export class WorkflowHookBusyError extends Schema.TaggedError<WorkflowHookBusyError>()(
@@ -150,10 +174,14 @@ export class Workflows extends Context.Service<
         /**
          * Refuses the signal instead of keeping it when nothing is left to take it: its question
          * is closed, or its run is over or unknown. The answer a question has is a retry of it.
+         * An answer to a run that cannot go on now is refused too, and its question stays open.
          */
         readonly refusesLate?: boolean | undefined;
       },
-    ) => Effect.Effect<"delivered" | "buffered" | "already_delivered", WorkflowInputError>;
+    ) => Effect.Effect<
+      "delivered" | "buffered" | "already_delivered",
+      WorkflowInputError | WorkflowAnswerHeldError
+    >;
     /**
      * Answer the question a run asks a person. One answer per time it is asked: the same one
      * again, a double click, changes nothing, and any other is refused. None is kept for later.
@@ -164,7 +192,7 @@ export class Workflows extends Context.Service<
       value: Schema.Json,
       /** Who answered, as the server knows them; kept with the answer. */
       answeredBy?: { readonly label: string; readonly sessionId?: string | undefined },
-    ) => Effect.Effect<void, WorkflowInputError>;
+    ) => Effect.Effect<void, WorkflowInputError | WorkflowAnswerHeldError>;
     /**
      * Run a paused run's failed step again: false when it was not paused, or no longer `at`. With
      * `isStepDone`, take that step as done instead: false too when its failure is not `skippable`.

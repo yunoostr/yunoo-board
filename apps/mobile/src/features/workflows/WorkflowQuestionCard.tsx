@@ -5,8 +5,10 @@ import {
 import {
   isWorkflowRefusal,
   isWorkflowRequestError,
+  workflowAnswerHeldText,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
+  workflowPausedQuestionText,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
 } from "@yunoo/client-runtime/workflows";
@@ -33,6 +35,8 @@ export function WorkflowQuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
   readonly canAnswer: boolean;
+  /** Its run is paused, so an answer is not all it needs to go on. */
+  readonly isPaused: boolean;
   /** Nothing can be sent for now, which the screen says. */
   readonly isHeld?: boolean;
   /** Null where this device cannot open the question's thread. */
@@ -83,13 +87,19 @@ export function WorkflowQuestionCard(props: {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
     if (isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true)) {
       Dialog.alert(title, workflowAnswerNotTakenText({ title: view.title, isAnswered }, m));
-    } else if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure)) {
+      return;
+    }
+    if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure)) {
       // Sent and never answered, it may have been taken: another one is then refused.
       Dialog.alert(
         gt`No answer came`,
         `${m(ENVIRONMENT_REQUEST_INTERRUPTED)} ${gt`Look at where the run is before you try again.`}`,
       );
-    } else reportFailure(title, result);
+      return;
+    }
+    const held = workflowAnswerHeldText(failure, m);
+    if (held !== null) Dialog.alert(title, held);
+    else reportFailure(title, result);
   };
   const thread = question.thread;
   return (
@@ -121,6 +131,9 @@ export function WorkflowQuestionCard(props: {
           onPress={() => void tryOpenExternalUrl(link.url)}
         />
       ))}
+      {props.isPaused ? (
+        <Text className="text-sm text-foreground-muted">{workflowPausedQuestionText(m)}</Text>
+      ) : null}
       <View className="gap-2 pt-1">
         {view.choices.map((choice, index) => (
           <View key={choice.value} className="gap-1">

@@ -1,3 +1,4 @@
+import { WORKFLOW_RUN_CUT_OFF } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -11,6 +12,7 @@ import type * as Sharding from "effect/cluster/Sharding";
 import * as Snowflake from "effect/cluster/Snowflake";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { isOutageCause } from "./storageWait.ts";
 import type * as WorkflowStore from "./WorkflowStore.ts";
 
 /**
@@ -19,8 +21,9 @@ import type * as WorkflowStore from "./WorkflowStore.ts";
  * say that it goes on. Every version with a run is known now, so no other run is cut off.
  */
 const defectFor = (entityType: string) => `Entity type '${entityType}' not registered`;
-export const CUT_OFF =
-  "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.";
+/** Whether an error is that defect, of whatever type. */
+export const isUnregistered = (error: unknown) =>
+  error instanceof Error && /^Entity type 'Workflow\/.*' not registered$/s.test(error.message);
 
 const isDefect = Schema.is(
   Schema.Struct({
@@ -35,6 +38,7 @@ const isDefect = Schema.is(
 );
 const HEARD_LOOK_EVERY = "25 millis";
 const HEARD_LOOKS = 80;
+const isNamed = Schema.is(Schema.Struct({ name: Schema.String }));
 /** All that is sent to a run: its start, its steps, what wakes it. */
 const TAGS = ["run", "activity", "deferred", "resume"] as const;
 
@@ -56,16 +60,23 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
     });
     const found: Array<{
       readonly tag: (typeof TAGS)[number];
+      /** Of what wakes the run, or of a step. */
+      readonly name: string | null;
       readonly request: Snowflake.Snowflake;
       readonly reply: Snowflake.Snowflake;
     }> = [];
     for (const tag of TAGS) {
-      for (const { requestId } of yield* messages.requestsForAddress({ address, tag })) {
+      for (const { requestId, payload } of yield* messages.requestsForAddress({ address, tag })) {
         const request = Snowflake.Snowflake(requestId);
         const reply = (yield* messages.repliesForUnfiltered([request])).at(-1);
         if (reply?._tag !== "WithExit" || !isDefect(reply.exit)) continue;
         if (reply.exit.cause[0].defect.message !== defectFor(entityType)) continue;
-        found.push({ tag, request, reply: Snowflake.Snowflake(reply.id) });
+        found.push({
+          tag,
+          name: isNamed(payload) ? payload.name : null,
+          request,
+          reply: Snowflake.Snowflake(reply.id),
+        });
       }
     }
     return found;
@@ -128,7 +139,8 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
   /**
    * Puts right the runs cut off before, once their version is known: those that only ask go on
    * asking, and the others are paused, for a person to resume or stop. Done again, it finds none.
-   * One that cannot be read is left as it is, and those after it are still put right.
+   * One that cannot be read is left as it is, and those after it are still put right. An outage ends
+   * it, to be done again.
    */
   const recover = Effect.fn("cutOffRuns.recover")(function* (
     isKnown: (engineTag: string) => boolean,
@@ -145,21 +157,33 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
               const found = yield* cutOff(run.run_id, run.engine_tag);
               // Asleep and sound, a run is woken by what it waits for: only that can be missing.
               const claimed = yield* store.waitsClaimed(run.run_id);
+              // The end of a sleep comes once: cut off, its step sleeps for good.
+              const asleep = new Set(
+                (yield* store.steps(run.run_id))
+                  .filter((step) => step.status === "running")
+                  .flatMap(({ name }) => [
+                    `DurableClock/sleep/${name}`,
+                    `DurableClock/again/${name}`,
+                  ]),
+              );
               const isStuck = found.some(
-                ({ tag }) => tag === "run" || (tag === "deferred" && claimed.length > 0),
+                ({ tag, name }) =>
+                  tag === "run" ||
+                  (tag === "deferred" &&
+                    (claimed.length > 0 || (name !== null && asleep.has(name)))),
               );
               if (!isStuck) return "sound" as const;
               if (found.every(({ tag }) => tag === "run") && (yield* onlyAsks(run))) {
                 yield* takeBack(run.run_id, run.engine_tag);
                 return "resumed" as const;
               }
-              yield* store.runPaused(run.run_id, CUT_OFF, true);
+              yield* store.runPaused(run.run_id, WORKFLOW_RUN_CUT_OFF, true);
               return "left" as const;
             }),
           )
           .pipe(
             Effect.catchCauseIf(
-              (cause) => !Cause.hasInterruptsOnly(cause),
+              (cause) => !Cause.hasInterruptsOnly(cause) && !isOutageCause(cause),
               () => Effect.succeed("unread" as const),
             ),
           );

@@ -14,6 +14,7 @@ import {
   type EnvironmentId,
   type IssueTrackerConnectionList,
   ProjectId,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowMovedOnError,
   WorkflowRequestError,
   type WorkflowRunDetail,
@@ -1205,6 +1206,18 @@ it.each([
     .element(panel().getByText("What the step was going to write", { exact: true }))
     .toBeVisible();
   await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
+});
+
+it("says of a run cut off that it was, and leaves it to be resumed or stopped", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })], {
+    detail: WORKFLOW_RUN_CUT_OFF,
+  });
+  await using screen = await render(<RoutedRun />);
+  const status = screen.getByRole("status");
+  await expect.element(status.getByText(/the run was cut off/)).toBeVisible();
+  await expect.element(status.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await expect.element(status.getByRole("button", { name: "Stop" })).toBeEnabled();
 });
 
 it("resumes a run that stopped with none of its steps failed", async () => {

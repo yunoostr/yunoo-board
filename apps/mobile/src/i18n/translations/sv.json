@@ -4821,6 +4821,17 @@
   "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
   "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
+  "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
+  "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
+  "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
+  "87920397c2e5ad86": "avbrutet",
+  "bc846861972cf58a": "fortsätter när körningen återupptas",
+  "f1e5e7a99066b24d": [
+    "Du svarade ”",
+    ["choice"],
+    "”. Körningen är pausad: öppna den och återuppta den så att den fortsätter."
+  ],
+  "10256428c985af64": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv. Om du återupptar den fortsätter den där den var, och ett steg som avbröts görs om från början. Du kan också stoppa den.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
     ["title"],
@@ -10823,10 +10834,11 @@
   "67a966484d97b659": "Den här körningen kunde inte läsas.",
   "4d3ee612c6df8636": "Dess steg går inte längre att läsa, så den kan varken starta eller ändras.",
   "cde6955250dd1472": "Annars kan du ta bort den på en dator och skapa den på nytt.",
-  "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
+  "508bb74d3556ae3d": "Den här automatiseringen kan inte starta.",
+  "e4617689f20149d9": "Den här automatiseringen kan inte starta, inte ens påslagen.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
-  "0ae0079e2f49c924": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du publicerar den igen.",
   "eacca31652046dff": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du ändrar stegen och publicerar den.",
+  "aeb83282444e3fca": "Publicera den annars igen.",
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
     "Den är på, men den senaste körningen stannade: steget ”",

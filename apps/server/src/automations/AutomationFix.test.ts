@@ -188,7 +188,7 @@ const served = Effect.fnUntraced(function* <A, E>(
       ),
       Layer.provide(
         Layer.mock(WorkflowDefinitions)({
-          health: Effect.succeed({ stopped: false, aside: new Map() }),
+          health: Effect.succeed({ stopped: false, aside: new Map(), unread: false }),
         }),
       ),
       Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),

@@ -2604,7 +2604,8 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
     /**
      * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
      * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, `startUnknown`.
-     * Why a step was not closed: `stepStarting`; an answer not taken: `cannotGoOn`. Read as text.
+     * Why a step was not closed: `stepStarting`; an answer not taken: `cannotGoOn`,
+     * `notLoadedYet`. Read as text.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

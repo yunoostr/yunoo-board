@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { WorkflowRun, WorkflowStep, WorkflowStepFailure } from "@yunoo/contracts";
-import { WorkflowMovedOnError } from "@yunoo/contracts";
+import { WORKFLOW_RUN_CUT_OFF, WorkflowMovedOnError } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
@@ -100,7 +100,13 @@ vi.mock("./WorkflowStepCard", async () => {
     useWorkflowThreadOpener: () => () => null,
     workflowRunFeedOf: (node: { run: WorkflowRun }, detail: { steps: WorkflowStep[] }) =>
       buildWorkflowFeed(
-        buildWorkflowTimeline({ run: node.run, steps: detail.steps, children: [], nowMs: 0 }),
+        buildWorkflowTimeline({
+          run: node.run,
+          steps: detail.steps,
+          children: [],
+          questions: [],
+          nowMs: 0,
+        }),
       ),
   };
 });
@@ -222,6 +228,16 @@ it("says why a step stopped and where it can be corrected", () => {
   using screen = shown();
   expect(screen.page.textContent).toContain("Could not comment on the issue");
   expect(screen.page.textContent).toContain("open this run from its automation, on a computer.");
+  expect(screen.button("Resume now").disabled).toBe(false);
+});
+
+it("says of a run cut off that resuming it does the cut step again", () => {
+  server.run = { ...pausedRun, detail: WORKFLOW_RUN_CUT_OFF };
+  const { failure: _failure, ...step } = failedStep({ code: "failed" });
+  server.steps = [{ ...step, status: "running", detail: null, endedAt: null }];
+  using screen = shown();
+  expect(screen.page.textContent).toContain("a step that was cut off is done again");
+  expect(screen.page.textContent).not.toContain(WORKFLOW_RUN_CUT_OFF);
   expect(screen.button("Resume now").disabled).toBe(false);
 });
 

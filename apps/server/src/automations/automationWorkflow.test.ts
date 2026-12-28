@@ -152,7 +152,7 @@ const harness = Effect.fnUntraced(function* (
         ),
         Layer.provide(
           Layer.mock(WorkflowDefinitions)({
-            health: Effect.succeed({ stopped: false, aside: new Map() }),
+            health: Effect.succeed({ stopped: false, aside: new Map(), unread: false }),
           }),
         ),
         Layer.provideMerge(
