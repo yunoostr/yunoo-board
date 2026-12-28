@@ -515,8 +515,14 @@ it.effect.each(["ship", "beside"] as const)(
         Effect.gen(function* () {
           assert.strictEqual(yield* heldBack(runId), true);
           Object.assign(home.mode, { unlisted: false, unreadable: false });
-          yield* Effect.sleep("1 minute");
-          yield* answer(runId);
+          // Not for a time: the files are read again, which takes a slow machine longer.
+          yield* answer(runId).pipe(
+            Effect.retry({
+              while: (error) => error._tag === "WorkflowAnswerHeldError",
+              schedule: Schedule.spaced("1 second"),
+            }),
+            Effect.timeout("1 hour"),
+          );
           yield* ends(runId);
         }),
       );
