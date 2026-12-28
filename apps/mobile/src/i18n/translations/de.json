@@ -11024,6 +11024,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Was er zurückgab",
+  "7fca4f2e7626d5a2": "Geplante Zeit",
+  "9f4ebe9509570018": "Verspätet gestartet",
+  "ccdca51f0b3f2031": "Gestartet von",
+  "b8015854d3985163": "Startzeit",
   "43b09b5c335f7564": "Eine Antwort",
   "d2d98313911a1fe2": "Was er gesendet hat",
   "7fc107b7cd837e7b": "Sieht nicht, was sie beobachtet: Ihr Konto ist nicht verbunden",
@@ -15144,6 +15148,31 @@
   "d9c283284cecdf6e": "Er startet von selbst.",
   "47b0970bc42e7973": ["Er startet von selbst nach „", ["title"], "“."],
   "998820b1e263786a": ["Er startet von selbst nach diesen ", ["count"], " Threads."],
+  "819c73af4bf26c6c": [
+    "Er startet von selbst, sobald diese ",
+    ["count"],
+    " Threads fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt."
+  ],
+  "b9eb994f8b8859d1": ["Er startet von selbst, sobald du „", ["title"], "“ erledigst."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er startet von selbst, sobald der Pull Request von „",
+          ["title"],
+          "“ gemergt ist."
+        ],
+        "other": [
+          "Er startet von selbst, sobald die Pull Requests von „",
+          ["title"],
+          "“ gemergt sind."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Diese Threads würden aufeinander warten: ", ["threads"], "."],
   "7fe5aba70155eded": "Fertig",
   "9102cb28311fb590": "Im Review",
   "f12df4b987296293": "Gestoppt",

@@ -5,6 +5,7 @@ import {
   ProjectId,
   RunId,
   ThreadId,
+  type ThreadPullRequestLink,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -13,6 +14,7 @@ import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   awaitableThreads,
   queuedThreadLinkLabel,
+  queuedThreadLoopSentence,
   queuedThreadSentence,
   queuedThreadTitle,
   queuedThreadView,
@@ -55,6 +57,37 @@ const running = {
   latestRunId: RunId.make("run-1"),
   status: "running",
 } satisfies Partial<OrchestrationV2ThreadShell>;
+const replied = {
+  latestRunId: RunId.make("run-1"),
+  status: "completed",
+} satisfies Partial<OrchestrationV2ThreadShell>;
+const AT = "2026-12-28T10:00:00.000Z";
+const pullRequest = (
+  number: number,
+  state: "open" | "draft" | "merged" | "closed" | "unread",
+): ThreadPullRequestLink => ({
+  host: "github.com",
+  repository: "owner/repository",
+  number,
+  url: `https://github.com/owner/repository/pull/${number}`,
+  source: "agent",
+  linkedAt: "2026-12-28T09:00:00.000Z",
+  stack: null,
+  snapshot:
+    state === "unread"
+      ? null
+      : {
+          state: state === "draft" ? "open" : state,
+          title: "Ship it",
+          headBranch: "feature",
+          baseBranch: "main",
+          isDraft: state === "draft",
+          updatedAt: AT,
+          syncedAt: AT,
+          closedAt: state === "merged" || state === "closed" ? AT : null,
+          mergedAt: state === "merged" ? AT : null,
+        },
+});
 const asks = { hasPendingUserInput: true };
 const bot = { name: "Basile" };
 
@@ -196,6 +229,59 @@ describe("why a queued thread has not started", () => {
     expect(says(opened, others)).toEqual(expected);
   });
 
+  const SETTLE = "It starts by itself once you settle “Alpha”.";
+  const MERGE = "It starts by itself once the pull request of “Alpha” is merged.";
+  const AFTER = "It starts by itself after “Alpha”.";
+  it.each<[string, Partial<OrchestrationV2ThreadShell>, string]>([
+    ["replied", replied, SETTLE],
+    ["was stopped", { ...replied, status: "interrupted" }, SETTLE],
+    ["never ran", {}, SETTLE],
+    ["replied, with a pull request open", { pullRequests: [pullRequest(1, "open")] }, MERGE],
+    ["replied, with a draft", { pullRequests: [pullRequest(1, "draft")] }, MERGE],
+    ["replied, with one not read yet", { pullRequests: [pullRequest(1, "unread")] }, MERGE],
+    [
+      "replied, with one merged and one open",
+      { pullRequests: [pullRequest(1, "merged"), pullRequest(2, "open")] },
+      MERGE,
+    ],
+    [
+      "replied, with two open",
+      { pullRequests: [pullRequest(1, "open"), pullRequest(2, "open")] },
+      "It starts by itself once the pull requests of “Alpha” are merged.",
+    ],
+    [
+      "was settled with a pull request open",
+      { settledOverride: "settled", pullRequests: [pullRequest(1, "open")] },
+      MERGE,
+    ],
+    ["works", running, AFTER],
+    [
+      "works on an open pull request",
+      { ...running, pullRequests: [pullRequest(1, "open")] },
+      AFTER,
+    ],
+    // The server has yet to say these.
+    ["was just settled", { ...replied, settledOverride: "settled" }, AFTER],
+    ["saw its pull request close", { pullRequests: [pullRequest(1, "closed")] }, AFTER],
+  ])("says what is left to do when the thread it waits for %s", (_, alpha, sentence) => {
+    expect(says(queued("Address", ["Alpha"]), [thread("Alpha", alpha)])).toEqual({
+      title: "Queued",
+      sentence,
+      opens: null,
+    });
+  });
+
+  it("says what is left to do when one of several threads is at rest", () => {
+    const opened = queued("Address", ["Alpha", "Cart"]);
+    const cart = thread("Cart", running);
+    const done =
+      "It starts by itself once these 2 threads are done: pull request merged or, without one, thread settled.";
+    expect(says(opened, [thread("Alpha", replied), cart]).sentence).toBe(done);
+    expect(
+      says(opened, [thread("Alpha", { pullRequests: [pullRequest(1, "open")] }), cart]).sentence,
+    ).toBe(done);
+  });
+
   it("no longer cares for a question in an awaited thread that is done", () => {
     const opened = queued("Address", ["Accounts", "Cart"], {
       type: "threads",
@@ -267,6 +353,23 @@ describe("the threads beside a queued one", () => {
   it("shows nothing once the thread started", () => {
     expect(queuedThreadView(thread("Address", { ...running, queue: null }), [])).toBeNull();
   });
+});
+
+it("names the threads that would wait for each other, as the server does", () => {
+  const address = queued("Address", ["Accounts"]);
+  const threads = [
+    address,
+    queued("Cart", ["Address"]),
+    queued("Emails", ["Cart"]),
+    queued("Dropped", ["Address"], { type: "removed" }),
+    thread("Accounts", running),
+  ];
+  const loop = (...waitsFor: ReadonlyArray<string>) =>
+    queuedThreadLoopSentence(address, waitsFor.map(id), threads);
+  expect(loop("Accounts", "Emails")).toBe(
+    "These threads would wait for each other: “Address” → “Emails” → “Cart” → “Address”.",
+  );
+  expect(loop("Accounts", "Dropped")).toBeNull();
 });
 
 it("offers the threads that can still finish, the closest first", () => {
