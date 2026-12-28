@@ -223,6 +223,8 @@ interface Version {
   readonly definition: WorkflowDefinition;
   readonly engine: EngineWorkflow;
   readonly run: Runner;
+  /** What a run under way compares, to know that it has new code to take. */
+  readonly code: WorkflowDefinition;
 }
 interface Hook {
   readonly hookId: string;
@@ -2030,12 +2032,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     for (const definition of [...startable, ...unknown]) {
       const tag = engineTag(definition);
       const before = current?.byTag.get(tag);
-      // The same one still: its runs have nothing to begin again for.
-      if (before?.definition === definition) byTag.set(tag, before);
-      else {
-        const engine = entities.get(tag) ?? engineWorkflow(definition);
-        byTag.set(tag, { definition, engine, run: runnerOf(definition) });
-      }
+      const isSame =
+        definition.fixed && !definition.parked && before !== undefined && !before.definition.parked;
+      byTag.set(tag, {
+        definition,
+        engine: entities.get(tag) ?? engineWorkflow(definition),
+        run: runnerOf(definition),
+        code: isSame ? before.code : definition,
+      });
     }
     const triggers = [...newest.values()].flatMap((definition) =>
       definition.triggers.map((trigger) => ({ definition, trigger })),
@@ -2102,20 +2106,20 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const register = Effect.fnUntraced(function* ({ engine }: Version) {
     const tag = engine._tag;
     if (entities.has(tag)) return;
-    const runner = () => current?.byTag.get(tag)?.run;
+    const version = () => current?.byTag.get(tag);
     const entityScope = yield* Scope.fork(entitiesScope);
     yield* cluster
       .register(engine, (payload, runId) =>
         Effect.suspend(() => {
-          const run = runner();
-          if (run === undefined) return rest;
+          const began = version();
+          if (began === undefined) return rest;
           // Once old it stays so, whatever comes back: a step that began would be cut.
           let isOld = false;
           const onNewest = Effect.suspend(() => {
-            isOld ||= runner() !== run;
+            isOld ||= version()?.code !== began.code;
             return isOld ? restAfterSteps : Effect.void;
           });
-          return Effect.onExit(run(payload, runId, onNewest), () =>
+          return Effect.onExit(began.run(payload, runId, onNewest), () =>
             isOld ? goOn(engine, runId) : Effect.void,
           );
         }),

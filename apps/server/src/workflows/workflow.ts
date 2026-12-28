@@ -1068,6 +1068,8 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly onCancel?: (runId: string) => WorkflowStore.Beside;
   /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
   readonly parked?: true;
+  /** What it does never changes, however often it is made: a run under way has nothing to take. */
+  readonly fixed?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.
   readonly body: (
     payload: never,

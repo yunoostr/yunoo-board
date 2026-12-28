@@ -426,11 +426,12 @@ export interface MoreDefinitions {
   /** False leaves the folder alone: no file loads, and none is watched. */
   readonly files: boolean;
   /**
-   * What runs beside the files' definitions, which some may start. When it fails, those it gave
-   * last run on and it is asked again. One that is not sound keeps none of the others out.
+   * What runs beside the files' definitions. When it fails, those it gave last run on and it is
+   * asked again. One that is not sound keeps none of the others out. `runs` gives all that runs by
+   * then, for a run that starts one: it can be under way as the files change.
    */
   readonly definitions: (
-    files: ReadonlyArray<WorkflowDefinition>,
+    runs: () => ReadonlyArray<WorkflowDefinition>,
   ) => Effect.Effect<ReadonlyArray<WorkflowDefinition | UnsoundDefinition>, AutomationStorageError>;
   /** The workflows `definitions` gives, whose runs no file is asked to keep. */
   readonly owns: (workflow: string) => boolean;
@@ -515,6 +516,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** The engine of `ready`, when it can go over to other definitions without stopping. */
   let live: Workflows.LiveVersions["Service"] | undefined;
   let running: ReadonlyArray<WorkflowDefinition> = [];
+  /** What runs can start: known before the engine is up, as a run can go on while it comes up. */
+  let startable: ReadonlyArray<WorkflowDefinition> = [];
   /** What the last engine that took what was asked of it ran. */
   let lastRan: ReadonlyArray<WorkflowDefinition> = [];
   let imported = false;
@@ -610,6 +613,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   ) {
     const scope = yield* Scope.fork(outer);
     const layerEngine = yield* engine;
+    startable = definitions;
     imported = true;
     const built = yield* Effect.suspend(() =>
       Layer.buildWithScope(layerEngine(definitions), scope),
@@ -713,6 +717,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     const taken = yield* Effect.exit(live.replace(definitions));
     if (Exit.isSuccess(taken)) {
       running = definitions;
+      startable = definitions;
       lastRan = definitions;
       failing = undefined;
       failedWith = undefined;
@@ -777,18 +782,20 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     return sound;
   });
   const withMore = (files: ReadonlyArray<WorkflowDefinition>) =>
-    more.definitions(files).pipe(
-      Effect.flatMap(soundOf),
-      Effect.map((read) => {
-        others = read;
-        unread = false;
-      }),
-      Effect.catchCause((cause) => {
-        unread = true;
-        return Effect.logWarning("The automations to run could not be read", cause);
-      }),
-      Effect.map(() => [...files, ...others]),
-    );
+    more
+      .definitions(() => startable.filter((each) => !more.owns(each.name)))
+      .pipe(
+        Effect.flatMap(soundOf),
+        Effect.map((read) => {
+          others = read;
+          unread = false;
+        }),
+        Effect.catchCause((cause) => {
+          unread = true;
+          return Effect.logWarning("The automations to run could not be read", cause);
+        }),
+        Effect.map(() => [...files, ...others]),
+      );
 
   // With no engine up no run can move, so the runs last seen still need their versions.
   let lastUnfinished: Effect.Success<Workflows.Workflows["Service"]["unfinished"]> = [];
@@ -1621,7 +1628,7 @@ export const layer = Layer.effectContext(
     // One engine runs both: workflow files once allowed, automations only with their switch on.
     // Those that hold a scheduled task run all the same: that switch is not about tasks.
     let mode = { files: false, automations: false, isUp: false };
-    const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
+    const automationDefinitions: MoreDefinitions["definitions"] = (runs) =>
       mode.isUp
         ? automations.runnable.pipe(
             Effect.map((versions) => versions.filter(({ isTask }) => mode.automations || isTask)),
@@ -1635,7 +1642,7 @@ export const layer = Layer.effectContext(
                       inbox,
                       tasks,
                       workflowOf: (name) =>
-                        files
+                        runs()
                           .filter((definition) => definition.name === name)
                           .toSorted((left, right) => right.version - left.version)[0],
                     });

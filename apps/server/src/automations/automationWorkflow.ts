@@ -1384,6 +1384,8 @@ export const automationDefinition = (input: {
   );
   return {
     ...definition,
+    // A version keeps its steps for good: a change makes another one.
+    fixed: true,
     // Its own tries come first: the owner hears of a failure once only they can do something.
     onPause: (payload: AutomationRunInput | Fired, pause) => {
       if (pause.resumes) return Effect.succeed(Effect.void);

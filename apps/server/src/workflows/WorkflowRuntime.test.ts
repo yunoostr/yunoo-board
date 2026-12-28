@@ -605,7 +605,7 @@ it.effect("a watcher follows on when definitions beside the files change", () =>
     const { runtime } = yield* setup(undefined, undefined, undefined, undefined, {
       files: true,
       definitions: (files) =>
-        Effect.sync(() => (turnedOn ? files.map((file) => ({ ...file, name: "beside" })) : [])),
+        Effect.sync(() => (turnedOn ? files().map((file) => ({ ...file, name: "beside" })) : [])),
       owns: (workflow) => workflow === "beside",
       changes: Stream.fromQueue(changes),
     });
