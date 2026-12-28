@@ -25102,6 +25102,13 @@
     " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
   ],
   "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "358b0e4fc863e253": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt. Danach wird wieder auf ",
+    ["machine"],
+    " gewartet."
+  ],
   "ec3dfc92e5d64016": [
     "Der Thread dieses Schritts ist nicht mehr auf ",
     ["machine"],

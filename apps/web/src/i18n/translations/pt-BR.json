@@ -24968,6 +24968,13 @@
     " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
   ],
   "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Verifique em ",
+    ["machine"],
+    " antes de retomar. Ao retomar, volta-se a esperar por ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "A thread desta etapa não está mais em ",
     ["machine"],

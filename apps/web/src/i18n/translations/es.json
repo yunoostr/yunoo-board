@@ -24964,6 +24964,13 @@
     " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
   ],
   "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Mira en ",
+    ["machine"],
+    " antes de reanudar. Al reanudar, se vuelve a esperar a ",
+    ["machine"],
+    "."
+  ],
   "ec3dfc92e5d64016": [
     "El hilo de este paso ya no está en ",
     ["machine"],

@@ -14697,6 +14697,13 @@
     " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
   ],
   "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "358b0e4fc863e253": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar. Sedan väntar körningen på ",
+    ["machine"],
+    " igen."
+  ],
   "ec3dfc92e5d64016": [
     "Stegets tråd finns inte längre på ",
     ["machine"],

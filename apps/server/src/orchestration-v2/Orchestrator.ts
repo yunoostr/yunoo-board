@@ -489,6 +489,27 @@ export interface OrchestratorV2Shape {
     },
     OrchestratorV2Error
   >;
+  /**
+   * The runs that go back to the message `messageId`, or else to the one that the named run began
+   * with: the run it began, those that took it up after a restart, and those that the result of a
+   * task of one of them woke. `hasPerson` says whether a person wrote in any of them.
+   */
+  readonly runsOfTurn: (input: {
+    readonly threadId: ThreadId;
+    readonly runId: RunId;
+    readonly messageId?: MessageId | undefined;
+  }) => Effect.Effect<
+    { readonly runs: ReadonlyArray<OrchestrationV2Run>; readonly hasPerson: boolean },
+    OrchestratorProjectionError
+  >;
+  /** Whether a run waits, works, or is still to be taken up again after a restart. */
+  readonly isRunAtWork: (
+    run: OrchestrationV2Run,
+  ) => Effect.Effect<boolean, OrchestratorProjectionError>;
+  /** As `thread.stop`, unless a person ever wrote in that thread: then answers `isShared`. */
+  readonly stopThreadUnlessShared: (
+    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.stop" }>,
+  ) => Effect.Effect<{ readonly isShared: boolean }, OrchestratorV2Error>;
   readonly restartContinuationPending: (run: OrchestrationV2Run) => Effect.Effect<boolean>;
   /** Declined continuations emit no thread event; this still wakes waiters. */
   readonly awaitRestartContinuation: (run: OrchestrationV2Run) => Effect.Effect<void>;
@@ -18574,6 +18595,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return item?.status === "pending";
   });
 
+  const isRunAtWork = (run: OrchestrationV2Run) =>
+    run.status === "queued" || isActiveRun(run)
+      ? Effect.succeed(true)
+      : owesRestartContinuation(run);
+
+  /** `holder` and all that came of it, by a restart or by the result of a task. */
+  const turnFrom = Effect.fn("Orchestrator.turnFrom")(function* (
+    all: ReadonlyArray<OrchestrationV2Run>,
+    holder: OrchestrationV2Run,
+  ) {
+    const { messages } = yield* projectionStore.getThreadRecords(holder.threadId, ["messages"], {
+      messageRoles: ["user"],
+    });
+    // Not by `userMessageId`: a message that restarts the run takes the place of the result there.
+    const wokenBy = Map.groupBy(
+      messages.filter(({ delegatedCompletion }) => delegatedCompletion !== undefined),
+      ({ delegatedCompletion }) => delegatedCompletion!.parentRunId,
+    );
+    const runs = [holder];
+    for (const run of runs) {
+      const woken = new Set(wokenBy.get(run.id)?.map(({ runId }) => runId));
+      for (const next of all) {
+        const isNext = next.restartContinuationOfRunId === run.id || woken.has(next.id);
+        if (isNext && !runs.includes(next)) runs.push(next);
+      }
+    }
+    const ids = new Set<RunId | null>(runs.map(({ id }) => id));
+    const hasPerson = messages.some(
+      ({ createdBy, runId }) => createdBy === "user" && ids.has(runId),
+    );
+    return { runs, hasPerson };
+  });
+
   /** The turn that a message is in now, and whether it is at work for more than that message. */
   const ownTurnOf = Effect.fn("Orchestrator.ownTurnOf")(function* (
     runs: ReadonlyArray<OrchestrationV2Run>,
@@ -18594,19 +18648,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const run = chain.at(-1) ?? holder;
     const isFirst = message !== undefined && (yield* firstMessageOf(holder)) === own;
-    const isAtWork =
-      run.status === "queued" || isActiveRun(run) || (yield* owesRestartContinuation(run));
-    if (!isAtWork) {
+    if (!(yield* isRunAtWork(run))) {
       // A message that its turn ended without reading is about to get a turn of its own.
       const isUnread = !isFirst && (yield* hasUnreadSteer(threadId, own));
       return { run, isShared: isUnread };
     }
     if (!isFirst) return { run, isShared: true };
-    const { messages } = yield* projectionStore.getThreadRecords(threadId, ["messages"], {
-      messageRoles: ["user"],
-      messageRunIds: chain.map(({ id }) => id),
-    });
-    return { run, isShared: messages.some(({ createdBy }) => createdBy === "user") };
+    return { run, isShared: (yield* turnFrom(runs, holder)).hasPerson };
   });
 
   const interruptRunFollowingRestart: OrchestratorV2Shape["interruptRunFollowingRestart"] =
@@ -18667,6 +18715,41 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
       );
     });
+
+  const runsOfTurn: OrchestratorV2Shape["runsOfTurn"] = Effect.fn("Orchestrator.runsOfTurn")(
+    function* ({ threadId, runId, messageId }) {
+      const none = { runs: [], hasPerson: false };
+      const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"]);
+      const named = runs.find(({ id }) => id === runId);
+      if (named === undefined) return none;
+      const own = messageId ?? (yield* firstMessageOf(named));
+      const [message] = (yield* projectionStore.getThreadRecords(threadId, ["messages"], {
+        messageIds: [own],
+      })).messages;
+      const holder = runs.find(({ id }) => id === message?.runId) ?? named;
+      // Moved into a turn that another message began, it began none.
+      return (yield* firstMessageOf(holder)) === own ? yield* turnFrom(runs, holder) : none;
+    },
+    (effect, { threadId }) =>
+      effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
+  );
+
+  const stopThreadUnlessShared: OrchestratorV2Shape["stopThreadUnlessShared"] = Effect.fn(
+    "Orchestrator.stopThreadUnlessShared",
+  )(function* (command) {
+    const { threadId } = command;
+    return yield* threadDispatch.withLock(
+      threadId,
+      Effect.gen(function* () {
+        const { messages } = yield* loadProjectionForCommand(command, ["messages"], {
+          messageRoles: ["user"],
+        });
+        if (messages.some(({ createdBy }) => createdBy === "user")) return { isShared: true };
+        yield* dispatchWithReceiptEffect(command);
+        return { isShared: false };
+      }),
+    );
+  });
 
   const parentTaskSyncRetries = yield* FiberSet.make();
   const syncDelegatedParentTask = Effect.fn("Orchestrator.syncDelegatedParentTask")(function* (
@@ -19237,6 +19320,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     cancelDelegatedTask,
     delegatedTaskResultPending,
     interruptRunFollowingRestart,
+    runsOfTurn,
+    isRunAtWork: Effect.fn("OrchestratorV2.isRunAtWork")(function (run) {
+      return isRunAtWork(run).pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: run.threadId, cause }),
+        ),
+      );
+    }),
+    stopThreadUnlessShared,
     restartContinuationPending: Effect.fn("OrchestratorV2.restartContinuationPending")(
       function (run) {
         return awaitsRestartContinuation(run).pipe(Effect.orElseSucceed(() => false));
