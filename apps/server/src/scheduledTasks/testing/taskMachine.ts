@@ -1,6 +1,7 @@
 // A computer whose scheduled tasks were left by an earlier Yunoo, and the servers that start on it.
 import type { ManagedPolicyDocument } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -68,18 +69,24 @@ export const taskMachine = Effect.fnUntraced(function* <E>(
         policy?: ManagedPolicyDocument;
       } = {},
     ) =>
-      Effect.suspend(() => {
+      Effect.gen(function* () {
         const layerDatabase = database();
-        return Effect.provide(
-          Effect.scoped(use),
+        const isUp = yield* Deferred.make<void>();
+        const served = Effect.provide(
+          Effect.scoped(Effect.andThen(Deferred.succeed(isUp, undefined), use)),
           taskServerLayer({ automationsEnabled: isLabsOn }, isEngineAway, policy).pipe(
             Layer.provideMerge(threads(atSend, layerDatabase)),
             Layer.provideMerge(layerDatabase),
           ),
           { local: true },
         );
+        // From when it is up: a slow start would else take long enough to miss a time.
+        const clock = Effect.andThen(
+          Deferred.await(isUp),
+          Effect.forever(TestClock.adjust("1 second")),
+        );
+        return yield* Effect.raceFirst(served, clock);
       }).pipe(
-        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
         Effect.raceFirst(
           TestClock.withLive(Effect.sleep("60 seconds")).pipe(
             Effect.andThen(Effect.die(new Error("What it waits for never came."))),
