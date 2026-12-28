@@ -15141,5 +15141,8 @@
   "31c3d13236056434": "No se pudo cambiar el nombre del grupo",
   "81d61ac6aee74e08": "No se pudieron desagrupar los hilos",
   "9da603fe8e28d694": ["El nombre de un grupo tiene de 1 a ", ["max"], " caracteres."],
-  "63e30d66923c4252": "Desagrupar"
+  "63e30d66923c4252": "Desagrupar",
+  "fd3b7f2412b8220b": "Resuelto",
+  "fabbd6762d6c28c9": "Pospuesto",
+  "d709e596dea21f8d": "Fijado"
 }

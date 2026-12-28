@@ -15143,5 +15143,8 @@
   "31c3d13236056434": "Não foi possível renomear o grupo",
   "81d61ac6aee74e08": "Não foi possível desagrupar as threads",
   "9da603fe8e28d694": ["O nome de um grupo tem de 1 a ", ["max"], " caracteres."],
-  "63e30d66923c4252": "Desagrupar"
+  "63e30d66923c4252": "Desagrupar",
+  "fd3b7f2412b8220b": "Concluída",
+  "fabbd6762d6c28c9": "Adiada",
+  "d709e596dea21f8d": "Fixada"
 }

@@ -14998,5 +14998,8 @@
   "31c3d13236056434": "Det gick inte att byta namn på gruppen",
   "81d61ac6aee74e08": "Det gick inte att dela upp gruppen",
   "9da603fe8e28d694": ["Ett gruppnamn har 1 till ", ["max"], " tecken."],
-  "63e30d66923c4252": "Dela upp"
+  "63e30d66923c4252": "Dela upp",
+  "fd3b7f2412b8220b": "Klar",
+  "fabbd6762d6c28c9": "Snoozad",
+  "d709e596dea21f8d": "Fäst"
 }

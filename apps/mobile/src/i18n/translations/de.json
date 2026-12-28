@@ -15211,5 +15211,8 @@
   "31c3d13236056434": "Die Gruppe konnte nicht umbenannt werden",
   "81d61ac6aee74e08": "Die Gruppierung konnte nicht aufgehoben werden",
   "9da603fe8e28d694": ["Der Name einer Gruppe hat 1 bis ", ["max"], " Zeichen."],
-  "63e30d66923c4252": "Auflösen"
+  "63e30d66923c4252": "Auflösen",
+  "fd3b7f2412b8220b": "Erledigt",
+  "fabbd6762d6c28c9": "Zurückgestellt",
+  "d709e596dea21f8d": "Angeheftet"
 }

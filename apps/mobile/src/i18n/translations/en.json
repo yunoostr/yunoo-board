@@ -14874,5 +14874,8 @@
   "31c3d13236056434": "Could not rename the group",
   "81d61ac6aee74e08": "Could not ungroup the threads",
   "9da603fe8e28d694": ["A group's name has 1 to ", ["max"], " characters."],
-  "63e30d66923c4252": "Ungroup"
+  "63e30d66923c4252": "Ungroup",
+  "fd3b7f2412b8220b": "Settled",
+  "fabbd6762d6c28c9": "Snoozed",
+  "d709e596dea21f8d": "Pinned"
 }

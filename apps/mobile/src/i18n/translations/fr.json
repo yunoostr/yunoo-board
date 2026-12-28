@@ -15193,5 +15193,8 @@
   "31c3d13236056434": "Impossible de renommer le groupe",
   "81d61ac6aee74e08": "Impossible de dissocier les fils",
   "9da603fe8e28d694": ["Le nom d’un groupe contient de 1 à ", ["max"], " caractères."],
-  "63e30d66923c4252": "Dissocier"
+  "63e30d66923c4252": "Dissocier",
+  "fd3b7f2412b8220b": "Clos",
+  "fabbd6762d6c28c9": "Reporté",
+  "d709e596dea21f8d": "Épinglé"
 }

@@ -32,10 +32,9 @@ function useTaskLabel(task: BotTask) {
   const gt = useGT();
   const { thread } = task;
   const { label, state } = useThreadDot(taskDotThread(task));
-  const flagContext = { context: "a task's flag, read by a screen reader" };
-  const settled = gt(flagContext)`Settled`;
-  const snoozed = gt(flagContext)`Snoozed`;
-  const pinned = gt(flagContext)`Pinned`;
+  const settled = gt({ context: "a task's flag, read by a screen reader" })`Settled`;
+  const snoozed = gt({ context: "a task's flag, read by a screen reader" })`Snoozed`;
+  const pinned = gt({ context: "a task's flag, read by a screen reader" })`Pinned`;
   return (info: RowInfo) =>
     botTaskAccessibilityLabel({
       state: label,

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, type PressableProps, View } from "react-native";
 import type { EnvironmentThreadSearchMatch } from "@yunoo/client-runtime/state/thread-search";
 
 import { BotFace } from "../../components/BotFace";
@@ -108,6 +108,10 @@ function MessengerRow(props: {
   readonly selected?: boolean;
   readonly unread: boolean;
   readonly dimmed: boolean;
+  /** `input.onPress`, or the menu's own around it: iOS drops the press that opened the menu. */
+  readonly onPress: PressableProps["onPress"];
+  /** Set by the iOS menu, to tell a new touch from the one that opened it. */
+  readonly onTouchStart?: PressableProps["onTouchStart"];
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
 }) {
@@ -145,7 +149,8 @@ function MessengerRow(props: {
         props.selected ? "bg-thread-selected" : "bg-screen",
         props.dimmed && "opacity-55",
       )}
-      onPress={props.input.onPress}
+      onPress={props.onPress}
+      onTouchStart={props.onTouchStart}
       onLongPress={props.onLongPress}
     >
       {props.input.selection === null ? null : (
@@ -225,6 +230,7 @@ export function WithoutBotThreadRow(props: {
       renderBody={(input, info) => (
         <MessengerRow
           input={input}
+          onPress={input.onPress}
           lead={<ThreadDot state={dot.state} size={dotSize} />}
           face={
             props.bot === null ? null : (
@@ -314,6 +320,7 @@ export function WithoutBotPendingRow(props: {
       renderBody={(input) => (
         <MessengerRow
           input={input}
+          onPress={input.onPress}
           lead={
             <SymbolView
               name="bubble.left"

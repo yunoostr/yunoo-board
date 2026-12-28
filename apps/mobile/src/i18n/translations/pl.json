@@ -16397,5 +16397,8 @@
   "31c3d13236056434": "Nie udało się zmienić nazwy grupy",
   "81d61ac6aee74e08": "Nie udało się rozgrupować wątków",
   "9da603fe8e28d694": ["Nazwa grupy ma od 1 do ", ["max"], " znaków."],
-  "63e30d66923c4252": "Rozgrupuj"
+  "63e30d66923c4252": "Rozgrupuj",
+  "fd3b7f2412b8220b": "Dokończony",
+  "fabbd6762d6c28c9": "Uśpiony",
+  "d709e596dea21f8d": "Przypięty"
 }
