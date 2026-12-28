@@ -9,6 +9,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { type EnvironmentRpcInput, runStream } from "../rpc/client.ts";
+import { workflowRunsKey } from "../workflows.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -21,13 +22,6 @@ export interface EnvironmentAutomation {
   readonly environmentId: EnvironmentId;
   readonly automation: AutomationSummary;
 }
-
-/** The runs of one automation and when each last moved, as text: it changes when one does. */
-const automationRunsKey = (snapshot: WorkflowRunsSnapshot | undefined, id: string) =>
-  (snapshot?.runs ?? [])
-    .filter((run) => run.workflow === `automation:${id}`)
-    .map((run) => `${run.runId}@${run.updatedAt}`)
-    .join(" ");
 
 /** Whether a run is over, or stopped on a step, as text. */
 const runMoment = (run: WorkflowRunsSnapshot["runs"][number] | undefined) =>
@@ -181,7 +175,10 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       refreshTrigger: ({ environmentId, input }) => {
         const live = workflowsLive({ environmentId, input: {} });
         return Atom.make((get) =>
-          automationRunsKey(Option.getOrUndefined(AsyncResult.value(get(live))), input.id),
+          workflowRunsKey(
+            Option.getOrUndefined(AsyncResult.value(get(live))),
+            `automation:${input.id}`,
+          ),
         );
       },
     }),

@@ -13,6 +13,7 @@ import type {
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
+  WorkflowSummary,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -399,6 +400,7 @@ const stopped = Workflows.Workflows.of({
   get: refuseStopped,
   list: refuseStopped,
   about: refuseStopped,
+  history: refuseStopped,
   questions: refuseStopped(),
   pausedForPerson: refuseStopped(),
   hooks: refuseStopped(),
@@ -1091,6 +1093,19 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           return Deferred.succeed(start.over, undefined);
         }),
     );
+  /** Each workflow with the file that defines it, and whether that file is wrong now. */
+  const withFiles = (workflows: ReadonlyArray<WorkflowSummary>) => {
+    const files = new Map<string, string>();
+    for (const [file, definitions] of [...good, ...pending]) {
+      for (const { name } of definitions ?? []) files.set(name, file);
+    }
+    return workflows.map((workflow) => {
+      const file = files.get(workflow.name);
+      if (file === undefined) return workflow;
+      const hasProblem = broken.has(file) || held.has(file);
+      return { ...workflow, file, ...(hasProblem ? { hasProblem } : {}) };
+    });
+  };
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
       return yield* settledFirst((on, since) =>
@@ -1123,6 +1138,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }),
     about: Effect.fn("Workflows.about")(function* (...input) {
       return yield* (yield* current).about(...input);
+    }),
+    history: Effect.fn("Workflows.history")(function* (...input) {
+      return yield* (yield* current).history(...input);
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (...input) {
       // A reload replaces the engine, and a wait on the old one would never hear of the run again.
@@ -1160,7 +1178,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }),
     // Every reload starts a watcher over on a whole list, which is where the definition rides.
     watch: followed((live) => live.watch).pipe(
-      Stream.map(([update, at]) => ("_tag" in update ? update : { ...update, definition: at })),
+      Stream.map(([update, at]) =>
+        "_tag" in update
+          ? update
+          : { ...update, workflows: withFiles(update.workflows), definition: at },
+      ),
     ),
     counts: followed((live) => live.counts).pipe(Stream.map(([counts]) => counts)),
     sweep: Effect.flatMap(current, (live) => live.sweep),
@@ -1429,6 +1451,9 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     }),
     about: Effect.fn("Workflows.about")(function* (...input) {
       return yield* (yield* current).about(...input);
+    }),
+    history: Effect.fn("Workflows.history")(function* (...input) {
+      return yield* (yield* current).history(...input);
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (...input) {
       // Off, nothing changes a run; a wait goes on once workflows are on again.

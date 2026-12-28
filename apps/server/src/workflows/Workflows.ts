@@ -1,5 +1,7 @@
 import {
   type WorkflowCounts,
+  type WorkflowHistoryInput,
+  type WorkflowHistoryResult,
   type WorkflowHook,
   WorkflowQuestion,
   type WorkflowPausedBelow,
@@ -232,6 +234,10 @@ export class Workflows extends Context.Service<
       },
       WorkflowInputError
     >;
+    /** Every run kept of one workflow, newest first, a page at a time: `list` stops at a limit. */
+    readonly history: (
+      input: WorkflowHistoryInput,
+    ) => Effect.Effect<WorkflowHistoryResult, WorkflowInputError>;
     /** The run once `done` holds for it. Looks now, then on every change to the run. */
     readonly waitFor: (
       runId: string,
@@ -314,6 +320,9 @@ export const disabled = Workflows.of({
   about: Effect.fn("Workflows.about")(function* () {
     return yield* Effect.succeed({ runs: [], questions: [] });
   }),
+  history: Effect.fn("Workflows.history")(function* () {
+    return yield* Effect.succeed({ entries: [], next: null, skipped: 0 });
+  }),
   waitFor: Effect.fn("Workflows.waitFor")(function* () {
     return yield* Effect.never;
   }),
@@ -370,6 +379,7 @@ export const off = Workflows.of({
   get: refuseOff,
   list: refuseOff,
   about: refuseOff,
+  history: refuseOff,
   questions: refuseOff(),
   pausedForPerson: refuseOff(),
   hooks: refuseOff(),

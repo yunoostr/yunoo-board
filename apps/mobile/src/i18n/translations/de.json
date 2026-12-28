@@ -14794,6 +14794,10 @@
   "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
   "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
   "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar und hat nicht bestätigt, dass der Agent seine Anweisungen bekommen hat."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
@@ -14819,6 +14823,10 @@
   "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
   "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
   "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar und hat nicht bestätigt, dass der Bot seine Anweisungen bekommen hat."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."

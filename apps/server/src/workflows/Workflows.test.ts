@@ -2325,6 +2325,41 @@ it.effect("a question gets its day to be answered while its machine can be reach
   }),
 );
 
+it.effect("a step that takes failure as an answer has one when its machine is never back", () =>
+  Effect.gen(function* () {
+    const from = yield* Clock.currentTimeMillis;
+    const agents = WorkflowAgents.of({
+      start: () => Effect.die("the machine is off"),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null, away: "Mac" }),
+      result: () => Effect.never,
+      interrupt: () => Effect.die("nothing is known to stop"),
+    });
+    const settling = yield* settleTurn(
+      {
+        agent: {
+          step: "write",
+          turn: { threadId: "", turnId: "", environment: "mac", bot: "hugo", away: "Mac" },
+          startedAt: from,
+          owesOutput: false,
+          onFailure: "return",
+          awayAtMostMs: 7 * 24 * 60 * 60_000,
+        },
+      },
+      undefined,
+      () => Effect.map(Clock.currentTimeMillis, (now) => now - from),
+    ).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+    yield* TestClock.adjust("6 days");
+    assert.isUndefined(settling.pollUnsafe());
+    yield* TestClock.adjust("2 days");
+    const end = yield* Fiber.join(settling);
+    assert.deepInclude("result" in end ? end.result : {}, {
+      ending: "stopped",
+      detail: "Mac could not be reached for more than 7 days in all",
+    });
+  }),
+);
+
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();
@@ -3940,6 +3975,79 @@ it.effect("a run says what it is about, and is found by it", () =>
           () => subject({ projectId: "p1", repository: "acme/app", number: 7 } as never),
           /projectId, host, repository and number/,
         );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflow keeps its latest run in the live list, and every run in its history", () =>
+  Effect.gen(function* () {
+    const { boot, database } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const add = (
+          first: number,
+          count: number,
+          workflow: string,
+          runStatus: string,
+          day: string,
+        ) =>
+          Effect.flatMap(
+            SqlClient.SqlClient,
+            (sql) => sql`
+              WITH RECURSIVE n(i) AS (SELECT ${first} UNION ALL SELECT i + 1 FROM n WHERE i < ${first + count - 1})
+              INSERT INTO workflow_runs (run_id, workflow, version, engine_tag, idempotency_key,
+                title, status, pauses, started_at, updated_at, ended_at, held, tags_json, result_json)
+              SELECT ${workflow} || CAST(i AS INTEGER), ${workflow}, 1, ${`${workflow}@1`}, 'k' || i, 't', ${runStatus},
+                0, ${day}, ${day}, ${day}, 0, '[]', '"done"'
+              FROM n
+            `,
+          ).pipe(Effect.provide(database));
+        const day = (at: number) => `2999-01-0${at}T00:00:00.000Z`;
+        // Five of one instant, one skipped, and one more: then more of the others than a list holds.
+        yield* add(1, 5, "sorter", "completed", day(1));
+        yield* add(6, 1, "sorter", "skipped", day(2));
+        yield* add(7, 1, "sorter", "completed", day(3));
+        yield* add(1, 501, "finder", "completed", day(4));
+
+        const snapshot = Option.getOrThrow(
+          yield* Stream.runHead(Workflows.wholeLists(workflows.watch)),
+        );
+        const listed = snapshot.runs.filter((run) => run.workflow === "sorter");
+        assert.deepStrictEqual(listed.map((run) => run.runId).toSorted(), ["sorter6", "sorter7"]);
+
+        const ids = (page: { readonly entries: ReadonlyArray<{ readonly runId: string }> }) =>
+          page.entries.map((run) => run.runId);
+        const first = yield* workflows.history({ workflow: "sorter", limit: 3 });
+        assert.deepStrictEqual(ids(first), ["sorter7", "sorter5", "sorter4"]);
+        assert.strictEqual(first.skipped, 1);
+        assert.strictEqual(first.entries[0]?.result, "done");
+        assert.strictEqual(first.next, `${day(1)} run:sorter4`);
+        const older = yield* workflows.history({
+          workflow: "sorter",
+          limit: 3,
+          before: first.next ?? "",
+        });
+        assert.deepStrictEqual(ids(older), ["sorter3", "sorter2", "sorter1"]);
+        assert.isNull(older.next);
+        // A page that holds more than it did gives its first half, and where the rest starts.
+        const grown = yield* workflows.history({
+          workflow: "sorter",
+          limit: 3,
+          until: `${day(1)} run:sorter3`,
+        });
+        assert.deepStrictEqual(ids(grown), ["sorter7", "sorter5"]);
+        assert.strictEqual(grown.next, `${day(1)} run:sorter5`);
+        const fits = yield* workflows.history({ workflow: "sorter", limit: 3, until: first.next! });
+        assert.deepStrictEqual([ids(fits), fits.next], [ids(first), null]);
+        const all = yield* workflows.history({ workflow: "sorter", limit: 2, withSkipped: true });
+        assert.deepStrictEqual(ids(all), ["sorter7", "sorter6"]);
+        assert.deepStrictEqual(yield* workflows.history({ workflow: "never" }), {
+          entries: [],
+          next: null,
+          skipped: 0,
+        });
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

@@ -24830,6 +24830,10 @@
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
   "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
   "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att agenten fick sina instruktioner."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
@@ -24855,6 +24859,10 @@
   "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
   "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
   "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att boten fick sina instruktioner."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
@@ -24926,5 +24934,35 @@
   "cef1325e8426fc2e": "Tillåt de här filerna",
   "fc85329d00b8a7af": "Läs mappen igen",
   "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
-  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten."
+  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten.",
+  "5124a6556f19b167": "Arbetsflödena kunde inte läsas.",
+  "584d37860ad122d0": "Arbetsflödet är inte inläst nu: ingenting startar det.",
+  "fad9009ce729aae3": "Koden kan inte visas",
+  "a8ad55c74697a4e9": "Arbetsflödena visas igen när den återansluter.",
+  "a9e10f6a22b5ba0b": "Filen har ett problem: den senaste ändringen körs inte",
+  "5132cda6482adae6": "Vad som visas av arbetsflödet",
+  "dac557517b79a01e": "Äldre körningar kan saknas här. Uppdatera Yunoo på datorn där de kördes för att se alla.",
+  "a769b1dc499b9331": "Den här anslutningen kan inte läsa filerna på den här datorn.",
+  "97b552fa11999ee8": "Arbetsflödesfiler",
+  "0e7dfb53fab50744": "Körningar",
+  "f1a1d5bbe0c78854": "Kod",
+  "e5d9c771846d7332": "skrivet i kod",
+  "ebe03b1a9b98ac2f": ["Arbetsflödena skrivna i kod på ", ["machine"], " kunde inte läsas."],
+  "7fe0f23700686df6": ["Något är fel med arbetsflödesfilerna på ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "8bb9e26cd9a19417": "Stoppade tills du tillåter dem. Vissa av deras körningar kan vara oavslutade.",
+  "b68e5c453ec7ffe5": "Stoppade tills du tillåter dem.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutad körning."],
+        "other": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutade körningar."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Visa filerna",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Ingen körning nyligen"
 }

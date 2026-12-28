@@ -16,6 +16,7 @@ import {
   EventId,
   MessageId,
   NodeId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2Command,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
@@ -43,6 +44,7 @@ import { McpSchema, McpServer } from "effect/ai";
 
 import * as ServerConfig from "../config.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -552,6 +554,35 @@ const usersOwnThread = Effect.gen(function* () {
   return threadId;
 });
 
+/** A subagent of a thread and a fork of it, as they are created. */
+const derivedFrom = (thread: OrchestrationV2AppThread) =>
+  Effect.gen(function* () {
+    const child = makeSubagentChildThread({
+      parentThread: thread,
+      childThreadId: ThreadId.make(`child:${thread.id}`),
+      parentNodeId: NodeId.make(`node:${thread.id}`),
+      activeProviderThreadId: null,
+      providerInstanceId: instanceId,
+      modelSelection: { instanceId, model: "gpt-5" },
+      title: "Child",
+      now: thread.createdAt,
+      createdBy: "agent",
+      creationSource: "mcp",
+    });
+    const fork = yield* (yield* ThreadForkService.ThreadForkServiceV2).plan({
+      sourceProjection: { thread },
+      sourceRun: { id: RunId.make("run:source"), status: "completed" } as OrchestrationV2Run,
+      sourceProviderThread: undefined,
+      canonicalSourcePoint: { threadId: thread.id },
+      transferId: ContextTransferId.make(`transfer:${thread.id}`),
+      targetThreadId: ThreadId.make(`fork:${thread.id}`),
+      createdBy: "agent",
+      creationSource: "mcp",
+      createdAt: thread.createdAt,
+    });
+    return [child, fork.targetThread];
+  }).pipe(Effect.provide(ThreadForkService.layer));
+
 it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link starts", (it) => {
   it.effect("is stamped, and so is the work it derives", () =>
     Effect.gen(function* () {
@@ -568,36 +599,9 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       const thread = (yield* ThreadManagement.ThreadManagementService.pipe(
         Effect.flatMap((threads) => threads.getThreadProjection(launched)),
       )).thread;
-      const child = makeSubagentChildThread({
-        parentThread: thread,
-        childThreadId: ThreadId.make("thread:child"),
-        parentNodeId: NodeId.make("node:child"),
-        activeProviderThreadId: null,
-        providerInstanceId: instanceId,
-        modelSelection: { instanceId, model: "gpt-5" },
-        title: "Child",
-        now: thread.createdAt,
-        createdBy: "agent",
-        creationSource: "mcp",
-      });
-      assert.deepEqual(child.linkOrigin, shell?.linkOrigin);
-      const fork = yield* ThreadForkService.ThreadForkServiceV2.pipe(
-        Effect.flatMap((forks) =>
-          forks.plan({
-            sourceProjection: { thread },
-            sourceRun: { id: RunId.make("run:source"), status: "completed" } as OrchestrationV2Run,
-            sourceProviderThread: undefined,
-            canonicalSourcePoint: { threadId: launched },
-            transferId: ContextTransferId.make("transfer:fork"),
-            targetThreadId: ThreadId.make("thread:fork"),
-            createdBy: "agent",
-            creationSource: "mcp",
-            createdAt: thread.createdAt,
-          }),
-        ),
-        Effect.provide(ThreadForkService.layer),
-      );
-      assert.deepEqual(fork.targetThread.linkOrigin, shell?.linkOrigin);
+      for (const derived of yield* derivedFrom(thread)) {
+        assert.deepEqual(derived.linkOrigin, shell?.linkOrigin);
+      }
 
       // An ordinary outside agent's launch is not a link's.
       const plain = yield* launch(claudeCode, "Started by Claude Code");
@@ -877,7 +881,26 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       });
       const { threadId } = asked.structuredContent as { threadId: ThreadId };
       const arthur = (yield* projections.getThreadShell(threadId))!;
-      for (const thread of [limited, arthur]) {
+      /** The step's subagent and its fork, each a thread of the same bot. */
+      const madeFrom = Effect.fnUntraced(function* (step: OrchestrationV2ThreadShell) {
+        const { thread } =
+          yield* (yield* ThreadManagement.ThreadManagementService).getThreadProjection(step.id);
+        return yield* Effect.forEach(yield* derivedFrom(thread), (derived) =>
+          Effect.gen(function* () {
+            yield* projections.apply({
+              id: EventId.make(`created:${derived.id}`),
+              type: "thread.created",
+              threadId: derived.id,
+              occurredAt: derived.createdAt,
+              payload: derived,
+            });
+            const made = (yield* projections.getThreadShell(derived.id))!;
+            assert.equal(made.botId, "nina");
+            return made;
+          }),
+        );
+      });
+      for (const thread of [limited, arthur, ...(yield* madeFrom(limited))]) {
         const refused = yield* remember(thread, "From a limited link");
         assert.equal(failureCode(refused), "capability_denied");
         const [said] = refused.content;
@@ -886,7 +909,10 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       assert.deepEqual(remembered, []);
 
       const free = (yield* stepFor(trusted))!;
-      assert.equal((yield* remember(free, "From a full link")).isError, false);
+      const allowed = [free, ...(yield* madeFrom(free))];
+      for (const thread of allowed) {
+        assert.equal((yield* remember(thread, "From a full link")).isError, false);
+      }
       const local = ThreadId.make("thread:local-nina-notes");
       yield* orchestrator.dispatch({
         type: "thread.create",
@@ -906,7 +932,7 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       const here = (yield* projections.getThreadShell(local))!;
       assert.equal((yield* remember(here, "From here")).isError, false);
       assert.deepEqual(remembered, [
-        ["nina", "From a full link"],
+        ...allowed.map(() => ["nina", "From a full link"] as const),
         ["nina", "From here"],
       ]);
     }),
@@ -1526,51 +1552,125 @@ it.layer(
     }),
   );
 
-  it.effect.each([
-    { by: "bot", answer: "interrupt_requested" },
-    { by: "person", answer: "not_own_turn" },
-  ] as const)("follows the step's turn over a restart of the server, with a $by in it", (row) =>
+  /** What a restart of the server leaves of a turn that it cut. */
+  const cut = (threadId: ThreadId, run: OrchestrationV2Run) =>
     Effect.gen(function* () {
       const store = yield* projections;
-      const name = `continued ${row.by}`;
-      const threadId = yield* open(name, instanceId);
-      const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
-      const run = yield* until(
-        threadId,
-        ["running"],
-        write(threadId, row.by, { type: "restart_active", targetRunId: runId }),
-      );
-      // What the restart leaves of a turn that it cut.
       const now = yield* DateTime.now;
       const { providerTurns } = yield* store.getThreadRecords(threadId, ["providerTurns"]);
-      const cut = providerTurns.find((turn) => turn.runAttemptId === run.activeAttemptId)!;
+      const turn = providerTurns.find(({ runAttemptId }) => runAttemptId === run.activeAttemptId)!;
       yield* store.apply({
-        id: EventId.make(`cut:${name}:turn`),
+        id: EventId.make(`cut:${turn.id}`),
         type: "provider-turn.updated",
         threadId,
         occurredAt: now,
-        payload: { ...cut, status: "cancelled", completedAt: now },
+        payload: { ...turn, status: "cancelled", completedAt: now },
       });
       yield* store.apply({
-        id: EventId.make(`cut:${name}:run`),
+        id: EventId.make(`cut:${run.id}`),
         type: "run.updated",
         threadId,
-        runId,
+        runId: run.id,
         occurredAt: now,
         payload: { ...run, status: "cancelled", completedAt: now },
       });
-      yield* until(
-        threadId,
-        ["cancelled", "running"],
-        write(
+    });
+  const byWhom = [
+    { by: "bot", answer: "interrupt_requested" },
+    { by: "person", answer: "not_own_turn" },
+  ] as const;
+
+  it.effect.each(byWhom)(
+    "follows the step's turn over a restart of the server, with a $by in it",
+    (row) =>
+      Effect.gen(function* () {
+        const name = `continued ${row.by}`;
+        const threadId = yield* open(name, instanceId);
+        const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+        const run = yield* until(
           threadId,
-          "bot",
-          { type: "start_immediately" },
-          { restartContinuationOfRunId: runId },
-        ),
-      );
-      assert.equal(yield* stop(ways(name, threadId, runId)["its message"]), row.answer);
-      assert.equal(yield* stop(ways(name, threadId, runId)["its launch and turn"]), row.answer);
-    }),
+          ["running"],
+          write(threadId, row.by, { type: "restart_active", targetRunId: runId }),
+        );
+        yield* cut(threadId, run);
+        yield* until(
+          threadId,
+          ["cancelled", "running"],
+          write(
+            threadId,
+            "bot",
+            { type: "start_immediately" },
+            { restartContinuationOfRunId: runId },
+          ),
+        );
+        assert.equal(yield* stop(ways(name, threadId, runId)["its message"]), row.answer);
+        assert.equal(yield* stop(ways(name, threadId, runId)["its launch and turn"]), row.answer);
+      }),
+  );
+
+  it.effect.each(byWhom)(
+    "finds a turn that a restart is still to take up again, with a $by in it",
+    (row) =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const name = `due ${row.by}`;
+        const threadId = yield* open(name, instanceId);
+        const { id: runId } = yield* until(threadId, ["running"], send(threadId, name));
+        const run = yield* until(
+          threadId,
+          ["running"],
+          write(threadId, row.by, { type: "restart_active", targetRunId: runId }),
+        );
+        yield* cut(threadId, run);
+        yield* outbox.enqueue([
+          {
+            id: `effect:restart-continuation:${runId}`,
+            commandId: CommandId.make(`continue:${name}`),
+            threadId,
+            request: { type: "provider-runtime.continue", sourceRunId: runId },
+          },
+        ]);
+        const late = Object.values(ways(name, threadId, runId));
+        if (row.by === "bot") {
+          // Nothing takes the turn up again: the restart's work is done, and there is no new one.
+          const asked = Effect.map(stop(late[0]!), (status) => assert.equal(status, row.answer));
+          yield* until(threadId, ["cancelled"], asked);
+          for (const each of late) assert.equal(yield* stop(each), "cancelled");
+          return;
+        }
+        for (const each of late) assert.equal(yield* stop(each), row.answer);
+        yield* until(threadId, ["cancelled", "running"], Effect.void);
+        for (const each of late) assert.equal(yield* stop(each), row.answer);
+      }),
+  );
+
+  it.effect.each(restarts)(
+    "spares the turn a restart took up again, once a person wrote in it by $how",
+    (row) =>
+      Effect.gen(function* () {
+        const name = `after ${row.type}`;
+        const threadId = yield* open(name, row.on);
+        const run = yield* until(threadId, ["running"], send(threadId, name));
+        yield* cut(threadId, run);
+        const again = yield* until(
+          threadId,
+          ["cancelled", "running"],
+          write(
+            threadId,
+            "bot",
+            { type: "start_immediately" },
+            { restartContinuationOfRunId: run.id },
+          ),
+        );
+        yield* until(
+          threadId,
+          ["cancelled", "running"],
+          write(threadId, "person", { type: row.type, targetRunId: again.id }),
+        );
+        const late = Object.values(ways(name, threadId, run.id));
+        for (const each of late) assert.equal(yield* stop(each), "not_own_turn");
+        yield* until(threadId, ["cancelled", "completed"], end(threadId));
+        for (const each of late) assert.equal(yield* stop(each), "completed");
+      }),
   );
 });

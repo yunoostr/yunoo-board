@@ -25006,6 +25006,11 @@
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
   "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
   "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "5910e3d8b2c6c044": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y no ha confirmado que el agente recibiera sus instrucciones."
+  ],
   "e57ee016b72b18aa": [
     "No se pudo contactar con ",
     ["machine"],
@@ -25032,6 +25037,11 @@
   "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
   "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
   "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "0764d5b3a7f114a6": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y no ha confirmado que el bot recibiera sus instrucciones."
+  ],
   "550f7f21a563e59d": [
     "No se pudo contactar con ",
     ["machine"],
@@ -25114,5 +25124,40 @@
   "cef1325e8426fc2e": "Permitir estos archivos",
   "fc85329d00b8a7af": "Volver a leer la carpeta",
   "59b61e6e807372cb": "Este archivo no se puede leer ahora. Si permites la carpeta, se ejecuta en cuanto se pueda leer.",
-  "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto."
+  "c3c3b9b206d61cd9": "Este archivo es más largo que lo que se muestra. Ábrelo en ese ordenador para leer el resto.",
+  "5124a6556f19b167": "No se pudieron leer los flujos de trabajo.",
+  "584d37860ad122d0": "Este flujo de trabajo no está cargado ahora: nada lo inicia.",
+  "fad9009ce729aae3": "No se puede mostrar el código",
+  "a8ad55c74697a4e9": "Sus flujos de trabajo vuelven a aparecer cuando se reconecte.",
+  "a9e10f6a22b5ba0b": "Su archivo tiene un problema: el último cambio no se ejecuta",
+  "5132cda6482adae6": "Qué mostrar de este flujo de trabajo",
+  "dac557517b79a01e": "Pueden faltar ejecuciones anteriores. Actualiza Yunoo en la máquina donde se ejecutaron para verlas todas.",
+  "a769b1dc499b9331": "Esta conexión no puede leer los archivos de esta máquina.",
+  "97b552fa11999ee8": "Archivos de flujos de trabajo",
+  "0e7dfb53fab50744": "Ejecuciones",
+  "f1a1d5bbe0c78854": "Código",
+  "e5d9c771846d7332": "escrito en código",
+  "ebe03b1a9b98ac2f": [
+    "No se pudieron leer los flujos de trabajo escritos en código en ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Algo falla en los archivos de flujos de trabajo en ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
+  "8bb9e26cd9a19417": "Detenidos hasta que los permitas. Puede que algunas de sus ejecuciones no hayan terminado.",
+  "b68e5c453ec7ffe5": "Detenidos hasta que los permitas.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Detenidos hasta que los permitas, con ", ["count"], " ejecución sin terminar."],
+        "many": ["Detenidos hasta que los permitas, con ", ["count"], " ejecuciones sin terminar."],
+        "other": ["Detenidos hasta que los permitas, con ", ["count"], " ejecuciones sin terminar."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Ver los archivos",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Sin ejecuciones recientes"
 }

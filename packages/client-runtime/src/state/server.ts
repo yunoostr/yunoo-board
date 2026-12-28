@@ -48,7 +48,7 @@ import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import { sameData } from "./sameData.ts";
-import { isWorkflowRunFinal, workflowRunRefreshKey } from "../workflows.ts";
+import { isWorkflowRunFinal, workflowRunRefreshKey, workflowRunsKey } from "../workflows.ts";
 import {
   request,
   requestGuarded,
@@ -1378,6 +1378,18 @@ export function createServerEnvironmentAtoms<R, E>(
     workflowRunsAbout: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:workflows:about",
       tag: WS_METHODS.workflowsAbout,
+    }),
+    // Read again as a run of the workflow moves in the live list, and now and then for the runs
+    // that list leaves out.
+    workflowHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:workflows:history",
+      tag: WS_METHODS.workflowsHistory,
+      refreshIntervalMs: 30_000,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId, input }) => {
+        const snapshot = liveWorkflowSnapshot(environmentId);
+        return Atom.make((get) => workflowRunsKey(snapshot(get), input.workflow));
+      },
     }),
     // Read again whenever the server loads the files or finds them wrong, which `revision` says.
     workflowDefinition: createEnvironmentRpcQueryAtomFamily(runtime, {

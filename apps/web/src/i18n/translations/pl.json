@@ -26711,6 +26711,11 @@
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
   "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
   "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
+  "5910e3d8b2c6c044": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni i nie ma potwierdzenia, że agent dostał swoje instrukcje."
+  ],
   "e57ee016b72b18aa": [
     "Z ",
     ["machine"],
@@ -26737,6 +26742,11 @@
   "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
   "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
   "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
+  "0764d5b3a7f114a6": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni i nie ma potwierdzenia, że bot dostał swoje instrukcje."
+  ],
   "550f7f21a563e59d": [
     "Z ",
     ["machine"],
@@ -26811,5 +26821,57 @@
   "cef1325e8426fc2e": "Zezwól na te pliki",
   "fc85329d00b8a7af": "Odczytaj folder ponownie",
   "59b61e6e807372cb": "Tego pliku nie można teraz odczytać. Jeśli zezwolisz na folder, zacznie działać, gdy tylko będzie to możliwe.",
-  "c3c3b9b206d61cd9": "Ten plik jest dłuższy niż to, co pokazano. Otwórz go na tym komputerze, aby przeczytać resztę."
+  "c3c3b9b206d61cd9": "Ten plik jest dłuższy niż to, co pokazano. Otwórz go na tym komputerze, aby przeczytać resztę.",
+  "5124a6556f19b167": "Nie udało się odczytać workflowów.",
+  "584d37860ad122d0": "Ten workflow nie jest teraz wczytany: nic go nie uruchamia.",
+  "fad9009ce729aae3": "Nie można pokazać kodu",
+  "a8ad55c74697a4e9": "Workflowy pojawią się ponownie po przywróceniu połączenia.",
+  "a9e10f6a22b5ba0b": "Plik ma problem: ostatnia zmiana nie działa",
+  "5132cda6482adae6": "Co pokazać z tego workflowu",
+  "dac557517b79a01e": "Może tu brakować starszych uruchomień. Zaktualizuj Yunoo na komputerze, na którym działały, aby zobaczyć wszystkie.",
+  "a769b1dc499b9331": "To połączenie nie może odczytać plików tego komputera.",
+  "97b552fa11999ee8": "Pliki workflowów",
+  "0e7dfb53fab50744": "Uruchomienia",
+  "f1a1d5bbe0c78854": "Kod",
+  "e5d9c771846d7332": "napisany w kodzie",
+  "ebe03b1a9b98ac2f": [
+    "Nie udało się odczytać workflowów napisanych w kodzie na ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Coś jest nie tak z plikami workflowów na ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "To połączenie nie może zezwolić na pliki workflowów. Użyj klienta, który może korzystać z terminala.",
+  "8bb9e26cd9a19417": "Zatrzymane, dopóki na nie nie zezwolisz. Niektóre uruchomienia mogą być niedokończone.",
+  "b68e5c453ec7ffe5": "Zatrzymane, dopóki na nie nie zezwolisz.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Zatrzymane, dopóki na nie nie zezwolisz. Zostało ",
+          ["count"],
+          " niedokończone uruchomienie."
+        ],
+        "few": [
+          "Zatrzymane, dopóki na nie nie zezwolisz. Zostały ",
+          ["count"],
+          " niedokończone uruchomienia."
+        ],
+        "many": [
+          "Zatrzymane, dopóki na nie nie zezwolisz. Zostało ",
+          ["count"],
+          " niedokończonych uruchomień."
+        ],
+        "other": [
+          "Zatrzymane, dopóki na nie nie zezwolisz. Zostało ",
+          ["count"],
+          " niedokończonego uruchomienia."
+        ]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Zobacz pliki",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Brak ostatnich uruchomień"
 }

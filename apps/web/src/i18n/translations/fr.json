@@ -25129,6 +25129,10 @@
   "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
   "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
   "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et n’a pas confirmé que l’agent a reçu ses instructions."
+  ],
   "e57ee016b72b18aa": [
     ["machine"],
     " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
@@ -25154,6 +25158,10 @@
   "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
   "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
   "f22ae03612a00bed": [["machine"], " a redémarré, et le bot a été coupé."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et n’a pas confirmé que le bot a reçu ses instructions."
+  ],
   "550f7f21a563e59d": [
     ["machine"],
     " est restée injoignable plus de 7 jours en tout. Le bot y travaille peut-être encore."
@@ -25226,5 +25234,52 @@
   "cef1325e8426fc2e": "Autoriser ces fichiers",
   "fc85329d00b8a7af": "Relire le dossier",
   "59b61e6e807372cb": "Ce fichier ne peut pas être lu pour l’instant. Si vous autorisez le dossier, il s’exécute dès qu’il peut l’être.",
-  "c3c3b9b206d61cd9": "Ce fichier est plus long que ce qui est montré. Ouvrez-le sur cet ordinateur pour lire la suite."
+  "c3c3b9b206d61cd9": "Ce fichier est plus long que ce qui est montré. Ouvrez-le sur cet ordinateur pour lire la suite.",
+  "5124a6556f19b167": "Les workflows n’ont pas pu être lus.",
+  "584d37860ad122d0": "Ce workflow n’est pas chargé en ce moment : rien ne le démarre.",
+  "fad9009ce729aae3": "Le code ne peut pas être affiché",
+  "a8ad55c74697a4e9": "Ses workflows s’affichent de nouveau quand elle se reconnecte.",
+  "a9e10f6a22b5ba0b": "Son fichier a un problème : sa dernière modification ne s’exécute pas",
+  "5132cda6482adae6": "Ce qu’on affiche de ce workflow",
+  "dac557517b79a01e": "Des exécutions plus anciennes peuvent manquer ici. Mettez à jour Yunoo sur la machine où elles ont eu lieu pour les voir toutes.",
+  "a769b1dc499b9331": "Cette connexion ne peut pas lire les fichiers de cette machine.",
+  "97b552fa11999ee8": "Fichiers de workflow",
+  "0e7dfb53fab50744": "Exécutions",
+  "f1a1d5bbe0c78854": "Code",
+  "e5d9c771846d7332": "écrit en code",
+  "ebe03b1a9b98ac2f": ["Les workflows écrits en code sur ", ["machine"], " n’ont pas pu être lus."],
+  "7fe0f23700686df6": [
+    "Quelque chose ne va pas dans les fichiers de workflow sur ",
+    ["machine"],
+    "."
+  ],
+  "5a6059f27f9b3d7d": "Cette connexion ne peut pas autoriser les fichiers de workflow. Utilisez un client qui peut utiliser le terminal.",
+  "8bb9e26cd9a19417": "Arrêtés jusqu’à ce que vous les autorisiez. Certaines de leurs exécutions sont peut-être inachevées.",
+  "b68e5c453ec7ffe5": "Arrêtés jusqu’à ce que vous les autorisiez.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Arrêtés jusqu’à ce que vous les autorisiez, avec ",
+          ["count"],
+          " exécution inachevée."
+        ],
+        "many": [
+          "Arrêtés jusqu’à ce que vous les autorisiez, avec ",
+          ["count"],
+          " exécutions inachevées."
+        ],
+        "other": [
+          "Arrêtés jusqu’à ce que vous les autorisiez, avec ",
+          ["count"],
+          " exécutions inachevées."
+        ]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Voir les fichiers",
+  "72198615c8a65a82": [["when"], " : ", ["result"]],
+  "f755144cc2db7f95": "Pas d’exécution récente"
 }

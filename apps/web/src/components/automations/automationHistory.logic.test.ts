@@ -69,7 +69,7 @@ const server = (entries: ReadonlyArray<AutomationHistoryEntry>, knowsUntil = tru
     return { entries: shown.map(({ entry }) => entry), next: isCut ? shown.at(-1)!.place : null };
   };
   /** Every page that can change, read again until none is cut any more. */
-  const refresh = (pages: ReadonlyArray<HistoryPage>) => {
+  const refresh = (pages: ReadonlyArray<HistoryPage<AutomationHistoryEntry>>) => {
     let now = pages;
     for (let round = 0; round < 20; round += 1) {
       const before = now;
@@ -83,7 +83,8 @@ const server = (entries: ReadonlyArray<AutomationHistoryEntry>, knowsUntil = tru
   return { add, refresh, read, all, reads: () => reads };
 };
 
-const shownOf = (pages: ReadonlyArray<HistoryPage>) => linesOf(pages).flat();
+const shownOf = (pages: ReadonlyArray<HistoryPage<AutomationHistoryEntry>>) =>
+  linesOf(pages).flat();
 const placesOf = (entries: Iterable<AutomationHistoryEntry>) =>
   [...entries].map(automationHistoryPlace).toSorted((a, b) => (a < b ? 1 : -1));
 

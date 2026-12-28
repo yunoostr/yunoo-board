@@ -30,7 +30,7 @@ import {
   BotThreadLink,
   type StepBots,
 } from "./AutomationBotStep";
-import { SIDE_PANEL } from "./AutomationHistory";
+import { SIDE_PANEL } from "./HistoryPages";
 import { itemName } from "./AutomationLastRun";
 import { RunActions, useServiceName } from "./AutomationRunActions";
 import {

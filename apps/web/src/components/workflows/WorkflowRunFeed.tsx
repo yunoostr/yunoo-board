@@ -71,6 +71,7 @@ import {
   workflowBeatProblem,
   workflowPauseNote,
   workflowResultLines,
+  workflowRunAbout,
   workflowRunNow,
   workflowPauseUnreadText,
   workflowResumeInput,
@@ -267,6 +268,7 @@ export function WorkflowRunFeed({
   readonly referencesAfter?: ReactNode;
 }) {
   const { run } = node;
+  const title = workflowRunAbout(run) ?? run.workflow;
   const gt = useGT();
   const m = useMessages();
   const clockMs = useRunNowMs(node.run.endedAt === null);
@@ -335,7 +337,7 @@ export function WorkflowRunFeed({
     // Busy while the dialog is up, so a second click does not open a second one.
     setBusy(true);
     const confirmed = await (requestConfirmDialog(
-      gt`Cancel ${{ title: run.title }}? Its agents stop and the run cannot be resumed.`,
+      gt`Cancel ${{ title }}? Its agents stop and the run cannot be resumed.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return setBusy(false);
@@ -538,7 +540,7 @@ export function WorkflowRunFeed({
 
   return (
     <AnswerDrafts.Provider value={answerDrafts}>
-      <article aria-label={run.title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
+      <article aria-label={title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
         <header className="space-y-1">
           {context}
           <Button
@@ -563,7 +565,7 @@ export function WorkflowRunFeed({
             </button>
           )}
           <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
+            <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{title}</h2>
             <WorkflowStateWord node={node} />
             {ended ? null : (
               <Button

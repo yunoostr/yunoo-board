@@ -197,21 +197,48 @@ it.effect("an older version finds workflows off, whether they were allowed here 
   ),
 );
 
-it.effect("says so when stopping could not reach the settings file, and keeps what it said", () =>
+it.effect(
+  "stops here even when the settings file cannot be changed, and says what did not work",
+  () =>
+    scenario(
+      Effect.gen(function* () {
+        const home = yield* makeHome;
+        yield* home.writeSettings(ON);
+        yield* home.boot(
+          Effect.gen(function* () {
+            assert.isTrue(yield* isAllowed);
+            // Read before it broke: writing it now would lose what it holds.
+            yield* home.writeSettings("{ broken");
+            const failed = yield* Effect.flip(stop);
+            assert.match(failed.message, /are stopped, but the settings file could not be changed/);
+            assert.isFalse(yield* isAllowed);
+          }),
+        );
+        yield* home.writeSettings(ON);
+        assert.isFalse(yield* home.boot(isAllowed));
+      }),
+    ),
+);
+
+it.effect("keeps running what is allowed while its database takes no write", () =>
   scenario(
     Effect.gen(function* () {
       const home = yield* makeHome;
       yield* home.writeSettings(ON);
       yield* home.boot(
         Effect.gen(function* () {
-          assert.isTrue(yield* isAllowed);
-          // Read before it broke: writing it now would lose what it holds.
-          yield* home.writeSettings("{ broken");
-          const failed = yield* Effect.flip(stop);
-          assert.match(failed.message, /could not be stopped/);
+          const sql = yield* SqlClient.SqlClient;
+          for (const write of ["INSERT", "UPDATE"]) {
+            yield* sql.unsafe(`
+              CREATE TRIGGER no_${write} BEFORE ${write} ON workflow_files_consent
+              BEGIN SELECT RAISE(ABORT, 'busy'); END
+            `);
+          }
+          yield* (yield* WorkflowFilesConsent.WorkflowFilesConsent).refresh;
           assert.isTrue(yield* isAllowed);
         }),
       );
+      assert.isTrue(yield* home.boot(isAllowed));
     }),
   ),
 );

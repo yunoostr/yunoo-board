@@ -25007,6 +25007,11 @@
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
   "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
+  "5910e3d8b2c6c044": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o agente recebeu as instruções."
+  ],
   "e57ee016b72b18aa": [
     "Não foi possível acessar ",
     ["machine"],
@@ -25033,6 +25038,11 @@
   "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
   "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
   "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
+  "0764d5b3a7f114a6": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o bot recebeu as instruções."
+  ],
   "550f7f21a563e59d": [
     "Não foi possível acessar ",
     ["machine"],
@@ -25106,5 +25116,40 @@
   "cef1325e8426fc2e": "Permitir estes arquivos",
   "fc85329d00b8a7af": "Ler a pasta de novo",
   "59b61e6e807372cb": "Este arquivo não pode ser lido agora. Se você permitir a pasta, ele será executado assim que puder ser lido.",
-  "c3c3b9b206d61cd9": "Este arquivo é mais longo do que o que é mostrado. Abra-o nesse computador para ler o restante."
+  "c3c3b9b206d61cd9": "Este arquivo é mais longo do que o que é mostrado. Abra-o nesse computador para ler o restante.",
+  "5124a6556f19b167": "Não foi possível ler os workflows.",
+  "584d37860ad122d0": "Este workflow não está carregado agora: nada o inicia.",
+  "fad9009ce729aae3": "O código não pode ser mostrado",
+  "a8ad55c74697a4e9": "Os workflows voltam a aparecer quando ela se reconectar.",
+  "a9e10f6a22b5ba0b": "O arquivo tem um problema: a última alteração não é executada",
+  "5132cda6482adae6": "O que mostrar deste workflow",
+  "dac557517b79a01e": "Execuções mais antigas podem faltar aqui. Atualize o Yunoo na máquina em que ocorreram para ver todas.",
+  "a769b1dc499b9331": "Esta conexão não pode ler os arquivos desta máquina.",
+  "97b552fa11999ee8": "Arquivos de workflow",
+  "0e7dfb53fab50744": "Execuções",
+  "f1a1d5bbe0c78854": "Código",
+  "e5d9c771846d7332": "escrito em código",
+  "ebe03b1a9b98ac2f": [
+    "Não foi possível ler os workflows escritos em código em ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
+  "8bb9e26cd9a19417": "Parados até que você os permita. Algumas de suas execuções podem estar inacabadas.",
+  "b68e5c453ec7ffe5": "Parados até que você os permita.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Parados até que você os permita, com ", ["count"], " execução inacabada."],
+        "many": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."],
+        "other": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Ver os arquivos",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Nenhuma execução recente"
 }

@@ -15,7 +15,7 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import { AnyBot, botOf, BotThreadLink, ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { CallKey } from "./AutomationCallTrigger";
-import { SIDE_PANEL } from "./AutomationHistory";
+import { SIDE_PANEL } from "./HistoryPages";
 import type { Place } from "./automationCanvas.logic";
 import {
   type GraphChange,
