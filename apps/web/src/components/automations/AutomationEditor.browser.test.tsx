@@ -1579,6 +1579,24 @@ it("says which infos its start never gives, takes only those out, and undoes it"
   await expect.element(screen.getByText(/^What starts it never gives/)).toBeVisible();
 });
 
+it("names in words what a time and a start by hand give", async () => {
+  freshServer();
+  const message = ["scheduledAt", "late", "startedBy", "startedAt"].map((name) => ({
+    ref: { step: "trigger", path: [name] },
+  }));
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message }]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await expect
+    .element(
+      screen.getByText(
+        "What starts it never gives “Planned time”, “Started late”, “Started by”, and “Start time”. Remove what is missing, or choose another start.",
+      ),
+    )
+    .toBeVisible();
+  expect(server.graph.steps[0]).toMatchObject({ message });
+});
+
 it("refuses to turn on with infos its start never gives, and names each step", async () => {
   freshServer();
   const [title, labels] = [["title"], ["labels", "name"]].map((path) => ({

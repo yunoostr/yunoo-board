@@ -125,7 +125,7 @@ it("shows the message a queued thread keeps, what it waits for and what comes ne
   await using app = await open(address, [cart, emails]);
   await expect.element(page.getByText("Prompt of Addresses")).toBeVisible();
   await expect
-    .element(page.getByText("It starts by itself after “Cart”.").first())
+    .element(page.getByText("It starts by itself once you settle “Cart”.").first())
     .toBeInTheDocument();
   await expect.element(banner().getByRole("button", { name: "Emails Queued" })).toBeVisible();
 
@@ -187,17 +187,37 @@ it("says a thread taken out of the queue will not start, and puts it back", asyn
   ]);
 });
 
-it("keeps the choice open with the server's words when threads would wait for each other", async () => {
-  await using _app = await open(address, [cart, emails], true);
+it("names the threads that would wait for each other before it asks the server", async () => {
+  await using _app = await open(address, [cart, emails]);
   await page.getByRole("button", { name: "Change", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "This thread starts after" });
   await dialog.getByRole("checkbox", { name: /Emails/ }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await vi.waitFor(() => expect(queueCommands()).toHaveLength(1));
-  const refusal = "These threads would wait for each other: “Addresses” → “Emails” → “Addresses”.";
-  await rejectPendingCommand(refusal);
-  await expect.element(dialog.getByRole("alert")).toHaveTextContent(refusal);
+  await expect
+    .element(dialog.getByRole("alert"))
+    .toHaveTextContent(
+      "These threads would wait for each other: “Addresses” → “Emails” → “Addresses”.",
+    );
   await expect.element(dialog.getByRole("checkbox", { name: /Emails/ })).toBeChecked();
+  // Had the refused choice been sent, it would come before this one.
+  await dialog.getByRole("checkbox", { name: /Emails/ }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(queueCommands()).toEqual([
+    expect.objectContaining({ type: "thread.queue.update", waitsFor: [cart.id] }),
+  ]);
+});
+
+it("keeps the choice open with the server's words when it refuses", async () => {
+  await using _app = await open(address, [cart, payment], true);
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "This thread starts after" });
+  await dialog.getByRole("checkbox", { name: /Card payment/ }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await vi.waitFor(() => expect(queueCommands()).toHaveLength(1));
+  await rejectPendingCommand("This thread already started.");
+  await expect.element(dialog.getByRole("alert")).toHaveTextContent("This thread already started.");
+  await expect.element(dialog.getByRole("checkbox", { name: /Card payment/ })).toBeChecked();
 });
 
 it("saves nothing when Enter is pressed in the search", async () => {

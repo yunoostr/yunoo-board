@@ -10933,6 +10933,10 @@
   "83e7fe6401f0176f": "Länk",
   "61de31c970e377fb": "Författare",
   "543181390566de04": "Vad det gav tillbaka",
+  "7fca4f2e7626d5a2": "Planerad tid",
+  "9f4ebe9509570018": "Startades sent",
+  "ccdca51f0b3f2031": "Startades av",
+  "b8015854d3985163": "Starttid",
   "43b09b5c335f7564": "Ett svar",
   "d2d98313911a1fe2": "Vad det skickade",
   "7fc107b7cd837e7b": "Ser inte det den bevakar: kontot är inte anslutet",
@@ -14939,6 +14943,31 @@
   "d9c283284cecdf6e": "Den startar av sig själv.",
   "47b0970bc42e7973": ["Den startar av sig själv efter ”", ["title"], "”."],
   "998820b1e263786a": ["Den startar av sig själv efter de här ", ["count"], " trådarna."],
+  "819c73af4bf26c6c": [
+    "Den startar av sig själv när de här ",
+    ["count"],
+    " trådarna är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar."
+  ],
+  "b9eb994f8b8859d1": ["Den startar av sig själv när du markerar ”", ["title"], "” som klar."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Den startar av sig själv när pull requesten för ”",
+          ["title"],
+          "” har slagits ihop."
+        ],
+        "other": [
+          "Den startar av sig själv när alla pull requests för ”",
+          ["title"],
+          "” har slagits ihop."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
   "7fe5aba70155eded": "Klar",
   "9102cb28311fb590": "Granskas",
   "f12df4b987296293": "Stoppad",

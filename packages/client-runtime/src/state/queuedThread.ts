@@ -1,9 +1,11 @@
 import {
   BOT_THREADS_AT_ONCE_DEFAULT,
   type Bot,
+  isThreadQueued,
   type OrchestrationV2ThreadQueueBlocker,
   type ThreadId,
 } from "@yunoo/contracts";
+import { findThreadQueueLoop, ownPullRequestLinks } from "@yunoo/shared/threadQueue";
 import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "./models.ts";
@@ -41,7 +43,7 @@ export type QueuedThreadReason =
       readonly openThreadId: ThreadId;
     } & Named)
   | { readonly type: "place" }
-  | { readonly type: "threads"; readonly unfinished: ReadonlyArray<Named> };
+  | { readonly type: "threads"; readonly unfinished: ReadonlyArray<QueuedThreadLink> };
 
 export interface QueuedThreadView {
   readonly waitsFor: ReadonlyArray<QueuedThreadLink>;
@@ -204,6 +206,19 @@ export function queuedThreadTitle(reason: QueuedThreadReason, resolve: M = mFall
   }
 }
 
+/**
+ * How many pull requests of an awaited thread at rest are still to merge; 0 when it has none, so
+ * only settling it finishes it. Null when it may still finish without the user.
+ */
+function leftToMerge({ thread, state }: QueuedThreadLink): number | null {
+  if (thread === null) return null;
+  if (state?.dot !== "replied" && state?.dot !== "stopped" && state?.dot !== "review") return null;
+  const links = ownPullRequestLinks(thread.pullRequests);
+  const open = links.filter(({ snapshot }) => snapshot === null || snapshot.state === "open");
+  // All closed: the server is about to say so.
+  return links.length > 0 && open.length === 0 ? null : open.length;
+}
+
 /** Why the thread has not started, in one sentence. */
 export function queuedThreadSentence(
   reason: QueuedThreadReason,
@@ -253,10 +268,26 @@ export function queuedThreadSentence(
       const [only] = reason.unfinished;
       if (only === undefined) return resolve(msg("It starts by itself."));
       const count = reason.unfinished.length;
-      if (count === 1) {
-        return resolve(msg`It starts by itself after “${{ title: only.title }}”.`);
+      if (count > 1) {
+        return resolve(
+          reason.unfinished.every((link) => leftToMerge(link) === null)
+            ? msg`It starts by itself after these ${{ count }} threads.`
+            : msg`It starts by itself once these ${{ count }} threads are done: pull request merged or, without one, thread settled.`,
+        );
       }
-      return resolve(msg`It starts by itself after these ${{ count }} threads.`);
+      const { title } = only;
+      const toMerge = leftToMerge(only);
+      if (toMerge === null) return resolve(msg`It starts by itself after “${{ title }}”.`);
+      if (toMerge === 0) return resolve(msg`It starts by itself once you settle “${{ title }}”.`);
+      return resolve(
+        msg`${plural(
+          { count: toMerge },
+          {
+            one: part`It starts by itself once the pull request of “${{ title }}” is merged.`,
+            other: part`It starts by itself once the pull requests of “${{ title }}” are merged.`,
+          },
+        )}`,
+      );
     }
   }
 }
@@ -281,8 +312,36 @@ export function queuedThreadLinkLabel(
 }
 
 /**
+ * Why `thread` cannot wait for `waitsFor`: the threads that would wait for each other. Null when
+ * nothing here tells against it; the server checks again.
+ */
+export function queuedThreadLoopSentence(
+  thread: EnvironmentThreadShell,
+  waitsFor: ReadonlyArray<ThreadId>,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  resolve: M = mFallback,
+): string | null {
+  const byId = new Map(
+    threads
+      .filter((candidate) => candidate.environmentId === thread.environmentId)
+      .map((candidate) => [candidate.id, candidate]),
+  );
+  const loop = findThreadQueueLoop(thread.id, waitsFor, (threadId) => {
+    const source = byId.get(threadId)?.source;
+    return source?.queue != null && isThreadQueued(source)
+      ? source.queue.waitsFor.map((link) => link.threadId)
+      : [];
+  });
+  if (loop === null) return null;
+  const names = [...loop, thread.id].map((threadId) =>
+    resolve(msg`“${{ name: byId.get(threadId)?.title ?? threadId }}”`),
+  );
+  return resolve(msg`These threads would wait for each other: ${{ threads: names.join(" → ") }}.`);
+}
+
+/**
  * The threads a queued one can wait for: those it waits for already, then the ones closest to it.
- * A choice that makes threads wait for each other stays offered; the server refuses it and says why.
+ * A choice that makes threads wait for each other stays offered; saving it is refused with the why.
  */
 export function awaitableThreads(
   thread: EnvironmentThreadShell,
