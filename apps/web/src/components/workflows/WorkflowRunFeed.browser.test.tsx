@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   WorkflowMovedOnError,
+  type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -40,6 +41,7 @@ vi.mock(import("../../state/server"), async (original) => {
       workflowRun: (() => "run") as never,
       resumeWorkflowRun: command("resume"),
       cancelWorkflowRun: command("cancel"),
+      answerWorkflowQuestion: command("answer"),
     },
   };
 });
@@ -103,6 +105,7 @@ const feed = ({
   detail = unsure,
   hasMovedOn = false,
   shown = run,
+  questions = [],
   error = null,
   isPending = false,
 }: {
@@ -111,6 +114,7 @@ const feed = ({
     | null;
   readonly hasMovedOn?: boolean;
   readonly shown?: WorkflowRun;
+  readonly questions?: ReadonlyArray<WorkflowQuestion>;
   readonly error?: string | null;
   readonly isPending?: boolean;
 } = {}) => {
@@ -120,7 +124,7 @@ const feed = ({
     <ToastProvider>
       <WorkflowRunFeed
         environmentId={EnvironmentId.make("laptop")}
-        node={{ run: shown, children: [], questions: [] } as never}
+        node={{ run: shown, children: [], questions } as never}
         parent={null}
         shownTab={null}
         onSelect={() => {}}
@@ -250,4 +254,32 @@ it("stops a run at work as it is", async () => {
   });
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
   await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+});
+
+it("keeps a reason typed and not sent when its run is left, and drops it once sent", async () => {
+  const waiting = { ...run, status: "waiting" as const };
+  const question = {
+    runId: run.runId,
+    name: "publish",
+    request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
+    askedAt: PAUSED_AT,
+    thread: null,
+  };
+  const asking = {
+    detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
+    shown: waiting,
+    questions: [question],
+  } as never;
+  const reason = { name: "Reason for Publish 1.2?" };
+  {
+    await using screen = await feed(asking);
+    await screen.getByRole("button", { name: "Add a reason" }).click();
+    await screen.getByRole("textbox", reason).fill("Not on a Friday");
+  }
+  {
+    await using screen = await feed(asking);
+    await expect.element(screen.getByRole("textbox", reason)).toHaveValue("Not on a Friday");
+    await screen.getByRole("button", { name: "Wait" }).click();
+    await expect.element(screen.getByRole("textbox", reason)).not.toBeInTheDocument();
+  }
 });

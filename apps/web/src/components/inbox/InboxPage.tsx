@@ -3,7 +3,7 @@ import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/s
 import { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { isElectron } from "~/env";
@@ -19,6 +19,7 @@ import {
   useEnvironmentInbox,
   useInboxBadgeCount,
 } from "~/state/inbox";
+import { useWorkflowQuestions } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -45,6 +46,7 @@ import {
   selectedInboxItem,
 } from "./inbox.logic";
 import { useInboxShortcut } from "./useInboxShortcut";
+import { WorkflowInboxDetail } from "./WorkflowInboxQuestion";
 
 type InboxTab = "needs-you" | "done";
 
@@ -91,6 +93,8 @@ export function InboxPage() {
   const navigate = useNavigate();
   const { items, done, loaded, multipleEnvironments, othersCount, hidden } = useEnvironmentInbox();
   const automations = useAutomationInbox();
+  const workflows = useWorkflowQuestions();
+  const allLoaded = loaded && automations.loaded && workflows.loading.length === 0;
   const { entries: botEntries } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const connectedIds = new Set<EnvironmentId>();
@@ -107,7 +111,8 @@ export function InboxPage() {
   }, []);
   const markRead = useAtomCommand(inboxEnvironment.markRead);
   const [tab, setTab] = useState<InboxTab>("needs-you");
-  // A link opens one request, on its machine: it is the one shown first.
+  // A link opens one request, on its machine: it is the one shown first. The address also keeps
+  // the one being read, for the way back to it from its run.
   const opened = useSearch({ strict: false });
   const [linked] = useState<PageRef | null>(() =>
     opened.env === undefined || opened.item === undefined
@@ -128,30 +133,47 @@ export function InboxPage() {
   const at = tab === "needs-you" ? "createdAt" : "doneAt";
   const tabItems =
     tab === "needs-you"
-      ? inboxPage(items, automations.waiting, at)
-      : inboxPage(done, automations.done, at);
+      ? inboxPage(items, automations.waiting, workflows.entries, at)
+      : // A workflow's run keeps what it was answered: its question is not listed again.
+        inboxPage(done, automations.done, [], at);
   // The request a link names, gone from what waits: shown as it ended, or said to be handled,
   // never another one in its place, with buttons that would answer it.
   const linkedMissing =
     linked !== null &&
     selectedRef === linked &&
     tab === "needs-you" &&
-    !tabItems.some((entry) => isPageEntry(entry, linked));
+    !tabItems.some((entry) => isPageEntry(entry, linked)) &&
+    // Behind a more urgent request of its ticket, it still waits.
+    !hidden.some((entry) => isPageEntry(entry, linked));
   // Its machine away, the request cannot be read: it is not said to be handled.
+  const linkedMachine = environments.find(
+    ({ environmentId }) => environmentId === linked?.environmentId,
+  );
+  const linkedConnected = linked !== null && connectedIds.has(linked.environmentId);
   const linkedAway =
-    linkedMissing && linked !== null && !connectedIds.has(linked.environmentId)
-      ? (environments.find((environment) => environment.environmentId === linked.environmentId)
-          ?.label ?? linked.environmentId)
+    linkedMissing &&
+    linked !== null &&
+    !linkedConnected &&
+    // As the app opens, it is on its way.
+    (linkedMachine === undefined ? allLoaded : linkedMachine.connection.phase !== "connecting")
+      ? (linkedMachine?.label ?? linked.environmentId)
       : null;
-  const linkedGone = linkedMissing && linkedAway === null && loaded && automations.loaded;
+  const linkedGone = linkedMissing && linkedConnected && allLoaded;
+  const [lastShown, setLastShown] = useState<InboxPageEntry | null>(null);
+  const lastRef = lastShown === null ? null : pageEntryRef(lastShown);
+  // What is on screen stays the one picked while it is listed, opened by hand or not: a newer
+  // request would take its place under the pointer, and the answer meant for the one read.
+  const isLastListed = tabItems.some((entry) => isPageEntry(entry, lastRef));
   const selected = linkedGone
-    ? (inboxPage(done, automations.done, "doneAt").find((entry) => isPageEntry(entry, linked)) ??
-      null)
-    : selectedInboxItem(tabItems, selectedRef);
+    ? (inboxPage(done, automations.done, [], "doneAt").find((entry) =>
+        isPageEntry(entry, linked),
+      ) ?? null)
+    : linkedMissing
+      ? null
+      : selectedInboxItem(tabItems, isLastListed ? lastRef : selectedRef);
   const showEnvironment =
     multipleEnvironments || new Set(tabItems.map((entry) => entry.environmentId)).size > 1;
 
-  const [lastShown, setLastShown] = useState<InboxPageEntry | null>(null);
   const [sentRef, setSentRef] = useState<PageRef | null>(null);
   const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxPageEntry | null>(null);
   /** An automation's request just answered: what its run writes next opens, not an older item. */
@@ -161,38 +183,60 @@ export function InboxPage() {
     /** When the answered request was made: only what the run writes after it counts. */
     readonly after: string;
   } | null>(null);
+  const isLastSelected = selected !== null && isPageEntry(selected, lastRef);
+  // Its server has yet to say what still waits, or cannot: it may wait, or not.
+  const isUnsure =
+    lastShown?.source === "workflow" &&
+    (workflows.loading.includes(lastShown.environmentId) ||
+      workflows.unread.includes(lastShown.environmentId));
   // What the owner reads stays on screen when it leaves the list, answered elsewhere, expired or
   // cancelled, without its buttons: nothing else takes its place but a choice of theirs.
-  if (
+  const hasLeft =
     inView &&
     tab === "needs-you" &&
     lastShown !== null &&
-    !(selected !== null && isPageEntry(lastShown, pageEntryRef(selected))) &&
+    !isLastSelected &&
     !isPageEntry(lastShown, sentRef) &&
     answeredElsewhere === null &&
     // An environment that dropped off hides its items: they are not answered.
     connectedIds.has(lastShown.environmentId) &&
     (lastShown.source === "thread"
       ? !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
-      : !automations.waiting.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))))
+      : lastShown.source === "automation"
+        ? !automations.waiting.some((entry) => isPageEntry(entry, pageEntryRef(lastShown)))
+        : // Its files stopped, it waits with them.
+          !isUnsure &&
+          !workflows.stopped.includes(lastShown.environmentId) &&
+          !workflows.entries.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))));
+  if (hasLeft) setAnsweredElsewhere(lastShown);
+  // Listed again, it waits after all.
+  if (
+    answeredElsewhere !== null &&
+    tab === "needs-you" &&
+    tabItems.some((entry) => isPageEntry(entry, pageEntryRef(answeredElsewhere)))
   ) {
-    setAnsweredElsewhere(lastShown);
+    setAnsweredElsewhere(null);
   }
-  // Its server dropped off while it was read: it stays, its buttons held, until the server is back.
+  // Its server dropped off while it was read, runs no workflow file any more, or does not say yet
+  // whether it waits: it stays, its buttons held, until that is known.
+  const areFilesStopped =
+    lastShown?.source === "workflow" && workflows.stopped.includes(lastShown.environmentId);
   const offlineLabel =
-    lastShown === null || connectedIds.has(lastShown.environmentId)
+    lastShown === null || (connectedIds.has(lastShown.environmentId) && !areFilesStopped)
       ? undefined
       : environments.find((environment) => environment.environmentId === lastShown.environmentId)
           ?.label;
   const offline =
     lastShown !== null &&
     answeredElsewhere === null &&
-    offlineLabel !== undefined &&
-    !(selected !== null && isPageEntry(lastShown, pageEntryRef(selected)));
+    !isLastSelected &&
+    (offlineLabel !== undefined || (isUnsure && !isPageEntry(lastShown, sentRef)));
   // Entries are made afresh each render: the item, not the entry, says what is shown.
   if (
     inView &&
     !offline &&
+    !hasLeft &&
+    answeredElsewhere === null &&
     selected !== null &&
     (lastShown === null ||
       selected.item !== lastShown.item ||
@@ -209,6 +253,17 @@ export function InboxPage() {
           ...automations.done.find((entry) => isPageEntry(entry, pageEntryRef(answeredElsewhere))),
         }
       : (answeredElsewhere ?? selected);
+  const onScreen = shown !== null && inView && tab === "needs-you" ? pageEntryRef(shown) : null;
+  const kept = onScreen ?? (linkedMissing ? linked : null);
+
+  const keepInAddress = useEffectEvent((env: EnvironmentId | undefined, item?: string) => {
+    if (env === opened.env && item === opened.item) return;
+    void navigate({ to: ".", search: { env, item }, replace: true, resetScroll: false });
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the address follows what is read, so leaving for its run and coming back opens it again
+  useEffect(() => {
+    keepInAddress(kept?.environmentId, kept?.id);
+  }, [kept?.environmentId, kept?.id]);
 
   const open = (entry: InboxPageEntry) => {
     setReading(true);
@@ -325,6 +380,12 @@ export function InboxPage() {
     setTab(next);
     backToList();
   };
+  const awayLine =
+    linkedAway === null ? null : (
+      <p role="status" className="p-6 text-sm text-muted-foreground">
+        {gt`${{ label: linkedAway }} is disconnected. This request opens once it reconnects.`}
+      </p>
+    );
   return (
     <SidebarInset
       {...workspaceAreaProps("inbox", 1)}
@@ -357,12 +418,32 @@ export function InboxPage() {
           </ToggleGroup>
         </div>
         <DisconnectedEnvironments labels={disconnectedLabels} />
-        {linkedAway !== null ? (
-          <p role="status" className="p-6 text-sm text-muted-foreground">
-            {gt`${{ label: linkedAway }} is disconnected. This request opens once it reconnects.`}
-          </p>
-        ) : shown === null && !linkedGone ? (
-          !loaded || !automations.loaded ? (
+        {environments
+          .filter(({ environmentId }) => workflows.unread.includes(environmentId))
+          .map(({ environmentId, label }) => (
+            <p
+              key={environmentId}
+              role="status"
+              className="border-b bg-muted/40 px-4 py-2 text-sm text-warning-foreground"
+            >
+              {gt`The workflows written in code on ${{ machine: label }} could not be read.`}
+            </p>
+          ))}
+        {environments
+          .filter(({ environmentId }) => workflows.cut.includes(environmentId))
+          .map(({ environmentId, label }) => (
+            <p
+              key={environmentId}
+              role="status"
+              className="border-b bg-muted/40 px-4 py-2 text-sm text-muted-foreground"
+            >
+              {gt`Too many runs wait on ${{ machine: label }} to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others.`}
+            </p>
+          ))}
+        {shown === null && !linkedGone && tabItems.length === 0 ? (
+          linkedAway !== null ? (
+            awayLine
+          ) : !allLoaded ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner size="lg" tone="muted" />
             </div>
@@ -381,8 +462,8 @@ export function InboxPage() {
                 done={tab === "done"}
                 showEnvironment={showEnvironment}
                 selected={
-                  inView && answeredElsewhere === null && selected !== null
-                    ? pageEntryRef(selected)
+                  inView && answeredElsewhere === null && shown !== null
+                    ? pageEntryRef(shown)
                     : null
                 }
                 botFor={botFor}
@@ -424,19 +505,39 @@ export function InboxPage() {
                   >
                     {offline ? (
                       <p role="status" className="border-b bg-muted/40 px-6 py-2 text-sm">
-                        {gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}
+                        {offlineLabel === undefined
+                          ? gt`Checking that this still waits for you…`
+                          : areFilesStopped
+                            ? gt`The workflow files are stopped on ${{ label: offlineLabel }}. You can answer once they are allowed again.`
+                            : gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}
                       </p>
                     ) : null}
                     {shown === null ? (
-                      <p role="status" className="p-6 text-sm text-muted-foreground">
-                        <T>This request has already been handled.</T>
-                      </p>
+                      linkedAway !== null ? (
+                        awayLine
+                      ) : linkedGone ? (
+                        <p role="status" className="p-6 text-sm text-muted-foreground">
+                          <T>This request has already been handled.</T>
+                        </p>
+                      ) : (
+                        <div className="flex flex-1 items-center justify-center">
+                          <Spinner size="lg" tone="muted" />
+                        </div>
+                      )
                     ) : shown.source === "automation" ? (
                       <AutomationInboxDetail
                         key={environmentKey(shown.environmentId, shown.item.id)}
                         entry={shown}
                         closed={answeredElsewhere !== null || linkedGone}
                         showEnvironment={showEnvironment}
+                        onSent={() => sentAndNext(shown)}
+                      />
+                    ) : shown.source === "workflow" ? (
+                      <WorkflowInboxDetail
+                        key={environmentKey(shown.environmentId, shown.item.id)}
+                        entry={shown}
+                        showEnvironment={showEnvironment}
+                        closed={answeredElsewhere !== null || linkedGone}
                         onSent={() => sentAndNext(shown)}
                       />
                     ) : (

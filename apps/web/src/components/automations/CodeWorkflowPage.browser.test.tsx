@@ -275,6 +275,34 @@ it("opens an agent over the run, and goes back to it with Escape", async () => {
   await expect.element(opener).toHaveFocus();
 });
 
+it("stays on the run it opened on when another one starts and asks", async () => {
+  seed(five);
+  await using screen = await render(<Page from={{ workflow: "release" }} />);
+  await expect.element(screen.getByText("Run of Release r5")).toBeVisible();
+  const asking = run("r6", 6, { status: "waiting", endedAt: null });
+  seed([asking, ...five]);
+  state.snapshot = {
+    ...state.snapshot,
+    questions: [{ runId: "r6", name: "ok", request: {}, askedAt: at(6), thread: null }],
+  };
+  await screen.rerender(<Page from={{ workflow: "release" }} />);
+  await expect.element(screen.getByText("Run of Release r5")).toBeVisible();
+  // Opened afresh, it shows the one that waits.
+  await screen.rerender(<Page key="again" from={{ workflow: "release" }} />);
+  await expect.element(screen.getByText("Run of Release r6")).toBeVisible();
+});
+
+it("says that its file was deleted, and offers no code to open", async () => {
+  seed(five);
+  const gone = { name: "release", version: 1, triggers: [], hasProblem: true, isFileGone: true };
+  state.snapshot = { ...state.snapshot, workflows: [gone] };
+  await using screen = await render(<Page from={{ workflow: "release" }} />);
+  await expect.element(screen.getByText(/^Its file was deleted/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Code", exact: true }))
+    .not.toBeInTheDocument();
+});
+
 it("follows a run into another workflow, by the run's own name", async () => {
   seed([...five, run("child", 5, { workflow: "build", title: "Build 12" })]);
   await using screen = await render(<Page from={{ workflow: "release" }} />);

@@ -200,6 +200,8 @@ export function CatalogRow(props: {
   readonly description: ReactNode;
   /** The description goes on as many lines as it needs, instead of being cut. */
   readonly wraps?: boolean;
+  /** What trails goes under the text in a narrow window, where the two would share a line. */
+  readonly stacks?: boolean;
   readonly trailing?: ReactNode;
   readonly onOpen?: () => void;
 }) {
@@ -214,8 +216,15 @@ export function CatalogRow(props: {
         />
       ) : null}
       <span className="pointer-events-none shrink-0">{props.icon}</span>
-      <div className="flex min-w-0 flex-1 items-center gap-4 border-b py-3.5">
-        <div className="pointer-events-none min-w-0 flex-1">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 border-b py-3.5",
+          props.stacks === true
+            ? "flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-4"
+            : "items-center gap-4",
+        )}
+      >
+        <div className="pointer-events-none max-w-full min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span
               className={cn(

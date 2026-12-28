@@ -23,20 +23,12 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
-  ExternalLinkIcon,
   HourglassIcon,
   MoonIcon,
   SquareIcon,
 } from "lucide-react";
 import { secondTick } from "@yunoo/client-runtime/clock";
-import {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -54,7 +46,6 @@ import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   buildWorkflowFeed,
@@ -86,12 +77,12 @@ import {
   type WorkflowBeat,
   type WorkflowFeedRow,
   type WorkflowPauseNote,
-  type WorkflowQuestionChoice,
   type WorkflowQuickSteps,
   type WorkflowRunNode,
   type WorkflowRunTone,
 } from "@yunoo/client-runtime/workflows";
 import type { WorkflowPaneTab } from "./workflowPane.logic";
+import { WorkflowQuestionAnswer } from "./WorkflowQuestionAnswer";
 import { WorkflowReferenceChip } from "./WorkflowReferences";
 import { useWorkflowThreadOpen } from "./useWorkflowThreadOpen";
 
@@ -227,13 +218,6 @@ const queuedText = (beat: WorkflowBeat, resolve: MessageResolver) =>
         )}`,
       );
 
-// The loading view and the timeline each draw a question's card, so a reason typed while the
-// steps load is kept here rather than in the card that is about to be replaced.
-const AnswerDrafts = createContext<{
-  readonly get: (key: string) => string | null;
-  readonly set: (key: string, reason: string | null) => void;
-} | null>(null);
-
 export function WorkflowRunFeed({
   environmentId,
   node,
@@ -312,17 +296,6 @@ export function WorkflowRunFeed({
     if (told === null) return reportFailure(title, result);
     detail.refresh();
     toastManager.add(stackedThreadToast({ type: "info", title: told }));
-  };
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const answerDrafts = {
-    get: (key: string) => drafts.get(key) ?? null,
-    set: (key: string, reason: string | null) =>
-      setDrafts((current) => {
-        const next = new Map(current);
-        if (reason === null) next.delete(key);
-        else next.set(key, reason);
-        return next;
-      }),
   };
   const resumeRun = async (isStepDone: boolean) => {
     if (busy) return;
@@ -539,7 +512,7 @@ export function WorkflowRunFeed({
     (feed.length === 0 && run.status === "paused" && loose.length === 0);
 
   return (
-    <AnswerDrafts.Provider value={answerDrafts}>
+    <>
       <article aria-label={title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
         <header className="space-y-1">
           {context}
@@ -730,7 +703,7 @@ export function WorkflowRunFeed({
           </div>
         )}
       </article>
-    </AnswerDrafts.Provider>
+    </>
   );
 }
 
@@ -2048,50 +2021,13 @@ function WorkflowQuestionCard({
   readonly question: WorkflowQuestion;
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
 }) {
-  const gt = useGT();
   const view = readWorkflowQuestion(question);
-  const drafts = useContext(AnswerDrafts);
-  const [ownReason, setOwnReason] = useState<string | null>(null);
-  const draftKey = `${question.runId}:${question.name}:${question.askedAt}`;
-  const reason = drafts === null ? ownReason : drafts.get(draftKey);
-  const setReason = (next: string | null) =>
-    drafts === null ? setOwnReason(next) : drafts.set(draftKey, next);
-  const [busy, setBusy] = useState(false);
-  const canAnswer = useAtomValue(
-    serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
-  );
-  const answer = useAtomCommand(serverEnvironment.answerWorkflowQuestion, {
-    label: "workflow answer",
-  });
   const threadEnvironmentId =
     question.thread?.environmentId == null
       ? environmentId
       : EnvironmentId.make(question.thread.environmentId);
   const reachable =
     useWorkflowThreadOpen(environmentId, threadEnvironmentId).open !== "unavailable";
-  const [reasonFor, setReasonFor] = useState<string | null>(null);
-  const choose = async (choice: WorkflowQuestionChoice) => {
-    if (busy) return;
-    const given = reason?.trim() ?? "";
-    // The server refuses it without a reason, so the field opens and says so instead.
-    if (choice.requireReason && given === "") {
-      setReasonFor(choice.value);
-      if (reason === null) setReason("");
-      return;
-    }
-    setBusy(true);
-    const result = await answer({
-      environmentId,
-      input: {
-        runId: question.runId,
-        name: question.name,
-        choice: choice.value,
-        ...(given === "" ? {} : { reason: given }),
-      },
-    });
-    setBusy(false);
-    reportFailure(gt`Could not answer the question`, result);
-  };
   return (
     <FeedCard tone="ask" label={view.title} reveal>
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -2109,54 +2045,11 @@ function WorkflowQuestionCard({
         </span>
       </p>
       <h3 className="mt-1 text-sm font-semibold break-words">{view.title}</h3>
-      {view.body ? (
-        <ChatMarkdown text={view.body} cwd={undefined} className="mt-1 text-sm" />
-      ) : null}
-      {view.links.length === 0 ? null : (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {view.links.map((link) => (
-            <Button
-              key={`${link.label}:${link.url}`}
-              size="sm"
-              variant="outline"
-              render={<a href={link.url} target="_blank" rel="noreferrer" />}
-            >
-              {link.label}
-              <ExternalLinkIcon aria-hidden />
-            </Button>
-          ))}
-        </div>
-      )}
-      <div className="mt-2.5 flex flex-wrap items-start gap-2">
-        {view.choices.map((choice, index) => (
-          <div key={choice.value} className="flex flex-col items-start gap-1">
-            <Button
-              size="sm"
-              variant={index === 0 ? "default" : "outline"}
-              disabled={busy || !canAnswer}
-              onClick={() => void choose(choice)}
-            >
-              {choice.value}
-            </Button>
-            {choice.description === null ? null : (
-              <span className="max-w-60 text-xs text-muted-foreground">{choice.description}</span>
-            )}
-          </div>
-        ))}
-      </div>
-      {reason === null || (question.thread !== null && reachable) ? (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {reason === null ? (
-            <button
-              type="button"
-              disabled={busy}
-              className="cursor-pointer hover:text-foreground disabled:cursor-default"
-              onClick={() => setReason("")}
-            >
-              <T>Add a reason</T>
-            </button>
-          ) : null}
-          {question.thread === null || !reachable ? null : (
+      <WorkflowQuestionAnswer
+        environmentId={environmentId}
+        question={question}
+        aside={
+          question.thread === null || !reachable ? null : (
             <button
               type="button"
               className="cursor-pointer hover:text-foreground"
@@ -2164,29 +2057,9 @@ function WorkflowQuestionCard({
             >
               <T>Ask the agent first</T>
             </button>
-          )}
-        </div>
-      ) : null}
-      {reason === null ? null : (
-        <div className="mt-2">
-          <Input
-            size="sm"
-            autoFocus
-            value={reason}
-            disabled={busy || !canAnswer}
-            aria-label={gt`Reason for ${{ title: view.title }}`}
-            placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}
-            onChange={(event) => setReason(event.currentTarget.value)}
-          />
-          {reasonFor === null || (reason?.trim() ?? "") !== "" ? null : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T>
-                <Var>{reasonFor}</Var> needs a reason.
-              </T>
-            </p>
-          )}
-        </div>
-      )}
+          )
+        }
+      />
     </FeedCard>
   );
 }

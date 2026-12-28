@@ -24488,11 +24488,6 @@
   "eb70fb86f07d8766": [["name"], " n’est pas connecté"],
   "afa988b92bfd930b": "Ses workflows réapparaissent quand il se reconnecte. Choisissez un autre environnement pour voir ses exécutions.",
   "a35e203303a6dbf6": "Impossible de lire les fichiers de workflow",
-  "d06916c7f844b313": [
-    "Supprimer ",
-    ["file"],
-    " ? Les workflows qu’il définit ne pourront plus être démarrés."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " n’est pas connecté. Ce que vous écrivez ici est conservé et pourra être enregistré dès son retour."
@@ -25310,5 +25305,63 @@
   ],
   "1ffe9581ff6c8f4f": "Voir les fichiers",
   "72198615c8a65a82": [["when"], " : ", ["result"]],
-  "f755144cc2db7f95": "Pas d’exécution récente"
+  "f755144cc2db7f95": "Pas d’exécution récente",
+  "ea3d111669057a3d": "Son fichier a été supprimé : sa dernière version sert jusqu’à la fin de ses exécutions",
+  "0b89b2328246abfe": "Répondre",
+  "91afc5d888dfc3b6": [
+    "Les fichiers de workflow sont arrêtés sur ",
+    ["label"],
+    ". Vous pourrez répondre une fois qu’ils seront de nouveau autorisés."
+  ],
+  "62325f53a7a0fe6b": "Le workflow attend votre réponse pour continuer.",
+  "63116f18ff3fa547": ["Supprimer ", ["file"], " ?"],
+  "4e3f2f48d6310701": [
+    "Supprimer ",
+    ["file"],
+    " ? Ce qu’il définit ne pourra plus être démarré : ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Ce fichier n’est plus là",
+  "3ad2b4a2c8623202": [["file"], " a été supprimé du dossier des workflows, ou renommé."],
+  "20abeaf3ebb5af61": "Cette connexion peut lire la question, pas y répondre.",
+  "d4d1d03b08642098": "Cette question ne vous attend plus.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution inachevée de « ",
+          ["workflow"],
+          " » a encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à la fin de l’exécution, ou arrêtez d’abord l’exécution."
+        ],
+        "other": [
+          ["count"],
+          " exécutions inachevées de « ",
+          ["workflow"],
+          " » ont encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à leur fin, ou arrêtez-les d’abord."
+        ],
+        "many": [
+          ["count"],
+          " exécutions inachevées de « ",
+          ["workflow"],
+          " » ont encore besoin de sa version ",
+          ["version"],
+          ". Gardez cette version jusqu’à leur fin, ou arrêtez-les d’abord."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Trop d’exécutions attendent sur ",
+    ["machine"],
+    " pour les afficher toutes : les questions les plus anciennes des workflows écrits en code peuvent manquer ici. Elles s’affichent à mesure que vous répondez aux autres."
+  ],
+  "edba0d3120f30cf5": "Vérification que cela vous attend toujours…"
 }

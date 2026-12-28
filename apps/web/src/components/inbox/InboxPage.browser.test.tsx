@@ -258,6 +258,17 @@ it("walks the flat list with j and k and clears the dot of an opened item", asyn
   expect(dots(screen.container)).toBe(1);
 });
 
+it("keeps the item read when a newer one comes, though it was not picked", async () => {
+  seed();
+  store.items = [pr(2)];
+  await using screen = await render(<InboxPage />);
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
+  store.items = [pr(1), pr(2)];
+  await screen.rerender(<InboxPage />);
+  await expect.element(screen.getByTestId("inbox-item-i1")).toBeVisible();
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
+});
+
 it("opens the item that takes the place of the answered one, or the last", async () => {
   seed();
   await using screen = await render(<InboxPage />);
@@ -422,6 +433,33 @@ describe("an automation's request", () => {
     await expect
       .element(away.getByText("This request has already been handled."))
       .not.toBeInTheDocument();
+  });
+
+  it("lists what the other machines ask while that of the linked request is away", async () => {
+    seed();
+    store.offline = true;
+    store.items = [];
+    store.elsewhere = [pr(2)];
+    await using away = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await expect
+      .element(away.getByText("Mac is disconnected. This request opens once it reconnects."))
+      .toBeVisible();
+    await expect.element(away.getByTestId("detail")).not.toBeInTheDocument();
+    await away.getByTestId("inbox-item-i2").click();
+    await expect.element(away.getByTestId("detail")).toHaveTextContent("i2");
+  });
+
+  it("stays the one read when a newer one comes, though it was not picked", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [approval("VEL-56", "2026-01-01T09:00:00.000Z")];
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
+    store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z"), ...store.automations];
+    await screen.rerender(<InboxPage />);
+    await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
   });
 
   it("stays on screen without choices when it expires, then is answered elsewhere", async () => {

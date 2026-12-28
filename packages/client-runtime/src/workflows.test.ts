@@ -14,6 +14,7 @@ import {
   allWorkflowRunNodes,
   buildWorkflowFeed,
   buildWorkflowTimeline,
+  codeWorkflowQuestions,
   codeWorkflows,
   defaultWorkflowListTab,
   defaultWorkflowRunId,
@@ -26,6 +27,7 @@ import {
   workflowPausedBeat,
   workflowPauseNote,
   workflowRunAbout,
+  workflowRunAsking,
   workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
@@ -778,6 +780,23 @@ describe("codeWorkflows", () => {
     });
     expect([build?.latest?.run.runId, build?.needsYou?.run.runId]).toEqual(["child", "child"]);
     expect([release?.latest?.run.runId, release?.needsYou?.run.runId]).toEqual(["top", "top"]);
+  });
+
+  it("gives what they ask without the automations' own, and the run below that asks", () => {
+    const snapshot = {
+      workflows: [summary("release"), summary("build")],
+      runs: [
+        run("top", { status: "waiting" }),
+        run("child", { workflow: "build", status: "waiting", parentRunId: "top" }),
+        run("auto", { workflow: "automation:1", status: "waiting" }),
+      ],
+      questions: [question("child"), question("auto"), question("unlisted")],
+    };
+    expect(codeWorkflowQuestions(snapshot).map((asked) => asked.run.runId)).toEqual(["child"]);
+    const [, release] = codeWorkflows(snapshot);
+    expect(workflowRunAsking(release!.needsYou!)?.run.runId).toBe("child");
+    const paused = { run: run("p", { status: "paused" }), children: [], questions: [] };
+    expect(workflowRunAsking(paused)).toBeUndefined();
   });
 });
 

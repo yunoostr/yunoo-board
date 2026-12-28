@@ -24356,11 +24356,6 @@
   "eb70fb86f07d8766": [["name"], " no está conectado"],
   "afa988b92bfd930b": "Sus flujos de trabajo vuelven a mostrarse cuando se reconecta. Elige otro entorno para ver sus ejecuciones.",
   "a35e203303a6dbf6": "No se pudieron leer los archivos de flujos de trabajo",
-  "d06916c7f844b313": [
-    "¿Eliminar ",
-    ["file"],
-    "? Los flujos de trabajo que define ya no se podrán iniciar."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " no está conectado. Lo que escribas aquí se conserva y se puede guardar en cuanto vuelva."
@@ -25183,5 +25178,66 @@
   ],
   "1ffe9581ff6c8f4f": "Ver los archivos",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Sin ejecuciones recientes"
+  "f755144cc2db7f95": "Sin ejecuciones recientes",
+  "ea3d111669057a3d": "Su archivo se eliminó: la última versión sigue hasta que terminen sus ejecuciones",
+  "0b89b2328246abfe": "Responder",
+  "91afc5d888dfc3b6": [
+    "Los archivos de flujos de trabajo están detenidos en ",
+    ["label"],
+    ". Podrás responder cuando se permitan de nuevo."
+  ],
+  "62325f53a7a0fe6b": "El flujo de trabajo espera tu respuesta para continuar.",
+  "63116f18ff3fa547": ["¿Eliminar ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "¿Eliminar ",
+    ["file"],
+    "? Lo que define ya no se podrá iniciar: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Este archivo ya no está",
+  "3ad2b4a2c8623202": [
+    ["file"],
+    " se eliminó de la carpeta de flujos de trabajo o se le cambió el nombre."
+  ],
+  "20abeaf3ebb5af61": "Esta conexión puede leer la pregunta, pero no responderla.",
+  "d4d1d03b08642098": "Esta pregunta ya no te espera.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución sin terminar de «",
+          ["workflow"],
+          "» aún necesita la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que termine la ejecución o detenla primero."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Hay demasiadas ejecuciones en espera en ",
+    ["machine"],
+    " para mostrarlas todas: aquí pueden faltar las preguntas más antiguas de los flujos de trabajo escritos en código. Aparecen a medida que respondes a las demás."
+  ],
+  "edba0d3120f30cf5": "Comprobando que esto aún te espera…"
 }

@@ -6,6 +6,8 @@ import {
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
 import type { EnvironmentId, InboxIssuePlanItem, InboxItem, YunooIssueId } from "@yunoo/contracts";
 
+import type { EnvironmentWorkflowQuestion } from "~/state/codeWorkflows";
+
 export type InboxKind = InboxItem["kind"];
 
 interface WaitingInbox {
@@ -47,10 +49,11 @@ export const INBOX_KIND_ORDER = [
   "preview-ready",
 ] as const satisfies ReadonlyArray<InboxKind>;
 
-/** A row of the page: a thread's decision or update, or an automation's request. */
+/** A row of the page: a thread's decision or update, an automation's request, a workflow's question. */
 export type InboxPageEntry =
   | (EnvironmentInboxItem & { readonly source: "thread" })
-  | (EnvironmentAutomationItem & { readonly source: "automation" });
+  | (EnvironmentAutomationItem & { readonly source: "automation" })
+  | (EnvironmentWorkflowQuestion & { readonly source: "workflow" });
 
 /** What a row of the page is told apart by: ids are unique within one environment. */
 export interface PageRef {
@@ -69,17 +72,19 @@ export const pageEntryRef = (entry: Listed): PageRef => ({
 });
 
 /**
- * One list of the threads' items and the automations' requests, newest first by `at`. Items that
- * tie keep the threads' first.
+ * One list of the threads' items, the automations' requests and the workflows' questions, newest
+ * first by `at`. Items that tie keep that order.
  */
 export function inboxPage(
   threads: ReadonlyArray<EnvironmentInboxItem>,
   automations: ReadonlyArray<EnvironmentAutomationItem>,
+  workflows: ReadonlyArray<EnvironmentWorkflowQuestion>,
   at: "createdAt" | "doneAt",
 ): ReadonlyArray<InboxPageEntry> {
   return [
     ...threads.map((entry) => ({ ...entry, source: "thread" as const })),
     ...automations.map((entry) => ({ ...entry, source: "automation" as const })),
+    ...workflows.map((entry) => ({ ...entry, source: "workflow" as const })),
   ].toSorted((left, right) => (right.item[at] ?? "").localeCompare(left.item[at] ?? ""));
 }
 
