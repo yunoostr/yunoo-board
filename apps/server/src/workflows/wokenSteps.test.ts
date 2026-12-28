@@ -148,6 +148,8 @@ const serving = <E>(
     workflows: Workflows.Workflows["Service"],
     /** Whether its database takes no write for now. */
     down: (isDown: boolean) => Effect.Effect<void>,
+    /** Puts these workflows in the place of those it has, as a file that is saved does. */
+    replace: (flows: ReadonlyArray<WorkflowDefinition>) => Effect.Effect<void>,
   ) => Effect.Effect<void, E>,
   pace?: Statement.Transformer,
 ) =>
@@ -163,14 +165,20 @@ const serving = <E>(
         Layer.provide(NodeCrypto.layer),
       ),
     );
-    yield* use(Context.get(context, Workflows.Workflows), (isDown) =>
-      Effect.flatMap(SqlClient.SqlClient, (sql) =>
-        sql.unsafe(`PRAGMA query_only = ${isDown ? 1 : 0}`),
-      ).pipe(
-        Effect.provideService(Statement.CurrentTransformer, undefined),
-        Effect.provide(database),
-        Effect.orDie,
-      ),
+    yield* use(
+      Context.get(context, Workflows.Workflows),
+      (isDown) =>
+        Effect.flatMap(SqlClient.SqlClient, (sql) =>
+          sql.unsafe(`PRAGMA query_only = ${isDown ? 1 : 0}`),
+        ).pipe(
+          Effect.provideService(Statement.CurrentTransformer, undefined),
+          Effect.provide(database),
+          Effect.orDie,
+        ),
+      (next) =>
+        Effect.orDie(
+          Option.getOrThrow(Context.getOption(context, Workflows.LiveVersions)).replace(next),
+        ),
     );
   }).pipe(
     Effect.scoped,
@@ -831,6 +839,63 @@ it.effect("an end that comes as its run goes to sleep is not lost, nor used twic
       assert.isAbove(seen.asleep, 20);
     }),
     pace,
+  );
+});
+
+it.effect.each([
+  { name: "", every: undefined },
+  { name: ", whatever the pace of its database", every: 40 },
+  { name: ", on a slow database", every: 4 },
+])("a version saved during a step a wait has woken runs each step once$name", ({ every }) => {
+  const did = new Map<string, Array<string>>();
+  let release = Deferred.makeUnsafe<void>();
+  const flow = (code: string) =>
+    workflow("flow", { version: 1, payload: Schema.Struct({}) }, (_, { id }) => {
+      const say = (what: string) =>
+        Effect.sync(() => (did.set(id, [...(did.get(id) ?? []), what]), ""));
+      return beside(
+        step("work", text, Effect.andThen(say("work"), Effect.as(Deferred.await(release), ""))),
+        beside(
+          Effect.andThen(go, step("one", text, say("one"))),
+          Effect.andThen(
+            ask("sure", { title: "Sure?", choices: ["Yes", "No"] }),
+            step("two", text, Effect.andThen(say("two"), say(code))),
+          ),
+        ),
+      );
+    });
+  const { pace, seed } = pacing(every);
+  return serving(
+    [flow("0")],
+    Effect.fnUntraced(function* (workflows, _down, replace) {
+      for (let at = 0; at < 60; at++) {
+        release = Deferred.makeUnsafe<void>();
+        const { runId } = yield* workflows.start("flow", {}, { idempotencyKey: `${at}` });
+        // Until its step has begun and both its waits are open.
+        yield* Effect.sleep("5 seconds");
+        if (every !== undefined) seed(at * 37);
+        yield* workflows.signal({ runId, wait: "go" }, "on", { id: `${at}` });
+        yield* turns((at % 11) * 20);
+        yield* replace([flow(`${at + 1}`)]);
+        yield* turns((at % 7) * 20);
+        const answer = workflows.answer(runId, "sure", { choice: "Yes" });
+        const end = Deferred.succeed(release, undefined);
+        // The answer comes around the end of the step, on either side of it.
+        const [first, second] = at % 2 === 0 ? [answer, end] : [end, answer];
+        yield* first;
+        yield* turns((at % 13) * 20);
+        yield* second;
+        const run = yield* workflows
+          .waitFor(runId, isOver)
+          .pipe(Effect.timeoutOption("10 minutes"));
+        // What comes after the answer is on the version saved before it.
+        assert.deepStrictEqual(
+          [at, Option.getOrUndefined(run)?.status, did.get(runId)?.toSorted()],
+          [at, "completed", [`${at + 1}`, "one", "two", "work"]],
+        );
+      }
+    }),
+    every === undefined ? undefined : pace,
   );
 });
 

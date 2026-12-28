@@ -362,6 +362,7 @@ const pullRequest = (state: "open" | "merged") => ({
   },
 });
 const done = { pullRequests: [pullRequest("merged")] };
+const failedRun = { status: "failed", completedAt: "2026-12-10T10:00:00.000Z" };
 /** Unfolds the bot's done tasks, which a row keeps behind "N done". */
 const showDone = async (screen: {
   getByTestId: (id: string) => { click: () => Promise<void> };
@@ -462,6 +463,42 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
     .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
     .toHaveAccessibleName("Waiting for your answer");
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+});
+
+// regression: the row picked its thread by the old status, which knows neither a plan nor a failure
+it.each([
+  [
+    "a plan of the parent over work",
+    {
+      interactionMode: "plan",
+      hasActionableProposedPlan: true,
+      latestRun: { runId: "run-1", status: "completed", completedAt: "2026-12-10T10:00:00.000Z" },
+    },
+    { runtime: { status: "running" } },
+    "Waiting for your answer",
+  ],
+  [
+    "a failure of the parent over work",
+    { latestRun: failedRun },
+    { runtime: { status: "running" } },
+    "Failed",
+  ],
+  ["a failure of a subagent over a done parent", done, { latestRun: failedRun }, "Failed"],
+])("shows on a folded task %s", async (_name, parent, child, state) => {
+  reset();
+  shells.current = [task("parent", parent), subagent("child", "parent", child)];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
+    .toHaveAccessibleName(state);
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+  // Opened, each row says its own state.
+  await screen.getByTestId("sidebar-bot-thread-toggle-parent").click();
+  await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
 });
 
 it("shows a thread as its dot and its title, and says on hover which bot it waits on", async () => {
