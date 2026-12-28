@@ -116,6 +116,7 @@ it.effect("turns automations on where that starts nothing, and they stay on", ()
         unfinishedRuns: 0,
         pausedRuns: 0,
         waitingStarts: 0,
+        pausing: { active: 2, underWay: 0, waiting: 1 },
       });
       yield* home.write(automation("mine", { enabled: 1, version: 1 }));
       assert.isTrue((yield* home.boot()).isOn);
@@ -145,6 +146,7 @@ it.effect("leaves them off, start after start, while one is on, and says which",
           unfinishedRuns: 0,
           pausedRuns: 0,
           waitingStarts: 1,
+          pausing: { active: 1, underWay: 0, waiting: 0 },
         },
       };
       assert.deepEqual(yield* home.boot(), stopped);

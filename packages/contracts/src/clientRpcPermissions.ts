@@ -156,6 +156,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.automationsRestartDraft]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsPublish]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsSetEnabled]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsPauseAll]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsResumeAll]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsDelete]: AuthOrchestrationOperateScope,
   // Deciding on what a bot prepared publishes, or takes it away: as much as doing it by hand.
   [WS_METHODS.automationsApplyProposal]: AuthOrchestrationOperateScope,

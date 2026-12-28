@@ -10,6 +10,16 @@ A run already started is not stopped by a pause.
 
 A workflow written in code cannot be paused alone. To stop all those of a machine, see [Workflows](./workflows.md#enable-workflows).
 
+## Pause them all
+
+**Pause all**, at the top of the **Automations** page, pauses every automation that is on, [scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) included. On the web and on desktop it covers the machines the page shows; on the phone app each machine has its own button. It first says how many are on and how many runs are under way. Those runs go to their end, and nothing new starts. A start that waits its turn, for instance behind a run, is dropped.
+
+The page then says how many were paused this way. **Turn them back on** brings back those, and only those: an automation you had paused before stays paused, and so does one you paused or turned on by yourself in between. The machine remembers them, so you can do it later, from another device, or after a restart. What came due in the meantime is not caught up.
+
+An automation that can no longer be on, such as a one-time task whose date has passed, stays paused, and the page names it.
+
+Workflows written in code are not paused: see [Workflows](./workflows.md#enable-workflows). An automation or a scheduled task created after the pause starts as usual.
+
 ## Start a workflow from an automation
 
 **Add a step**, then **Run a workflow** starts a [workflow written in code](./workflows.md) of the same machine and waits for its end. Choose it in the list, and write what it needs under **What it gives the workflow**: text written as JSON is given as such. The next steps can use what it returned.

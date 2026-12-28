@@ -10670,6 +10670,42 @@
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "d26ab2b34291d5e5": "Para revisar",
+  "dcd6ea8492b51eed": ["Não foi possível pausar as automações de ", ["machine"]],
+  "27516101033228bb": ["Pausar todas as automações em ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Pausar todas as automações?",
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "Não foi possível reativar as automações",
+  "3ed7c4953374a3f2": "Algumas continuam pausadas",
+  "e9dceac97b0d0567": [
+    "Elas não podem ser executadas como estão: ",
+    ["names"],
+    ". Abra-as para ver por quê."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação foi pausada com “Pausar todas”"],
+        "many": [["count"], " automações foram pausadas com “Pausar todas”"],
+        "other": [["count"], " automações foram pausadas com “Pausar todas”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação foi pausada com “Pausar todas” em ", ["machine"]],
+        "many": [["count"], " automações foram pausadas com “Pausar todas” em ", ["machine"]],
+        "other": [["count"], " automações foram pausadas com “Pausar todas” em ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pausar todas",
+  "9ef358d2c7fe5e72": "As que já estavam pausadas continuam pausadas. O que estava previsto nesse meio-tempo não é recuperado.",
+  "94a355dc1f572c1a": "Reativá-las",
   "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
   "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "bcc97e9d06af2733": [
@@ -25149,6 +25185,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automação está ativa, incluindo tarefas agendadas. Ela não inicia mais nada até você reativá-la."
+        ],
+        "many": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ],
+        "other": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Nenhuma execução está em andamento.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução está em andamento: ela vai até o fim."],
+        "many": [["count"], " execuções estão em andamento: elas vão até o fim."],
+        "other": [["count"], " execuções estão em andamento: elas vão até o fim."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que espera a vez é descartado."],
+        "many": [["count"], " inícios que esperam a vez são descartados."],
+        "other": [["count"], " inícios que esperam a vez são descartados."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Os arquivos de workflow não são pausados: eles são parados na própria página.",
   "19868a96e1b02400": "Abrir automações",
   "3bfcca6adbe44e9f": "Abrir arquivos de workflow",
   "201d23b39a70d0df": "Retomar",

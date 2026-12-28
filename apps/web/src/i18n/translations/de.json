@@ -10748,6 +10748,50 @@
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "d26ab2b34291d5e5": "Zu prüfen",
+  "dcd6ea8492b51eed": ["Die Automatisierungen von ", ["machine"], " konnten nicht pausiert werden"],
+  "27516101033228bb": ["Alle Automatisierungen auf ", ["machines"], " pausieren?"],
+  "3fa37f3ea0acee45": "Alle Automatisierungen pausieren?",
+  "26ba30007ee1bc28": "Alle pausieren",
+  "d1d3ec6097e271ae": "Die Automatisierungen konnten nicht wieder eingeschaltet werden",
+  "3ed7c4953374a3f2": "Einige bleiben pausiert",
+  "e9dceac97b0d0567": [
+    "So, wie sie sind, können sie nicht laufen: ",
+    ["names"],
+    ". Der Grund steht auf ihrer Seite."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung wurde mit „Alle pausieren“ pausiert"],
+        "other": [["count"], " Automatisierungen wurden mit „Alle pausieren“ pausiert"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Automatisierung wurde mit „Alle pausieren“ auf ",
+          ["machine"],
+          " pausiert"
+        ],
+        "other": [
+          ["count"],
+          " Automatisierungen wurden mit „Alle pausieren“ auf ",
+          ["machine"],
+          " pausiert"
+        ]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Alle pausieren",
+  "9ef358d2c7fe5e72": "Was vorher schon pausiert war, bleibt pausiert. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
+  "94a355dc1f572c1a": "Wieder einschalten",
   "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
   "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "bcc97e9d06af2733": [
@@ -25273,6 +25317,44 @@
     ]
   ],
   "7d8de0e6389c117d": "Keine ist aktiv: Beim Neustart wird nichts gestartet.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Automatisierung ist aktiv, geplante Aufgaben eingeschlossen. Sie startet nichts mehr, bis sie wieder eingeschaltet wird."
+        ],
+        "other": [
+          ["count"],
+          " Automatisierungen sind aktiv, geplante Aufgaben eingeschlossen. Sie starten nichts mehr, bis sie wieder eingeschaltet werden."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Es läuft gerade kein Durchlauf.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Durchlauf ist im Gange: Er läuft bis zum Ende."],
+        "other": [["count"], " Durchläufe sind im Gange: Sie laufen bis zum Ende."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Start wird verworfen."],
+        "other": [["count"], " wartende Starts werden verworfen."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow-Dateien werden nicht pausiert: Sie werden auf ihrer eigenen Seite gestoppt.",
   "19868a96e1b02400": "Automatisierungen öffnen",
   "3bfcca6adbe44e9f": "Workflow-Dateien öffnen",
   "201d23b39a70d0df": "Fortsetzen",

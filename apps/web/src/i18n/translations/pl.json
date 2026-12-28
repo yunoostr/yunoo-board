@@ -11612,6 +11612,60 @@
   "969e6adce536dcf0": "Twoje automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
   "d26ab2b34291d5e5": "Do sprawdzenia",
+  "dcd6ea8492b51eed": ["Nie udało się wstrzymać automatyzacji na ", ["machine"]],
+  "27516101033228bb": ["Wstrzymać wszystkie automatyzacje na ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Wstrzymać wszystkie automatyzacje?",
+  "26ba30007ee1bc28": "Wstrzymaj wszystkie",
+  "d1d3ec6097e271ae": "Nie udało się ponownie włączyć automatyzacji",
+  "3ed7c4953374a3f2": "Niektóre pozostają wstrzymane",
+  "e9dceac97b0d0567": [
+    "W obecnej postaci nie mogą działać: ",
+    ["names"],
+    ". Otwórz je, aby zobaczyć dlaczego."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatyzacja została wstrzymana przez „Wstrzymaj wszystkie”"],
+        "few": [["count"], " automatyzacje zostały wstrzymane przez „Wstrzymaj wszystkie”"],
+        "many": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"],
+        "other": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatyzacja została wstrzymana przez „Wstrzymaj wszystkie” na ",
+          ["machine"]
+        ],
+        "few": [
+          ["count"],
+          " automatyzacje zostały wstrzymane przez „Wstrzymaj wszystkie” na ",
+          ["machine"]
+        ],
+        "many": [
+          ["count"],
+          " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie” na ",
+          ["machine"]
+        ],
+        "other": [
+          ["count"],
+          " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie” na ",
+          ["machine"]
+        ]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Wstrzymaj wszystkie",
+  "9ef358d2c7fe5e72": "Te, które były wstrzymane wcześniej, pozostają wstrzymane. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
+  "94a355dc1f572c1a": "Włącz je ponownie",
   "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
   "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "bcc97e9d06af2733": [
@@ -26909,6 +26963,56 @@
     ]
   ],
   "7d8de0e6389c117d": "Żadna nie jest włączona: ponowne uruchomienie niczego nie zacznie.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatyzacja jest włączona, wliczając zaplanowane zadania. Nie uruchomi nic więcej, dopóki nie włączysz jej ponownie."
+        ],
+        "few": [
+          ["count"],
+          " automatyzacje są włączone, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "many": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "other": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Żadne uruchomienie nie jest w toku.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie jest w toku: dobiegnie do końca."],
+        "few": [["count"], " uruchomienia są w toku: dobiegną do końca."],
+        "many": [["count"], " uruchomień jest w toku: dobiegną do końca."],
+        "other": [["count"], " uruchomienia jest w toku: dobiegną do końca."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czekający na swoją kolej zostanie porzucony."],
+        "few": [["count"], " starty czekające na swoją kolej zostaną porzucone."],
+        "many": [["count"], " startów czekających na swoją kolej zostanie porzuconych."],
+        "other": [["count"], " startu czekającego na swoją kolej zostanie porzucone."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Pliki workflowów nie są wstrzymywane: zatrzymuje się je na ich własnej stronie.",
   "19868a96e1b02400": "Otwórz automatyzacje",
   "3bfcca6adbe44e9f": "Otwórz pliki workflowów",
   "201d23b39a70d0df": "Wznów",

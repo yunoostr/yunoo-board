@@ -237,7 +237,7 @@ export const missedWhileOff = (sql: SqlClient.SqlClient) => sql`
 `;
 
 /** The calls a task has yet to take in hand: one `running` goes, whatever is published since. */
-const isCallWaiting = (sql: SqlClient.SqlClient) => sql`state IN ('pending', 'dispatching')`;
+export const isCallWaiting = (sql: SqlClient.SqlClient) => sql`state IN ('pending', 'dispatching')`;
 /** How many calls wait to start the task `taskId`, a column or a value. */
 export const waitingCalls = (sql: SqlClient.SqlClient, taskId: Statement.Fragment) => sql`(
   SELECT COUNT(*) FROM scheduled_task_webhook_pending

@@ -996,7 +996,10 @@ export const layer = Layer.effect(
     /** Writes down how a run went: the thread its prompt was sent to, or why it was not. */
     const recordRun = Effect.fn("ScheduledTaskService.recordRun")(function* (
       { task, startedAtIso, fireKey, deliveryId }: StartedRun,
-      result: Exit.Exit<ThreadId | null, TaskRuns.TaskNotSentError | TaskRuns.TaskCannotStartError>,
+      result: Exit.Exit<
+        ThreadId | null,
+        TaskRuns.TaskNotSentError | TaskRuns.TaskCannotStartError | TaskRuns.TaskPausedError
+      >,
       isScheduled = false,
     ) {
       const failure = result._tag === "Failure" ? Cause.squash(result.cause) : undefined;
@@ -1265,6 +1268,8 @@ export const layer = Layer.effect(
         const start = runs.start({
           automationId: stored.automationId,
           key: `${TASK_KEY}${run.fireKey}`,
+          // It was on when this began: what comes before its run is stored can take a while.
+          unlessPaused: trigger !== "manual",
           trigger:
             webhook === undefined
               ? trigger === "scheduled"

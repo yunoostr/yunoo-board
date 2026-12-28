@@ -92,6 +92,67 @@ export function automationsHeldText(
   return said.length > 0 ? said : [resolve(msg("None is on: restarting them starts nothing."))];
 }
 
+/** What pausing every automation does, on one server or several. */
+export type AutomationsPausing = NonNullable<AutomationsHeld["pausing"]>;
+
+/** The same for all these servers together. */
+export const pausingTogether = (all: ReadonlyArray<AutomationsPausing>): AutomationsPausing => ({
+  active: all.reduce((sum, { active }) => sum + active, 0),
+  underWay: all.reduce((sum, { underWay }) => sum + underWay, 0),
+  waiting: all.reduce((sum, { waiting }) => sum + waiting, 0),
+});
+
+/** What to know before every automation is paused, a sentence each. */
+export function pauseAllText(
+  { active, underWay, waiting }: AutomationsPausing,
+  /** Workflows written in code run there too. */
+  hasCode: boolean,
+  resolve: M = mFallback,
+): ReadonlyArray<string> {
+  return [
+    resolve(
+      msg`${plural(
+        { count: active },
+        {
+          one: part`${{ count: active }} automation is on, scheduled tasks included. It starts nothing more until you turn it back on.`,
+          other: part`${{ count: active }} automations are on, scheduled tasks included. They start nothing more until you turn them back on.`,
+        },
+      )}`,
+    ),
+    underWay === 0
+      ? resolve(msg("No run is under way."))
+      : resolve(
+          msg`${plural(
+            { count: underWay },
+            {
+              one: part`${{ count: underWay }} run is under way: it goes to its end.`,
+              other: part`${{ count: underWay }} runs are under way: they go to their end.`,
+            },
+          )}`,
+        ),
+    ...(waiting === 0
+      ? []
+      : [
+          resolve(
+            msg`${plural(
+              { count: waiting },
+              {
+                one: part`${{ count: waiting }} start that waits its turn is dropped.`,
+                other: part`${{ count: waiting }} starts that wait their turn are dropped.`,
+              },
+            )}`,
+          ),
+        ]),
+    ...(hasCode
+      ? [resolve(msg("Workflow files are not paused: they are stopped from their own page."))]
+      : []),
+  ];
+}
+
+/** How many automations a pause of all of them left paused. */
+export const pausedTogetherIn = (automations: ReadonlyArray<AutomationSummary>) =>
+  automations.filter((each) => each.pausedTogether === true).length;
+
 /** Whether a run is over, or stopped on a step, as text. */
 const runMoment = (run: WorkflowRunsSnapshot["runs"][number] | undefined) =>
   run === undefined ? undefined : `${run.endedAt ?? ""} ${run.status === "paused"}`;
@@ -155,6 +216,14 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
     setEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:set-enabled",
       tag: WS_METHODS.automationsSetEnabled,
+    }),
+    pauseAll: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:pause-all",
+      tag: WS_METHODS.automationsPauseAll,
+    }),
+    resumeAll: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:resume-all",
+      tag: WS_METHODS.automationsResumeAll,
     }),
     runNow: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:run-now",
