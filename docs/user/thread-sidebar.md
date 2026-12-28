@@ -42,7 +42,7 @@ The sidebar also holds your [Bots](./bots.md). The row at the bottom opens, from
 
 ### The dot before a title
 
-In the web and desktop sidebar, each thread has one dot for its state, in **Bots** and in **Threads**. Hover it for the name. In **Bots**, hover the row.
+In the web and desktop sidebar, each thread has one dot for its state, in **Bots** and in **Threads**. Hover it for the name. In **Bots**, hover the row. The mobile app shows the same dot in a bot's threads and in **Threads without a bot**; VoiceOver and TalkBack say its name before the title.
 
 | Dot                  | State                   | Meaning                                                                          |
 | -------------------- | ----------------------- | -------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ In the web and desktop sidebar, each thread has one dot for its state, in **Bots
 | Dash                 | Stopped                 | The last run was stopped, or the thread was taken out of the queue.              |
 | Empty circle         | Replied                 | The agent answered and nothing else is true. A thread that never ran has it too. |
 
-When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title. Under a bot, only threads that are done fold away behind **N done threads**.
+When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title, or a blue mark in the mobile app. Under a bot, only threads that are done fold away behind **N done threads**.
 
 ### A thread in the queue
 

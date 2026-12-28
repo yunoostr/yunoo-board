@@ -48,6 +48,7 @@ import {
   layoutThreadListV2RowMenuActions,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
+  threadListV2RowAccessibilityLabel,
   resolveThreadListV2WokeAt,
   threadListV2ListItemsAreEqual,
   threadHasUnseenCompletion,
@@ -240,6 +241,26 @@ describe("resolveThreadListV2Status", () => {
       expect(threadHasUnseenCompletion(thread)).toBe(false);
     },
   );
+});
+
+describe("threadListV2RowAccessibilityLabel", () => {
+  it("says the dot before the title, in place of the status, and keeps the time", () => {
+    const row = {
+      title: "Fix login",
+      variant: "card",
+      woke: false,
+      statusLabel: "Done",
+      timeLabel: "10:12",
+      snoozeWakeLabel: undefined,
+      providerNameLabel: null,
+      hasQueuedMessages: false,
+      regeneratingTitle: false,
+    } as const;
+    expect(threadListV2RowAccessibilityLabel(row)).toBe("Fix login, Done");
+    expect(
+      threadListV2RowAccessibilityLabel({ ...row, dot: { label: "Replied", unread: true } }),
+    ).toBe("Replied, Fix login, Unread, 10:12");
+  });
 });
 
 describe("search lists ranked matches", () => {
