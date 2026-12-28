@@ -63,6 +63,7 @@ import {
   readWorkflowQuestion,
   workflowAgentSummary,
   isOwnWorkflowAnswer,
+  isWorkflowFinished,
   isWorkflowStepInDoubt,
   workflowAnswer,
   workflowChip,
@@ -309,6 +310,7 @@ export function WorkflowRunFeed({
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
+  const [stopAsked, setStopAsked] = useState(false);
   const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
   const reported = (
     asked: "resume" | "stop" | "close",
@@ -353,6 +355,7 @@ export function WorkflowRunFeed({
     if (!confirmed) return setBusy(false);
     const result = await cancel({ environmentId, input: workflowRunShown(current) });
     setBusy(false);
+    if (result._tag === "Success") setStopAsked(true);
     reported("stop", gt`Could not cancel the run`, result);
   };
   const closeStep = async (step: string) => {
@@ -644,6 +647,11 @@ export function WorkflowRunFeed({
               </>
             ) : null}
           </p>
+          {stopAsked && isWorkflowFinished(run) ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {gt`The run had already ended: there was nothing left to stop.`}
+            </p>
+          ) : null}
           {references.length === 0 && referencesAfter === undefined ? null : (
             <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
               {references.length === 0 ? null : (

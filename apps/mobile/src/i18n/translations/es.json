@@ -2566,6 +2566,7 @@
   "6b02d0bb48326582": "Añade un nombre, un prompt, un proyecto, un modelo, una programación válida y la ruta del checkout si hace falta.",
   "8291edd601f8134e": "Proyecto no disponible",
   "064fe3bf831fc9ef": "Elige un proyecto de este entorno.",
+  "cd00cc7ea97fd2aa": "¿Guardar los cambios?",
   "aed7d9326b2354d5": "No se pudo guardar la tarea",
   "11a4cfb3a6ce7527": "Esta tarea ha cambiado desde que la abriste. Vuelve a abrirla para partir de su versión actual.",
   "39ca41c35271387c": "A una hora",
@@ -4296,6 +4297,18 @@
   "4cdb2df34a972b7a": "Lleva el último turno de este hilo a su origen",
   "2a91e070e09c10f2": "Commit, ramas, repositorios",
   "0bd50ddaa62021e1": "Commit, archivos, ramas",
+  "ef6c2af031bc1d5c": "Su dirección se eliminará: las llamadas que reciba ya no iniciarán esta tarea.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio está en espera: se descartará y nunca se hará."],
+        "other": [["count"], " inicios están en espera: se descartarán y nunca se harán."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Lo que llegó y aún no se ha leído no iniciará nada.",
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
   "921d084f1108785b": "Máquina",
@@ -10763,6 +10776,7 @@
   "ef1f8206321b1c8a": "Esta versión no puede mostrar una parte de esta automatización. Publícala en un ordenador, donde puedes verla.",
   "e40493d791423d3e": ["No se ha publicado: ", ["problem"]],
   "73a678084fb841c7": "No se ha publicado: mientras tanto ha cambiado quién puede llamar a su dirección. Mira qué efecto tiene publicar en ella y luego publica.",
+  "feeed967137bc08c": "No se publicó: se descartaría más de lo que se te dijo. Revísalo y luego publica.",
   "8085c92047ea56db": "No llegó ninguna respuesta: puede que se haya publicado. Cierra esto y mira su estado antes de volver a intentarlo.",
   "db6dc83cb327adf2": "Puede que se haya publicado: el ordenador no pudo guardarlo todo. Cierra esto y mira su estado antes de volver a intentarlo.",
   "546864fe9f9ce7ef": "No se ha publicado: se ha cambiado o publicado mientras tanto. Cierra esto y vuelve a mirarla primero.",
@@ -11211,6 +11225,21 @@
   "db8da7f38d5e950a": "no se inició, falló durante una hora",
   "526f7d8229febde6": "aún no iniciada, falla desde hace una hora: se iniciará en cuanto pueda",
   "322c6b92db96bad5": "abandonado, la versión que esperaba ya no se podía leer",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "el inicio en espera se descartó al cambiar la automatización",
+        "other": [
+          "los ",
+          ["count"],
+          " inicios en espera se descartaron al cambiar la automatización"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "lo que había llegado y aún no se había leído al cambiar la automatización no inicia nada",
   "74e5ec583e518cb4": "lo que llegó mientras la automatización no se podía leer no inicia nada",
   "19bdf1a226d109ac": [
     ["project"],
@@ -14773,5 +14802,7 @@
     ["workflow"],
     "» siga trabajando en ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
 }

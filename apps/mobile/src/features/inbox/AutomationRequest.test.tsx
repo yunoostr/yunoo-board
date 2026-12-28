@@ -516,6 +516,23 @@ describe("a message", () => {
     expect(screen.text()).toContain("The step is closed: the bot has stopped, or you said it has.");
   });
 
+  it("no longer says that a run waits for a machine once its message is put away", async () => {
+    const waits = {
+      ...base,
+      id: "run-1:ship:away",
+      step: "ship",
+      kind: "message",
+      text: "A run waits for Studio.",
+      waitsFor: { machine: "Studio" },
+    } satisfies Of<"message">;
+    await lists(waits);
+    using screen = open(waits.id);
+    expect(screen.text()).toContain("Waiting for Studio, which is off.");
+    await lists({ ...waits, doneAt: at(9, 41) });
+    expect(screen.text()).toContain("A run waited for Studio, which was off.");
+    expect(screen.text()).not.toContain("goes on by itself");
+  });
+
   it("names the project of a watch that lost its account, and where to connect it", async () => {
     await lists({
       ...base,

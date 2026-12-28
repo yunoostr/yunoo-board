@@ -546,6 +546,33 @@ it("shows the pause a run came to while its stop was being confirmed", async () 
   expect(server.refresh).toHaveBeenCalled();
 });
 
+it("says a run at work had ended before it was stopped, and not of one that was stopped", async () => {
+  const nothingLeft = "The run had already ended: there was nothing left to stop.";
+  for (const [status, says] of [
+    ["completed", true],
+    ["cancelled", false],
+  ] as const) {
+    server.detail = {
+      run: run({ status: "running", pauses: 0 }),
+      references: [],
+      steps: [step("ask", { status: "running", endedAt: null })],
+    };
+    using screen = mount();
+    await screen.tap("Stop this run");
+    server.detail = {
+      run: run({ status, pauses: 0, endedAt: at(8, 30), updatedAt: at(8, 30) }),
+      references: [],
+      steps: [step("ask")],
+    };
+    screen.render();
+    expect(screen.page.textContent).not.toContain(nothingLeft);
+    // Asked about no pause, the server answers as if it had stopped the run.
+    await answer("Stop here");
+    expect(server.sent.at(-1)).toEqual({ what: "stop", input: { runId: "run-1" } });
+    expect(screen.page.textContent.includes(nothingLeft)).toBe(says);
+  }
+});
+
 describe("a run that waits for a machine that is off", () => {
   const study = { id: "study", title: "Study it", type: "bot", bot: "hugo", environment: "studio" };
   beforeEach(() => {

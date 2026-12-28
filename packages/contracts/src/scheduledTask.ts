@@ -4,6 +4,7 @@ import {
   CommandId,
   ForwardCompatibleArray,
   IsoDateTime,
+  NonNegativeInt,
   ProjectId,
   ScheduledTaskId,
   SecretRef,
@@ -314,6 +315,11 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
    * by an older client: saved over whatever is there.
    */
   basedOn: Schema.optional(Schema.String),
+  /**
+   * How many of the calls that wait the person agreed to lose, when calls no longer start it. With
+   * more by now, nothing is saved: `dropsCalls`. Omitted, as by an older client: not asked.
+   */
+  agreedDroppedCalls: Schema.optional(NonNegativeInt),
   commandId: Schema.optional(CommandId),
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
@@ -453,8 +459,12 @@ export class ScheduledTaskError extends Schema.TaggedError<ScheduledTaskError>()
   {
     message: Schema.String,
     taskId: Schema.optional(ScheduledTaskId),
-    /** `changed`: the task is no longer the one `basedOn` tells of. Nothing was saved. */
+    /**
+     * `changed`: the task is no longer the one `basedOn` tells of. `dropsCalls`: more calls wait
+     * than `agreedDroppedCalls`, `waitingCalls` of them. Nothing was saved either way.
+     */
     reason: Schema.optionalKey(Schema.String),
+    waitingCalls: Schema.optionalKey(NonNegativeInt),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}

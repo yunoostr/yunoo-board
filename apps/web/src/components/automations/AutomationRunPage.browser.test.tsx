@@ -935,6 +935,36 @@ it("says a run had ended before it was stopped", async () => {
   await expect.element(screen.getByText(/^The run had already ended/)).toBeVisible();
 });
 
+it.each([
+  { how: "ended before the confirmation", status: "completed", isLate: false },
+  { how: "ended, heard of after the answer", status: "completed", isLate: true },
+  { how: "stopped", status: "cancelled", isLate: true },
+] as const)("says whether a run at work was stopped or over: $how", async ({ status, isLate }) => {
+  await using _window = await seed();
+  const running = step("say", { status: "running", endedAt: null });
+  server.detail = ran("running", [...approved, running]);
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const confirm = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  await expect.element(confirm).toBeVisible();
+  const end = () =>
+    nowRan(ran(status, [...approved, step("say")], { endedAt: at(24, 16), updatedAt: at(24, 16) }));
+  if (!isLate) end();
+  // Asked about no pause, the server answers as if it had stopped the run.
+  await userEvent.click(confirm);
+  await vi.waitFor(() =>
+    expect(server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]),
+  );
+  if (isLate) end();
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  if (status === "completed") {
+    await expect.element(nothingLeft).toBeVisible();
+  } else {
+    await expect.element(screen.getByText(/was stopped before the end/)).toBeVisible();
+    await expect.element(nothingLeft).not.toBeInTheDocument();
+  }
+});
+
 it("does not say a run was resumed when it was stopped elsewhere", async () => {
   await using _window = await seed();
   const failure = { code: "unavailable", service: "linear" };
@@ -960,6 +990,26 @@ it("does not say a run was resumed when it was stopped elsewhere", async () => {
   nowRan(cancelled);
   // Sooner than the note goes away by itself.
   await expect.element(screen.getByText(/^Resumed at/), { timeout: 1_000 }).not.toBeInTheDocument();
+});
+
+it("does not go back to saying a run was resumed once its stop was asked", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "unavailable", service: "linear" });
+  server.refuse = false;
+  server.onAsk = () => nowRan(ran("running", approved, { updatedAt: at(24, 16) }));
+  await using screen = await withDialog();
+  await userEvent.click(panel().getByRole("button", { name: "Resume at this step" }));
+  const resumed = screen.getByText(/^Resumed at/);
+  await expect.element(resumed).toBeVisible();
+  server.onAsk = () =>
+    nowRan(ran("completed", approved, { endedAt: at(24, 16, 1), updatedAt: at(24, 16, 1) }));
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  await expect.element(nothingLeft).toBeVisible();
+  // Put away by its own timer. Looked at once: the other note would leave by itself too.
+  await expect.element(nothingLeft, { timeout: 10_000 }).not.toBeInTheDocument();
+  expect(resumed.elements()).toHaveLength(0);
 });
 
 it("says why a run cannot be resumed when its version is not loaded", async () => {

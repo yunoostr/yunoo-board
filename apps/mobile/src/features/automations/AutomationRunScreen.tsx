@@ -1,6 +1,7 @@
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import {
   isWorkflowAtWork,
+  isWorkflowFinished,
   stepPausedLines,
   workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
@@ -314,6 +315,8 @@ function RunBody(props: BodyProps) {
   /** What was changed of a step and not sent, by step: a run tried again by itself keeps it. */
   const [drafts, setDrafts] = useState<Readonly<Record<string, StepDraft>>>({});
 
+  const [stopAsked, setStopAsked] = useState(false);
+
   const results = ranResults(graph, detail, source.trigger);
   const trigger = ranTrigger(detail);
   const steps = stepsTaken(graph, detail);
@@ -365,6 +368,9 @@ function RunBody(props: BodyProps) {
     }
   })();
   const news = [
+    ...(stopAsked && isWorkflowFinished(run)
+      ? [gt`The run had already ended: there was nothing left to stop.`]
+      : []),
     ...(isAway
       ? [gt`${{ machine: props.machine }} is offline. Its items may be out of date.`]
       : []),
@@ -485,6 +491,7 @@ function RunBody(props: BodyProps) {
           isAtWork={isAtWork}
           latest={latest}
           isAway={isAway}
+          onStopped={() => setStopAsked(true)}
           onRefresh={props.onRefresh}
         />
       )}

@@ -109,6 +109,19 @@ const failedOn = (failure: WorkflowStepFailure) => {
   return { run, steps: [step], children: [], references: [], questions: [] };
 };
 const unsure = failedOn({ code: "unavailable", service: "linear", unsure: true });
+const view = (shown: WorkflowRun) => (
+  <ToastProvider>
+    <WorkflowRunFeed
+      environmentId={EnvironmentId.make("laptop")}
+      node={{ run: shown, children: [], questions: [] } as never}
+      parent={null}
+      shownTab={null}
+      onSelect={() => {}}
+      onOpenThread={() => {}}
+      onOpenReference={() => {}}
+    />
+  </ToastProvider>
+);
 const feed = ({
   detail = unsure,
   hasMovedOn = false,
@@ -126,19 +139,7 @@ const feed = ({
 } = {}) => {
   Object.assign(server, { detail, hasMovedOn, error, isPending, asked: [] });
   server.refresh.mockClear();
-  return render(
-    <ToastProvider>
-      <WorkflowRunFeed
-        environmentId={EnvironmentId.make("laptop")}
-        node={{ run: shown, children: [], questions: [] } as never}
-        parent={null}
-        shownTab={null}
-        onSelect={() => {}}
-        onOpenThread={() => {}}
-        onOpenReference={() => {}}
-      />
-    </ToastProvider>,
-  );
+  return render(view(shown));
 };
 
 it("warns beside its button that a step may have written already", async () => {
@@ -261,6 +262,26 @@ it("stops a run at work as it is", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
   await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
 });
+
+it.each([
+  ["completed", 1],
+  ["cancelled", 0],
+] as const)(
+  "tells a run that had ended by itself from one it stopped: %s",
+  async (status, says) => {
+    const working = { ...run, status: "running" as const };
+    await using screen = await feed({
+      detail: { run: working, steps: [], children: [], references: [], questions: [] },
+      shown: working,
+    });
+    // Asked about no pause, the server answers as if it had stopped the run.
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await expect.poll(() => server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+    await screen.rerender(view({ ...working, status, endedAt: "2026-12-24T09:02:00.000Z" }));
+    await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    await expect.element(screen.getByText(/^The run had already ended/)).toHaveLength(says);
+  },
+);
 
 const doubtful = (status: WorkflowRun["status"] = "cancelled") => {
   const {

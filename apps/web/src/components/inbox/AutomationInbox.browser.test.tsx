@@ -1289,6 +1289,9 @@ it("says which machine a run waits for in the app's own words, and nothing of wh
     .element(screen.getByRole("heading", { name: /^Waiting for Studio, which is off/ }))
     .toBeVisible();
   await screen.rerender(detail({ ...waits, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect
+    .element(screen.getByRole("heading", { name: "A run waited for Studio, which was off." }))
+    .toBeVisible();
   await expect.element(screen.getByText("This message is put away.")).toBeVisible();
 });
 

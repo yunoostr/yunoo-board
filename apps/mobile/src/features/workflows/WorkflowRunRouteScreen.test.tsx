@@ -157,14 +157,16 @@ const shown = () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const page = document.createElement("div");
   const root = createRoot(page);
-  act(() =>
-    root.render(
-      <WorkflowRunRouteScreen route={{ params: { environmentId: "env-1", runId: "run-1" } }} />,
-    ),
-  );
+  const render = () =>
+    act(() =>
+      root.render(
+        <WorkflowRunRouteScreen route={{ params: { environmentId: "env-1", runId: "run-1" } }} />,
+      ),
+    );
+  render();
   const button = (label: string) =>
     [...page.querySelectorAll("button")].find((each) => each.textContent === label)!;
-  return { page, button, [Symbol.dispose]: () => act(() => root.unmount()) };
+  return { page, button, render, [Symbol.dispose]: () => act(() => root.unmount()) };
 };
 
 beforeEach(() => {
@@ -296,6 +298,25 @@ it("asks whether the step is done where nothing else can tell", async () => {
     { what: "resume", input },
   ]);
 });
+
+it.each([
+  ["completed", true],
+  ["cancelled", false],
+] as const)(
+  "tells a run that had ended by itself from one it stopped: %s",
+  async (status, says) => {
+    server.run = { ...pausedRun, status: "running" };
+    using screen = shown();
+    await act(async () => screen.button("Cancel run").click());
+    server.run = { ...pausedRun, status, endedAt: "2026-12-24T09:02:00.000Z" };
+    screen.render();
+    // Asked about no pause, the server answers as if it had stopped the run.
+    const buttons = server.alert.mock.calls[0]![2] as Array<{ text: string; onPress: () => void }>;
+    await act(async () => buttons[1]!.onPress());
+    expect(server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]);
+    expect(screen.page.textContent.includes("The run had already ended")).toBe(says);
+  },
+);
 
 it("stops the pause the question was asked about, and a run at work as it is", async () => {
   server.hasMovedOn = true;

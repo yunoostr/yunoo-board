@@ -24,6 +24,8 @@ export function StopRun(props: {
   readonly latest: RefObject<WorkflowRunDetail["run"]>;
   /** The machine does not answer: nothing can be sent to it. */
   readonly isAway: boolean;
+  /** The server took it, for a run that had already ended too. */
+  readonly onStopped: () => void;
   /** Reads the run again. */
   readonly onRefresh: () => void;
 }) {
@@ -55,6 +57,7 @@ export function StopRun(props: {
     } else if (sure) {
       const result = await stop({ environmentId, input: workflowRunShown(run) });
       props.onRefresh();
+      if (result._tag === "Success") props.onStopped();
       notDone("stop", result);
     }
     acting.current = false;

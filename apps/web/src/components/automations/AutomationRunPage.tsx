@@ -124,10 +124,13 @@ function RunCanvas(
     latest.current = detail.run;
   }, [detail.run]);
   const onStopped = (outcome: Outcome | "paused") => {
+    setResumed(null);
     props.onRefresh();
     if (outcome === "failed" || outcome === "lost" || outcome === "paused") {
       setMovedOn({ asked: outcome, from: "" });
     }
+    // A run that had already ended answers the same as one just stopped: its status tells which.
+    if (outcome === "done") setMovedOn({ asked: "stopped", from: "" });
     if (outcome === "movedOn") setMovedOn({ asked: "stop", from: detail.run.updatedAt });
   };
 

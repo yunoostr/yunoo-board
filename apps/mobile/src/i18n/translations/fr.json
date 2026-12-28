@@ -2576,6 +2576,7 @@
   "6b02d0bb48326582": "Ajoutez un nom, un prompt, un projet, un modèle, une planification valide et un chemin de checkout si nécessaire.",
   "8291edd601f8134e": "Projet indisponible",
   "064fe3bf831fc9ef": "Choisissez un projet dans cet environnement.",
+  "cd00cc7ea97fd2aa": "Enregistrer les modifications ?",
   "aed7d9326b2354d5": "Impossible d’enregistrer la tâche",
   "11a4cfb3a6ce7527": "Cette tâche a changé depuis que vous l'avez ouverte. Rouvrez-la pour partir de sa version actuelle.",
   "39ca41c35271387c": "À une heure",
@@ -4307,6 +4308,21 @@
   "4cdb2df34a972b7a": "Ramener le dernier tour de ce fil dans sa source",
   "2a91e070e09c10f2": "Commit, branches, dépôts",
   "0bd50ddaa62021e1": "Commit, fichiers, branches",
+  "ef6c2af031bc1d5c": "Son adresse sera supprimée : les appels qu’elle reçoit ne démarreront plus cette tâche.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ est en attente : il sera abandonné et ne partira jamais."],
+        "other": [
+          ["count"],
+          " départs sont en attente : ils seront abandonnés et ne partiront jamais."
+        ]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Ce qui est arrivé et n’a pas encore été lu ne lancera rien.",
   "ee478f4526b4ca8f": "Fil",
   "e059497cb4d3306a": ["Fil sur ", ["machine"]],
   "921d084f1108785b": "Machine",
@@ -10782,6 +10798,7 @@
   "ef1f8206321b1c8a": "Cette version ne sait pas montrer une partie de cette automatisation. Publiez-la sur un ordinateur, où vous pouvez la voir.",
   "e40493d791423d3e": ["Elle n'a pas été publiée : ", ["problem"]],
   "73a678084fb841c7": "Elle n'a pas été publiée : ceux qui peuvent appeler son adresse ont changé entre-temps. Regardez ce que publier y change, puis publiez.",
+  "feeed967137bc08c": "Rien n’a été publié : il y aurait plus de départs abandonnés que ce qui vous a été annoncé. Regardez, puis publiez.",
   "8085c92047ea56db": "Aucune réponse n'est arrivée : elle a peut-être été publiée. Fermez cette feuille et regardez son état avant de réessayer.",
   "db6dc83cb327adf2": "Elle a peut-être été publiée : l'ordinateur n'a pas pu tout enregistrer. Fermez cette feuille et regardez son état avant de réessayer.",
   "546864fe9f9ce7ef": "Elle n'a pas été publiée : elle a été modifiée ou publiée entre-temps. Fermez cette feuille et regardez-la d'abord de nouveau.",
@@ -11242,6 +11259,21 @@
   "db8da7f38d5e950a": "pas lancée, elle a échoué pendant une heure",
   "526f7d8229febde6": "pas encore lancée, elle échoue depuis une heure : elle le sera dès que possible",
   "322c6b92db96bad5": "abandonnée, la version qu'elle attendait n'était plus lisible",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "le départ en attente a été abandonné quand l’automatisation a changé",
+        "other": [
+          "les ",
+          ["count"],
+          " départs en attente ont été abandonnés quand l’automatisation a changé"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "ce qui était arrivé et pas encore lu quand l’automatisation a changé ne lance rien",
   "74e5ec583e518cb4": "ce qui est arrivé pendant que l'automatisation était illisible ne lance rien",
   "19bdf1a226d109ac": [
     ["project"],
@@ -14813,5 +14845,7 @@
     ["workflow"],
     " » travaille peut-être encore sur ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter.",
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."]
 }

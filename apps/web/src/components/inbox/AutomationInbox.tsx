@@ -130,8 +130,11 @@ function useItemTitle(item: AutomationInboxItem) {
         );
       }
       if (item.waitsFor !== undefined) {
+        const { machine } = item.waitsFor;
         return withheld(
-          gt`Waiting for ${{ machine: item.waitsFor.machine }}, which is off. The run goes on by itself once it is back.`,
+          item.doneAt === null
+            ? gt`Waiting for ${{ machine }}, which is off. The run goes on by itself once it is back.`
+            : gt`A run waited for ${{ machine }}, which was off.`,
         );
       }
       if (item.pausedWorkflow === undefined) return withheld(item.text);

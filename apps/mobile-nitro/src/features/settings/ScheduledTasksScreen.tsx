@@ -9,6 +9,7 @@ import {
   WEBHOOK_FILTER_OPS,
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
+import { agreesToDrop, NO_LOSS, onceAgreed } from "@yunoo/client-runtime/automation-loss";
 import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
@@ -55,7 +56,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { copyText, pickDate, showAlert } from "../../ui/uikit.ts";
+import { confirmAlert, copyText, pickDate, showAlert } from "../../ui/uikit.ts";
 import { openModelPickerForDraft, RUNTIME_MODE_CHOICES } from "../modelPicker/ModelPicker.tsx";
 import { buildModelOptions, findModelOption } from "../modelPicker/modelOptions.ts";
 import { ActionRow, Note, SettingsPage, Switch, TextBlock } from "./controls.tsx";
@@ -676,13 +677,34 @@ function ScheduledTaskEditor(props: {
     };
     submissionPending.current = true;
     setSaving(true);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      serverEnvironment.upsertScheduledTask,
-      { environmentId: currentEnvId, input },
-      { reportFailure: false },
-    );
+    // Calls that wait would go when they no longer start it: the server then asks first.
+    const result = await onceAgreed({
+      costs: null,
+      agreed: NO_LOSS,
+      resolve: m,
+      ask: (costs) =>
+        confirmAlert({
+          title: m(msg("Save the changes?")),
+          message: costs,
+          confirmTitle: m(msg("Save")),
+          destructive: true,
+        }),
+      send: (agreed) =>
+        runAtomCommand(
+          appAtomRegistry,
+          serverEnvironment.upsertScheduledTask,
+          {
+            environmentId: currentEnvId,
+            input: { ...input, ...agreesToDrop(input, agreed) },
+          },
+          { reportFailure: false },
+        ),
+    });
     setSaving(false);
+    if (result === null) {
+      submissionPending.current = false;
+      return;
+    }
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (isScheduledTaskChanged(squashAtomCommandFailure(result))) {

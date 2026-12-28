@@ -224,6 +224,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workflowStepStopped: Schema.optionalKey(Schema.Boolean),
   /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */
   automationTaskEdits: Schema.optionalKey(Schema.Boolean),
+  /** Tells what publishing an automation gives up, and gives up no more than was agreed to. */
+  automationPublishLoss: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

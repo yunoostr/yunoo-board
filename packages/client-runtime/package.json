@@ -168,6 +168,10 @@
       "types": "./src/scheduledTaskWebhook.ts",
       "default": "./src/scheduledTaskWebhook.ts"
     },
+    "./automation-loss": {
+      "types": "./src/automationLoss.ts",
+      "default": "./src/automationLoss.ts"
+    },
     "./scheduled-task-changed": {
       "types": "./src/scheduledTaskChanged.ts",
       "default": "./src/scheduledTaskChanged.ts"
