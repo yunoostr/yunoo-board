@@ -1,11 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { AtomCommandResult } from "@yunoo/client-runtime/state/runtime";
 import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@yunoo/client-runtime/state/runtime";
-import {
-  workflowNotDoneText,
   isMachineInDoubt,
   workflowPauseNote,
   workflowResumeInput,
@@ -13,25 +8,19 @@ import {
 } from "@yunoo/client-runtime/workflows";
 import {
   type AutomationId,
-  AutomationRpcError,
   type AutomationRunSource,
   type AutomationStep,
   type EnvironmentId,
-  EnvironmentAuthorizationError,
-  WorkflowRequestError,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import * as Schema from "effect/Schema";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import * as Dialog from "../../components/ui/Dialog";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { automationEnvironment } from "../../state/automations";
-import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Card } from "../workflows/WorkflowStepCard";
@@ -39,6 +28,7 @@ import { serviceName } from "./AutomationIcon";
 import { addressOf, type Results, written } from "./automationInfos";
 import { itemName } from "./automationBotRun";
 import { doneSteps, type RanStep, touchedBy } from "./automationRun.logic";
+import { useAskStop, useNotDoneAlert } from "./automationRunAsk";
 import { useFailureText, useMoments } from "./automationRunText";
 import { type ChangeDraft, type StepDraft, useStepFix } from "./AutomationStepFix";
 import { botOf, type StepBots } from "./automationStepText";
@@ -62,11 +52,6 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "agentThreadGone",
   "agentThreadMoved",
 ]);
-
-/** The server answered no. After anything else, what was asked may have been done. */
-const isRefusal = Schema.is(
-  Schema.Union([AutomationRpcError, WorkflowRequestError, EnvironmentAuthorizationError]),
-);
 
 type Asked = "done" | "resume" | "stop";
 
@@ -132,6 +117,8 @@ export function AutomationFailedStep(props: {
   const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { reportFailure: false });
   const stop = useAtomCommand(serverEnvironment.cancelWorkflowRun, { reportFailure: false });
   const fixStep = useAtomCommand(automationEnvironment.fixStep, { reportFailure: false });
+  const askStop = useAskStop();
+  const notDone = useNotDoneAlert();
   const [showsRaw, setShowsRaw] = useState(false);
   const [busy, setBusy] = useState<Asked | null>(null);
   /** The pause something was done about: the run as it is since then is on its way here. */
@@ -203,19 +190,7 @@ export function AutomationFailedStep(props: {
       if (what !== "stop") props.onResumed();
       return setSettled({ what, at: run.updatedAt });
     }
-    const asked = what === "stop" ? "stop" : "resume";
-    const title = asked === "resume" ? gt`The run was not resumed` : gt`The run was not stopped`;
-    const error = squashAtomCommandFailure(result);
-    const told = workflowNotDoneText(asked, error, m);
-    if (told !== null) return Dialog.alert(title, told);
-    // Sent and never answered, it may have been done: asked again, it is not done a second time.
-    if (isAtomCommandInterrupted(result) || !isRefusal(error)) {
-      return Dialog.alert(
-        gt`No answer came`,
-        `${m(ENVIRONMENT_REQUEST_INTERRUPTED)} ${gt`Look at where the run is before you try again.`}`,
-      );
-    }
-    Dialog.alert(title, error.message);
+    notDone(what === "stop" ? "stop" : "resume", result);
   };
   const resumeHere = (isStepDone: boolean) =>
     act(isStepDone ? "done" : "resume", async () => {
@@ -254,17 +229,7 @@ export function AutomationFailedStep(props: {
           : null;
   const stopHere = () =>
     act("stop", async () => {
-      const sure = await new Promise<boolean>((resolve) =>
-        Dialog.alert(
-          gt`Stop this run here?`,
-          [...(lost === null ? [] : [lost]), gt`A stopped run cannot be resumed.`].join(" "),
-          [
-            { text: gt`Cancel`, style: "cancel", onPress: () => resolve(false) },
-            { text: gt`Stop here`, style: "destructive", onPress: () => resolve(true) },
-          ],
-          { cancelable: true, onDismiss: () => resolve(false) },
-        ),
-      );
+      const sure = await askStop(lost);
       if (sure) over("stop", await stop({ environmentId, input: workflowRunShown(run) }));
     });
 

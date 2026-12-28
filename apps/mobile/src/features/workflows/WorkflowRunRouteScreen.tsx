@@ -10,6 +10,7 @@ import {
   readWorkflowQuestion,
   workflowAnswer,
   workflowAnswerNotTakenText,
+  isWorkflowFinished,
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
@@ -217,6 +218,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
+  const [stopAsked, setStopAsked] = useState(false);
   const [reasons, setReasons] = useState<Readonly<Record<string, QuestionReason>>>({});
   // Steps already there when the run opens are simply shown; later ones arrive with a fade.
   const [openedAtMs] = useState(() => Date.now());
@@ -267,6 +269,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
                 onPress: () => {
                   void cancel({ environmentId, input: workflowRunShown(current) }).then(
                     (result) => {
+                      if (result._tag === "Success") setStopAsked(true);
                       reported("stop", gt`Could not cancel the run`, result);
                       done();
                     },
@@ -401,6 +404,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             </T>
           </Text>
         </View>
+        {stopAsked && isWorkflowFinished(run) ? (
+          <Text className="text-sm text-foreground-muted">
+            {gt`The run had already ended: there was nothing left to stop.`}
+          </Text>
+        ) : null}
         {run.subject === undefined ? null : (
           <Pressable
             accessibilityRole="link"

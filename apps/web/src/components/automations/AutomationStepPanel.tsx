@@ -51,6 +51,7 @@ import {
   isBotGone,
   type StepBots,
   useAnswerText,
+  botNameOf,
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
 import { mapValues, runsBefore, takenWith, triedSteps } from "./automationCanvas.logic";
@@ -1395,7 +1396,7 @@ export function AutomationStepPanel(props: {
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" && props.trial === null ? props.run : null;
   const last = step?.type === "bot" && run !== null && view === "last" ? { step, run } : null;
-  const botName = bot?.name ?? gt`A bot`;
+  const botName = (step?.type === "bot" ? botNameOf(props.bots, step) : undefined) ?? gt`A bot`;
   return (
     <aside
       aria-label={gt`Settings of the step`}
@@ -1409,7 +1410,7 @@ export function AutomationStepPanel(props: {
         )}
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">{props.title}</h2>
-          {bot === undefined ? null : (
+          {bot === undefined && run === null ? null : (
             <p className="text-sm text-muted-foreground">
               {run !== null && (last !== null || run.status !== "done") ? (
                 <BotRunLine name={botName} run={run} />

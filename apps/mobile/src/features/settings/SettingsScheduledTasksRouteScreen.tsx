@@ -40,6 +40,7 @@ import {
   WEBHOOK_FILTER_OPS,
   type WebhookFilterDraft,
 } from "@yunoo/client-runtime/scheduled-task-webhook";
+import { agreesToDrop, NO_LOSS, onceAgreed } from "@yunoo/client-runtime/automation-loss";
 import { isScheduledTaskChanged } from "@yunoo/client-runtime/scheduled-task-changed";
 import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import { scheduleTimeZoneLabel } from "@yunoo/client-runtime/scheduled-task-time-zone";
@@ -902,8 +903,30 @@ function TaskForm({
     };
     submissionPending.current = true;
     setSaving(true);
-    const result = await upsert({ environmentId, input });
+    // Calls that wait would go when they no longer start it: the server then asks first.
+    const result = await onceAgreed({
+      costs: null,
+      agreed: NO_LOSS,
+      resolve: m,
+      ask: (costs) =>
+        new Promise((resolve) =>
+          Dialog.confirm({
+            title: gt`Save the changes?`,
+            message: costs,
+            confirmText: gt`Save`,
+            destructive: true,
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+          }),
+        ),
+      send: (agreed) =>
+        upsert({ environmentId, input: { ...input, ...agreesToDrop(input, agreed) } }),
+    });
     setSaving(false);
+    if (result === null) {
+      submissionPending.current = false;
+      return;
+    }
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (isScheduledTaskChanged(squashAtomCommandFailure(result))) {

@@ -1,5 +1,9 @@
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { stepPausedLines } from "@yunoo/client-runtime/workflows";
+import {
+  isWorkflowFinished,
+  stepPausedLines,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import {
   AUTOMATION_TRIGGER_ID,
   AutomationId,
@@ -45,6 +49,7 @@ import {
   stoppedOn,
   touchedBy,
 } from "./automationRun.logic";
+import { StopRun } from "./AutomationRunStop";
 import { isSaidDone, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import type { StepDraft } from "./AutomationStepFix";
 import { botOf, type StepBots, useStepBots, useStepName } from "./automationStepText";
@@ -70,7 +75,7 @@ const TONES: Readonly<Record<RanState, StepTone>> = {
 function useAside(fixed: ReadonlyArray<string>) {
   const gt = useGT();
   const { moment } = useMoments();
-  return (step: AutomationStep, ran: RanStep): string | null => {
+  return (step: AutomationStep, ran: RanStep, awayOn: string | null): string | null => {
     const result = ran.main?.result ?? null;
     switch (ran.state) {
       case "none":
@@ -79,7 +84,9 @@ function useAside(fixed: ReadonlyArray<string>) {
       case "cut":
         return gt`stopped here`;
       case "running":
-        return gt`running…`;
+        return awayOn === null
+          ? gt`running…`
+          : gt`waiting for ${{ machine: awayOn }}, which is off`;
       case "waiting":
         if (step.type === "workflow") return gt`its workflow is paused`;
         if (step.type !== "wait") return gt`waiting for your answer`;
@@ -307,11 +314,14 @@ function RunBody(props: BodyProps) {
   /** What was changed of a step and not sent, by step: a run tried again by itself keeps it. */
   const [drafts, setDrafts] = useState<Readonly<Record<string, StepDraft>>>({});
 
+  const [stopAsked, setStopAsked] = useState(false);
+
   const results = ranResults(graph, detail, source.trigger);
   const trigger = ranTrigger(detail);
   const steps = stepsTaken(graph, detail);
   const failed = stoppedOn(graph, detail);
   const isOver = hasEnded(run.status);
+  const away = workflowWaitsFor(run);
   const waits = steps.some(({ step, ran }) => ran.state === "waiting" && step.type !== "wait");
   const state = ((): { readonly text: string; readonly isWrong: boolean } => {
     if (notBegun !== null) return { text: opening(notBegun), isWrong: false };
@@ -321,7 +331,9 @@ function RunBody(props: BodyProps) {
         return {
           text: waits
             ? opening(gt`waiting for your answer`)
-            : gt`Running since ${{ when: when.past(run.startedAt) }}`,
+            : away !== null
+              ? gt`Waiting for ${{ machine: away.machine }}, which is off. The run goes on by itself once it is back.`
+              : gt`Running since ${{ when: when.past(run.startedAt) }}`,
           isWrong: false,
         };
       case "completed":
@@ -345,6 +357,9 @@ function RunBody(props: BodyProps) {
     }
   })();
   const news = [
+    ...(stopAsked && isWorkflowFinished(run)
+      ? [gt`The run had already ended: there was nothing left to stop.`]
+      : []),
     ...(isAway
       ? [gt`${{ machine: props.machine }} is offline. Its items may be out of date.`]
       : []),
@@ -441,7 +456,11 @@ function RunBody(props: BodyProps) {
                 ran.state === "waiting" && step.type === "wait" ? "working" : TONES[ran.state]
               }
               name={stepName(step)}
-              aside={[other, aside(step, ran)].filter((text) => text !== null).join(", ") || null}
+              aside={
+                [other, aside(step, ran, away?.step === step.id ? away.machine : null)]
+                  .filter((text) => text !== null)
+                  .join(", ") || null
+              }
               time={endedAt === null ? null : time(endedAt)}
               isLast={at === steps.length - 1}
             >
@@ -455,6 +474,15 @@ function RunBody(props: BodyProps) {
         })}
       </View>
       {isOver || failed !== null ? null : (
+        <StopRun
+          environmentId={environmentId}
+          run={run}
+          isAway={isAway}
+          onStopped={() => setStopAsked(true)}
+          onRefresh={props.onRefresh}
+        />
+      )}
+      {run.status !== "paused" || failed !== null ? null : (
         <Button
           tone="text"
           label={gt`Resume or stop it in Workflows`}

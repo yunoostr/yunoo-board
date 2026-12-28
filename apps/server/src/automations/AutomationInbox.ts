@@ -594,6 +594,10 @@ export class AutomationInbox extends Context.Service<
     readonly targetFound: (
       automationId: AutomationId,
     ) => Effect.Effect<void, AutomationStorageError>;
+    /** Whether a service it reads does not let it for now. */
+    readonly cannotRead: (
+      automationId: AutomationId,
+    ) => Effect.Effect<boolean, AutomationStorageError>;
     /** Forgets where an automation stands: it starts over from its next read. */
     readonly forgetPlace: (
       automationId: AutomationId,
@@ -1245,6 +1249,12 @@ const make = Effect.gen(function* () {
           ON CONFLICT (item_id) DO UPDATE SET
             run_id = excluded.run_id, step = excluded.step, body_json = excluded.body_json,
             created_at = excluded.created_at, done_at = NULL
+        `;
+        // It stopped: it no longer goes on by itself once the machine it waited for is back.
+        yield* sql`
+          UPDATE automation_inbox SET done_at = ${now}
+          WHERE run_id = ${runId} AND done_at IS NULL
+            AND json_extract(body_json, '$.waitsFor') IS NOT NULL
         `;
         return Effect.asVoid(tell);
       },
@@ -2222,6 +2232,16 @@ const make = Effect.gen(function* () {
     targetFound: Effect.fn("AutomationInbox.targetFound")(function* (automationId) {
       yield* clearFailures(sql`account = ${targetAccount(automationId)}`);
     }),
+    cannotRead: Effect.fn("AutomationInbox.cannotRead")(
+      function* (automationId) {
+        const failures = yield* sql`
+          SELECT 1 FROM automation_failures
+          WHERE automation_id = ${automationId} AND account != ${targetAccount(automationId)}
+        `;
+        return failures.length > 0;
+      },
+      Effect.mapError(failed("read")),
+    ),
     forgetPlace,
     forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
       yield* forgetPlace(automationId);

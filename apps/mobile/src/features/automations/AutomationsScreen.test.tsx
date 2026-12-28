@@ -5,6 +5,7 @@ import {
   AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  AutomationLossError,
   AutomationNotFoundError,
   AutomationStorageError,
   type AutomationSummary,
@@ -27,6 +28,8 @@ const { Children, server } = vi.hoisted(() => ({
     history: null as AutomationHistoryResult | null,
     detail: null as Automation | null,
     mayWrite: true,
+    /** Whether the computer counts what publishing gives up. */
+    tellsLoss: false,
     /** What each automation waits on, by its id, the oldest first. */
     approvals: {} as Record<string, ReadonlyArray<object>>,
     sent: [] as Array<{ what: string; input: unknown }>,
@@ -144,6 +147,9 @@ vi.mock("../../components/ui/SegmentedControl", () => ({
 vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
+  useEnvironmentServerConfig: () => ({
+    environment: { capabilities: { automationPublishLoss: server.tellsLoss } },
+  }),
 }));
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
 vi.mock("../../state/server", () => ({
@@ -160,6 +166,7 @@ vi.mock("../../state/automations", () => ({
     setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
     read: { name: "read" },
     publish: { name: "publish", permissionAtom: () => "may" },
+    readPublishLoss: { name: "loss" },
   },
   automationDetail: () => "detail",
   isPausedAutomation: (each: AutomationSummary) => !each.enabled && each.publishedVersion !== null,
@@ -431,6 +438,46 @@ describe("publishing again", () => {
   beforeEach(() => {
     server.machines = [listed([stuck()])];
     server.answers = { list: read(stuck()), read: unreadable(), publish: published };
+    server.tellsLoss = false;
+  });
+
+  it("counts what is lost as the server does, and shows it again when it is more by then", async () => {
+    const losing = (starts: number) => ({ starts, deletesAddress: false, isMoreUnread: false });
+    server.tellsLoss = true;
+    server.machines = [listed([stuck({ enabled: false, heldStarts: 1 })])];
+    server.answers["list"] = read(stuck({ enabled: false, heldStarts: 1 }));
+    server.answers["loss"] = () => AsyncResult.success(losing(1));
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, sheet, text } = opened(screen);
+    expect(text()).toContain("1 start is waiting: it will be dropped and will never go.");
+    expect(text()).not.toContain("What came in meanwhile");
+    server.answers["publish"] = () =>
+      AsyncResult.failure(Cause.fail(new AutomationLossError({ loss: losing(2) })));
+    await tap(button("Publish")!);
+    expect(text()).toContain("It was not published: more would be dropped");
+    expect(text()).toContain("2 starts are waiting");
+    server.answers["publish"] = () =>
+      AsyncResult.success(single({ enabled: false, publishedVersion: 2, updatedAt: NOW_ISO }));
+    await tap(button("Publish")!);
+    expect(sheet()).toBeNull();
+    expect(sentTo("publish")).toMatchObject([
+      { input: { agreed: losing(1) } },
+      { input: { agreed: losing(2) } },
+    ]);
+    // The list still tells of the starts that were given up.
+    expect(screen.page.textContent).not.toMatch(/start(s are| is) waiting/);
+  });
+
+  it("not told what is lost, publishes only if nothing is", async () => {
+    server.tellsLoss = true;
+    server.answers["loss"] = () => AsyncResult.failure(Cause.fail(new Error("cut")));
+    using screen = one();
+    await tap(screen.button("Publish"));
+    await tap(opened(screen).button("Publish")!);
+    expect(sentTo("publish")).toMatchObject([
+      { input: { agreed: { starts: 0, deletesAddress: false, isMoreUnread: false } } },
+    ]);
   });
 
   it("says what will run and what is lost, then publishes once for two taps", async () => {

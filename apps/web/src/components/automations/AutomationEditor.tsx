@@ -1,4 +1,5 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import { onceAgreed, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AUTOMATION_ISSUE_ACTIONS,
@@ -13,6 +14,7 @@ import {
   AutomationPausedError,
   AutomationRunError,
   type AutomationProblem,
+  type AutomationPublishLoss,
   automationProblems,
   type AutomationStep,
   type AutomationTryItem,
@@ -85,8 +87,10 @@ import {
   updateStep,
 } from "./automationCanvas.logic";
 import {
+  asPublished,
   readsLater,
   useLostText,
+  useReadPublishLoss,
   useQueueFullText,
   useReleasingText,
   type Waiting,
@@ -405,6 +409,8 @@ export function Editor(props: {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Sent to be applied: it waits for a start under way, which can take many seconds. */
+  const [applying, setApplying] = useState(false);
   /** A task being moved, while what it then starts from is read: nothing is applied until then. */
   const [moving, setMoving] = useState<StepMoving | null>(null);
   /** Whether that move could be made; null when none is under way. */
@@ -436,8 +442,14 @@ export function Editor(props: {
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
   const lostText = useLostText();
+  const readLoss = useReadPublishLoss(environmentId);
   const internetText = useInternetText(environmentId);
-  const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  /** When it was last published here. */
+  const [publishedAt, setPublishedAt] = useState("");
+  const summary = asPublished(
+    listed.data?.automations.find((each) => each.id === automation.id),
+    publishedAt,
+  );
   const messages = useMessages();
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -478,10 +490,7 @@ export function Editor(props: {
   /** Deleted: nothing more is saved, and leaving asks nothing. */
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const bots = useStepBots(
-    environmentId,
-    graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
-  );
+  const bots = useStepBots(environmentId, graph.steps);
   const task = useTaskInTab(environmentId, summary, published.graph);
   const promptStep = graph.steps.find((step) => step.type === "prompt");
   const access = useAccessWhenRun(environmentId, bots, task, promptStep);
@@ -1227,56 +1236,90 @@ export function Editor(props: {
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy || moving !== null) return null;
     setBusy(true);
-    // Read now when it would drop what waits: the list on screen may be half a minute old.
-    const drops = lostBy({ ...summary, heldStarts: 1, waitingCalls: 1 }) !== null;
-    const [reach, told] = await Promise.all([
-      internetText({ id, internet: published.internet }, graph),
-      drops ? answeredWithin(readList({ environmentId, input: {} }), ANSWER_WITHIN_MS, null) : null,
-    ]);
-    setBusy(false);
-    const lost =
-      told?._tag === "Success"
-        ? lostBy(told.value.automations.find((each) => each.id === id))
-        : said;
-    if (lost !== null || reach !== null) {
-      // Over a version nobody can read, there are no changes to tell: it is published again.
-      const isAgain = published.graph === null;
-      const asks = isAgain ? gt`Publish it again?` : gt`Apply the changes?`;
-      const goes = await (requestConfirmDialog([asks, lost, reach].filter(Boolean).join("\n"), {
-        variant: "destructive",
-        confirmLabel: isAgain ? gt`Publish` : gt`Apply the changes`,
-      }) ?? Promise.resolve(false));
-      if (!goes) return null;
-    }
-    setBusy(true);
-    // After the save going on, and this graph's own: what is published is what was agreed to.
-    if ((await saveNow(graph)) !== "saved") {
-      setBusy(false);
-      return null;
-    }
     // As its bot made it, it is applied whole; changed here, it is the owner's draft by now.
-    const asProposed = proposed !== undefined && !keeper.isKept();
-    if (asProposed) proposed.onDeciding(true);
-    const done = asProposed
-      ? await applyProposal({ environmentId, input: { id, stamp: proposed.proposal.stamp } })
-      : await publish({
-          environmentId,
-          input: { id, baseVersion: published.version, revision: saver.revision() },
-        });
-    if (done._tag !== "Success") {
-      if (asProposed) proposed.onDeciding(false);
-      setBusy(false);
-      failed(done);
-      return null;
+    const stampNow = () =>
+      proposed === undefined || keeper.isKept() ? undefined : proposed.proposal.stamp;
+    const reaching = internetText({ id, internet: published.internet }, graph);
+    let agreed: AutomationPublishLoss | undefined;
+    let lost: string | null;
+    if (readLoss !== null) {
+      // The server counts for the draft it has: what is on screen is sent first.
+      if ((await saveNow(graph)) !== "saved") {
+        setBusy(false);
+        return null;
+      }
+      const stamp = stampNow();
+      agreed = await readLoss({ id, ...(stamp === undefined ? {} : { stamp }) });
+      lost = publishLossText(agreed, messages);
+    } else {
+      // Read now when it would drop what waits: the list on screen may be half a minute old.
+      const drops = lostBy({ ...summary, heldStarts: 1, waitingCalls: 1 }) !== null;
+      const told = drops
+        ? await answeredWithin(readList({ environmentId, input: {} }), ANSWER_WITHIN_MS, null)
+        : null;
+      lost =
+        told?._tag === "Success"
+          ? lostBy(told.value.automations.find((each) => each.id === id) ?? summary)
+          : said;
     }
-    if (asProposed) {
-      keeper.settle();
-      setTheirs(false);
+    const reach = await reaching;
+    // Over a version nobody can read, there are no changes to tell: it is published again.
+    const isAgain = published.graph === null;
+    const done = await onceAgreed({
+      costs: [lost, reach].filter(Boolean).join("\n") || null,
+      agreed,
+      resolve: messages,
+      ask: async (costs) => {
+        setBusy(false);
+        const asks = isAgain ? gt`Publish it again?` : gt`Apply the changes?`;
+        const goes = await (requestConfirmDialog(`${asks}\n${costs}`, {
+          variant: "destructive",
+          confirmLabel: isAgain ? gt`Publish` : gt`Apply the changes`,
+        }) ?? Promise.resolve(false));
+        setBusy(goes);
+        return goes;
+      },
+      send: async (given) => {
+        // After the save going on, and this graph's own: what is published is what was agreed to.
+        if ((await saveNow(graph)) !== "saved") return null;
+        setApplying(true);
+        const stamp = stampNow();
+        if (stamp === undefined) {
+          const revision = saver.revision();
+          const input = {
+            id,
+            baseVersion: published.version,
+            revision,
+            ...(given === undefined ? {} : { agreed: given }),
+          };
+          return publish({ environmentId, input }).finally(() => setApplying(false));
+        }
+        proposed?.onDeciding(true);
+        const applied = await applyProposal({
+          environmentId,
+          input: { id, stamp, ...(given === undefined ? {} : { agreed: given }) },
+        }).finally(() => setApplying(false));
+        if (applied._tag !== "Success") proposed?.onDeciding(false);
+        else {
+          keeper.settle();
+          setTheirs(false);
+        }
+        return applied;
+      },
+    });
+    if (done?._tag !== "Success") {
+      setBusy(false);
+      if (done !== null) failed(done);
+      return null;
     }
     let now = done.value;
+    setPublishedAt(now.updatedAt);
     let isOff = false;
     if (enable && !now.enabled) {
-      const on = await setEnabled({ environmentId, input: { id, enabled: true } });
+      setApplying(true);
+      const on = await setEnabled({ environmentId, input: { id, enabled: true } }).finally(() =>
+        setApplying(false),
+      );
       if (on._tag === "Success") now = on.value;
       else isOff = true;
     }
@@ -1558,6 +1601,7 @@ export function Editor(props: {
         disabled={busy || moving !== null || conflict}
         onClick={() => void apply(false)}
       >
+        {applying ? <Spinner size="sm" /> : null}
         <T>Apply the changes</T>
       </Button>
     </>
@@ -1630,6 +1674,7 @@ export function Editor(props: {
               disabled={busy || moving !== null || conflict || ended}
               onClick={() => void apply(true)}
             >
+              {applying ? <Spinner size="sm" /> : null}
               <T>Turn on</T>
             </Button>
           ) : null}
@@ -1906,6 +1951,7 @@ export function Editor(props: {
               disabled={busy || moving !== null || conflict}
               onClick={() => void apply(false)}
             >
+              {applying ? <Spinner size="xs" /> : null}
               <T>Publish</T>
             </Button>
           ) : null}
@@ -2158,6 +2204,7 @@ export function Editor(props: {
             bots={bots}
             mayWrite={mayWrite}
             busy={busy}
+            applying={applying}
             held={
               moved || conflict
                 ? gt`${{ name: botName }} changed this draft since you opened it.`

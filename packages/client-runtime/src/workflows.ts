@@ -627,6 +627,16 @@ export function workflowRunState(
 
 const firstLine = (text: string) => text.trim().split("\n", 1)[0]!.trim();
 
+/** The linked machine a run waits for, which is off, and the step that needs it; null for no wait. */
+export function workflowWaitsFor(run: {
+  readonly status: string;
+  readonly detail: string | null;
+}): { readonly step: string; readonly machine: string } | null {
+  if (run.status !== "waiting" || run.detail?.startsWith("away ") !== true) return null;
+  const [step = "", machine = ""] = run.detail.slice("away ".length).split("\n");
+  return { step, machine };
+}
+
 /** What a run is at right now, as the line under its title. */
 export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): string {
   const { run } = node;
@@ -643,6 +653,7 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
   const holding = below.find(
     (child) => child.questions.length > 0 || child.run.status === "paused",
   );
+  const away = workflowWaitsFor(run);
   switch (run.status) {
     case "paused":
       return (
@@ -661,9 +672,10 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
       if (detail.startsWith("asks ")) {
         return resolve(msg`${{ step: detail.slice(5) }} waits for your answer`);
       }
-      if (detail.startsWith("away ")) {
-        const [step = "", machine = ""] = detail.slice(5).split("\n");
-        return resolve(msg`${{ step }} waits for ${{ machine }} to be back online`);
+      if (away !== null) {
+        return resolve(
+          msg`${{ step: away.step }} waits for ${{ machine: away.machine }} to be back online`,
+        );
       }
       if (detail.startsWith("sleep ")) {
         return resolve(msg`Sleeping at ${{ step: detail.slice(6) }}`);
@@ -1161,6 +1173,10 @@ export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback):
   (beat.detail === "cancelled"
     ? resolve(msg({ context: "workflow run status" })`Cancelled`)
     : beat.detail);
+
+/** Whether a run went to its end: a stop asked after that is answered like one that was done. */
+export const isWorkflowFinished = (run: Pick<WorkflowRun, "status">) =>
+  run.status === "completed" || run.status === "skipped";
 
 /**
  * The run as its screen shows it, to resume or stop: the server does nothing once a paused one has

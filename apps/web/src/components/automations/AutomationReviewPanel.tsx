@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { AnyBot, botOf, BotThreadLink, ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { CallKey } from "./AutomationCallTrigger";
 import { SIDE_PANEL } from "./HistoryPages";
@@ -399,6 +400,8 @@ export interface ReviewPanelProps {
   /** Whether this device may decide. */
   readonly mayWrite: boolean;
   readonly busy: boolean;
+  /** It was accepted, and is being applied. */
+  readonly applying: boolean;
   /** Why it cannot be applied as it is on screen, with what to do about it; null when it can. */
   readonly held: ReactNode;
   /** Why the last answer was not taken. */
@@ -677,6 +680,7 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
             )}
             <div className="flex items-center justify-between gap-3">
               <Button disabled={props.busy || props.held !== null} onClick={props.onAccept}>
+                {props.applying ? <Spinner size="sm" /> : null}
                 {proposal.isNew ? gt`Turn on` : gt`Apply the changes`}
               </Button>
               <Button variant="ghost" disabled={props.busy} onClick={props.onRefuse}>

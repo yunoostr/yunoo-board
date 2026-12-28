@@ -6472,7 +6472,7 @@ describe("a version that cannot be read", () => {
             yield* notes,
             isLost
               ? [
-                  { code: "givenUpByPublishing", item: "VEL-1" },
+                  { code: "droppedByPublishing", item: "VEL-1" },
                   { code: "notReadMeanwhile", item: null },
                 ]
               : [],
@@ -6804,6 +6804,302 @@ const publishAgain = (id: AutomationId, trigger: AutomationGraph["trigger"]) =>
     );
   });
 
+describe("a version published while starts wait", () => {
+  const NOTHING = { starts: 0, deletesAddress: false, isMoreUnread: false };
+  /** What waits, and what the history says of what was given up, as `code` and how many. */
+  const waiting = Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`
+      SELECT start_key FROM automation_held_starts UNION ALL SELECT start_key FROM automation_retries
+      ORDER BY start_key
+    `,
+  );
+  const givenUp = Effect.map(
+    Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql<{ readonly code: string; readonly count: number | null }>`
+        SELECT json_extract(about_json, '$.code') AS "code",
+          json_extract(about_json, '$.count') AS "count"
+        FROM automation_events ORDER BY event_id
+      `,
+    ),
+    (rows) =>
+      rows
+        .filter(({ code }) => /ByPublishing|notRead/.test(code))
+        .map(({ code, count }) => [code, count]),
+  );
+  /** Changes the draft, and gives what publishing it takes. */
+  const drafted = Effect.fnUntraced(function* (
+    id: AutomationId,
+    change: Pick<AutomationGraph, "trigger"> | Pick<AutomationGraph, "steps">,
+  ) {
+    const automations = yield* Automations.Automations;
+    const { draft, publishedVersion } = yield* automations.find({ id });
+    const saved = yield* automations.updateDraft({
+      id,
+      graph: { ...draft.graph, ...change },
+      revision: draft.revision,
+    });
+    return { id, baseVersion: publishedVersion, revision: saved.draft.revision };
+  });
+  /** Three issues of project-1 wait, as a pause kept them. */
+  const threeHeld = Effect.fnUntraced(function* (
+    tracker: ReturnType<typeof fakeTracker>,
+    trigger?: AutomationGraph["trigger"],
+  ) {
+    const paused = yield* pausedBot(tracker, trigger);
+    paused.issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+    yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+    assert.lengthOf(yield* waiting, 3);
+    return paused;
+  });
+
+  it.effect("never makes those it said it gave up, even back to what started them", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { id, listed } = yield* threeHeld(harness.tracker);
+        // One more, kept for what started it two versions ago, by a server that deleted nothing.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          INSERT INTO automation_held_starts VALUES
+            (${id}, 'older', '{}', 'pullRequestOpened:project-9', '2026-12-23T08:00:00.000Z')
+        `;
+        const input = yield* drafted(id, { trigger: opened("project-2") });
+        const told = yield* runs.publishLoss(id);
+        assert.deepStrictEqual(told, { ...NOTHING, starts: 4 });
+        // Read, and not agreed to: all is as it was.
+        assert.lengthOf(yield* waiting, 4);
+        assert.deepStrictEqual(yield* givenUp, []);
+        assert.strictEqual((yield* listed)?.publishedVersion, 1);
+
+        yield* runs.publish({ ...input, agreed: told }, true);
+        assert.deepStrictEqual(yield* waiting, []);
+        assert.strictEqual((yield* listed)?.heldStarts, 0);
+        assert.deepStrictEqual(yield* givenUp, [["droppedByPublishing", 4]]);
+        yield* publishAgain(id, opened("project-1"));
+        yield* at("2026-12-23T11:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T11:01:00.000Z", 5);
+        assert.deepStrictEqual(harness.started, []);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("gives up none when nothing of what starts it changes", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { id } = yield* threeHeld(harness.tracker);
+        const before = yield* waiting;
+        const input = yield* drafted(id, {
+          steps: [
+            { id: "sort", title: "Autre", type: "bot", bot: "bot-1", brief: [{ text: "Lis" }] },
+          ],
+        });
+        assert.deepStrictEqual(yield* runs.publishLoss(id), NOTHING);
+        yield* runs.publish({ ...input, agreed: NOTHING }, true);
+        assert.deepStrictEqual(yield* waiting, before);
+        assert.deepStrictEqual(yield* givenUp, []);
+        yield* at("2026-12-23T11:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T11:01:00.000Z", 3);
+        assert.deepStrictEqual(startedOn(harness.started), [0, 1, 2]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("counts a start it was to try again, and never makes it", () =>
+    Effect.gen(function* () {
+      const { failing, layer, started, tracker } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        failing.stopped = true;
+        tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:02:00.000Z" }));
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        assert.lengthOf(yield* waiting, 1);
+        const input = yield* drafted(id, { trigger: opened("project-2") });
+        const told = yield* runs.publishLoss(id);
+        assert.deepStrictEqual(told, { ...NOTHING, starts: 1 });
+        yield* runs.publish({ ...input, agreed: told }, true);
+        assert.deepStrictEqual(yield* givenUp, [["droppedByPublishing", 1]]);
+        failing.stopped = false;
+        yield* publishAgain(id, opened("project-1"));
+        yield* sweepFor("2026-12-23T09:10:00.000Z", 5);
+        assert.deepStrictEqual(started, []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("published with less agreed than it gives up, changes nothing and tells the rest", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { id, issuesAt, listed } = yield* threeHeld(harness.tracker);
+        const input = yield* drafted(id, { trigger: opened("project-2") });
+        const told = yield* runs.publishLoss(id);
+        issuesAt("2026-12-23T09:04:00.000Z", 3, 1);
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        const before = yield* waiting;
+        assert.lengthOf(before, 4);
+        const refused = yield* Effect.flip(runs.publish({ ...input, agreed: told }, true));
+        assert.deepInclude(refused, {
+          _tag: "AutomationLossError",
+          loss: { ...NOTHING, starts: 4 },
+        });
+        assert.deepStrictEqual(yield* waiting, before);
+        assert.deepStrictEqual(yield* givenUp, []);
+        assert.strictEqual((yield* listed)?.publishedVersion, 1);
+        // An older app asks nothing, and publishes as it did: the history says what went.
+        yield* runs.publish(input, true);
+        assert.deepStrictEqual(yield* givenUp, [["droppedByPublishing", 4]]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect.each(["automation_events", "automation_versions"])(
+    "cut short as it writes %s, publishes nothing and gives up nothing",
+    (table) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const sql = yield* SqlClient.SqlClient;
+          const { id, listed } = yield* threeHeld(harness.tracker);
+          const before = yield* waiting;
+          const input = yield* drafted(id, { trigger: opened("project-2") });
+          yield* sql`
+            CREATE TRIGGER full BEFORE INSERT ON ${sql(table)}
+            BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END
+          `;
+          const refused = yield* Effect.flip(runs.publish(input, true));
+          assert.strictEqual(refused._tag, "AutomationStorageError");
+          yield* sql`DROP TRIGGER full`;
+          assert.deepStrictEqual(yield* waiting, before);
+          assert.deepStrictEqual(yield* givenUp, []);
+          assert.strictEqual((yield* listed)?.publishedVersion, 1);
+          yield* runs.publish(input, true);
+          assert.deepStrictEqual(yield* waiting, []);
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect("gives up those a new filter leaves out, and makes the others", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const createdAt = "2026-12-23T09:01:00.000Z";
+        const { id } = yield* pausedBot(harness.tracker);
+        harness.tracker.issues.push(
+          issueOf({ key: "1", createdAt }),
+          issueOf({ key: "2", createdAt, labels: ["urgent"] }),
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        const input = yield* drafted(id, {
+          trigger: {
+            type: "issueOpened",
+            project: "project-1",
+            state: "Triage",
+            labels: ["urgent"],
+          },
+        });
+        const told = yield* runs.publishLoss(id);
+        assert.deepStrictEqual(told, { ...NOTHING, starts: 1 });
+        yield* runs.publish({ ...input, agreed: told }, true);
+        yield* publishAgain(id, opened("project-1"));
+        yield* at("2026-12-23T11:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T11:01:00.000Z", 3);
+        assert.deepStrictEqual(startedOn(harness.started), [2]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("keeps those the service did not let it check", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const { id } = yield* threeHeld(harness.tracker, changedTo("Triage"));
+        yield* drafted(id, { trigger: changedTo("Done") });
+        // Of another project, whatever the service says.
+        yield* sql`
+          UPDATE automation_held_starts SET watched = 'issueChanged:project-9'
+          WHERE start_key = (SELECT MIN(start_key) FROM automation_held_starts)
+        `;
+        assert.strictEqual((yield* runs.publishLoss(id)).starts, 3);
+        // Past the time its names are kept.
+        yield* TestClock.adjust("10 minutes");
+        harness.tracker.failing.names = "Linear does not answer.";
+        assert.strictEqual((yield* runs.publishLoss(id)).starts, 1);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("says that more came in that it could not read, only when something may have", () =>
+    Effect.gen(function* () {
+      const { layer, tracker } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        const input = yield* drafted(id, { trigger: opened("project-2") });
+        assert.deepStrictEqual(yield* runs.publishLoss(id), NOTHING);
+        tracker.failing.reads = "Linear does not answer.";
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 5);
+        assert.deepStrictEqual(yield* runs.publishLoss(id), { ...NOTHING, isMoreUnread: true });
+        const refused = yield* Effect.flip(runs.publish({ ...input, agreed: NOTHING }, true));
+        assert.strictEqual(refused._tag, "AutomationLossError");
+        tracker.failing.reads = null;
+        yield* runs.publish(input, true);
+        assert.deepStrictEqual(yield* givenUp, [["notReadBefore", null]]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("as one of them goes, that one goes and the others are given up: none is both", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { id } = yield* threeHeld(harness.tracker);
+        const input = yield* drafted(id, { trigger: opened("project-2") });
+        yield* at("2026-12-23T11:00:00.000Z");
+        harness.gate.entered = yield* Deferred.make<void>();
+        harness.gate.open = yield* Deferred.make<void>();
+        const turningOn = yield* Effect.forkChild(runs.setEnabled({ id, enabled: true }));
+        yield* Deferred.await(harness.gate.entered);
+        const publishing = yield* Effect.forkChild(runs.publish(input, true));
+        for (let turn = 0; turn < 50; turn++) yield* Effect.yieldNow;
+        // It waits for the one under way.
+        assert.lengthOf(yield* waiting, 3);
+        yield* Deferred.succeed(harness.gate.open, undefined);
+        yield* Fiber.join(publishing);
+        yield* Fiber.join(turningOn);
+        yield* sweepFor("2026-12-23T11:01:00.000Z", 3);
+        const went = harness.started.length;
+        assert.isAtLeast(went, 1);
+        assert.deepStrictEqual(
+          yield* givenUp,
+          went === 3 ? [] : [["droppedByPublishing", 3 - went]],
+        );
+        assert.deepStrictEqual(yield* waiting, []);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+});
+
 describe("a trigger on a change, published to wait for something else", () => {
   const old = "2026-12-20T00:00:00.000Z";
   const change = (change: "state" | "label" | "assignee", to: string, team?: string) =>
@@ -6937,7 +7233,7 @@ describe("a trigger on a change, published to wait for something else", () => {
     }),
   );
 
-  it.effect("says that a start waiting to be tried again no longer matches", () =>
+  it.effect("drops a start waiting to be tried again that no longer matches, and says so", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();
       yield* Effect.gen(function* () {
@@ -6956,7 +7252,7 @@ describe("a trigger on a change, published to wait for something else", () => {
         const { events: said } = yield* runs.events({ id });
         assert.deepStrictEqual(
           said.map((event) => event.about?.code),
-          ["noLongerMatches"],
+          ["droppedByPublishing"],
         );
       }).pipe(Effect.provide(layer));
     }),

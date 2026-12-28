@@ -36,6 +36,7 @@ it("draws an approval's two paths, each ending with a place to add a step", asyn
         layout: { ungrouped: [], groups: [] },
         loaded: true,
         skills: [],
+        linked: new Map(),
       }}
       runOf={() => null}
       textOf={(node) => ({
@@ -129,6 +130,7 @@ function Drawing(props: {
             layout: { ungrouped: [], groups: [] },
             loaded: true,
             skills: [],
+            linked: new Map(),
           }}
           runOf={() => null}
           textOf={({ step }) => ({

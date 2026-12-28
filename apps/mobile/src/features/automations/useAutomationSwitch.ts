@@ -7,6 +7,7 @@ import {
 import {
   AutomationGraphError,
   type Automation,
+  type AutomationPublishLoss,
   AutomationRpcError,
   type AutomationSummary,
   type EnvironmentId,
@@ -47,7 +48,11 @@ const switched = (
 };
 
 /** The same once its draft was published again as it is: it can start. */
-const publishedAgain = (listed: AutomationSummary, answer: Automation): AutomationSummary => {
+const publishedAgain = (
+  listed: AutomationSummary,
+  answer: Automation,
+  loss: AutomationPublishLoss | undefined,
+): AutomationSummary => {
   const {
     cannotStart: _why,
     publishGivesUp: givesUp,
@@ -56,9 +61,11 @@ const publishedAgain = (listed: AutomationSummary, answer: Automation): Automati
     missedWhileOff: _missed,
     ...others
   } = listed;
+  // With some dropped, how many are left is the next list's to say.
+  const isStale = loss === undefined ? givesUp === true && keepsHeld !== true : loss.starts > 0;
   return {
     ...others,
-    ...(heldStarts === undefined || (givesUp === true && keepsHeld !== true) ? {} : { heldStarts }),
+    ...(heldStarts === undefined || isStale ? {} : { heldStarts }),
     enabled: answer.enabled,
     publishedVersion: answer.publishedVersion,
     updatedAt: answer.updatedAt,
@@ -182,8 +189,8 @@ export function useAutomationSwitch(props: {
       setAnswered(now);
       listed.refresh();
     },
-    published: (now: AutomationSummary, answer: Automation) => {
-      setAnswered(publishedAgain(now, answer));
+    published: (now: AutomationSummary, answer: Automation, loss?: AutomationPublishLoss) => {
+      setAnswered(publishedAgain(now, answer, loss));
       listed.refresh();
     },
     refresh: listed.refresh,

@@ -10618,6 +10618,20 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Son adresse sera supprimée : les appels qu’elle reçoit ne démarreront plus cette tâche.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ est en attente : il sera abandonné et ne partira jamais."],
+        "other": [
+          ["count"],
+          " départs sont en attente : ils seront abandonnés et ne partiront jamais."
+        ]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Ce qui est arrivé et n’a pas encore été lu ne lancera rien.",
   "4379c75c7454a452": [["count"], " exécutions attendent leur tour, c'est le maximum."],
   "fcd46f3ceeff4934": [["count"], " exécutions sont bloquées par une erreur, c'est le maximum."],
   "aed2b9bef990155b": [["count"], " exécutions attendent, c'est le maximum."],
@@ -10890,6 +10904,35 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " a travaillé"],
   "c4e29c2e9cb5becc": "un bot travaille",
+  "3dbab5a4b894c88b": "Sa machine est éteinte",
+  "95cbe32b1799e0f1": ["La machine ", ["machine"], " est éteinte"],
+  "720f095c7420a9b2": "La machine de ce bot est éteinte. Une exécution attend à cette étape qu'elle revienne.",
+  "20de9284ef05a364": [
+    "La machine ",
+    ["machine"],
+    " est éteinte. Une exécution attend à cette étape qu'elle revienne."
+  ],
+  "66bd5898a3ad733d": "Sur une autre machine",
+  "53158875ff4da837": ["Sur ", ["machine"]],
+  "610b14aff6b51a02": ["En attente : la machine ", ["machine"], " est éteinte"],
+  "622520d161141b28": [
+    "Arrêter cette exécution maintenant ? Son bot travaille peut-être encore sur la machine ",
+    ["machine"],
+    ", qui est éteinte. Une exécution arrêtée ne peut pas être reprise."
+  ],
+  "5c9a6111b9bcfa95": "Arrêter cette exécution maintenant ? Une exécution arrêtée ne peut pas être reprise.",
+  "b5429ebe8f76bb00": "Arrêter cette exécution maintenant ? Ce qu'elle fait en ce moment sera peut-être fait quand même. Une exécution arrêtée ne peut pas être reprise.",
+  "458d08077674d2a1": [
+    "En attente : la machine ",
+    ["machine"],
+    " est éteinte. L'exécution continue toute seule quand elle revient."
+  ],
+  "526e330657719b79": [
+    "La machine ",
+    ["machine"],
+    " est éteinte. L'exécution continue toute seule quand elle revient."
+  ],
+  "6d7fffa28578a614": ["en attente : la machine ", ["machine"], " est éteinte"],
   "e5edc6e20534ba24": "attend son tour",
   "4ec6ceda1d2dd6f9": "arrêtée avant la fin",
   "5b48d414b9fa23be": [["problem"], ", réessaie ", ["when"]],
@@ -10960,6 +11003,21 @@
   "db8da7f38d5e950a": "pas lancée, elle a échoué pendant une heure",
   "526f7d8229febde6": "pas encore lancée, elle échoue depuis une heure : elle le sera dès que possible",
   "322c6b92db96bad5": "abandonnée, la version qu'elle attendait n'était plus lisible",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "le départ en attente a été abandonné quand l’automatisation a changé",
+        "other": [
+          "les ",
+          ["count"],
+          " départs en attente ont été abandonnés quand l’automatisation a changé"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "ce qui était arrivé et pas encore lu quand l’automatisation a changé ne lance rien",
   "74e5ec583e518cb4": "ce qui est arrivé pendant que l'automatisation était illisible ne lance rien",
   "19bdf1a226d109ac": [
     ["project"],
@@ -21262,6 +21320,8 @@
   "6e6233b42c10bd09": "Cet environnement exécute une ancienne version de Yunoo. Mettez-le à jour pour planifier une tâche ponctuelle, ou choisissez une autre planification.",
   "99799e968e7056d2": "Le chemin du checkout est requis",
   "cab08d42617e77cc": "Saisissez le chemin du checkout où exécuter la tâche.",
+  "cd00cc7ea97fd2aa": "Enregistrer les modifications ?",
+  "e762366777a1fde3": "Enregistrer les modifications",
   "e9cb2528597b7ea5": "Impossible d’enregistrer la tâche planifiée",
   "11a4cfb3a6ce7527": "Cette tâche a changé depuis que vous l'avez ouverte. Rouvrez-la pour partir de sa version actuelle.",
   "9c285087ff3b7120": "Modifier la tâche",

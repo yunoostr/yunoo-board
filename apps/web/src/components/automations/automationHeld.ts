@@ -1,8 +1,20 @@
-import { type AutomationGraph, type AutomationSummary, automationWatches } from "@yunoo/contracts";
+import { NO_LOSS } from "@yunoo/client-runtime/automation-loss";
+import {
+  type AutomationGraph,
+  type AutomationPublishLoss,
+  type AutomationPublishLossInput,
+  type AutomationSummary,
+  automationWatches,
+  type EnvironmentId,
+} from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
+import { ANSWER_WITHIN_MS, answeredWithin } from "./automationDraftSaves";
 import { scheduleOf } from "./automationTask.logic";
 import { useClientSettings } from "~/hooks/useSettings";
+import { automationEnvironment } from "~/state/automations";
+import { useEnvironment } from "~/state/environments";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 
 const QUARTER_MS = 15 * 60_000;
@@ -27,6 +39,16 @@ export function useTimeOf() {
 export const readsLater = (trigger: string | null | undefined) =>
   ["issueOpened", "issueChanged", "pullRequestOpened"].includes(trigger ?? "");
 
+/** What a list from before `publishedAt` says of what waits is over: only the next one knows. */
+export const asPublished = (
+  listed: AutomationSummary | undefined,
+  publishedAt: string,
+): AutomationSummary | undefined => {
+  if (listed === undefined || listed.updatedAt >= publishedAt) return listed;
+  const { cannotStart: _why, heldStarts: _starts, waitingCalls: _calls, ...others } = listed;
+  return others;
+};
+
 /** What a list tells of the starts an automation has waiting. */
 export type Waiting = Partial<
   Pick<
@@ -41,8 +63,25 @@ export type Waiting = Partial<
 >;
 
 /**
- * What is given up of what waits to start once `next` runs, in a sentence; null for nothing. What
- * waits was for what started it: a version that looks at something else drops it.
+ * Reads what publishing gives up, as the server counts it at that moment. Null for a machine that
+ * does not tell: `useLostText` then says what its list knows.
+ */
+export function useReadPublishLoss(environmentId: EnvironmentId) {
+  const read = useAtomCommand(automationEnvironment.readPublishLoss, { reportFailure: false });
+  const isTold =
+    useEnvironment(environmentId)?.serverConfig?.environment.capabilities.automationPublishLoss;
+  if (isTold !== true) return null;
+  return async (input: AutomationPublishLossInput): Promise<AutomationPublishLoss> => {
+    const answer = await answeredWithin(read({ environmentId, input }), ANSWER_WITHIN_MS, null);
+    // Not read, it is taken for nothing: publishing is then refused with what it would be.
+    return answer?._tag === "Success" ? answer.value : NO_LOSS;
+  };
+}
+
+/**
+ * For a machine that does not count it: what is given up of what waits to start once `next` runs,
+ * in a sentence; null for nothing. What waits was for what started it: a version that looks at
+ * something else drops it.
  */
 export function useLostText() {
   const gt = useGT();

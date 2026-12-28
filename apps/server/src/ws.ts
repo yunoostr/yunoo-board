@@ -3233,6 +3233,10 @@ export const layerWsRpc = (
         [WS_METHODS.automationsUpdateDraft]: (input) => automations.updateDraft(input),
         [WS_METHODS.automationsPublish]: (input) =>
           automationRuns.publish(input, currentSession.scopes.includes(AuthTerminalOperateScope)),
+        [WS_METHODS.automationsPublishLoss]: ({ id, stamp }) =>
+          stamp === undefined
+            ? automationRuns.publishLoss(id)
+            : automationReview.loss({ id, stamp }),
         [WS_METHODS.automationsSetEnabled]: (input) => automationRuns.setEnabled(input),
         [WS_METHODS.automationsDelete]: (input) => automationRuns.delete(input),
         [WS_METHODS.automationsRunNow]: (input) =>

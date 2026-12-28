@@ -585,6 +585,10 @@ export const isAutomationStartedByOthers = (trigger: AutomationTrigger | null) =
   trigger?.type === "pullRequestOpened" ||
   (trigger !== null && isStartedByCall(trigger));
 
+/** Whether calls to the address of a scheduled task start it. */
+export const takesTaskCalls = (trigger: AutomationTrigger | null) =>
+  trigger?.type === "scheduledTask" && isStartedByCall(trigger);
+
 /** What a trigger looks at: its type and its project. What waited for another starts nothing. */
 export const automationWatches = (trigger: AutomationTrigger | null | undefined) =>
   trigger === null || trigger === undefined
@@ -1379,12 +1383,37 @@ export const AutomationUpdateDraftInput = Schema.Struct({
 });
 export type AutomationUpdateDraftInput = typeof AutomationUpdateDraftInput.Type;
 
+/** What a new version gives up of what waits to start the one before: it is never started. */
+export const AutomationPublishLoss = Schema.Struct({
+  /** The starts that wait and are deleted, calls to its address among them. */
+  starts: NonNegativeInt,
+  /** The address of its scheduled task is deleted: calls to it start nothing any more. */
+  deletesAddress: Schema.Boolean,
+  /** More came in that was not read yet, and never will be: nobody can tell how many. */
+  isMoreUnread: Schema.Boolean,
+});
+export type AutomationPublishLoss = typeof AutomationPublishLoss.Type;
+
+/** Of the draft as the server has it, or of the proposal shown as `stamp`. */
+export const AutomationPublishLossInput = Schema.Struct({
+  id: AutomationId,
+  stamp: Schema.optionalKey(Schema.String),
+});
+export type AutomationPublishLossInput = typeof AutomationPublishLossInput.Type;
+
+/**
+ * What the owner agreed to give up: when it would be more by now, nothing is published and an
+ * `AutomationLossError` says what it is. Absent from a client that does not ask.
+ */
+const agreed = Schema.optionalKey(AutomationPublishLoss);
+
 export const AutomationPublishInput = Schema.Struct({
   id: AutomationId,
   /** The version the owner was looking at, null for none: another published since is refused. */
   baseVersion: Schema.NullOr(AutomationVersionNumber),
   /** The draft revision the owner was looking at. */
   revision: NonNegativeInt,
+  agreed,
 });
 export type AutomationPublishInput = typeof AutomationPublishInput.Type;
 
@@ -2312,6 +2341,12 @@ export const AutomationProposalDecideInput = Schema.Struct({
 });
 export type AutomationProposalDecideInput = typeof AutomationProposalDecideInput.Type;
 
+export const AutomationProposalApplyInput = Schema.Struct({
+  ...AutomationProposalDecideInput.fields,
+  agreed,
+});
+export type AutomationProposalApplyInput = typeof AutomationProposalApplyInput.Type;
+
 /** "Create with a bot": the bot, and what to automate in the owner's words. */
 export const AutomationAskBotInput = Schema.Struct({
   botId: BotId,
@@ -2437,6 +2472,16 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
   }
 }
 
+/** Publishing would give up more than what its owner agreed to: nothing was published. */
+export class AutomationLossError extends Schema.TaggedError<AutomationLossError>()(
+  "AutomationLossError",
+  { loss: AutomationPublishLoss },
+) {
+  override get message(): string {
+    return "More would be given up than what you were told: nothing was published.";
+  }
+}
+
 export class AutomationStorageError extends Schema.TaggedError<AutomationStorageError>()(
   "AutomationStorageError",
   { operation: Schema.Literals(["read", "write"]), cause: Schema.Defect() },
@@ -2473,6 +2518,7 @@ export const AutomationRpcError = Schema.Union([
   AutomationAnswerClosedError,
   AutomationPausedError,
   AutomationRunError,
+  AutomationLossError,
   AutomationStorageError,
   EnvironmentAuthorizationError,
 ]);

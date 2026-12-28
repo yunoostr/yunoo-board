@@ -2548,6 +2548,7 @@
   "6b02d0bb48326582": "Add a name, prompt, project, model, valid schedule, and checkout path if needed.",
   "8291edd601f8134e": "Project unavailable",
   "064fe3bf831fc9ef": "Choose a project in this environment.",
+  "cd00cc7ea97fd2aa": "Save the changes?",
   "aed7d9326b2354d5": "Could not save task",
   "11a4cfb3a6ce7527": "This task changed since you opened it. Open it again to start from its current version.",
   "39ca41c35271387c": "At a time",
@@ -4253,6 +4254,18 @@
   "4cdb2df34a972b7a": "Bring this thread's latest turn into its source",
   "2a91e070e09c10f2": "Commit, branches, repositories",
   "0bd50ddaa62021e1": "Commit, files, branches",
+  "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting: it will be dropped and will never go."],
+        "other": [["count"], " starts are waiting: they will be dropped and will never go."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
   "921d084f1108785b": "Machine",
@@ -10590,6 +10603,7 @@
   "ef1f8206321b1c8a": "A part of this automation is one this version cannot show. Publish it on a computer, where you can see it.",
   "e40493d791423d3e": ["It was not published: ", ["problem"]],
   "73a678084fb841c7": "It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.",
+  "feeed967137bc08c": "It was not published: more would be dropped than what you were told. Look at it, then publish.",
   "8085c92047ea56db": "No answer came: it may have been published. Close this and look at its state before you try again.",
   "db6dc83cb327adf2": "It may have been published: the computer could not save everything. Close this and look at its state before you try again.",
   "546864fe9f9ce7ef": "It was not published: it was changed or published meanwhile. Close this and look at it again first.",
@@ -10950,6 +10964,15 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " worked"],
   "c4e29c2e9cb5becc": "a bot is at work",
+  "6d7fffa28578a614": ["waiting for ", ["machine"], ", which is off"],
+  "458d08077674d2a1": [
+    "Waiting for ",
+    ["machine"],
+    ", which is off. The run goes on by itself once it is back."
+  ],
+  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
+  "b231efb274a0b4f9": "What it is doing now may be done all the same.",
+  "904661024c1100b4": "Stop this run",
   "e5edc6e20534ba24": "waiting for its turn",
   "4ec6ceda1d2dd6f9": "stopped before the end",
   "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
@@ -11007,6 +11030,21 @@
   "db8da7f38d5e950a": "not started, it failed for an hour",
   "526f7d8229febde6": "not started yet, it has failed for an hour: it will start once it can",
   "322c6b92db96bad5": "given up, the version it waited on could no longer be read",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "the start that was waiting was dropped when the automation changed",
+        "other": [
+          "the ",
+          ["count"],
+          " starts that were waiting were dropped when the automation changed"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "what came in and was not read yet when the automation changed starts nothing",
   "74e5ec583e518cb4": "what came in while the automation could not be read starts nothing",
   "19bdf1a226d109ac": [
     ["project"],
@@ -14532,5 +14570,6 @@
     ["workflow"],
     "” may still be at work on ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop."
 }

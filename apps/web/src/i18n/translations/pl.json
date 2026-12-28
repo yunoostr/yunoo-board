@@ -11535,6 +11535,19 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czeka: zostanie odrzucony i nigdy nie ruszy."],
+        "few": [["count"], " starty czekają: zostaną odrzucone i nigdy nie ruszą."],
+        "many": [["count"], " startów czeka: zostaną odrzucone i nigdy nie ruszą."],
+        "other": [["count"], " startu czeka: zostanie odrzucone i nigdy nie ruszy."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "To, co przyszło i nie zostało jeszcze odczytane, niczego nie uruchomi.",
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],
@@ -11825,6 +11838,35 @@
   ],
   "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
+  "3dbab5a4b894c88b": "Jego komputer jest wyłączony",
+  "95cbe32b1799e0f1": ["Komputer ", ["machine"], " jest wyłączony"],
+  "720f095c7420a9b2": "Komputer tego bota jest wyłączony. Uruchomienie czeka na tym kroku, aż komputer wróci.",
+  "20de9284ef05a364": [
+    "Komputer ",
+    ["machine"],
+    " jest wyłączony. Uruchomienie czeka na tym kroku, aż wróci."
+  ],
+  "66bd5898a3ad733d": "Na innym komputerze",
+  "53158875ff4da837": ["Na komputerze ", ["machine"]],
+  "610b14aff6b51a02": ["Czeka na komputer ", ["machine"], ", który jest wyłączony"],
+  "622520d161141b28": [
+    "Zatrzymać teraz to uruchomienie? Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony. Zatrzymanego uruchomienia nie można wznowić."
+  ],
+  "5c9a6111b9bcfa95": "Zatrzymać teraz to uruchomienie? Zatrzymanego uruchomienia nie można wznowić.",
+  "b5429ebe8f76bb00": "Zatrzymać teraz to uruchomienie? To, co teraz robi, może mimo to zostać wykonane. Zatrzymanego uruchomienia nie można wznowić.",
+  "458d08077674d2a1": [
+    "Czeka na komputer ",
+    ["machine"],
+    ", który jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "526e330657719b79": [
+    "Komputer ",
+    ["machine"],
+    " jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "6d7fffa28578a614": ["czeka na komputer ", ["machine"], ", który jest wyłączony"],
   "e5edc6e20534ba24": "czeka na swoją kolej",
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
   "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
@@ -11901,6 +11943,19 @@
   "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
   "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
   "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "odrzucono czekający start po zmianie automatyzacji",
+        "few": ["odrzucono ", ["count"], " czekające starty po zmianie automatyzacji"],
+        "many": ["odrzucono ", ["count"], " czekających startów po zmianie automatyzacji"],
+        "other": ["odrzucono ", ["count"], " czekającego startu po zmianie automatyzacji"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "to, co przyszło i nie zostało jeszcze odczytane przed zmianą automatyzacji, niczego nie uruchamia",
   "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
   "19bdf1a226d109ac": [
     ["project"],
@@ -22710,6 +22765,8 @@
   "6e6233b42c10bd09": "To środowisko uruchamia starszy Yunoo. Zaktualizuj go, aby zaplanować zadanie jednorazowe, lub wybierz inny harmonogram.",
   "99799e968e7056d2": "Ścieżka checkoutu jest wymagana",
   "cab08d42617e77cc": "Podaj ścieżkę checkoutu, w którym uruchamiać.",
+  "cd00cc7ea97fd2aa": "Zapisać zmiany?",
+  "e762366777a1fde3": "Zapisz zmiany",
   "e9cb2528597b7ea5": "Nie udało się zapisać zaplanowanego zadania",
   "11a4cfb3a6ce7527": "To zadanie zmieniło się od czasu jego otwarcia. Otwórz je ponownie, aby zacząć od bieżącej wersji.",
   "9c285087ff3b7120": "Edytuj zadanie",

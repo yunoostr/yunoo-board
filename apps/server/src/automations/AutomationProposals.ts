@@ -533,6 +533,7 @@ const withheldIn = (mask: KnownSecrets.Mask, error: ProposalError): ProposalErro
     case "AutomationGraphTooLargeError":
     case "AutomationConflictError":
     case "AutomationNotPublishedError":
+    case "AutomationLossError":
     case "AutomationPausedError":
       return error;
   }
