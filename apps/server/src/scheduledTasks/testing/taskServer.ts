@@ -23,6 +23,7 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as WorkflowFilesConsent from "../../workflows/WorkflowFilesConsent.ts";
 import * as WorkflowForge from "../../workflows/WorkflowForge.ts";
 import * as WorkflowRuntime from "../../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../../workflows/Workflows.ts";
@@ -56,18 +57,27 @@ const engine = (isAway: () => boolean) =>
     })),
   );
 
-/** `automationsEnabled` is the Labs switch: tasks run whether it is on or not. */
-export const taskServerLayer = (
+/**
+ * `automationsEnabled` is the Labs switch: tasks run whether it is on or not. No workflow file
+ * runs, unless `consent` is the real one and a test allows them.
+ */
+export const taskServerLayer = <E = never, R = never>(
   settings: { readonly automationsEnabled: boolean },
   isEngineAway: () => boolean = () => false,
   policy?: ManagedPolicyDocument,
+  consent: Layer.Layer<
+    WorkflowFilesConsent.WorkflowFilesConsent,
+    E,
+    R
+  > = WorkflowFilesConsent.WorkflowFilesConsent.layerTest(false),
 ) =>
   AutomationRuns.layer.pipe(
     Layer.provideMerge(ScheduledTaskService.layer),
     Layer.provideMerge(TaskRuns.layer.pipe(Layer.provide(engine(isEngineAway)))),
     Layer.provideMerge(WorkflowRuntime.layer.pipe(Layer.provide(AutomationTasks.layer))),
+    Layer.provideMerge(consent),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
-    Layer.provideMerge(ServerSettings.layerTest({ workflowsEnabled: false, ...settings })),
+    Layer.provideMerge(ServerSettings.layerTest(settings)),
     Layer.provide(
       Layer.mergeAll(
         ManagedPolicy.layerTest(policy),

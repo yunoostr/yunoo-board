@@ -4,19 +4,18 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 const FILE = `${YUNOO_HOME}/workflows/notes.ts`;
-let workflowsEnabled: boolean | undefined;
+let wereAllowed: boolean | undefined;
 afterEach(({ app }) =>
   runPromise(
     Effect.gen(function* () {
       yield* (yield* FileSystem.FileSystem).remove(FILE, { force: true });
-      if (workflowsEnabled === undefined) return;
-      const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-      yield* client["server.updateSettings"]({ patch: { workflowsEnabled } });
-      workflowsEnabled = undefined;
-    }).pipe(Effect.scoped),
+      if (wereAllowed === undefined) return;
+      yield* setWorkflows(app.baseUrl ?? "", wereAllowed);
+      wereAllowed = undefined;
+    }),
   ),
 );
 const definition = (comment: string) => `// ${comment}
@@ -41,13 +40,7 @@ test(
       ),
     );
     await write("Original notes");
-    await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-        workflowsEnabled = (yield* client["server.getSettings"]({})).workflowsEnabled;
-        yield* client["server.updateSettings"]({ patch: { workflowsEnabled: true } });
-      }).pipe(Effect.scoped),
-    );
+    wereAllowed = await runPromise(setWorkflows(app.baseUrl ?? "", true));
     await yunoo.open("/workflows?definitions=true&file=notes.ts");
     await screen.getByRole("button", "Save", { exact: true }).waitFor();
     const focusEditor = () =>

@@ -63,6 +63,16 @@ The environment issues its own sessions and enforces their capabilities. See
   read. A command that waited for another one's turn is checked again, who asked, file and
   approval, before it starts; one refused then ran nothing, so the project's `remove` does not run
   for it either.
+- **The files of the workflows folder run only once a person allowed them.** They are code that
+  runs in the server's process. A client session holding `terminal:operate` allows them after it
+  was shown the folder and its files; the server grants nothing when they are no longer the ones
+  shown. The consent is a row of the server's database, bound to the folder:
+  [`WorkflowFilesConsent`](../../apps/server/src/workflows/WorkflowFilesConsent.ts) is the only
+  thing `WorkflowRuntime` asks, and a consent that cannot be read counts as none. Allowing and
+  stopping are client RPCs only: `yunoo/no-workflow-files-consent-writes` keeps the write side
+  out of every other module, MCP tools included. The former `workflowsEnabled` setting is carried
+  over once, on the first start with the consent, and never turns workflows on again; `false`
+  there, or an administrator's `false`, still keeps them off.
 - **A repository's push hooks run for an agent below Full access only as a person approved
   them.** `pull_request_create` pushes as the server's OS user, and Git would run the checkout's
   `pre-push` and `reference-transaction` hooks, which the agent may have written. By the rule
