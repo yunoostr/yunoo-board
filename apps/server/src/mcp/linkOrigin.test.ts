@@ -53,6 +53,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import { makeSubagentChildThread } from "@yunoo/provider-core/server/subagentProjection";
 import * as ThreadForkService from "../orchestration-v2/ThreadForkService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -356,7 +357,7 @@ const layerTools = Layer.mergeAll(
       Layer.mock(YunooIssues.YunooIssues)({ list: () => Effect.succeed([]) }),
     ),
   ),
-  Layer.provide(Layer.merge(layerLaunches, layerBots)),
+  Layer.provide(Layer.mergeAll(layerLaunches, layerBots, Layer.mock(ThreadQueue.ThreadQueue)({}))),
   Layer.provide(NodeCrypto.layer),
   Layer.provide(
     Layer.mock(ProviderRegistry.ProviderRegistry)({

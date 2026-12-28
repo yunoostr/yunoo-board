@@ -62,6 +62,8 @@ export const planThreadDeletion = Effect.fn("ThreadDeletion.planThreadDeletion")
       ...projection.thread,
       deletedAt: projection.thread.deletedAt ?? now,
       titleRegeneration: null,
+      // Its unsent prompt is conversation text too, which the purge must not leave behind.
+      queue: null,
       updatedAt: now,
     },
   });

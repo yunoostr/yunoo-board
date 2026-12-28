@@ -12,6 +12,7 @@ import * as Inbox from "../inbox/Inbox.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -147,6 +148,7 @@ it.effect.each<{
         Layer.provide(
           Layer.mergeAll(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(ThreadQueue.ThreadQueue)({}),
             Layer.mock(ProviderRegistry.ProviderRegistry)({}),
             Layer.mock(Inbox.Inbox)({}),
           ),
