@@ -2,6 +2,7 @@ import {
   type AutomationAskBotInput,
   AutomationConflictError,
   type AutomationGraph,
+  automationProblems,
   AutomationId,
   type AutomationListResult,
   type AutomationProposal,
@@ -627,37 +628,33 @@ it("lacking something, says what and leads to its review", async () => {
   expect(asked()).toEqual(["ask-bot"]);
 });
 
-it("says what will be empty before it is turned on, and turns it on all the same", async () => {
+it("says which infos its start never gives, and offers the review instead of turning it on", async () => {
   await using _start = await freshStart();
   await using _screen = await openWindow();
+  const steps = graph.steps.map((step) =>
+    step.type === "issue"
+      ? {
+          ...step,
+          issue: [{ text: "VEL-1" }],
+          body: [{ text: "Hi " }, { ref: { step: "trigger", path: ["title"] } }],
+        }
+      : step,
+  );
+  const drawn: AutomationGraph = { ...graph, trigger: { type: "manual" }, steps };
   await draws(
-    proposed({
-      graph: {
-        ...graph,
-        trigger: { type: "manual" },
-        steps: graph.steps.map((step) =>
-          step.type === "issue"
-            ? {
-                ...step,
-                issue: [{ text: "VEL-1" }],
-                body: [{ text: "Hi " }, { ref: { step: "trigger", path: ["title"] } }],
-              }
-            : step,
-        ),
-      },
-    }),
+    proposed({ graph: drawn, problems: automationProblems(drawn, { publishing: true }) }),
   );
   await userEvent.click(button("Turn on"));
   const dialog = page.getByRole("dialog", { name: /^Turn on/ });
   await expect
     .element(
       dialog
-        .getByRole("region", { name: "What will be empty" })
-        .getByText(/^What starts it never gives .*“Title”/),
+        .getByRole("region", { name: "What it needs" })
+        .getByText(/What starts it never gives “Title”/),
     )
     .toBeVisible();
-  await userEvent.click(dialog.getByRole("button", { name: "Turn on" }));
-  await vi.waitFor(() => expect(asked()).toContain("set-enabled"));
+  await expect.element(dialog.getByRole("button", { name: "Review" })).toBeVisible();
+  await expect.element(dialog.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
 });
 
 it("turned on, does not offer to turn it on again while its page opens", async () => {
