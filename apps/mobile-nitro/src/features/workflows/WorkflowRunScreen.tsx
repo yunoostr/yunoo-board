@@ -11,6 +11,7 @@ import {
   readWorkflowQuestion,
   workflowAnswer,
   workflowAnswerNotTakenText,
+  isWorkflowFinished,
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
@@ -223,6 +224,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId),
   );
   const [busy, setBusy] = useState(false);
+  const [stopAsked, setStopAsked] = useState(false);
   const [reasons, setReasons] = useState<Readonly<Record<string, QuestionReason>>>({});
   // Taken in the handler itself: a second tap can land before the busy state renders.
   const acting = useRef(false);
@@ -272,18 +274,14 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         ],
       );
       if (choice !== 1) return;
-      reported(
-        "stop",
-        mNow(msg("Could not cancel the run")),
-        await runAtomCommand(
-          appAtomRegistry,
-          serverEnvironment.cancelWorkflowRun,
-          { environmentId, input: workflowRunShown(current) },
-          {
-            reportFailure: false,
-          },
-        ),
+      const result = await runAtomCommand(
+        appAtomRegistry,
+        serverEnvironment.cancelWorkflowRun,
+        { environmentId, input: workflowRunShown(current) },
+        { reportFailure: false },
       );
+      if (result._tag === "Success") setStopAsked(true);
+      reported("stop", mNow(msg("Could not cancel the run")), result);
     });
   const openSubject = run.subject === undefined ? null : subjectOpener(run.subject);
   const openStep = (step: string, title: string) =>
@@ -410,6 +408,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             {m(msg`${{ workflow: run.workflow }} · started ${{ time: timeAgo(run.startedAt, m) }}`)}
           </Text>
         </View>
+        {stopAsked && isWorkflowFinished(run) ? (
+          <Text fontSize={14} color={theme.muted}>
+            {m(msg("The run had already ended: there was nothing left to stop."))}
+          </Text>
+        ) : null}
         {run.subject === undefined ? null : (
           <Pressable
             onPress={() => openSubject?.()}

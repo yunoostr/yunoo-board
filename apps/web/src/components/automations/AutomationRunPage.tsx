@@ -111,6 +111,8 @@ function RunCanvas(
   });
   const onStopped = (outcome: Outcome) => {
     props.onRefresh();
+    // A run that had already ended answers the same as one just stopped: its status tells which.
+    if (outcome === "done") setMovedOn({ asked: "stopped", from: "" });
     if (outcome === "failed") setMovedOn({ asked: "failed", from: "" });
     if (outcome === "movedOn") setMovedOn({ asked: "stop", from: detail.run.updatedAt });
   };

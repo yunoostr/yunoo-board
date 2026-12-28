@@ -1152,6 +1152,10 @@ export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback):
     ? resolve(msg({ context: "workflow run status" })`Cancelled`)
     : beat.detail);
 
+/** Whether a run went to its end: a stop asked after that is answered like one that was done. */
+export const isWorkflowFinished = (run: Pick<WorkflowRun, "status">) =>
+  run.status === "completed" || run.status === "skipped";
+
 /**
  * The run as its screen shows it, to resume or stop: the server does nothing once a paused one has
  * left that pause.
