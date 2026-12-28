@@ -8,7 +8,11 @@ import {
 import { findThreadQueueLoop, ownPullRequestLinks } from "@yunoo/shared/threadQueue";
 import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
-import type { EnvironmentThreadShell } from "./models.ts";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+  ThreadStructureThread,
+} from "./models.ts";
 import { resolveThreadDot, threadDotLabel, type ThreadDotState } from "./threadDot.ts";
 import { filterSearchableThreads } from "./threadSearch.ts";
 
@@ -59,6 +63,32 @@ export function isThreadHeldInQueue(
   thread: { readonly source: Pick<EnvironmentThreadShell["source"], "queue"> } | null | undefined,
 ): boolean {
   return thread?.source.queue != null;
+}
+
+/**
+ * The message a thread that has not started will start with, which the server keeps on the thread
+ * until then, and who sent it. Null once it started: that message is then in the thread itself.
+ */
+export function queuedThreadMessage(
+  thread: Pick<ThreadStructureThread, "queue" | "createdBy" | "creationSource"> | undefined,
+) {
+  const queue = thread?.queue;
+  if (thread === undefined || queue == null) return null;
+  const { messageId, text, attachments, context, senderThreadId, scheduledTaskId } = queue.message;
+  return {
+    // The id it keeps once sent, so its row stays in place when the thread starts.
+    id: messageId,
+    text,
+    attachments,
+    context,
+    createdAt: queue.queuedAt,
+    origin: {
+      createdBy: thread.createdBy,
+      creationSource: thread.creationSource,
+      ...(senderThreadId === undefined ? {} : { senderThreadId }),
+      ...(scheduledTaskId === undefined ? {} : { scheduledTaskId }),
+    },
+  };
 }
 
 /** The subagent's own thread when only a subagent of `thread` asks, else `thread`. */
@@ -369,4 +399,66 @@ export function awaitableThreads(
     .sort(
       (left, right) => rank(left) - rank(right) || right.updatedAt.localeCompare(left.updatedAt),
     );
+}
+
+/** A thread offered in the choice of those a queued one waits for. */
+export interface AwaitableThreadChoice {
+  readonly threadId: ThreadId;
+  readonly title: string;
+  readonly state: ThreadDotState | null;
+  /** Its group or project, when the queued thread is not in it. */
+  readonly place: string | null;
+  /** Said when the dot alone would not tell: the thread will never finish. */
+  readonly note: string | null;
+}
+
+/** What to offer for `thread` to wait for, those it waits for already included, wherever they are. */
+export function awaitableThreadChoices(
+  thread: EnvironmentThreadShell,
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  bots: ReadonlyArray<Pick<Bot, "mainThreadId">>,
+  projects: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "id" | "title">>,
+  resolve: M = mFallback,
+): ReadonlyArray<AwaitableThreadChoice> {
+  const candidates = awaitableThreads(
+    thread,
+    threads,
+    new Set(bots.flatMap((bot) => (bot.mainThreadId === undefined ? [] : [bot.mainThreadId]))),
+  );
+  const listed = new Set(candidates.map((candidate) => candidate.id));
+  const links = queuedThreadView(thread, threads)?.waitsFor ?? [];
+  const notes = new Map(
+    links.map((link) => [
+      link.threadId,
+      link.blocker === null ? null : queuedThreadLinkLabel(link, resolve),
+    ]),
+  );
+  return [
+    // Deleted, archived or finished long ago: still there to be taken out.
+    ...links
+      .filter((link) => !listed.has(link.threadId))
+      .map(({ threadId, title, state }) => ({
+        threadId,
+        title,
+        state,
+        place: null,
+        note: notes.get(threadId) ?? null,
+      })),
+    ...candidates.map((candidate) => ({
+      threadId: candidate.id,
+      title: candidate.title,
+      state: resolveThreadDot(candidate),
+      place:
+        candidate.group != null && candidate.group.id !== thread.group?.id
+          ? candidate.group.name
+          : candidate.projectId === thread.projectId
+            ? null
+            : (projects.find(
+                (project) =>
+                  project.environmentId === candidate.environmentId &&
+                  project.id === candidate.projectId,
+              )?.title ?? null),
+      note: notes.get(candidate.id) ?? null,
+    })),
+  ];
 }

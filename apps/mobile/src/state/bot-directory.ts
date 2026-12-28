@@ -199,6 +199,14 @@ export function useBot(environmentId: EnvironmentId, botId: BotId): DirectoryBot
   );
 }
 
+const NO_BOTS: ReadonlyArray<Bot> = [];
+
+/** One environment's bots, live or saved; none until they are here. */
+export function useEnvironmentBots(environmentId: EnvironmentId): ReadonlyArray<Bot> {
+  const environments = useAtomValue(botEnvironmentsAtom);
+  return environments.find((entry) => entry.environmentId === environmentId)?.bots ?? NO_BOTS;
+}
+
 /** `useBot` that tells a bot not sent yet, or gone, from one whose machine does not answer. */
 export function useBotLookup(environmentId: EnvironmentId, botId: BotId): BotLookup {
   const environments = useAtomValue(botEnvironmentsAtom);
