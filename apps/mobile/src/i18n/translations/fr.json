@@ -7656,6 +7656,8 @@
   "f35ed412353e4761": "L’environnement n’a pas répondu à la requête de PR.",
   "fbd8f6c6e68baa18": "L’environnement a été supprimé.",
   "d08ccb18ce9f350f": "La connexion HTTP de l’environnement n’est pas prête.",
+  "21827046383a713a": "N’a pas pu démarrer",
+  "b4d05a8f69b520c7": "Hors de la file",
   "bc5b3e98befaf0e5": ["L’environnement ", ["environmentId"], " est hors ligne."],
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
@@ -15096,8 +15098,37 @@
   "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules.",
   "47dac3444d320d41": "Attend votre réponse",
   "e76a49b86c75799f": "Échec",
+  "1f42f237d92f5e2c": "Supprimé",
+  "fc0d41e9fa5039e8": "Pull request fermée",
+  "e7381988a698b3e9": "À vous",
   "29e84417e605e8b7": "En cours",
   "96dbf65ec6b89f1e": "En file",
+  "5dd2b6fc2ff87e3f": "Il ne partira pas tout seul.",
+  "1bdda3557e6beae6": "Il ne partira pas tout seul : il est archivé.",
+  "b6413f018e34bc0b": "Il ne partira pas tout seul : il est clos.",
+  "8801581702bc8a3f": ["« ", ["title"], " » attend votre réponse."],
+  "cb80ed10c0faa80e": ["Il ne partira pas tant que « ", ["title"], " » est en échec."],
+  "c6ae124a277303a4": ["Il ne partira pas tout seul : « ", ["title"], " » a été supprimé."],
+  "503ca4f9310e3a9c": [
+    "Il ne partira pas tout seul : la pull request de « ",
+    ["title"],
+    " » a été fermée sans être fusionnée."
+  ],
+  "3252d3d6c1c37fea": ["Il ne partira pas tout seul : « ", ["title"], " » est hors de la file."],
+  "3c191e6656eed394": "Il partira tout seul dès qu’une place se libère.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Il attend une place : ", ["name"], " travaille déjà sur ", ["count"], " fil."],
+        "other": ["Il attend une place : ", ["name"], " travaille déjà sur ", ["count"], " fils."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Il partira tout seul.",
+  "47b0970bc42e7973": ["Il partira tout seul après « ", ["title"], " »."],
+  "998820b1e263786a": ["Il partira tout seul après ces ", ["count"], " fils."],
   "7fe5aba70155eded": "Terminé",
   "9102cb28311fb590": "En relecture",
   "f12df4b987296293": "Arrêté",

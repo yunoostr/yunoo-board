@@ -121,7 +121,10 @@ export const BotSettingsNotice = Schema.Literals(["missing", "damaged", "changed
 export type BotSettingsNotice = typeof BotSettingsNotice.Type;
 
 export const BOT_THREADS_AT_ONCE_DEFAULT = 3;
-export const BotThreadsAtOnce = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }));
+export const BOT_THREADS_AT_ONCE_MAX = 20;
+export const BotThreadsAtOnce = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: BOT_THREADS_AT_ONCE_MAX }),
+);
 
 /** What a bot's old settings in `bot.json` would give it, shown before the person takes them. */
 export const BotOldSettings = Schema.Struct({

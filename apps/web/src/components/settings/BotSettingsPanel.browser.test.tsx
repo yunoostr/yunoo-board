@@ -1,9 +1,11 @@
 import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
+const update = vi.hoisted(() => vi.fn());
 const MAC = "mac" as EnvironmentId;
 const VPS = "vps" as EnvironmentId;
 const bot = {
@@ -48,6 +50,11 @@ vi.mock(import("~/state/environments"), async (importOriginal) => ({
     ({ environmentId, label: environmentId === VPS ? "VPS" : "This Mac" }) as never,
 }));
 
+vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAtomCommand: () => update as never,
+}));
+
 import { BotSettingsPanel } from "./BotSettingsPanel";
 
 it("says the memory folder of a remote bot is on its machine", async () => {
@@ -84,4 +91,17 @@ it("keeps the memory folder and the trash plain for the bot of this machine", as
   await expect
     .element(screen.getByText("Their folder moves to the trash in /home/me/.yunoo/bots/.trash."))
     .toBeInTheDocument();
+});
+
+it("sets how many threads the bot works on at once, from 1 to 20", async () => {
+  update.mockReset().mockResolvedValue(AsyncResult.success(bot));
+  await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
+  const field = screen.getByRole("textbox", { name: "Threads at once" });
+  await expect.element(field).toHaveValue("3");
+  await field.fill("50");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(field).toHaveValue("20");
+  expect(update.mock.calls).toEqual([
+    [{ environmentId: MAC, input: { id: bot.id, threadsAtOnce: 20 } }],
+  ]);
 });
