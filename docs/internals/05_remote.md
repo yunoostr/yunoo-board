@@ -102,9 +102,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     says that the bot has stopped. A stop that leaves after the cancel, or for a start without an
     answer, is late: a person may be in that turn by then. It carries `ownTurnOnly`, and the target
     checks under the thread's lock that the launch or the message (found by its request) opened the
-    turn, and that no person wrote in it. Otherwise it stops nothing and answers `not_own_turn`. The
-    step then says that a person has to look there (`notAsked`), and the target is asked again until
-    that turn has ended. A target without the `ownTurnStop` capability would ignore the field, so it is
+    turn, and that no person wrote in it. The message that opened a turn is the first one the turn
+    got, not its `userMessageId`, which a message that restarts the turn replaces. Otherwise it stops
+    nothing and answers `not_own_turn`. The step then says that a person has to look there
+    (`notAsked`), and the target is asked again until that turn has ended, which it answers with the
+    turn's own status. A target without the `ownTurnStop` capability would ignore the field, so it is
     not asked. The stop at the cancel itself, of a turn already known, is not checked.
     A start without an answer stays noted (`earlier`) when another goes after it, and the step is over
     once all of them have stopped.

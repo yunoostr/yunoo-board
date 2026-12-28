@@ -186,8 +186,11 @@ export interface ThreadManagementInterruptInput {
   readonly runId?: RunId;
   /** Target the current restart continuation of the named run. */
   readonly followRestart?: boolean;
-  /** With `followRestart`: only a turn that its first message opened and no person wrote in. */
-  readonly ownTurnOnly?: boolean;
+  /**
+   * With `followRestart`: only the turn that this message began, or else the one that began the
+   * named run, and only while no person has written in it.
+   */
+  readonly ownTurn?: { readonly messageId?: MessageId | undefined } | undefined;
   readonly reason?: string;
 }
 
@@ -1457,7 +1460,7 @@ const make = Effect.gen(function* () {
           runId: explicitRun.id,
           ...(input.reason === undefined ? {} : { reason: input.reason }),
         },
-        { ownTurnOnly: input.ownTurnOnly === true },
+        { ownTurn: input.ownTurn },
       );
       if (result.isShared === true) return { type: "not_own_turn", run: result.run } as const;
       if (result.dispatch !== undefined) {

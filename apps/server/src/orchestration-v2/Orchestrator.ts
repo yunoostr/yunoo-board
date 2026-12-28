@@ -467,12 +467,13 @@ export interface OrchestratorV2Shape {
     taskId?: NodeId,
   ) => Effect.Effect<boolean, OrchestratorProjectionError>;
   /**
-   * With `ownTurnOnly`, a turn at work that another message opened, or that a person wrote in, is
-   * left alone and answered as `isShared`.
+   * With `ownTurn`, stops the turn that its message is in now, or else the message that the named
+   * run began with. One at work that another message began, or that a person wrote in, is left alone
+   * and answered as `isShared`.
    */
   readonly interruptRunFollowingRestart: (
     command: Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }>,
-    options?: { readonly ownTurnOnly?: boolean },
+    options?: { readonly ownTurn?: { readonly messageId?: MessageId | undefined } | undefined },
   ) => Effect.Effect<
     {
       readonly run: OrchestrationV2Run;
@@ -18370,31 +18371,78 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   });
 
-  /** Whether the message that opened `source` is at work in a turn that is not only its own. */
-  const isSharedTurn = Effect.fn("Orchestrator.isSharedTurn")(function* (
-    runs: ReadonlyArray<OrchestrationV2Run>,
-    source: OrchestrationV2Run,
+  /** The message that a run began with. One that restarts the run replaces its `userMessageId`. */
+  const firstMessageOf = Effect.fn("Orchestrator.firstMessageOf")(function* (
+    run: OrchestrationV2Run,
   ) {
-    const { threadId } = source;
-    const [opener] = (yield* projectionStore.getThreadRecords(threadId, ["messages"], {
-      messageIds: [source.userMessageId],
+    const { messages, turnItems } = yield* projectionStore.getThreadRecords(
+      run.threadId,
+      ["messages", "turnItems"],
+      {
+        messageRoles: ["user"],
+        messageRunIds: [run.id],
+        turnItemTypes: ["user_message", "notification"],
+        turnItemRunIds: [run.id],
+      },
+    );
+    // Not by `createdAt` or `inputIntent`: moving a message, or a crash, changes them.
+    const placeOf = new Map(turnItems.map(({ id, ordinal }) => [id, ordinal]));
+    const [first] = messages
+      .flatMap(({ id }) => {
+        const place = placeOf.get(idAllocator.derive.userTurnItem({ messageId: id }));
+        return place === undefined ? [] : [{ id, place }];
+      })
+      .toSorted((left, right) => left.place - right.place);
+    // A run that has not started yet has no item, and nothing has joined it.
+    return first?.id ?? run.userMessageId;
+  });
+
+  /** Whether a message sent into a turn may still go back in line. */
+  const hasUnreadSteer = Effect.fn("Orchestrator.hasUnreadSteer")(function* (
+    threadId: ThreadId,
+    messageId: MessageId,
+  ) {
+    if ((yield* effectOutbox.listUnsettledSteerEffectIds(threadId)).length > 0) return true;
+    const item = yield* projectionStore.getTurnItem({
+      threadId,
+      itemId: idAllocator.derive.userTurnItem({ messageId }),
+    });
+    return item?.status === "pending";
+  });
+
+  /** The turn that a message is in now, and whether it is at work for more than that message. */
+  const ownTurnOf = Effect.fn("Orchestrator.ownTurnOf")(function* (
+    runs: ReadonlyArray<OrchestrationV2Run>,
+    named: OrchestrationV2Run,
+    messageId: MessageId | undefined,
+  ) {
+    const { threadId } = named;
+    const own = messageId ?? (yield* firstMessageOf(named));
+    const [message] = (yield* projectionStore.getThreadRecords(threadId, ["messages"], {
+      messageIds: [own],
     })).messages;
     // A person can move a waiting message into the turn at work.
-    const holder = runs.find(({ id }) => id === (opener?.runId ?? source.id)) ?? source;
+    const holder = runs.find(({ id }) => id === message?.runId) ?? named;
     const chain = [holder];
     for (const run of chain) {
       const next = runs.find((other) => other.restartContinuationOfRunId === run.id);
       if (next !== undefined && !chain.includes(next)) chain.push(next);
     }
-    const last = chain.at(-1) ?? holder;
-    const isAtWork = last.status === "queued" || isActiveRun(last);
-    if (!isAtWork && !(yield* owesRestartContinuation(last))) return false;
-    if (opener === undefined || holder.id !== source.id) return true;
+    const run = chain.at(-1) ?? holder;
+    const isFirst = message !== undefined && (yield* firstMessageOf(holder)) === own;
+    const isAtWork =
+      run.status === "queued" || isActiveRun(run) || (yield* owesRestartContinuation(run));
+    if (!isAtWork) {
+      // A message that its turn ended without reading is about to get a turn of its own.
+      const isUnread = !isFirst && (yield* hasUnreadSteer(threadId, own));
+      return { run, isShared: isUnread };
+    }
+    if (!isFirst) return { run, isShared: true };
     const { messages } = yield* projectionStore.getThreadRecords(threadId, ["messages"], {
       messageRoles: ["user"],
       messageRunIds: chain.map(({ id }) => id),
     });
-    return messages.some(({ createdBy }) => createdBy === "user");
+    return { run, isShared: messages.some(({ createdBy }) => createdBy === "user") };
   });
 
   const interruptRunFollowingRestart: OrchestratorV2Shape["interruptRunFollowingRestart"] =
@@ -18411,11 +18459,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               cause: `Run ${command.runId} no longer exists.`,
             });
           }
-          const run = latestRestartContinuation(projection.runs, source);
+          const { run, isShared } =
+            options?.ownTurn === undefined
+              ? { run: latestRestartContinuation(projection.runs, source), isShared: false }
+              : yield* ownTurnOf(projection.runs, source, options.ownTurn.messageId).pipe(
+                  mapDispatchError(command),
+                );
           const target = { ...command, runId: run.id };
-          const isShared =
-            options?.ownTurnOnly === true &&
-            (yield* isSharedTurn(projection.runs, source).pipe(mapDispatchError(command)));
           if (isShared) return { run, isShared };
           if (run.status === "queued") {
             const dispatch = yield* dispatchWithReceiptEffect({

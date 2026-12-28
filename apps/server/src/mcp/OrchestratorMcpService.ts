@@ -1701,22 +1701,25 @@ const make = Effect.gen(function* () {
     return { ...caller, target } as const;
   });
 
-  /** The run that a launch opened, or the message a linked environment sent with `sendRequestId`. */
+  /** The run that a launch began, or the one that now holds the message sent as `sendRequestId`. */
   const ownRunOf = Effect.fn("OrchestratorMcpService.ownRunOf")(function* (
     threadId: ThreadId,
     runId: RunId | undefined,
     sendRequestId: string | undefined,
   ) {
-    const { runs } = yield* threadManagement
-      .getThreadRecords(threadId, ["runs"])
+    const { runs, messages } = yield* threadManagement
+      .getThreadRecords(threadId, ["runs", "messages"], { messageRoles: ["user"] })
       .pipe(Effect.mapError(threadManagementFailure));
-    const inOrder = runs.toSorted((left, right) => left.ordinal - right.ordinal);
     if (sendRequestId === undefined) {
-      return (runId === undefined ? inOrder[0] : inOrder.find(({ id }) => id === runId)) ?? null;
+      const inOrder = runs.toSorted((left, right) => left.ordinal - right.ordinal);
+      const run = runId === undefined ? inOrder[0] : inOrder.find(({ id }) => id === runId);
+      return run === undefined ? null : { runId: run.id, messageId: undefined };
     }
     // By its end: a new link may name its caller otherwise, which the start of the id holds.
     const ending = `:thread-send:${stablePart(sendRequestId)}`;
-    return inOrder.findLast((run) => run.userMessageId.endsWith(ending)) ?? null;
+    const message = messages.find(({ id }) => id.endsWith(ending));
+    const run = runs.find(({ id }) => id === message?.runId);
+    return run === undefined ? null : { runId: run.id, messageId: message?.id };
   });
 
   /** What the linked environment that runs this thread's workflow reads of it, never its contents. */
@@ -4374,7 +4377,7 @@ const make = Effect.gen(function* () {
           status: "not_own_turn",
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
-      const runId = own?.id ?? input.runId;
+      const runId = own?.runId ?? input.runId;
       // A peer from before `stop` drops it when decoding, so it interrupts
       // the run instead, as this call did then.
       if (input.stop === true && own === undefined) {
@@ -4459,7 +4462,7 @@ const make = Effect.gen(function* () {
           (runId !== undefined &&
             scope.client?.linked === true &&
             target.thread.workflowRun !== undefined)
-            ? { followRestart: true, ownTurnOnly: own !== undefined }
+            ? { followRestart: true, ownTurn: own }
             : {}),
           reason: agentStopReason(input.reason),
         })
