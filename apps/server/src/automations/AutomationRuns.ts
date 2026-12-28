@@ -81,7 +81,7 @@ import {
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ServerStop } from "../serverStop.ts";
-import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
+import { isOutageCause, makeTimeBack, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import { END_STEP, engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions, type WorkflowHealth } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -3520,16 +3520,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             cause,
           }),
     );
-  let outageSeen = health.last();
+  const timeBack = makeTimeBack(sql, health, "approvals", inbox.deadlinesMoved);
   const sweep = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const isAllOn = yield* isOn;
-    // Written first, as it tells whether the rest can be stored.
-    if (isAllOn) {
-      yield* inbox.forgetMade(
-        DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
-      );
-    } else {
+    // Written first, on or off, as it tells whether the rest can be stored.
+    yield* inbox.forgetMade(
+      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
+    );
+    if (!isAllOn) {
       // Off, every automation forgets when it was next due and since when it looks at new items,
       // in the database, so turned on again, after a restart or not, it counts from then: what was
       // missed or came in while off starts nothing.
@@ -3538,10 +3537,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* sql`DELETE FROM automation_schedules`;
     }
     yield* health.taken;
-    for (const outage of health.after(outageSeen)) {
-      yield* inbox.deadlinesMoved(outage);
-      outageSeen = outage.id;
-    }
+    yield* timeBack;
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
     const due = yield* inbox.due(DateTime.formatIso(now));
     // Off, only the scheduled tasks still run.

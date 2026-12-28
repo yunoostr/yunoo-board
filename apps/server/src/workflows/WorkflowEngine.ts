@@ -89,6 +89,7 @@ import {
   isOutage,
   isOutageCause,
   layerStorageWaits,
+  makeTimeBack,
   StorageHealth,
   StorageWait,
   StorageWaits,
@@ -312,6 +313,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   // Forked first, so it closes last: the steps under way end once `stopping` lets go of their
   // writes, all versions at a time.
   const entitiesScope = yield* Scope.fork(scope, "parallel");
+  const sql = yield* SqlClient.SqlClient;
   const health = yield* StorageHealth;
   const { through, stopping } = yield* StorageWaits;
   yield* Effect.addFinalizer(() => stopping);
@@ -1336,17 +1338,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     yield* store.pruneSkipped(kept, SKIPPED_PRUNE_BATCH);
   });
 
-  let outageSeen = health.last();
+  const timeBack = Effect.orDie(makeTimeBack(sql, health, "waits", store.deadlinesMoved));
   /** A change asks for one too: two at once would give the time of an outage back twice. */
   const sweeping = yield* Semaphore.make(1);
   const sweep: Workflows["Service"]["sweep"] = Effect.gen(function* () {
     // First, as it tells whether the rest can be stored.
     yield* store.mailExpire;
     yield* health.taken;
-    for (const outage of health.after(outageSeen)) {
-      yield* store.deadlinesMoved(outage);
-      outageSeen = outage.id;
-    }
+    yield* timeBack;
     // Before anything wakes them: what was cut off comes first, as when an engine starts.
     yield* recoverBack;
     for (const [runId, beside] of link.unsaid) {

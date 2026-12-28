@@ -11,6 +11,7 @@ import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Semaphore from "effect/Semaphore";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 const FIRST_REST_MS = 500;
 const LONGEST_REST_MS = 10_000;
@@ -66,6 +67,8 @@ export const makeStorageHealth = () => {
   let ids = 0;
   let outages: ReadonlyArray<Outage> = [];
   return {
+    /** Since when nothing can be stored, in epoch milliseconds; undefined while it can. */
+    since: () => since,
     /** The last outage, for who has only to hear of later ones. */
     last: () => ids,
     after: (id: number) => outages.filter((outage) => outage.id > id),
@@ -95,6 +98,45 @@ export const makeStorageHealth = () => {
 export const StorageHealth = Context.Reference("yunoo/workflows/StorageHealth", {
   defaultValue: makeStorageHealth,
 });
+
+/**
+ * Gives the open deadlines `moved` knows of back the time nothing could be stored. When it last did
+ * is stored with them, for the next server: from then until its own first time here, no answer
+ * could count, whether the database took no write or no server ran.
+ */
+export const makeTimeBack = <E>(
+  sql: SqlClient.SqlClient,
+  health: ReturnType<typeof makeStorageHealth>,
+  deadlines: "approvals" | "waits",
+  moved: (outage: Outage) => Effect.Effect<void, E>,
+) => {
+  const mark = `time back:${deadlines}`;
+  let seen = health.last();
+  let isFirst = true;
+  return Effect.gen(function* () {
+    const at = yield* now;
+    const last = health.last();
+    let lost = health.after(seen);
+    if (isFirst) {
+      const [kept] = yield* sql<{ readonly at: number | bigint }>`
+        SELECT count AS "at" FROM workflow_marks WHERE run_id = '' AND name = ${mark}
+      `;
+      if (kept !== undefined) lost = [{ id: last, from: Number(kept.at), until: at }];
+    }
+    for (const outage of lost) yield* moved(outage);
+    yield* sql`
+      INSERT INTO workflow_marks (run_id, name, count) VALUES ('', ${mark}, ${at})
+      ON CONFLICT (run_id, name) DO UPDATE SET count = excluded.count
+    `;
+    return last;
+  }).pipe(
+    sql.withTransaction,
+    Effect.map((last) => {
+      seen = last;
+      isFirst = false;
+    }),
+  );
+};
 
 export type Through = <A, E, R>(save: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
 

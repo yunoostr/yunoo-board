@@ -27012,5 +27012,18 @@
   "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
   "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę.",
   "0862364f2b7a1c60": "Zostaw puste, jeśli workflow niczego nie potrzebuje. Tekst zapisany jako JSON jest przekazywany jako JSON.",
-  "fb7f4b31e9699a56": "Na tym komputerze nie działa żaden workflow napisany w kodzie."
+  "fb7f4b31e9699a56": "Na tym komputerze nie działa żaden workflow napisany w kodzie.",
+  "708b1dde6171c5ee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Na ", ["count"], " maszynie nie można zapisywać"],
+        "other": ["Na ", ["count"], " maszynach nie można zapisywać"]
+      }
+    ]
+  ],
+  "02a2c168c5ae3305": ["Na ", ["name"], " nie można zapisywać"],
+  "4a2d1efa2d073d73": "Yunoo nie może zapisywać",
+  "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same."
 }

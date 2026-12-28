@@ -15029,5 +15029,9 @@
     "Ein Lauf hat auf ",
     ["machine"],
     " gewartet, der Rechner war ausgeschaltet."
-  ]
+  ],
+  "708b1dde6171c5ee": [["count"], " Rechner können nicht speichern"],
+  "02a2c168c5ae3305": [["name"], " kann nicht speichern"],
+  "4a2d1efa2d073d73": "Yunoo kann nicht speichern",
+  "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter."
 }

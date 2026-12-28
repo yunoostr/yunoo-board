@@ -25251,5 +25251,9 @@
   ],
   "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
   "0862364f2b7a1c60": "Deixe vazio se o workflow não precisar de nada. Um texto escrito em JSON é passado como JSON.",
-  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina."
+  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina.",
+  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
+  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
+  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas."
 }

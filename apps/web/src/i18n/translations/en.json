@@ -24865,5 +24865,9 @@
   "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
   "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
   "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
-  "fb7f4b31e9699a56": "No workflow written in code runs on this machine."
+  "fb7f4b31e9699a56": "No workflow written in code runs on this machine.",
+  "708b1dde6171c5ee": [["count"], " machines cannot save"],
+  "02a2c168c5ae3305": [["name"], " cannot save"],
+  "4a2d1efa2d073d73": "Yunoo cannot save",
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves."
 }
