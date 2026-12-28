@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { keepBotLayout, keepBotList } from "./shownBots.ts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -115,6 +116,8 @@ export function removeBotGroup(layout: BotLayout, id: BotGroupId): BotLayout {
 
 export function createBotEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+  /** `keepOnDevice`: saves the list and its order for `createShownBotsAtomFamily`. */
+  options: { readonly keepOnDevice?: boolean } = {},
 ) {
   const list = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:bots:list",
@@ -124,6 +127,7 @@ export function createBotEnvironmentAtoms<R, E>(
         Stream.scan((): ReadonlyArray<Bot> => [], applyBotEvent),
         // The server sends the whole list first; the empty seed is not a state of its own.
         Stream.drop(1),
+        options.keepOnDevice === true ? keepBotList : (bots) => bots,
       ),
   });
   const skillLibraryChanges = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
@@ -201,6 +205,8 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsLayoutSubscribe,
       // A server older than 0.4.1 ends it with a defect; once updated, it answers.
       retryFailureOnNewSession: true,
+      transform: (layouts) =>
+        options.keepOnDevice === true ? layouts.pipe(keepBotLayout) : layouts,
     }),
     /** Replaces the whole layout; saves go one at a time, so the last one sent stays. */
     setLayout: createEnvironmentRpcCommand(runtime, {

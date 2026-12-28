@@ -172,6 +172,7 @@ import {
 import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
+  useEmptyShellReason,
   useDelegatedUnderParent,
   useProjects,
   useServerConfigs,
@@ -214,7 +215,7 @@ import {
   threadBotMenu,
 } from "./threadActionMenu.logic";
 import { useSetThreadBot } from "../hooks/useSetThreadBot";
-import { useBotLayouts, useEnvironmentBots } from "../state/bots";
+import { useSidebarBots } from "../state/bots";
 import { botGroupKey, useBotListStore } from "../botListStore";
 import { shownSidebarBots, sidebarBotRowKey } from "./sidebar/botProjectScope.logic";
 import {
@@ -328,6 +329,8 @@ import {
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
+import { SidebarRowsSkeleton, SLOW_ANSWER_MS } from "./sidebar/SidebarRowsSkeleton";
+import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import {
   draftTerminalLabel,
   SidebarDraftBlock,
@@ -1263,7 +1266,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
-  const { entries: environmentBots, loaded: botsLoaded } = useEnvironmentBots();
+  const { entries: environmentBots, lists: botLists, waiting: botsWaiting } = useSidebarBots();
+  // Threads name their bot only where every bot is known, from the server or from this device.
+  const botsKnown = botsWaiting.length === 0;
   const sidebarMode = useClientSettings((s) => s.sidebarMode);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   // The bots mode files a bot's threads under the bot; the threads mode lists no bot, so no main
@@ -1271,8 +1276,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const unhiddenThreads = isSearchingThreads
     ? threads
     : sidebarMode === "bots"
-      ? withoutBotThreads(threads, botsLoaded ? environmentBots : null)
-      : withoutBotMainChats(threads, botsLoaded ? environmentBots : null);
+      ? withoutBotThreads(threads, botsKnown ? environmentBots : null)
+      : withoutBotMainChats(threads, botsKnown ? environmentBots : null);
   const listedThreads =
     promotingDraftThreadKeys.length === 0
       ? unhiddenThreads
@@ -2332,6 +2337,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             composerDraftHasUserContent(store.draftsByThreadKey[draftKey])),
       ),
   );
+  const emptyReason = useEmptyShellReason();
+  const loadingTooLong =
+    useDelayedStatus("sidebar-threads", emptyReason === "loading" || null, SLOW_ANSWER_MS) !== null;
   const sidebarListItemsFresh = ((): readonly SidebarListItem[] => {
     const rowsOf = (
       list: readonly EnvironmentThreadShell[],
@@ -2444,13 +2452,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           name: scopedProjectGroups.map((project) => project.displayName).join(", "),
           refs: scopedProjectGroups.flatMap((project) => project.memberProjectRefs),
         };
-  const botLayouts = useBotLayouts();
   const collapsedBotGroups = useBotListStore((state) => state.collapsedGroups);
   const showBotsSection = sidebarMode === "bots" && !isSearchingThreads;
   const botByRowKey = new Map(
     (showBotsSection
       ? shownSidebarBots({
-          layouts: botLayouts,
+          layouts: botLists.filter((list) => !list.away),
           bots: environmentBots,
           scope: botProjectScope,
           isGroupCollapsed: (environmentId, groupId) =>
@@ -4141,7 +4148,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             </button>
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-          {showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
+          {showEmptyState && projects.length === 0 && emptyReason !== "none" ? (
+            // The bots above already say it in the bots mode.
+            sidebarMode !== "threads" ? null : emptyReason === "loading" && !loadingTooLong ? (
+              <SidebarRowsSkeleton testId="sidebar-threads-loading" rowClassName="h-9" count={5} />
+            ) : (
+              <p
+                role="status"
+                className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
+              >
+                <T>No server is answering yet. Your threads will show once one does.</T>
+              </p>
+            )
+          ) : showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>

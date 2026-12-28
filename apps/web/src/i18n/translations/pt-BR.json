@@ -7650,6 +7650,7 @@
   "3fa8f2db539948b2": "Carregando",
   "b655b62eded46c1a": "Não foi possível carregar threads mais antigas. Tentar novamente",
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
+  "adbc49f0e2d70d23": "Nenhum servidor está respondendo ainda. Suas threads aparecerão assim que um responder.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
@@ -23916,6 +23917,10 @@
     ["project"],
     ". Clique com o botão direito na lista para adicionar."
   ],
+  "cc491b50d2ffddb6": ["Não foi possível carregar os bots de ", ["label"], "."],
+  "1c7ee0c623d0ef8c": [["label"], " está desconectado. Estes são os últimos bots conhecidos."],
+  "bf69a6235dc348f5": "O servidor ainda não está respondendo.",
+  "003d9ce105b19e90": [["label"], " ainda não está respondendo."],
   "c5e6226412162d60": "Todos os bots",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",

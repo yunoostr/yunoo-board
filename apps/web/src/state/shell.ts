@@ -127,6 +127,18 @@ export const allEnvironmentProjectSnapshotsReadyAtom =
     requiresPrimaryEnvironment: expectsPrimaryEnvironment(),
   });
 
+/** Why no thread or project is listed: there is none, or no environment has sent its own yet. */
+export const emptyShellReasonAtom = Atom.make((get): "none" | "loading" | "unreachable" => {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  if (!catalogIsComplete(catalog, expectsPrimaryEnvironment())) return "loading";
+  const enabled = [...enabledEnvironmentIds(catalog)];
+  const known = enabled.some((id) =>
+    Option.isSome(get(environmentShell.stateValueAtom(id)).snapshot),
+  );
+  if (!get(allEnvironmentShellsBootstrappedAtom)) return "loading";
+  return known || enabled.length === 0 ? "none" : "unreachable";
+}).pipe(Atom.withLabel("web-empty-shell-reason"));
+
 /** Hosted clients and desktops with the local environment disabled never discover a primary. */
 export function expectsPrimaryEnvironment(): boolean {
   return !isHostedStaticApp() && !isLocalEnvironmentDisabled();

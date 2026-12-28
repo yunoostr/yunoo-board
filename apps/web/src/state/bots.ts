@@ -6,6 +6,7 @@ import {
   createBotEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
+import { createShownBotsAtomFamily } from "@yunoo/client-runtime/state/shown-bots";
 import {
   AuthSettingsWriteScope,
   type Bot,
@@ -28,13 +29,27 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { saveBotLayout, shownBotLayout, useBotLayoutPendingStore } from "./botLayoutPending";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
 import { useConnectedEnvironmentIds, useEnvironments } from "./environments";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "./presentation";
-import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import { primaryEnvironmentIdAtom, primarySignedOutAtom } from "./primaryEnvironment";
+import { expectsPrimaryEnvironment } from "./shell";
 import { environmentQueryDataAtom, useEnvironmentQuery, useEnvironmentQueryData } from "./query";
 import { useEnvironmentScope } from "./session";
 import { useAtomCommand } from "./use-atom-command";
 
-export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
+export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime, {
+  keepOnDevice: true,
+});
+
+const shownBotsAtom = createShownBotsAtomFamily(
+  connectionAtomRuntime,
+  botEnvironment,
+  Atom.family((environmentId: EnvironmentId) =>
+    Atom.make(
+      (get) => get(primarySignedOutAtom) && get(primaryEnvironmentIdAtom) === environmentId,
+    ),
+  ),
+);
 
 export const botMailEnvironment = createBotMailEnvironmentAtoms(connectionAtomRuntime);
 
@@ -227,6 +242,130 @@ const disconnectedEnvironmentsAtom = Atom.make((get): ReadonlyArray<Disconnected
 /** The enabled environments that are not connected: their bots are hidden until they are back. */
 export function useDisconnectedEnvironments(): ReadonlyArray<DisconnectedEnvironment> {
   return useAtomValue(disconnectedEnvironmentsAtom);
+}
+
+/** One environment's bots in the sidebar: the server's, or the ones this device kept until then. */
+interface SidebarBotList {
+  readonly environmentId: EnvironmentId;
+  readonly layout: BotLayout;
+  /** False until the server's own list and order are there: nothing can be moved before. */
+  readonly live: boolean;
+  /** The environment is disconnected: its rows are only a memory, and open nothing. */
+  readonly away: boolean;
+}
+
+/** An environment that is still expected to answer. */
+interface SidebarBotWait {
+  readonly key: string;
+  /** Null for the app's own server, before it has said its name. */
+  readonly label: string | null;
+}
+
+interface SidebarBotNote {
+  readonly key: string;
+  readonly label: string;
+  /** `away`: its last known bots are listed; `hidden`: it has none to list; `failed`: it answered with an error. */
+  readonly kind: "away" | "hidden" | "failed";
+}
+
+interface SidebarBots {
+  readonly entries: ReadonlyArray<EnvironmentBot>;
+  readonly lists: ReadonlyArray<SidebarBotList>;
+  /** Nothing is known of their bots yet. */
+  readonly waiting: ReadonlyArray<SidebarBotWait>;
+  /** Everyone still expected to answer: the ones above, and the ones whose kept bots are listed. */
+  readonly unanswered: ReadonlyArray<SidebarBotWait>;
+  /** What to say of the environments that will not answer for now. */
+  readonly notes: ReadonlyArray<SidebarBotNote>;
+  /** Every environment that is there has answered that it has no bot. */
+  readonly nobody: boolean;
+}
+
+const sidebarBotsAtom = Atom.make((get): SidebarBots => {
+  const disconnected = get(disconnectedEnvironmentsAtom);
+  const entries: Array<EnvironmentBot> = [];
+  const lists: Array<SidebarBotList> = [];
+  const waiting: Array<SidebarBotWait> = [];
+  const remembered: Array<SidebarBotWait> = [];
+  const notes: Array<SidebarBotNote> = [];
+  // Machines that are often offline: worth a word only when nothing else fills the list.
+  const quiet: Array<SidebarBotNote> = [];
+  let answered = 0;
+  if (get(primaryEnvironmentIdAtom) === null && expectsPrimaryEnvironment()) {
+    waiting.push({ key: "primary", label: null });
+  }
+  for (const environment of get(environmentSummaries.environmentsAtom)) {
+    if (!environment.isEnabled) continue;
+    const { environmentId, environmentLabel: label } = environment;
+    const note = { key: environmentId, label };
+    const away = disconnected.some((entry) => entry.environmentId === environmentId);
+    const { bots, layout, kept, live, failed } = get(shownBotsAtom(environmentId));
+    if (bots === null) {
+      if (away) notes.push({ ...note, kind: "hidden" });
+      else if (failed || environment.connectionState === "unsupported") {
+        notes.push({ ...note, kind: "failed" });
+      } else if (environment.isExpectedOffline === true) quiet.push({ ...note, kind: "hidden" });
+      else waiting.push(note);
+      continue;
+    }
+    if (bots.length === 0) {
+      answered += 1;
+      continue;
+    }
+    if (away) notes.push({ ...note, kind: "away" });
+    else if (kept && environment.isExpectedOffline !== true) remembered.push(note);
+    const complete = completeBotLayout(bots, layout ?? NO_LAYOUT);
+    lists.push({
+      environmentId,
+      layout: complete,
+      live,
+      away: away || environment.isExpectedOffline === true,
+    });
+    const byId = new Map(bots.map((bot) => [bot.id, bot]));
+    for (const id of [...complete.ungrouped, ...complete.groups.flatMap((group) => group.botIds)]) {
+      const bot = byId.get(id);
+      if (bot !== undefined) entries.push({ environmentId, bot });
+    }
+  }
+  if (entries.length + answered + waiting.length + notes.length === 0) notes.push(...quiet);
+  return {
+    entries,
+    lists,
+    waiting,
+    unanswered: [...waiting, ...remembered],
+    notes,
+    nobody: answered > 0 && entries.length === 0 && waiting.length === 0 && notes.length === 0,
+  };
+}).pipe(
+  Atom.withEquality<SidebarBots>(
+    (a, b) =>
+      a.entries.length === b.entries.length &&
+      a.entries.every((entry, index) => entry.bot === b.entries[index]?.bot) &&
+      JSON.stringify([a.lists, a.waiting, a.unanswered, a.notes, a.nobody]) ===
+        JSON.stringify([b.lists, b.waiting, b.unanswered, b.notes, b.nobody]),
+  ),
+  Atom.withLabel("web-sidebar-bots"),
+);
+
+/**
+ * The bots as the sidebar lists them. Unlike `useEnvironmentBots`, it starts with the ones this
+ * device kept, so they are there before any server answers; a layout just saved shows at once.
+ */
+export function useSidebarBots(): SidebarBots {
+  const shown = useAtomValue(sidebarBotsAtom);
+  const pending = useBotLayoutPendingStore((state) => state.pending);
+  return {
+    ...shown,
+    lists: shown.lists.map((entry) => ({
+      ...entry,
+      layout: shownBotLayout(entry.layout, pending[entry.environmentId]),
+    })),
+  };
+}
+
+/** Reads the kept bots while the app starts, so the sidebar has them when it first draws. */
+export function startSidebarBots(): void {
+  appAtomRegistry.mount(sidebarBotsAtom);
 }
 
 const botCreatePermissionsAtom = environmentAtomList(
