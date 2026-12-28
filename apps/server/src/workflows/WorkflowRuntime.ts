@@ -606,13 +606,19 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
    */
   const build = Effect.fn("WorkflowRuntime.build")(function* (
     definitions: ReadonlyArray<WorkflowDefinition>,
+    standsIn = false,
   ) {
     const scope = yield* Scope.fork(outer);
     const layerEngine = yield* engine;
     imported = true;
     const built = yield* Effect.suspend(() =>
       Layer.buildWithScope(layerEngine(definitions), scope),
-    ).pipe(Effect.provideContext(services), Effect.forkIn(outer), Effect.flatMap(Fiber.await));
+    ).pipe(
+      Effect.provideContext(services),
+      Effect.provideService(Workflows.StandsIn, standsIn),
+      Effect.forkIn(outer),
+      Effect.flatMap(Fiber.await),
+    );
     if (Exit.isFailure(built)) yield* Scope.close(scope, Exit.void);
     else engineScope = scope;
     return built;
@@ -666,7 +672,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         return null;
       }
       // What ran before comes back, so definitions that cannot start take nothing down.
-      const restored = yield* build(lastRan);
+      const restored = yield* build(lastRan, true);
       if (Exit.isSuccess(restored)) {
         running = lastRan;
         yield* Deferred.succeed(next, Context.get(restored.value, Workflows.Workflows));

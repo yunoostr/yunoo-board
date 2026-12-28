@@ -5,6 +5,7 @@ import { AutomationStorageError, WORKFLOW_RUN_CUT_OFF } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import { ClusterWorkflowEngine, SingleRunner } from "effect/cluster";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -20,10 +21,12 @@ import * as TestClock from "effect/testing/TestClock";
 import { runMigrations } from "../persistence/Migrations.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
+import { Issue, unavailable, WorkflowForge } from "./WorkflowForge.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
 import { workflow } from "./workflow.ts";
 import { ask } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
+import * as WorkflowStore from "./WorkflowStore.ts";
 
 /** What the workflow files of these tests count, as they run in this process. */
 const counts = globalThis as typeof globalThis & {
@@ -88,7 +91,27 @@ const makeHome = Effect.gen(function* () {
   );
   yield* Effect.provide(runMigrations(), database);
   const sql = Context.get(yield* Layer.build(database), SqlClient.SqlClient);
-  const mode = { files: true, unreadable: false, unlisted: false };
+  const mode = { files: true, unreadable: false, unlisted: false, pausesRefused: 0 };
+  const issues: Array<Issue> = [];
+  const forge = WorkflowForge.of({
+    ...unavailable,
+    issues: { ...unavailable.issues, list: () => Effect.sync(() => [...issues]) },
+  });
+  /** Whose disk is full for the next `pausesRefused` pauses. */
+  const store = Layer.effect(
+    WorkflowStore.WorkflowStore,
+    Effect.map(WorkflowStore.WorkflowStore, (service) =>
+      WorkflowStore.WorkflowStore.of({
+        ...service,
+        runPaused: (...input) =>
+          Effect.suspend(() =>
+            mode.pausesRefused-- > 0
+              ? Effect.die(Object.assign(new Error("full"), { errcode: 13 }))
+              : service.runPaused(...input),
+          ),
+      }),
+    ),
+  ).pipe(Layer.provide(WorkflowStore.layer));
   const folder = FileSystem.FileSystem.of({
     ...fileSystem,
     readDirectory: (path, options) =>
@@ -105,7 +128,8 @@ const makeHome = Effect.gen(function* () {
   const make = Effect.suspend(() =>
     WorkflowRuntime.make(
       Effect.succeed((definitions) =>
-        WorkflowEngine.layer(definitions).pipe(
+        WorkflowEngine.layer(definitions, store).pipe(
+          Layer.provide(Layer.succeed(WorkflowForge, forge)),
           Layer.provide(Layer.mock(WorkflowAgents)({})),
           Layer.provide(database),
           Layer.provide(NodeCrypto.layer),
@@ -132,6 +156,7 @@ const makeHome = Effect.gen(function* () {
     at,
     directory,
     mode,
+    issues,
     make,
     sql,
     /** What `use` finds on a server that starts, and is down again after it. */
@@ -938,4 +963,105 @@ it.effect.each([1, 2])(
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const decodeIssue = Schema.decodeSync(Issue);
+const issueAt = (createdAt: string) =>
+  decodeIssue({
+    projectId: "project-1",
+    projectTitle: "app",
+    tracker: "github",
+    host: "github.com",
+    scope: "me/app",
+    key: "1",
+    displayKey: "#1",
+    title: "Issue 1",
+    url: "https://github.com/me/app/issues/1",
+    author: null,
+    state: { name: "open", category: "open" },
+    createdAt,
+    updatedAt: createdAt,
+    closedAt: null,
+    assignees: [],
+    labels: [],
+    commentCount: 0,
+  });
+const HOURLY = `yunoo.workflow("hourly", { version: 1, payload: yunoo.Tick, triggers: [yunoo.every("1 hour")] }, () => Effect.void);
+`;
+const TRIAGE = `yunoo.workflow("triage", { version: 1, payload: yunoo.Issue, triggers: [yunoo.issues.opened({ project: "project-1" })] }, () => Effect.void);
+`;
+
+it.effect.each([
+  { refused: 0, isRemoved: false },
+  { refused: 1, isRemoved: false },
+  { refused: 0, isRemoved: true },
+  { refused: 1, isRemoved: true },
+])(
+  "what starts runs keeps its mark when the first engine cannot store: %o",
+  ({ refused, isRemoved }) =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      const marks = Effect.map(
+        home.sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers ORDER BY 1`,
+        (rows) => rows.map((row) => row.trigger_id.split("/")[0]),
+      );
+      yield* home.fileSystem.writeFileString(home.at("hourly.ts"), HOURLY);
+      yield* home.fileSystem.writeFileString(home.at("triage.ts"), TRIAGE);
+      counts.unknownVersions.isSlow = true;
+      const runId = yield* begun(home);
+      assert.deepStrictEqual(yield* marks, ["hourly", "triage"]);
+      yield* home.bootBefore;
+      yield* ticking(Effect.sleep("1 hour"));
+      home.issues.push(issueAt(DateTime.formatIso(yield* DateTime.now)));
+      yield* ticking(Effect.sleep("30 minutes"));
+      if (isRemoved) {
+        yield* home.fileSystem.remove(home.at("hourly.ts"));
+        yield* home.fileSystem.remove(home.at("triage.ts"));
+      }
+      home.mode.pausesRefused = refused;
+      yield* home.boot(
+        Effect.gen(function* () {
+          yield* Effect.sleep("5 minutes");
+          assert.strictEqual((yield* get(runId)).run.detail, WORKFLOW_RUN_CUT_OFF);
+          assert.isAtMost(home.mode.pausesRefused, -1);
+          const started = yield* home.sql<{ workflow: string }>`
+            SELECT workflow FROM workflow_runs WHERE workflow != 'ship' ORDER BY workflow
+          `;
+          const expected = isRemoved ? [] : ["hourly", "triage"];
+          assert.deepStrictEqual(
+            started.map((run) => run.workflow),
+            expected,
+          );
+          assert.deepStrictEqual(yield* marks, expected);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("one wait of a run that cannot be looked after is said once, beside one that can", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    counts.unknownVersions.failsLeft = 1;
+    const asks = ["left", "right"].map(
+      (name) => `yunoo.wait("${name}", { returns: Schema.String })`,
+    );
+    yield* home.fileSystem.writeFileString(home.at("ship.ts"), fails("ship", [], asks.join(", ")));
+    const { lines, layer } = logged("could not be looked after");
+    yield* home
+      .boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
+          yield* workflows.waitFor(runId, (run) => run.status === "paused");
+          for (const wait of ["left", "right"]) {
+            yield* workflows.signal({ runId, wait }, "on", { id: wait });
+          }
+          yield* home.sql`UPDATE workflow_waits SET woke_json = '{ broken' WHERE name = 'left'`;
+          yield* Effect.sleep("10 minutes");
+          assert.strictEqual(lines.length, 1, lines.join("\n"));
+          assert.include(lines[0], "wake it again");
+        }),
+      )
+      .pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

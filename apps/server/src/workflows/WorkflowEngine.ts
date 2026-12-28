@@ -111,6 +111,7 @@ import {
   hookId as hookIdOf,
   WorkflowHookBusyError,
   WorkflowInputError,
+  StandsIn,
   WorkflowAnswerHeldError,
   WorkflowNotRegisteredError,
   WorkflowRunNotFoundError,
@@ -281,8 +282,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
    * still have their turn. Said once until it can again, as the next sweep meets it too, with the
    * kind of error alone: its text may quote the run.
    */
-  const alone = <A, R>(work: string, id: string, effect: Effect.Effect<A, never, R>) => {
-    const key = `${work} ${id}`;
+  const alone = <A, R>(
+    work: string,
+    id: string,
+    effect: Effect.Effect<A, never, R>,
+    /** Which wait or place of the run: told apart by it, though a name is not logged. */
+    name = "",
+  ) => {
+    const key = `${work} ${id} ${name}`;
     return effect.pipe(
       Effect.andThen(Effect.sync(() => void passedOver.delete(key))),
       Effect.catchCauseIf(
@@ -649,13 +656,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     return earlier[0] ?? id;
   };
   // A schedule taken out and put back is new again: its first run is one interval away.
-  yield* store.triggersKeep(
-    latestDefinitions.flatMap((definition) =>
-      definition.triggers.flatMap((trigger) =>
-        trigger.kind === "webhook" ? [] : [stateId(definition, trigger)],
+  if (!(yield* StandsIn)) {
+    yield* store.triggersKeep(
+      latestDefinitions.flatMap((definition) =>
+        definition.triggers.flatMap((trigger) =>
+          trigger.kind === "webhook" ? [] : [stateId(definition, trigger)],
+        ),
       ),
-    ),
-  );
+    );
+  }
   const unrepresentableSchedules = new Set<string>();
   /** Start what each schedule is due for, once, however long ago that was. */
   const fireSchedules = Effect.gen(function* () {
@@ -911,6 +920,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             ),
           );
         }),
+        wait.name,
       );
     }
   }).pipe(Effect.withSpan("Workflows.fireWatches"));
@@ -1022,6 +1032,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             yield* store.runResumed(place.run_id);
             yield* Effect.forkIn(Effect.ignore(resumeRun(place.run_id)), scope);
           }),
+          place.name,
         );
       }
     });
@@ -1321,6 +1332,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           const woke = { expired: true, value: null };
           if (yield* store.waitSignalled(wait.run_id, wait.name, woke)) yield* wake(wait, woke);
         }),
+        wait.name,
       );
     }
     // A claim whose wake a crash swallowed: the wake is made again. Waking twice is harmless.
@@ -1331,6 +1343,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         "wake it again",
         wait.run_id,
         Effect.suspend(() => wake(wait, WorkflowStore.jsonValue(woke) as typeof Woke.Type)),
+        wait.name,
       );
     }
     // Places a pause or an end gave back, and places whose wake a crash swallowed.

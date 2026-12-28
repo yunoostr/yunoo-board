@@ -60,6 +60,14 @@ export class WorkflowRunNotFoundError extends Schema.TaggedError<WorkflowRunNotF
   }
 }
 
+/**
+ * Whether an engine only stands in for one that did not start. What it runs is not what was asked
+ * for, or nothing at all, so what it does not know is not taken for removed.
+ */
+export const StandsIn = Context.Reference<boolean>("yunoo/workflows/StandsIn", {
+  defaultValue: () => false,
+});
+
 export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()(
   "WorkflowInputError",
   {
