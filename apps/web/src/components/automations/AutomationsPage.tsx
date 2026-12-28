@@ -32,6 +32,7 @@ import {
   type WaitingApproval,
 } from "~/state/automations";
 import { useEnvironmentBots } from "~/state/bots";
+import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
@@ -43,6 +44,8 @@ import { useOpening } from "./automationRunText";
 import { servicePresentation, useServicesAt } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
+import { CodeWorkflowRow, CodeWorkflowsNotice, StoppedWorkflowFiles } from "./CodeWorkflowRows";
+import { Active, warning } from "./automationLine";
 import { useWithheldText } from "./withheldText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
@@ -269,10 +272,7 @@ function AutomationState(props: {
     );
   }
   return automation.enabled ? (
-    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-      <span aria-hidden className="size-1.5 rounded-full bg-success" />
-      <T>Active</T>
-    </span>
+    <Active />
   ) : (
     <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
       <span aria-hidden className="size-1.5 rounded-full border border-muted-foreground" />
@@ -293,12 +293,6 @@ function useAutomationLine() {
   const queueFull = useQueueFullText();
   const opening = useOpening();
   const withheld = useWithheldText();
-  const warning = (text: string) => (
-    <span className="flex min-w-0 items-center gap-1.5 text-warning-foreground">
-      <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-      <span className="truncate">{text}</span>
-    </span>
-  );
   return (automation: AutomationSummary, approval: WaitingApproval | undefined): ReactNode => {
     if (approval !== undefined) {
       const { questionFrom } = approval;
@@ -614,6 +608,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const navigate = useNavigate();
   const { entries, environments, services, stopped, loaded, waiting } = useAutomations();
   const proposals = useAutomationProposals();
+  const codeOf = useCodeWorkflows();
+  const stoppedFiles = useStoppedWorkflowEnvironmentIds();
   const build = useCreate();
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
@@ -634,6 +630,39 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
       automation.name.toLocaleLowerCase().includes(words),
   );
+  // Nothing pauses one alone, and the inbox links to none of them.
+  const code =
+    show === "paused" || props.search.id !== undefined
+      ? []
+      : codeOf
+          .filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId))
+          .flatMap(({ environmentId, hasLatestRuns, workflows }) =>
+            workflows
+              .filter(({ workflow }) => workflow.name.toLocaleLowerCase().includes(words))
+              .map((each) => ({ environmentId, hasLatestRuns, code: each })),
+          );
+  const hasCode = codeOf.some(({ workflows }) => workflows.length > 0);
+  const isCodeRead = codeOf.every(({ state }) => state !== "loading");
+  /** Every machine something of this page is on. */
+  const places = [
+    ...environments,
+    ...codeOf.map(({ environmentId }) => environmentId).filter((id) => !environments.includes(id)),
+  ];
+  const isSeveral = new Set([...places, ...stoppedFiles]).size > 1;
+  // Never among what is active or paused: it is about files, whatever they define.
+  const toAllow =
+    show !== "all" || props.search.id !== undefined || words !== ""
+      ? []
+      : stoppedFiles.filter((id) => machines.length === 0 || machines.includes(id));
+  const isListed = shown.length + code.length > 0;
+  const stoppedRows = toAllow.map((id) => (
+    <StoppedWorkflowFiles
+      key={id}
+      environmentId={id}
+      label={labelOf(id)}
+      machine={isSeveral ? labelOf(id) : undefined}
+    />
+  ));
   // The inbox links to one automation: what waits beside it is not what it is about.
   const toReview =
     show !== "all" || props.search.id !== undefined
@@ -645,21 +674,21 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         );
 
   let body: ReactNode;
-  if (environments.length === 0) {
+  if (environments.length === 0 && isCodeRead && !hasCode) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
         <T>Automations are off. Turn them on in Settings, under Labs.</T>
       </p>
     );
-  } else if (!loaded && entries.length === 0) {
+  } else if ((!loaded || !isCodeRead) && entries.length === 0 && !hasCode) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
         <T>Reading the automations…</T>
       </p>
     );
-  } else if (entries.length === 0 && proposals.length > 0) {
+  } else if (entries.length === 0 && !hasCode && proposals.length > 0) {
     body = null;
-  } else if (entries.length === 0) {
+  } else if (entries.length === 0 && !hasCode) {
     body = (
       <div className="flex items-center gap-4 rounded-xl border px-5 py-4">
         <span
@@ -683,9 +712,9 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         )}
       </div>
     );
-  } else if (shown.length === 0 && toReview.length > 0) {
+  } else if (!isListed && toReview.length > 0) {
     body = null;
-  } else if (shown.length === 0) {
+  } else if (!isListed) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
         <T>No automation matches.</T>
@@ -693,10 +722,10 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
     );
   } else {
     body = (
-      <CatalogSection title={<T>Your automations</T>} count={shown.length}>
+      <CatalogSection title={<T>Your automations</T>} count={shown.length + code.length}>
         <ul className="[&>li:last-child>div]:border-b-0">
           {shown.map((entry) => {
-            const machine = environments.length > 1 ? labelOf(entry.environmentId) : undefined;
+            const machine = isSeveral ? labelOf(entry.environmentId) : undefined;
             return (
               <AutomationRow
                 key={keyOf(entry)}
@@ -706,6 +735,14 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               />
             );
           })}
+          {code.map((entry) => (
+            <CodeWorkflowRow
+              key={`${entry.environmentId}/code/${entry.code.workflow.name}`}
+              {...entry}
+              machine={isSeveral ? labelOf(entry.environmentId) : undefined}
+            />
+          ))}
+          {stoppedRows}
         </ul>
       </CatalogSection>
     );
@@ -738,7 +775,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         controls={
           <>
             <MachineFilter
-              environments={environments.map((id) => ({ id, label: labelOf(id) }))}
+              environments={places.map((id) => ({ id, label: labelOf(id) }))}
               shown={machines}
               onChange={setMachines}
             />
@@ -761,6 +798,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             : gt`Automations are stopped for now. Yunoo tries again by itself.`}
         </p>
       ))}
+      {codeOf.map((from) => (
+        <CodeWorkflowsNotice
+          key={from.environmentId}
+          from={from}
+          label={labelOf(from.environmentId)}
+        />
+      ))}
       {toReview.length === 0 ? null : (
         <CatalogSection title={<T>To review</T>} count={toReview.length}>
           <ul className="[&>li:last-child>div]:border-b-0">
@@ -769,13 +813,16 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                 key={`${entry.environmentId}/${entry.proposal.id}`}
                 entry={entry}
                 services={services.get(entry.environmentId) ?? {}}
-                machine={environments.length > 1 ? labelOf(entry.environmentId) : undefined}
+                machine={isSeveral ? labelOf(entry.environmentId) : undefined}
               />
             ))}
           </ul>
         </CatalogSection>
       )}
       {body}
+      {isListed || toAllow.length === 0 ? null : (
+        <ul className="empty:hidden [&>li:last-child>div]:border-b-0">{stoppedRows}</ul>
+      )}
       {home === undefined || !loaded ? null : (
         <AutomationTemplates
           environmentId={home}

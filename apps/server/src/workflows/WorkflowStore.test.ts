@@ -678,6 +678,15 @@ it.effect("reads that run on every change or sweep do not read every run", () =>
         listOfKeys: store.runsWhere({ workflow: "intake", keyPrefix: "hook:" }),
         listOfStatusTag: store.runsWhere({ status: "completed", tag: "pr" }),
         listPage: store.runsWhere({ workflow: "intake", before: "r2", limit: 1 }),
+        latestRuns: store.latestRuns(["intake"]),
+        historyPage: store.runsBetween({
+          workflow: "intake",
+          before: { at: "9", runId: "r2" },
+          until: { at: "1", runId: "r0" },
+          withSkipped: false,
+          limit: 1,
+        }),
+        skippedOf: store.skippedOf("intake"),
         counts: store.counts,
         unfinished: store.unfinished,
         untold: store.untold,
@@ -706,6 +715,13 @@ it.effect("reads that run on every change or sweep do not read every run", () =>
       assert.isFalse(
         plans.listOfStatus!.some((detail) => detail.includes("TEMP B-TREE")),
         JSON.stringify(plans.listOfStatus),
+      );
+      // A page of a history stops at its last run, and does not sort the others.
+      assert.deepStrictEqual(
+        plans.historyPage!.filter((detail) => /TEMP B-TREE|workflow_runs_history/.test(detail)),
+        [
+          "SEARCH workflow_runs USING INDEX workflow_runs_history (workflow=? AND (started_at,run_id)>(?,?) AND (started_at,run_id)<(?,?))",
+        ],
       );
       // The sweep stays on one workflow's skipped runs, not every workflow's.
       assert.isTrue(

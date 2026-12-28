@@ -88,6 +88,8 @@ yunoo workflow store set <key> '<json>'
 
 ## Follow runs, agent threads, and failures
 
+Each workflow of your files has a row in **Automations** on the web and on desktop, marked _written in code_, with how its latest run went. **See** opens that run; from there, **History** lists the runs it still has, and **Code** opens its file. A workflow cannot be paused on its own. Until the files are allowed, or while they are stopped, one line, **Workflow files**, stands for all of them and leads to the review.
+
 Open **Open workflows** from the command palette. **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 
 - **Agent steps**: Each `agent` step runs in a regular thread (hidden from sidebar lists) that you can open live from the run. Supports custom `workspace`, `runtimeMode`, `interactionMode`, `title`, typed `returns`, and [linked environments](./remote-access.md#link-another-environment).

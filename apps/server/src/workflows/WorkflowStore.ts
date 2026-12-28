@@ -279,6 +279,12 @@ const keptFailure = (failure: WorkflowStepFailure) =>
 const stepResultCut = (text: string) => `${cutGraphemes(text, STEP_RESULT_KEPT)}…`;
 /** The most runs waiting on a person the whole list holds, newest first. */
 export const WAITING_LISTED = 500;
+
+/** Where a run stands among those of its workflow. */
+export interface RunPlace {
+  readonly at: string;
+  readonly runId: string;
+}
 const DETAIL_KEPT = 2_000;
 export const detailCut = (text: string) => cutGraphemes(text, DETAIL_KEPT);
 const SIGNAL_IDS_KEPT = Duration.days(7);
@@ -667,6 +673,21 @@ export class WorkflowStore extends Context.Service<
       /** At most this many. Defaults to 500. */
       readonly limit?: number | undefined;
     }) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
+    /** The newest run of each of these workflows, however old: a skipped one if all were. */
+    readonly latestRuns: (
+      workflows: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
+    /** The runs of one workflow between two places of its history, newest first, results cut. */
+    readonly runsBetween: (range: {
+      readonly workflow: string;
+      readonly before: RunPlace | null;
+      /** The run at this place is in the range. */
+      readonly until: RunPlace | null;
+      readonly withSkipped: boolean;
+      readonly limit: number;
+    }) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
+    /** How many skipped runs that no other run invoked are kept of a workflow. */
+    readonly skippedOf: (workflow: string) => Effect.Effect<number>;
     readonly triggerNext: (triggerId: string) => Effect.Effect<string | undefined>;
     readonly triggerSet: (triggerId: string, nextAt: string) => Effect.Effect<void>;
     /** Forgets every trigger but these, so one that comes back starts over. */
@@ -2422,6 +2443,42 @@ export const make = Effect.gen(function* () {
             `
       ).pipe(Effect.orDie);
       return result === "preview" ? yield* cacheResultPreviews(rows) : rows;
+    }),
+    latestRuns: Effect.fn("WorkflowStore.latestRuns")(function* (workflows) {
+      if (workflows.length === 0) return [];
+      return yield* sql<RunSummaryRow>`
+        SELECT ${previewColumns} FROM workflow_runs WHERE run_id IN (
+          SELECT COALESCE(
+            (
+              SELECT r.run_id FROM workflow_runs r
+              WHERE r.workflow = name.value AND NOT (r.status = 'skipped' AND r.parent_run_id IS NULL)
+              ORDER BY r.started_at DESC, r.run_id DESC LIMIT 1
+            ),
+            (
+              SELECT r.run_id FROM workflow_runs r WHERE r.workflow = name.value
+              ORDER BY r.started_at DESC, r.run_id DESC LIMIT 1
+            )
+          ) FROM json_each(${jsonText(workflows)}) AS name
+        )
+      `.pipe(Effect.orDie, Effect.flatMap(cacheResultPreviews));
+    }),
+    runsBetween: Effect.fn("WorkflowStore.runsBetween")(function* (range) {
+      const { before, until } = range;
+      return yield* sql<RunSummaryRow>`
+        SELECT ${previewColumns} FROM workflow_runs
+        WHERE workflow = ${range.workflow}
+          ${range.withSkipped ? sql`` : sql`AND NOT (status = 'skipped' AND parent_run_id IS NULL)`}
+          ${before === null ? sql`` : sql`AND (started_at, run_id) < (${before.at}, ${before.runId})`}
+          ${until === null ? sql`` : sql`AND (started_at, run_id) >= (${until.at}, ${until.runId})`}
+        ORDER BY started_at DESC, run_id DESC LIMIT ${range.limit}
+      `.pipe(Effect.orDie, Effect.flatMap(cacheResultPreviews));
+    }),
+    skippedOf: Effect.fn("WorkflowStore.skippedOf")(function* (workflow) {
+      const rows = yield* sql<{ readonly count: number }>`
+        SELECT COUNT(*) AS count FROM workflow_runs
+        WHERE workflow = ${workflow} AND status = 'skipped' AND parent_run_id IS NULL
+      `.pipe(Effect.orDie);
+      return Number(rows[0]?.count ?? 0);
     }),
     triggerNext: Effect.fn("WorkflowStore.triggerNext")(function* (triggerId) {
       const rows = yield* sql<{ next_at: string }>`

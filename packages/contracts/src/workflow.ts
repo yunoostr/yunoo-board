@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { PositiveInt } from "./baseSchemas.ts";
 import { IssueRef } from "./issue.ts";
 import { PullRequestRef } from "./pullRequest.ts";
 
@@ -171,7 +172,6 @@ export const WorkflowHook = Schema.Struct({
 });
 export type WorkflowHook = typeof WorkflowHook.Type;
 
-/** What a client shows of workflows: recent runs, newest first, and the questions still open. */
 /** A workflow this server has registered, at its newest version, and what starts it. */
 export const WorkflowSummary = Schema.Struct({
   name: Schema.String,
@@ -180,6 +180,10 @@ export const WorkflowSummary = Schema.Struct({
   triggers: Schema.Array(Schema.String),
   /** The kinds of question it declares, in that order, each with its label. Absent when none. */
   asks: Schema.optional(Schema.Array(Schema.Struct({ kind: Schema.String, label: Schema.String }))),
+  /** The file that defines it. Absent for one made of an automation, and on an older server. */
+  file: Schema.optionalKey(Schema.String),
+  /** Set when that file has a problem: what runs is the last version of it that loaded. */
+  hasProblem: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkflowSummary = typeof WorkflowSummary.Type;
 
@@ -282,6 +286,7 @@ export const WorkflowRunsUnlisted = Schema.Struct({
 });
 export type WorkflowRunsUnlisted = typeof WorkflowRunsUnlisted.Type;
 
+/** What a client shows of workflows: recent runs, newest first, and the questions still open. */
 export const WorkflowRunsSnapshot = Schema.Struct({
   workflows: Schema.Array(WorkflowSummary),
   /** In a list, a large `result` is cut to its first line; the run alone has all of it. */
@@ -405,6 +410,42 @@ export const WorkflowRunsAbout = Schema.Struct({
   questions: Schema.Array(WorkflowQuestion),
 });
 export type WorkflowRunsAbout = typeof WorkflowRunsAbout.Type;
+
+/**
+ * Where a run stands in its workflow's history, which goes from the greatest place to the least,
+ * compared as text. A page starts and ends on one. Written as the place of an automation's run, so
+ * a client pages through both alike.
+ */
+export const workflowHistoryPlace = (run: Pick<WorkflowRun, "runId" | "startedAt">) =>
+  `${run.startedAt} run:${run.runId}`;
+
+const WorkflowHistoryPlace = Schema.String.check(Schema.isMaxLength(500));
+
+export const WorkflowHistoryInput = Schema.Struct({
+  workflow: Schema.String,
+  /** `next` of the page before; absent for the latest. */
+  before: Schema.optionalKey(WorkflowHistoryPlace),
+  /**
+   * The last place of the page, its own run included. One that no longer fits `limit` gives the
+   * first half, and `next` says where the rest starts.
+   */
+  until: Schema.optionalKey(WorkflowHistoryPlace),
+  limit: Schema.optionalKey(PositiveInt.check(Schema.isLessThanOrEqualTo(100))),
+  /** With the runs it skipped as not its to do. One that another run invoked is always there. */
+  withSkipped: Schema.optionalKey(Schema.Boolean),
+});
+export type WorkflowHistoryInput = typeof WorkflowHistoryInput.Type;
+
+/** Every run kept of one workflow, the latest first, a page at a time. */
+export const WorkflowHistoryResult = Schema.Struct({
+  /** As in a list, a large `result` is cut to its first line. */
+  entries: Schema.Array(WorkflowRun),
+  /** Where the next page starts; null when nothing more comes, before `until` if there is one. */
+  next: Schema.NullOr(Schema.String),
+  /** How many runs it skipped are kept, whether they are on the page or not. */
+  skipped: Schema.Number,
+});
+export type WorkflowHistoryResult = typeof WorkflowHistoryResult.Type;
 
 /**
  * Something a run touched: an issue, a pull request, or a kind added later. `kind` is open, so a

@@ -14,6 +14,7 @@ import {
   allWorkflowRunNodes,
   buildWorkflowFeed,
   buildWorkflowTimeline,
+  codeWorkflows,
   defaultWorkflowListTab,
   defaultWorkflowRunId,
   groupWorkflowRuns,
@@ -24,6 +25,7 @@ import {
   stepPausedText,
   workflowPausedBeat,
   workflowPauseNote,
+  workflowRunAbout,
   workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
@@ -718,4 +720,88 @@ it("says that a paused workflow holds up a step, in an automation's run only", (
   expect(stepPausedText({ run: automation, pausedBelow }, "say")).toBeNull();
   expect(stepPausedText({ run: automation }, "ship")).toBeNull();
   expect(stepPausedText({ run: run("run-1"), pausedBelow }, "ship")).toBeNull();
+});
+
+describe("codeWorkflows", () => {
+  const summary = (name: string) => ({ name, version: 1, triggers: [] });
+
+  it("lists the workflows written in code by name, with their latest run and what waits", () => {
+    const question = {
+      runId: "old",
+      name: "ship",
+      request: { title: "Ship?" },
+      askedAt: at(1),
+      thread: null,
+    };
+    const listed = codeWorkflows({
+      workflows: [summary("release"), summary("automation:1"), summary("digest"), summary("new")],
+      runs: [
+        run("skip", { status: "skipped", startedAt: at(9), endedAt: at(9) }),
+        run("last", { status: "completed", startedAt: at(5), endedAt: at(6) }),
+        run("old", { status: "waiting", startedAt: at(1) }),
+        run("quiet", { workflow: "digest", status: "skipped", endedAt: at(2) }),
+        run("auto", { workflow: "automation:1", status: "paused" }),
+      ],
+      questions: [question],
+    });
+    expect(
+      listed.map(({ workflow, latest, needsYou, hasRun }) => [
+        workflow.name,
+        latest?.run.runId,
+        needsYou?.run.runId,
+        hasRun,
+      ]),
+    ).toEqual([
+      ["digest", undefined, undefined, true],
+      ["new", undefined, undefined, false],
+      ["release", "last", "old", true],
+    ]);
+  });
+
+  it("takes a run another one started, and says it waits when a run below it does", () => {
+    const [build, release] = codeWorkflows({
+      workflows: [summary("release"), summary("build")],
+      runs: [
+        run("child", { workflow: "build", status: "paused", parentRunId: "top", startedAt: at(2) }),
+        run("top", { status: "waiting", startedAt: at(1) }),
+      ],
+      questions: [],
+    });
+    expect([build?.latest?.run.runId, build?.needsYou?.run.runId]).toEqual(["child", "child"]);
+    expect([release?.latest?.run.runId, release?.needsYou?.run.runId]).toEqual(["top", "top"]);
+  });
+});
+
+it("says what a run is about, and never by the trigger that started it", () => {
+  const run = (title: string, subject?: string): WorkflowRun => ({
+    runId: "r",
+    workflow: "triage",
+    version: 1,
+    title,
+    status: "completed",
+    detail: null,
+    result: null,
+    pauses: 0,
+    retired: false,
+    resumesAt: null,
+    parentRunId: null,
+    parentStep: null,
+    startedAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+    endedAt: "2026-12-20T09:00:00.000Z",
+    ...(subject === undefined
+      ? {}
+      : { subject: { kind: "issue", key: "1", address: null, title: subject, url: null } }),
+  });
+  expect(workflowRunAbout(run("Triage of #12"))).toBe("Triage of #12");
+  expect(workflowRunAbout(run("triage nightly"))).toBe("triage nightly");
+  expect(workflowRunAbout(run("triage"))).toBeNull();
+  expect(
+    workflowRunAbout(run("triage trigger:triage/every:60000:2026-12-20T09:00:00.000Z")),
+  ).toBeNull();
+  expect(workflowRunAbout(run("triage hook:h1:42"))).toBeNull();
+  expect(workflowRunAbout(run("triage trigger:triage/issues:https://x/1", "Empty CSV"))).toBe(
+    "Empty CSV",
+  );
+  expect(workflowRunAbout(run("triage trigger:triage/issues:https://x/1", ""))).toBeNull();
 });

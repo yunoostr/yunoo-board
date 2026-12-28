@@ -194,6 +194,8 @@ export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNo
 export function CatalogRow(props: {
   readonly icon: ReactNode;
   readonly name: string;
+  /** A name from code, written as code. */
+  readonly isCode?: boolean;
   readonly note?: ReactNode;
   readonly description: ReactNode;
   /** The description goes on as many lines as it needs, instead of being cut. */
@@ -215,9 +217,23 @@ export function CatalogRow(props: {
       <div className="flex min-w-0 flex-1 items-center gap-4 border-b py-3.5">
         <div className="pointer-events-none min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <span className="truncate text-base font-medium">{props.name}</span>
+            <span
+              className={cn(
+                "truncate font-medium",
+                props.isCode === true ? "font-mono text-sm" : "text-base",
+              )}
+            >
+              {props.name}
+            </span>
             {props.note ? (
-              <span className="shrink-0 text-xs text-muted-foreground">{props.note}</span>
+              <span
+                className={cn(
+                  "text-xs text-muted-foreground",
+                  props.isCode === true ? "min-w-0 shrink-[99] truncate" : "shrink-0",
+                )}
+              >
+                {props.note}
+              </span>
             ) : null}
           </div>
           <div className={cn("text-sm text-muted-foreground", !props.wraps && "truncate")}>

@@ -1853,7 +1853,13 @@ export type AutomationHistoryEntry = typeof AutomationHistoryEntry.Type;
  * Where an entry stands in the history, which goes from the greatest place to the least, compared as
  * text. A page starts and ends on one.
  */
-export const automationHistoryPlace = (entry: AutomationHistoryEntry) =>
+export const automationHistoryPlace = (
+  entry:
+    | Pick<AutomationHistoryRun, "kind" | "runId" | "startedAt">
+    | (Pick<AutomationHistoryEvent, "kind" | "id"> & {
+        readonly event: Pick<AutomationHistoryEvent["event"], "lastAt">;
+      }),
+) =>
   entry.kind === "run"
     ? `${entry.startedAt} run:${entry.runId}`
     : `${entry.event.lastAt} event:${entry.id}`;

@@ -12,14 +12,18 @@ import {
   BotId,
   type EnvironmentId,
   ProjectId,
+  type WorkflowFilesReview,
+  type WorkflowRun,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
+import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import type { EnvironmentProposal, WaitingApproval } from "~/state/automations";
+import type { EnvironmentCodeWorkflows } from "~/state/codeWorkflows";
 import { render } from "../../../test/render";
 
 const mac = "mac" as EnvironmentId;
@@ -86,6 +90,22 @@ vi.mock(import("~/state/automations"), async (original) => ({
   useAutomationProposals: () => store.proposals,
   useAskableEnvironments: () => store.askable,
 }));
+/** The workflows written in code, and the machines where nobody allowed the files. */
+const written = vi.hoisted(() => ({
+  code: [] as Array<EnvironmentCodeWorkflows>,
+  stopped: [] as Array<EnvironmentId>,
+  review: null as Partial<WorkflowFilesReview> | null,
+  cannotRead: false,
+}));
+vi.mock(import("~/state/codeWorkflows"), async (original) => ({
+  ...(await original()),
+  useCodeWorkflows: () => written.code,
+  useStoppedWorkflowEnvironmentIds: () => written.stopped,
+}));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScopeDenied: () => written.cannotRead,
+}));
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useEnvironmentBots: () => ({
@@ -122,6 +142,9 @@ vi.mock(import("~/state/query"), async (original) => {
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
     if (apps.connected === null) return { ...view, data: null, error: null };
+    if (label.includes("workflows:review-files")) {
+      return { ...view, data: written.review as typeof view.data, error: null };
+    }
     if (label.includes("issue-trackers:connections")) {
       const trackers = [
         { tracker: "linear", connected: true, account: apps.connected ? "me" : null },
@@ -161,6 +184,10 @@ async function narrowDesktop() {
 }
 
 const seed = () => {
+  written.code = [];
+  written.stopped = [];
+  written.review = null;
+  written.cannotRead = false;
   store.proposals = [];
   store.projects = [];
   store.askable = [];
@@ -793,4 +820,195 @@ it("offers a bot only on a machine that has one and can be asked", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
   await expect.element(page.getByText("Create with a bot on VPS")).toBeVisible();
   await expect.element(page.getByText("Create with a bot on Mac")).not.toBeInTheDocument();
+});
+
+const codeRun = (workflow: string, extra: Partial<WorkflowRun>): WorkflowRun => ({
+  runId: `${workflow}-1`,
+  workflow,
+  version: 1,
+  title: workflow,
+  status: "completed",
+  detail: null,
+  result: null,
+  pauses: 0,
+  retired: false,
+  resumesAt: null,
+  parentRunId: null,
+  parentStep: null,
+  startedAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+  endedAt: "2026-12-20T09:01:00.000Z",
+  ...extra,
+});
+const onMac = (
+  workflows: ReadonlyArray<CodeWorkflow>,
+  extra: Partial<EnvironmentCodeWorkflows> = {},
+): EnvironmentCodeWorkflows => ({
+  environmentId: mac,
+  workflows,
+  state: "read",
+  hasFileProblem: false,
+  hasLatestRuns: true,
+  ...extra,
+});
+const listed = (runs: ReadonlyArray<WorkflowRun>, names: ReadonlyArray<string>, broken?: string) =>
+  codeWorkflows({
+    workflows: names.map((name) => ({
+      name,
+      version: 1,
+      triggers: [],
+      file: `${name}.ts`,
+      ...(name === broken ? { hasProblem: true } : {}),
+    })),
+    runs,
+    questions: [
+      {
+        runId: "release-1",
+        name: "ship",
+        request: { title: "Ship 1.2?" },
+        askedAt: "2026-12-20T09:00:00.000Z",
+        thread: null,
+      },
+    ],
+  });
+/** A window this wide, until the test ends. */
+const windowOf = async (width: number) => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, 800);
+  return { [Symbol.asyncDispose]: () => page.viewport(before.width, before.height) };
+};
+const rowOf = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
+  screen.getByRole("listitem").filter({ has: page.getByRole("button", { name, exact: true }) });
+
+it("lists the workflows written in code after the others, with how each goes", async () => {
+  seed();
+  written.code = [
+    onMac(
+      listed(
+        [
+          codeRun("deps", { result: "3 dependencies to update" }),
+          codeRun("release", { status: "waiting", endedAt: null }),
+          codeRun("broken", {}),
+        ],
+        ["deps", "release", "fresh", "broken"],
+        "broken",
+      ),
+    ),
+  ];
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  const deps = rowOf(screen, "deps");
+  await expect.element(deps.getByText("written in code · Mac")).toBeVisible();
+  await expect.element(deps.getByText(/: 3 dependencies to update$/)).toBeVisible();
+  await expect.element(deps.getByText("Active", { exact: true })).toBeVisible();
+  await expect.element(rowOf(screen, "fresh").getByText("Has not run yet")).toBeVisible();
+  await expect.element(rowOf(screen, "release").getByText(/: Asks: Ship 1\.2\?$/)).toBeVisible();
+  await expect
+    .element(
+      rowOf(screen, "broken").getByText("Its file has a problem: its last change does not run"),
+    )
+    .toBeVisible();
+  // Three automations and four workflows.
+  await expect.element(screen.getByText("7", { exact: true })).toBeVisible();
+
+  // In a narrow window the history would be over the question.
+  await rowOf(screen, "release").getByRole("button", { name: "See", exact: true }).click();
+  expect(screen.router?.state.location.search).not.toHaveProperty("history");
+  await using _wide = await windowOf(1280);
+  await rowOf(screen, "release").getByRole("button", { name: "See", exact: true }).click();
+  expect(screen.router?.state.location.pathname).toBe("/automations/mac/code");
+  expect(screen.router?.state.location.search).toMatchObject({
+    workflow: "release",
+    run: "release-1",
+    history: true,
+  });
+  await rowOf(screen, "broken").getByRole("button", { name: "See", exact: true }).click();
+  expect(screen.router?.state.location.search).toMatchObject({ file: "broken.ts" });
+
+  // Nothing pauses one alone.
+  await screen.getByRole("button", { name: "Paused" }).click();
+  await expect.element(screen.getByText("Surveiller la CI de nuit")).toBeVisible();
+  await expect.element(rowOf(screen, "deps")).not.toBeInTheDocument();
+});
+
+it("shows them where automations are off, and says nothing false of an older server", async () => {
+  seed();
+  store.entries = [];
+  store.environments = [];
+  written.code = [onMac(listed([], ["fresh"]), { hasLatestRuns: false, hasFileProblem: true })];
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  await expect.element(rowOf(screen, "fresh").getByText("No recent run")).toBeVisible();
+  await expect.element(screen.getByText(/Automations are off/)).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText("Something is wrong with the workflow files on Mac."))
+    .toBeVisible();
+  await screen.getByRole("button", { name: "See the files" }).click();
+  expect(screen.router?.state.location.search).toMatchObject({ files: true });
+});
+
+it("says when the workflows of a machine could not be read", async () => {
+  seed();
+  written.code = [onMac([], { state: "unread" })];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(screen.getByText("The workflows written in code on Mac could not be read."))
+    .toBeVisible();
+});
+
+const review = (extra: Partial<WorkflowFilesReview>): Partial<WorkflowFilesReview> => ({
+  isAllowed: false,
+  offBy: null,
+  digest: "d",
+  files: [],
+  unfinishedRuns: 0,
+  ...extra,
+});
+const aFile = { name: "a.ts", linksTo: null, source: "", isCut: false };
+
+it("keeps one line for the files nobody allowed, with the way to read them", async () => {
+  seed();
+  written.stopped = [mac];
+  written.review = review({ files: [aFile], unfinishedRuns: 2 });
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  const line = rowOf(screen, "Workflow files");
+  await expect
+    .element(line.getByText("Stopped until you allow them, with 2 unfinished runs."))
+    .toBeVisible();
+  await line.getByRole("button", { name: "Review files" }).click();
+  expect(screen.router?.state.location.pathname).toBe("/automations/mac/code");
+  expect(screen.router?.state.location.search).toMatchObject({ files: true });
+});
+
+it.each([
+  ["a file and no run", review({ files: [aFile] }), "Stopped until you allow them."],
+  ["a run and no file", review({ unfinishedRuns: 1 }), /with 1 unfinished run\.$/],
+  ["an unread count", review({ unfinishedRuns: null }), /Some of their runs may be unfinished/],
+  ["an unread folder", review({ digest: null }), "Stopped until you allow them."],
+])("says what is known of stopped files: %s", async (_name, known, text) => {
+  seed();
+  written.stopped = [mac];
+  written.review = known;
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText(text)).toBeVisible();
+});
+
+it("has no line for stopped files when there is neither a file nor an unfinished run", async () => {
+  seed();
+  written.stopped = [mac];
+  written.review = review({});
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
+  await expect.element(screen.getByText("Workflow files")).not.toBeInTheDocument();
+});
+
+it("says why a limited connection cannot allow the files, with no button", async () => {
+  seed();
+  written.stopped = [mac];
+  written.cannotRead = true;
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(screen.getByText(/This connection cannot allow workflow files/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Review files" }))
+    .not.toBeInTheDocument();
 });
