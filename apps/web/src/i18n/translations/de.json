@@ -3371,6 +3371,8 @@
   "f35ed412353e4761": "Die Umgebung hat nicht auf die PR-Anfrage geantwortet.",
   "fbd8f6c6e68baa18": "Die Umgebung wurde entfernt.",
   "d08ccb18ce9f350f": "Die HTTP-Verbindung der Umgebung ist nicht bereit.",
+  "21827046383a713a": "Konnte nicht starten",
+  "b4d05a8f69b520c7": "Nicht mehr in der Warteschlange",
   "bc5b3e98befaf0e5": ["Umgebung ", ["environmentId"], " ist offline."],
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
@@ -12748,6 +12750,17 @@
   "aceb78595febfcf9": "Von Yunoo gesendet",
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
+  "06223ec519337577": "Starte diesen Thread zuerst, um darin zu schreiben",
+  "60950eaff77b1222": "Der Thread konnte nicht gestartet werden",
+  "50fb32d957ddb309": "Wartet auf",
+  "fbf22835aea56cad": "Danach",
+  "ce2793f5cbdab865": "Antworten",
+  "d22d2a79a27dcc7b": "Fehler ansehen",
+  "8406448579abbb62": "Thread öffnen",
+  "bba1e3a22505b87f": "Wird gestartet …",
+  "3cbe2c0085e80233": "Jetzt starten",
+  "2d11c43556c2108b": "Wieder einreihen",
+  "b195bb265ce51ca1": "Ändern",
   "a5f0bcfda41e0b8c": "Vorlesen fortsetzen",
   "945aec5c9eb93728": "Vorlesen pausieren",
   "e8390228d598643b": "Vorlesen",
@@ -18496,6 +18509,10 @@
   "385b8dd75c6d4c5d": "Wie viel der Bot ohne Nachfrage tun darf.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
+  "b24368adedb14af5": "Threads gleichzeitig",
+  "67d95b1badf4921d": "An wie vielen der von ihm geöffneten Threads der Bot gleichzeitig arbeitet. Die anderen warten in der Warteschlange und starten von selbst.",
+  "cafcfcef44d6c97c": "Weniger Threads gleichzeitig",
+  "da583f96e4c5b5b7": "Mehr Threads gleichzeitig",
   "c62bdb086fa144a4": "Speicherordner",
   "7c755515d2f3b923": "Eine Datei pro Thema und Datum, verlinkt aus MEMORY.md.",
   "7a239ad2f0a2f18c": [
@@ -21446,6 +21463,11 @@
   "a75a0689bcb3fae9": "Jede Ausführung startet eine neue Sitzung in diesem Thread, ohne den Kontext früherer Ausführungen.",
   "5c4e7c23312b0d86": "Ziel-Thread",
   "8b479a8cc85ec5d8": "Threads durchsuchen",
+  "332189ae2033dfae": "Dieser Thread startet nach",
+  "e2a3a4aa27b4d4d9": "Ohne ausgewählten Thread startet er, sobald ein Platz frei ist.",
+  "82199f16002511da": "Er startet von selbst, sobald alle fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt.",
+  "9dd339243a3740ae": "Es gibt keinen anderen Thread, auf den er warten könnte.",
+  "29c3ff141164c916": "Kein passender Thread.",
   "93b04434101c9bf1": "Alle Threads durchsuchen...",
   "541e21fa1e96b792": "Geplante Aufgabe ist unvollständig",
   "e27927a14d0cbb8a": "Füge einen Titel, einen Prompt, ein Projekt und ein Modell hinzu.",
@@ -25429,8 +25451,53 @@
   "b2e6af4d65881c73": "Yunoo kann nichts Neues speichern, deshalb warten die Ausführungen. Schaffe auf dem Rechner freien Speicherplatz. Ist genug vorhanden, prüfe, ob Yunoo in seinen Datenordner schreiben darf. Danach laufen die Ausführungen von selbst weiter.",
   "47dac3444d320d41": "Wartet auf Ihre Antwort",
   "e76a49b86c75799f": "Fehlgeschlagen",
+  "1f42f237d92f5e2c": "Gelöscht",
+  "fc0d41e9fa5039e8": "Pull Request geschlossen",
+  "e7381988a698b3e9": "Du bist dran",
   "29e84417e605e8b7": "In Arbeit",
   "96dbf65ec6b89f1e": "In der Warteschlange",
+  "5dd2b6fc2ff87e3f": "Er startet nicht von selbst.",
+  "1bdda3557e6beae6": "Er startet nicht von selbst: Er ist archiviert.",
+  "b6413f018e34bc0b": "Er startet nicht von selbst: Er ist erledigt.",
+  "8801581702bc8a3f": ["„", ["title"], "“ wartet auf deine Antwort."],
+  "cb80ed10c0faa80e": ["Er startet nicht, solange „", ["title"], "“ fehlgeschlagen ist."],
+  "c6ae124a277303a4": ["Er startet nicht von selbst: „", ["title"], "“ wurde gelöscht."],
+  "503ca4f9310e3a9c": [
+    "Er startet nicht von selbst: Der Pull Request von „",
+    ["title"],
+    "“ wurde geschlossen, ohne gemergt zu werden."
+  ],
+  "3252d3d6c1c37fea": [
+    "Er startet nicht von selbst: „",
+    ["title"],
+    "“ ist nicht mehr in der Warteschlange."
+  ],
+  "3c191e6656eed394": "Er startet von selbst, sobald ein Platz frei ist.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Thread."
+        ],
+        "other": [
+          "Er wartet auf einen Platz: ",
+          ["name"],
+          " arbeitet bereits an ",
+          ["count"],
+          " Threads."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Er startet von selbst.",
+  "47b0970bc42e7973": ["Er startet von selbst nach „", ["title"], "“."],
+  "998820b1e263786a": ["Er startet von selbst nach diesen ", ["count"], " Threads."],
   "7fe5aba70155eded": "Fertig",
   "9102cb28311fb590": "Im Review",
   "f12df4b987296293": "Gestoppt",

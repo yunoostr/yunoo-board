@@ -181,6 +181,13 @@ export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThr
   );
 }
 
+/** The quiet shells while `wanted`, else none: a view that rarely needs them must not follow all. */
+export function useQuietThreadShellsWhile(wanted: boolean): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(
+    wanted ? environmentThreadShells.quietThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
+  );
+}
+
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_SHELLS_ATOM : environmentThreadShells.childThreadInputsAtom(ref),
