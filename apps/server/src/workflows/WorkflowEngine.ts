@@ -79,6 +79,7 @@ import {
   wholeText,
 } from "./workflow.ts";
 import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
+import { LiveWaits, layerLiveWaits } from "./liveWaits.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
 import {
   isOutage,
@@ -2320,6 +2321,7 @@ const layerJournal = Layer.effect(
   MessageStorage.MessageStorage,
   Effect.gen(function* () {
     const { through } = yield* StorageWaits;
+    const waits = yield* LiveWaits;
     const journal = yield* SqlMessageStorage.makeEncoded();
     return yield* MessageStorage.makeEncoded({
       ...journal,
@@ -2328,7 +2330,13 @@ const layerJournal = Layer.effect(
         journal
           .unprocessedMessages(...asked)
           .pipe(Effect.catchIf(isOutage, () => Effect.succeed([]))),
-      saveEnvelope: (envelope) => stored(journal.saveEnvelope(envelope)),
+      saveEnvelope: (asked) => {
+        const { envelope } = asked;
+        const save = stored(journal.saveEnvelope(asked));
+        return envelope._tag === "Request" && envelope.tag === "deferred"
+          ? waits.saving(envelope.address.entityId, save)
+          : save;
+      },
       saveReply: (reply) => through(journal.saveReply(reply)),
     });
   }),
@@ -2420,7 +2428,7 @@ const layerWith = (
             Layer.provideMerge(layerRunner),
           ),
     ),
-    Layer.provide(layerStorageWaits),
+    Layer.provide(Layer.merge(layerStorageWaits, layerLiveWaits)),
     Layer.provide(Layer.succeed(SqlClient.SafeIntegers, true)),
     // Engine fibers fork from this build, so polls, activities and their store calls are all marked.
     Layer.provide(Layer.succeed(References.TracerSpanAnnotations, routineSpan)),

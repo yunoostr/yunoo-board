@@ -1112,6 +1112,8 @@ const harness = Effect.fnUntraced(function* (
   agentService: (agents: ReturnType<typeof fakeAgents>) => WorkflowAgents["Service"] = (agents) =>
     agents.service,
   secrets: ReadonlyArray<string> = [],
+  /** What reading the secrets takes first. */
+  reading: Effect.Effect<void> = Effect.void,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1164,7 +1166,7 @@ const harness = Effect.fnUntraced(function* (
       Layer.provide(NodeCrypto.layer),
       Layer.provide(
         Layer.succeed(KnownSecrets.KnownSecrets, {
-          mask: Effect.succeed(KnownSecrets.maskOf(secretMask(secrets))),
+          mask: Effect.as(reading, KnownSecrets.maskOf(secretMask(secrets))),
         }),
       ),
     );
@@ -2406,6 +2408,76 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
           ["right", "failed"],
         ]);
       }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step goes on as the turn of an agent beside it ends", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    const did: Array<string> = [];
+    const say = (what: string) => Effect.sync(() => (did.push(what), ""));
+    const beside = workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          step(
+            "work",
+            { returns: Schema.String },
+            say("work begins").pipe(
+              Effect.andThen(Effect.sleep("5 minutes")),
+              Effect.andThen(say("work ends")),
+            ),
+          ),
+          Effect.andThen(
+            agent("write", { brief: "Write.", project: "p1" }),
+            step("next", { returns: Schema.String }, say("next")),
+          ),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "b" });
+        yield* agents.started(runId, "write/0");
+        yield* agents.end(runId, "write/0", { reply: "done" });
+        const run = yield* workflows.waitFor(runId, (each) => each.endedAt !== null);
+        assert.equal(run.status, "completed");
+        assert.deepStrictEqual(did, ["work begins", "next", "work ends"]);
+      }),
+      [beside],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an agent whose result does not fit is told at once, beside a sleep", () =>
+  Effect.gen(function* () {
+    const reading = Effect.yieldNow.pipe(Effect.repeat({ times: 50 }), Effect.asVoid);
+    const { boot, agents } = yield* harness(undefined, undefined, [], reading);
+    // So long that what the agent is told of it is cut, which reads the secrets first.
+    const misfit = Schema.String.check(Schema.makeFilter(() => "no ".repeat(1_000)));
+    const beside = workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          agent("write", { brief: "Write.", project: "p1", returns: misfit }),
+          sleep("long", "1 day"),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "b" });
+        yield* agents.started(runId, "write/0");
+        yield* agents.end(runId, "write/0", { output: "done" });
+        const told = yield* agents
+          .started(runId, "write/0/correct/0")
+          .pipe(Effect.timeoutOption("10 minutes"));
+        assert.include(Option.getOrUndefined(told)?.prompt, "no no no");
+      }),
+      [beside],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

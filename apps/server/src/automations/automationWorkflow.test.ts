@@ -58,7 +58,14 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { invoke, step, wait, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
+import {
+  invoke,
+  sleep,
+  step,
+  wait,
+  type WorkflowDefinition,
+  workflow,
+} from "../workflows/workflow.ts";
 import { agent } from "../workflows/workflowAgent.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -5734,6 +5741,46 @@ it.effect("a workflow gets the values of earlier steps in their own shape", () =
       }),
     );
     assert.deepStrictEqual(got, [{ n: 3 }, { as: { of: ["Monday"] }, in: '{"of":["Monday"]}' }]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflow it starts comments once, though a delay beside the comment ends first", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const issue = issueOf({ key: "70", createdAt: "2026-12-22T09:00:00Z" });
+    tracker.issues.push(issue);
+    const { comment } = tracker.service.issues;
+    // The comment is there at once, and its answer long after the delay is over.
+    const slow = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        comment: (...input) => Effect.tap(comment(...input), () => Effect.sleep("2 minutes")),
+      },
+    });
+    const both = workflow("both", { version: 1, payload: Schema.Json }, () =>
+      Effect.all(
+        [
+          step(
+            "comment",
+            { returns: Schema.Void },
+            Effect.flatMap(WorkflowForge, (forge) => forge.issues.comment(issue, "Merci !")),
+          ),
+          sleep("delay", "30 seconds"),
+        ],
+        { concurrency: "unbounded", discard: true },
+      ),
+    );
+    const { boot, storage } = yield* harness(slow, undefined, undefined, [both]);
+    const id = yield* automationWith(runsWorkflow("both")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      }),
+    );
+    assert.lengthOf(tracker.issueComments.get(issue.url) ?? [], 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
