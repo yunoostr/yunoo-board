@@ -4005,7 +4005,6 @@
   "6b3d4937bd201f1a": "Keine Umgebung verbunden",
   "1f4cbbe2dbf718ea": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
   "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
-  "ae256243ff39801c": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen auf deinem Computer, unter Workflows, dann Definitionen.",
   "4a5656545d7afcc7": "Alle Arten",
   "4ac409f8bf70ce6e": "Sonstige",
   "3abbdc3094b1008f": "Review-Leitfaden",
@@ -12164,7 +12163,6 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "c728c3edc2017399": "Es kam keine Antwort zurück: deine Wahl ist vielleicht angekommen. Du kannst gefahrlos noch einmal wählen, es zählt nur die erste empfangene Wahl.",
   "d21029ee04664d68": "Sie wurde nicht abgelegt. Versuch es noch einmal.",
-  "a45ce028110cf674": "Der Bot ist gestoppt",
   "d27377e3d05dde53": "Ablegen",
   "5294a6e0cc28ce36": "Das geht an einem Computer.",
   "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
@@ -12227,7 +12225,6 @@
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
-  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
@@ -14968,5 +14965,17 @@
   "407444342de3e1d0": "Die Fragen der Workflows konnten nicht gelesen werden. Sobald das gelingt, kannst du antworten.",
   "edba0d3120f30cf5": "Es wird geprüft, ob dies noch auf dich wartet …",
   "1166af0fbb9e46c6": "Diese Frage wartet nicht mehr auf dich.",
-  "fdbc62039b0f4f93": ["Du hast „", ["choice"], "“ geantwortet. Der Workflow läuft weiter."]
+  "fdbc62039b0f4f93": ["Du hast „", ["choice"], "“ geantwortet. Der Workflow läuft weiter."],
+  "63efce655ee576e9": "Der Schritt konnte nicht geschlossen werden",
+  "9c4f119bf34184d8": "Die Arbeit ist gestoppt, Schritt schließen",
+  "c2e8213f0aa7ac20": "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen auf deinem Computer, unter Automatisierungen.",
+  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut.",
+  "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
+  "592bd9a142a6e2be": "Der Bot ist gestoppt, Schritt schließen",
+  "adcac8eb5d307925": "Der Schritt ist geschlossen: Der Bot ist gestoppt, oder du hast das angegeben.",
+  "6fed4b9c37c93e09": [
+    "Ein Lauf hat auf ",
+    ["machine"],
+    " gewartet, der Rechner war ausgeschaltet."
+  ]
 }

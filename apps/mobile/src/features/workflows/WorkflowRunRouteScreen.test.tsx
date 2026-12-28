@@ -318,6 +318,21 @@ it.each([
   },
 );
 
+it("shows the pause a run came to while its stop was being confirmed", async () => {
+  server.run = { ...pausedRun, status: "running" };
+  using screen = shown();
+  await act(async () => screen.button("Cancel run").click());
+  server.run = pausedRun;
+  screen.render();
+  const buttons = server.alert.mock.calls[0]![2] as Array<{ text: string; onPress: () => void }>;
+  await act(async () => buttons[1]!.onPress());
+  expect(server.asked).toEqual([]);
+  expect(server.alert).toHaveBeenLastCalledWith(
+    "Could not cancel the run",
+    expect.stringMatching(/^The run had already moved on, so it was not stopped/),
+  );
+});
+
 it("stops the pause the question was asked about, and a run at work as it is", async () => {
   server.hasMovedOn = true;
   const confirm = async () => {

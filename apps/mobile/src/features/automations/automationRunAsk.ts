@@ -3,22 +3,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { workflowNotDoneText } from "@yunoo/client-runtime/workflows";
-import {
-  AutomationRpcError,
-  EnvironmentAuthorizationError,
-  WorkflowRequestError,
-} from "@yunoo/contracts";
-import * as Schema from "effect/Schema";
+import { isWorkflowRefusal, workflowNotDoneText } from "@yunoo/client-runtime/workflows";
 import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
-
-/** The server answered no. After anything else, what was asked may have been done. */
-const isRefusal = Schema.is(
-  Schema.Union([AutomationRpcError, WorkflowRequestError, EnvironmentAuthorizationError]),
-);
 
 /** Asks whether to stop a run, after what that loses, if anything. */
 export function useAskStop() {
@@ -48,7 +37,7 @@ export function useNotDoneAlert() {
     const told = workflowNotDoneText(asked, error, m);
     if (told !== null) return Dialog.alert(title, told);
     // Sent and never answered, it may have been done: asked again, it is not done a second time.
-    if (isAtomCommandInterrupted(result) || !isRefusal(error)) {
+    if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(error)) {
       return Dialog.alert(
         gt`No answer came`,
         `${m(ENVIRONMENT_REQUEST_INTERRUPTED)} ${gt`Look at where the run is before you try again.`}`,

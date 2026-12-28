@@ -14630,7 +14630,6 @@
   "b49fd118a0456f5d": "Ver la ejecución",
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
-  "dfaeab20c8c7069c": "El bot se ha detenido, o indicaste que lo hizo.",
   "5a82e9a79fe278f7": "Este mensaje está archivado.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
@@ -14713,7 +14712,6 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "72e7c6715f434c10": "Ver la automatización",
   "7265cc88f80607f7": "Editar la automatización",
-  "a45ce028110cf674": "El bot se ha detenido",
   "d27377e3d05dde53": "Archivar",
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
@@ -25128,5 +25126,23 @@
       }
     ]
   ],
-  "e311d2649269caaf": "Este archivo se eliminó del disco o cambió de nombre. Su texto sigue aquí: guárdalo para volver a ponerlo."
+  "e311d2649269caaf": "Este archivo se eliminó del disco o cambió de nombre. Su texto sigue aquí: guárdalo para volver a ponerlo.",
+  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
+  "00bdc3753b28a62e": "Su equipo no está vinculado",
+  "6f60cf2e408b7b07": [["machine"], " no está vinculado"],
+  "3b4b6126b94722e4": "El enlace con el equipo de este bot caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular.",
+  "2ba4891d9023a196": [
+    "El enlace con ",
+    ["machine"],
+    " caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular."
+  ],
+  "8c27e836def9ab24": "No llegó ninguna respuesta. Mira en qué punto está la ejecución antes de volver a intentarlo.",
+  "defa206fa84fe475": ["Puede que su bot siga trabajando en ", ["machine"], ", que está apagado."],
+  "93f18aba99da2d96": "¿Detener esta ejecución ahora? Continuó mientras usted respondía, así que no se detuvo. Una ejecución detenida no se puede reanudar.",
+  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
+  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
+  "63efce655ee576e9": "No se pudo cerrar el paso",
+  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
+  "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto."
 }

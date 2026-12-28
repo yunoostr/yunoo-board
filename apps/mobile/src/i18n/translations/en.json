@@ -3996,7 +3996,6 @@
   "6b3d4937bd201f1a": "No environment connected",
   "1f4cbbe2dbf718ea": "Connect an environment to see its workflow runs.",
   "fe37795066feca8e": "No workflow runs yet",
-  "ae256243ff39801c": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
   "4a5656545d7afcc7": "All kinds",
   "4ac409f8bf70ce6e": "Other",
   "3abbdc3094b1008f": "Review guide",
@@ -11922,7 +11921,6 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "c728c3edc2017399": "No answer came back: what you chose may have been received. You can safely choose again, only the first choice received counts.",
   "d21029ee04664d68": "It was not put away. Try again.",
-  "a45ce028110cf674": "The bot has stopped",
   "d27377e3d05dde53": "Put away",
   "5294a6e0cc28ce36": "This is done on a computer.",
   "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
@@ -11985,7 +11983,6 @@
   "9bd09744be886094": ["You answered: ", ["answer"]],
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
-  "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
   "5a82e9a79fe278f7": "This message is put away.",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
@@ -14669,5 +14666,13 @@
   "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
   "edba0d3120f30cf5": "Checking that this still waits for you…",
   "1166af0fbb9e46c6": "This question no longer waits for you.",
-  "fdbc62039b0f4f93": ["You answered “", ["choice"], "”. The workflow goes on."]
+  "fdbc62039b0f4f93": ["You answered “", ["choice"], "”. The workflow goes on."],
+  "63efce655ee576e9": "Could not close the step",
+  "9c4f119bf34184d8": "The work has stopped, close the step",
+  "c2e8213f0aa7ac20": "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Automations.",
+  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
+  "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
+  "592bd9a142a6e2be": "The bot has stopped, close the step",
+  "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
+  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."]
 }

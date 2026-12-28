@@ -4050,7 +4050,6 @@
   "6b3d4937bd201f1a": "Aucun environnement connecté",
   "1f4cbbe2dbf718ea": "Connectez un environnement pour voir ses exécutions de workflow.",
   "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
-  "ae256243ff39801c": "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un sur votre ordinateur, dans Workflows, puis Définitions.",
   "4a5656545d7afcc7": "Tous les types",
   "4ac409f8bf70ce6e": "Autres",
   "3abbdc3094b1008f": "Guide de revue",
@@ -12169,7 +12168,6 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "c728c3edc2017399": "Aucune réponse n'est revenue : votre choix a peut-être été reçu. Vous pouvez choisir à nouveau sans risque, seul le premier choix reçu compte.",
   "d21029ee04664d68": "Elle n'a pas été rangée. Réessayez.",
-  "a45ce028110cf674": "Le bot s’est arrêté",
   "d27377e3d05dde53": "Ranger",
   "5294a6e0cc28ce36": "Cela se fait sur un ordinateur.",
   "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
@@ -12232,7 +12230,6 @@
   "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
-  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
   "5a82e9a79fe278f7": "Ce message est rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
@@ -14957,5 +14954,13 @@
   "407444342de3e1d0": "Les questions des workflows n’ont pas pu être lues. Vous pourrez répondre dès qu’elles le seront.",
   "edba0d3120f30cf5": "Vérification que cela vous attend toujours…",
   "1166af0fbb9e46c6": "Cette question ne vous attend plus.",
-  "fdbc62039b0f4f93": ["Vous avez répondu « ", ["choice"], " ». Le workflow continue."]
+  "fdbc62039b0f4f93": ["Vous avez répondu « ", ["choice"], " ». Le workflow continue."],
+  "63efce655ee576e9": "Impossible de fermer l’étape",
+  "9c4f119bf34184d8": "Le travail est arrêté, fermer l’étape",
+  "c2e8213f0aa7ac20": "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un sur votre ordinateur, dans Automatisations.",
+  "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute.",
+  "3db4dbfbb67b3ff2": "Cette étape était déjà fermée. Voici où en est l'exécution.",
+  "592bd9a142a6e2be": "Le bot s’est arrêté, fermer l’étape",
+  "adcac8eb5d307925": "L’étape est fermée : le bot s’est arrêté, ou vous avez dit qu’il l’était.",
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."]
 }

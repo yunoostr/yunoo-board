@@ -4039,7 +4039,6 @@
   "6b3d4937bd201f1a": "Ningún entorno conectado",
   "1f4cbbe2dbf718ea": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
   "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
-  "ae256243ff39801c": "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en tu ordenador, en Flujos de trabajo y luego Definiciones.",
   "4a5656545d7afcc7": "Todos los tipos",
   "4ac409f8bf70ce6e": "Otras",
   "3abbdc3094b1008f": "Guía de revisión",
@@ -12135,7 +12134,6 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "c728c3edc2017399": "No volvió ninguna respuesta: puede que tu elección se haya recibido. Puedes elegir otra vez sin riesgo, solo cuenta la primera elección recibida.",
   "d21029ee04664d68": "No se ha archivado. Vuelve a intentarlo.",
-  "a45ce028110cf674": "El bot se ha detenido",
   "d27377e3d05dde53": "Archivar",
   "5294a6e0cc28ce36": "Esto se hace en un ordenador.",
   "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
@@ -12198,7 +12196,6 @@
   "9bd09744be886094": ["Has respondido: ", ["answer"]],
   "ab4993bda49324a2": "Este mensaje está archivado: sus ejecuciones continuaron o se detuvieron, o lo archivaste tú.",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
-  "dfaeab20c8c7069c": "El bot se ha detenido, o indicaste que lo hizo.",
   "5a82e9a79fe278f7": "Este mensaje está archivado.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
@@ -14919,5 +14916,13 @@
   "407444342de3e1d0": "No se pudo leer lo que preguntan los flujos de trabajo. Podrás responder en cuanto se lea.",
   "edba0d3120f30cf5": "Comprobando que esto aún te espera…",
   "1166af0fbb9e46c6": "Esta pregunta ya no te espera.",
-  "fdbc62039b0f4f93": ["Has respondido «", ["choice"], "». El flujo de trabajo continúa."]
+  "fdbc62039b0f4f93": ["Has respondido «", ["choice"], "». El flujo de trabajo continúa."],
+  "63efce655ee576e9": "No se pudo cerrar el paso",
+  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
+  "c2e8213f0aa7ac20": "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en tu ordenador, en Automatizaciones.",
+  "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto.",
+  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
+  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
+  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
 }

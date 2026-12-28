@@ -14,6 +14,8 @@ Workflow files are code, so none of them runs until a person has read them and a
 - **Coming from an earlier version** where Workflows was on, it stays on. The `workflowsEnabled` line of `settings.json` no longer turns it on.
 - **Going back to an earlier version**, Workflows is off there unless you had turned it on before; stopping turns it off there too.
 
+On the phone app, **Automations** lists these workflows with their runs, and the Inbox takes your answers. Allowing the files, stopping them and editing them stay on the web and on desktop.
+
 ## Create a workflow
 
 Place `.ts` files in `~/.yunoo/workflows/` (or the path in `YUNOO_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.

@@ -352,7 +352,7 @@ export function WorkflowsScreen(props?: { readonly standalone?: boolean }) {
           title={m(msg("No workflow runs yet"))}
           detail={m(
             msg(
-              "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Workflows, then Definitions.",
+              "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one on your computer, under Automations.",
             ),
           )}
         />

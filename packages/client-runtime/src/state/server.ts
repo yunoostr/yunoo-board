@@ -1804,6 +1804,14 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.workflowsCancel,
       concurrency: workflowRunConcurrency,
     }),
+    sayWorkflowStepStopped: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:workflows:say-stopped",
+      tag: WS_METHODS.workflowsSayStopped,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => JSON.stringify([environmentId, input.runId, input.step]),
+      },
+    }),
     // Saves and deletes of one file go one after another: each carries its own text.
     saveWorkflowDefinition: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:save-definition",

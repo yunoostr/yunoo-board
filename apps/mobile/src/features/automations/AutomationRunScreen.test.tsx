@@ -366,7 +366,7 @@ describe("a step the service may have done already", () => {
 
   it("resumes from here a run that stopped with no step failed, once for two taps", async () => {
     server.detail = { run: run(), references: [], steps: [step("say")] };
-    server.does["resume"] = () => refused(new WorkflowMovedOnError({ runId: "run-1" }));
+    server.does["resume"] = () => refused(new WorkflowMovedOnError({}));
     using screen = mount();
     expect(screen.page.textContent).toContain("This run has stopped before the end.");
     expect(screen.button("Stop this run").disabled).toBe(false);
@@ -534,6 +534,38 @@ it("leads from the approval it waits for to the request of this run, not of anot
     environmentId: "mac",
     itemId: "this",
   });
+});
+
+it("says that something is at work only when it is, before it stops a run", async () => {
+  const steps = [step("ask", { status: "running", endedAt: null })];
+  for (const [status, detail, says] of [
+    ["waiting", "asks ask", false],
+    ["running", null, true],
+  ] as const) {
+    server.detail = { run: run({ status, detail, pauses: 0 }), references: [], steps };
+    using screen = mount();
+    await screen.tap("Stop this run");
+    const lost = String(server.alert.mock.lastCall?.[1]);
+    expect(lost.includes("may be done all the same")).toBe(says);
+    await answer("Cancel");
+    server.alert.mockClear();
+  }
+});
+
+it("shows the pause a run came to while its stop was being confirmed", async () => {
+  const steps = [step("ask", { status: "running", endedAt: null })];
+  server.detail = { run: run({ status: "running", pauses: 0 }), references: [], steps };
+  using screen = mount();
+  await screen.tap("Stop this run");
+  server.detail = { run: run({ pauses: 1 }), references: [], steps: [] };
+  screen.render();
+  await answer("Stop here");
+  expect(server.sent).toEqual([]);
+  expect(server.alert).toHaveBeenLastCalledWith(
+    "The run was not stopped",
+    expect.stringMatching(/^The run had already moved on/),
+  );
+  expect(server.refresh).toHaveBeenCalled();
 });
 
 it("says a run at work had ended before it was stopped, and not of one that was stopped", async () => {

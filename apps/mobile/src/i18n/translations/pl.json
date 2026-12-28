@@ -4173,7 +4173,6 @@
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
   "1f4cbbe2dbf718ea": "Połącz środowisko, aby zobaczyć jego uruchomienia workflow.",
   "fe37795066feca8e": "Brak uruchomień workflow",
-  "ae256243ff39801c": "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go na swoim komputerze, w sekcji Workflows, a potem Definitions.",
   "4a5656545d7afcc7": "Wszystkie rodzaje",
   "4ac409f8bf70ce6e": "Inne",
   "3abbdc3094b1008f": "Przewodnik przeglądu",
@@ -13242,7 +13241,6 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "c728c3edc2017399": "Nie wróciła żadna odpowiedź: Twój wybór mógł dotrzeć. Możesz bezpiecznie wybrać jeszcze raz, liczy się tylko pierwszy otrzymany wybór.",
   "d21029ee04664d68": "Nie odłożono jej. Spróbuj ponownie.",
-  "a45ce028110cf674": "Bot się zatrzymał",
   "d27377e3d05dde53": "Odłóż",
   "5294a6e0cc28ce36": "To robi się na komputerze.",
   "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
@@ -13301,7 +13299,6 @@
   "9bd09744be886094": ["Odpowiedziano: ", ["answer"]],
   "ab4993bda49324a2": "Ta wiadomość jest odłożona: uruchomienia wznowiono lub zatrzymano albo została odłożona ręcznie.",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
-  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
   "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
@@ -16145,5 +16142,13 @@
   "407444342de3e1d0": "Nie udało się odczytać pytań workflowów. Odpowiesz, gdy tylko zostaną odczytane.",
   "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…",
   "1166af0fbb9e46c6": "To pytanie już na Ciebie nie czeka.",
-  "fdbc62039b0f4f93": ["Twoja odpowiedź to „", ["choice"], "”. Workflow działa dalej."]
+  "fdbc62039b0f4f93": ["Twoja odpowiedź to „", ["choice"], "”. Workflow działa dalej."],
+  "63efce655ee576e9": "Nie udało się zamknąć kroku",
+  "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
+  "c2e8213f0aa7ac20": "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go na swoim komputerze, w sekcji Automatyzacje.",
+  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę.",
+  "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
+  "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
+  "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."]
 }
