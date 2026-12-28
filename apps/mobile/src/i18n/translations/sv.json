@@ -4810,6 +4810,7 @@
   "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
   "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
   "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
+  "87920397c2e5ad86": "avbrutet",
   "f1e5e7a99066b24d": [
     "Du svarade ”",
     ["choice"],

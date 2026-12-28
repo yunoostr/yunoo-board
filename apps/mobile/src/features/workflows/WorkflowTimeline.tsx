@@ -7,6 +7,7 @@ import {
   workflowResultLines,
   workflowBeatProblem,
   workflowRunNow,
+  workflowStepCutText,
   workflowStepTime,
   type WorkflowBeat,
   type WorkflowFeedRow,
@@ -324,7 +325,9 @@ export function WorkflowTimeline(props: {
           ? beat.kind === "sleep" || beat.kind === "wait" || beat.kind === "queue"
             ? "quiet"
             : "working"
-          : "done";
+          : beat.status === "cut"
+            ? "ended"
+            : "done";
   const verbOf = (beat: WorkflowBeat): string | null => {
     if (beat.status !== "running") return null;
     if (asks(beat))
@@ -356,6 +359,7 @@ export function WorkflowTimeline(props: {
     if (beat.status === "failed")
       return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (beat.status === "running") return null;
+    if (beat.status === "cut") return workflowStepCutText(m);
     switch (beat.kind) {
       case "agent": {
         const said = workflowAgentSummary(beat).said;
@@ -394,7 +398,9 @@ export function WorkflowTimeline(props: {
   };
   // The page has no ticking clock, so a step under way shows no time.
   const timeOf = (beat: WorkflowBeat) =>
-    beat.status === "running" ? null : workflowStepTime(beat.endMs - beat.startMs, m, locale);
+    beat.status === "running" || beat.status === "cut"
+      ? null
+      : workflowStepTime(beat.endMs - beat.startMs, m, locale);
   const enters = (startMs: number) =>
     startMs > props.openedAtMs ? FadeIn.duration(180) : undefined;
 
@@ -473,6 +479,7 @@ export function WorkflowTimeline(props: {
           beat.kind !== "wait" &&
           beat.kind !== "queue",
       );
+      const isCut = row.beats.some((beat) => beat.status === "cut");
       const startMs = Math.min(...row.beats.map((beat) => beat.startMs));
       const endMs = Math.max(...row.beats.map((beat) => beat.endMs));
       items.push({
@@ -491,13 +498,15 @@ export function WorkflowTimeline(props: {
                       ? "quiet"
                       : row.beats.some((beat) => beat.status === "failed")
                         ? "failed"
-                        : "done"
+                        : isCut
+                          ? "ended"
+                          : "done"
               }
               palette={palette}
               name={gt`${{ count: row.beats.length }} in parallel`}
               aside={null}
               verb={working ? gt`${{ count: running }} running` : null}
-              time={running > 0 ? null : workflowStepTime(endMs - startMs, m, locale)}
+              time={running > 0 || isCut ? null : workflowStepTime(endMs - startMs, m, locale)}
             />
             <BranchOut palette={palette} />
             <View>

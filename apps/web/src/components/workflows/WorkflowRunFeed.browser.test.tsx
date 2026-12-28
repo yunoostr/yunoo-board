@@ -232,6 +232,9 @@ it("says of a run cut off that resuming does the cut step again, and of no step 
     .toBeVisible();
   await expect.element(screen.getByText(WORKFLOW_RUN_CUT_OFF)).not.toBeInTheDocument();
   await expect.element(screen.getByText(/^Only the failed step runs again/)).toHaveLength(0);
+  // The step itself says so too, and no longer counts its time.
+  await expect.element(screen.getByText("cut off", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText(/^running/)).toHaveLength(0);
   await expect.element(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
   await expect.element(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
 });

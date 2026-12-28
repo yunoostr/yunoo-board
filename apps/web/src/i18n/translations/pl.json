@@ -576,6 +576,7 @@
   "7de68f22c8dcc0b9": "Twoja odpowiedź nie została przyjęta: wersja, według której działa to uruchomienie, nie jest jeszcze wczytana. Odpowiedz ponownie za chwilę.",
   "567efb954f9823af": "Twoja odpowiedź nie została przyjęta: to uruchomienie nie może być kontynuowane, bo wersja workflowu, według której działa, nie jest wczytana. Jej plik może być uszkodzony lub usunięty albo pliki workflowów są wyłączone. Pytanie pozostaje otwarte: odpowiedz, gdy workflow wróci, albo zatrzymaj uruchomienie.",
   "1560a58bf4798312": "To uruchomienie jest wstrzymane: Twoja odpowiedź zostanie zachowana, a uruchomienie ruszy dalej, gdy zostanie też wznowione.",
+  "87920397c2e5ad86": "przerwany",
   "10256428c985af64": "Wersji, według której działa to uruchomienie, przez pewien czas nie dało się wczytać i uruchomienie zostało przerwane. Samo nie ruszy dalej. Jeśli je wznowisz, będzie kontynuowane od miejsca, w którym było, a przerwany krok zostanie wykonany ponownie od początku. Możesz je też zatrzymać.",
   "1d4e445866a39eca": [
     "Przyjęto już inną odpowiedź na „",

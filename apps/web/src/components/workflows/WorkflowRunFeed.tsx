@@ -70,6 +70,7 @@ import {
   workflowRunAbout,
   workflowRunNow,
   workflowPausedDetail,
+  workflowStepCutText,
   workflowPauseUnreadText,
   workflowResumeInput,
   workflowRunShown,
@@ -385,6 +386,7 @@ export function WorkflowRunFeed({
             run,
             steps,
             children: workflowRunChildren(node, detail.data),
+            questions: node.questions,
             nowMs,
           }),
         );
@@ -1161,6 +1163,7 @@ function WorkflowTimeline({
           beat.kind !== "queue",
       );
       const failed = row.beats.some((beat) => beat.status === "failed");
+      const isCut = row.beats.some((beat) => beat.status === "cut");
       const asks = row.beats.some(
         (beat) => beat.status === "running" && node.questions.some((q) => q.name === beat.name),
       );
@@ -1183,7 +1186,9 @@ function WorkflowTimeline({
                         ? "quiet"
                         : failed
                           ? "failed"
-                          : "done"
+                          : isCut
+                            ? "ended"
+                            : "done"
                 }
                 pulse={startMs > openedAtMs}
                 draw={running === 0 && endMs > openedAtMs}
@@ -1202,11 +1207,13 @@ function WorkflowTimeline({
                 </span>
               ) : null}
               <span className="min-w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                {workflowStepTime(
-                  running > 0 ? wholeSeconds(endMs - startMs) : endMs - startMs,
-                  m,
-                  locale,
-                )}
+                {isCut
+                  ? null
+                  : workflowStepTime(
+                      running > 0 ? wholeSeconds(endMs - startMs) : endMs - startMs,
+                      m,
+                      locale,
+                    )}
               </span>
               <span aria-hidden className="hidden w-3 shrink-0 @2xl/feed:block" />
             </div>
@@ -1361,6 +1368,7 @@ function WorkflowBeatRow({
     ?.find((candidate) => candidate.instanceId === shell?.modelSelection.instanceId);
   const under = beat.status === "running";
   const failed = beat.status === "failed";
+  const isCut = beat.status === "cut";
   const said = workflowAgentSummary(beat).said;
   const answer = beat.kind === "ask" ? workflowAnswer(beat.result) : null;
   const sessionId = useEnvironmentSessionId(environmentId);
@@ -1406,6 +1414,7 @@ function WorkflowBeatRow({
     }
   })();
   const aside = (() => {
+    if (isCut) return workflowStepCutText(m);
     if (failed) return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (under) return null;
     switch (beat.kind) {
@@ -1448,7 +1457,9 @@ function WorkflowBeatRow({
               ? beat.kind === "sleep" || beat.kind === "wait" || beat.kind === "queue"
                 ? "quiet"
                 : "working"
-              : "done"
+              : isCut
+                ? "ended"
+                : "done"
       }
       enters={beat.startMs > openedAtMs}
       draw={!under && beat.endMs > openedAtMs}
@@ -1476,7 +1487,7 @@ function WorkflowBeatRow({
       }
       aside={aside}
       {...(failed ? { asideTone: "failed" as const } : {})}
-      duration={workflowStepTime(elapsedOf(beat), m, locale)}
+      duration={isCut ? null : workflowStepTime(elapsedOf(beat), m, locale)}
       selected={selected}
       current={current}
       onPick={onPick}
@@ -1643,6 +1654,9 @@ function WorkflowBeatCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const tries = beat.attempts > 1 ? ` · ${nthTry(beat.attempts, m)}` : "";
+  if (beat.status === "cut" && beat.kind !== "agent") {
+    return <Note label={beat.name}>{`${workflowStepCutText(m)}${tries}`}</Note>;
+  }
   switch (beat.kind) {
     case "agent":
       return (
@@ -1862,7 +1876,7 @@ function WorkflowAgentCard({
   const sub = [
     shell === null ? null : formatModelSlugName(shell.modelSelection.model),
     liveWord,
-    length,
+    beat.status === "cut" ? workflowStepCutText(m) : length,
     beat.attempts > 1 ? nthTry(beat.attempts, m) : null,
     elsewhere ? gt`on ${{ environment: threadOpen.label ?? threadEnvironmentId }}` : null,
   ]

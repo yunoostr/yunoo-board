@@ -761,7 +761,8 @@ const QUICK_STEP_MS = 1_000;
 export interface WorkflowBeat {
   readonly kind: WorkflowStep["kind"] | "run";
   readonly name: string;
-  readonly status: WorkflowStep["status"];
+  /** `cut` for a step its run was cut off in: it is no longer under way, and did not fail. */
+  readonly status: WorkflowStep["status"] | "cut";
   readonly attempts: number;
   /** A failure's reason, or when a sleep wakes. */
   readonly detail: string | null;
@@ -804,9 +805,14 @@ export interface WorkflowTimeline {
  * is. An invoked run takes the place of the two steps that started and awaited it.
  */
 export function buildWorkflowTimeline(input: {
-  readonly run: Pick<WorkflowRun, "runId" | "startedAt" | "endedAt">;
+  readonly run: Pick<
+    WorkflowRun,
+    "runId" | "startedAt" | "endedAt" | "status" | "detail" | "updatedAt"
+  >;
   readonly steps: ReadonlyArray<WorkflowStep>;
   readonly children: ReadonlyArray<WorkflowRun>;
+  /** The run's open questions: one asked and no longer open was answered. */
+  readonly questions: ReadonlyArray<Pick<WorkflowQuestion, "name">>;
   readonly nowMs: number;
 }): WorkflowTimeline {
   const childByStep = new Map(
@@ -841,7 +847,13 @@ export function buildWorkflowTimeline(input: {
       if (childByStep.has(step.name.slice(0, -"/start".length))) continue;
     }
     const stepStart = Date.parse(step.startedAt);
-    const stepEnd = step.endedAt === null ? nowMs : Date.parse(step.endedAt);
+    const isCut = isStepCutOff(step, input);
+    const stepEnd =
+      step.endedAt !== null
+        ? Date.parse(step.endedAt)
+        : isCut
+          ? Date.parse(input.run.updatedAt)
+          : nowMs;
     const childRun = step.kind === "wait" ? (childByStep.get(step.name) ?? null) : null;
     // A place given at once is bookkeeping too; a wait for one is a beat.
     const isBeat =
@@ -857,7 +869,7 @@ export function buildWorkflowTimeline(input: {
     const beat: WorkflowBeat = {
       kind: childRun === null ? step.kind : "run",
       name: step.name,
-      status: step.status,
+      status: isCut ? "cut" : step.status,
       attempts: step.attempts,
       detail: step.detail,
       failure: step.failure,
@@ -889,6 +901,29 @@ export function buildWorkflowTimeline(input: {
     endMs: Math.max(endMs, ...beats.map((beat) => beat.endMs), startMs + 1),
   };
 }
+
+/**
+ * Whether its run was cut off in this step. One that waits still does, unless what it waited for
+ * came: its question was answered, or its sleep was over before the run was paused.
+ */
+const isStepCutOff = (
+  step: WorkflowStep,
+  { run, questions }: Pick<Parameters<typeof buildWorkflowTimeline>[0], "run" | "questions">,
+) => {
+  if (step.status !== "running" || !isWorkflowRunCutOff(run)) return false;
+  switch (step.kind) {
+    case "step":
+    case "agent":
+      return true;
+    case "ask":
+      return !questions.some((question) => question.name === step.name);
+    case "sleep":
+      return step.detail !== null && Date.parse(step.detail) <= Date.parse(run.updatedAt);
+    case "wait":
+    case "queue":
+      return false;
+  }
+};
 
 /** When a beat stops overlapping what starts after it: one still under way never does. */
 const openEnd = (beat: WorkflowBeat) =>
@@ -1370,6 +1405,10 @@ export const workflowPausedDetail = (detail: string, resolve: M = mFallback): st
 /** Whether that is why it is paused. */
 export const isWorkflowRunCutOff = (run: Pick<WorkflowRun, "status" | "detail">) =>
   run.status === "paused" && run.detail === WORKFLOW_RUN_CUT_OFF;
+
+/** Said of the step a run was cut off in, in place of how long it took. */
+export const workflowStepCutText = (resolve: M = mFallback): string =>
+  resolve(msg({ context: "a workflow step stopped before its end" })`cut off`);
 
 /** Said beside a question of a paused run, whose answer alone does not make it go on. */
 export const workflowPausedQuestionText = (resolve: M = mFallback): string =>

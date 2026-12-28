@@ -349,6 +349,7 @@ describe("buildWorkflowTimeline", () => {
     const timeline = buildWorkflowTimeline({
       run: parent,
       children: [child],
+      questions: [],
       nowMs: Date.parse(at(10)),
       steps: [
         step("load", "step", at(0), at(0)),
@@ -408,6 +409,7 @@ describe("buildWorkflowTimeline", () => {
       buildWorkflowTimeline({
         run: run("r", { startedAt: at(0) }),
         children: [],
+        questions: [],
         nowMs: Date.parse(at(10)),
         steps: [
           step("lint", "agent", at(0), at(2), { status: "failed", detail: "timed out" }),
@@ -419,6 +421,35 @@ describe("buildWorkflowTimeline", () => {
     expect(workflowFlowFocus({ rows: caught, status: "paused", ended: false, questions: [] })).toBe(
       "pause",
     );
+  });
+
+  it("says which steps a run was cut off in, and leaves those that still wait", () => {
+    const cutOff = { status: "paused", detail: WORKFLOW_RUN_CUT_OFF, updatedAt: at(5) } as const;
+    const under = (name: string, kind: WorkflowStep["kind"], detail: string | null = null) =>
+      step(name, kind, at(1), null, { detail });
+    const { rows } = buildWorkflowTimeline({
+      run: run("r", { startedAt: at(0), ...cutOff }),
+      children: [],
+      questions: [{ name: "open" }],
+      nowMs: Date.parse(at(59)),
+      steps: [
+        step("done", "agent", at(0), at(1)),
+        under("write", "step"),
+        under("study", "agent"),
+        under("answered", "ask"),
+        under("open", "ask"),
+        under("nap over", "sleep", at(4)),
+        under("nap", "sleep", at(30)),
+        under("reply", "wait"),
+        under("place", "queue"),
+      ],
+    });
+    const cut = rows.flatMap((row) => (row.kind !== "quick" && row.status === "cut" ? [row] : []));
+    expect(cut.map(({ name }) => name)).toEqual(["write", "study", "answered", "nap over"]);
+    // Its time stopped with the run.
+    expect(cut[0]?.endMs).toBe(Date.parse(at(5)));
+    const stillUnder = rows.filter((row) => row.kind !== "quick" && row.status === "running");
+    expect(stillUnder).toHaveLength(4);
   });
 });
 

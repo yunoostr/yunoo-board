@@ -519,6 +519,7 @@
   "7de68f22c8dcc0b9": "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
   "567efb954f9823af": "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
   "1560a58bf4798312": "This run is paused: your answer is kept, and the run goes on once it is resumed too.",
+  "87920397c2e5ad86": "cut off",
   "10256428c985af64": "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
   "23eaf78cac5dfe48": [

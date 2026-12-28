@@ -11,7 +11,14 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale } from "gt-react";
-import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon, UserCheckIcon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  LoaderCircleIcon,
+  MinusIcon,
+  TriangleAlertIcon,
+  UserCheckIcon,
+  XIcon,
+} from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShell } from "~/state/entities";
@@ -34,7 +41,7 @@ import {
   waitsForPerson,
 } from "./automationRun.logic";
 import { isSaidDone, useFailureText } from "./automationRunText";
-import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import { isWorkflowRunCutOff, workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -169,6 +176,7 @@ export function AutomationLastRun(props: {
   const waiting = going && waitsForPerson(run.status, run.detail, current?.type);
   // A step that failed holds the run until someone resumes or stops it.
   const stuck = run.status === "paused";
+  const isCutOff = isWorkflowRunCutOff(run);
   const failed = graph.steps.find((step) =>
     detail.steps.some((each) => each.name === step.id && each.status === "failed"),
   );
@@ -290,6 +298,8 @@ export function AutomationLastRun(props: {
             <li key={line.id} className="flex items-center gap-2 text-muted-foreground">
               {line.status === "failed" ? (
                 <XIcon aria-hidden className="size-3.5 shrink-0 text-destructive-foreground" />
+              ) : line.status === "running" && isCutOff ? (
+                <MinusIcon aria-hidden className="size-3.5 shrink-0" />
               ) : line.status === "running" ? (
                 <LoaderCircleIcon aria-hidden className="size-3.5 shrink-0 animate-spin" />
               ) : (

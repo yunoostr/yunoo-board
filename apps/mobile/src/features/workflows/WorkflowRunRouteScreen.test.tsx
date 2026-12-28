@@ -100,7 +100,13 @@ vi.mock("./WorkflowStepCard", async () => {
     useWorkflowThreadOpener: () => () => null,
     workflowRunFeedOf: (node: { run: WorkflowRun }, detail: { steps: WorkflowStep[] }) =>
       buildWorkflowFeed(
-        buildWorkflowTimeline({ run: node.run, steps: detail.steps, children: [], nowMs: 0 }),
+        buildWorkflowTimeline({
+          run: node.run,
+          steps: detail.steps,
+          children: [],
+          questions: [],
+          nowMs: 0,
+        }),
       ),
   };
 });
