@@ -15,7 +15,6 @@ import {
   type AutomationProblem,
   automationProblems,
   type AutomationStep,
-  type AutomationSummary,
   type AutomationTryItem,
   type AutomationTryResult,
   AutomationId,
@@ -85,7 +84,13 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
-import { readsLater, useLostText, useQueueFullText, useReleasingText } from "./automationHeld";
+import {
+  readsLater,
+  useLostText,
+  useQueueFullText,
+  useReleasingText,
+  type Waiting,
+} from "./automationHeld";
 import {
   afterSaves,
   ANSWER_WITHIN_MS,
@@ -1209,7 +1214,7 @@ export function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
-  const lostBy = (told: AutomationSummary | undefined) =>
+  const lostBy = (told: Waiting | undefined) =>
     lostText({
       summary: told,
       published: published.graph,
@@ -1222,10 +1227,11 @@ export function Editor(props: {
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy || moving !== null) return null;
     setBusy(true);
-    // Read now: the list on screen may be half a minute old, and more may wait since.
+    // Read now when it would drop what waits: the list on screen may be half a minute old.
+    const drops = lostBy({ ...summary, heldStarts: 1, waitingCalls: 1 }) !== null;
     const [reach, told] = await Promise.all([
       internetText({ id, internet: published.internet }, graph),
-      answeredWithin(readList({ environmentId, input: {} }), ANSWER_WITHIN_MS, null),
+      drops ? answeredWithin(readList({ environmentId, input: {} }), ANSWER_WITHIN_MS, null) : null,
     ]);
     setBusy(false);
     const lost =
