@@ -123,7 +123,7 @@ export const TurnWatch = Schema.Struct({
     quietMs: Schema.optional(Schema.Number),
     owesOutput: Schema.Boolean,
     onFailure: Schema.Literals(["pause", "return"]),
-    /** How much time off in all, since the turn started, makes a person hear that it is waited for. */
+    /** How much time off in all, since `startedAt`, makes a person hear that it is waited for. */
     awayAtMostMs: Schema.optional(Schema.Number),
   }),
 });
@@ -131,9 +131,14 @@ export type TurnWatch = typeof TurnWatch.Type;
 
 /** How a watched turn ended: its result, or why it could not be read, which pauses the run. */
 export const TurnEnd = Schema.Union([
-  Schema.Struct({ result: AgentResult }),
+  Schema.Struct({
+    result: AgentResult,
+    /** What is left of the time its machine may be off, for the turns that follow. Can be spent. */
+    awayLeftMs: Schema.optional(Schema.Number),
+  }),
   Schema.Struct({
     lost: Schema.String,
+    awayLeftMs: Schema.optional(Schema.Number),
     /** The machine that was off for too long. */
     off: Schema.optional(Schema.String),
   }),
@@ -149,10 +154,15 @@ const escapedData = (quoted: string) =>
 
 // A question nobody answers stops the agent after this, whatever its step's limit.
 const UNANSWERED_MS = 24 * 60 * 60_000;
-/** How long a machine may be off, once its turn started, before the run pauses to say so. */
+/** How long a bot's machine may be off in all before the run pauses. Only a person's resume renews it. */
 const AWAY_AT_MOST = Duration.days(7);
 /** A machine off as a turn was to start is looked for again after this, and then as often as others. */
 const BACK_CHECK_MS = 5_000;
+/**
+ * How long a machine must be found off, since it last answered or this server started, before it is
+ * off for too long: the time counted may be one in which nobody looked, or be spent already.
+ */
+const AWAY_AT_LEAST_MS = 60 * 60_000;
 
 /** Sent to a thread whose turn a restart of its machine cut, once a person resumed the run. */
 const CONTINUE_AFTER_CUT =
@@ -207,11 +217,32 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
             })),
           ),
     );
+  const isOffTooLong = (awayMs: number, foundOffMs: number) =>
+    foundOffMs >= AWAY_AT_LEAST_MS && awayMs >= (watch.awayAtMostMs ?? Number.POSITIVE_INFINITY);
+  const offTooLong = (
+    off: string,
+  ): AgentResult | { readonly lost: string; readonly off: string } => {
+    const lost = `${off} could not be reached for more than ${Duration.toDays(AWAY_AT_MOST)} days in all`;
+    if (watch.onFailure === "pause") {
+      const doubt =
+        turn.away === undefined
+          ? "the agent may still be at work there"
+          : "has not confirmed that the agent got its instructions";
+      return { lost: `${lost}, and ${doubt}`, off };
+    }
+    // A turn that was to start was never sent there, or its watch would pause.
+    const detail =
+      turn.away === undefined ? `${lost}, and the agent may still be at work there` : lost;
+    return { ending: "stopped", detail, reply: "" };
+  };
   const settled = Effect.gen(function* () {
     if (turn.away !== undefined) {
       let machine: string | undefined = turn.away;
+      const from = yield* Clock.currentTimeMillis;
       for (let looks = 0; machine !== undefined; looks++) {
-        yield* onAway(machine);
+        const awayMs = yield* onAway(machine);
+        const now = yield* Clock.currentTimeMillis;
+        if (isOffTooLong(awayMs, now - from)) return offTooLong(machine);
         yield* Effect.sleep(Duration.millis(looks === 0 ? BACK_CHECK_MS : ASK_CHECK_MS));
         machine = yield* agents.asked(threadOf, 0).pipe(
           Effect.map((asked) => asked.away),
@@ -226,6 +257,7 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
     const timeoutMs = watch.timeoutMs ?? Number.POSITIVE_INFINITY;
     let asking = false;
     const outages = makeOutages();
+    let answeredAt = yield* Clock.currentTimeMillis;
     let last: Effect.Success<ReturnType<typeof agents.asked>> = { waitedMs: 0, waitingSince: null };
     // How the time ran out: the step's limit, or a question nobody answered for a day.
     const timeUp = Effect.gen(function* () {
@@ -242,12 +274,8 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
         }
         const now = yield* Clock.currentTimeMillis;
         outages.seen(awayMs, now);
-        if (
-          asked.away !== undefined &&
-          awayMs >= (watch.awayAtMostMs ?? Number.POSITIVE_INFINITY)
-        ) {
-          return { off: asked.away };
-        }
+        if (asked.away === undefined) answeredAt = now;
+        else if (isOffTooLong(awayMs, now - answeredAt)) return { off: asked.away };
         // Nobody could answer while the machine could not be reached.
         if (
           asked.waitingSince !== null &&
@@ -266,13 +294,7 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
       timeUp.pipe(Effect.map((why) => ({ why }))),
     );
     if ("ended" in result) return result.ended;
-    if (typeof result.why === "object") {
-      const { off } = result.why;
-      const lost = `${off} could not be reached for more than ${Duration.toDays(AWAY_AT_MOST)} days in all, and the agent may still be at work there`;
-      return watch.onFailure === "pause"
-        ? { lost, off }
-        : { ending: "stopped" as const, detail: lost, reply: "" };
-    }
+    if (typeof result.why === "object") return offTooLong(result.why.off);
     const limit = Duration.millis(timeoutMs);
     // A stop that still fails pauses the run, so resuming tries the stop again. A step that
     // returns its failure says the turn may still be running.
@@ -313,6 +335,16 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
   return yield* settled.pipe(
     Effect.map((end): TurnEnd => ("lost" in end ? end : { result: end })),
     Effect.catch((error) => Effect.map(reasonOf(error), (lost): TurnEnd => ({ lost }))),
+    Effect.flatMap((end) => {
+      const { awayAtMostMs } = watch;
+      // One given up as off stays so while the run is paused: a person's resume renews its time.
+      if (turn.bot === undefined || awayAtMostMs === undefined) return Effect.succeed(end);
+      if ("lost" in end && end.off !== undefined) return Effect.succeed(end);
+      return Effect.map(onAway(undefined), (awayMs): TurnEnd => ({
+        ...end,
+        awayLeftMs: awayAtMostMs - awayMs,
+      }));
+    }),
   );
 });
 
@@ -412,11 +444,8 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
                 turn.away !== undefined && turn.threadId !== "" ? null : turn.turnId,
               ),
         ),
-        // Its time counts from a turn that started, not from one its machine was off for.
         Effect.flatMap((turn) =>
-          Effect.map(Clock.currentTimeMillis, (now): AgentTurn =>
-            turn.away === undefined ? { ...turn, startedAt: now } : turn,
-          ),
+          Effect.map(Clock.currentTimeMillis, (now): AgentTurn => ({ ...turn, startedAt: now })),
         ),
         // No machine, no project, no link: for a step that takes failure as an answer, that is one.
         // One that may be at work already is for a person to settle, whatever the step takes.
@@ -439,6 +468,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             })),
         ),
       );
+  // What is left of the time the bot's machine may be off, in all the turns of the step.
+  let awayLeftMs = Duration.toMillis(AWAY_AT_MOST);
+  /** A person resumed the run: its machine has the whole time again. */
+  const renewAway = () => {
+    awayLeftMs = Duration.toMillis(AWAY_AT_MOST);
+  };
   /**
    * The turn's result. The engine watches the turn outside the run and wakes the run once it
    * ends, so an engine that stops while an agent works is not held up by it.
@@ -451,7 +486,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     /** How long the step stood paused, which its limit does not count. */
     pausedMs = 0,
   ) {
-    const watchFrom = (awayMs: number) =>
+    const watchFrom = (awayMs: number, isSent: boolean) =>
       encodeWatch({
         agent: {
           step: name,
@@ -460,8 +495,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           timeoutMs: timeoutMs === undefined ? undefined : timeoutMs + pausedMs,
           quietMs: quiet === undefined ? undefined : Duration.toMillis(quiet),
           owesOutput: outputSchema !== undefined,
-          onFailure,
-          awayAtMostMs: awayMs + Duration.toMillis(AWAY_AT_MOST),
+          // One that may be at work already is for a person to settle, whatever the step takes.
+          onFailure: isSent ? "pause" : onFailure,
+          awayAtMostMs: awayMs + awayLeftMs,
         },
       }).pipe(Effect.orDie, Effect.map(WorkflowStore.jsonText));
     for (let lost = 0; ; lost++) {
@@ -475,12 +511,21 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         Opened,
         Effect.gen(function* () {
           yield* run.store.runStatus(run.runId, "waiting", `agent ${name}`);
-          // Its machine has the whole time from now on. What it was off for until now, with the
-          // pause it may have been off in, is behind.
+          // What its machine was off for until now is behind, with the pause it may have been off in.
           const awayMs =
             startedAt === undefined
               ? 0
               : yield* run.store.runAway(run.runId, name, undefined, startedAt);
+          // Also one sent by a server that stopped before it could say so.
+          const isSent =
+            turn.away !== undefined &&
+            (turn.turnId !== "" ||
+              (yield* run.store.runningThreads(run.runId)).some(
+                (each) =>
+                  each.name === name &&
+                  each.turn.sent !== undefined &&
+                  each.turn.sent.answered !== true,
+              ));
           yield* run.store.waitOpened({
             runId: run.runId,
             name: at,
@@ -489,7 +534,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             token,
             schemaJson: NOTHING_FITS,
             requestJson: null,
-            watchJson: yield* watchFrom(awayMs),
+            watchJson: yield* watchFrom(awayMs, isSent),
             deadline: null,
           });
           yield* run.watchTurn(at);
@@ -500,6 +545,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       const woke = yield* DurableDeferred.await(wake);
       const end = yield* Effect.orDie(decodeTurnEnd(woke.value));
       yield* Activity.make({ name: `${at}/close`, execute: run.store.waitClosed(run.runId, at) });
+      awayLeftMs = end.awayLeftMs ?? awayLeftMs;
       if ("result" in end) return end.result;
       // Fails the first time it is reached, which pauses the run here. Resuming the run reaches
       // it again, and the turn is watched once more.
@@ -517,17 +563,25 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
                   ? end.lost
                   : new StepFailure({
                       reason: end.lost,
-                      failure: { code: "agentMachineOff", name: end.off },
+                      failure: {
+                        code: "agentMachineOff",
+                        name: end.off,
+                        ...(turn.away === undefined ? {} : { notConfirmed: true }),
+                      },
                       held: true,
                     }),
               ),
         ).pipe(Effect.asVoid),
       );
+      // Any other loss is one that Yunoo may have resumed by itself.
+      if (end.off !== undefined) renewAway();
     }
   });
   /**
    * Starts a turn. While its bot's machine is off the run waits, and the same start is asked for
-   * once it is back: it carries the same key, so one that did arrive is not made twice.
+   * once it is back: it carries the same key, so one that did arrive is not made twice. A step
+   * that takes failure as an answer has one when the machine stays off for too long, if nothing was
+   * sent there.
    */
   const started = Effect.fn("workflow.agent.started")(function* (
     action: string,
@@ -536,7 +590,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   ) {
     let turn = yield* journaled(run, name, action, AgentTurn, begin);
     for (let waits = 0; turn.away !== undefined; waits++) {
-      yield* ended(turn, startedAt, `${action}/away/${waits}`);
+      // A wait before the step's first turn counts from itself.
+      const back = yield* ended(turn, startedAt ?? turn.startedAt, `${action}/away/${waits}`);
+      if (back.ending === "stopped") return { threadId: "", turnId: "", failed: back.detail };
       turn = yield* journaled(run, name, `${action}/again/${waits}`, AgentTurn, begin);
     }
     return turn;
@@ -609,6 +665,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             });
           }),
         );
+        renewAway();
         const next = yield* started(
           `${at}/start`,
           undefined,
@@ -765,6 +822,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       // Resuming starts the agent's job again from the top, which is a person's call.
       true,
     );
+    renewAway();
   }
 });
 
@@ -793,7 +851,8 @@ export const agent = Object.assign(orPause, {
   /**
    * For a workflow that decides for itself what a failed agent means: another model, another
    * machine, or stop. An agent that could not be started, died twice, ran out of time or never
-   * gave its result comes back as `failed` with the reason, and the run goes on.
+   * gave its result comes back as `failed` with the reason, and the run goes on. One that may have
+   * started on a linked machine pauses the run instead.
    */
   try: <A = string, I = string>(
     name: string,

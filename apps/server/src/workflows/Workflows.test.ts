@@ -2325,6 +2325,41 @@ it.effect("a question gets its day to be answered while its machine can be reach
   }),
 );
 
+it.effect("a step that takes failure as an answer has one when its machine is never back", () =>
+  Effect.gen(function* () {
+    const from = yield* Clock.currentTimeMillis;
+    const agents = WorkflowAgents.of({
+      start: () => Effect.die("the machine is off"),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null, away: "Mac" }),
+      result: () => Effect.never,
+      interrupt: () => Effect.die("nothing is known to stop"),
+    });
+    const settling = yield* settleTurn(
+      {
+        agent: {
+          step: "write",
+          turn: { threadId: "", turnId: "", environment: "mac", bot: "hugo", away: "Mac" },
+          startedAt: from,
+          owesOutput: false,
+          onFailure: "return",
+          awayAtMostMs: 7 * 24 * 60 * 60_000,
+        },
+      },
+      undefined,
+      () => Effect.map(Clock.currentTimeMillis, (now) => now - from),
+    ).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+    yield* TestClock.adjust("6 days");
+    assert.isUndefined(settling.pollUnsafe());
+    yield* TestClock.adjust("2 days");
+    const end = yield* Fiber.join(settling);
+    assert.deepInclude("result" in end ? end.result : {}, {
+      ending: "stopped",
+      detail: "Mac could not be reached for more than 7 days in all",
+    });
+  }),
+);
+
 it.effect("two agents run side by side, and one past its time limit is stopped", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();

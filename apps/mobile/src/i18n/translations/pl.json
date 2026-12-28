@@ -15911,6 +15911,11 @@
   "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
   "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
   "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
+  "5910e3d8b2c6c044": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni i nie ma potwierdzenia, że agent dostał swoje instrukcje."
+  ],
   "e57ee016b72b18aa": [
     "Z ",
     ["machine"],
@@ -15937,6 +15942,11 @@
   "dedd3b37dbfd36d5": ["wątku bota nie ma już na ", ["machine"]],
   "b9ad3aa45f6882e8": ["wątek bota na ", ["machine"], " toczył się dalej bez tego przebiegu"],
   "f22ae03612a00bed": [["machine"], " uruchomiono ponownie, co przerwało pracę bota."],
+  "0764d5b3a7f114a6": [
+    "Z ",
+    ["machine"],
+    " nie było połączenia przez łącznie ponad 7 dni i nie ma potwierdzenia, że bot dostał swoje instrukcje."
+  ],
   "550f7f21a563e59d": [
     "Z ",
     ["machine"],

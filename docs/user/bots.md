@@ -97,7 +97,7 @@ Only the skills you turned on are available to the bot. Any other skill Yunoo kn
 
 ### Memory
 
-When a bot learns a preference, a decision or a lesson, it calls the `remember` tool with a topic and a note. Yunoo writes the note to `memory/<date>-<topic>.md` and adds a line at the top of `MEMORY.md`, the index the bot reads at the start of each task. A bot can hold 500 notes; past that it has to update an existing one. The **Memory** tab on the bot's page shows what it has kept.
+When a bot learns a preference, a decision or a lesson, it calls the `remember` tool with a topic and a note. Yunoo writes the note to `memory/<date>-<topic>.md` and adds a line at the top of `MEMORY.md`, the index the bot reads at the start of each task. A bot can hold 500 notes; past that it has to update an existing one. The **Memory** tab on the bot's page shows what it has kept. In a step sent from a linked machine without Full access, `remember` is refused: see [Link another environment](./remote-access.md#link-another-environment).
 
 ### Main chat
 
