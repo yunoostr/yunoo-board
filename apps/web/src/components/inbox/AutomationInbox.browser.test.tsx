@@ -1269,6 +1269,29 @@ it("leads from a paused workflow to its run, even once it is put away", async ()
     .toBeVisible();
 });
 
+it("says which machine a run waits for in the app's own words, and nothing of who closed it", async () => {
+  const waits = {
+    ...approval(),
+    kind: "message",
+    text: "What the server says in English",
+    waitsFor: { machine: "Studio" },
+  } as AutomationInboxItem;
+  const detail = (item: AutomationInboxItem) => (
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />
+  );
+  await using screen = await render(detail(waits));
+  await expect
+    .element(screen.getByRole("heading", { name: /^Waiting for Studio, which is off/ }))
+    .toBeVisible();
+  await screen.rerender(detail({ ...waits, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect.element(screen.getByText("This message is put away.")).toBeVisible();
+});
+
 it("says where a bot may still be at work, how to stop it, and that a person said it has", async () => {
   const working = {
     ...approval(),

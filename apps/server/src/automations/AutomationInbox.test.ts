@@ -266,6 +266,45 @@ it.effect("a bot of a workflow that an automation started is told by that automa
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("a run that waits for a machine says so no more once it stops or ends", () =>
+  Effect.gen(function* () {
+    const id = yield* created;
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    const sql = yield* SqlClient.SqlClient;
+    for (const run of ["j1", "j2", "j3"]) {
+      yield* sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status, detail,
+          input_json, started_at, updated_at
+        ) VALUES (
+          ${run}, ${Automations.workflowName(id)}, 1, 'test', ${run}, ${run}, 'waiting',
+          ${"away say\nMac"}, '{}', '1970-01-01T00:00:00.000Z', '1970-01-01T00:00:00.000Z'
+        )
+      `;
+      yield* sql`INSERT INTO workflow_marks (run_id, name, count) VALUES (${run}, 'away-since:say', 1)`;
+    }
+    const waiting = Effect.gen(function* () {
+      const [list] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+      return list!.items
+        .flatMap((item) =>
+          item.kind === "message" && item.waitsFor !== undefined && item.doneAt === null
+            ? [item.runId]
+            : [],
+        )
+        .toSorted();
+    });
+    yield* TestClock.adjust("2 hours");
+    yield* inbox.waitingForMachines(DateTime.formatIso(yield* DateTime.now));
+    assert.deepStrictEqual(yield* waiting, ["j1", "j2", "j3"]);
+
+    // At once, not at the next look: the message that it stopped is the one to read.
+    yield* stops(id, "j1", { failure: { code: "agentMachineOff", name: "Mac" } });
+    assert.deepStrictEqual(yield* waiting, ["j2", "j3"]);
+    yield* yield* inbox.closeRun("j2");
+    assert.deepStrictEqual(yield* waiting, ["j3"]);
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("what was being written, or how an outage is worded, makes no other cause", () =>
   Effect.gen(function* () {
     const id = yield* created;

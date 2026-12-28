@@ -1246,6 +1246,12 @@ const make = Effect.gen(function* () {
             run_id = excluded.run_id, step = excluded.step, body_json = excluded.body_json,
             created_at = excluded.created_at, done_at = NULL
         `;
+        // It stopped: it no longer goes on by itself once the machine it waited for is back.
+        yield* sql`
+          UPDATE automation_inbox SET done_at = ${now}
+          WHERE run_id = ${runId} AND done_at IS NULL
+            AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+        `;
         return Effect.asVoid(tell);
       },
       Effect.mapError(failed("write")),

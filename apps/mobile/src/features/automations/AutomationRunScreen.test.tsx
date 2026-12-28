@@ -514,6 +514,48 @@ it("leads from the approval it waits for to the request of this run, not of anot
   });
 });
 
+describe("a run that waits for a machine that is off", () => {
+  const study = { id: "study", title: "Study it", type: "bot", bot: "hugo", environment: "studio" };
+  beforeEach(() => {
+    server.source = {
+      ...source,
+      graph: { ...source.graph, steps: [study], links: [{ from: "trigger", to: "study" }] },
+    } as AutomationRunSource;
+    server.detail = {
+      run: run({ status: "waiting", detail: "away study\nStudio", pauses: 0 }),
+      references: [],
+      steps: [step("study", { kind: "agent", status: "running", endedAt: null })],
+    };
+  });
+
+  it("says which one, and is stopped once, after a question", async () => {
+    using screen = mount();
+    expect(screen.page.textContent).toContain("Waiting for Studio, which is off.");
+    expect(screen.page.textContent).not.toContain("running");
+    expect(screen.button("Resume or stop it")).toBeUndefined();
+    await screen.tap("Stop this run", 2);
+    expect(server.alert).toHaveBeenCalledOnce();
+    expect(server.alert.mock.calls[0]?.[1]).toContain("may still be at work on Studio");
+    await answer("Cancel");
+    expect(server.sent).toEqual([]);
+    await screen.tap("Stop this run");
+    await answer("Stop here");
+    expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1" } }]);
+    expect(server.refresh).toHaveBeenCalled();
+  });
+
+  it("says when no answer came, and asks nothing of a machine that is away", async () => {
+    using screen = mount();
+    server.does["stop"] = () => refused(new Error("The connection dropped"));
+    await screen.tap("Stop this run");
+    await answer("Stop here");
+    expect(server.alert).toHaveBeenLastCalledWith("No answer came", expect.any(String));
+    server.machine = { ...server.machine!, isAway: true } as EnvironmentAutomations;
+    screen.render();
+    expect(screen.button("Stop this run").disabled).toBe(true);
+  });
+});
+
 it("tells a run no longer kept from one that could not be read", async () => {
   server.failure = new AutomationRunError({ problem: "This run is no longer kept." });
   using screen = mount();

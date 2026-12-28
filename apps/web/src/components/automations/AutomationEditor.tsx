@@ -478,10 +478,7 @@ export function Editor(props: {
   /** Deleted: nothing more is saved, and leaving asks nothing. */
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const bots = useStepBots(
-    environmentId,
-    graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
-  );
+  const bots = useStepBots(environmentId, graph.steps);
   const task = useTaskInTab(environmentId, summary, published.graph);
   const promptStep = graph.steps.find((step) => step.type === "prompt");
   const access = useAccessWhenRun(environmentId, bots, task, promptStep);

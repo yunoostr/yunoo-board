@@ -1,3 +1,4 @@
+import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import {
   AutomationBotResult,
   AutomationPromptResult,
@@ -113,7 +114,9 @@ export function useRunDetail(environmentId: EnvironmentId, runId: string) {
           threadId: ThreadId.make(working.threadId),
         },
   );
-  if (detail === null || working === undefined || thread === null) return { ...query, detail };
+  // Its machine is off: what the thread was last known to do is from before.
+  if (detail === null || workflowWaitsFor(detail.run) !== null) return { ...query, detail };
+  if (working === undefined || thread === null) return { ...query, detail };
   const asks = thread.hasPendingUserInput || thread.hasPendingApprovals;
   return {
     ...query,

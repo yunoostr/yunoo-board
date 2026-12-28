@@ -94,6 +94,8 @@ vi.mock(import("~/state/bots"), async (original) => ({
   useBotLayouts: () => [],
 }));
 
+vi.mock(import("~/state/linkedMachines"), () => ({ useLinkedMachines: () => new Map() }));
+
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => atelier,
@@ -746,6 +748,83 @@ it("asks again when the run went on while its stop was being confirmed", async (
   ]);
 });
 
+const study = {
+  id: "study",
+  title: "Relire",
+  type: "bot",
+  bot: "hugo",
+  environment: "studio",
+} satisfies AutomationRunSource["graph"]["steps"][number];
+const atWork = (detail: string, over: Partial<WorkflowRunDetail["run"]> = {}) =>
+  ran("waiting", [step("study", { kind: "agent", status: "running", endedAt: null })], {
+    detail,
+    ...over,
+  });
+
+it("says which machine a run waits for, and stops it once asked", async () => {
+  await using _window = await seed();
+  server.source = {
+    ...source(),
+    graph: { ...source().graph, steps: [study], links: [{ from: "trigger", to: "study" }] },
+  };
+  server.detail = atWork("away study\nStudio");
+  await using screen = await withDialog();
+  const status = screen.getByRole("status");
+  await expect.element(status.getByText(/^Waiting for Studio, which is off/)).toBeVisible();
+  await expect.element(card(screen, /Relire.*Waiting for Studio, which is off/)).toBeVisible();
+  await expect.element(screen.getByText(/at work/)).not.toBeInTheDocument();
+  await userEvent.click(card(screen, /Relire/));
+  await expect.element(panel().getByText(/^Studio is off/)).toBeVisible();
+
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/may still be at work on Studio/)).toBeVisible();
+  await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+  await expect.element(question).not.toBeInTheDocument();
+  expect(server.asked).toEqual([]);
+
+  server.refuse = true;
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+
+  server.refuse = false;
+  server.onAsk = () => nowRan(ran("cancelled", [], { endedAt: at(24, 16, 3) }));
+  await userEvent.click(status.getByRole("button", { name: "Stop" }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText(/^This run was stopped before the end/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const asked = { what: "cancel", input: { runId: "run-1" } };
+  expect(server.asked).toEqual([asked, asked]);
+});
+
+it("can be stopped at work, and says so in its history while it waits for a machine", async () => {
+  await using _window = await seed();
+  server.source = {
+    ...source(),
+    graph: { ...source().graph, steps: [study], links: [{ from: "trigger", to: "study" }] },
+  };
+  server.detail = atWork("agent study");
+  server.pages[""] = {
+    next: null,
+    entries: [
+      line("run-3", at(24, 14), { status: "waiting", detail: "away study\nStudio" }),
+      line("run-2", at(24, 13), { status: "waiting", detail: "agent study" }),
+    ],
+  };
+  await using screen = await withDialog();
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
+  const question = screen.getByRole("alertdialog");
+  await expect.element(question.getByText(/may be done all the same/)).toBeVisible();
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await vi.waitFor(() =>
+    expect(server.asked).toEqual([{ what: "cancel", input: { runId: "run-1" } }]),
+  );
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("Waiting for Studio, which is off")).toBeVisible();
+  await expect.element(history.getByText("A bot is at work")).toBeVisible();
+});
+
 it("says what a service refused, in its words, and that nothing was written", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({
@@ -948,6 +1027,9 @@ it("says a run has stopped when none of its steps failed, and where to resume it
   await expect
     .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
     .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
+  await expect
+    .element(screen.getByRole("status").getByRole("button", { name: "Stop" }))
+    .toBeEnabled();
   await expect.element(card(screen, /Poser les questions.*Stopped here/)).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
 

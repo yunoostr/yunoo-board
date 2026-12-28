@@ -11145,6 +11145,19 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
+  "6d7fffa28578a614": ["wartet auf ", ["machine"], ", der Rechner ist aus"],
+  "458d08077674d2a1": [
+    "Wartet auf ",
+    ["machine"],
+    ", der Rechner ist aus. Der Lauf geht von selbst weiter, sobald er wieder da ist."
+  ],
+  "defa206fa84fe475": [
+    "Sein Bot arbeitet vielleicht noch auf ",
+    ["machine"],
+    ", der Rechner ist aus."
+  ],
+  "b231efb274a0b4f9": "Was er gerade tut, wird vielleicht trotzdem ausgeführt.",
+  "904661024c1100b4": "Diesen Lauf stoppen",
   "e5edc6e20534ba24": "wartet, bis sie an der Reihe ist",
   "4ec6ceda1d2dd6f9": "vor dem Ende angehalten",
   "5b48d414b9fa23be": [["problem"], ", neuer Versuch ", ["when"]],

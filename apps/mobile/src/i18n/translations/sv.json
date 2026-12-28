@@ -11042,6 +11042,19 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " har arbetat"],
   "c4e29c2e9cb5becc": "en bot arbetar",
+  "6d7fffa28578a614": ["väntar på ", ["machine"], ", som är avstängd"],
+  "458d08077674d2a1": [
+    "Väntar på ",
+    ["machine"],
+    ", som är avstängd. Körningen fortsätter av sig själv när den är tillbaka."
+  ],
+  "defa206fa84fe475": [
+    "Dess bot kanske fortfarande arbetar på ",
+    ["machine"],
+    ", som är avstängd."
+  ],
+  "b231efb274a0b4f9": "Det den gör nu kan bli gjort ändå.",
+  "904661024c1100b4": "Stoppa den här körningen",
   "e5edc6e20534ba24": "väntar på sin tur",
   "4ec6ceda1d2dd6f9": "stoppades före slutet",
   "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
