@@ -4475,10 +4475,22 @@ const make = Effect.gen(function* () {
               event.payload.type === "run_interrupt_request" &&
               event.payload.providerTurnId !== null),
         )?.event.runId;
+        const isRemovedFromQueue =
+          target.thread.queue?.hold.type === "removed" ||
+          stopped.storedEvents.some(
+            ({ event }) =>
+              event.type === "thread.metadata-updated" &&
+              event.payload.queue?.hold.type === "removed",
+          );
         return {
           threadId: input.threadId,
           runId: interrupted ?? null,
-          status: interrupted === undefined ? "no_active_run" : "interrupt_requested",
+          status:
+            interrupted !== undefined
+              ? "interrupt_requested"
+              : isRemovedFromQueue
+                ? "removed_from_queue"
+                : "no_active_run",
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       const dispatchLimit = yield* DispatchModeLimit;
@@ -4515,11 +4527,11 @@ const make = Effect.gen(function* () {
                 ),
           ),
         );
-      if (result.type === "no_active_run") {
+      if (result.type === "no_active_run" || result.type === "removed_from_queue") {
         return {
           threadId: input.threadId,
           runId: null,
-          status: "no_active_run",
+          status: result.type,
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       return {

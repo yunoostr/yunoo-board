@@ -54,6 +54,8 @@ interface World {
   readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
   readonly prepared: Array<RunId>;
   limit: number | undefined;
+  /** Runs inside each preparation, before it ends. */
+  whilePreparing: Effect.Effect<void>;
 }
 
 const makeWorld = Effect.gen(function* () {
@@ -65,6 +67,7 @@ const makeWorld = Effect.gen(function* () {
     turns: yield* Ref.make<ReadonlyArray<CapturedTurn>>([]),
     prepared: [],
     limit: undefined,
+    whilePreparing: Effect.void,
   } satisfies World as World;
 });
 
@@ -82,6 +85,7 @@ const layerServer = (world: World, workspace: "ready" | "never-ready" | "refused
         prepareRun: ({ commandId, threadId, runId }) =>
           Effect.gen(function* () {
             world.prepared.push(runId);
+            yield* world.whilePreparing;
             if (workspace === "never-ready") return;
             yield* threads.dispatch(
               workspace === "ready"
@@ -445,6 +449,142 @@ it.effect("never starts a thread that was removed or deleted while it waited", (
         threadId: thread("removed"),
       }).pipe(Effect.flip);
       assert.include(String(late.cause), "it started");
+    }),
+  ),
+);
+
+const stop = (name: string) =>
+  dispatch({ type: "thread.stop", commandId: commandId(), threadId: thread(name) });
+
+it.effect("starts none of the threads that were stopped while they waited", () =>
+  onServer((world) =>
+    Effect.gen(function* () {
+      const names = ["a", "b", "c", "d", "e"];
+      yield* Effect.forEach(names, (name) => create(name));
+      yield* boot;
+      // Each of the first three gives its place back before the waiting ones are stopped.
+      yield* Effect.forEach(names, stop);
+      yield* boot;
+      for (const name of ["d", "e"]) {
+        assert.deepEqual(yield* runsOf(name), [], name);
+        assert.deepEqual(yield* holdOf(name), { type: "removed" }, name);
+        assert.deepEqual(yield* promptsOf(world, name), [], name);
+      }
+      // The prompt is kept: a person can still start it.
+      yield* startNow("d");
+      yield* boot;
+      assert.deepEqual(yield* promptsOf(world, "d"), ["Do d"]);
+    }),
+  ),
+);
+
+it.effect("stops every thread, waiting or started, while the queue moves", () =>
+  onServer((world) =>
+    Effect.gen(function* () {
+      const names = ["a", "b", "c", "d", "e"];
+      yield* Effect.forEach(names, (name) => create(name));
+      yield* Effect.all([advance, ...names.map(stop), advance], { concurrency: "unbounded" });
+      yield* boot;
+      for (const name of names) {
+        const runs = yield* runsOf(name);
+        if (runs.length === 0) assert.deepEqual(yield* holdOf(name), { type: "removed" }, name);
+        else assert.deepEqual(runs, ["interrupted"], name);
+        assert.deepEqual(yield* promptsOf(world, name), [], name);
+      }
+    }),
+  ),
+);
+
+it.effect("says that an interrupted or force stopped thread left the queue", () =>
+  onServer(() =>
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      yield* create("first");
+      yield* create("second", ["first"]);
+      yield* create("third", ["first"]);
+      const request = { projectId, commandId: commandId(), threadId: thread("second") };
+      // The same request again gets the same answer.
+      for (const input of [request, request, { ...request, commandId: commandId() }]) {
+        assert.equal((yield* threads.interruptThread(input)).type, "removed_from_queue");
+      }
+      yield* threads.forceStopThread({ threadId: thread("third") });
+      yield* settle("first");
+      yield* advance;
+      for (const name of ["second", "third"]) {
+        assert.deepEqual(yield* runsOf(name), [], name);
+        assert.deepEqual(yield* holdOf(name), { type: "removed" }, name);
+      }
+    }),
+  ),
+);
+
+it.effect("does not settle a thread by itself while a queued one waits for it", () =>
+  onServer(() =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const candidates = Effect.map(store.getSettlementCandidates(), (rows) =>
+        rows.map((row) => row.id),
+      );
+      const autoSettle = (name: string) =>
+        Effect.flatMap(store.getThread(thread(name)), ({ updatedAt }) =>
+          dispatch({
+            type: "thread.auto-settle",
+            commandId: commandId(),
+            threadId: thread(name),
+            snapshotAt: updatedAt,
+          }),
+        );
+      yield* create("failing");
+      yield* create("done");
+      yield* create("after-failing", ["failing"]);
+      yield* create("after-done", ["done"]);
+      yield* advance;
+      yield* endTurn("failing", "failed");
+      yield* endTurn("done");
+      assert.deepEqual(yield* candidates, []);
+      // A thread can start to wait after the sweep read its candidates.
+      for (const name of ["failing", "done"]) {
+        const refused = yield* autoSettle(name).pipe(Effect.flip);
+        assert.include(String(refused.cause), "waits for it");
+      }
+      yield* advance;
+      assert.deepEqual(yield* runsOf("after-failing"), []);
+      assert.deepEqual(yield* runsOf("after-done"), []);
+
+      // Settled by hand, it counts as finished.
+      yield* settle("failing");
+      yield* advance;
+      assert.lengthOf(yield* runsOf("after-failing"), 1);
+      // One removed from the queue waits for nothing.
+      yield* stop("after-done");
+      assert.deepEqual(yield* candidates, [thread("done")]);
+      yield* autoSettle("done");
+      yield* advance;
+      assert.deepEqual(yield* runsOf("after-done"), []);
+    }),
+  ),
+);
+
+it.effect("finishes a preparation it began when it is interrupted", () =>
+  onServer((world) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const gate = yield* Deferred.make<void>();
+      world.whilePreparing = Effect.andThen(
+        Deferred.succeed(entered, undefined),
+        Deferred.await(gate),
+      );
+      yield* create("cut");
+      const pass = yield* Effect.forkChild(advance);
+      yield* Deferred.await(entered);
+      const interruption = yield* Effect.forkChild(Fiber.interrupt(pass), {
+        startImmediately: true,
+      });
+      yield* Deferred.succeed(gate, undefined);
+      yield* Fiber.join(interruption);
+      yield* advance;
+      assert.deepEqual(yield* runsOf("cut"), ["starting"]);
+      assert.lengthOf(world.prepared, 1);
     }),
   ),
 );

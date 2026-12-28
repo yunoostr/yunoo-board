@@ -11157,6 +11157,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND json_extract(t.payload_json, '$.autoSettleDisabledAt') IS NULL
               -- Settling a thread that has not started would start the ones that wait for it.
               AND json_type(t.payload_json, '$.queue') IS NOT 'object'
+              -- So would settling the one they wait for, which may have failed or be mid-way. The
+              -- first two conditions are the index of migration 169.
+              AND t.thread_id NOT IN (
+                SELECT json_extract(link.value, '$.threadId')
+                FROM orchestration_v2_projection_threads waiting,
+                  json_each(waiting.payload_json, '$.queue.waitsFor') link
+                WHERE waiting.deleted_at IS NULL
+                  AND (CASE WHEN json_valid(waiting.payload_json) THEN json_type(waiting.payload_json, '$.queue.hold') END) IS NOT NULL
+                  AND json_extract(waiting.payload_json, '$.queue.hold.type') <> 'removed'
+              )
               AND (
                 json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
                 OR NOT EXISTS (

@@ -196,6 +196,8 @@ export type ThreadManagementInterruptResult =
       readonly dispatch: Orchestrator.OrchestratorV2DispatchResult;
     }
   | { readonly type: "no_active_run" }
+  /** It waited for its turn and will not start by itself. Its prompt is kept. */
+  | { readonly type: "removed_from_queue" }
   | { readonly type: "not_own_turn"; readonly run: OrchestrationV2Run }
   | {
       readonly type: "already_terminal";
@@ -1469,6 +1471,21 @@ const make = Effect.gen(function* () {
     "ThreadManagementService.interruptThread",
   )(function* (input) {
     const target = yield* getProjectThreadRecords(input, ["runs", "providerTurns"]);
+    if (input.runId === undefined && target.thread.queue != null) {
+      // One command for both cases: the queue can start the thread before this stop reaches it.
+      const dispatch = yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: input.commandId,
+        threadId: input.threadId,
+        stopDelegatedTasks: false,
+        ...(input.reason === undefined ? {} : { reason: input.reason }),
+      });
+      const { thread, runs } = yield* getProjectThreadRecords(input, ["runs"]);
+      const run = runs.at(-1);
+      return thread.queue != null || run === undefined
+        ? ({ type: "removed_from_queue" } as const)
+        : ({ type: "interrupt_requested", run, dispatch } as const);
+    }
     const explicitRun =
       input.runId === undefined
         ? undefined
@@ -1554,7 +1571,7 @@ const make = Effect.gen(function* () {
     function* (input) {
       // Under the thread lock no new run can be created between the check and the kill. The
       // settlement below dispatches, which takes that lock itself, so it runs after release.
-      const { providerThreads, providerTurn, target, killed } = yield* threadDispatch.withLock(
+      const { records, providerTurn, target, killed } = yield* threadDispatch.withLock(
         input.threadId,
         Effect.gen(function* () {
           const records = yield* orchestrator.getThreadRecords(
@@ -1603,9 +1620,10 @@ const make = Effect.gen(function* () {
                 );
           // Shared scopes are never tracked per thread, so this only kills the thread's own agent.
           const killed = yield* agentScope.kill(input.threadId);
-          return { providerThreads: records.providerThreads, providerTurn, target, killed };
+          return { records, providerTurn, target, killed };
         }),
       );
+      const { thread, providerThreads } = records;
       const sessionIds = new Set(
         providerThreads.flatMap((providerThread) =>
           providerThread.appThreadId === input.threadId && providerThread.providerSessionId !== null
@@ -1613,6 +1631,18 @@ const make = Effect.gen(function* () {
             : [],
         ),
       );
+      // Nothing runs yet, but the queue would still start it.
+      if (target === undefined && isThreadQueued(thread)) {
+        yield* orchestrator.dispatch({
+          type: "thread.stop",
+          commandId: CommandId.make(
+            `server:force-stop:${input.threadId}:${yield* Clock.currentTimeMillis}`,
+          ),
+          threadId: input.threadId,
+          stopDelegatedTasks: false,
+          reason: FORCE_STOP_REASON,
+        });
+      }
       // A run that already ended may still hold background work; settling it is a no-op otherwise.
       const run = target;
       if (run !== undefined) {
