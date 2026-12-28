@@ -317,6 +317,39 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
+  it.effect("keeps steps linked before the start is chosen, and publishes once it is", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const { id } = yield* automations.create({ name: "Point du lundi" });
+      const save = (revision: number, graph: AutomationGraph) =>
+        automations.updateDraft({ id, revision, graph });
+      const publish = (baseVersion: number | null, revision: number) =>
+        automations.publish({ id, baseVersion, revision });
+      const unstarted = { ...LINEAR, trigger: null };
+      yield* save(0, unstarted);
+      const read = yield* automations.get({ id });
+      assert.deepStrictEqual(read.draft.graph, unstarted);
+      assert.deepStrictEqual(
+        read.draft.problems.map(({ code }) => code),
+        ["noTrigger"],
+      );
+      assert.strictEqual(yield* failureTag(publish(null, 1)), "AutomationGraphError");
+      assert.strictEqual(
+        yield* failureTag(automations.setEnabled({ id, enabled: true })),
+        "AutomationNotPublishedError",
+      );
+      const broken = { ...unstarted, links: [...LINEAR.links, { from: "ask", to: "gone" }] };
+      assert.strictEqual(yield* failureTag(save(1, broken)), "AutomationGraphError");
+
+      yield* save(1, LINEAR);
+      assert.deepStrictEqual((yield* publish(null, 2)).published, LINEAR);
+      // Taken out again, the steps stay linked, and what runs stays as it was.
+      const without = yield* save(2, unstarted);
+      assert.deepStrictEqual([without.draft?.graph, without.published], [unstarted, LINEAR]);
+      assert.strictEqual(yield* failureTag(publish(1, 3)), "AutomationGraphError");
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
   it.effect("refuses a draft the canvas cannot draw", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;

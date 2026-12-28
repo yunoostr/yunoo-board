@@ -252,6 +252,51 @@ describe("automationProblems", () => {
     );
   });
 
+  it("links steps to a trigger not chosen yet, and says that alone is missing", () => {
+    const draft: AutomationGraph = {
+      trigger: null,
+      steps: [
+        {
+          id: "c",
+          title: "",
+          type: "condition",
+          rules: [{ left: ref("trigger", "title"), operator: "isEmpty", right: [] }],
+        },
+        notify("a", ref("trigger", "title")),
+        {
+          id: "read",
+          title: "",
+          type: "issue",
+          action: "read",
+          project: "p",
+          issue: ref("trigger", "url"),
+        },
+      ],
+      links: [
+        { from: "trigger", to: "c" },
+        { from: "c", to: "a", branch: "yes" },
+        { from: "c", to: "read", branch: "no" },
+      ],
+    };
+    assert.deepStrictEqual(codes(draft, false), []);
+    assert.deepStrictEqual(codes(draft, true), ["noTrigger:trigger"]);
+    // Chosen, it is held to what it gives.
+    assert.deepStrictEqual(
+      codes({ ...draft, trigger: { type: "issueOpened", project: "p" } }, true),
+      [],
+    );
+    assert.deepStrictEqual(codes({ ...draft, trigger: { type: "manual" } }, true), [
+      "triggerGivesNoItem:read:issue",
+    ]);
+    // What the canvas cannot draw is refused all the same.
+    const linked = (...links: AutomationGraph["links"]) =>
+      codes({ ...draft, links: [...draft.links, ...links] }, false);
+    assert.deepStrictEqual(linked({ from: "a", to: "gone" }), ["missingStep:gone"]);
+    assert.deepStrictEqual(linked({ from: "gone", to: "a" }), ["missingStep:gone"]);
+    assert.deepStrictEqual(linked({ from: "trigger", to: "a" }), ["tooManyLinks:trigger"]);
+    assert.deepStrictEqual(linked({ from: "a", to: "c" }), ["loop:c"]);
+  });
+
   it("gives a condition one link per branch and any other step one link out", () => {
     assert.deepStrictEqual(
       codes(
