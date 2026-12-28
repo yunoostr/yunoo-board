@@ -627,6 +627,39 @@ it("lacking something, says what and leads to its review", async () => {
   expect(asked()).toEqual(["ask-bot"]);
 });
 
+it("says what will be empty before it is turned on, and turns it on all the same", async () => {
+  await using _start = await freshStart();
+  await using _screen = await openWindow();
+  await draws(
+    proposed({
+      graph: {
+        ...graph,
+        trigger: { type: "manual" },
+        steps: graph.steps.map((step) =>
+          step.type === "issue"
+            ? {
+                ...step,
+                issue: [{ text: "VEL-1" }],
+                body: [{ text: "Hi " }, { ref: { step: "trigger", path: ["title"] } }],
+              }
+            : step,
+        ),
+      },
+    }),
+  );
+  await userEvent.click(button("Turn on"));
+  const dialog = page.getByRole("dialog", { name: /^Turn on/ });
+  await expect
+    .element(
+      dialog
+        .getByRole("region", { name: "What will be empty" })
+        .getByText(/^What starts it never gives .*“Title”/),
+    )
+    .toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(asked()).toContain("set-enabled"));
+});
+
 it("turned on, does not offer to turn it on again while its page opens", async () => {
   await using _start = await freshStart();
   await using screen = await openWindow();
