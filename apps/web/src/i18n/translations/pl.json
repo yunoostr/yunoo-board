@@ -26929,5 +26929,7 @@
   "63efce655ee576e9": "Nie udało się zamknąć kroku",
   "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
   "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
-  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę."
+  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę.",
+  "0862364f2b7a1c60": "Zostaw puste, jeśli workflow niczego nie potrzebuje. Tekst zapisany jako JSON jest przekazywany jako JSON.",
+  "fb7f4b31e9699a56": "Na tym komputerze nie działa żaden workflow napisany w kodzie."
 }

@@ -25176,5 +25176,7 @@
     ["machine"],
     ", que estava desligada."
   ],
-  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto."
+  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
+  "0862364f2b7a1c60": "Deixe vazio se o workflow não precisar de nada. Um texto escrito em JSON é passado como JSON.",
+  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina."
 }

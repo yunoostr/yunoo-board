@@ -24786,5 +24786,7 @@
   "63efce655ee576e9": "Could not close the step",
   "9c4f119bf34184d8": "The work has stopped, close the step",
   "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
-  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute."
+  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
+  "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
+  "fb7f4b31e9699a56": "No workflow written in code runs on this machine."
 }

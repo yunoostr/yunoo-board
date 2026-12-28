@@ -10,6 +10,12 @@ A run already started is not stopped by a pause.
 
 A workflow written in code cannot be paused alone. To stop all those of a machine, see [Workflows](./workflows.md#enable-workflows).
 
+## Start a workflow from an automation
+
+**Add a step**, then **Run a workflow** starts a [workflow written in code](./workflows.md) of the same machine and waits for its end. Choose it in the list, and write what it needs under **What it gives the workflow**: text written as JSON is given as such. The next steps can use what it returned.
+
+The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
+
 ## Automations are stopped
 
 Automations used to be a setting in Labs, off unless you turned it on. They are now on by themselves, except on a machine where some were still on, or had unfinished runs, when the setting was turned off. There, nothing starts after the update: the **Automations** page says which ones would go on, and **Restart** is yours to choose. To keep one of them off, restart, then pause it right after.
