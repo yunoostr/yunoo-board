@@ -77,13 +77,13 @@ import {
 } from "./automationInfos";
 import {
   SettingsLink,
-  type SettleStep,
+  type MoveStep,
   Shown,
   type TaskInTab,
   TaskPromptFields,
   TaskTriggerFields,
 } from "./AutomationTaskFields";
-import { accessWhenRun, type PromptStep, runsWith, scheduleOf } from "./automationTask.logic";
+import { accessWhenRun, runsWith, scheduleOf, type TaskMove } from "./automationTask.logic";
 import { usePriorityName, useServicesAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
@@ -695,7 +695,8 @@ export function useOperators() {
 function StepFields(props: {
   /** The scheduled task its prompt is of, when it can be changed here. */
   readonly task: TaskInTab | null;
-  readonly onSettle: SettleStep;
+  readonly moving: TaskMove | null;
+  readonly onMove: MoveStep;
   readonly environmentId: EnvironmentId;
   readonly called: CalledAutomation | null;
   readonly bots: StepBots;
@@ -1140,7 +1141,8 @@ function StepFields(props: {
           bots={props.bots}
           step={step}
           text={props.text}
-          onSettle={props.onSettle}
+          moving={props.moving}
+          onMove={props.onMove}
           onChange={props.onChange}
         />
       );
@@ -1253,6 +1255,12 @@ const UNDER_A_FIELD: ReadonlySet<string> = new Set([
   "missingKey",
 ]);
 
+/** The step whose task is being moved, and where to, until the branch it starts from is read. */
+export interface StepMoving {
+  readonly step: string;
+  readonly to: TaskMove;
+}
+
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
@@ -1262,8 +1270,8 @@ export function AutomationStepPanel(props: {
   readonly onMakeMine?: (() => void) | null;
   /** The scheduled task it holds, when it can be changed here. */
   readonly task?: TaskInTab | null;
-  /** Finishes the last change of a prompt with what was read since, whatever was typed meanwhile. */
-  readonly onSettleStep?: (id: string, settle: (step: PromptStep) => PromptStep) => void;
+  readonly moving?: StepMoving | null;
+  readonly onMoveStep?: (id: string, ...move: Parameters<MoveStep>) => void;
   readonly bots: StepBots;
   /** What the open bot's step did on the newest run; null for another step, or before one. */
   readonly run: BotStepRun | null;
@@ -1480,7 +1488,8 @@ export function AutomationStepPanel(props: {
                           </Field>
                           <StepFields
                             task={task}
-                            onSettle={(settle) => props.onSettleStep?.(step.id, settle)}
+                            moving={props.moving?.step === step.id ? props.moving.to : null}
+                            onMove={(...move) => props.onMoveStep?.(step.id, ...move)}
                             environmentId={props.environmentId}
                             called={props.called}
                             bots={props.bots}

@@ -10404,6 +10404,11 @@
   "0e3eec04d94fb300": ["Según el reloj de su servidor: ", ["zone"]],
   "08f84137ff220fcd": "Fecha y hora",
   "a865be967af4148c": "Su dirección y lo que se comprueba en ella se cambian en Ajustes.",
+  "420715a83c9956e8": [
+    "No se pudo leer la rama principal de ",
+    ["project"],
+    ", así que no se cambió nada. Inténtalo de nuevo o haz este cambio en Ajustes."
+  ],
   "6fd7810eac5963f1": "Continúa en este hilo. Elija otro en Ajustes.",
   "c71404e40a85ea90": "Una vez aplicados los cambios, deja este hilo y abre uno nuevo.",
   "161e5c93c3b8db97": "Su hilo conserva su propio modelo y sus permisos: cámbielos en ese hilo.",

@@ -18,6 +18,7 @@ const { modelSelection, runtimeMode, workspaceStrategy } = ScheduledTask.fields;
 const readModel = Schema.decodeUnknownOption(modelSelection);
 const readAccess = Schema.decodeUnknownOption(runtimeMode);
 const readWorkspace = Schema.decodeUnknownOption(workspaceStrategy);
+const workspaceJson = Schema.encodeSync(Schema.toCodecJson(workspaceStrategy));
 /** How a scheduled task runs, each setting apart: null for one a newer version wrote. */
 export const runsWith = (step: PromptStep) => ({
   model: Option.getOrNull(readModel(step.modelSelection)),
@@ -53,37 +54,43 @@ export const scheduleOf = (trigger: AutomationTrigger | null | undefined) =>
   trigger?.type === "scheduledTask" ? scheduledTaskScheduleOf(trigger) : null;
 
 /** The scheduled task an automation holds, as the server has it. */
-export type HeldTask = Pick<ScheduledTask, "id" | "projectId" | "threadId">;
+export type HeldTask = Pick<ScheduledTask, "id" | "projectId" | "threadId" | "workspaceStrategy">;
 
 /** Whether `step` still sends in the thread its task is bound to: one belongs to its project. */
 export const staysInThread = (task: HeldTask, step: PromptStep) =>
   task.threadId !== null && step.threadMode !== "new_thread" && step.project === task.projectId;
 
-/** What a worktree starts from until the usual branch of its project is read. */
-export const USUAL_BRANCH = "main";
 /** What each run starts from: the branch as its remote has it. */
 export const freshWorktree = (baseRef: string) =>
   ({ type: "worktree", baseRef, startFromOrigin: true }) as const;
+/** The project or the kind of thread a task is moved to. */
+export type TaskMove = Partial<Pick<PromptStep, "project" | "threadMode">>;
 /**
- * `step` in another project. A checkout is its project's own, and a task that leaves its thread
- * keeps out of the shared folder, as it does in the settings. Its own usual branch is not known yet.
+ * `step` moved, and whether it then runs in a new worktree, whose branch its project has yet to
+ * tell. A checkout is its project's own, and a task that leaves its thread keeps out of the shared
+ * folder, as it does in the settings. Back where its task runs, it runs as that task does.
  */
-export const inProject = (task: HeldTask, step: PromptStep, project: string): PromptStep => {
-  if (project === step.project) return step;
-  const keepsRoot = runsWith(step).workspace?.type === "root" && !staysInThread(task, step);
-  return {
-    ...step,
-    project,
-    workspaceStrategy: keepsRoot ? { type: "root" } : freshWorktree(USUAL_BRANCH),
-  };
-};
-/** `step` in another kind of thread; out of its own, it keeps out of the shared folder too. */
-export const inThreads = (task: HeldTask, step: PromptStep, threadMode: string): PromptStep => {
-  const next = { ...step, threadMode };
-  const leaves = staysInThread(task, step) && !staysInThread(task, next);
-  return leaves && runsWith(step).workspace?.type === "root"
-    ? { ...next, workspaceStrategy: freshWorktree(USUAL_BRANCH) }
-    : next;
+export const movedTo = (
+  task: HeldTask,
+  step: PromptStep,
+  to: TaskMove,
+): { readonly next: PromptStep; readonly needsBranch: boolean } => {
+  const next = { ...step, ...to };
+  const stayed = staysInThread(task, step);
+  const stays = staysInThread(task, next);
+  const isRoot = runsWith(step).workspace?.type === "root";
+  if (next.project !== step.project && next.project !== task.projectId) {
+    return { next, needsBranch: !isRoot || stayed };
+  }
+  const isBack = next.project !== step.project || (stays && !stayed);
+  const isOut = task.threadId !== null && !stays;
+  if (!isBack) return { next, needsBranch: stayed && isOut && isRoot };
+  return isOut && task.workspaceStrategy.type === "root"
+    ? { next, needsBranch: true }
+    : {
+        next: { ...next, workspaceStrategy: workspaceJson(task.workspaceStrategy) },
+        needsBranch: false,
+      };
 };
 /** What it may do when it runs: no more than its bot, and in its thread, as that thread. */
 export const accessWhenRun = (

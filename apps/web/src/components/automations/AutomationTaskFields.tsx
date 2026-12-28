@@ -27,7 +27,7 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentQuery } from "~/state/query";
 import { useScheduledTaskThread } from "~/state/scheduledTaskThread";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
-import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import {
@@ -53,17 +53,16 @@ import { useProjectAt, type useStepText } from "./automationStepText";
 import {
   accessWhenRun,
   type HeldTask,
-  inProject,
-  inThreads,
+  movedTo,
   type PromptStep,
   runsWith,
   type ScheduleKind,
   freshWorktree,
-  USUAL_BRANCH,
   scheduleJson,
   scheduleOf,
   startSchedule,
   staysInThread,
+  type TaskMove,
   type TaskTrigger,
 } from "./automationTask.logic";
 
@@ -284,8 +283,15 @@ export function TaskTriggerFields(props: {
   );
 }
 
-/** Changes a prompt as it is by then; the change is part of the last one made to it. */
-export type SettleStep = (settle: (step: PromptStep) => PromptStep) => void;
+/**
+ * Moves a prompt once `read` tells what it then starts from, as the prompt is by then. Nothing is
+ * applied before that, and nothing changes when it could not be read, which `unread` says.
+ */
+export type MoveStep = (
+  to: TaskMove,
+  read: Promise<ReturnType<typeof freshWorktree> | null>,
+  unread: string,
+) => void;
 /** Its usual branch is among the first a project gives. */
 const BRANCHES_READ = 100;
 
@@ -296,7 +302,9 @@ export function TaskPromptFields(props: {
   readonly bots: StepBots;
   readonly step: PromptStep;
   readonly text: ReturnType<typeof useStepText>;
-  readonly onSettle: SettleStep;
+  /** Where it is being moved to, while what it then starts from is read. */
+  readonly moving: TaskMove | null;
+  readonly onMove: MoveStep;
   readonly onChange: (step: PromptStep) => void;
 }) {
   const gt = useGT();
@@ -310,27 +318,34 @@ export function TaskPromptFields(props: {
   const threadName = thread?.title.trim() || gt`Open thread`;
   const project = useProjectAt(environmentId)(step.project);
 
-  // A worktree starts from the branch of its new project, read once that project is chosen.
-  const listBranches = useAtomQueryRunner(vcsEnvironment.listRefs, { reportFailure: false });
+  // Read once, as it is now: a list that is followed never says that it is done.
+  const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const projects = useProjects();
-  const move = async (next: PromptStep) => {
-    onChange(next);
-    const cwd = projects.find(
+  /** The usual branch of a project; null when nothing tells which one it is. */
+  const readWorktree = async (cwd: string | undefined) => {
+    if (cwd === undefined) return null;
+    const read = await readRefs({ environmentId, input: { cwd, limit: BRANCHES_READ } });
+    if (read._tag !== "Success") return null;
+    const { isRepo, refs } = read.value;
+    const baseRef = scheduledTaskWorktreeBaseRef("", refs);
+    // A folder without git has no branch: its runs start in it, whatever this says.
+    return !isRepo || refs.some(({ name }) => name === baseRef) ? freshWorktree(baseRef) : null;
+  };
+  const move = (to: TaskMove) => {
+    const { needsBranch, next } = movedTo(held, step, to);
+    if (!needsBranch) return onChange(next);
+    const target = projects.find(
       (each) => each.environmentId === environmentId && each.id === next.project,
-    )?.workspaceRoot;
-    const isNew = next.workspaceStrategy !== step.workspaceStrategy;
-    if (!isNew || cwd === undefined || runsWith(next).workspace?.type !== "worktree") return;
-    const read = await listBranches({ environmentId, input: { cwd, limit: BRANCHES_READ } });
-    if (read._tag !== "Success") return;
-    const baseRef = scheduledTaskWorktreeBaseRef("", read.value.refs);
-    if (baseRef === USUAL_BRANCH) return;
-    const workspaceStrategy = freshWorktree(baseRef);
-    props.onSettle((now) =>
-      now.project === next.project && now.workspaceStrategy === next.workspaceStrategy
-        ? { ...now, workspaceStrategy }
-        : now,
+    );
+    const name = target?.title ?? next.project ?? "";
+    props.onMove(
+      to,
+      readWorktree(target?.workspaceRoot),
+      gt`The main branch of ${{ project: name }} could not be read, so nothing was changed. Try again, or make this change in Settings.`,
     );
   };
+  const shown = { ...step, ...props.moving };
+  const isMoving = props.moving !== null;
 
   return (
     <>
@@ -342,8 +357,11 @@ export function TaskPromptFields(props: {
       </Field>
       <ProjectChoice
         environmentId={environmentId}
-        value={step.project}
-        onChange={(next) => void move(inProject(held, step, next))}
+        value={shown.project}
+        disabled={isMoving}
+        onChange={(next) => {
+          if (next !== step.project) move({ project: next });
+        }}
       />
       {step.bot === undefined ? null : (
         <Shown
@@ -356,11 +374,12 @@ export function TaskPromptFields(props: {
         <Choice
           label={gt`Thread`}
           name="threadMode"
-          value={step.threadMode}
+          value={shown.threadMode}
+          disabled={isMoving}
           options={(["new_thread", "continue", "fresh_session"] as const).map(
             (mode) => [mode, text.sendsTo(mode) ?? mode] as const,
           )}
-          onChange={(mode) => void move(inThreads(held, step, mode))}
+          onChange={(mode) => move({ threadMode: mode })}
         />
         {held.threadId === null ? null : (
           <Note>

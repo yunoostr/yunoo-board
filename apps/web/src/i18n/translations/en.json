@@ -10263,6 +10263,11 @@
   "0e3eec04d94fb300": ["On its server's clock: ", ["zone"]],
   "08f84137ff220fcd": "Date and time",
   "a865be967af4148c": "Its address and what is checked there are changed in Settings.",
+  "420715a83c9956e8": [
+    "The main branch of ",
+    ["project"],
+    " could not be read, so nothing was changed. Try again, or make this change in Settings."
+  ],
   "6fd7810eac5963f1": "It goes on in this thread. Choose another one in Settings.",
   "c71404e40a85ea90": "Once applied, it leaves this thread and opens a new one.",
   "161e5c93c3b8db97": "Its thread keeps its own model and permissions: change them in that thread.",

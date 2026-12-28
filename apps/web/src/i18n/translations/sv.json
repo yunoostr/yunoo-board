@@ -10346,6 +10346,11 @@
   "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
   "08f84137ff220fcd": "Datum och tid",
   "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
+  "420715a83c9956e8": [
+    "Huvudgrenen för ",
+    ["project"],
+    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
+  ],
   "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
   "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
   "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",

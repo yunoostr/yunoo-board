@@ -10448,6 +10448,11 @@
   "0e3eec04d94fb300": ["No horário do servidor: ", ["zone"]],
   "08f84137ff220fcd": "Data e hora",
   "a865be967af4148c": "O endereço e o que é verificado nele são alterados em Configurações.",
+  "420715a83c9956e8": [
+    "Não foi possível ler o branch principal de ",
+    ["project"],
+    ", então nada foi alterado. Tente de novo ou faça essa alteração em Configurações."
+  ],
   "6fd7810eac5963f1": "Ela continua nesta thread. Escolha outra em Configurações.",
   "c71404e40a85ea90": "Depois de aplicar as alterações, ela sai desta thread e abre uma nova.",
   "161e5c93c3b8db97": "A thread mantém o próprio modelo e as próprias permissões: altere-os nela.",

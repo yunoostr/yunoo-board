@@ -14,6 +14,7 @@ export function ProjectChoice(props: {
   readonly value: string | undefined;
   readonly services?: Services;
   readonly kind?: "issues" | "pullRequests";
+  readonly disabled?: boolean;
   readonly onChange: (project: string) => void;
 }) {
   const gt = useGT();
@@ -36,6 +37,7 @@ export function ProjectChoice(props: {
       label={gt`Project`}
       name="project"
       value={value}
+      disabled={props.disabled === true}
       options={projects.map((project) => [project.id, project.title] as const)}
       onChange={props.onChange}
     />

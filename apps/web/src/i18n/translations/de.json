@@ -10502,6 +10502,11 @@
   "0e3eec04d94fb300": ["Nach der Uhr seines Servers: ", ["zone"]],
   "08f84137ff220fcd": "Datum und Uhrzeit",
   "a865be967af4148c": "Die Adresse und was dort geprüft wird, ändern Sie in den Einstellungen.",
+  "420715a83c9956e8": [
+    "Der Hauptbranch von ",
+    ["project"],
+    " konnte nicht gelesen werden, daher wurde nichts geändert. Versuchen Sie es erneut oder nehmen Sie die Änderung in den Einstellungen vor."
+  ],
   "6fd7810eac5963f1": "Sie läuft in diesem Thread weiter. Einen anderen wählen Sie in den Einstellungen.",
   "c71404e40a85ea90": "Nach dem Übernehmen verlässt sie diesen Thread und öffnet einen neuen.",
   "161e5c93c3b8db97": "Der Thread behält sein eigenes Modell und seine Berechtigungen: Ändern Sie sie in diesem Thread.",

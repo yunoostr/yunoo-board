@@ -114,6 +114,8 @@ const server = vi.hoisted(() => ({
   /** The folders whose branches were read, and what the read waits for. */
   branchesOf: [] as Array<string>,
   branchesHeld: null as Promise<void> | null,
+  /** The branches of each project; null when they cannot be read. */
+  branches: [] as ReadonlyArray<{ readonly name: string; readonly isDefault: boolean }> | null,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -188,12 +190,8 @@ vi.mock(import("~/state/scheduledTaskThread"), () => ({
     threadId === null ? null : (server.taskThread as EnvironmentThreadShell | null),
 }));
 vi.mock("~/state/use-atom-query-runner", () => ({
-  // Each project's own usual branch, once it is read.
-  useAtomQueryRunner: () => async (target: { readonly input: { readonly cwd: string } }) => {
-    server.branchesOf.push(target.input.cwd);
-    await server.branchesHeld;
-    return AsyncResult.success({ refs: [{ name: "trunk", isDefault: true }] });
-  },
+  // A list that is followed stays open: a read that waits for its end never has an answer.
+  useAtomQueryRunner: () => () => new Promise(() => {}),
 }));
 
 vi.mock(import("~/state/session"), async (original) => ({
@@ -250,9 +248,16 @@ vi.mock("~/state/use-atom-command", () => ({
           AutomationPublishInput &
             AutomationSetEnabledInput &
             AutomationRunNowInput &
-            AutomationTryInput
+            AutomationTryInput & { readonly cwd: string }
         >;
     }) => {
+      if (command.label.endsWith(":read-refs")) {
+        server.branchesOf.push(call.input.cwd ?? "");
+        await server.branchesHeld;
+        return server.branches === null
+          ? AsyncResult.failure(Cause.fail(new Error("no git")))
+          : AsyncResult.success({ isRepo: true, refs: server.branches });
+      }
       if (command.label.endsWith(":read")) {
         server.readCount += 1;
         await server.reads.get(call.input.id);
@@ -424,6 +429,10 @@ const freshServer = () => {
   server.checksTasks = true;
   server.branchesOf = [];
   server.branchesHeld = null;
+  server.branches = [
+    { name: "main", isDefault: false },
+    { name: "trunk", isDefault: true },
+  ];
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -3743,6 +3752,7 @@ const heldTask = (
       id: task,
       projectId: "p",
       threadId: given.threadId === undefined ? null : ThreadId.make(given.threadId),
+      workspaceStrategy: given.prompt?.workspaceStrategy ?? TASK_PROMPT.workspaceStrategy,
     } as ScheduledTask,
   ];
 };
@@ -3818,24 +3828,87 @@ it("changes what a scheduled task sends, where, and what it may do", async () =>
   );
 });
 
-it("keeps what is typed while the branch of its new project is read", async () => {
-  heldTask({ prompt: { workspaceStrategy: { type: "worktree", baseRef: "release" } } });
+const RELEASE = { type: "worktree", baseRef: "release" } as const;
+const applyButton = () => page.getByRole("button", { name: "Apply the changes" });
+
+it("applies a new project once its branch is read, with what is typed meanwhile", async () => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
   const read = Promise.withResolvers<void>();
   server.branchesHeld = read.promise;
   await using screen = await render(editor());
   await openCard("prompt");
   await choose("Project", "Project q");
   await userEvent.fill(screen.getByRole("textbox", { name: "Prompt" }), "Typed since.");
+  const project = screen.getByRole("combobox", { name: "Project" });
+  await expect.element(project).toHaveTextContent("Project q");
+  await expect.element(project).toBeDisabled();
+  await expect.element(applyButton()).toBeDisabled();
+  // Not saved with a branch nobody read, whatever happens to the page.
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ prompt: "Typed since." }));
+  expect(promptNow()).toMatchObject({ project: "p", workspaceStrategy: RELEASE });
   await openCard("trigger");
-  expect(server.branchesOf).toEqual(["/work/q"]);
   read.resolve();
+  await userEvent.click(applyButton());
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(server.branchesOf).toEqual(["/work/q"]);
+  expect(server.published?.steps[0]).toMatchObject({
+    project: "q",
+    prompt: "Typed since.",
+    workspaceStrategy: { type: "worktree", baseRef: "trunk", startFromOrigin: true },
+  });
+});
+
+it("left while the branch of its new project is read, a task is moved all the same", async () => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  const read = Promise.withResolvers<void>();
+  server.branchesHeld = read.promise;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await leave();
+  read.resolve();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
+  expect(promptNow()).toMatchObject({
+    project: "q",
+    workspaceStrategy: { type: "worktree", baseRef: "trunk" },
+  });
+});
+
+it("back in its project with nothing applied, a task has its own branch again", async () => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  await using _screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await vi.waitFor(() => expect(promptNow()).toMatchObject({ project: "q" }));
+  await choose("Project", "Project p");
   await vi.waitFor(() =>
-    expect(promptNow()).toMatchObject({
-      project: "q",
-      prompt: "Typed since.",
-      workspaceStrategy: { type: "worktree", baseRef: "trunk", startFromOrigin: true },
-    }),
+    expect(promptNow()).toMatchObject({ project: "p", workspaceStrategy: RELEASE }),
   );
+  await expect.element(applyButton()).not.toBeInTheDocument();
+});
+
+it.each([
+  { why: "cannot be read", branches: null },
+  { why: "do not tell the main one", branches: [{ name: "work", isDefault: false }] },
+])("changes nothing, and says so, when the branches of a project $why", async ({ branches }) => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  server.branches = branches;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent(
+      "The main branch of Project q could not be read, so nothing was changed. Try again, or make this change in Settings.",
+    );
+  await expect
+    .element(screen.getByRole("combobox", { name: "Project" }))
+    .toHaveTextContent("Project p");
+  await expect.element(applyButton()).not.toBeInTheDocument();
+  expect(promptNow()).toMatchObject({ project: "p", workspaceStrategy: RELEASE });
+  // Said until something changes.
+  await choose("Thread", "New thread each run");
+  await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 });
 
 it("in its thread, a task runs as that thread does, until it leaves it", async () => {

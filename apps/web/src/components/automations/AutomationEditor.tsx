@@ -35,7 +35,7 @@ import {
   Undo2Icon,
   WorkflowIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
@@ -91,7 +91,7 @@ import {
   draftKeeper,
   draftSaver,
 } from "./automationDraftSaves";
-import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
+import { AutomationStepPanel, type StepMoving, useProblemText } from "./AutomationStepPanel";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
 import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
@@ -397,6 +397,12 @@ export function Editor(props: {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** A task being moved, while what it then starts from is read: nothing is applied until then. */
+  const [moving, setMoving] = useState<StepMoving | null>(null);
+  /** Whether that move could be made; null when none is under way. */
+  const moveMade = useRef<Promise<boolean> | null>(null);
+  /** Why the last one was not. */
+  const [unmoved, setUnmoved] = useState<string | null>(null);
   /** Changed in another window: nothing more is saved until one version is chosen. */
   const [conflict, setConflict] = useState(false);
   /** The last save failed: leaving would lose the change, so it asks first. */
@@ -571,6 +577,7 @@ export function Editor(props: {
     if (readOnly) return;
     closeTrial();
     setRefused([]);
+    setUnmoved(null);
     const now = Date.now();
     const last = lastChange.current;
     lastChange.current = key === undefined ? null : { key, at: now };
@@ -578,6 +585,37 @@ export function Editor(props: {
       setHistory({ past: [...history.past, graph].slice(-HISTORY_KEPT), future: [] });
     }
     setGraph(next);
+  };
+  const moveStep: ComponentProps<typeof AutomationStepPanel>["onMoveStep"] = (
+    stepId,
+    to,
+    read,
+    unread,
+  ) => {
+    if (readOnly) return;
+    setMoving({ step: stepId, to });
+    setUnmoved(null);
+    moveMade.current = (async () => {
+      const workspaceStrategy = await answeredWithin(read, ANSWER_WITHIN_MS, null);
+      setMoving(null);
+      moveMade.current = null;
+      if (workspaceStrategy === null) {
+        setUnmoved(unread);
+        return false;
+      }
+      // Of the canvas as it is by then, which a page being left saves.
+      const before = latest.current;
+      const found = before.steps.find((each) => each.id === stepId);
+      if (found?.type !== "prompt") return true;
+      const next = updateStep(before, { ...found, ...to, workspaceStrategy });
+      closeTrial();
+      setRefused([]);
+      lastChange.current = null;
+      setHistory(({ past }) => ({ past: [...past, before].slice(-HISTORY_KEPT), future: [] }));
+      latest.current = next;
+      setGraph(next);
+      return true;
+    })();
   };
   const undo = () => {
     lastChange.current = null;
@@ -662,16 +700,17 @@ export function Editor(props: {
     shouldBlockFn: async () => {
       if (deleted.current) return false;
       setLeaving(true);
+      const isMoved = (await moveMade.current) ?? true;
       const outcome = await saver.save(latest.current);
       setLeaving(false);
       return (
-        outcome !== "saved" &&
+        !(isMoved && outcome === "saved") &&
         !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
           variant: "destructive",
         }) ?? Promise.resolve(false)))
       );
     },
-    enableBeforeUnload: () => conflict || unsent || graph !== saved,
+    enableBeforeUnload: () => conflict || unsent || moving !== null || graph !== saved,
   });
 
   /** A new name, at once and without Apply: it is not part of what runs. */
@@ -1165,7 +1204,7 @@ export function Editor(props: {
   });
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
-    if (busy) return null;
+    if (busy || moving !== null) return null;
     setBusy(true);
     const reach = await internetText({ id, internet: published.internet }, graph);
     setBusy(false);
@@ -1415,7 +1454,7 @@ export function Editor(props: {
           <Button
             variant="outline"
             size="sm"
-            disabled={sendingForReal}
+            disabled={sendingForReal || moving !== null}
             onClick={() => void runForReal()}
           >
             <T>Do it for real</T>
@@ -1484,7 +1523,11 @@ export function Editor(props: {
       <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
         <T>Your changes do not run yet</T>
       </span>
-      <Button size="sm" disabled={busy || conflict} onClick={() => void apply(false)}>
+      <Button
+        size="sm"
+        disabled={busy || moving !== null || conflict}
+        onClick={() => void apply(false)}
+      >
         <T>Apply the changes</T>
       </Button>
     </>
@@ -1552,7 +1595,11 @@ export function Editor(props: {
             </span>
           ) : null}
           {readOnly || trial !== null || reviewing ? null : published.version === null ? (
-            <Button size="sm" disabled={busy || conflict || ended} onClick={() => void apply(true)}>
+            <Button
+              size="sm"
+              disabled={busy || moving !== null || conflict || ended}
+              onClick={() => void apply(true)}
+            >
               <T>Turn on</T>
             </Button>
           ) : null}
@@ -1675,9 +1722,9 @@ export function Editor(props: {
             <T>Take the other one</T>
           </Button>
         </div>
-      ) : error === null ? null : (
+      ) : error === null && unmoved === null ? null : (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
-          <span className="min-w-0 flex-1 text-destructive-foreground">{error}</span>
+          <span className="min-w-0 flex-1 text-destructive-foreground">{error ?? unmoved}</span>
           {unsent ? (
             <Button size="xs" variant="outline" onClick={() => void saveNow()}>
               <T>Try again</T>
@@ -1824,7 +1871,11 @@ export function Editor(props: {
             {lost === null ? null : ` ${lost}`}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
-            <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>
+            <Button
+              size="xs"
+              disabled={busy || moving !== null || conflict}
+              onClick={() => void apply(false)}
+            >
               <T>Publish</T>
             </Button>
           ) : null}
@@ -2062,13 +2113,8 @@ export function Editor(props: {
                 setFresh(new Set([...fresh].filter((each) => each !== step.id)));
               change(updateStep(graph, step), `step:${step.id}`);
             }}
-            // Of the graph as it is by then, in the history as the change it finishes.
-            onSettleStep={(stepId, settle) =>
-              setGraph((now) => {
-                const found = now.steps.find((each) => each.id === stepId);
-                return found?.type === "prompt" ? updateStep(now, settle(found)) : now;
-              })
-            }
+            moving={moving}
+            onMoveStep={moveStep}
             onRemove={remove}
             onClose={() => setSelected(null)}
           />

@@ -4,17 +4,20 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   accessWhenRun,
   type HeldTask,
-  inProject,
-  inThreads,
+  movedTo,
   type PromptStep,
   runsWith,
   startSchedule,
 } from "./automationTask.logic";
 
-const held = (threadId: string | null): HeldTask => ({
+const held = (
+  threadId: string | null,
+  workspaceStrategy: HeldTask["workspaceStrategy"] = { type: "root" },
+): HeldTask => ({
   id: ScheduledTaskId.make("task"),
   projectId: ProjectId.make("p"),
   threadId: threadId === null ? null : ThreadId.make(threadId),
+  workspaceStrategy,
 });
 const step = (extra: Partial<PromptStep> = {}): PromptStep => ({
   id: "prompt",
@@ -28,43 +31,55 @@ const step = (extra: Partial<PromptStep> = {}): PromptStep => ({
   runtimeMode: "full-access",
   ...extra,
 });
-const worktree = { type: "worktree", baseRef: "main", startFromOrigin: true };
+const RELEASE = { type: "worktree", baseRef: "release" } as const;
 
-describe("where a task runs once it is changed", () => {
+describe("where a task runs once it is moved", () => {
   it.each([
-    { from: "the project's folder", task: held(null), strategy: { type: "root" }, to: "root" },
+    { from: "the project's folder", task: held(null), strategy: { type: "root" }, reads: false },
     // It ran in its thread's folder: out of it, the shared one is not taken unasked.
-    { from: "a thread", task: held("t"), strategy: { type: "root" }, to: "worktree" },
+    { from: "a thread", task: held("t"), strategy: { type: "root" }, reads: true },
     {
       from: "a checkout of the old project",
       task: held(null),
       strategy: { type: "existing_worktree", worktreePath: "/old" },
-      to: "worktree",
+      reads: true,
     },
-    {
-      from: "a branch of the old project",
-      task: held(null),
-      strategy: { type: "worktree", baseRef: "release" },
-      to: "worktree",
-    },
-  ])("another project, from $from: $to", ({ strategy, task, to }) => {
-    const next = inProject(task, step({ workspaceStrategy: strategy }), "q");
-    expect(next.project).toBe("q");
-    expect(next.workspaceStrategy).toEqual(to === "root" ? { type: "root" } : worktree);
+    { from: "a branch of the old project", task: held(null), strategy: RELEASE, reads: true },
+  ])("to another project, from $from, its branch to be read: $reads", (given) => {
+    const from = step({ workspaceStrategy: given.strategy });
+    const { needsBranch, next } = movedTo(given.task, from, { project: "q" });
+    expect([next.project, needsBranch]).toEqual(["q", given.reads]);
   });
 
-  it("changes nothing for the project it is in", () => {
-    const same = step({ workspaceStrategy: { type: "existing_worktree", worktreePath: "/w" } });
-    expect(inProject(held("t"), same, "p")).toBe(same);
+  it("back in the project it runs in, starts from what it does now", () => {
+    const task = held(null, RELEASE);
+    const trunk = { type: "worktree", baseRef: "trunk", startFromOrigin: true };
+    const away = step({ project: "q", workspaceStrategy: trunk });
+    expect(movedTo(task, away, { project: "p" })).toEqual({
+      next: step({ workspaceStrategy: RELEASE }),
+      needsBranch: false,
+    });
+    // Its thread is not where it goes on: the shared folder is not its own to take.
+    const leaves = { ...away, threadMode: "new_thread" };
+    expect(movedTo(held("t"), leaves, { project: "p" }).needsBranch).toBe(true);
+    expect(movedTo(held("t"), away, { project: "p" })).toEqual({
+      next: step(),
+      needsBranch: false,
+    });
   });
 
   it("keeps out of the shared folder once it leaves its thread, and only then", () => {
-    const out = inThreads(held("t"), step(), "new_thread");
-    expect([out.threadMode, out.workspaceStrategy]).toEqual(["new_thread", worktree]);
-    expect(inThreads(held("t"), step(), "fresh_session").workspaceStrategy).toEqual({
-      type: "root",
-    });
-    expect(inThreads(held(null), step(), "new_thread").workspaceStrategy).toEqual({ type: "root" });
+    const modes = (task: HeldTask, threadMode: string, from = step()) => {
+      const { needsBranch, next } = movedTo(task, from, { threadMode });
+      return [next.threadMode, next.workspaceStrategy, needsBranch];
+    };
+    const root = { type: "root" };
+    expect(modes(held("t"), "new_thread")).toEqual(["new_thread", root, true]);
+    expect(modes(held("t"), "fresh_session")).toEqual(["fresh_session", root, false]);
+    expect(modes(held(null), "new_thread")).toEqual(["new_thread", root, false]);
+    // Back in its thread, it runs where that thread does.
+    const out = step({ threadMode: "new_thread", workspaceStrategy: RELEASE });
+    expect(modes(held("t"), "continue", out)).toEqual(["continue", root, false]);
   });
 });
 
