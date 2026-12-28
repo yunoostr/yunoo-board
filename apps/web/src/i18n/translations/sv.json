@@ -468,6 +468,11 @@
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
+  "84e2491dc0e99d9f": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "”, som det här steget startade, väntar på ditt svar."
+  ],
   "62544f1a54b2f0e6": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -531,6 +536,15 @@
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
   ],
+  "8db30356807eab21": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "” startades inte: det tar inte emot det som steget ger."
+  ],
+  "0c207baa02dc085d": ["Det får inget för ", ["fields"], "."],
+  "102401e80255e486": ["Det kan inte använda det som det får för ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Det behöver JSON med sina egna fält: ", ["fields"], "."],
+  "0a754201804a45f6": "Ändra arbetsflödet och återuppta sedan för att fortsätta den här körningen. Rätta steget och tillämpa ändringen för nästa körningar.",
   "b704f391be2a449f": [
     [
       "count",
@@ -551,6 +565,12 @@
   "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
   "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
+  "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
+  "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
+  "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
+  "87920397c2e5ad86": "avbrutet",
+  "bc846861972cf58a": "fortsätter när körningen återupptas",
+  "10256428c985af64": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv. Om du återupptar den fortsätter den där den var, och ett steg som avbröts görs om från början. Du kan också stoppa den.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
     ["title"],
@@ -9612,6 +9632,7 @@
   "5720adb7685abf3b": "Inte känt i förväg",
   "9837760fcc366780": "Testet gick igenom här",
   "f534f0a31bee9139": "Något saknas",
+  "7ecdff2691687619": "En uppgift blir tom",
   "e41ca0c0c13ad401": ["Fortsätter med ”", ["name"], "”"],
   "18e59ad8bd829de9": "Automatiseringens steg",
   "d14a69aabac45068": "Zooma ut",
@@ -9775,11 +9796,13 @@
   ],
   "f688d52f2952c5b1": "Inget ärende eller pull request passar ännu det som startar den",
   "da60688c417a672c": "Test: inget skrevs i dina appar",
+  "f7318dcfd940913d": "Den här automatiseringen kan inte starta: versionen som kördes går inte längre att läsa.",
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
   "2b2e413507cab41b": "Versionen som kördes går inte längre att läsa. Utkastet på skärmen tar dess plats: det kan innehålla ändringar som du inte har publicerat än.",
   "0ae0079e2f49c924": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du publicerar den igen.",
   "eacca31652046dff": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du ändrar stegen och publicerar den.",
+  "0fc1fa70560ac6aa": "Publicera den annars igen: utkastet på skärmen tar dess plats, med de ändringar som du inte har publicerat än.",
   "cdfa22ad683421c5": "Dina ändringar som inte har tillämpats än publiceras också.",
   "c6bf9a1c54204423": "Dess konto är inte anslutet: den ser inte det den bevakar.",
   "81a1bd68f5f270a9": [["service"], " är inte ansluten: den ser inte det den bevakar."],
@@ -10090,6 +10113,7 @@
   "fc4bbe87a68a08d1": "Den här körningen stoppades före slutet. Det som kom efter gjordes inte.",
   "c2f1a89bf7ee14a8": "stoppades här",
   "bc89262b027859b2": "körs…",
+  "ba27e75745f82902": "dess arbetsflöde väntar på ditt svar",
   "1075544af90c5aec": "dess arbetsflöde är pausat",
   "7a21a9d834c0c058": "väntar på ditt svar",
   "51d072c6f7316423": "väntar innan den fortsätter",
@@ -10702,6 +10726,7 @@
   "eab6f4cffa02b820": "ärendet eller pull requesten hittades inte",
   "0fb02f578def3218": ["statusen ”", ["state"], "” finns inte längre"],
   "1644b974a74f0209": ["arbetsflödet ”", ["workflow"], "” hittades inte"],
+  "9e793f640d0e7916": ["arbetsflödet ”", ["workflow"], "” tar inte emot det som det får"],
   "524a3cd508fb343b": [["service"], " låter det här kontot bara läsa"],
   "73656ccc30e12da8": ["”", ["text"], "” är inte ett tal"],
   "027c6bb9809e0a84": "sammanfogning inte godkänd",

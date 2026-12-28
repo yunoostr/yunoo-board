@@ -1051,6 +1051,13 @@ it("says that a run nobody can make go on took no answer, and leads to where it 
   await userEvent.click(screen.getByRole("button", { name: "Garder les deux" }));
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Not taken.");
   await expect.element(run).not.toBeInTheDocument();
+  // Only not loaded yet, it is no run to stop.
+  answering.gives = refusing("notLoadedYet");
+  await userEvent.click(screen.getByRole("button", { name: "Garder les deux" }));
+  await expect
+    .element(screen.getByText(/not loaded yet\. Answer again in a moment\.$/))
+    .toBeVisible();
+  await expect.element(run).not.toBeInTheDocument();
 });
 
 it("keeps the changes of a request that got no answer, and says what was chosen", async () => {

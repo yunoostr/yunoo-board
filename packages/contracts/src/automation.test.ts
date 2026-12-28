@@ -2,6 +2,9 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  Automation,
+  AutomationChanged,
+  AutomationId,
   type AutomationReference,
   type AutomationGraph,
   AutomationProblem,
@@ -753,6 +756,36 @@ describe("Linear and GitHub", () => {
   });
 });
 
+describe("an answer to a change, read by an app that wants a draft in each", () => {
+  const encodeChanged = Schema.encodeSync(Schema.fromJsonString(AutomationChanged));
+  const readBefore = Schema.decodeExit(Schema.fromJsonString(Automation));
+  const changed: AutomationChanged = {
+    id: AutomationId.make("a-1"),
+    name: "Sort the issues",
+    enabled: true,
+    publishedVersion: 1,
+    createdAt: "2026-12-28T08:00:00.000Z",
+    updatedAt: "2026-12-28T09:00:00.000Z",
+    published: null,
+  };
+  const draft = {
+    revision: 2,
+    graph: taskGraph(),
+    updatedAt: "2026-12-28T09:00:00.000Z",
+    problems: [],
+  };
+
+  it("is read as before when the draft is there", () => {
+    const read = readBefore(encodeChanged({ ...changed, draft }));
+    assert.strictEqual(read._tag, "Success");
+  });
+  it("is refused without a draft, and not shown as an automation with no steps", () => {
+    const read = readBefore(encodeChanged(changed));
+    assert.strictEqual(read._tag, "Failure");
+    assert.include(String(read), "draft");
+  });
+});
+
 describe("infos that what starts an automation never gives", () => {
   const given = (trigger: AutomationGraph["trigger"], ...paths: ReadonlyArray<string>) =>
     paths.filter((path) => isAutomationStartInfo(trigger, path.split(".")));
@@ -844,5 +877,38 @@ describe("infos that what starts an automation never gives", () => {
     assert.deepStrictEqual(automationEmptyInfos(comment(ref("trigger", "body"))), [
       { step: "ask", paths: [["body"]] },
     ]);
+  });
+
+  it("looks only at the settings a step goes by", () => {
+    const title = ref("trigger", "title");
+    const empty = (step: AutomationGraph["steps"][number]) =>
+      automationEmptyInfos({
+        trigger: { type: "manual" },
+        steps: [step],
+        links: [{ from: "trigger", to: step.id }],
+      }).length > 0;
+    const issue = { id: "a", title: "", type: "issue", project: "p", body: title } as const;
+    assert.isTrue(empty({ ...issue, action: "comment" }));
+    // Its action was changed: the text stays in the step, and no field shows it.
+    assert.isFalse(empty({ ...issue, action: "setState" }));
+    assert.isTrue(empty({ ...issue, body: [], issueTitle: title, action: "create" }));
+    assert.isFalse(empty({ ...issue, body: [], issueTitle: title, action: "comment" }));
+    assert.isTrue(empty({ ...issue, body: [], assignee: title, action: "replaceAssignees" }));
+    assert.isFalse(empty({ ...issue, body: [], assignee: title, action: "comment" }));
+    const pull = { id: "a", title: "", type: "pullRequest", project: "p", body: title } as const;
+    assert.isTrue(empty({ ...pull, action: "comment" }));
+    assert.isFalse(empty({ ...pull, action: "merge" }));
+    const rule = (operator: "equals" | "isEmpty" | "isNotEmpty", left: AutomationValue) =>
+      empty({
+        id: "a",
+        title: "",
+        type: "condition",
+        rules: [{ left, operator, right: title }],
+      });
+    assert.isTrue(rule("equals", ref("trigger", "startedAt")));
+    for (const operator of ["isEmpty", "isNotEmpty"] as const) {
+      assert.isFalse(rule(operator, ref("trigger", "startedAt")));
+      assert.isTrue(rule(operator, title));
+    }
   });
 });

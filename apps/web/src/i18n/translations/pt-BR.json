@@ -473,6 +473,11 @@
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
+  "84e2491dc0e99d9f": [
+    "O workflow “",
+    ["workflow"],
+    "”, iniciado por esta etapa, espera sua resposta."
+  ],
   "62544f1a54b2f0e6": [
     "O workflow “",
     ["workflow"],
@@ -532,6 +537,15 @@
     ["service"],
     " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
   ],
+  "8db30356807eab21": [
+    "O workflow “",
+    ["workflow"],
+    "” não foi iniciado: ele não aceita o que esta etapa fornece."
+  ],
+  "0c207baa02dc085d": ["Ele não recebe nada para ", ["fields"], "."],
+  "102401e80255e486": ["Ele não pode usar o que recebe para ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Ele precisa de JSON com seus próprios campos: ", ["fields"], "."],
+  "0a754201804a45f6": "Para continuar esta execução, altere o workflow e retome. Para as próximas, corrija a etapa e aplique a alteração.",
   "b704f391be2a449f": [
     [
       "count",
@@ -552,6 +566,12 @@
   "519787a8f6955151": "Enquanto isso, os novos inícios são ignorados.",
   "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
   "677848cdaca8362a": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão da automação que ela segue não pode ser executada. Se o Yunoo em que ela roda não estiver atualizado, atualize-o primeiro: isso pode bastar. Caso contrário, abra a execução para pará-la.",
+  "7de68f22c8dcc0b9": "Sua resposta não foi aceita: a versão que esta execução segue ainda não foi carregada. Responda de novo daqui a pouco.",
+  "567efb954f9823af": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão do workflow que ela segue não está carregada. O arquivo pode estar com erro ou ter sumido, ou os arquivos de workflow podem estar desativados. A pergunta continua aberta: responda quando o workflow voltar ou pare a execução.",
+  "1560a58bf4798312": "Esta execução está pausada: sua resposta fica guardada, e a execução continua quando também for retomada.",
+  "87920397c2e5ad86": "interrompida",
+  "bc846861972cf58a": "continua ao retomar",
+  "10256428c985af64": "A versão que esta execução segue não pôde ser carregada por um tempo, e a execução foi interrompida. Ela não continua sozinha. Se você a retomar, ela segue de onde estava, e uma etapa interrompida é refeita desde o início. Você também pode pará-la.",
   "1d4e445866a39eca": ["Outra resposta a “", ["title"], "” já foi aceita, então a sua não foi."],
   "23eaf78cac5dfe48": [
     "A pergunta “",
@@ -9700,6 +9720,7 @@
   "5720adb7685abf3b": "Não se sabe de antemão",
   "9837760fcc366780": "O teste passou por aqui",
   "f534f0a31bee9139": "Falta algo",
+  "7ecdff2691687619": "Uma informação ficará vazia",
   "e41ca0c0c13ad401": ["Continua com “", ["name"], "”"],
   "18e59ad8bd829de9": "As etapas da automação",
   "d14a69aabac45068": "Diminuir zoom",
@@ -9868,11 +9889,13 @@
   ],
   "f688d52f2952c5b1": "Nenhuma issue ou pull request combina ainda com o que a inicia",
   "da60688c417a672c": "Teste: nada foi escrito nos seus apps",
+  "f7318dcfd940913d": "Esta automação não pode iniciar: a versão que estava em execução não pode mais ser lida.",
   "d4fd3a61a1912093": "Esta automação não pode iniciar. Publique-a de novo para que volte a funcionar.",
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
   "2b2e413507cab41b": "A versão que estava em execução não pode mais ser lida. O rascunho na tela toma o lugar dela: ele pode ter alterações que você ainda não publicou.",
   "0ae0079e2f49c924": "Esta automação não pode iniciar, mesmo ativada, até você publicá-la de novo.",
   "eacca31652046dff": "Esta automação não pode iniciar, mesmo ativada, até você mudar as etapas e publicá-la.",
+  "0fc1fa70560ac6aa": "Caso contrário, publique-a de novo: o rascunho na tela toma o lugar dela, com as alterações que você ainda não publicou.",
   "cdfa22ad683421c5": "Suas alterações ainda não aplicadas também serão publicadas.",
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
@@ -10187,6 +10210,7 @@
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
   "bc89262b027859b2": "em andamento…",
+  "ba27e75745f82902": "o workflow dela espera sua resposta",
   "1075544af90c5aec": "o workflow dela está pausado",
   "7a21a9d834c0c058": "aguarda sua resposta",
   "51d072c6f7316423": "aguarda antes de continuar",
@@ -10793,6 +10817,7 @@
   "eab6f4cffa02b820": "a issue ou o pull request não foi encontrado",
   "0fb02f578def3218": ["o estado “", ["state"], "” não existe mais"],
   "1644b974a74f0209": ["o workflow “", ["workflow"], "” não foi encontrado"],
+  "9e793f640d0e7916": ["o workflow “", ["workflow"], "” não aceita o que recebe"],
   "524a3cd508fb343b": [["service"], " só deixa esta conta ler"],
   "73656ccc30e12da8": ["“", ["text"], "” não é um número"],
   "027c6bb9809e0a84": "merge não aprovado",

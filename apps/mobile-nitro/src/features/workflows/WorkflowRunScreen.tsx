@@ -10,6 +10,7 @@ import {
   isWorkflowRequestError,
   readWorkflowQuestion,
   workflowAnswer,
+  workflowAnswerHeldText,
   workflowAnswerNotTakenText,
   hasWorkflowPausedSince,
   isWorkflowFinished,
@@ -17,6 +18,8 @@ import {
   workflowNotDoneText,
   stepPausedText,
   workflowPausedBeat,
+  workflowPausedDetail,
+  workflowPausedQuestionText,
   workflowPauseNote,
   workflowPauseUnreadText,
   workflowResumeInput,
@@ -79,6 +82,8 @@ function QuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
   readonly canAnswer: boolean;
+  /** Its run is paused, so an answer is not all it needs to go on. */
+  readonly isPaused: boolean;
   /** Null where this device cannot open the question's thread. */
   readonly onOpenThread: (() => void) | null;
   /** Under its step in the timeline, which already says that it asks. */
@@ -117,12 +122,14 @@ function QuestionCard(props: {
     setBusy(null);
     const title = mNow(msg("Could not send the answer"));
     const failure = result._tag === "Failure" ? squashAtomCommandFailure(result) : null;
+    const held = failure === null ? null : workflowAnswerHeldText(failure, mNow);
     if (isWorkflowRequestError(failure) && failure.isAnswered === true) {
       void showAlert(
         title,
         workflowAnswerNotTakenText({ title: view.title, isAnswered: true }, mNow),
       );
-    } else reportFailure(title, result);
+    } else if (held !== null) void showAlert(title, held);
+    else reportFailure(title, result);
   };
   return (
     <Card tone="input">
@@ -152,6 +159,11 @@ function QuestionCard(props: {
           onPress={() => openUrl(link.url)}
         />
       ))}
+      {props.isPaused ? (
+        <Text fontSize={14} color={theme.muted}>
+          {workflowPausedQuestionText(m)}
+        </Text>
+      ) : null}
       <View layout={{ gap: 8, paddingTop: 4 }}>
         {view.choices.map((choice, index) => (
           <View key={choice.value} layout={{ gap: 4 }}>
@@ -322,6 +334,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         environmentId={environmentId}
         question={asked}
         canAnswer={canOperate}
+        isPaused={run.status === "paused"}
         onOpenThread={
           thread === null ? null : () => openThread(thread, readWorkflowQuestion(asked).title)
         }
@@ -344,7 +357,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       </Text>
       {(!isPauseKnown && isReading) || (note !== null && note.outcome !== null) ? null : (
         <Text fontSize={14} color={theme.foreground}>
-          {isPauseKnown ? (run.detail ?? m(msg("A step failed."))) : workflowPauseUnreadText(m)}
+          {!isPauseKnown
+            ? workflowPauseUnreadText(m)
+            : run.detail === null
+              ? m(msg("A step failed."))
+              : workflowPausedDetail(run.detail, m)}
         </Text>
       )}
       {note === null ? null : (

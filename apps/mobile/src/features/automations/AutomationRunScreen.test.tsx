@@ -7,6 +7,7 @@ import {
   type AutomationRunSource,
   type AutomationStepToFix,
   EnvironmentId,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowMovedOnError,
   type WorkflowRunDetail,
   type WorkflowStep,
@@ -28,6 +29,8 @@ const { server, stubs } = vi.hoisted(() => ({
     detail: null as WorkflowRunDetail | null,
     toFix: null as AutomationStepToFix | null,
     failure: null as Error | null,
+    /** The runs and the open questions of the live list. */
+    live: null as object | null,
     /** The approvals the automation waits on. */
     approvals: [] as ReadonlyArray<object>,
     /** What the server does with what it is sent. */
@@ -80,6 +83,7 @@ vi.mock("../../state/pull-requests", () => ({ composerPullRequests: { list: () =
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
     workflowRun: () => "steps",
+    workflowsLive: () => "live",
     resumeWorkflowRun: { name: "resume", permissionAtom: () => "may" },
     cancelWorkflowRun: { name: "stop", permissionAtom: () => "may" },
   },
@@ -104,6 +108,8 @@ const dataOf = (asked: string | null) => {
       return server.failure === null ? server.source : null;
     case "steps":
       return server.detail;
+    case "live":
+      return server.live;
     case "toFix":
       return server.toFix;
     case "names":
@@ -301,6 +307,7 @@ beforeEach(() => {
     detail: unsure,
     toFix: null,
     failure: null,
+    live: null,
     approvals: [],
     does: {},
   });
@@ -364,6 +371,20 @@ describe("a step the service may have done already", () => {
     await screen.tap("Stop here");
     await answer("Stop here");
     expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+  });
+
+  it("says of a run cut off that it was, and that it waits to be resumed or stopped", () => {
+    server.detail = {
+      run: run({ detail: WORKFLOW_RUN_CUT_OFF }),
+      references: [],
+      steps: [step("say")],
+    };
+    using screen = mount();
+    expect(screen.page.textContent).toContain("the run was cut off");
+    expect(screen.page.textContent).not.toContain("This run has stopped before the end.");
+    for (const label of ["Resume", "Stop this run"]) {
+      expect(screen.button(label).disabled).toBe(false);
+    }
   });
 
   it("resumes from here a run that stopped with no step failed, once for two taps", async () => {
@@ -536,6 +557,60 @@ it("leads from the approval it waits for to the request of this run, not of anot
     environmentId: "mac",
     itemId: "this",
   });
+});
+
+const runsWorkflow = (): AutomationRunSource => {
+  const ship = { id: "ship", title: "Ship it", type: "workflow", workflow: "release" } as const;
+  return {
+    ...source,
+    graph: { ...source.graph, steps: [ship], links: [{ from: "trigger", to: "ship" }] },
+  };
+};
+
+it("says that the workflow a step started waits for an answer, and leads there", async () => {
+  server.source = runsWorkflow();
+  const waiting = run({ status: "waiting", detail: "ship", pauses: 0 });
+  server.detail = {
+    run: waiting,
+    references: [],
+    steps: [step("ship", { kind: "wait", status: "running", endedAt: null })],
+  };
+  const child = { ...waiting, runId: "run-9", workflow: "build", parentRunId: "run-1" };
+  server.live = {
+    runs: [waiting, { ...child, parentStep: "ship" }],
+    questions: [{ runId: "run-9", name: "go", request: {}, askedAt: at(9), thread: null }],
+  };
+  using screen = mount();
+  expect(screen.page.textContent).toContain("Waiting for your answer");
+  expect(screen.page.textContent).toContain(
+    "The workflow “build”, started by this step, is waiting for your answer.",
+  );
+  await screen.tap("Reply");
+  expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+    environmentId: "mac",
+    runId: "run-9",
+  });
+  server.live = { runs: [waiting], questions: [] };
+  screen.render();
+  expect(screen.page.textContent).not.toContain("your answer");
+  expect(screen.button("Reply")).toBeUndefined();
+});
+
+it("says which fields a workflow could not take", () => {
+  server.source = runsWorkflow();
+  const failure = {
+    code: "badPayload",
+    name: "release",
+    misfit: { missing: ["title"], wrong: [], takes: [] },
+  };
+  server.detail = {
+    run: run(),
+    references: [],
+    steps: [step("ship", { status: "failed", detail: "Its reason", failure })],
+  };
+  using screen = mount();
+  expect(screen.page.textContent).toContain("It gets nothing for “title”.");
+  expect(screen.page.textContent).not.toContain("Its reason");
 });
 
 it("says that something is at work only when it is, before it stops a run", async () => {

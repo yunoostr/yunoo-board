@@ -123,6 +123,18 @@ export const WorkflowStepFailure = Schema.Struct({
   notConfirmed: Schema.optional(Schema.Boolean),
   /** What the step was to write can be corrected for this run, with `automations.fixStep`. */
   fixable: Schema.optional(Schema.Boolean),
+  /**
+   * With `badPayload`: the fields of the workflow `name` that were given nothing, those given
+   * something else than they take, and, when what was given has none of its fields, those it takes.
+   * Only names the workflow declares, never what was given.
+   */
+  misfit: Schema.optional(
+    Schema.Struct({
+      missing: Schema.Array(Schema.String),
+      wrong: Schema.Array(Schema.String),
+      takes: Schema.Array(Schema.String),
+    }),
+  ),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
 
@@ -589,5 +601,18 @@ export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestErro
     isAnswered: Schema.optional(Schema.Boolean),
     /** The question ended without an answer, and takes none. A server from before never says so. */
     isClosed: Schema.optional(Schema.Boolean),
+    /**
+     * The run cannot go on now, so the answer was not taken and the question stays open: its
+     * workflow is not loaded yet, or cannot be. A server from before never says so.
+     */
+    isLoading: Schema.optional(Schema.Boolean),
+    isStuck: Schema.optional(Schema.Boolean),
   },
 ) {}
+
+/**
+ * Kept in the database as why a run is paused, and what an app knows such a run by, to say it in
+ * the language of who reads it. Changing it leaves the runs already kept in English.
+ */
+export const WORKFLOW_RUN_CUT_OFF =
+  "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.";

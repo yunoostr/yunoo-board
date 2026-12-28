@@ -473,6 +473,11 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "84e2491dc0e99d9f": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "», iniciado por este paso, espera tu respuesta."
+  ],
   "62544f1a54b2f0e6": [
     "El flujo de trabajo «",
     ["workflow"],
@@ -536,6 +541,15 @@
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
   ],
+  "8db30356807eab21": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "» no se ha iniciado: no acepta lo que le da este paso."
+  ],
+  "0c207baa02dc085d": ["No recibe nada para ", ["fields"], "."],
+  "102401e80255e486": ["No puede usar lo que recibe para ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Necesita JSON con sus propios campos: ", ["fields"], "."],
+  "0a754201804a45f6": "Para continuar esta ejecución, cambia el flujo de trabajo y reanúdala. Para las próximas, corrige el paso y aplica el cambio.",
   "b704f391be2a449f": [
     [
       "count",
@@ -556,6 +570,12 @@
   "519787a8f6955151": "Mientras tanto, los nuevos inicios se omiten.",
   "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
   "677848cdaca8362a": "Tu respuesta no se ha tenido en cuenta: esta ejecución no puede continuar, porque la versión de la automatización que sigue no puede ejecutarse. Si el Yunoo en el que se ejecuta no está actualizado, actualízalo primero: puede ser suficiente. Si no, abre la ejecución para detenerla.",
+  "7de68f22c8dcc0b9": "Tu respuesta no se ha tenido en cuenta: la versión que sigue esta ejecución aún no está cargada. Responde de nuevo en un momento.",
+  "567efb954f9823af": "Tu respuesta no se ha tenido en cuenta: esta ejecución no puede continuar, porque la versión del flujo de trabajo que sigue no está cargada. Puede que su archivo esté dañado o ya no exista, o que los archivos de flujos de trabajo estén desactivados. La pregunta sigue abierta: respóndela cuando el flujo de trabajo haya vuelto, o detén la ejecución.",
+  "1560a58bf4798312": "Esta ejecución está en pausa: tu respuesta se guarda, y la ejecución sigue cuando también se reanuda.",
+  "87920397c2e5ad86": "interrumpido",
+  "bc846861972cf58a": "continúa al reanudar",
+  "10256428c985af64": "La versión que sigue esta ejecución no se pudo cargar durante un tiempo, y la ejecución se cortó. No continúa por sí sola. Si la reanudas, sigue desde donde estaba, y un paso que se cortó se vuelve a hacer desde el principio. También puedes detenerla.",
   "1d4e445866a39eca": [
     "Ya se aceptó otra respuesta a «",
     ["title"],
@@ -9664,6 +9684,7 @@
   "5720adb7685abf3b": "No se sabe de antemano",
   "9837760fcc366780": "La prueba pasó por aquí",
   "f534f0a31bee9139": "Falta algo",
+  "7ecdff2691687619": "Un dato quedará vacío",
   "e41ca0c0c13ad401": ["Sigue con «", ["name"], "»"],
   "18e59ad8bd829de9": "Los pasos de la automatización",
   "d14a69aabac45068": "Alejar",
@@ -9822,11 +9843,13 @@
   ],
   "f688d52f2952c5b1": "Ninguna incidencia ni pull request encaja aún con lo que la inicia",
   "da60688c417a672c": "Prueba: no se escribió nada en tus apps",
+  "f7318dcfd940913d": "Esta automatización no puede iniciarse: la versión que se ejecutaba ya no se puede leer.",
   "d4fd3a61a1912093": "Esta automatización no puede iniciarse. Publícala de nuevo para que vuelva a funcionar.",
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
   "2b2e413507cab41b": "La versión que se ejecutaba ya no se puede leer. El borrador en pantalla ocupa su lugar: puede contener cambios que aún no has publicado.",
   "0ae0079e2f49c924": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que la publiques de nuevo.",
   "eacca31652046dff": "Esta automatización no puede iniciarse, ni siquiera activada, hasta que cambies sus pasos y la publiques.",
+  "0fc1fa70560ac6aa": "Si no, publícala de nuevo: el borrador en pantalla ocupa su lugar, con los cambios que aún no has publicado.",
   "cdfa22ad683421c5": "También se publicarán tus cambios que aún no se han aplicado.",
   "c6bf9a1c54204423": "Su cuenta no está conectada: no ve lo que vigila.",
   "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
@@ -10146,6 +10169,7 @@
   "fc4bbe87a68a08d1": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
   "c2f1a89bf7ee14a8": "detenida aquí",
   "bc89262b027859b2": "en curso…",
+  "ba27e75745f82902": "su flujo de trabajo espera tu respuesta",
   "1075544af90c5aec": "su flujo de trabajo está en pausa",
   "7a21a9d834c0c058": "espera tu respuesta",
   "51d072c6f7316423": "espera antes de continuar",
@@ -10760,6 +10784,7 @@
   "eab6f4cffa02b820": "no se encontró la incidencia o la pull request",
   "0fb02f578def3218": ["el estado “", ["state"], "” ya no existe"],
   "1644b974a74f0209": ["no se encontró el flujo de trabajo “", ["workflow"], "”"],
+  "9e793f640d0e7916": ["el flujo de trabajo «", ["workflow"], "» no acepta lo que se le da"],
   "524a3cd508fb343b": [["service"], " solo deja leer a esta cuenta"],
   "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
   "027c6bb9809e0a84": "fusión no aprobada",

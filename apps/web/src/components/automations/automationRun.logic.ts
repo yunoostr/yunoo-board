@@ -7,6 +7,7 @@ import {
   type WorkflowRunStatus,
   type WorkflowStep,
 } from "@yunoo/contracts";
+import type { WorkflowRunFollowed } from "@yunoo/client-runtime/workflows";
 import type * as Schema from "effect/Schema";
 
 import type { Place } from "./automationCanvas.logic";
@@ -58,7 +59,7 @@ export const ranStopped = (step: Pick<AutomationStep, "type">, result: Schema.Js
 
 /** What the run did with a step. */
 export function ranStep(
-  detail: WorkflowRunDetail,
+  detail: WorkflowRunFollowed,
   step: Pick<AutomationStep, "id" | "type"> | { readonly id: string; readonly type: "trigger" },
 ): RanStep {
   const own = detail.steps.filter(
@@ -86,6 +87,7 @@ export function ranStep(
     if (detail.run.status === "paused" || hasEnded(detail.run.status)) return "cut";
     return step.type === "wait" ||
       detail.pausedBelow?.some((each) => each.step === step.id) === true ||
+      detail.asksBelow?.some((each) => each.step === step.id) === true ||
       (step.type === "approval" && main?.status === "running") ||
       detail.run.detail === `asks ${step.id}`
       ? "waiting"

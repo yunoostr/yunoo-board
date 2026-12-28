@@ -478,6 +478,11 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "84e2491dc0e99d9f": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par cette étape, attend votre réponse."
+  ],
   "62544f1a54b2f0e6": [
     "Le workflow « ",
     ["workflow"],
@@ -537,6 +542,15 @@
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
   ],
+  "8db30356807eab21": [
+    "Le workflow « ",
+    ["workflow"],
+    " » n’a pas été lancé : il n’accepte pas ce que cette étape lui donne."
+  ],
+  "0c207baa02dc085d": ["Il ne reçoit rien pour ", ["fields"], "."],
+  "102401e80255e486": ["Il ne peut pas utiliser ce qu’il reçoit pour ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Il lui faut du JSON avec ses propres champs : ", ["fields"], "."],
+  "0a754201804a45f6": "Pour continuer cette exécution, modifiez le workflow, puis reprenez. Pour les prochaines, corrigez l’étape et appliquez la modification.",
   "b704f391be2a449f": [
     [
       "count",
@@ -557,6 +571,12 @@
   "519787a8f6955151": "Pendant ce temps, les nouveaux départs sont ignorés.",
   "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
   "677848cdaca8362a": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version de l'automatisation qu'elle suit ne peut pas tourner. Si le Yunoo sur lequel elle tourne n'est pas à jour, mettez-le d'abord à jour : cela peut suffire. Sinon, ouvrez l'exécution pour l'arrêter.",
+  "7de68f22c8dcc0b9": "Votre réponse n'a pas été prise : la version que suit cette exécution n'est pas encore chargée. Répondez de nouveau dans un instant.",
+  "567efb954f9823af": "Votre réponse n'a pas été prise : cette exécution ne peut pas continuer, car la version du workflow qu'elle suit n'est pas chargée. Son fichier est peut-être cassé ou absent, ou les fichiers de workflow sont désactivés. La question reste ouverte : répondez-y une fois le workflow revenu, ou arrêtez l'exécution.",
+  "1560a58bf4798312": "Cette exécution est en pause : votre réponse est gardée, et l'exécution continue une fois qu'elle est aussi reprise.",
+  "87920397c2e5ad86": "coupée",
+  "bc846861972cf58a": "continue à la reprise",
+  "10256428c985af64": "La version que suit cette exécution n'a pas pu être chargée pendant un moment, et l'exécution a été coupée. Elle ne continue pas d'elle-même. Si vous la reprenez, elle repart de là où elle en était, et une étape coupée est refaite depuis son début. Vous pouvez aussi l'arrêter.",
   "1d4e445866a39eca": [
     "Une autre réponse à « ",
     ["title"],
@@ -9706,6 +9726,7 @@
   "5720adb7685abf3b": "Pas connu d'avance",
   "9837760fcc366780": "L'essai est passé par là",
   "f534f0a31bee9139": "Il manque quelque chose",
+  "7ecdff2691687619": "Une info sera vide",
   "e41ca0c0c13ad401": ["Continue avec « ", ["name"], " »"],
   "18e59ad8bd829de9": "Les étapes de l'automatisation",
   "d14a69aabac45068": "Zoom arrière",
@@ -9871,11 +9892,13 @@
   ],
   "f688d52f2952c5b1": "Aucun ticket ni pull request ne convient encore à ce qui la lance",
   "da60688c417a672c": "Essai : rien n'a été écrit dans vos apps",
+  "f7318dcfd940913d": "Cette automatisation ne peut pas démarrer : la version qui tournait n'est plus lisible.",
   "d4fd3a61a1912093": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau pour la remettre en marche.",
   "3e857ea92e98e44e": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la pour la remettre en marche.",
   "2b2e413507cab41b": "La version qui tournait n'est plus lisible. Le brouillon affiché prend sa place : il peut contenir des changements que vous n'avez pas encore publiés.",
   "0ae0079e2f49c924": "Cette automatisation ne peut pas démarrer, même activée, tant que vous ne l'avez pas publiée de nouveau.",
   "eacca31652046dff": "Cette automatisation ne peut pas démarrer, même activée, tant que vous n'avez pas modifié ses étapes puis publié.",
+  "0fc1fa70560ac6aa": "Sinon, publiez-la de nouveau : le brouillon affiché prend sa place, avec les changements que vous n'avez pas encore publiés.",
   "cdfa22ad683421c5": "Vos changements pas encore appliqués seront publiés aussi.",
   "c6bf9a1c54204423": "Son compte n'est pas connecté : elle ne voit pas ce qu'elle surveille.",
   "81a1bd68f5f270a9": [["service"], " n'est pas connecté : elle ne voit pas ce qu'elle surveille."],
@@ -10199,6 +10222,7 @@
   "fc4bbe87a68a08d1": "Cette exécution a été arrêtée avant la fin. La suite n'a pas été faite.",
   "c2f1a89bf7ee14a8": "arrêtée ici",
   "bc89262b027859b2": "en cours…",
+  "ba27e75745f82902": "son workflow attend votre réponse",
   "1075544af90c5aec": "son workflow est en pause",
   "7a21a9d834c0c058": "attend votre réponse",
   "51d072c6f7316423": "attend avant de continuer",
@@ -10827,6 +10851,7 @@
   "eab6f4cffa02b820": "le ticket ou la pull request est introuvable",
   "0fb02f578def3218": ["l'état « ", ["state"], " » n'existe plus"],
   "1644b974a74f0209": ["le workflow « ", ["workflow"], " » est introuvable"],
+  "9e793f640d0e7916": ["le workflow « ", ["workflow"], " » n’accepte pas ce qu’on lui donne"],
   "524a3cd508fb343b": [["service"], " ne laisse ce compte que lire"],
   "73656ccc30e12da8": ["« ", ["text"], " » n'est pas un nombre"],
   "027c6bb9809e0a84": "fusion non approuvée",

@@ -56,6 +56,7 @@ import {
   isOwnWorkflowAnswer,
   hasWorkflowPausedSince,
   isWorkflowFinished,
+  isWorkflowRunCutOff,
   isWorkflowStepInDoubt,
   workflowAnswer,
   workflowChip,
@@ -68,6 +69,8 @@ import {
   workflowResultLines,
   workflowRunAbout,
   workflowRunNow,
+  workflowPausedDetail,
+  workflowStepCutText,
   workflowPauseUnreadText,
   workflowResumeInput,
   workflowRunShown,
@@ -383,6 +386,7 @@ export function WorkflowRunFeed({
             run,
             steps,
             children: workflowRunChildren(node, detail.data),
+            questions: node.questions,
             nowMs,
           }),
         );
@@ -415,12 +419,16 @@ export function WorkflowRunFeed({
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
   );
+  const pauseCard = () =>
+    pausedAt === null
+      ? pause(null, run.pauses, run.detail)
+      : pause(pausedAt.name, pausedAt.attempts, pausedAt.detail ?? run.detail);
   const beatCard = (beat: WorkflowBeat) => {
     if (beat === pausedAt) {
       // The step's own card stays, so its transcript can be read before resuming.
       return (
         <div className="flex flex-col gap-3">
-          {pause(beat.name, beat.attempts, beat.detail ?? run.detail)}
+          {pauseCard()}
           {stepCard(beat)}
         </div>
       );
@@ -561,6 +569,13 @@ export function WorkflowRunFeed({
     Boolean(detail.error) ||
     feed === null ||
     (feed.length === 0 && run.status === "paused" && loose.length === 0);
+  // The panel is taken by what led up to the question: the way to resume is said beside it.
+  const isPauseAbove =
+    !withoutSteps &&
+    run.status === "paused" &&
+    node.questions.length > 0 &&
+    shown !== "pause" &&
+    (shownBeat === undefined || shownBeat !== pausedAt);
 
   return (
     <>
@@ -671,11 +686,12 @@ export function WorkflowRunFeed({
             {/* A question the run already asks is answerable without its step history. */}
             {run.status === "paused" ? (
               <div className="mt-4 border-t border-border pt-4">
-                <div className="max-w-2xl">{pause(null, run.pauses, run.detail)}</div>
+                <div className="max-w-2xl">{pauseCard()}</div>
               </div>
             ) : null}
           </>
         ) : null}
+        {isPauseAbove ? <div className="mt-4 max-w-3xl">{pauseCard()}</div> : null}
         {/* Above the steps, so a waiting question is read at full width without scrolling to it.
             One element whether or not the steps are there: a card made again when they arrive
             loses focus and forgets an answer it is still sending. */}
@@ -685,6 +701,7 @@ export function WorkflowRunFeed({
               <WorkflowQuestionCard
                 environmentId={environmentId}
                 question={question}
+                isPaused={run.status === "paused"}
                 onOpenThread={onOpenThread}
               />
             ) : (
@@ -733,7 +750,7 @@ export function WorkflowRunFeed({
               ) : shownQuick !== undefined && shownQuick.kind === "quick" ? (
                 <WorkflowQuickStepsCard row={shownQuick} />
               ) : asking ? null : focus === "pause" ? (
-                pause(null, run.pauses, run.detail)
+                pauseCard()
               ) : focus === "end" ? (
                 <FeedCard tone={run.status === "completed" ? "done" : "plain"}>
                   <CardHead
@@ -1146,6 +1163,7 @@ function WorkflowTimeline({
           beat.kind !== "queue",
       );
       const failed = row.beats.some((beat) => beat.status === "failed");
+      const isCut = row.beats.some((beat) => beat.status === "cut");
       const asks = row.beats.some(
         (beat) => beat.status === "running" && node.questions.some((q) => q.name === beat.name),
       );
@@ -1168,7 +1186,9 @@ function WorkflowTimeline({
                         ? "quiet"
                         : failed
                           ? "failed"
-                          : "done"
+                          : isCut
+                            ? "ended"
+                            : "done"
                 }
                 pulse={startMs > openedAtMs}
                 draw={running === 0 && endMs > openedAtMs}
@@ -1187,11 +1207,13 @@ function WorkflowTimeline({
                 </span>
               ) : null}
               <span className="min-w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                {workflowStepTime(
-                  running > 0 ? wholeSeconds(endMs - startMs) : endMs - startMs,
-                  m,
-                  locale,
-                )}
+                {isCut
+                  ? null
+                  : workflowStepTime(
+                      running > 0 ? wholeSeconds(endMs - startMs) : endMs - startMs,
+                      m,
+                      locale,
+                    )}
               </span>
               <span aria-hidden className="hidden w-3 shrink-0 @2xl/feed:block" />
             </div>
@@ -1346,6 +1368,7 @@ function WorkflowBeatRow({
     ?.find((candidate) => candidate.instanceId === shell?.modelSelection.instanceId);
   const under = beat.status === "running";
   const failed = beat.status === "failed";
+  const isCut = beat.status === "cut";
   const said = workflowAgentSummary(beat).said;
   const answer = beat.kind === "ask" ? workflowAnswer(beat.result) : null;
   const sessionId = useEnvironmentSessionId(environmentId);
@@ -1391,6 +1414,7 @@ function WorkflowBeatRow({
     }
   })();
   const aside = (() => {
+    if (isCut) return workflowStepCutText(beat, m);
     if (failed) return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (under) return null;
     switch (beat.kind) {
@@ -1433,7 +1457,9 @@ function WorkflowBeatRow({
               ? beat.kind === "sleep" || beat.kind === "wait" || beat.kind === "queue"
                 ? "quiet"
                 : "working"
-              : "done"
+              : isCut
+                ? "ended"
+                : "done"
       }
       enters={beat.startMs > openedAtMs}
       draw={!under && beat.endMs > openedAtMs}
@@ -1461,7 +1487,7 @@ function WorkflowBeatRow({
       }
       aside={aside}
       {...(failed ? { asideTone: "failed" as const } : {})}
-      duration={workflowStepTime(elapsedOf(beat), m, locale)}
+      duration={isCut ? null : workflowStepTime(elapsedOf(beat), m, locale)}
       selected={selected}
       current={current}
       onPick={onPick}
@@ -1628,6 +1654,9 @@ function WorkflowBeatCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const tries = beat.attempts > 1 ? ` · ${nthTry(beat.attempts, m)}` : "";
+  if (beat.status === "cut" && beat.kind !== "agent") {
+    return <Note label={beat.name}>{`${workflowStepCutText(beat, m)}${tries}`}</Note>;
+  }
   switch (beat.kind) {
     case "agent":
       return (
@@ -1847,7 +1876,7 @@ function WorkflowAgentCard({
   const sub = [
     shell === null ? null : formatModelSlugName(shell.modelSelection.model),
     liveWord,
-    length,
+    beat.status === "cut" ? workflowStepCutText(beat, m) : length,
     beat.attempts > 1 ? nthTry(beat.attempts, m) : null,
     elsewhere ? gt`on ${{ environment: threadOpen.label ?? threadEnvironmentId }}` : null,
   ]
@@ -1997,7 +2026,9 @@ function WorkflowPauseCard({
         </div>
       )}
       {hasOutcome || !reason ? null : (
-        <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
+        <p className="mt-3 text-sm break-words whitespace-pre-wrap">
+          {workflowPausedDetail(reason, m)}
+        </p>
       )}
       {note === null ? null : (
         <div className="mt-3 flex flex-col gap-1 text-sm">
@@ -2041,7 +2072,7 @@ function WorkflowPauseCard({
           </CollapsiblePanel>
         </Collapsible>
       )}
-      {kept ? (
+      {kept && !isWorkflowRunCutOff(run) ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>
         </p>
@@ -2078,10 +2109,12 @@ function DecisionLink({
 function WorkflowQuestionCard({
   environmentId,
   question,
+  isPaused,
   onOpenThread,
 }: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
+  readonly isPaused: boolean;
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
 }) {
   const view = readWorkflowQuestion(question);
@@ -2111,6 +2144,7 @@ function WorkflowQuestionCard({
       <WorkflowQuestionAnswer
         environmentId={environmentId}
         question={question}
+        isPaused={isPaused}
         aside={
           question.thread === null || !reachable ? null : (
             <button

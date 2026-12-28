@@ -478,6 +478,11 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "84e2491dc0e99d9f": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, wartet auf Ihre Antwort."
+  ],
   "62544f1a54b2f0e6": [
     "Der Workflow „",
     ["workflow"],
@@ -544,6 +549,15 @@
     ["service"],
     " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
   ],
+  "8db30356807eab21": [
+    "Der Workflow „",
+    ["workflow"],
+    "“ wurde nicht gestartet: Er nimmt nicht an, was dieser Schritt ihm gibt."
+  ],
+  "0c207baa02dc085d": ["Er erhält nichts für ", ["fields"], "."],
+  "102401e80255e486": ["Er kann nicht verwenden, was er für ", ["fields"], " erhält."],
+  "2daa51a2019bdec9": ["Er braucht JSON mit seinen eigenen Feldern: ", ["fields"], "."],
+  "0a754201804a45f6": "Um diesen Durchlauf fortzusetzen, ändern Sie den Workflow und setzen Sie dann fort. Für die nächsten Durchläufe korrigieren Sie den Schritt und wenden die Änderung an.",
   "b704f391be2a449f": [
     [
       "count",
@@ -564,6 +578,12 @@
   "519787a8f6955151": "Solange werden neue Starts übersprungen.",
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
   "677848cdaca8362a": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version der Automatisierung, der er folgt, nicht laufen kann. Wenn das Yunoo, auf dem sie läuft, nicht aktuell ist, aktualisiere es zuerst: Das kann schon reichen. Andernfalls öffne den Lauf, um ihn zu stoppen.",
+  "7de68f22c8dcc0b9": "Deine Antwort wurde nicht angenommen: Die Version, der dieser Lauf folgt, ist noch nicht geladen. Antworte gleich noch einmal.",
+  "567efb954f9823af": "Deine Antwort wurde nicht angenommen: Dieser Lauf kann nicht fortgesetzt werden, weil die Version des Workflows, der er folgt, nicht geladen ist. Vielleicht ist ihre Datei fehlerhaft oder fehlt, oder die Workflow-Dateien sind ausgeschaltet. Die Frage bleibt offen: Beantworte sie, sobald der Workflow wieder da ist, oder stoppe den Lauf.",
+  "1560a58bf4798312": "Dieser Lauf ist pausiert: Deine Antwort wird behalten, und der Lauf geht weiter, sobald er auch fortgesetzt wird.",
+  "87920397c2e5ad86": "abgebrochen",
+  "bc846861972cf58a": "geht nach dem Fortsetzen weiter",
+  "10256428c985af64": "Die Version, der dieser Lauf folgt, konnte eine Zeit lang nicht geladen werden, und der Lauf wurde unterbrochen. Er geht nicht von selbst weiter. Wenn du ihn fortsetzt, macht er dort weiter, wo er war, und ein unterbrochener Schritt wird von Anfang an neu ausgeführt. Du kannst ihn auch stoppen.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",
     ["title"],
@@ -9738,6 +9758,7 @@
   "5720adb7685abf3b": "Vorab nicht bekannt",
   "9837760fcc366780": "Der Test lief hier durch",
   "f534f0a31bee9139": "Etwas fehlt",
+  "7ecdff2691687619": "Eine Angabe bleibt leer",
   "e41ca0c0c13ad401": ["Geht weiter mit „", ["name"], "“"],
   "18e59ad8bd829de9": "Die Schritte der Automatisierung",
   "d14a69aabac45068": "Verkleinern",
@@ -9907,11 +9928,13 @@
   ],
   "f688d52f2952c5b1": "Noch kein Ticket und kein Pull Request passt zu dem, was sie startet",
   "da60688c417a672c": "Test: In Ihren Apps wurde nichts geschrieben",
+  "f7318dcfd940913d": "Diese Automatisierung kann nicht starten: Die Version, die lief, kann nicht mehr gelesen werden.",
   "d4fd3a61a1912093": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, damit sie wieder läuft.",
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
   "2b2e413507cab41b": "Die Version, die lief, kann nicht mehr gelesen werden. Der angezeigte Entwurf tritt an ihre Stelle: Er kann Änderungen enthalten, die noch nicht veröffentlicht sind.",
   "0ae0079e2f49c924": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du sie erneut veröffentlichst.",
   "eacca31652046dff": "Diese Automatisierung kann auch eingeschaltet nicht starten, bis du ihre Schritte änderst und sie veröffentlichst.",
+  "0fc1fa70560ac6aa": "Andernfalls veröffentliche sie erneut: Der angezeigte Entwurf tritt an ihre Stelle, mit allen Änderungen, die du noch nicht veröffentlicht hast.",
   "cdfa22ad683421c5": "Noch nicht übernommene Änderungen werden ebenfalls veröffentlicht.",
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
@@ -10242,6 +10265,7 @@
   "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
   "c2f1a89bf7ee14a8": "hier angehalten",
   "bc89262b027859b2": "läuft…",
+  "ba27e75745f82902": "sein Workflow wartet auf Ihre Antwort",
   "1075544af90c5aec": "sein Workflow ist pausiert",
   "7a21a9d834c0c058": "wartet auf Ihre Antwort",
   "51d072c6f7316423": "wartet, bevor es weitergeht",
@@ -10881,6 +10905,7 @@
   "eab6f4cffa02b820": "das Issue oder der Pull Request wurde nicht gefunden",
   "0fb02f578def3218": ["der Status „", ["state"], "“ existiert nicht mehr"],
   "1644b974a74f0209": ["der Workflow „", ["workflow"], "“ wurde nicht gefunden"],
+  "9e793f640d0e7916": ["der Workflow „", ["workflow"], "“ nimmt nicht an, was er erhält"],
   "524a3cd508fb343b": [["service"], " lässt dieses Konto nur lesen"],
   "73656ccc30e12da8": ["„", ["text"], "“ ist keine Zahl"],
   "027c6bb9809e0a84": "Merge nicht genehmigt",

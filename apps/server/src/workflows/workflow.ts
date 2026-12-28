@@ -1367,6 +1367,7 @@ export const waitsForPerson = (failure: WorkflowStepFailure) =>
   failure.code === "refused" ||
   failure.code === "missingItem" ||
   failure.code === "missingState" ||
+  failure.code === "badPayload" ||
   failure.code === "agentCut" ||
   failure.code === "agentMachineOff" ||
   (failure.unsure === true && failure.checkable !== true);

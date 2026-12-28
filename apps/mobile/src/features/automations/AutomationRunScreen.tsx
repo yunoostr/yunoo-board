@@ -3,7 +3,11 @@ import { StackActions, type StaticScreenProps, useNavigation } from "@react-navi
 import {
   isWorkflowAtWork,
   isWorkflowFinished,
+  isWorkflowRunCutOff,
+  stepAsksLines,
   stepPausedLines,
+  workflowPausedDetail,
+  type WorkflowRunFollowed,
   workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
 import {
@@ -46,6 +50,7 @@ import {
   type RanState,
   type RanStep,
   ranResults,
+  ranStep,
   ranStopped,
   ranTrigger,
   stepsTaken,
@@ -173,7 +178,7 @@ const ANSWER_LINES = 8;
 function BotSaid(props: {
   readonly bots: StepBots;
   readonly step: Extract<AutomationStep, { readonly type: "bot" }>;
-  readonly detail: WorkflowRunDetail;
+  readonly detail: WorkflowRunFollowed;
   readonly open: (() => void) | null;
 }) {
   const gt = useGT();
@@ -221,7 +226,7 @@ interface BodyProps {
   readonly environmentId: EnvironmentId;
   readonly automationId: AutomationId;
   readonly source: AutomationRunSource;
-  readonly detail: WorkflowRunDetail;
+  readonly detail: WorkflowRunFollowed;
   readonly services: AutomationProjectServices | undefined;
   readonly machine: string;
   readonly isAway: boolean;
@@ -251,6 +256,7 @@ function StepNews(
     run?.thread ?? (step.type === "prompt" ? promptThread(ran.main?.result ?? undefined) : null);
   const open = thread === null ? null : opener(thread);
   const waiting = ran.state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
+  const asking = ran.state === "waiting" ? stepAsksLines(detail, step.id, m) : [];
   const asks =
     ran.state === "waiting" && step.type === "approval"
       ? written(step.question, props.results)
@@ -266,7 +272,7 @@ function StepNews(
     return <BotSaid bots={props.bots} step={step} detail={detail} open={open} />;
   }
   if (
-    waiting.length === 0 &&
+    waiting.length + asking.length === 0 &&
     asks === "" &&
     request === undefined &&
     (open === null || (isOver && step.type !== "prompt"))
@@ -276,6 +282,18 @@ function StepNews(
   return (
     <View className="gap-2">
       {asks === "" ? null : <Text className="text-base text-foreground">{withheld(asks)}</Text>}
+      {asking.map(({ text, runId }) => (
+        <View key={runId} className="gap-2">
+          <Text textRole="footnote" className="text-foreground-muted">
+            {withheld(text)}
+          </Text>
+          <Button
+            size="compact"
+            label={gt`Reply`}
+            onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+          />
+        </View>
+      ))}
       {waiting.map((line) => (
         <Text key={line.runId ?? line.text} textRole="footnote" className="text-foreground-muted">
           {withheld(line.text)}
@@ -302,6 +320,7 @@ function StepNews(
 
 function RunBody(props: BodyProps) {
   const gt = useGT();
+  const m = useMessages();
   const insets = useSafeAreaInsets();
   const { automationId, detail, environmentId, isAway, source } = props;
   const { graph, item } = source;
@@ -329,7 +348,7 @@ function RunBody(props: BodyProps) {
   const current = steps.find(({ ran }) => ran.state === "running" || ran.state === "waiting")?.step;
   const isAtWork = isWorkflowAtWork(
     run,
-    current?.type === "workflow" && !detail.pausedBelow?.some((each) => each.step === current.id),
+    current?.type === "workflow" && ranStep(detail, current).state !== "waiting",
   );
   const latest = useRef(run);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
@@ -386,7 +405,9 @@ function RunBody(props: BodyProps) {
     ...(run.status === "paused" && failed === null
       ? [
           [
-            gt`This run has stopped before the end.`,
+            isWorkflowRunCutOff(run)
+              ? workflowPausedDetail(run.detail ?? "", m)
+              : gt`This run has stopped before the end.`,
             ...(run.resumesAt === null
               ? []
               : [gt`It tries again by itself ${{ when: moment(run.resumesAt) }}.`]),

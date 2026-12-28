@@ -4906,9 +4906,11 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
             })
           : Effect.fail(new Workflows.WorkflowRunNotFoundError({ runId })),
       answer: (runId, name, value, answeredBy) =>
-        name in refusedAnswers
-          ? Effect.fail(new Workflows.WorkflowInputError({ problem: refusedAnswers[name]! }))
-          : Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
+        name === "held" || name === "soon"
+          ? new Workflows.WorkflowAnswerHeldError({ workflow: "w", isLoading: name === "soon" })
+          : name in refusedAnswers
+            ? Effect.fail(new Workflows.WorkflowInputError({ problem: refusedAnswers[name]! }))
+            : Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
       // The run is at no pause any more: nothing is done for one.
       resume: (runId, at) =>
         runId === doubtful.runId && at?.isDoubtShown === false
@@ -5246,6 +5248,13 @@ it.effect("says apart from its words that a question took another answer or was 
     assert.deepInclude(closed, { _tag: "WorkflowRequestError", isClosed: true });
     assert.notProperty(closed, "isAnswered");
     assert.notProperty(yield* refused("unknown"), "isClosed");
+    const held = yield* refused("held");
+    assert.deepInclude(held, { _tag: "WorkflowRequestError", isStuck: true });
+    assert.include(held.message, "The question stays open");
+    assert.notProperty(held, "isLoading");
+    const soon = yield* refused("soon");
+    assert.deepInclude(soon, { _tag: "WorkflowRequestError", isLoading: true });
+    assert.notInclude(soon.message, "stop the run");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

@@ -1,6 +1,7 @@
 import {
   applyWorkflowRunsUpdate,
   AutomationRunError,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowRequestError,
@@ -9,6 +10,7 @@ import {
   type WorkflowRun,
   type WorkflowStep,
 } from "@yunoo/contracts";
+import type { M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -26,7 +28,10 @@ import {
   workflowAgentSummary,
   workflowChip,
   workflowFlowFocus,
+  stepAsksLines,
   stepPausedText,
+  withAsksBelow,
+  workflowMisfitText,
   workflowPausedBeat,
   workflowPauseNote,
   workflowRunAbout,
@@ -41,7 +46,11 @@ import {
   workflowRunToAct,
   isWorkflowAtWork,
   isWorkflowRefusal,
+  isWorkflowRunCutOff,
   isWorkflowRunFinal,
+  workflowAnswerHeldText,
+  workflowPausedDetail,
+  workflowStepCutText,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -344,6 +353,7 @@ describe("buildWorkflowTimeline", () => {
     const timeline = buildWorkflowTimeline({
       run: parent,
       children: [child],
+      questions: [],
       nowMs: Date.parse(at(10)),
       steps: [
         step("load", "step", at(0), at(0)),
@@ -403,6 +413,7 @@ describe("buildWorkflowTimeline", () => {
       buildWorkflowTimeline({
         run: run("r", { startedAt: at(0) }),
         children: [],
+        questions: [],
         nowMs: Date.parse(at(10)),
         steps: [
           step("lint", "agent", at(0), at(2), { status: "failed", detail: "timed out" }),
@@ -414,6 +425,42 @@ describe("buildWorkflowTimeline", () => {
     expect(workflowFlowFocus({ rows: caught, status: "paused", ended: false, questions: [] })).toBe(
       "pause",
     );
+  });
+
+  it("says which steps a run was cut off in, and leaves those that still wait", () => {
+    const cutOff = { status: "paused", detail: WORKFLOW_RUN_CUT_OFF, updatedAt: at(5) } as const;
+    const under = (name: string, kind: WorkflowStep["kind"], detail: string | null = null) =>
+      step(name, kind, at(1), null, { detail });
+    const { rows } = buildWorkflowTimeline({
+      run: run("r", { startedAt: at(0), ...cutOff }),
+      children: [],
+      questions: [{ name: "open" }],
+      nowMs: Date.parse(at(59)),
+      steps: [
+        step("done", "agent", at(0), at(1)),
+        under("write", "step"),
+        under("study", "agent"),
+        under("answered", "ask"),
+        under("open", "ask"),
+        under("nap over", "sleep", at(4)),
+        under("nap", "sleep", at(30)),
+        under("reply", "wait"),
+        under("place", "queue"),
+      ],
+    });
+    const cut = rows.flatMap((row) => (row.kind !== "quick" && row.status === "cut" ? [row] : []));
+    expect(cut.map(({ name }) => name)).toEqual(["write", "study", "answered", "nap over"]);
+    // An answer is kept: it is not said to be cut off.
+    expect(cut.map((beat) => workflowStepCutText(beat))).toEqual([
+      "cut off",
+      "cut off",
+      "goes on once resumed",
+      "goes on once resumed",
+    ]);
+    // Its time stopped with the run.
+    expect(cut[0]?.endMs).toBe(Date.parse(at(5)));
+    const stillUnder = rows.filter((row) => row.kind !== "quick" && row.status === "running");
+    expect(stillUnder).toHaveLength(4);
   });
 });
 
@@ -570,6 +617,13 @@ describe("workflowRunNow", () => {
     );
     expect(paused({ code: "unavailable", service: "linear" })).toBe("createComment failed");
     expect(paused()).toBe("createComment failed");
+  });
+
+  it("says in the reader's language that a run was cut off", () => {
+    const cut = run("r", { status: "paused", detail: WORKFLOW_RUN_CUT_OFF });
+    const french = (() => "En français") as unknown as M;
+    const now = workflowRunNow({ run: cut, children: [], questions: [] }, french);
+    expect(now).toBe("En français");
   });
 });
 
@@ -793,6 +847,73 @@ it("says that a paused workflow holds up a step, in an automation's run only", (
   expect(stepPausedText({ run: run("run-1"), pausedBelow }, "ship")).toBeNull();
 });
 
+describe("withAsksBelow", () => {
+  const question = { name: "go", request: { title: "Go?" }, askedAt: at(1), thread: null };
+  const automation = run("top", { workflow: "automation:1", status: "waiting" });
+  const detail = { run: automation, steps: [], references: [] };
+  const child = run("child", { status: "waiting", parentRunId: "top", parentStep: "ship" });
+  const deep = run("deep", {
+    workflow: "build",
+    status: "waiting",
+    detail: "go",
+    parentRunId: "child",
+    parentStep: "built",
+  });
+
+  it("finds the runs that ask, at any depth, with the step of the run that waits for them", () => {
+    const live = { runs: [deep, child, automation], questions: [{ ...question, runId: "deep" }] };
+    const asked = withAsksBelow(detail, live);
+    expect(asked.asksBelow).toEqual([{ step: "ship", workflow: "build", runId: "deep" }]);
+    expect(stepAsksLines(asked, "ship")).toEqual([
+      {
+        runId: "deep",
+        text: "The workflow “build”, started by this step, is waiting for your answer.",
+      },
+    ]);
+    expect(stepAsksLines(asked, "other")).toEqual([]);
+    // Two questions of one run lead to the same place.
+    const twice = [...live.questions, { ...question, runId: "deep", name: "more" }];
+    expect(withAsksBelow(detail, { ...live, questions: twice }).asksBelow).toHaveLength(1);
+  });
+
+  it("counts an agent that asks in its thread, and nothing else that waits", () => {
+    const asking = { ...child, detail: "asks look" };
+    expect(withAsksBelow(detail, { runs: [asking], questions: [] }).asksBelow).toEqual([
+      { step: "ship", workflow: "release", runId: "child" },
+    ]);
+    for (const [each, questions] of [
+      [{ ...child, detail: "agent look" }, []],
+      [{ ...child, parentRunId: "elsewhere" }, [{ ...question, runId: "child" }]],
+      [{ ...child, status: "cancelled", endedAt: at(2) }, [{ ...question, runId: "child" }]],
+      // The one between is not listed: which step waits is not known.
+      [deep, [{ ...question, runId: "deep" }]],
+    ] as const) {
+      expect(withAsksBelow(detail, { runs: [each], questions })).toBe(detail);
+    }
+    expect(withAsksBelow(detail, null)).toBe(detail);
+    const over = { ...detail, run: { ...automation, endedAt: at(3) } };
+    expect(withAsksBelow(over, { runs: [asking], questions: [] })).toBe(over);
+  });
+});
+
+describe("workflowMisfitText", () => {
+  const told = (missing: Array<string>, wrong: Array<string>, takes: Array<string>) =>
+    workflowMisfitText({ code: "badPayload", name: "report", misfit: { missing, wrong, takes } });
+  const START = "The workflow “report” was not started: it does not take what this step gives it.";
+  const NEXT =
+    "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.";
+
+  it("names the fields at fault, and tells a wrong shape apart", () => {
+    expect(told(["title", "by.login"], ["count"], [])).toBe(
+      `${START} It gets nothing for “title”, “by.login”. It cannot use what it gets for “count”. ${NEXT}`,
+    );
+    expect(told([], [], ["title"])).toBe(
+      `${START} It needs JSON with its own fields: “title”. ${NEXT}`,
+    );
+    expect(workflowMisfitText({ code: "badPayload", name: "report" })).toBe(`${START} ${NEXT}`);
+  });
+});
+
 describe("codeWorkflows", () => {
   const summary = (name: string) => ({ name, version: 1, triggers: [] });
 
@@ -914,4 +1035,33 @@ it("says what a run is about, and never by the trigger that started it", () => {
     "Empty CSV",
   );
   expect(workflowRunAbout(run("triage trigger:triage/issues:https://x/1", ""))).toBeNull();
+});
+
+it("says of an answer to a run that cannot go on whether to wait or to stop it", () => {
+  const refused = (why: { isLoading?: boolean; isStuck?: boolean; isAnswered?: boolean }) =>
+    workflowAnswerHeldText(new WorkflowRequestError({ message: "Not taken.", ...why }));
+  expect(refused({ isLoading: true })).toMatch(/not loaded yet\. Answer again in a moment\.$/);
+  expect(refused({ isStuck: true })).toMatch(/The question stays open: .* or stop the run\.$/);
+  expect(refused({ isAnswered: true })).toBeNull();
+  // A server from before says none of it, and its own words are shown.
+  expect(refused({})).toBeNull();
+  const ofAutomation = (code: string) =>
+    workflowAnswerHeldText(new AutomationRunError({ problem: "Not taken.", code }));
+  expect(ofAutomation("notLoadedYet")).toMatch(/Answer again in a moment\.$/);
+  expect(ofAutomation("cannotGoOn")).toBeNull();
+});
+
+it("knows a run cut off by what the server keeps of it, and leaves other reasons as they are", () => {
+  const detail = WORKFLOW_RUN_CUT_OFF;
+  // Runs are kept with these very words: with others, they would be shown in English for good.
+  expect(detail).toBe(
+    "Yunoo could not load the version of this workflow for a while, and this run was cut off. It does not go on by itself: resume it where it was, or stop it.",
+  );
+  expect(workflowPausedDetail(detail)).toMatch(/a step that was cut off is done again/);
+  expect(isWorkflowRunCutOff({ status: "paused", detail })).toBe(true);
+  expect(isWorkflowRunCutOff({ status: "cancelled", detail })).toBe(false);
+  expect(isWorkflowRunCutOff({ status: "paused", detail: "A step failed." })).toBe(false);
+  const french = (() => "En français") as unknown as M;
+  expect(workflowPausedDetail(detail, french)).toBe("En français");
+  expect(workflowPausedDetail("A step failed.", french)).toBe("A step failed.");
 });

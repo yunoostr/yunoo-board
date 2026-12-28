@@ -5,13 +5,19 @@ import {
   type AutomationStep,
   EnvironmentId,
   ThreadId,
-  type WorkflowRunDetail,
   type WorkflowRunSubject,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale } from "gt-react";
-import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon, UserCheckIcon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  LoaderCircleIcon,
+  MinusIcon,
+  TriangleAlertIcon,
+  UserCheckIcon,
+  XIcon,
+} from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShell } from "~/state/entities";
@@ -34,7 +40,12 @@ import {
   waitsForPerson,
 } from "./automationRun.logic";
 import { isSaidDone, useFailureText } from "./automationRunText";
-import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
+import {
+  isWorkflowRunCutOff,
+  type WorkflowRunFollowed,
+  withAsksBelow,
+  workflowWaitsFor,
+} from "@yunoo/client-runtime/workflows";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -93,11 +104,15 @@ export function useNewestRun(
 
 /** A run with its steps, as it happens. */
 export function useRunDetail(environmentId: EnvironmentId, runId: string | null) {
-  const detail = useEnvironmentQuery(
+  const read = useEnvironmentQuery(
     runId === null
       ? null
       : serverEnvironment.workflowRun({ environmentId: environmentId, input: { runId } }),
   ).data;
+  const live = useEnvironmentQuery(
+    runId === null ? null : serverEnvironment.workflowsLive({ environmentId, input: {} }),
+  ).data;
+  const detail = read === null ? null : withAsksBelow(read, live);
   // The server looks once a minute whether a bot at work asks something: its thread says so at once.
   const working = detail?.steps.find((step) => step.kind === "agent" && step.status === "running");
   const thread = useThreadShell(
@@ -128,7 +143,7 @@ export function AutomationLastRun(props: {
   /** The graph that runs. */
   readonly graph: AutomationGraph;
   readonly bots: StepBots;
-  readonly detail: WorkflowRunDetail | null | undefined;
+  readonly detail: WorkflowRunFollowed | null | undefined;
 }) {
   const source = useEnvironmentQuery(
     props.detail === undefined || props.detail === null
@@ -166,9 +181,12 @@ export function AutomationLastRun(props: {
   const current = graph.steps.find((step) =>
     detail.steps.some((each) => each.status === "running" && ranAs(step, each.name)),
   );
-  const waiting = going && waitsForPerson(run.status, run.detail, current?.type);
+  const waiting =
+    going &&
+    (detail.asksBelow !== undefined || waitsForPerson(run.status, run.detail, current?.type));
   // A step that failed holds the run until someone resumes or stops it.
   const stuck = run.status === "paused";
+  const isCutOff = isWorkflowRunCutOff(run);
   const failed = graph.steps.find((step) =>
     detail.steps.some((each) => each.name === step.id && each.status === "failed"),
   );
@@ -290,6 +308,8 @@ export function AutomationLastRun(props: {
             <li key={line.id} className="flex items-center gap-2 text-muted-foreground">
               {line.status === "failed" ? (
                 <XIcon aria-hidden className="size-3.5 shrink-0 text-destructive-foreground" />
+              ) : line.status === "running" && isCutOff ? (
+                <MinusIcon aria-hidden className="size-3.5 shrink-0" />
               ) : line.status === "running" ? (
                 <LoaderCircleIcon aria-hidden className="size-3.5 shrink-0 animate-spin" />
               ) : (

@@ -865,6 +865,38 @@ export const automationStepValues = (
   }
 };
 
+/**
+ * The values a step goes by. One whose action was changed keeps what the other action used, and a
+ * rule that asks whether an info is empty keeps what it was compared to: those count for nothing.
+ */
+export const automationUsedValues = (
+  step: AutomationStep,
+): ReadonlyArray<AutomationValue | undefined> => {
+  switch (step.type) {
+    case "condition":
+      return step.rules.flatMap((rule) =>
+        rule.operator === "isEmpty" || rule.operator === "isNotEmpty"
+          ? [rule.left]
+          : [rule.left, rule.right],
+      );
+    case "issue":
+      switch (step.action) {
+        case "create":
+          return [step.issueTitle, step.body];
+        case "comment":
+          return [step.issue, step.body];
+        case "replaceAssignees":
+          return [step.issue, step.assignee];
+        default:
+          return [step.issue];
+      }
+    case "pullRequest":
+      return step.action === "comment" ? [step.pullRequest, step.body] : [step.pullRequest];
+    default:
+      return automationStepValues(step);
+  }
+};
+
 /** The step of a run that reads that description, kept apart from what the owner drew. */
 export const TRIGGER_BODY = "trigger/body";
 
@@ -1264,7 +1296,7 @@ export const automationEmptyInfos = (
 ): ReadonlyArray<{ readonly step: string; readonly paths: ReadonlyArray<ReadonlyArray<string>> }> =>
   graph.steps.flatMap((step) => {
     const paths = new Map(
-      automationStepValues(withoutTarget(step))
+      automationUsedValues(withoutTarget(step))
         .flatMap(referencesOf)
         .filter(
           ({ step: from, path }) =>
@@ -2572,7 +2604,8 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
     /**
      * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
      * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, `startUnknown`.
-     * Why a step was not closed: `stepStarting`; an answer not taken: `cannotGoOn`. Read as text.
+     * Why a step was not closed: `stepStarting`; an answer not taken: `cannotGoOn`,
+     * `notLoadedYet`. Read as text.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

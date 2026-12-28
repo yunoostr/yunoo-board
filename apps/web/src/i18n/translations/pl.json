@@ -482,6 +482,11 @@
   "3f4c4394275ba960": ["Oczekuje na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
+  "84e2491dc0e99d9f": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez ten krok, czeka na Twoją odpowiedź."
+  ],
   "62544f1a54b2f0e6": [
     "Workflow „",
     ["workflow"],
@@ -545,6 +550,15 @@
     ["service"],
     " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
   ],
+  "8db30356807eab21": [
+    "Workflow „",
+    ["workflow"],
+    "” nie został uruchomiony: nie przyjmuje tego, co daje mu ten krok."
+  ],
+  "0c207baa02dc085d": ["Nic nie otrzymuje dla: ", ["fields"], "."],
+  "102401e80255e486": ["Nie może użyć tego, co otrzymuje dla: ", ["fields"], "."],
+  "2daa51a2019bdec9": ["Potrzebuje JSON z własnymi polami: ", ["fields"], "."],
+  "0a754201804a45f6": "Aby kontynuować to uruchomienie, zmień workflow, a potem wznów. Dla następnych uruchomień popraw krok i zastosuj zmianę.",
   "b704f391be2a449f": [
     [
       "count",
@@ -573,6 +587,12 @@
   "519787a8f6955151": "W tym czasie nowe starty są pomijane.",
   "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
   "677848cdaca8362a": "Twoja odpowiedź nie została przyjęta: to uruchomienie nie może być kontynuowane, bo wersja automatyzacji, według której działa, nie może się uruchomić. Jeśli Yunoo, na którym działa, nie jest aktualne, najpierw je zaktualizuj: to może wystarczyć. W przeciwnym razie otwórz uruchomienie, aby je zatrzymać.",
+  "7de68f22c8dcc0b9": "Twoja odpowiedź nie została przyjęta: wersja, według której działa to uruchomienie, nie jest jeszcze wczytana. Odpowiedz ponownie za chwilę.",
+  "567efb954f9823af": "Twoja odpowiedź nie została przyjęta: to uruchomienie nie może być kontynuowane, bo wersja workflowu, według której działa, nie jest wczytana. Jej plik może być uszkodzony lub usunięty albo pliki workflowów są wyłączone. Pytanie pozostaje otwarte: odpowiedz, gdy workflow wróci, albo zatrzymaj uruchomienie.",
+  "1560a58bf4798312": "To uruchomienie jest wstrzymane: Twoja odpowiedź zostanie zachowana, a uruchomienie ruszy dalej, gdy zostanie też wznowione.",
+  "87920397c2e5ad86": "przerwany",
+  "bc846861972cf58a": "ruszy dalej po wznowieniu",
+  "10256428c985af64": "Wersji, według której działa to uruchomienie, przez pewien czas nie dało się wczytać i uruchomienie zostało przerwane. Samo nie ruszy dalej. Jeśli je wznowisz, będzie kontynuowane od miejsca, w którym było, a przerwany krok zostanie wykonany ponownie od początku. Możesz je też zatrzymać.",
   "1d4e445866a39eca": [
     "Przyjęto już inną odpowiedź na „",
     ["title"],
@@ -10606,6 +10626,7 @@
   "5720adb7685abf3b": "Nie wiadomo z góry",
   "9837760fcc366780": "Próba przeszła przez ten krok",
   "f534f0a31bee9139": "Czegoś brakuje",
+  "7ecdff2691687619": "Jedna informacja będzie pusta",
   "e41ca0c0c13ad401": ["Dalej z „", ["name"], "”"],
   "18e59ad8bd829de9": "Kroki automatyzacji",
   "d14a69aabac45068": "Pomniejsz",
@@ -10767,11 +10788,13 @@
   ],
   "f688d52f2952c5b1": "Żadne zgłoszenie ani pull request nie pasuje jeszcze do tego, co ją uruchamia",
   "da60688c417a672c": "Próba: w Twoich aplikacjach nic nie zapisano",
+  "f7318dcfd940913d": "Ta automatyzacja nie może się uruchomić: działającej wersji nie można już odczytać.",
   "d4fd3a61a1912093": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, aby znów działała.",
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
   "2b2e413507cab41b": "Działającej wersji nie można już odczytać. Jej miejsce zajmie wersja robocza widoczna na ekranie: może zawierać zmiany, które nie zostały jeszcze opublikowane.",
   "0ae0079e2f49c924": "Ta automatyzacja nie może się uruchomić, nawet włączona, dopóki nie opublikujesz jej ponownie.",
   "eacca31652046dff": "Ta automatyzacja nie może się uruchomić, nawet włączona, dopóki nie zmienisz jej kroków i jej nie opublikujesz.",
+  "0fc1fa70560ac6aa": "W przeciwnym razie opublikuj ją ponownie: jej miejsce zajmie wersja robocza widoczna na ekranie, wraz ze zmianami, które nie zostały jeszcze opublikowane.",
   "cdfa22ad683421c5": "Zmiany, które nie zostały jeszcze zastosowane, też zostaną opublikowane.",
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
@@ -11100,6 +11123,7 @@
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
+  "ba27e75745f82902": "jego workflow czeka na Twoją odpowiedź",
   "1075544af90c5aec": "jego workflow jest wstrzymany",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
   "51d072c6f7316423": "czeka przed dalszym ciągiem",
@@ -11759,6 +11783,7 @@
   "eab6f4cffa02b820": "nie znaleziono zgłoszenia lub pull requesta",
   "0fb02f578def3218": ["stan „", ["state"], "” już nie istnieje"],
   "1644b974a74f0209": ["nie znaleziono workflow „", ["workflow"], "”"],
+  "9e793f640d0e7916": ["workflow „", ["workflow"], "” nie przyjmuje tego, co otrzymuje"],
   "524a3cd508fb343b": [["service"], " pozwala temu kontu tylko czytać"],
   "73656ccc30e12da8": ["„", ["text"], "” to nie liczba"],
   "027c6bb9809e0a84": "scalenie niezatwierdzone",

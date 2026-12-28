@@ -7,6 +7,7 @@ import {
 import {
   answerToStuckRunText,
   isAnswerToStuckRun,
+  workflowAnswerHeldText,
   workflowNotDoneText,
 } from "@yunoo/client-runtime/workflows";
 import {
@@ -477,6 +478,7 @@ export function AutomationInboxDetail(props: {
       if (cannotGoOn) return setError(answerToStuckRunText(m));
       setError(
         workflowNotDoneText("close", failure, m) ??
+          workflowAnswerHeldText(failure, m) ??
           (failure instanceof Error ? failure.message : gt`The answer was not sent`),
       );
     }

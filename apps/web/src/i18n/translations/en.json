@@ -443,6 +443,11 @@
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
+  "84e2491dc0e99d9f": [
+    "The workflow “",
+    ["workflow"],
+    "”, started by this step, is waiting for your answer."
+  ],
   "62544f1a54b2f0e6": [
     "The workflow “",
     ["workflow"],
@@ -502,6 +507,15 @@
     ["service"],
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
+  "8db30356807eab21": [
+    "The workflow “",
+    ["workflow"],
+    "” was not started: it does not take what this step gives it."
+  ],
+  "0c207baa02dc085d": ["It gets nothing for ", ["fields"], "."],
+  "102401e80255e486": ["It cannot use what it gets for ", ["fields"], "."],
+  "2daa51a2019bdec9": ["It needs JSON with its own fields: ", ["fields"], "."],
+  "0a754201804a45f6": "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.",
   "b704f391be2a449f": [
     [
       "count",
@@ -516,6 +530,12 @@
   "519787a8f6955151": "Meanwhile, new starts are skipped.",
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
   "677848cdaca8362a": "Your answer was not taken: this run cannot go on, because the version of the automation it follows cannot run. If the Yunoo it runs on is not up to date, update it first: that may be enough. Otherwise, open the run to stop it.",
+  "7de68f22c8dcc0b9": "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
+  "567efb954f9823af": "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
+  "1560a58bf4798312": "This run is paused: your answer is kept, and the run goes on once it is resumed too.",
+  "87920397c2e5ad86": "cut off",
+  "bc846861972cf58a": "goes on once resumed",
+  "10256428c985af64": "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
   "23eaf78cac5dfe48": [
     "The question “",
@@ -9535,6 +9555,7 @@
   "5720adb7685abf3b": "Not known in advance",
   "9837760fcc366780": "The try went through it",
   "f534f0a31bee9139": "Something is missing",
+  "7ecdff2691687619": "An info will be empty",
   "e41ca0c0c13ad401": ["Goes on with “", ["name"], "”"],
   "18e59ad8bd829de9": "The automation's steps",
   "d14a69aabac45068": "Zoom out",
@@ -9692,11 +9713,13 @@
   ],
   "f688d52f2952c5b1": "No issue or pull request suits what starts it yet",
   "da60688c417a672c": "Try: nothing was written in your apps",
+  "f7318dcfd940913d": "This automation cannot start: the version that was running can no longer be read.",
   "d4fd3a61a1912093": "This automation cannot start. Publish it again to put it back to work.",
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "2b2e413507cab41b": "The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.",
   "0ae0079e2f49c924": "This automation cannot start, even turned on, until you publish it again.",
   "eacca31652046dff": "This automation cannot start, even turned on, until you change its steps and publish it.",
+  "0fc1fa70560ac6aa": "Otherwise, publish it again: the draft on screen takes its place, with any changes you have not published yet.",
   "cdfa22ad683421c5": "Your changes that are not applied yet will be published too.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
@@ -10000,6 +10023,7 @@
   "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
   "c2f1a89bf7ee14a8": "stopped here",
   "bc89262b027859b2": "running…",
+  "ba27e75745f82902": "its workflow is waiting for your answer",
   "1075544af90c5aec": "its workflow is paused",
   "7a21a9d834c0c058": "waiting for your answer",
   "51d072c6f7316423": "waiting before it goes on",
@@ -10615,6 +10639,7 @@
   "eab6f4cffa02b820": "the issue or the pull request was not found",
   "0fb02f578def3218": ["the state “", ["state"], "” no longer exists"],
   "1644b974a74f0209": ["the workflow “", ["workflow"], "” was not found"],
+  "9e793f640d0e7916": ["the workflow “", ["workflow"], "” does not take what it is given"],
   "524a3cd508fb343b": [["service"], " lets this account read only"],
   "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
   "027c6bb9809e0a84": "merge not approved",

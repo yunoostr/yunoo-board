@@ -46,9 +46,14 @@ import { AutomationHistory } from "./AutomationHistory";
 import { useInternetText } from "./AutomationInternet";
 import { useUnreadText } from "./automationUnreadText";
 import { reviewedChange } from "./automationReview.logic";
-import { openStep, ProposalCanvas, ProposalStepPanel } from "./AutomationProposalCanvas";
+import {
+  openStep,
+  ProposalCanvas,
+  ProposalStepPanel,
+  useProposalText,
+} from "./AutomationProposalCanvas";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
-import { useProblemText } from "./AutomationStepPanel";
+import { useRefusalText } from "./AutomationStepPanel";
 
 interface ProposalPageProps {
   readonly environmentId: EnvironmentId;
@@ -173,7 +178,8 @@ function ChangeReview(
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
   const refuse = useAtomCommand(automationEnvironment.refuseProposal, { reportFailure: false });
   const askAgain = useAskAgain(environmentId, proposal);
-  const problemText = useProblemText();
+  const refusalText = useRefusalText();
+  const { nameOf } = useProposalText(proposal, services, bots);
   const name = useProposalBotName(bots, proposal.botId);
   const [selected, setSelected] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(true);
@@ -284,7 +290,7 @@ function ChangeReview(
     }
     setError(
       isRefusedGraph(failure) && failure.problems.length > 0
-        ? [...new Set(failure.problems.map(problemText))].join(" ")
+        ? refusalText(proposal.graph, [...proposal.problems, ...failure.problems], nameOf)
         : accept
           ? gt`It could not be applied.`
           : gt`It could not be refused.`,

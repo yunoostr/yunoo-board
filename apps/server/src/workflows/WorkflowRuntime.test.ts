@@ -1810,6 +1810,7 @@ it.effect.each(["breaks", "was never made"] as const)(
         assert.isTrue(yield* starts("beside", 2), "the sound version does not run");
         assert.deepStrictEqual(yield* health, {
           stopped: false,
+          unread: false,
           aside: new Map<string, "broken" | "unreadable">([
             ["beside@1", how === "breaks" ? "broken" : "unreadable"],
           ]),

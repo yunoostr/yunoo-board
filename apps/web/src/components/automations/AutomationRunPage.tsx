@@ -8,11 +8,13 @@ import {
   type AutomationStep,
   type EnvironmentId,
   isAutomationUnreadable,
-  type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import {
   isWorkflowAtWork,
+  isWorkflowRunCutOff,
   workflowMovedOnText,
+  workflowPausedDetail,
+  type WorkflowRunFollowed,
   workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
@@ -23,6 +25,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
+import { workflowRunLink } from "~/lib/workflowRunLink";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { Button } from "../ui/button";
@@ -81,7 +84,7 @@ const isDeleted = Schema.is(AutomationNotFoundError);
 function RunCanvas(
   props: RunPageProps & {
     readonly source: AutomationRunSource;
-    readonly detail: WorkflowRunDetail;
+    readonly detail: WorkflowRunFollowed;
     /** Reads the run again. */
     readonly onRefresh: () => void;
   },
@@ -124,8 +127,10 @@ function RunCanvas(
   });
   const isAtWork = isWorkflowAtWork(
     detail.run,
-    current?.type === "workflow" && !detail.pausedBelow?.some((each) => each.step === current.id),
+    current?.type === "workflow" && ranStep(detail, current).state !== "waiting",
   );
+  /** The first run below that waits for an answer: where to give it. */
+  const asking = detail.asksBelow?.[0];
   const latest = useRef(detail.run);
   /** Which button was pressed last: its result is the one to show. */
   const askedLast = useRef<"resume" | "stop" | null>(null);
@@ -242,7 +247,9 @@ function RunCanvas(
         >
           <p>
             {[
-              gt`This run has stopped before the end.`,
+              isWorkflowRunCutOff(detail.run)
+                ? workflowPausedDetail(detail.run.detail ?? "", m)
+                : gt`This run has stopped before the end.`,
               ...(detail.run.resumesAt === null
                 ? []
                 : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
@@ -280,10 +287,19 @@ function RunCanvas(
           <p>
             {away !== null
               ? gt`Waiting for ${{ machine: away.machine }}, which is off. The run goes on by itself once it is back.`
-              : waitsForPerson(detail.run.status, detail.run.detail, current?.type)
+              : asking !== undefined ||
+                  waitsForPerson(detail.run.status, detail.run.detail, current?.type)
                 ? gt`Waiting for your answer`
                 : gt`Running…`}
           </p>
+          {asking === undefined || away !== null ? null : (
+            <Link
+              {...workflowRunLink(environmentId, { runId: asking.runId })}
+              className="underline underline-offset-2"
+            >
+              {gt`Reply`}
+            </Link>
+          )}
           <StopRun
             environmentId={environmentId}
             run={detail.run}

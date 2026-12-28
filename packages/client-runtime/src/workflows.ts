@@ -8,11 +8,13 @@ import {
   type IssueRef,
   type PullRequestRef,
   WorkflowIssueAddress,
+  type WorkflowPausedBelow,
   WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowStepStartingError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowRequestError,
   type WorkflowQuestion,
   type WorkflowRun,
@@ -691,7 +693,9 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
     case "paused":
       return (
         workflowPauseNote(run.progress?.failure, resolve)?.outcome ??
-        (detail === "" ? resolve(msg("A step failed")) : firstLine(detail))
+        (detail === ""
+          ? resolve(msg("A step failed"))
+          : firstLine(workflowPausedDetail(detail, resolve)))
       );
     case "running":
     case "waiting":
@@ -758,7 +762,8 @@ const QUICK_STEP_MS = 1_000;
 export interface WorkflowBeat {
   readonly kind: WorkflowStep["kind"] | "run";
   readonly name: string;
-  readonly status: WorkflowStep["status"];
+  /** `cut` for a step its run was cut off in: it is no longer under way, and did not fail. */
+  readonly status: WorkflowStep["status"] | "cut";
   readonly attempts: number;
   /** A failure's reason, or when a sleep wakes. */
   readonly detail: string | null;
@@ -801,9 +806,14 @@ export interface WorkflowTimeline {
  * is. An invoked run takes the place of the two steps that started and awaited it.
  */
 export function buildWorkflowTimeline(input: {
-  readonly run: Pick<WorkflowRun, "runId" | "startedAt" | "endedAt">;
+  readonly run: Pick<
+    WorkflowRun,
+    "runId" | "startedAt" | "endedAt" | "status" | "detail" | "updatedAt"
+  >;
   readonly steps: ReadonlyArray<WorkflowStep>;
   readonly children: ReadonlyArray<WorkflowRun>;
+  /** The run's open questions: one asked and no longer open was answered. */
+  readonly questions: ReadonlyArray<Pick<WorkflowQuestion, "name">>;
   readonly nowMs: number;
 }): WorkflowTimeline {
   const childByStep = new Map(
@@ -838,7 +848,13 @@ export function buildWorkflowTimeline(input: {
       if (childByStep.has(step.name.slice(0, -"/start".length))) continue;
     }
     const stepStart = Date.parse(step.startedAt);
-    const stepEnd = step.endedAt === null ? nowMs : Date.parse(step.endedAt);
+    const isCut = isStepCutOff(step, input);
+    const stepEnd =
+      step.endedAt !== null
+        ? Date.parse(step.endedAt)
+        : isCut
+          ? Date.parse(input.run.updatedAt)
+          : nowMs;
     const childRun = step.kind === "wait" ? (childByStep.get(step.name) ?? null) : null;
     // A place given at once is bookkeeping too; a wait for one is a beat.
     const isBeat =
@@ -854,7 +870,7 @@ export function buildWorkflowTimeline(input: {
     const beat: WorkflowBeat = {
       kind: childRun === null ? step.kind : "run",
       name: step.name,
-      status: step.status,
+      status: isCut ? "cut" : step.status,
       attempts: step.attempts,
       detail: step.detail,
       failure: step.failure,
@@ -886,6 +902,29 @@ export function buildWorkflowTimeline(input: {
     endMs: Math.max(endMs, ...beats.map((beat) => beat.endMs), startMs + 1),
   };
 }
+
+/**
+ * Whether its run was cut off in this step. One that waits still does, unless what it waited for
+ * came: its question was answered, or its sleep was over before the run was paused.
+ */
+const isStepCutOff = (
+  step: WorkflowStep,
+  { run, questions }: Pick<Parameters<typeof buildWorkflowTimeline>[0], "run" | "questions">,
+) => {
+  if (step.status !== "running" || !isWorkflowRunCutOff(run)) return false;
+  switch (step.kind) {
+    case "step":
+    case "agent":
+      return true;
+    case "ask":
+      return !questions.some((question) => question.name === step.name);
+    case "sleep":
+      return step.detail !== null && Date.parse(step.detail) <= Date.parse(run.updatedAt);
+    case "wait":
+    case "queue":
+      return false;
+  }
+};
 
 /** When a beat stops overlapping what starts after it: one still under way never does. */
 const openEnd = (beat: WorkflowBeat) =>
@@ -996,6 +1035,60 @@ export function workflowPausedBeat(
   );
   return wentOn ? null : failed;
 }
+
+/** A run with the runs below it that wait for a person's answer, as the live list tells them. */
+export interface WorkflowRunFollowed extends WorkflowRunDetail {
+  /** Each with the step of this run that waits for it. Absent when there are none. */
+  readonly asksBelow?: ReadonlyArray<WorkflowPausedBelow>;
+}
+
+/**
+ * `detail` with the runs below it, at any depth, that wait for an answer: with a question open, or
+ * asked by their agent in its thread. One the live list leaves out is not told.
+ */
+export function withAsksBelow(
+  detail: WorkflowRunDetail,
+  live: Pick<WorkflowRunsSnapshot, "runs" | "questions"> | null | undefined,
+): WorkflowRunFollowed {
+  if (live === null || live === undefined || detail.run.endedAt !== null) return detail;
+  const { runId } = detail.run;
+  const byId = new Map(live.runs.map((run) => [run.runId, run]));
+  const asking = new Set(live.questions.map((question) => question.runId));
+  const asksBelow = live.runs.flatMap((run) => {
+    if (run.endedAt !== null || !(asking.has(run.runId) || asksInThread(run))) return [];
+    let top: WorkflowRun | undefined = run;
+    for (const seen = new Set<string>(); top !== undefined && !seen.has(top.runId);) {
+      seen.add(top.runId);
+      if (top.parentRunId === runId) {
+        return top.parentStep === null
+          ? []
+          : [{ step: top.parentStep, workflow: run.workflow, runId: run.runId }];
+      }
+      top = top.parentRunId === null ? undefined : byId.get(top.parentRunId);
+    }
+    return [];
+  });
+  return asksBelow.length === 0 ? detail : { ...detail, asksBelow };
+}
+
+/** Which workflows below a step of an automation's run wait for an answer, one line for each. */
+export const stepAsksLines = (
+  detail: WorkflowRunFollowed,
+  step: string,
+  resolve: M = mFallback,
+): ReadonlyArray<{ readonly text: string; readonly runId: string }> =>
+  (detail.asksBelow ?? []).flatMap((each) =>
+    each.step === step
+      ? [
+          {
+            runId: each.runId,
+            text: resolve(
+              msg`The workflow “${{ workflow: each.workflow }}”, started by this step, is waiting for your answer.`,
+            ),
+          },
+        ]
+      : [],
+  );
 
 /**
  * Which paused workflows hold up a step of an automation's run, one line for each, and when it
@@ -1199,6 +1292,36 @@ export function workflowPauseNote(
   };
 }
 
+const quotedNames = (names: ReadonlyArray<string>) => names.map((name) => `“${name}”`).join(", ");
+
+/**
+ * Why a step could not start its workflow on what it gives it, for a `badPayload`, and what to do.
+ * It names the workflow's own fields, never what they were given.
+ */
+export function workflowMisfitText(failure: WorkflowStepFailure, resolve: M = mFallback): string {
+  const { missing = [], wrong = [], takes = [] } = failure.misfit ?? {};
+  const workflow = failure.name ?? "…";
+  return [
+    resolve(
+      msg`The workflow “${{ workflow }}” was not started: it does not take what this step gives it.`,
+    ),
+    ...(missing.length === 0
+      ? []
+      : [resolve(msg`It gets nothing for ${{ fields: quotedNames(missing) }}.`)]),
+    ...(wrong.length === 0
+      ? []
+      : [resolve(msg`It cannot use what it gets for ${{ fields: quotedNames(wrong) }}.`)]),
+    ...(takes.length === 0
+      ? []
+      : [resolve(msg`It needs JSON with its own fields: ${{ fields: quotedNames(takes) }}.`)]),
+    resolve(
+      msg(
+        "To go on with this run, change the workflow, then resume. For the next runs, correct the step and apply the change.",
+      ),
+    ),
+  ].join(" ");
+}
+
 /** Why a step failed, in a line: what became of its write where that is known, else its error. */
 export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback): string | null =>
   workflowPauseNote(beat.failure, resolve)?.outcome ??
@@ -1333,6 +1456,58 @@ export const answerToStuckRunText = (resolve: M = mFallback): string =>
   );
 
 export const isWorkflowRequestError = Schema.is(WorkflowRequestError);
+
+/** Said of an answer not taken because its run cannot go on now; null for any other refusal. */
+export function workflowAnswerHeldText(
+  error: Parameters<typeof isRunError>[0],
+  resolve: M = mFallback,
+): string | null {
+  const refused = isWorkflowRequestError(error) ? error : null;
+  if (refused?.isLoading === true || (isRunError(error) && error.code === "notLoadedYet")) {
+    return resolve(
+      msg(
+        "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
+      ),
+    );
+  }
+  if (refused?.isStuck !== true) return null;
+  return resolve(
+    msg(
+      "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
+    ),
+  );
+}
+
+/** Why a run is paused, said by the server in English: what it says of every run is translated. */
+export const workflowPausedDetail = (detail: string, resolve: M = mFallback): string =>
+  detail === WORKFLOW_RUN_CUT_OFF
+    ? resolve(
+        msg(
+          "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
+        ),
+      )
+    : detail;
+/** Whether that is why it is paused. */
+export const isWorkflowRunCutOff = (run: Pick<WorkflowRun, "status" | "detail">) =>
+  run.status === "paused" && run.detail === WORKFLOW_RUN_CUT_OFF;
+
+/**
+ * Said of the step a run was cut off in, in place of how long it took. What only waited is not done
+ * again: an answer is kept.
+ */
+export const workflowStepCutText = (
+  { kind }: Pick<WorkflowBeat, "kind">,
+  resolve: M = mFallback,
+): string =>
+  kind === "step" || kind === "agent"
+    ? resolve(msg({ context: "a workflow step stopped before its end" })`cut off`)
+    : resolve(msg({ context: "a workflow step, of a run that is paused" })`goes on once resumed`);
+
+/** Said beside a question of a paused run, whose answer alone does not make it go on. */
+export const workflowPausedQuestionText = (resolve: M = mFallback): string =>
+  resolve(
+    msg("This run is paused: your answer is kept, and the run goes on once it is resumed too."),
+  );
 
 /** Said of an answer the server did not take, once its question `title` takes no other. */
 export const workflowAnswerNotTakenText = (
