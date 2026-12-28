@@ -9,6 +9,7 @@ import {
   AutomationRunError,
   AutomationStorageError,
   type AutomationGraph,
+  isAutomationStartInfo,
   type AutomationListResult,
   type AutomationTryInput,
   type AutomationTryResult,
@@ -452,6 +453,7 @@ vi.mock("~/state/use-atom-command", () => ({
 }));
 
 import { AutomationEditor } from "./AutomationEditor";
+import { infoPaths } from "./automationInfos";
 
 /** The editor as its route draws it, with the history the address would keep. */
 function RoutedEditor(props: { readonly automationId: string }) {
@@ -1534,6 +1536,121 @@ it("flags at once an info whose step was taken out, with the button that fixes i
   await vi.waitFor(() =>
     expect(server.graph.steps[0]).toMatchObject({ message: [{ text: "Hi " }] }),
   );
+});
+
+it("says which infos its start never gives, takes only those out, and undoes it", async () => {
+  freshServer();
+  const message = [
+    { text: "Look: " },
+    { ref: { step: "trigger", path: ["title"] } },
+    { text: " at " },
+    { ref: { step: "trigger", path: ["startedAt"] } },
+  ];
+  server.graph = {
+    ...onIssue([{ id: "tell", title: "", type: "notify", message }]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  // Said before any step is opened, and nothing holds it back.
+  await expect
+    .element(screen.getByText(/^The step “Notify me” uses something that what starts/))
+    .toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+  await expect
+    .element(
+      screen.getByText(
+        "What starts it never gives “Title”: there will be nothing in its place. Remove what is missing, or choose another start.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText("(it will be empty)")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Take out “Title”" }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({
+      message: [{ text: "Look: " }, { text: " at " }, message[3]],
+    }),
+  );
+  await expect.element(screen.getByText(/^What starts it never gives/)).not.toBeInTheDocument();
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject({ message }));
+  await expect.element(screen.getByText(/^What starts it never gives/)).toBeVisible();
+});
+
+it("turns on all the same with an info its start never gives", async () => {
+  freshServer();
+  server.graph = {
+    ...onIssue([
+      {
+        id: "tell",
+        title: "",
+        type: "notify",
+        message: [{ text: "Look: " }, { ref: { step: "trigger", path: ["title"] } }],
+      },
+    ]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/uses something that what starts/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(server.published).toEqual(server.graph));
+});
+
+it("keeps the issue a step acts on when it takes out what its start never gives", async () => {
+  freshServer();
+  const issue = [{ ref: { step: "trigger", path: ["url"] } }];
+  server.graph = {
+    ...onIssue([
+      {
+        id: "ask",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "p",
+        issue,
+        body: [{ text: "Hi " }, { ref: { step: "trigger", path: ["author", "login"] } }],
+      },
+    ]),
+    trigger: { type: "manual" },
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Take out/ }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({ issue, body: [{ text: "Hi " }] }),
+  );
+});
+
+it("takes them out of what a bot and a workflow are given too", async () => {
+  const title = { ref: { step: "trigger", path: ["title"] } };
+  const [bot, workflow] = [
+    { id: "s", title: "", type: "bot", brief: [{ text: "Read " }, title] },
+    { id: "s", title: "", type: "workflow", workflow: "w", payload: [{ text: "Read " }, title] },
+  ] as const;
+  for (const [step, left] of [
+    [bot, { brief: [{ text: "Read " }] }],
+    [workflow, { payload: [{ text: "Read " }] }],
+  ] as const) {
+    freshServer();
+    server.graph = { ...onIssue([step]), trigger: { type: "manual" } };
+    await using screen = await render(editor());
+    await userEvent.click(screen.getByRole("button", { name: "See the step" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take out “Title”" }));
+    await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject(left));
+  }
+});
+
+it("never calls empty an info it offers", () => {
+  for (const trigger of [
+    { type: "issueOpened", project: "p" },
+    { type: "issueChanged", project: "p" },
+    { type: "pullRequestOpened", project: "p" },
+    { type: "manual" },
+    { type: "webhook" },
+  ] as const) {
+    const offered = infoPaths(trigger, { body: { order: { id: 1 } }, method: "POST" });
+    expect(offered.filter((path) => !isAutomationStartInfo(trigger, path))).toEqual([]);
+  }
 });
 
 it("chooses the info a rule looks at in the list, and offers all or one only with two rules", async () => {

@@ -10673,6 +10673,24 @@
   "6c1317c06aa5ee85": ["Jeśli powiesz „nie” w „", ["name"], "”:"],
   "60266775bb030e46": ["Jeśli powiesz „nie” w „", ["name"], "”, po „nie” w ", ["names"], ":"],
   "3947010c65ccb2c6": ["„", ["name"], "”"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Krok ",
+          ["steps"],
+          " używa czegoś, czego to, co uruchamia automatyzację, nigdy nie daje: w tym miejscu nic nie będzie."
+        ],
+        "other": [
+          "Kroki ",
+          ["steps"],
+          " używają czegoś, czego to, co uruchamia automatyzację, nigdy nie daje: w tym miejscu nic nie będzie."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "nic więcej nie zostanie zapisane",
   "4a22f0d1ddcf24d9": "Wykonać naprawdę?",
   "aa64c127765f0573": "Uruchamia automatyzację w wersji, w której jest włączona. Nic z tego, co robi, nie zapisuje.",
@@ -10825,6 +10843,7 @@
   "9dc22774232e58d9": "Nie udało się odczytać tej automatyzacji.",
   "f65a5f58a1a1ca3d": "Wypróbuj na innym",
   "9136d176885f47ad": "Wypróbuj na nim",
+  "24873842ade524da": "Zobacz krok",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
   "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
@@ -11032,6 +11051,7 @@
   "3cbf8b95cfbdd24b": ["Po odpowiedzi „Nie” na „", ["name"], "”"],
   "7faadb9a3821ed4d": "Dalej nie ma żadnego innego wcześniejszego kroku",
   "0951c78daa7555e6": "Cała automatyzacja",
+  "1af1c7b3f044511a": "Co będzie puste",
   "0bb3477fe4533a5d": [["name"], " proponuje zmianę"],
   "fa61f3c629164368": ["Przygotowany we własnym wątku ", ["when"]],
   "dbce20cd99b17549": "Nic się nie zmieni bez twojej zgody",
@@ -11378,6 +11398,26 @@
   "e65d38126fed2b8f": "Tego zaplanowanego zadania nie można na razie włączyć.",
   "5ea29d7e4ac2bbc2": "Wymaga nowszej wersji Yunoo.",
   "ad5c83b638d8b5a2": "Nie można jej jeszcze tak włączyć.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "To, co ją uruchamia, nigdy nie daje informacji ",
+          ["infos"],
+          ": w tym miejscu nic nie będzie."
+        ],
+        "other": [
+          "To, co ją uruchamia, nigdy nie daje informacji ",
+          ["infos"],
+          ": w tych miejscach nic nie będzie."
+        ]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Usuń to, czego brakuje, albo wybierz inny sposób uruchamiania.",
+  "71498895a7e139b8": ["Usuń ", ["infos"]],
   "3c7979e65b20b1be": "Wybierz bota, który się tym zajmie.",
   "c95dfa2abf7e58f8": "Ustawienia kroku",
   "3222972ae4f7e3fc": "Własny wątek, z jego narzędziami",
@@ -11652,6 +11692,7 @@
   "543181390566de04": "Co zwrócił",
   "43b09b5c335f7564": "Odpowiedź",
   "4e5991e52a293103": "(jego kroku już nie ma)",
+  "d3dce76db36f3631": "(będzie puste)",
   "c832d36ed8bc2b3e": "Szukaj informacji",
   "7177b669faaedf3e": "Żaden wcześniejszy krok nie daje informacji.",
   "4a7c8b0443709dce": "Brak pasującej informacji.",

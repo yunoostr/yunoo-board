@@ -12,13 +12,15 @@ import type {
 } from "@yunoo/contracts";
 import {
   AUTOMATION_TRIGGER_ID,
+  automationEmptyInfos,
   isAutomationAnswerAsked,
   isAutomationReferencePart,
   isAutomationStartedByOthers,
+  isAutomationStartInfo,
   isAutomationTextPart,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
-import { useGT, useLocale, useMessages } from "gt-react";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { use, useId, useState } from "react";
 
@@ -1288,6 +1290,38 @@ export function useProblemText() {
   };
 }
 
+/** Which infos a step uses that what starts the automation never gives; it runs all the same. */
+export function useEmptyInfoText() {
+  const gt = useGT();
+  const locale = useLocale();
+  const infoName = useInfoNames();
+  const listed = (
+    trigger: AutomationTrigger | null,
+    paths: ReadonlyArray<ReadonlyArray<string>>,
+  ) => {
+    const names = new Set(paths.map((path) => gt`“${{ name: infoName(path, trigger) }}”`));
+    return {
+      count: names.size,
+      infos: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
+    };
+  };
+  return {
+    says: (...given: Parameters<typeof listed>) => {
+      const { count, infos } = listed(...given);
+      return gt`${plural(
+        { count },
+        {
+          one: part`What starts it never gives ${{ infos }}: there will be nothing in its place.`,
+          other: part`What starts it never gives ${{ infos }}: there will be nothing in their place.`,
+        },
+      )}`;
+    },
+    fix: gt`Remove what is missing, or choose another start.`,
+    takeOut: (...given: Parameters<typeof listed>) =>
+      gt`Take out ${{ infos: listed(...given).infos }}`,
+  };
+}
+
 /** The problems that a lost info of an earlier step makes. */
 const LOST: ReadonlySet<string> = new Set(["missingReference", "referenceNotBefore"]);
 
@@ -1377,6 +1411,11 @@ export function AutomationStepPanel(props: {
   ];
   const lost = mine.some((problem) => LOST.has(problem.code));
   const { graph } = props;
+  const emptyText = useEmptyInfoText();
+  const empty =
+    props.fresh === true
+      ? []
+      : (automationEmptyInfos(graph).find((each) => each.step === props.selected)?.paths ?? []);
   const task = props.readOnly === true ? null : (props.task ?? null);
   const text = useStepText(
     props.services === undefined ? {} : { services: props.services },
@@ -1420,16 +1459,31 @@ export function AutomationStepPanel(props: {
   });
   const given = (reference: AutomationReference) =>
     before.includes(reference.step) && isAutomationAnswerAsked(graph, reference);
+  const isEmpty = (reference: AutomationReference) =>
+    reference.step === AUTOMATION_TRIGGER_ID &&
+    !isAutomationStartInfo(graph.trigger, reference.path);
   const lookOf = (reference: AutomationReference) => ({
     label: infoName(reference.path, lookOfStep(reference.step)?.of),
     Icon: lookOfStep(reference.step)?.text.Icon ?? TriangleAlertIcon,
     lost: !given(reference),
+    empty: isEmpty(reference),
   });
   // Takes out what came from a step that is gone or does not always run before it.
   const dropLost = (each: AutomationStep) =>
     mapValues(each, (value) =>
       value.filter((part) => !isAutomationReferencePart(part) || given(part.ref)),
     );
+  // The issue or the pull request it acts on stays: its own field says to name one.
+  const dropEmpty = (each: AutomationStep): AutomationStep => {
+    const kept = mapValues(each, (value) =>
+      value.filter((part) => !isAutomationReferencePart(part) || !isEmpty(part.ref)),
+    );
+    return kept.type === "issue" && each.type === "issue" && each.issue !== undefined
+      ? { ...kept, issue: each.issue }
+      : kept.type === "pullRequest" && each.type === "pullRequest" && each.pullRequest !== undefined
+        ? { ...kept, pullRequest: each.pullRequest }
+        : kept;
+  };
   const tried =
     props.trial === null
       ? undefined
@@ -1507,6 +1561,24 @@ export function AutomationStepPanel(props: {
                     {gt`Take these infos out`}
                   </Button>
                 ) : null}
+                {step === null || empty.length === 0 ? null : (
+                  <div className="flex flex-col items-start gap-2">
+                    <p role="status" className="text-sm text-warning-foreground wrap-anywhere">
+                      {emptyText.says(graph.trigger, empty)}
+                      {props.readOnly ? null : ` ${emptyText.fix}`}
+                    </p>
+                    {props.readOnly ? null : (
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className="h-auto max-w-full whitespace-normal text-left"
+                        onClick={() => props.onChangeStep(dropEmpty(step))}
+                      >
+                        {emptyText.takeOut(graph.trigger, empty)}
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <Missing value={missing}>
                   {/* Read only, every setting is shown and none takes a change. */}
                   <ReadOnly value={props.readOnly === true}>
