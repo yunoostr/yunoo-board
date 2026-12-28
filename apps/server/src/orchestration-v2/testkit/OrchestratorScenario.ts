@@ -154,6 +154,9 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.active.reorder":
     case "thread.tag.set":
     case "thread.group.set":
+    case "thread.queue.start":
+    case "thread.queue.update":
+    case "thread.queue.remove":
     case "thread.tool-overrides.set":
     case "thread.bot.set":
     case "thread.visit":

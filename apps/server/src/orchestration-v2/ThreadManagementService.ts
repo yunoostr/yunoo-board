@@ -104,6 +104,7 @@ export function withCreationProvenance(
         botId: _botId,
         originBot: _originBot,
         spawnedBy: _spawnedBy,
+        queue: _queue,
         ...rest
       } = command;
       return { ...rest, ...provenance };

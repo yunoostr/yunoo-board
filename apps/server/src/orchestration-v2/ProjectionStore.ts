@@ -2311,6 +2311,7 @@ export function threadShellFromProjection(
     ...(projection.thread.spawnedBy === undefined
       ? {}
       : { spawnedBy: projection.thread.spawnedBy }),
+    ...shellQueue(projection.thread),
     lastVisitedAt: projection.thread.lastVisitedAt,
     opens: projection.thread.opens ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
@@ -2318,6 +2319,15 @@ export function threadShellFromProjection(
     limitRecovery: projection.thread.limitRecovery ?? null,
     deletedAt: projection.thread.deletedAt,
   };
+}
+
+/** Rows show why a thread waits; only the thread itself carries the prompt it keeps. */
+function shellQueue(
+  thread: Pick<OrchestrationV2AppThread, "queue">,
+): Pick<OrchestrationV2ThreadShell, "queue"> {
+  if (thread.queue == null) return {};
+  const { queuedAt, waitsFor, hold } = thread.queue;
+  return { queue: { queuedAt, waitsFor, hold } };
 }
 
 function providerInstanceHistoryForShell(input: {
@@ -2636,6 +2646,7 @@ function shellFromState(input: {
     ...(input.state.thread.spawnedBy === undefined
       ? {}
       : { spawnedBy: input.state.thread.spawnedBy }),
+    ...shellQueue(input.state.thread),
     lastVisitedAt: input.state.thread.lastVisitedAt,
     opens: input.state.thread.opens ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,

@@ -726,6 +726,9 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.active.reorder":
     case "thread.tag.set":
     case "thread.group.set":
+    case "thread.queue.start":
+    case "thread.queue.update":
+    case "thread.queue.remove":
     case "thread.tool-overrides.set":
     case "thread.bot.set":
     case "thread.visit":
@@ -17439,6 +17442,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         break;
       }
+      case "thread.queue.start":
+      case "thread.queue.update":
+      case "thread.queue.remove":
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "This server does not queue threads yet.",
+        });
       case "thread.pull-request-watch.checks-reopen":
       case "thread.pull-request.bot-review":
         yield* dispatchThreadMutation(command, events, effects);

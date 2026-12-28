@@ -6,6 +6,7 @@ import {
 import { resolveProjectScripts, settleProjectScript } from "@yunoo/shared/projectScripts";
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import { visibleThreadPullRequests } from "@yunoo/shared/threadPullRequests";
+import { linkTerminalAtMs, ownPullRequestLinks } from "@yunoo/shared/threadQueue";
 import {
   CommandId,
   isDelegatedAppThread,
@@ -111,29 +112,6 @@ function branchPullRequestKey(pullRequest: GitManager.GitBranchPullRequest): str
   });
 }
 
-type SettlementPullRequestLink = NonNullable<
-  ProjectionStore.ProjectionSettlementCandidate["pullRequests"]
->[number];
-
-/** When the linked pull request merged or closed, or -Infinity if it has not. */
-function linkTerminalAtMs(link: SettlementPullRequestLink): number {
-  const snapshot = link.snapshot;
-  const value = snapshot?.state === "merged" ? snapshot.mergedAt : snapshot?.closedAt;
-  const timestamp = Date.parse(value ?? "");
-  return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
-}
-
-/** Exclude links added after merge or close; they record completed work rather than outcomes this thread awaits. */
-function settlementPullRequestLinks(
-  links: ReadonlyArray<SettlementPullRequestLink>,
-): ReadonlyArray<SettlementPullRequestLink> {
-  return visibleThreadPullRequests(links).filter((link) => {
-    if (link.snapshot === null || link.snapshot.state === "open") return true;
-    const linkedAtMs = Date.parse(link.linkedAt);
-    return Number.isNaN(linkedAtMs) || linkTerminalAtMs(link) >= linkedAtMs;
-  });
-}
-
 /** Absolute age bounds clock skew in both directions and expires stale pre-adoption data. */
 export function threadHasQueuedTurnStart(
   thread: Pick<
@@ -233,7 +211,7 @@ export function resolveAutoSettlementAt(input: {
 }): DateTime.Utc | null {
   const { thread } = input;
   let pullRequest = input.pullRequest;
-  const links = settlementPullRequestLinks(thread.pullRequests ?? []);
+  const links = ownPullRequestLinks(thread.pullRequests ?? []);
   if (links.some((link) => link.snapshot === null)) return null;
   // An open link means the pull request has not finished, so only inactivity
   // can settle the thread, never a merged or closed lookup.
