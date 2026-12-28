@@ -15049,5 +15049,17 @@
   "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
   "02a2c168c5ae3305": [["name"], " no puede guardar"],
   "4a2d1efa2d073d73": "Yunoo no puede guardar",
-  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas."
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas.",
+  "47dac3444d320d41": "Espera tu respuesta",
+  "e76a49b86c75799f": "Falló",
+  "29e84417e605e8b7": "En curso",
+  "96dbf65ec6b89f1e": "En cola",
+  "7fe5aba70155eded": "Terminado",
+  "9102cb28311fb590": "En revisión",
+  "f12df4b987296293": "Detenido",
+  "ee97df78d0ea255d": "Ha respondido",
+  "b78caf7208c153bf": "Falló: límite de uso alcanzado",
+  "74314e937c421c09": "Sin empezar",
+  "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando"
 }

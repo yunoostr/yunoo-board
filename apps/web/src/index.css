@@ -261,6 +261,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --color-diff-deletion: var(--diff-deletion);
   --color-diff-addition-foreground: var(--diff-addition-foreground);
   --color-diff-deletion-foreground: var(--diff-deletion-foreground);
+  --color-thread-dot-idle: var(--thread-dot-idle);
+  --color-thread-dot-working: var(--thread-dot-working);
+  --color-thread-dot-review: var(--thread-dot-review);
+  --color-thread-dot-done: var(--thread-dot-done);
+  --color-thread-dot-input: var(--thread-dot-input);
+  --color-thread-dot-failed: var(--thread-dot-failed);
+  --color-thread-dot-mark: var(--thread-dot-mark);
   --color-info-foreground: var(--info-foreground);
   --color-info: var(--info);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -1266,6 +1273,28 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --border: var(--sidebar-border);
   --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 5%, transparent);
   --sidebar-stage-fade: var(--sidebar);
+}
+
+/* A thread's state in the lists (ThreadDot). At least 3:1 on the sidebar, light and dark. "mark" is
+   cut into the full discs. */
+:root {
+  --thread-dot-idle: #74757e;
+  --thread-dot-working: #b87a00;
+  --thread-dot-review: #1c8a4d;
+  --thread-dot-done: #5a61d2;
+  --thread-dot-input: #d4570a;
+  --thread-dot-failed: #d42f36;
+  --thread-dot-mark: #ffffff;
+
+  @variant dark {
+    --thread-dot-idle: #a0a1ab;
+    --thread-dot-working: #f0b93a;
+    --thread-dot-review: #4cc380;
+    --thread-dot-done: #8a91f0;
+    --thread-dot-input: #ff9147;
+    --thread-dot-failed: #f4646a;
+    --thread-dot-mark: #1b1b1f;
+  }
 }
 
 /* Modified files get a muted blue so added and deleted files lead. Built from the info token,

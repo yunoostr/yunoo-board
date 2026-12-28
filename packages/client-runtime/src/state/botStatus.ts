@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import { unansweredMessagesFrom } from "./botMail.ts";
 import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadDot } from "./threadDot.ts";
 import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
 export type BotThread = EnvironmentThreadShell;
@@ -319,20 +320,34 @@ export function botTasks(
   });
 }
 
-/**
- * A task the bot's row keeps in view: something runs in it, waits for you or for another bot, or
- * failed. The rest fold away under the row's "N done".
- */
-export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
-  return (
-    waitsOnBot ||
-    [task.thread, ...task.children].some(
-      (thread) => needsDecision(thread) || isBusy(thread) || thread.latestRun?.status === "failed",
-    )
-  );
+/** The states that show through a folded task, most urgent first. */
+const URGENT_DOTS = ["input", "failed", "working", "queued"] as const;
+
+/** The thread whose dot a folded task shows: its most urgent one, the task itself first. */
+export function taskDotThread(task: BotTask): BotThread {
+  const all = [task.thread, ...task.children].map((thread) => ({
+    thread,
+    dot: resolveThreadDot(thread).dot,
+  }));
+  for (const urgent of URGENT_DOTS) {
+    const found = all.find(({ dot }) => dot === urgent);
+    if (found !== undefined) return found.thread;
+  }
+  return task.thread;
 }
 
-/** What a task shows when folded: its most urgent thread, a decision before work before itself. */
+/**
+ * A task the bot's row keeps in view: it is not done, waits for another bot, or something under it
+ * still moves, failed or waits for you. The rest fold away under the row's "N done".
+ */
+export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
+  return waitsOnBot || resolveThreadDot(taskDotThread(task)).dot !== "done";
+}
+
+/**
+ * The thread a task counts as in its bot's totals: a decision before work before itself. Its dot is
+ * `taskDotThread`'s, which also knows plans, failures and the queue.
+ */
 export function taskStatusThread(task: BotTask): BotThread {
   const all = [task.thread, ...task.children];
   return all.find(needsDecision) ?? all.find(isBusy) ?? task.thread;

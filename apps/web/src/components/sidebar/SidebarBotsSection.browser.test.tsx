@@ -335,16 +335,35 @@ const task = (id: string, fields: object = {}) => ({
   settledAt: null,
   archivedAt: null,
   deletedAt: null,
+  settledOverride: null,
   source: { latestVisibleMessage: null, botId: arthur.id },
   lineage: {},
   hasPendingApprovals: false,
   hasPendingUserInput: false,
-  pendingSubagentRequest: false,
-  latestRun: null,
+  pendingSubagentRequest: null,
+  latestRun: { status: "completed", completedAt: "2026-12-10T10:00:00.000Z" },
+  lastVisitedAt: "2026-12-10T10:01:00.000Z",
   runtime: null,
+  pullRequests: [],
   ...fields,
 });
-/** Unfolds the bot's finished tasks, which a row keeps behind "N done". */
+const pullRequest = (state: "open" | "merged") => ({
+  host: "github.com",
+  repository: "atelier/boutique",
+  number: 44,
+  url: "https://github.com/atelier/boutique/pull/44",
+  source: "agent",
+  linkedAt: "2026-12-10T09:00:00.000Z",
+  stack: null,
+  snapshot: {
+    state,
+    isDraft: false,
+    mergedAt: state === "merged" ? "2026-12-10T10:00:00.000Z" : null,
+  },
+});
+const done = { pullRequests: [pullRequest("merged")] };
+const failedRun = { status: "failed", completedAt: "2026-12-10T10:00:00.000Z" };
+/** Unfolds the bot's done tasks, which a row keeps behind "N done". */
 const showDone = async (screen: {
   getByTestId: (id: string) => { click: () => Promise<void> };
 }) => {
@@ -355,7 +374,7 @@ const subagent = (id: string, parent: string, fields: object = {}) =>
 
 it("folds subagents under their parent, and opens them when one waits for you", async () => {
   reset();
-  shells.current = [task("parent"), subagent("child", "parent")];
+  shells.current = [task("parent", done), subagent("child", "parent")];
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
@@ -379,7 +398,7 @@ it("opens the subagents of a task on its own once one asks for approval", async 
   await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-child").getByRole("img"))
-    .toHaveAccessibleName("Pending Approval");
+    .toHaveAccessibleName("Waiting for your answer");
 });
 
 it("keeps a subagent at the root, naming its parent, when the parent is archived", async () => {
@@ -393,7 +412,6 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  await showDone(screen);
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-orphan-child"))
     .toHaveTextContent("Subagent of parent");
@@ -423,7 +441,7 @@ it("lists the threads a bot's task opened with create_threads right under the bo
   const bound = screen.getByTestId("sidebar-bot-thread-bound");
   await expect.element(bound).toBeInTheDocument();
   const keyboard = screen.getByTestId("sidebar-bot-thread-keyboard");
-  await expect.element(keyboard.getByRole("img")).toHaveAccessibleName("Awaiting Input");
+  await expect.element(keyboard.getByRole("img")).toHaveAccessibleName("Waiting for your answer");
   // Both at the level of the bot's tasks, not under the settled task that opened them.
   const list = bound.element().closest("li")?.parentElement;
   expect(keyboard.element().closest("li")?.parentElement).toBe(list);
@@ -443,11 +461,47 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
   );
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
-    .toHaveAccessibleName("Pending Approval");
+    .toHaveAccessibleName("Waiting for your answer");
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
 });
 
-it("shows a thread's status as one dot, and the face of the bot it waits on at the end", async () => {
+// regression: the row picked its thread by the old status, which knows neither a plan nor a failure
+it.each([
+  [
+    "a plan of the parent over work",
+    {
+      interactionMode: "plan",
+      hasActionableProposedPlan: true,
+      latestRun: { runId: "run-1", status: "completed", completedAt: "2026-12-10T10:00:00.000Z" },
+    },
+    { runtime: { status: "running" } },
+    "Waiting for your answer",
+  ],
+  [
+    "a failure of the parent over work",
+    { latestRun: failedRun },
+    { runtime: { status: "running" } },
+    "Failed",
+  ],
+  ["a failure of a subagent over a done parent", done, { latestRun: failedRun }, "Failed"],
+])("shows on a folded task %s", async (_name, parent, child, state) => {
+  reset();
+  shells.current = [task("parent", parent), subagent("child", "parent", child)];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
+    .toHaveAccessibleName(state);
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+  // Opened, each row says its own state.
+  await screen.getByTestId("sidebar-bot-thread-toggle-parent").click();
+  await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
+});
+
+it("shows a thread as its dot and its title, and says on hover which bot it waits on", async () => {
   reset();
   shells.current = [task("asking")];
   mail.current = [
@@ -462,15 +516,94 @@ it("shows a thread's status as one dot, and the face of the bot it waits on at t
   ];
   await using screen = await render(
     <SidebarProvider>
-      <SidebarBotsSection {...props} />
+      <SharedTooltipProvider>
+        <SidebarBotsSection {...props} />
+      </SharedTooltipProvider>
     </SidebarProvider>,
   );
   const row = screen.getByTestId("sidebar-bot-thread-asking");
+  await expect.element(row).toHaveAccessibleName("Replied asking Waiting on Camille");
+  // The dot is the one picture, and no word is on screen but the title.
+  expect(row.element().querySelectorAll("svg, img")).toHaveLength(1);
+  const words = [...row.element().querySelectorAll("span")].filter(
+    (element) => element.childElementCount === 0 && element.closest(".sr-only") === null,
+  );
+  expect(words.map((element) => element.textContent)).toEqual(["asking"]);
+  screen.getByTestId("sidebar-bot-fold-arthur").element().focus();
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(() => document.body.innerText).toContain("Replied\nWaiting on Camille");
+});
+
+it("gives each state its own dot", async () => {
+  reset();
+  const ended = (status: string) => ({
+    latestRun: { status, completedAt: "2026-12-10T10:00:00.000Z" },
+  });
+  shells.current = [
+    task("input", { hasPendingUserInput: true }),
+    task("failed", ended("failed")),
+    task("working", { runtime: { status: "running" } }),
+    task("queued", {
+      latestRun: null,
+      source: {
+        latestVisibleMessage: null,
+        botId: arthur.id,
+        queue: { queuedAt: "2026-12-10T10:00:00.000Z", waitsFor: [], hold: { type: "place" } },
+      },
+    }),
+    task("done", done),
+    task("review", { pullRequests: [pullRequest("open")] }),
+    task("stopped", ended("interrupted")),
+    task("replied"),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  // Only the merged one is folded: the one in review stays in view.
   await expect
-    .element(row.getByTestId("sidebar-bot-thread-waited-camille"))
-    .toHaveAccessibleName("Waiting on Camille");
-  // One line: the title, no status word beside or under it.
-  expect(row.element().textContent?.trim()).toBe("asking");
+    .element(screen.getByTestId(`sidebar-bot-done-${arthur.id}`))
+    .toHaveTextContent("1 done thread");
+  await showDone(screen);
+  const names = {
+    input: "Waiting for your answer",
+    failed: "Failed",
+    working: "Working",
+    queued: "Queued",
+    done: "Done",
+    review: "In review",
+    stopped: "Stopped",
+    replied: "Replied",
+  };
+  const shapes = new Set<string>();
+  for (const [id, name] of Object.entries(names)) {
+    const dot = screen.getByTestId(`sidebar-bot-thread-${id}`).getByRole("img");
+    await expect.element(dot).toHaveAccessibleName(name);
+    shapes.add(dot.element().innerHTML);
+  }
+  // No two states differ by their color alone.
+  expect(shapes.size).toBe(8);
+});
+
+it("sets the title of an unread thread in bold, and says so to a screen reader", async () => {
+  reset();
+  shells.current = [task("news", { lastVisitedAt: "2026-12-10T09:00:00.000Z" }), task("read")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-news"))
+    .toHaveAccessibleName("Replied news Unread");
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-read"))
+    .toHaveAccessibleName("Replied read");
+  expect(screen.getByText("news", { exact: true }).element().className).toContain("font-semibold");
+  expect(screen.getByText("read", { exact: true }).element().className).not.toContain(
+    "font-semibold",
+  );
 });
 
 const rightClick = (element: Element) =>
@@ -486,7 +619,6 @@ it("opens the thread list's menu on a right-click on a bot thread", async () => 
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  await showDone(screen);
   await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
   rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
   expect(props.threadActions.onContextMenu).toHaveBeenCalledWith(
@@ -674,7 +806,6 @@ it("lists only the tasks of the chosen project under a bot linked to several", a
       <SidebarBotsSection {...scoped} />
     </SidebarProvider>,
   );
-  await showDone(screen);
   await expect.element(screen.getByTestId("sidebar-bot-thread-in-p1")).toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
 });
@@ -773,7 +904,7 @@ it("shows the bot's role when it has said nothing yet", async () => {
 
 it("keeps a bot's finished tasks behind one row that unfolds them in place", async () => {
   reset();
-  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished")];
+  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished", done)];
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
@@ -914,10 +1045,10 @@ it("shows each thread's project at the end of its row, its full name read aloud 
   );
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-tarifs"))
-    .toHaveAccessibleName("Awaiting Input tarifs site-vitrine");
+    .toHaveAccessibleName("Waiting for your answer tarifs site-vitrine");
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-export"))
-    .toHaveAccessibleName("Awaiting Input export suivi-ventes");
+    .toHaveAccessibleName("Waiting for your answer export suivi-ventes");
   // A thread with no project shows no icon.
   expect(
     screen.container.querySelector("[data-testid=sidebar-bot-thread-project-note]"),
@@ -939,7 +1070,7 @@ it("shows each thread's project at the end of its row, its full name read aloud 
       [...document.body.querySelectorAll("*")].some(
         (element) =>
           element.childElementCount === 0 &&
-          element.textContent === "site-vitrine" &&
+          element.textContent === "Waiting for your answer\nsite-vitrine" &&
           !screen.container.contains(element),
       ),
     ).toBe(true),
@@ -948,7 +1079,7 @@ it("shows each thread's project at the end of its row, its full name read aloud 
 
 it("keeps every task title aligned, with or without a status dot", async () => {
   reset();
-  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished")];
+  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished", done)];
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />

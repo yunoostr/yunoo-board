@@ -40,6 +40,23 @@ The sidebar also holds your [Bots](./bots.md). The row at the bottom opens, from
 - **Undo**: Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
+### The dot before a title
+
+In the web and desktop sidebar, each thread has one dot for its state, in **Bots** and in **Threads**. Hover it for the name. In **Bots**, hover the row.
+
+| Dot                  | State                   | Meaning                                                                          |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------- |
+| Question mark        | Waiting for your answer | A question, an approval or a plan waits for you.                                 |
+| Cross                | Failed                  | The last run failed or hit a usage limit, or the thread could not start.         |
+| Half circle          | Working                 | The agent works, or waits for work it left running.                              |
+| Dashed circle        | Queued                  | The thread starts by itself at its turn.                                         |
+| Check                | Done                    | Its pull request is merged or, when it has none, the thread is settled.          |
+| Three-quarter circle | In review               | A pull request is open, not a draft, and the agent does not work.                |
+| Dash                 | Stopped                 | The last run was stopped, or the thread was taken out of the queue.              |
+| Empty circle         | Replied                 | The agent answered and nothing else is true. A thread that never ran has it too. |
+
+When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title. Under a bot, only threads that are done fold away behind **N done threads**.
+
 ### Working section (beta)
 
 Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running - or waiting on subagents, watched PRs, or monitors - collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
@@ -100,7 +117,7 @@ The server automatically links open PRs matching an unsettled thread's branch. R
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset** - or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
+- **Usage limits**: When a provider hits a rate/usage limit, press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset** - or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
 - **Subagents**: Follow delegated work from the conversation card, **Lineage**, or the right panel's **Subagents** tab (which opens automatically when proactive panels are enabled, stays closed for the same subagents after dismissal until a new subagent starts, and can always be opened manually). Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
 - **Running dev servers**: The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.
