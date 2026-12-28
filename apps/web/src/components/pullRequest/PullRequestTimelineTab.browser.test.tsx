@@ -189,7 +189,10 @@ it.each(["review", "issue-comment", "resolved-reply"] as const)(
   },
 );
 
-let editTries = 0;
+let environments = 0;
+/** One per try: what the timeline remembers for the session would fail a retry in the same page. */
+const ownEnvironment = () => EnvironmentId.make(`own-environment-${++environments}`);
+
 it("keeps an unsaved comment edit when a new comment arrives on refresh", async () => {
   const comment = (id: string, login: string, body: string, createdAt: string) => ({
     id,
@@ -209,9 +212,7 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
     commentCount: comments.length,
     capabilities: { ...detail.capabilities, edit: { changeRequest: false, comment: true } },
   });
-  editTries += 1;
-  // Its own on each try: an opened conversation persists for the session, and a retry would close it.
-  const environmentId = EnvironmentId.make(`edit-environment-${editTries}`);
+  const environmentId = ownEnvironment();
   const timeline = (view: PullRequestDetailView) => (
     <div style={{ height: 600 }}>
       <PullRequestTimelineTab
@@ -242,13 +243,13 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
 });
 
 it("comes back at the scroll position it left when remounted, as after a thread switch", async () => {
+  const environmentId = ownEnvironment();
   const timeline = (scrollerRef: (node: HTMLElement | null) => void) => (
     <div style={{ height: 600 }}>
       <PullRequestTimelineTab
         scrollerRef={scrollerRef}
         detail={detail}
-        // Its own environment: positions persist per pull request for the session.
-        environmentId={EnvironmentId.make("remount-environment")}
+        environmentId={environmentId}
         reference={detail}
         order="oldest"
         onOpenCommit={() => {}}
@@ -283,13 +284,13 @@ it("comes back with an opened conversation still open when remounted, as after a
     reviewState: null,
   }));
   const view = { ...detail, commits: [], comments, commentCount: comments.length };
+  const environmentId = ownEnvironment();
   const timeline = (scrollerRef: (node: HTMLElement | null) => void) => (
     <div style={{ height: 300 }}>
       <PullRequestTimelineTab
         scrollerRef={scrollerRef}
         detail={view}
-        // Its own environment: positions persist per pull request for the session.
-        environmentId={EnvironmentId.make("disclosure-environment")}
+        environmentId={environmentId}
         reference={detail}
         order="oldest"
         onOpenCommit={() => {}}
