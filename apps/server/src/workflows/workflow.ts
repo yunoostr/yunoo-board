@@ -6,8 +6,6 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -24,7 +22,6 @@ import {
   type InFlight,
   type InStep,
   KeyValues,
-  type Replay,
   Runs,
 } from "./stepServices.ts";
 import {
@@ -44,6 +41,7 @@ import {
 } from "./WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
+import { LiveWaits } from "./liveWaits.ts";
 import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -97,6 +95,8 @@ export class RunContext extends Context.Service<
     readonly secrets: Effect.Effect<KnownSecrets.Mask>;
     /** The steps running now, which a cancelled run's cleanup waits for. */
     readonly inFlight: InFlight;
+    /** What its body waits for, without the steps beside the wait being cut when it ends. */
+    readonly waits: LiveWaits["Service"];
     /** Have the engine see the agent turn behind the open wait `wait` through, and wake it. */
     readonly watchTurn: (wait: string) => Effect.Effect<void>;
     /** Queue the wait `name` for a place in `pool`, which wakes it once it has one. */
@@ -247,80 +247,33 @@ export const journaled = <A, I, E>(
 ) => {
   const codec = Schema.toCodecJson(returns);
   const encodable = Schema.encodeEffect(codec);
-  // A wake can replay the run once its step has failed, and the step would run again unasked:
-  // `inFlight` does not keep a failure. Only a resume, which unpauses first, may run it.
+  // A failed step runs again only on a resume, which unpauses first, whatever else has the engine
+  // replay the paused run.
   const unlessPaused = Effect.flatMap(run.store.run(run.runId), (row) =>
     row?.status === "paused"
       ? Effect.fail(new StepFailed({ step: name, reason: "The run is paused." }))
       : Effect.void,
   );
-  const activity = (replay: Replay) =>
-    Activity.make({
-      name: action,
-      success: returns,
-      error: StepFailed,
-      execute: run.inFlight.track(run.runId, name, execute).pipe(
-        // A result the journal cannot store is this step's failure, found before it is journaled.
-        Effect.tap((value) => Effect.catch(encodable(value), (error) => unstorable(error, value))),
-        // The engine reads its own 64-bit ids as BigInt. What a step calls must not inherit that.
-        Effect.provideService(SqlClient.SafeIntegers, false),
-        // Also a step that dies: left as a defect the engine would park the run without a word.
-        Effect.catchCause((cause) =>
-          Cause.hasInterruptsOnly(cause)
-            ? Effect.failCause(cause as Cause.Cause<never>)
-            : failStep(run, name, Cause.squash(cause), held),
-        ),
-        (attempt) => Effect.andThen(unlessPaused, attempt),
-        (attempt) => run.inFlight.apart({ runId: run.runId, action, replay }, attempt),
+  const activity = Activity.make({
+    name: action,
+    success: returns,
+    error: StepFailed,
+    execute: run.inFlight.track(run.runId, name, execute).pipe(
+      // A result the journal cannot store is this step's failure, found before it is journaled.
+      Effect.tap((value) => Effect.catch(encodable(value), (error) => unstorable(error, value))),
+      // The engine reads its own 64-bit ids as BigInt. What a step calls must not inherit that.
+      Effect.provideService(SqlClient.SafeIntegers, false),
+      // Also a step that dies: left as a defect the engine would park the run without a word.
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause as Cause.Cause<never>)
+          : failStep(run, name, Cause.squash(cause), held),
       ),
-    });
-  return Effect.flatMap(WorkflowEngine.WorkflowInstance, (replay) =>
-    Effect.onExit(activity(replay), (exit) =>
-      isWoken(replay, exit) ? Effect.void : run.inFlight.done(run.runId, action),
+      (attempt) => Effect.andThen(unlessPaused, attempt),
     ),
-  );
+  });
+  return run.inFlight.storing(run.runId, activity);
 };
-
-/** The body stopped for its run to be replayed, not on its own account nor with the server. */
-const isWoken = <A, E>(replay: Replay, exit: Exit.Exit<A, E>) =>
-  replay.suspended && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
-
-/**
- * Runs a body, then cuts the actions that no replay will ask for again: a race settled without
- * them, or the run was stopped. A body cut short from outside may not have reached them yet.
- *
- * The engine's cut can also come late and reach an action the next replay asked for already. That
- * replay suspends by itself, with nothing left to wake it: it runs again, and joins the action.
- */
-const cuttingLeft = Effect.fnUntraced(function* <A, E, R>(
-  runId: string,
-  body: Effect.Effect<A, E, R>,
-) {
-  const { inFlight } = yield* EngineLink;
-  const replay = yield* WorkflowEngine.WorkflowInstance;
-  return yield* Effect.uninterruptibleMask((restore) =>
-    Effect.gen(function* () {
-      while (true) {
-        const fiber = yield* Effect.forkChild(restore(body), { startImmediately: true });
-        const ended = yield* Effect.exit(restore(Fiber.await(fiber)));
-        if (Exit.isFailure(ended)) {
-          yield* Fiber.interrupt(fiber);
-          if (!isWoken(replay, ended)) yield* inFlight.doneAll(runId);
-          return yield* Effect.failCause(ended.cause);
-        }
-        if (!isWoken(replay, ended.value)) {
-          yield* inFlight.doneAll(runId);
-          return yield* ended.value;
-        }
-        const isStranded = replay.cause === undefined && inFlight.isAsked(runId, replay);
-        // Before anything else: a wake that comes from here on sets it again.
-        if (isStranded) replay.suspended = false;
-        yield* inFlight.doneAll(runId, replay);
-        if (!isStranded) return yield* ended.value;
-      }
-    }),
-  );
-});
 
 /** How an invoked run ended, as its parent's wait receives it. */
 export const ChildEnd = Schema.Struct({
@@ -488,12 +441,36 @@ export const stepLookingAgain = Effect.fn("workflow.stepLookingAgain")(function*
     (tried) => Effect.catchIf(tried, when, () => Effect.succeed(LOOK_AGAIN)),
   ).pipe(Effect.orDie);
   if (!isLookAgain(first)) return first;
-  yield* DurableClock.sleep({
-    name: `again/${name}`,
-    duration: after,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(yield* RunContext, `again/${name}`, Duration.fromInputUnsafe(after));
   return yield* Effect.orDie(stepAs(claimed, name, { returns }, code, undefined, `again/${name}`));
+});
+
+/**
+ * What ended a wait of the run. Never `DurableDeferred.await` or `DurableClock.sleep`: those cut
+ * the steps beside them (see `liveWaits.ts`). A run stopped meanwhile goes no further, and what it
+ * has under way is cut.
+ */
+export const heard = <A extends Schema.Constraint, E extends Schema.Constraint>(
+  run: RunContext["Service"],
+  deferred: DurableDeferred.DurableDeferred<A, E>,
+) =>
+  run.waits.until(
+    deferred,
+    Effect.map(run.store.run(run.runId), (row) => row?.ended_at != null),
+  );
+
+const sleptFor = Effect.fnUntraced(function* (
+  run: RunContext["Service"],
+  name: string,
+  duration: Duration.Duration,
+) {
+  if (Duration.isZero(duration)) return;
+  const engine = yield* WorkflowEngine.WorkflowEngine;
+  const { executionId, workflow } = yield* WorkflowEngine.WorkflowInstance;
+  const clock = DurableClock.make({ name, duration });
+  // `DurableClock.sleep` keeps a short one in memory, where a restart would start it over.
+  yield* engine.scheduleClock(workflow, { executionId, clock });
+  yield* heard(run, clock.deferred);
 });
 
 /** A sleep that survives a restart. */
@@ -518,12 +495,7 @@ export const sleep = Effect.fn("workflow.sleep")(function* (
       yield* run.store.runStatus(run.runId, "waiting", `sleep ${name}`);
     }),
   });
-  // Effect keeps a short sleep in memory, where a restart would start it over.
-  yield* DurableClock.sleep({
-    name: `sleep/${name}`,
-    duration: length,
-    inMemoryThreshold: Duration.zero,
-  });
+  yield* sleptFor(run, `sleep/${name}`, length);
   yield* Activity.make({
     name: `sleep/${name}/close`,
     execute: Effect.andThen(
@@ -803,7 +775,7 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
   // so the wait opens again under a fresh wake instead of breaking the run on every replay.
   let wake = first;
   for (let again = 1; ; again++) {
-    const woke = yield* DurableDeferred.await(wake);
+    const woke = yield* heard(run, wake);
     const value = woke.expired ? undefined : yield* fits(woke.value);
     if (value !== undefined && Result.isFailure(value)) {
       const problem = `It was signalled with a value it cannot read, and waits again: ${wholeText(value.failure)}`;
@@ -1542,6 +1514,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             forStep: (name) => forStep(store, keyValues, link, forge, runId, name),
             secrets,
             inFlight: link.inFlight,
+            waits: yield* LiveWaits,
             watchTurn: Effect.fn("RunContext.watchTurn")(function* (wait: string) {
               if (link.current !== undefined) yield* link.current.watchTurn(runId, wait);
             }),
@@ -1594,7 +1567,6 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               if (link.current !== undefined) yield* link.current.placesFreed;
             }),
       ),
-      (run) => cuttingLeft(runId, run),
       (run) =>
         Effect.flatMap(StorageWaits, ({ through }) =>
           Effect.provideService(run, StorageWait, through),

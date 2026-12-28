@@ -2410,6 +2410,45 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a step goes on as the turn of an agent beside it ends", () =>
+  Effect.gen(function* () {
+    const { boot, agents } = yield* harness();
+    const did: Array<string> = [];
+    const say = (what: string) => Effect.sync(() => (did.push(what), ""));
+    const beside = workflow("beside", { version: 1, payload: Schema.Struct({}) }, () =>
+      Effect.all(
+        [
+          step(
+            "work",
+            { returns: Schema.String },
+            say("work begins").pipe(
+              Effect.andThen(Effect.sleep("5 minutes")),
+              Effect.andThen(say("work ends")),
+            ),
+          ),
+          Effect.andThen(
+            agent("write", { brief: "Write.", project: "p1" }),
+            step("next", { returns: Schema.String }, say("next")),
+          ),
+        ],
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "b" });
+        yield* agents.started(runId, "write/0");
+        yield* agents.end(runId, "write/0", { reply: "done" });
+        const run = yield* workflows.waitFor(runId, (each) => each.endedAt !== null);
+        assert.equal(run.status, "completed");
+        assert.deepStrictEqual(did, ["work begins", "next", "work ends"]);
+      }),
+      [beside],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("an agent step in a linked environment keeps its thread there", () =>
   Effect.gen(function* () {
     const { boot, agents } = yield* harness();

@@ -13,6 +13,7 @@ import { stepReferences } from "./runReferences.ts";
 import {
   claim,
   type InRun,
+  heard,
   journaled,
   jsonSchemaOf,
   type StepFailed,
@@ -542,7 +543,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         }),
       );
       if (opened.ending !== "watching") return opened;
-      const woke = yield* DurableDeferred.await(wake);
+      const woke = yield* heard(run, wake);
       const end = yield* Effect.orDie(decodeTurnEnd(woke.value));
       yield* Activity.make({ name: `${at}/close`, execute: run.store.waitClosed(run.runId, at) });
       awayLeftMs = end.awayLeftMs ?? awayLeftMs;
