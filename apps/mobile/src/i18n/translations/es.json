@@ -11035,6 +11035,10 @@
   "83e7fe6401f0176f": "Enlace",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Lo que devolvió",
+  "7fca4f2e7626d5a2": "Hora prevista",
+  "9f4ebe9509570018": "Iniciada con retraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Hora de inicio",
   "43b09b5c335f7564": "Una respuesta",
   "d2d98313911a1fe2": "Lo que ha enviado",
   "7fc107b7cd837e7b": "No ve lo que vigila: su cuenta no está conectada",
@@ -15085,6 +15089,23 @@
   "d9c283284cecdf6e": "Empezará por sí solo.",
   "47b0970bc42e7973": ["Empezará por sí solo después de «", ["title"], "»."],
   "998820b1e263786a": ["Empezará por sí solo después de estos ", ["count"], " hilos."],
+  "819c73af4bf26c6c": [
+    "Empezará por sí solo cuando estos ",
+    ["count"],
+    " hilos hayan terminado: pull request fusionada o, si no la hay, hilo resuelto."
+  ],
+  "b9eb994f8b8859d1": ["Empezará por sí solo cuando resuelvas «", ["title"], "»."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Empezará por sí solo cuando se fusione la pull request de «", ["title"], "»."],
+        "other": ["Empezará por sí solo cuando se fusionen las pull requests de «", ["title"], "»."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estos hilos se esperarían unos a otros: ", ["threads"], "."],
   "7fe5aba70155eded": "Terminado",
   "9102cb28311fb590": "En revisión",
   "f12df4b987296293": "Detenido",

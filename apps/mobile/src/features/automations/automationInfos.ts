@@ -38,6 +38,10 @@ export function useInfoNames() {
     ["assignees.login", gt`Assignees`],
     ["headBranch", gt`Branch`],
     ["value", gt`What it returned`],
+    ["scheduledAt", gt`Planned time`],
+    ["late", gt({ context: "an automation's run" })`Started late`],
+    ["startedBy", gt({ context: "an automation's run, before a name" })`Started by`],
+    ["startedAt", gt({ context: "an automation's run" })`Start time`],
   ]);
   return (path: ReadonlyArray<string>, of?: AutomationTrigger | AutomationStep | null) => {
     if (path[0] === "answers") {

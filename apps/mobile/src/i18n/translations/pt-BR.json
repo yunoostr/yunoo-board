@@ -11005,6 +11005,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "O que ele retornou",
+  "7fca4f2e7626d5a2": "Horário previsto",
+  "9f4ebe9509570018": "Iniciada com atraso",
+  "ccdca51f0b3f2031": "Iniciada por",
+  "b8015854d3985163": "Horário de início",
   "43b09b5c335f7564": "Uma resposta",
   "d2d98313911a1fe2": "O que ela enviou",
   "7fc107b7cd837e7b": "Não vê o que observa: a conta não está conectada",
@@ -15079,6 +15083,31 @@
   "d9c283284cecdf6e": "Ela começa sozinha.",
   "47b0970bc42e7973": ["Ela começa sozinha depois de “", ["title"], "”."],
   "998820b1e263786a": ["Ela começa sozinha depois destas ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "Ela começa sozinha quando estas ",
+    ["count"],
+    " threads terminarem: pull request com merge feito ou, se não houver, thread concluída."
+  ],
+  "b9eb994f8b8859d1": ["Ela começa sozinha quando você concluir “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ela começa sozinha quando o merge do pull request de “",
+          ["title"],
+          "” for feito."
+        ],
+        "other": [
+          "Ela começa sozinha quando o merge dos pull requests de “",
+          ["title"],
+          "” for feito."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
   "7fe5aba70155eded": "Concluído",
   "9102cb28311fb590": "Em revisão",
   "f12df4b987296293": "Parado",

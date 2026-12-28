@@ -12026,6 +12026,10 @@
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
   "543181390566de04": "Co zwrócił",
+  "7fca4f2e7626d5a2": "Planowana godzina",
+  "9f4ebe9509570018": "Uruchomiono z opóźnieniem",
+  "ccdca51f0b3f2031": "Uruchomione przez",
+  "b8015854d3985163": "Godzina uruchomienia",
   "43b09b5c335f7564": "Odpowiedź",
   "d2d98313911a1fe2": "Co przysłało",
   "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
@@ -16337,6 +16341,25 @@
   "d9c283284cecdf6e": "Uruchomi się sam.",
   "47b0970bc42e7973": ["Uruchomi się sam po „", ["title"], "”."],
   "998820b1e263786a": ["Uruchomi się sam po tych wątkach (", ["count"], ")."],
+  "819c73af4bf26c6c": [
+    "Uruchomi się sam, gdy te wątki (",
+    ["count"],
+    ") będą gotowe: pull request scalony lub, jeśli go nie ma, wątek dokończony."
+  ],
+  "b9eb994f8b8859d1": ["Uruchomi się sam, gdy dokończysz „", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."],
+        "many": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."],
+        "one": ["Uruchomi się sam, gdy pull request wątku „", ["title"], "” zostanie scalony."],
+        "other": ["Uruchomi się sam, gdy pull requesty wątku „", ["title"], "” zostaną scalone."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["Te wątki czekałyby na siebie nawzajem: ", ["threads"], "."],
   "7fe5aba70155eded": "Gotowe",
   "9102cb28311fb590": "W recenzji",
   "f12df4b987296293": "Zatrzymano",
