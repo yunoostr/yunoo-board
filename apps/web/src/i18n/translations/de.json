@@ -7617,6 +7617,18 @@
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
   "44d341907571bd4f": "Thread konnte nicht umbenannt werden",
   "19180f7cff28da58": "Thread konnte nicht erledigt werden",
+  "8bede1e2bcf7f4cd": "Threads konnten nicht erledigt werden",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread arbeitet noch. Er bleibt offen."],
+        "other": [["count"], " Threads arbeiten noch. Sie bleiben offen."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["„", ["title"], "“ arbeitet noch. Er bleibt offen."],
   "a2443e01cb5501bc": "Erledigt-Status konnte nicht aufgehoben werden",
   "99b72aeecee88e20": "Thread konnte nicht geweckt werden",
   "aaaf9d1c347e7d96": "Thread konnte nicht angeheftet werden",

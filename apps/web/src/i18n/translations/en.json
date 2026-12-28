@@ -7452,6 +7452,18 @@
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
+  "8bede1e2bcf7f4cd": "Failed to settle threads",
+  "bbc73f65ed800711": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread is still working. It stays open."],
+        "other": [["count"], " threads are still working. They stay open."]
+      }
+    ]
+  ],
+  "46a8363504dec33c": ["“", ["title"], "” is still working. It stays open."],
   "a2443e01cb5501bc": "Failed to un-settle thread",
   "99b72aeecee88e20": "Failed to wake thread",
   "aaaf9d1c347e7d96": "Failed to pin thread",

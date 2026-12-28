@@ -6,6 +6,7 @@ import {
   scopedThreadKey,
 } from "@yunoo/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { resolveThreadDot } from "@yunoo/client-runtime/state/thread-dot";
 import { canSnooze, threadWokeAt } from "@yunoo/client-runtime/state/thread-settled";
 import { threadRuntimeCanArchive } from "@yunoo/client-runtime/state/models";
 import {
@@ -13,6 +14,7 @@ import {
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  OrchestrationV2DispatchCommandError,
   type ScopedThreadRef,
   ThreadId,
   sessionGrantsScope,
@@ -92,6 +94,16 @@ export class ThreadSettlementUnsupportedError extends Schema.TaggedError<ThreadS
         "This environment's server does not support settling yet. Update the server to use Settle.",
       ),
     );
+  }
+}
+
+/** The server settles no thread at work, and says so with the thread's id. */
+export class ThreadStillWorkingError extends Schema.TaggedError<ThreadStillWorkingError>()(
+  "ThreadStillWorkingError",
+  { title: Schema.String },
+) {
+  override get message(): string {
+    return m(msg`“${{ title: this.title }}” is still working. It stays open.`);
   }
 }
 
@@ -902,7 +914,12 @@ export function useThreadActions() {
     });
     if (result._tag !== "Success") {
       action.finish();
-      return result;
+      const thread = readThreadShell(target);
+      return thread !== null &&
+        squashAtomCommandFailure(result) instanceof OrchestrationV2DispatchCommandError &&
+        resolveThreadDot(thread).dot === "working"
+        ? AsyncResult.failure(Cause.fail(new ThreadStillWorkingError({ title: thread.title })))
+        : result;
     }
     if (wokeAt !== null) {
       markThreadVisited(scopedThreadKey(target), wokeAt);
