@@ -3,15 +3,16 @@ import {
   type EnvironmentAutomation,
   createAutomationEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/automations";
-import type {
-  AutomationProjectServices,
-  AutomationProposalEnd,
-  AutomationProposalList,
-  AutomationProposalSummary,
-  EnvironmentId,
-  ExecutionEnvironmentCapabilities,
-  ScopedThreadRef,
-  ThreadId,
+import {
+  type AutomationProjectServices,
+  type AutomationProposalEnd,
+  type AutomationProposalList,
+  type AutomationProposalSummary,
+  type EnvironmentId,
+  type ExecutionEnvironmentCapabilities,
+  type ScopedThreadRef,
+  type ThreadId,
+  isManagedSettingPath,
 } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -26,7 +27,7 @@ export const automationEnvironment = createAutomationEnvironmentAtoms(
   serverEnvironment.workflowsLive,
 );
 
-/** Every automation of each connected server that has them on in Labs. */
+/** Every automation of each connected server that has them on. */
 const automationsAtom = Atom.make((get) => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const configs = get(environmentPresentations.serverConfigsAtom);
@@ -38,8 +39,12 @@ const automationsAtom = Atom.make((get) => {
   const stopped: Array<EnvironmentId> = [];
   /** The servers whose automations are not read yet. */
   const loading: Array<EnvironmentId> = [];
+  /** The servers that have them off, until a person restarts them there. */
+  const off: Array<EnvironmentId> = [];
   for (const environmentId of connected) {
-    if (configs.get(environmentId)?.settings.automationsEnabled !== true) continue;
+    const isOn = configs.get(environmentId)?.settings.automationsEnabled;
+    if (isOn === false) off.push(environmentId);
+    if (isOn !== true) continue;
     environments.push(environmentId);
     const list = automationEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
@@ -50,8 +55,28 @@ const automationsAtom = Atom.make((get) => {
       ...(state?.automations ?? []).map((automation) => ({ environmentId, automation })),
     );
   }
-  return { entries, environments, services, stopped, loading, loaded: loading.length === 0 };
+  return { entries, environments, off, services, stopped, loading, loaded: loading.length === 0 };
 }).pipe(Atom.withLabel("web-automations"));
+
+/** Whether the page has something to show: only an organization that keeps all of it off hides it. */
+const automationsOfferedAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).some((environmentId) => {
+    const config = configs.get(environmentId);
+    if (config === undefined) return false;
+    const { managedPolicy, settings } = config;
+    return (
+      settings.automationsEnabled ||
+      settings.workflowsEnabled ||
+      !isManagedSettingPath(managedPolicy, "automationsEnabled") ||
+      !isManagedSettingPath(managedPolicy, "workflowsEnabled")
+    );
+  });
+}).pipe(Atom.withLabel("web-automations-offered"));
+
+export function useAutomationsOffered(): boolean {
+  return useAtomValue(automationsOfferedAtom);
+}
 
 /** What a bot prepared, with the server it is on. */
 export interface EnvironmentProposal {

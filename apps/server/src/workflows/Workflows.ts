@@ -368,7 +368,7 @@ export const wholeLists = (updates: Stream.Stream<WorkflowRunsUpdate>) =>
   );
 
 export const OFF =
-  "Workflows are off on this server. Only a person can allow them: ask the user to open the Workflows page in Yunoo, on the web or on desktop, and to read what it says there.";
+  "Workflows are off on this server. Only a person can allow them: ask the user to choose “Open workflow files” in the command palette of Yunoo, on the web or on desktop, and to read what it says there.";
 
 const refuseOff = Effect.fn("Workflows.off")(function* () {
   return yield* new WorkflowInputError({ problem: OFF });

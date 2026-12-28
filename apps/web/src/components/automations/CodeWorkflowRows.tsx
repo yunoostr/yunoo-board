@@ -131,24 +131,32 @@ export function CodeWorkflowsNotice(props: {
 }
 
 /**
- * The workflow files of a machine that runs none of them, as one line: how many of their runs wait
- * for it, and the way to read and allow them. Nothing when there is no file and no such run.
+ * The workflow files of a machine, as one line. Stopped, how many of their runs wait for it, and
+ * the way to read and allow them; allowed, the way to them, where they are stopped too. Nothing
+ * when there is no file and no unfinished run.
  */
-export function StoppedWorkflowFiles(props: {
+export function WorkflowFilesRow(props: {
   readonly environmentId: EnvironmentId;
+  /** Its files run. */
+  readonly isAllowed: boolean;
+  /** Whether it says what is in its folder: an older server does not. */
+  readonly hasReview: boolean;
   readonly label: string;
   /** Said only when there are several machines. */
   readonly machine: string | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { environmentId } = props;
+  const { environmentId, hasReview, isAllowed } = props;
   const cannotRead = useEnvironmentScopeDenied(environmentId, AuthFilesystemReadScope);
   const query = useEnvironmentQuery(
-    cannotRead ? null : serverEnvironment.workflowFilesReview({ environmentId, input: {} }),
+    cannotRead || !hasReview
+      ? null
+      : serverEnvironment.workflowFilesReview({ environmentId, input: {} }),
   );
   const review = query.data;
-  if (!cannotRead && review === null && query.error === null) return null;
+  if (isAllowed && cannotRead) return null;
+  if (hasReview && !cannotRead && review === null && query.error === null) return null;
   // Neither a folder nor a count that could not be read says that there is nothing.
   const isEmpty =
     review !== null &&
@@ -158,23 +166,34 @@ export function StoppedWorkflowFiles(props: {
   if (isEmpty) return null;
   const offBy = review?.offBy ?? null;
   const count = review?.unfinishedRuns ?? null;
-  const text = cannotRead
-    ? gt`This connection cannot allow workflow files. Use a client that can use the terminal.`
-    : review === null
-      ? gt`The workflow files could not be read`
-      : offBy !== null
-        ? gt`${{ organization: offBy }} keeps workflows off on ${{ name: props.label }}.`
-        : count === null
-          ? gt`Stopped until you allow them. Some of their runs may be unfinished.`
-          : count === 0
-            ? gt`Stopped until you allow them.`
-            : gt`${plural(
-                { count },
-                {
-                  one: part`Stopped until you allow them, with ${{ count }} unfinished run.`,
-                  other: part`Stopped until you allow them, with ${{ count }} unfinished runs.`,
-                },
-              )}`;
+  const files = review?.files.length ?? 0;
+  const text = isAllowed
+    ? files === 0
+      ? gt`Allowed to run.`
+      : gt`${plural(
+          { count: files },
+          {
+            one: part`${{ count: files }} file, allowed to run.`,
+            other: part`${{ count: files }} files, allowed to run.`,
+          },
+        )}`
+    : cannotRead
+      ? gt`This connection cannot allow workflow files. Use a client that can use the terminal.`
+      : review === null
+        ? gt`The workflow files could not be read`
+        : offBy !== null
+          ? gt`${{ organization: offBy }} keeps workflows off on ${{ name: props.label }}.`
+          : count === null
+            ? gt`Stopped until you allow them. Some of their runs may be unfinished.`
+            : count === 0
+              ? gt`Stopped until you allow them.`
+              : gt`${plural(
+                  { count },
+                  {
+                    one: part`Stopped until you allow them, with ${{ count }} unfinished run.`,
+                    other: part`Stopped until you allow them, with ${{ count }} unfinished runs.`,
+                  },
+                )}`;
   const open = () =>
     void navigate({
       to: "/automations/$environmentId/code",
@@ -193,7 +212,7 @@ export function StoppedWorkflowFiles(props: {
       trailing={
         cannotRead || offBy !== null ? null : (
           <Button variant="outline" size="sm" onClick={open}>
-            <T>Review files</T>
+            {isAllowed ? <T>See the files</T> : <T>Review files</T>}
           </Button>
         )
       }

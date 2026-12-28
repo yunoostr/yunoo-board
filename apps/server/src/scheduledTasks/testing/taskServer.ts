@@ -66,7 +66,7 @@ const engine = (isAway: EngineAway) =>
   );
 
 /**
- * `automationsEnabled` is the Labs switch: tasks run whether it is on or not. No workflow file
+ * `automationsEnabled` is the switch of automations: tasks run whether it is on or not. No workflow file
  * runs, unless `consent` is the real one and a test allows them.
  */
 export const taskServerLayer = <E = never, R = never>(

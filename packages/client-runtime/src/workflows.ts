@@ -327,8 +327,10 @@ export function defaultWorkflowRunId(groups: WorkflowRunGroups): string | null {
   );
 }
 
+/** What the workflow the server makes of an automation is named by, before the automation's id. */
+export const AUTOMATION_WORKFLOW_PREFIX = "automation:";
 /** Whether the server made this workflow of an automation: every other one is written in code. */
-export const isAutomationWorkflow = (name: string) => name.startsWith("automation:");
+export const isAutomationWorkflow = (name: string) => name.startsWith(AUTOMATION_WORKFLOW_PREFIX);
 
 /** What a run is about, when its title says it: a trigger's own only names the trigger. */
 export const workflowRunAbout = ({ subject, title, workflow }: WorkflowRun): string | null => {
@@ -348,9 +350,14 @@ export interface CodeWorkflow {
   readonly needsYou: WorkflowRunNode | null;
   /** The list has runs of it, skipped ones alone included. */
   readonly hasRun: boolean;
+  /** False once no file defines it: nothing starts it, and what is left are its runs. */
+  readonly isLoaded: boolean;
 }
 
-/** The workflows written in code that `snapshot` has, by name. */
+/**
+ * The workflows written in code that `snapshot` has, by name: those the files define, and those
+ * that no file defines any more but whose runs are still there.
+ */
 export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<CodeWorkflow> {
   const { needsYou, workflows } = groupWorkflowRuns(
     snapshot.workflows,
@@ -363,7 +370,14 @@ export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<Cod
       (best, node) => (best === null || node.run.startedAt > best.run.startedAt ? node : best),
       null,
     );
-  return snapshot.workflows
+  const loaded = new Set(snapshot.workflows.map(({ name }) => name));
+  const ran = new Set(snapshot.runs.map(({ workflow }) => workflow));
+  return [
+    ...snapshot.workflows,
+    ...[...ran]
+      .filter((name) => !loaded.has(name))
+      .map((name): WorkflowSummary => ({ name, version: 0, triggers: [] })),
+  ]
     .filter(({ name }) => !isAutomationWorkflow(name))
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((workflow) => {
@@ -375,6 +389,7 @@ export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<Cod
         ),
         needsYou: newest(own.filter(needsPerson)),
         hasRun: own.length > 0,
+        isLoaded: loaded.has(workflow.name),
       };
     });
 }

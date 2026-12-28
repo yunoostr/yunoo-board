@@ -1,0 +1,19 @@
+# Automations
+
+An automation does the same thing each time something happens: at a time you choose, when an issue or a pull request changes, or [when a service calls it](./automation-calls.md). **Automations**, in the sidebar, lists those of every machine you are connected to, along with the [workflows written in code](./workflows.md).
+
+## Pause one
+
+Open the automation, select **Active** at the top, then **Pause it**. It starts nothing until you turn it back on, from the same place. On the phone app, use the switch of the automation.
+
+A run already started is not stopped by a pause.
+
+A workflow written in code cannot be paused alone. To stop all those of a machine, see [Workflows](./workflows.md#enable-workflows).
+
+## Automations are stopped
+
+Automations used to be a setting in Labs, off unless you turned it on. They are now on by themselves, except on a machine where some were still on, or had unfinished runs, when the setting was turned off. There, nothing starts after the update: the **Automations** page says which ones would go on, and **Restart** is yours to choose. To keep one of them off, restart, then pause it right after.
+
+What came due while they were stopped is not caught up. [Scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) run all the same.
+
+When your organization keeps automations off, the page says so and there is no button.

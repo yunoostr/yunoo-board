@@ -49,9 +49,15 @@ import {
   stoppedOn,
   waitsForPerson,
 } from "./automationRun.logic";
-import { type Outcome, StopAgain, StopRun, useNoAnswerText } from "./AutomationRunActions";
+import {
+  type Outcome,
+  ResumeRun,
+  StopAgain,
+  StopRun,
+  useNoAnswerText,
+} from "./AutomationRunActions";
 import type { StepDraft } from "./AutomationStepFix";
-import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
+import { AutomationRunStep, awaitsResume, useRanLine } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 import { StopStuckRun } from "./AutomationStuckRuns";
@@ -136,6 +142,22 @@ function RunCanvas(
     if (outcome === "movedOn") setMovedOn({ asked: "stop", from: detail.run.updatedAt });
   };
 
+  const onResumed = (outcome: Outcome) => {
+    props.onRefresh();
+    const { updatedAt } = detail.run;
+    setMovedOn((shown) =>
+      // Stop was asked since: what came of it matters more, and may be a question to answer.
+      shown !== null && !ASKED_TO_RESUME.has(shown.asked)
+        ? shown
+        : // Resumed, the page itself says that the run goes on.
+          outcome === "done"
+          ? null
+          : outcome === "movedOn"
+            ? { asked: "resume", from: updatedAt }
+            : { asked: outcome === "lost" ? "resumeLost" : "notResumed", from: "" },
+    );
+  };
+
   const answersOf = (step: AutomationStep): ReadonlyArray<string> => {
     if (step.type !== "bot") return [];
     const result = botStepRun(detail, step.id, environmentId)?.result ?? null;
@@ -216,16 +238,23 @@ function RunCanvas(
               ...(detail.run.resumesAt === null
                 ? []
                 : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
+              ...(detail.run.retired
+                ? [
+                    gt`This run cannot be resumed: the version of the automation it follows is not loaded.`,
+                  ]
+                : []),
             ].join(" ")}
           </p>
-          <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
-          <StopRun
-            environmentId={environmentId}
-            run={detail.run}
-            isAtWork={isAtWork}
-            latest={latest}
-            onOver={onStopped}
-          />
+          <div className="ms-auto flex items-center gap-2">
+            <ResumeRun environmentId={environmentId} run={detail.run} onOver={onResumed} />
+            <StopRun
+              environmentId={environmentId}
+              run={detail.run}
+              isAtWork={isAtWork}
+              latest={latest}
+              onOver={onStopped}
+            />
+          </div>
         </div>
       ) : detail.run.endedAt === null && failed === null ? (
         <div
@@ -289,17 +318,20 @@ function RunCanvas(
               }}
             />
           ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
-            (movedOn.asked === "lost" && wasStopped) ? null : (
+            (movedOn.asked === "lost" && wasStopped) ||
+            (movedOn.asked === "resumeLost" && detail.run.status !== "paused") ? null : (
             <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
-                : movedOn.asked === "lost"
-                  ? noAnswer
-                  : movedOn.asked === "resume"
-                    ? workflowMovedOnText("resume", m)
-                    : movedOn.asked === "paused"
-                      ? workflowMovedOnText("stop", m)
-                      : gt`The run had already ended: there was nothing left to stop.`}
+                : movedOn.asked === "notResumed"
+                  ? gt`The run could not be resumed. Try again.`
+                  : movedOn.asked === "lost" || movedOn.asked === "resumeLost"
+                    ? noAnswer
+                    : movedOn.asked === "resume"
+                      ? workflowMovedOnText("resume", m)
+                      : movedOn.asked === "paused"
+                        ? workflowMovedOnText("stop", m)
+                        : gt`The run had already ended: there was nothing left to stop.`}
             </Note>
           )
         ) : resumed === null || wasStopped || hasFailedAgain ? null : (
@@ -371,10 +403,25 @@ interface Resumed {
 
 /** A click that came after the run had left the pause it was about. */
 interface MovedOn {
-  readonly asked: "resume" | "stop" | "stopped" | "failed" | "lost" | "paused";
+  readonly asked:
+    | "resume"
+    | "notResumed"
+    | "resumeLost"
+    | "stop"
+    | "stopped"
+    | "failed"
+    | "lost"
+    | "paused";
   /** The `updatedAt` it was asked about. */
   readonly from: string;
 }
+
+/** What is said about Resume, the rest being about Stop. */
+const ASKED_TO_RESUME: ReadonlySet<MovedOn["asked"]> = new Set([
+  "resume",
+  "notResumed",
+  "resumeLost",
+]);
 
 /** What to look at next, by what came of stopping the run as it went on. */
 const OVER = { done: "stopped", movedOn: "stop", failed: "failed", lost: "lost" } as const;

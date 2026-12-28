@@ -10758,8 +10758,6 @@
   "d2c89b16f1170cdf": "Este servidor é mais antigo que este app. As automações dele continuam funcionando, mas não podem ser mostradas aqui.",
   "c79932c3d6dad2a4": "Este servidor é mais antigo que este app. As automações dele não podem ser mostradas aqui.",
   "75d6b173d608f4d0": "Ver como",
-  "0e8605f1fda7f3b2": "As automações estão desativadas.",
-  "e0ba31a8b02bd1a8": "Ativar",
   "62ed7ca106c0375b": "Não foi possível ler as automações.",
   "c0efb210bead69e1": "Lendo as automações…",
   "deeb3f46ecd00700": [["machine"], " não respondeu."],
@@ -11145,11 +11143,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " trabalhou"],
   "c4e29c2e9cb5becc": "um bot está trabalhando",
-  "63efce655ee576e9": "Não foi possível fechar a etapa",
-  "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
-  "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
-  "592bd9a142a6e2be": "O bot parou, fechar a etapa",
-  "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
   "6d7fffa28578a614": ["aguardando a máquina ", ["machine"], ", que está desligada"],
   "458d08077674d2a1": [
     "Aguardando a máquina ",
@@ -14823,6 +14816,70 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "A execução já tinha terminado: não havia mais nada para parar.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação está ativa: ", ["names"], "."],
+        "many": [["count"], " automações estão ativas: ", ["names"], "."],
+        "other": [["count"], " automações estão ativas: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução inacabada continua de onde parou."],
+        "many": [["count"], " execuções inacabadas continuam de onde pararam."],
+        "other": [["count"], " execuções inacabadas continuam de onde pararam."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que esperava a vez acontece."],
+        "many": [["count"], " inícios que esperavam a vez acontecem."],
+        "other": [["count"], " inícios que esperavam a vez acontecem."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
+  "695f89bf972df339": "As automações estão paradas",
+  "d07e0c35775f1e89": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
+  "7575262873ed33c2": "Lendo o que continuaria…",
+  "4636ca0a57554abc": "As que estão ativas voltam a funcionar, e as execuções inacabadas continuam.",
+  "9f7e11e10f43ec0f": "Religar",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução parou antes do fim: ela continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "many": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "other": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ]
+      }
+    ]
+  ],
+  "63efce655ee576e9": "Não foi possível fechar a etapa",
+  "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
+  "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
+  "592bd9a142a6e2be": "O bot parou, fechar a etapa",
+  "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
   "6fed4b9c37c93e09": [
     "Uma execução esperava pela máquina ",
     ["machine"],

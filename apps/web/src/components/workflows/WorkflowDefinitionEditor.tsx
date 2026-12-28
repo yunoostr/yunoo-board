@@ -2,7 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import { type EnvironmentId, type WorkflowDefinitionProblem } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  REPOSITORY_URL,
+  type WorkflowDefinitionProblem,
+} from "@yunoo/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -10,7 +14,7 @@ import {
 import { useBlocker } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { FileCode2Icon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -107,6 +111,7 @@ function Surface({
   revision,
   onDisk,
   draft,
+  isGone,
   offline,
   onDelete,
   onClose,
@@ -121,6 +126,8 @@ function Surface({
   readonly onDisk: ReadonlyArray<WorkflowDefinitionProblem>;
   /** What a file that is not on disk yet starts as. */
   readonly draft?: string;
+  /** The file was on disk, and no longer is. */
+  readonly isGone: boolean;
   /** The environment is away: the draft stays, and nothing is sent until it is back. */
   readonly offline: boolean;
   /** Take the file away, saying whether it went. Absent where that cannot be done. */
@@ -146,6 +153,7 @@ function Surface({
   const [seen, setSeen] = useState(source);
   // The disk text that changed under the person's edits, until they settle it.
   const [staleAt, setStaleAt] = useState<DiskChange | null>(null);
+  const [seenGone, setSeenGone] = useState(isGone);
   const stale = staleAt !== null;
   const [shown, setShown] = useState(() => fileOf(path, draft ?? source, revision));
   const [edited, setEdited] = useState<string | null>(draft ?? null);
@@ -175,21 +183,30 @@ function Surface({
   const normalizedBaseline = normalizeLineBreaks(baseline);
   const matchesBaseline = (text: string) => normalizeLineBreaks(text) === normalizedBaseline;
   const dirty = edited !== null && !matchesBaseline(edited);
-  const adopt = () => {
-    setBaseline(source);
-    setShown(fileOf(path, source, revision));
+  /** The last save was refused: the file held a text that this editor had not shown. */
+  const [refusedStale, setRefusedStale] = useState(false);
+  // What a refused save found on disk can be newer than the file as it was last read.
+  const adopt = (text = source) => {
+    setBaseline(text);
+    setShown(fileOf(path, text, revision));
     setEdited(null);
+    setRefusedStale(false);
     setProblems([]);
     setStaleAt(null);
   };
-  if (source !== seen) {
+  if (source !== seen || isGone !== seenGone) {
     setSeen(source);
+    setSeenGone(isGone);
     // With nothing of the person's own in the editor, it follows the file.
-    const change = diskChange({ source, baseline, dirty, saving: savingText });
+    const change = diskChange({ source, baseline, dirty, isGone, saving: savingText });
     if (change === "stale") setStaleAt({ source });
-    else if (change === "settle") setStaleAt(null);
-    else if (change === "follow") adopt();
+    else if (change === "settle") {
+      setStaleAt(null);
+      setRefusedStale(false);
+    } else if (change === "follow") adopt();
   }
+  /** Deleted on disk while it was open here. Its text stays, and saving puts it back. */
+  const isDeleted = isGone && staleAt !== null && !deleting;
   // Why a saved file did not run is old news once the server loads it cleanly.
   if (revision !== seenRevision) {
     setSeenRevision(revision);
@@ -198,13 +215,19 @@ function Surface({
   const { ready: editable, onPostRender } = useEditableAfterHighlight(shown);
 
   const saveNow = async () => {
-    if (!dirty || saving || deleting || offline || !canSave || edited === null) return;
+    if (!(dirty || isDeleted) || saving || deleting || offline || !canSave) return;
+    const text = edited ?? baseline;
     // Saving over a change on disk that was already shown is a choice. One that lands while this
     // save is out is not, and stays shown.
     const overwrote = staleAt;
-    setSavingText(edited);
+    setSavingText(text);
     setFailure(null);
-    const result = await save({ environmentId, input: { name, source: edited } });
+    setRefusedStale(false);
+    const result = await save({
+      environmentId,
+      // What it replaces: the change on disk the person was shown, or what they started from.
+      input: { name, source: text, from: overwrote?.source ?? baseline },
+    });
     setSavingText(null);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) setFailure(String(squashAtomCommandFailure(result)));
@@ -212,8 +235,13 @@ function Surface({
     }
     setProblems(result.value.problems);
     setWritten(result.value.changed);
+    const { onDisk: found } = result.value;
+    if (found !== undefined) {
+      setStaleAt({ source: found });
+      setRefusedStale(true);
+    }
     if (!result.value.changed) return;
-    setBaseline(edited);
+    setBaseline(text);
     setStaleAt((now) => staleAfterSave(now, overwrote));
     setSavedOnce(true);
   };
@@ -264,7 +292,7 @@ function Surface({
       ? gt`Checking…`
       : dirty
         ? gt`Unsaved changes`
-        : savedOnce && problems.length === 0
+        : savedOnce && problems.length === 0 && !isDeleted
           ? gt`Saved and running`
           : null;
 
@@ -290,7 +318,7 @@ function Surface({
               {canSave ? (
                 <Button
                   size="sm"
-                  disabled={!dirty || saving || deleting || offline}
+                  disabled={!(dirty || isDeleted) || saving || deleting || offline}
                   onClick={() => void saveNow()}
                 >
                   <T context="verb, save the workflow file">Save</T>
@@ -299,14 +327,33 @@ function Surface({
             </>,
             actions,
           )}
-      {stale ? (
+      {staleAt !== null && !deleting ? (
         <div role="status" className="flex shrink-0 items-center gap-3 border-b px-4 py-2 text-xs">
           <span className="min-w-0 flex-1 text-muted-foreground">
-            <T>The file changed on disk while you were editing. Saving replaces that change.</T>
+            {isDeleted ? (
+              <T>
+                This file was deleted from the disk, or renamed. Its text is still here: save it to
+                put it back.
+              </T>
+            ) : refusedStale ? (
+              <T>
+                Not saved: the file changed on disk in the meantime. What you wrote is still here.
+                Saving again replaces that change.
+              </T>
+            ) : (
+              <T>The file changed on disk while you were editing. Saving replaces that change.</T>
+            )}
           </span>
-          <Button size="xs" variant="outline" disabled={saving} onClick={adopt}>
-            <T>Load the file and drop my changes</T>
-          </Button>
+          {isDeleted ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={saving}
+              onClick={() => adopt(staleAt.source)}
+            >
+              <T>Load the file and drop my changes</T>
+            </Button>
+          )}
         </div>
       ) : null}
       {onDisk.length > 0 && problems.length === 0 ? (
@@ -360,6 +407,8 @@ function Surface({
   );
 }
 
+const WORKFLOWS_GUIDE_URL = `${REPOSITORY_URL}/blob/main/docs/user/workflows.md`;
+
 const NEW_FILE = `const { workflow, step, agent, ask, stop } = yunoo;
 
 workflow(
@@ -386,6 +435,7 @@ export default function WorkflowDefinitionEditor({
   isExisting = false,
   onOpen,
   actions,
+  below,
 }: {
   readonly environmentId: EnvironmentId;
   readonly file: string | null;
@@ -395,6 +445,8 @@ export default function WorkflowDefinitionEditor({
   readonly isExisting?: boolean;
   readonly onOpen: (file: string | null) => void;
   readonly actions: HTMLElement | null;
+  /** What follows the list of the files. */
+  readonly below?: ReactNode;
 }) {
   const query = useEnvironmentQuery(
     serverEnvironment.workflowDefinition({ environmentId, input: {} }),
@@ -428,7 +480,7 @@ export default function WorkflowDefinitionEditor({
       return (
         <WorkflowsEmpty
           title={gt`${{ name: away }} is not connected`}
-          description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+          description={gt`Its workflows show again when it reconnects.`}
         />
       );
     }
@@ -534,6 +586,7 @@ export default function WorkflowDefinitionEditor({
             revision={revision}
             onDisk={shown?.problems ?? []}
             {...(shown === null ? { draft: NEW_FILE } : {})}
+            isGone={shown === null && wasThere === file}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
             onClose={() => onOpen(null)}
@@ -556,7 +609,15 @@ export default function WorkflowDefinitionEditor({
                 <code className="font-mono text-foreground">
                   <Var>{directory}</Var>
                 </code>{" "}
-                defines workflows. A change to one is picked up without a restart.
+                defines workflows. A change to one is picked up without a restart.{" "}
+                <a
+                  href={WORKFLOWS_GUIDE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  Read the guide
+                </a>
               </T>
             </p>
             {single || !canChange ? null : naming === null ? (
@@ -624,6 +685,7 @@ export default function WorkflowDefinitionEditor({
               ))}
             </ul>
           )}
+          {below}
         </div>
       </div>
     </div>

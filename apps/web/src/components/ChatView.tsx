@@ -1,4 +1,5 @@
 import { m } from "../i18n/messages";
+import { workflowRunLink } from "~/lib/workflowRunLink";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { BotMailWaiting } from "./chat/BotMailWaiting";
@@ -1163,10 +1164,7 @@ export default function ChatView(props: ChatViewProps) {
         title: `${workflowRun.workflow} · ${workflowRun.step}`,
         relation: { label: gt`Step of the workflow run`, actionLabel: gt`Open run` },
         open: (): void => {
-          void navigate({
-            to: "/workflows",
-            search: { env: workflowRun.environmentId, run: workflowRun.runId },
-          });
+          void navigate(workflowRunLink(workflowRun.environmentId, workflowRun));
         },
       };
     }

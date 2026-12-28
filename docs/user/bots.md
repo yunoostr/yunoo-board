@@ -169,7 +169,7 @@ A bot only sees and changes its own automations. It can't create one for another
 
 ### Where you see and edit them
 
-The bot's page has an **Automations** tab with all of the bot's automations. From there you can edit, pause, resume, run now (not for webhooks), or delete each one, and **New automation** creates one for this bot, in its first project. An empty tab says the bot has no automations yet and suggests asking it to schedule something. The same automations also show in **Settings → Scheduled tasks**, with the bot's name next to the title ([the **Bot** field](./project-settings.md#scheduled-tasks-and-webhooks) there sets who an automation belongs to). With **Automations** on in **Settings → Labs**, they are in the **Automations** page too, where you can add steps around the prompt, such as a condition or a message to you.
+The bot's page has an **Automations** tab with all of the bot's automations. From there you can edit, pause, resume, run now (not for webhooks), or delete each one, and **New automation** creates one for this bot, in its first project. An empty tab says the bot has no automations yet and suggests asking it to schedule something. The same automations also show in **Settings → Scheduled tasks**, with the bot's name next to the title ([the **Bot** field](./project-settings.md#scheduled-tasks-and-webhooks) there sets who an automation belongs to). They are in the **Automations** page too, where you can add steps around the prompt, such as a condition or a message to you.
 
 ### How a run goes
 

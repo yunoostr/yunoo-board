@@ -1,42 +1,42 @@
-import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
-import { readWorkflowPane } from "../components/workflows/workflowPane.logic";
-import { WorkflowsPage, type WorkflowsSearch } from "../components/workflows/WorkflowsPage";
+import { SidebarInset } from "../components/ui/sidebar";
+import { Spinner } from "../components/ui/spinner";
+import {
+  useWorkflowFilesEnvironmentId,
+  useWorkflowsStarting,
+} from "../components/workflows/useWorkflowEnvironmentIds";
+import {
+  readWorkflowsSearch,
+  workflowsRedirect,
+} from "../components/workflows/workflowsRedirect.logic";
 
-const PARAM_MAX = 200;
-const paramGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-const sliceParam = (value: unknown) => {
-  if (typeof value !== "string") return undefined;
-  let sliced = value;
-  if (value.length > PARAM_MAX) {
-    // Cut between grapheme clusters so a flag or joined emoji is never left half drawn.
-    let end = 0;
-    for (const { index, segment } of paramGraphemes.segment(value)) {
-      if (index + segment.length > PARAM_MAX) break;
-      end = index + segment.length;
-    }
-    // A blank whole-cluster prefix falls back to the code-point cut, so a nonblank explicit env stays explicit.
-    if (!value.slice(0, end).trim()) {
-      end = splitsSurrogatePair(value, PARAM_MAX) ? PARAM_MAX - 1 : PARAM_MAX;
-    }
-    sliced = value.slice(0, end);
+/** Workflows are among the automations: an address of the page they had leads to its place there. */
+function WorkflowsRedirect() {
+  const search = Route.useSearch();
+  const first = useWorkflowFilesEnvironmentId();
+  const isStarting = useWorkflowsStarting(null);
+  if (search.env === undefined && first === null && isStarting) {
+    return (
+      <SidebarInset className="flex h-dvh items-center justify-center">
+        <Spinner size="lg" tone="muted" />
+      </SidebarInset>
+    );
   }
-  return sliced.trim() ? sliced : undefined;
-};
+  const redirect = workflowsRedirect(search, search.env ?? first);
+  return redirect.to === "code" ? (
+    <Navigate
+      to="/automations/$environmentId/code"
+      params={{ environmentId: redirect.environmentId }}
+      search={redirect.search}
+      replace
+    />
+  ) : (
+    <Navigate to={redirect.to} replace />
+  );
+}
 
 export const Route = createFileRoute("/_chat/workflows")({
-  validateSearch: (raw: Record<string, unknown>): WorkflowsSearch => ({
-    // Always set so a number or blank in the URL cannot fall through from the unvalidated search.
-    env: sliceParam(raw.env),
-    run: sliceParam(raw.run),
-    ...readWorkflowPane(raw.pane, raw.tab),
-    ...(raw.view === "queue" ? { view: "queue" as const } : {}),
-    ...(raw.view === "queue" && raw.detail === "run" ? { detail: "run" as const } : {}),
-    ...(raw.definitions === true || raw.definitions === "true" ? { definitions: true } : {}),
-    // Kept whole: a cut name would open, and save over, a different file.
-    file: typeof raw.file === "string" && raw.file.trim() ? raw.file : undefined,
-  }),
-  component: WorkflowsPage,
+  validateSearch: readWorkflowsSearch,
+  component: WorkflowsRedirect,
 });

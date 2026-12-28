@@ -67,6 +67,7 @@ const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
   stopped: [] as Array<EnvironmentId>,
+  off: [] as Array<EnvironmentId>,
   services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
   proposals: [] as Array<EnvironmentProposal>,
@@ -82,6 +83,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     entries: store.entries,
     environments: store.environments,
     stopped: store.stopped,
+    off: store.off,
     services: store.services,
     loading: [],
     loaded: true,
@@ -575,14 +577,12 @@ it("names the machine whose automations are stopped when there are several", asy
     .toBeVisible();
 });
 
-it("says how to turn them on while no machine has them", async () => {
+it("says that no machine is connected", async () => {
   seed();
   store.environments = [];
   store.entries = [];
   await using screen = await render(<AutomationsPage search={{}} />);
-  await expect
-    .element(screen.getByText("Automations are off. Turn them on in Settings, under Labs."))
-    .toBeVisible();
+  await expect.element(screen.getByText("No machine is connected.")).toBeVisible();
 });
 
 const emptyWithApps = (connected: boolean | null) => {
@@ -849,6 +849,7 @@ const onMac = (
   state: "read",
   hasFileProblem: false,
   hasLatestRuns: true,
+  hasFilesReview: true,
   ...extra,
 });
 const listed = (runs: ReadonlyArray<WorkflowRun>, names: ReadonlyArray<string>, broken?: string) =>
@@ -989,6 +990,24 @@ it.each([
   written.review = known;
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText(text)).toBeVisible();
+});
+
+it("ends with the line of the files that run, and none while there is no file", async () => {
+  seed();
+  written.code = [onMac(listed([], ["fresh"]))];
+  written.review = review({ isAllowed: true, files: [aFile, { ...aFile, name: "b.ts" }] });
+  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  const line = rowOf(screen, "Workflow files");
+  await expect.element(line.getByText("2 files, allowed to run.")).toBeVisible();
+  const row = rowOf(screen, "fresh").element();
+  expect(row.compareDocumentPosition(line.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await line.getByRole("button", { name: "See the files" }).click();
+  expect(screen.router?.state.location.search).toMatchObject({ files: true });
+
+  written.review = review({ isAllowed: true });
+  await screen.rerender(<AutomationsPage key="none" search={{}} />);
+  await expect.element(rowOf(screen, "fresh")).toBeVisible();
+  await expect.element(screen.getByText("Workflow files")).not.toBeInTheDocument();
 });
 
 it("has no line for stopped files when there is neither a file nor an unfinished run", async () => {

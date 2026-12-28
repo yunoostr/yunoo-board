@@ -86,6 +86,7 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   WorkflowIcon,
+  FileCode2Icon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -136,7 +137,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { useWorkflowsOffered } from "./workflows/useWorkflowEnvironmentIds";
+import { useAutomationsOffered } from "../state/automations";
+import { useWorkflowFilesEnvironmentId } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useNewProject } from "../hooks/useNewProject";
@@ -568,7 +570,8 @@ function OpenCommandPaletteDialog(props: {
         ? scopeThreadRef(activeThread.environmentId, activeThread.id)
         : null;
   const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(referenceThreadRef);
-  const workflowsReachable = useWorkflowsOffered();
+  const automationsOffered = useAutomationsOffered();
+  const workflowFilesEnvironmentId = useWorkflowFilesEnvironmentId();
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -1959,15 +1962,32 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (workflowsReachable) {
+  if (automationsOffered) {
+    actionItems.push({
+      kind: "action",
+      value: "action:automations",
+      searchTerms: ["automations", "automation", "workflows", "workflow", "runs", "schedule"],
+      title: gt`Open automations`,
+      icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/automations" });
+      },
+    });
+  }
+
+  if (workflowFilesEnvironmentId !== null) {
     actionItems.push({
       kind: "action",
       value: "action:workflows",
-      searchTerms: ["workflows", "workflow", "runs", "automation", "definitions", "schedule"],
-      title: gt`Open workflows`,
-      icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
+      searchTerms: ["workflows", "workflow", "runs", "automation", "definitions", "code", "files"],
+      title: gt`Open workflow files`,
+      icon: <FileCode2Icon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/workflows" });
+        await navigate({
+          to: "/automations/$environmentId/code",
+          params: { environmentId: workflowFilesEnvironmentId },
+          search: { files: true },
+        });
       },
     });
   }

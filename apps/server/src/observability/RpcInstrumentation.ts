@@ -131,6 +131,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.workflowsAllowFiles]: "workflows",
   [WS_METHODS.workflowsStopFiles]: "workflows",
   [WS_METHODS.automationsList]: "automations",
+  [WS_METHODS.automationsHeld]: "automations",
   [WS_METHODS.automationsGet]: "automations",
   [WS_METHODS.automationsCreate]: "automations",
   [WS_METHODS.automationsUpdateDraft]: "automations",

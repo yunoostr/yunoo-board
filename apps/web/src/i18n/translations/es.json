@@ -6490,7 +6490,6 @@
   "62b66356b58cb841": "Abrir pull requests",
   "6e63446be265174c": "Abrir issues",
   "b965d3764623339a": "Abrir bots",
-  "c4a57796810f295b": "Abrir flujos de trabajo",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
   "b67bb846c01caafa": "Enfocar el área de trabajo anterior",
@@ -10217,7 +10216,6 @@
   "c1664f6687ef9819": "Responder en su hilo",
   "a787e50859c39b4f": "Abrir su hilo",
   "23bc2fffc7b65740": "Responder en la bandeja de entrada",
-  "c10f2c8f6ac07e1c": "Reanudarla o detenerla en Flujos de trabajo",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Elegir otra"],
   "32eb4273c43a5e00": "Elegir…",
@@ -10561,7 +10559,6 @@
   "80bbda74ee500b82": "Máquina",
   "baaf07d893736ec8": "Crear",
   "88c3375158cba6e7": "Construirla yo",
-  "b6bb4fa7694505d1": "Las automatizaciones están desactivadas. Actívelas en Ajustes, en Labs.",
   "5d4a490ab1dd7891": "Leyendo las automatizaciones…",
   "a52f1623085c446c": "Todavía no se ejecuta nada",
   "ed8a7aa1fd5ebc9e": "Empieza con una plantilla de abajo o crea la tuya paso a paso.",
@@ -19895,9 +19892,6 @@
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "1c1929d5704758d3": "Entornos vinculados",
-  "b43641ed4dc3539a": "Flujos de trabajo",
-  "47f61db9b8e78955": "Ejecute en este servidor automatizaciones creadas paso a paso: a una hora, cada cierto intervalo o a mano. Mientras está desactivado, ninguna se inicia y las que están en curso se detienen en su siguiente paso hasta que se reactive.",
-  "1740c3938dd7faa9": "Cuántas ejecuciones omitidas conserva cada flujo de trabajo en su historial. Las ejecuciones omitidas más antiguas se eliminan; las que hicieron algo se conservan siempre.",
   "a8db80235fa5f820": "Restablecer las ejecuciones omitidas conservadas al valor predeterminado",
   "b02798098387a77e": "Ejecuciones omitidas conservadas",
   "bb45f1f3e73b1a88": "Mixto",
@@ -23599,9 +23593,6 @@
   "c5fe746ec731243f": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador voz anunciar leer en voz alta mensajes actividad pasos",
   "6a6e92b79568d715": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador título de ventana título de pestaña alt tab barra de tareas estado del hilo orden en curso aprobación",
   "5100b41c18d510a4": "beta vincular otra máquina vps agentes pares trabajar allí delegar",
-  "250a9fc4b7e8bbda": "beta flujo de trabajo workflow ejecuciones duraderas automatización pasos programación webhook carpeta",
-  "ad9c3407cab83d7a": "workflow flujo historial retención eliminar antiguas ejecuciones omitidas webhook history retention skipped runs",
-  "aa964347df8a65d4": "beta automatización lienzo pasos disparador programación aprobación bandeja de entrada",
   "7e4e0b984dd8e00d": "beta tab autocompletar predecir siguiente mensaje claude codex texto fantasma",
   "68cb5aca87d53d1d": "beta mcp servidor pasarela gateway iniciar sesión oauth token claude codex conector proxy",
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
@@ -24384,7 +24375,6 @@
   "a452844ccad82afd": "No se guardó. No cambió nada en el servidor.",
   "aa9de22e6979bf06": "No se pudo guardar",
   "eb70fb86f07d8766": [["name"], " no está conectado"],
-  "afa988b92bfd930b": "Sus flujos de trabajo vuelven a mostrarse cuando se reconecta. Elige otro entorno para ver sus ejecuciones.",
   "a35e203303a6dbf6": "No se pudieron leer los archivos de flujos de trabajo",
   "a2ffa16af33852b3": [
     ["name"],
@@ -24407,198 +24397,22 @@
   "5912d817be03247a": "El archivo cambió en disco mientras lo editabas. Al guardar se reemplaza ese cambio.",
   "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",
   "f47b4c06aeb77c1c": "Cargando los archivos de flujos de trabajo…",
-  "c7e4523200298174": [
-    "Cada archivo de",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "define flujos de trabajo. Los cambios se aplican sin reiniciar."
-  ],
   "0c165251a06f10f1": "Nuevo archivo",
   "8e97cf734b4463e7": "Crear",
   "2ec0d5108fd6cebe": "Aún no hay flujos de trabajo. Crea aquí el primer archivo o pide a un agente que escriba uno en esa carpeta.",
   "5601350626e8cfe9": "No se carga",
-  "4ac409f8bf70ce6e": "Otras",
-  "7d6347e616f3d1dd": "No se pudieron cargar las ejecuciones de flujos de trabajo",
-  "e9afc8b777d5ad22": "Esta ejecución no está aquí",
-  "cfb5a6c51e948b3f": "Este enlace no indica de qué ejecución proviene.",
   "c39d3d15fe08b066": "Esta ejecución ya no lo incluye.",
-  "fe37795066feca8e": "Aún no hay ejecuciones de flujos de trabajo",
   "7f9ba1635ae9dda1": "Ejecuciones de flujos de trabajo",
-  "7782481f5c90d8ae": "Preguntas que esperan tu respuesta",
-  "929542200fbf35bf": "Filtrar",
-  "6ab17ee6d574224b": "Filtrar ejecuciones",
-  "d3f471b112c784d1": "Filtrar preguntas",
-  "7a14fd27fb7d2023": "Flujo de trabajo",
-  "1f234f546c8cb9d5": "Todos los flujos de trabajo",
-  "1678039af0cea7ea": "Tipo de pregunta",
-  "543a3951db444a35": "Todos los tipos",
-  "a38e1ea592180dcf": "Orden",
-  "ac0aa5d12ede894b": "Cargando ejecuciones de flujos de trabajo",
-  "cbffef669b8d6c8f": "Aún no se ha ejecutado.",
-  "3c5913885f50099a": "Ninguna ejecución coincide con el filtro.",
-  "faddd2cd3785f761": "Nada espera tu respuesta.",
-  "42db5ac20ca78625": "Ninguna pregunta coincide con el filtro.",
-  "9df234c85ea4dd13": "Ejecuciones",
-  "ddb4eff81475fcdd": "Cerrada en otro lugar",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " ejecución"],
-        "other": [["count"], " ejecuciones"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " esperan tu respuesta"],
-  "eea200a1bede92b3": [["count"], " en espera"],
-  "417e75621733422e": [["count"], " respondidas"],
   "63b544ca065ab8d5": "Ocultar omitidos",
   "8ee0c7ef7b01eb58": ["Mostrar ", ["count"], " omitidos"],
-  "db71c0643c33a4eb": "La ejecución elegida",
-  "1a0156884c000be7": "La pregunta elegida",
-  "e9a2106deb26d981": "Volver a la lista",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
-  "f12c220132c148da": "Motivo (r). Acompaña a la respuesta que elijas.",
   "df319c2f329d9589": "La ejecución",
   "e9fa2a9e07bc739a": "Abrir en su propia página",
   "43940245d18474c4": "Abrir en la web",
   "5b2d286c615193ef": "Elemento vinculado",
-  "3b1102df77761fb7": "Aquí nada espera tu respuesta.",
-  "6abe01667275d0ab": "Cola vacía.",
-  "98c3e3f0f7430d74": [["count"], " respondidas en esta sesión. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " más espera fuera de este filtro."],
-        "other": [["count"], " más esperan fuera de este filtro."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Atajos de teclado",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Un archivo de flujo de trabajo tiene un problema."
-    },
-    " ",
-    "Sigue en ejecución la última versión que sí cargó."
-  ],
-  "ed8ce6ebc73dc12d": "Abrir el archivo",
-  "145e1f7503ba3b2c": [
-    "Este entorno no tiene ninguna ejecución con ese enlace.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Volver a las ejecuciones"
-    }
-  ],
-  "783e616cb0476c17": [
-    "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definiciones"
-    },
-    ", o pídeselo a un agente.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Leer la guía"
-    }
-  ],
-  "4af0894e3bf41cce": "Cargando la ejecución…",
-  "5d8d278ff828102d": "Todos los flujos de trabajo",
-  "3b0f1659172107e4": "Todos los tipos",
-  "33f61ceb98a7f91d": "Más antiguas primero",
-  "fafb84c35e1cd95d": "Más recientes primero",
-  "5609160185fd6322": [
-    "preguntada",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Abrir ejecución",
-  "92b3fd4692be3196": "Esta pregunta se cerró en otro lugar, así que aquí no se puede responder. Pulsa J para ir a la siguiente.",
-  "4533c2667c3e567d": [
-    "Respondida: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". La ejecución sigue sin ti."
-  ],
-  "77073122a060f708": [
-    "Enviando ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Sin responder: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". No cambió nada; inténtalo de nuevo."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " necesita un motivo. Escríbelo y pulsa"
-  ],
-  "6e6338dff630da85": [
-    "¿Responder ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Pulsa"
-  ],
-  "5dcc608130058a91": "Puedes leer esta pregunta, pero no responderla aquí.",
-  "5a67b54b4d3b5e88": "Elige con un número y confirma con Enter, o haz clic en una opción.",
-  "2c88228dcf68136f": "Haz clic en una opción, o pulsa Esc y elige con un número.",
-  "a0853e7a9b995cd3": "Volver a la decisión",
   "1513a15edb785f58": "Volver a la ejecución",
   "a9daa49a2cea608e": "Volver a la pregunta",
-  "b46c8cabe10d10dc": "Lo que hizo la ejecución",
-  "6bc7d41e095831d3": "Mostrar todo",
-  "fab2b840662befd1": "volver a la decisión",
-  "10adc9b6e0f77f91": "volver a la ejecución",
-  "63b70a451c08e1aa": "volver a la lista",
-  "0bfd940ca0057c26": "desplazar",
-  "4150fabf1c2ab1e0": "sus controles",
-  "80c048a9aa342fd6": "mover",
-  "ad54b42fb39e5444": "moverse entre controles",
-  "88e1a60a5763ae49": "pulsar",
-  "6ae2c21c8ce9a9be": "elegir una opción",
-  "ed21071d64e5b294": "confirmar",
-  "de36e8073b449873": "cancelar",
-  "de83551dc1d3e27f": "abrir elemento vinculado",
-  "0f2d3267c005ee86": "motivo",
-  "e5f0a740f34abf81": "abrir ejecución",
-  "b64bad46b0393fcc": "leer la ejecución",
-  "8779da9f65deb1b4": "filtrar",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24797,31 +24611,10 @@
     },
     " necesita un motivo."
   ],
-  "5b89593fcd070edf": "puede estar atascado",
   "16f1a3f1b6ae2035": "Este hilo ya no existe.",
   "4963c6955bddfb92": "Cargando el hilo…",
-  "11dd359b78813cb2": "Ruta de navegación de flujos de trabajo",
-  "1cc2901cea59419c": "Cómo mostrar los flujos de trabajo",
-  "5a91caa9e89d9378": "Definiciones",
   "97c2f81dfd3f97c7": "Los flujos de trabajo están desactivados",
-  "6b3d4937bd201f1a": "Ningún entorno conectado",
-  "1f4cbbe2dbf718ea": "Conecta un entorno para ver sus ejecuciones de flujos de trabajo.",
-  "2d6107cb78382d08": "Flujos de trabajo",
-  "16f7df687349b399": "Definiciones",
-  "bf25ea7a59cfa33d": "Te necesitan",
-  "ff20ebd6cbe36638": "Todas las ejecuciones",
   "f0a212aadfe1257b": "Cargando el editor…",
-  "2400254d362de84d": "Cargando ejecuciones de flujos de trabajo…",
-  "20f194e003885e95": [
-    "Actívalos para este servidor en",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Ajustes → Labs"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "Nombre de la vista",
   "ed593c35fd2a753a": "Guardar como vista",
   "efbf3dbe0d24d041": "La vista conserva los filtros y la visualización, y aparece junto a las vistas predeterminadas.",
@@ -25112,9 +24905,6 @@
     "» siga trabajando en ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Ejecuta flujos de trabajo de varios pasos a partir de los archivos de la carpeta workflows del directorio de Yunoo de este servidor. Lees los archivos antes de permitirlos. Mientras esté desactivado, nada de esa carpeta se ejecuta; las ejecuciones esperan a que se active de nuevo.",
-  "2e58eaf7e47c6c64": ["Flujos de trabajo en ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Revisar los archivos de flujos de trabajo de ", ["name"]],
   "3f09830f031bb8ec": ["Detener los flujos de trabajo en ", ["name"]],
   "ca84e82984e39c3b": ["¿Detener los flujos de trabajo en ", ["name"], "?"],
   "5b360fde63e58856": "Revisar archivos",
@@ -25158,16 +24948,6 @@
   "efd5bd4d73c47888": "Un archivo puede cargar otro código de ese ordenador, que no se muestra aquí.",
   "b83629296916bee7": "Las programaciones de estos archivos se ponen en marcha. Una cuya hora pasó mientras estaban desactivados puede iniciarse enseguida.",
   "e4bd04a6b04b38a4": "Las ejecuciones sin terminar continúan.",
-  "05919f4ef01d04b9": [
-    "Puedes detenerlos en cualquier momento en",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Ajustes → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "Esta conexión no puede permitir archivos de flujos de trabajo. Usa un cliente que pueda usar el terminal.",
   "62a5418abf797a2b": "Permitir esta carpeta",
   "cef1325e8426fc2e": "Permitir estos archivos",
@@ -25270,6 +25050,115 @@
     " para mostrarlas todas: aquí pueden faltar las preguntas más antiguas de los flujos de trabajo escritos en código. Aparecen a medida que respondes a las demás."
   ],
   "edba0d3120f30cf5": "Comprobando que esto aún te espera…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización está activa: ", ["names"], "."],
+        "many": [["count"], " automatizaciones están activas: ", ["names"], "."],
+        "other": [["count"], " automatizaciones están activas: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución sin terminar sigue donde se detuvo."],
+        "many": [["count"], " ejecuciones sin terminar siguen donde se detuvieron."],
+        "other": [["count"], " ejecuciones sin terminar siguen donde se detuvieron."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio que esperaba su turno se lleva a cabo."],
+        "many": [["count"], " inicios que esperaban su turno se llevan a cabo."],
+        "other": [["count"], " inicios que esperaban su turno se llevan a cabo."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Ninguna está activa: volver a ponerlas en marcha no inicia nada.",
+  "19868a96e1b02400": "Abrir automatizaciones",
+  "3bfcca6adbe44e9f": "Abrir archivos de flujos de trabajo",
+  "201d23b39a70d0df": "Reanudar",
+  "695f89bf972df339": "Las automatizaciones están detenidas",
+  "da4d9847b02e65ed": ["Las automatizaciones están detenidas en ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " las mantiene desactivadas."],
+  "191317aaedf9f77c": "Nada empieza hasta que vuelvas a ponerlas en marcha. Lo que tocaba mientras tanto no se recupera.",
+  "664744e00491ba3a": "Leyendo lo que seguiría…",
+  "895b89637c05da1b": "Las que están activas vuelven a empezar y las ejecuciones sin terminar siguen.",
+  "b2d3c27dd55c4891": "Esta conexión no puede volver a ponerlas en marcha. Usa un cliente que pueda cambiar los ajustes.",
+  "1323d8dd40a37291": "Volver a poner en marcha",
+  "eb5792e41b4d293c": "No hay ninguna máquina conectada.",
+  "0cb2e6208a171cce": "Sin archivo",
+  "e982be78775838c8": "Ya nada inicia estos flujos de trabajo. Su historial se conserva.",
+  "f27f33e9c8bbe2e8": "Actualiza Yunoo en esta máquina para leer sus archivos de flujos de trabajo y permitirlos.",
+  "b9d2fe8ea796544f": "Tienen permiso para ejecutarse.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo, con permiso para ejecutarse."],
+        "many": [["count"], " archivos, con permiso para ejecutarse."],
+        "other": [["count"], " archivos, con permiso para ejecutarse."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "No se pudo leer lo que preguntan los flujos de trabajo. Podrás responder en cuanto se lea.",
+  "077336247a1da112": "Cuántas ejecuciones omitidas conserva en su historial cada automatización y cada flujo de trabajo escrito en código. Las ejecuciones omitidas más antiguas se eliminan; las que hicieron algo se conservan siempre.",
+  "a21add40c58269fc": "automatización workflow flujo historial retención eliminar antiguas ejecuciones omitidas webhook automation history retention skipped runs",
+  "d6aa329c9385cdfb": "No se guardó: el archivo cambió en disco mientras tanto. Lo que escribiste sigue aquí. Si guardas de nuevo, se reemplaza ese cambio.",
+  "ceb603346ee6086f": [
+    "Cada archivo de",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "define flujos de trabajo. Los cambios se aplican sin reiniciar.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Leer la guía"
+    }
+  ],
+  "5329bcb8048ef2bf": "Puedes detenerlos en cualquier momento en esta página.",
+  "6059fdf879fbf31e": "No se detuvieron los flujos de trabajo",
+  "95e5f5627f8b48e5": "Esta máquina tiene un Yunoo más antiguo: actualízalo para volver a permitirlos.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución se detuvo antes del final: sigue cuando la reanudes o en su próximo intento."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ]
+      }
+    ]
+  ],
+  "e311d2649269caaf": "Este archivo se eliminó del disco o cambió de nombre. Su texto sigue aquí: guárdalo para volver a ponerlo.",
   "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
   "00bdc3753b28a62e": "Su equipo no está vinculado",
   "6f60cf2e408b7b07": [["machine"], " no está vinculado"],

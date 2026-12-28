@@ -6432,7 +6432,6 @@
   "62b66356b58cb841": "Öppna pull requests",
   "6e63446be265174c": "Öppna ärenden",
   "b965d3764623339a": "Öppna botar",
-  "c4a57796810f295b": "Öppna arbetsflöden",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
@@ -10160,7 +10159,6 @@
   "c1664f6687ef9819": "Svara i dess tråd",
   "a787e50859c39b4f": "Öppna dess tråd",
   "23bc2fffc7b65740": "Svara i inkorgen",
-  "c10f2c8f6ac07e1c": "Återuppta eller stoppa den i Arbetsflöden",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Välj ett annat"],
   "32eb4273c43a5e00": "Välj…",
@@ -10504,7 +10502,6 @@
   "80bbda74ee500b82": "Dator",
   "baaf07d893736ec8": "Skapa",
   "88c3375158cba6e7": "Bygg själv",
-  "b6bb4fa7694505d1": "Automatiseringar är avstängda. Slå på dem i Inställningar, under Labs.",
   "5d4a490ab1dd7891": "Läser automatiseringarna…",
   "a52f1623085c446c": "Inget körs än",
   "ed8a7aa1fd5ebc9e": "Börja från en mall nedan, eller bygg din egen steg för steg.",
@@ -19759,9 +19756,6 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
-  "b43641ed4dc3539a": "Arbetsflöden",
-  "47f61db9b8e78955": "Kör automatiseringar som byggts steg för steg på den här servern: vid en tid, med ett intervall eller manuellt. När det är avstängt startar ingen, och pågående stannar vid nästa steg tills det slås på igen.",
-  "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
   "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
   "b02798098387a77e": "Sparade överhoppade körningar",
   "bb45f1f3e73b1a88": "Blandat",
@@ -23451,9 +23445,6 @@
   "c5fe746ec731243f": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren tal meddela läs upp meddelanden aktivitet steg",
   "6a6e92b79568d715": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren fönstertitel fliktitel alt tab aktivitetsfält trådstatus ordning arbetar godkännande",
   "5100b41c18d510a4": "beta länka en annan dator vps peer agenter arbetar där delegera",
-  "250a9fc4b7e8bbda": "beta arbetsflöde workflow beständiga körningar automatisering steg schema webhook mapp",
-  "ad9c3407cab83d7a": "arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook workflow history retention skipped runs",
-  "aa964347df8a65d4": "beta automatisering arbetsyta steg utlösare schema godkännande inkorg",
   "7e4e0b984dd8e00d": "beta tabb autokomplettering förutsäg nästa meddelande claude codex spöktext",
   "68cb5aca87d53d1d": "beta mcp server gateway logga in oauth token claude codex anslutning proxy",
   "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
@@ -24218,7 +24209,6 @@
   "a452844ccad82afd": "Inte sparad. Inget ändrades på servern.",
   "aa9de22e6979bf06": "Kunde inte spara",
   "eb70fb86f07d8766": [["name"], " är inte ansluten"],
-  "afa988b92bfd930b": "Dess arbetsflöden visas igen när den ansluter igen. Välj en annan miljö för att se dess körningar.",
   "a35e203303a6dbf6": "Kunde inte läsa arbetsflödesfilerna",
   "a2ffa16af33852b3": [
     ["name"],
@@ -24241,198 +24231,22 @@
   "5912d817be03247a": "Filen ändrades på disken medan du redigerade. Om du sparar ersätts den ändringen.",
   "0b1e6f5608826387": "Läs in filen och släng mina ändringar",
   "f47b4c06aeb77c1c": "Läser in arbetsflödesfilerna…",
-  "c7e4523200298174": [
-    "Varje fil i",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definierar arbetsflöden. En ändring i någon av dem plockas upp utan omstart."
-  ],
   "0c165251a06f10f1": "Ny fil",
   "8e97cf734b4463e7": "Skapa",
   "2ec0d5108fd6cebe": "Inga arbetsflöden än. Skapa den första filen här, eller be en agent skriva en i den mappen.",
   "5601350626e8cfe9": "Går inte att läsa in",
-  "4ac409f8bf70ce6e": "Övrigt",
-  "7d6347e616f3d1dd": "Kunde inte läsa in arbetsflödeskörningarna",
-  "e9afc8b777d5ad22": "Den här körningen finns inte här",
-  "cfb5a6c51e948b3f": "Länken säger inte vilken körning det kommer från.",
   "c39d3d15fe08b066": "Körningen listar det inte längre.",
-  "fe37795066feca8e": "Inga arbetsflödeskörningar än",
   "7f9ba1635ae9dda1": "Arbetsflödeskörningar",
-  "7782481f5c90d8ae": "Frågor som väntar på dig",
-  "929542200fbf35bf": "Filtrera",
-  "6ab17ee6d574224b": "Filtrera körningar",
-  "d3f471b112c784d1": "Filtrera frågor",
-  "7a14fd27fb7d2023": "Arbetsflöde",
-  "1f234f546c8cb9d5": "Alla arbetsflöden",
-  "1678039af0cea7ea": "Typ av fråga",
-  "543a3951db444a35": "Alla typer",
-  "a38e1ea592180dcf": "Ordning",
-  "ac0aa5d12ede894b": "Läser in arbetsflödeskörningar",
-  "cbffef669b8d6c8f": "Har inte körts än.",
-  "3c5913885f50099a": "Ingen körning matchar filtret.",
-  "faddd2cd3785f761": "Inget väntar på dig.",
-  "42db5ac20ca78625": "Ingen fråga matchar filtret.",
-  "9df234c85ea4dd13": "Körningar",
-  "ddb4eff81475fcdd": "Stängd någon annanstans",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " körning"],
-        "other": [["count"], " körningar"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " väntar på dig"],
-  "eea200a1bede92b3": [["count"], " väntar"],
-  "417e75621733422e": [["count"], " besvarade"],
   "63b544ca065ab8d5": "Dölj överhoppade",
   "8ee0c7ef7b01eb58": ["Visa överhoppade (", ["count"], ")"],
-  "db71c0643c33a4eb": "Den valda körningen",
-  "1a0156884c000be7": "Den valda frågan",
-  "e9a2106deb26d981": "Tillbaka till listan",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
-  "f12c220132c148da": "Motivering (r). Följer med svaret du väljer.",
   "df319c2f329d9589": "Körningen",
   "e9fa2a9e07bc739a": "Öppna på en egen sida",
   "43940245d18474c4": "Öppna på webben",
   "5b2d286c615193ef": "Länkat objekt",
-  "3b1102df77761fb7": "Inget här väntar på dig.",
-  "6abe01667275d0ab": "Kön är tom.",
-  "98c3e3f0f7430d74": [["count"], " besvarade i den här sessionen. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " till väntar utanför det här filtret."],
-        "other": [["count"], " till väntar utanför det här filtret."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Kortkommandon",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "En arbetsflödesfil har ett problem."
-    },
-    " ",
-    "Den senaste versionen som gick att läsa in körs vidare."
-  ],
-  "ed8ce6ebc73dc12d": "Öppna filen",
-  "145e1f7503ba3b2c": [
-    "Den här miljön har ingen körning med den länken.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Tillbaka till körningarna"
-    }
-  ],
-  "783e616cb0476c17": [
-    "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett under",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitioner"
-    },
-    ", eller be en agent göra det.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Läs guiden"
-    }
-  ],
-  "4af0894e3bf41cce": "Läser in körningen…",
-  "5d8d278ff828102d": "Alla arbetsflöden",
-  "3b0f1659172107e4": "Alla typer",
-  "33f61ceb98a7f91d": "Äldsta först",
-  "fafb84c35e1cd95d": "Nyaste först",
-  "5609160185fd6322": [
-    "ställd",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Öppna körning",
-  "92b3fd4692be3196": "Frågan stängdes någon annanstans, så den kan inte besvaras här. Tryck på J för nästa.",
-  "4533c2667c3e567d": [
-    "Besvarad: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Körningen fortsätter utan dig."
-  ],
-  "77073122a060f708": [
-    "Skickar ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Inte besvarad: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Inget ändrades; försök igen."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kräver en motivering. Skriv den och tryck sedan på"
-  ],
-  "6e6338dff630da85": [
-    "Svara ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Tryck på"
-  ],
-  "5dcc608130058a91": "Du kan läsa frågan men inte besvara den här.",
-  "5a67b54b4d3b5e88": "Välj med en siffra och bekräfta med Enter, eller klicka på ett alternativ.",
-  "2c88228dcf68136f": "Klicka på ett alternativ, eller tryck på Esc och välj med en siffra.",
-  "a0853e7a9b995cd3": "Tillbaka till beslutet",
   "1513a15edb785f58": "Tillbaka till körningen",
   "a9daa49a2cea608e": "Tillbaka till frågan",
-  "b46c8cabe10d10dc": "Vad körningen gjorde",
-  "6bc7d41e095831d3": "Visa alla",
-  "fab2b840662befd1": "tillbaka till beslutet",
-  "10adc9b6e0f77f91": "tillbaka till körningen",
-  "63b70a451c08e1aa": "tillbaka till listan",
-  "0bfd940ca0057c26": "scrolla",
-  "4150fabf1c2ab1e0": "dess kontroller",
-  "80c048a9aa342fd6": "flytta",
-  "ad54b42fb39e5444": "flytta mellan kontroller",
-  "88e1a60a5763ae49": "tryck",
-  "6ae2c21c8ce9a9be": "välj ett alternativ",
-  "ed21071d64e5b294": "bekräfta",
-  "de36e8073b449873": "avbryt",
-  "de83551dc1d3e27f": "öppna länkat objekt",
-  "0f2d3267c005ee86": "motivering",
-  "e5f0a740f34abf81": "öppna körning",
-  "b64bad46b0393fcc": "läs körningen",
-  "8779da9f65deb1b4": "filtrera",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24631,31 +24445,10 @@
     },
     " kräver en anledning."
   ],
-  "5b89593fcd070edf": "kan ha fastnat",
   "16f1a3f1b6ae2035": "Den här tråden finns inte längre.",
   "4963c6955bddfb92": "Läser in tråden…",
-  "11dd359b78813cb2": "Brödsmulor för arbetsflöden",
-  "1cc2901cea59419c": "Visning av arbetsflöden",
-  "5a91caa9e89d9378": "Definitioner",
   "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
-  "6b3d4937bd201f1a": "Ingen miljö ansluten",
-  "1f4cbbe2dbf718ea": "Anslut en miljö för att se dess arbetsflödeskörningar.",
-  "2d6107cb78382d08": "Arbetsflöden",
-  "16f7df687349b399": "Definitioner",
-  "bf25ea7a59cfa33d": "Behöver dig",
-  "ff20ebd6cbe36638": "Alla körningar",
   "f0a212aadfe1257b": "Läser in redigeraren…",
-  "2400254d362de84d": "Läser in arbetsflödeskörningar…",
-  "20f194e003885e95": [
-    "Slå på dem för den här servern i",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Inställningar → Labs"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "Vyns namn",
   "ed593c35fd2a753a": "Spara som vy",
   "efbf3dbe0d24d041": "Vyn behåller filtren och visningen och visas tillsammans med standardvyerna.",
@@ -24935,9 +24728,6 @@
     "” kanske fortfarande arbetar på ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Kör arbetsflöden i flera steg från filer i mappen workflows i den här serverns Yunoo-katalog. Du läser filerna innan du tillåter dem. När det är avstängt körs inget i mappen; körningar väntar tills det slås på igen.",
-  "2e58eaf7e47c6c64": ["Arbetsflöden på ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Granska arbetsflödesfilerna på ", ["name"]],
   "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
   "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
   "5b360fde63e58856": "Granska filer",
@@ -24971,16 +24761,6 @@
   "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
   "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
   "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
-  "05919f4ef01d04b9": [
-    "Du kan stoppa dem när som helst i",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Inställningar → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
   "62a5418abf797a2b": "Tillåt den här mappen",
   "cef1325e8426fc2e": "Tillåt de här filerna",
@@ -25067,6 +24847,107 @@
     " för att alla ska kunna visas: de äldsta frågorna från arbetsflöden skrivna i kod kan saknas här. De visas när du svarar på de andra."
   ],
   "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering är på: ", ["names"], "."],
+        "other": [["count"], " automatiseringar är på: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter där den stannade."],
+        "other": [["count"], " oavslutade körningar fortsätter där de stannade."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start som väntade på sin tur blir av."],
+        "other": [["count"], " starter som väntade på sin tur blir av."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Ingen är på: att starta om dem sätter inte igång något.",
+  "19868a96e1b02400": "Öppna automatiseringar",
+  "3bfcca6adbe44e9f": "Öppna arbetsflödesfiler",
+  "201d23b39a70d0df": "Återuppta",
+  "695f89bf972df339": "Automatiseringarna är stoppade",
+  "da4d9847b02e65ed": ["Automatiseringarna är stoppade på ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " håller dem avstängda."],
+  "191317aaedf9f77c": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
+  "664744e00491ba3a": "Läser vad som skulle fortsätta…",
+  "895b89637c05da1b": "De som är på startar igen, och oavslutade körningar fortsätter.",
+  "b2d3c27dd55c4891": "Den här anslutningen kan inte starta om dem. Använd en klient som får ändra inställningar.",
+  "1323d8dd40a37291": "Starta om",
+  "eb5792e41b4d293c": "Ingen dator är ansluten.",
+  "0cb2e6208a171cce": "Utan fil",
+  "e982be78775838c8": "Inget startar de här arbetsflödena längre. Deras historik finns kvar.",
+  "f27f33e9c8bbe2e8": "Uppdatera Yunoo på den här datorn för att läsa dess arbetsflödesfiler och tillåta dem.",
+  "b9d2fe8ea796544f": "Får köras.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil, får köras."],
+        "other": [["count"], " filer, får köras."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "Det gick inte att läsa vad arbetsflödena frågar. Du kan svara så snart det går.",
+  "077336247a1da112": "Hur många överhoppade körningar varje automatisering och varje arbetsflöde skrivet i kod behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
+  "a21add40c58269fc": "automatisering arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook automation workflow history retention skipped runs",
+  "d6aa329c9385cdfb": "Inte sparat: filen ändrades på disken under tiden. Det du skrev finns kvar här. Om du sparar igen ersätts den ändringen.",
+  "ceb603346ee6086f": [
+    "Varje fil i",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "definierar arbetsflöden. En ändring i någon av dem plockas upp utan omstart.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Läs guiden"
+    }
+  ],
+  "5329bcb8048ef2bf": "Du kan stoppa dem när som helst på den här sidan.",
+  "6059fdf879fbf31e": "Arbetsflödena stoppades inte",
+  "95e5f5627f8b48e5": "Den här datorn har en äldre Yunoo: uppdatera den för att tillåta dem igen.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
+        ],
+        "other": [
+          ["count"],
+          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
+        ]
+      }
+    ]
+  ],
+  "e311d2649269caaf": "Den här filen togs bort från disken eller bytte namn. Texten finns kvar här: spara den för att lägga tillbaka filen.",
   "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
   "00bdc3753b28a62e": "Dess dator är inte länkad",
   "6f60cf2e408b7b07": [["machine"], " är inte länkad"],

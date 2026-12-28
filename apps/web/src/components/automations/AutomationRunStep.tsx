@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { workflowRunLink } from "~/lib/workflowRunLink";
 import {
   AUTOMATION_TRIGGER_ID,
   type AutomationId,
@@ -365,7 +366,7 @@ export function AutomationRunStep(props: {
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);
   const runLink = (runId: string) => (
-    <Link to="/workflows" search={{ env: props.environmentId, run: runId }} className={LINK}>
+    <Link {...workflowRunLink(props.environmentId, { runId })} className={LINK}>
       {gt`Open the workflow's run`}
       <ArrowUpRightIcon aria-hidden className="size-3.5" />
     </Link>
@@ -619,19 +620,5 @@ export function AutomationRunStep(props: {
         </footer>
       ) : null}
     </aside>
-  );
-}
-
-/** Where a run that stopped on a step is resumed or stopped for good. */
-export function WorkflowsLink(props: {
-  readonly environmentId: EnvironmentId;
-  readonly runId: string;
-}) {
-  const gt = useGT();
-  return (
-    <Link to="/workflows" search={{ env: props.environmentId, run: props.runId }} className={LINK}>
-      {gt`Resume or stop it in Workflows`}
-      <ArrowUpRightIcon aria-hidden className="size-3.5" />
-    </Link>
   );
 }

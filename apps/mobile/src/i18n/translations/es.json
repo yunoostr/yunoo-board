@@ -10784,8 +10784,6 @@
   "d2c89b16f1170cdf": "Este servidor es más antiguo que esta app. Sus automatizaciones siguen funcionando, pero no se pueden mostrar aquí.",
   "c79932c3d6dad2a4": "Este servidor es más antiguo que esta app. Sus automatizaciones no se pueden mostrar aquí.",
   "75d6b173d608f4d0": "Ver cómo",
-  "0e8605f1fda7f3b2": "Las automatizaciones están desactivadas.",
-  "e0ba31a8b02bd1a8": "Activar",
   "62ed7ca106c0375b": "No se pudieron leer las automatizaciones.",
   "c0efb210bead69e1": "Leyendo las automatizaciones…",
   "deeb3f46ecd00700": [["machine"], " no respondió."],
@@ -11178,11 +11176,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " ha trabajado"],
   "c4e29c2e9cb5becc": "un bot está trabajando",
-  "63efce655ee576e9": "No se pudo cerrar el paso",
-  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
-  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
-  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
-  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
   "6d7fffa28578a614": ["a la espera de ", ["machine"], ", que está apagado"],
   "458d08077674d2a1": [
     "A la espera de ",
@@ -14828,6 +14821,70 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización está activa: ", ["names"], "."],
+        "many": [["count"], " automatizaciones están activas: ", ["names"], "."],
+        "other": [["count"], " automatizaciones están activas: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución sin terminar sigue donde se detuvo."],
+        "many": [["count"], " ejecuciones sin terminar siguen donde se detuvieron."],
+        "other": [["count"], " ejecuciones sin terminar siguen donde se detuvieron."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio que esperaba su turno se lleva a cabo."],
+        "many": [["count"], " inicios que esperaban su turno se llevan a cabo."],
+        "other": [["count"], " inicios que esperaban su turno se llevan a cabo."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Ninguna está activa: volver a ponerlas en marcha no inicia nada.",
+  "695f89bf972df339": "Las automatizaciones están detenidas",
+  "d07e0c35775f1e89": "Nada empieza hasta que vuelvas a ponerlas en marcha. Lo que tocaba mientras tanto no se recupera.",
+  "7575262873ed33c2": "Leyendo lo que seguiría…",
+  "4636ca0a57554abc": "Las que están activas vuelven a empezar y las ejecuciones sin terminar siguen.",
+  "9f7e11e10f43ec0f": "Volver a poner en marcha",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución se detuvo antes del final: sigue cuando la reanudes o en su próximo intento."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ]
+      }
+    ]
+  ],
+  "63efce655ee576e9": "No se pudo cerrar el paso",
+  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
+  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
+  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
+  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
   "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
   "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto."
 }

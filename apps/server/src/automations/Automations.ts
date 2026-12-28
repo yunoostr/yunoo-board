@@ -11,6 +11,7 @@ import {
   AutomationId,
   type AutomationLastRun,
   type AutomationListResult,
+  type AutomationsHeld,
   type AutomationNames,
   type AutomationNamesInput,
   AutomationNotFoundError,
@@ -59,12 +60,14 @@ export type AutomationError =
 
 /**
  * The automations of this server: a draft each, which the owner changes freely, and the versions
- * published from it, which never change. Everything is refused while the Labs setting is off.
+ * published from it, which never change. All but `held` is refused while they are off.
  */
 export class Automations extends Context.Service<
   Automations,
   {
     readonly list: Effect.Effect<AutomationListResult, AutomationError>;
+    /** What goes on once automations run again, answered while they are off too. */
+    readonly held: Effect.Effect<AutomationsHeld, AutomationStorageError>;
     readonly get: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
     /** A project's states and labels as its tracker names them; null for what it cannot say. */
     readonly names: (
@@ -321,6 +324,13 @@ const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "read", cause });
 const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
+
+const decodeHeldActive = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String, waiting: Schema.Number })),
+);
+const decodeHeldRuns = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ paused: Schema.Number, count: Schema.Number })),
+);
 
 export const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
 
@@ -787,6 +797,39 @@ const make = Effect.gen(function* () {
         ),
       };
     }).pipe(Effect.withSpan("Automations.list")),
+
+    held: Effect.gen(function* () {
+      const active = yield* sql`
+        SELECT
+          a.automation_id AS "id",
+          a.name,
+          (
+            SELECT COUNT(*) FROM automation_held_starts h WHERE h.automation_id = a.automation_id
+          ) AS "waiting"
+        FROM automations a
+        WHERE a.enabled = 1 AND a.published_version IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM automation_tasks t WHERE t.automation_id = a.automation_id
+          )
+        ORDER BY a.name, a.automation_id
+      `.pipe(Effect.flatMap(decodeHeldActive));
+      const runs = yield* sql`
+        SELECT r.status = 'paused' AS "paused", COUNT(*) AS "count" FROM workflow_runs r
+        WHERE r.ended_at IS NULL
+          AND substr(r.workflow, 1, ${AUTOMATION_PREFIX.length}) = ${AUTOMATION_PREFIX}
+          AND NOT EXISTS (
+            SELECT 1 FROM automation_tasks t WHERE r.workflow = ${AUTOMATION_PREFIX} || t.automation_id
+          )
+        GROUP BY r.status = 'paused'
+      `.pipe(Effect.flatMap(decodeHeldRuns));
+      const runsOf = (paused: number) => runs.find((each) => each.paused === paused)?.count ?? 0;
+      return {
+        active: active.map(({ id, name }) => ({ id, name })),
+        unfinishedRuns: runsOf(0),
+        pausedRuns: runsOf(1),
+        waitingStarts: active.reduce((sum, { waiting }) => sum + waiting, 0),
+      };
+    }).pipe(Effect.mapError(readFailed), Effect.withSpan("Automations.held")),
 
     names: Effect.fn("Automations.names")(function* (input) {
       yield* enabled;

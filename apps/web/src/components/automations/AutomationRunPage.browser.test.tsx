@@ -1201,14 +1201,13 @@ it.each([
   await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
 });
 
-it("says a run has stopped when none of its steps failed, and where to resume it", async () => {
+it("resumes a run that stopped with none of its steps failed", async () => {
   await using _window = await seed();
   server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
   await using screen = await render(<RoutedRun />);
   await expect.element(screen.getByText("This run has stopped before the end.")).toBeVisible();
-  await expect
-    .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
+  const resume = screen.getByRole("status").getByRole("button", { name: "Resume" });
+  await expect.element(resume).toBeEnabled();
   await expect
     .element(screen.getByRole("status").getByRole("button", { name: "Stop" }))
     .toBeEnabled();
@@ -1219,6 +1218,89 @@ it("says a run has stopped when none of its steps failed, and where to resume it
   await expect
     .element(screen.getByText(/before the end\. It tries again by itself today at 4:05/))
     .toBeVisible();
+
+  server.refuse = true;
+  await userEvent.click(resume);
+  await expect.element(screen.getByText("The run could not be resumed. Try again.")).toBeVisible();
+  server.refuse = false;
+  server.asked.length = 0;
+  const pausedAt = server.detail.run.updatedAt;
+  server.onAsk = () =>
+    nowRan(ran("running", [...approved, step("say", { status: "running", endedAt: null })]));
+  await userEvent.click(resume);
+  await expect
+    .element(screen.getByRole("status").getByRole("button", { name: "Stop" }))
+    .toBeEnabled();
+  await expect.element(resume).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/could not be resumed/)).not.toBeInTheDocument();
+  expect(server.asked).toEqual([
+    { what: "resume", input: { runId: "run-1", pausedAt, isDoubtShown: false } },
+  ]);
+});
+
+const pausedWithoutFailure = () =>
+  ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
+
+it("says that no answer came to Resume, and nothing more once the run goes on", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  server.refuse = "lost";
+  await using screen = await render(<RoutedRun />);
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Resume" }));
+  const noAnswer = screen.getByText(/^No answer came\. Look at where the run is/);
+  await expect.element(noAnswer).toBeVisible();
+  nowRan(
+    ran("running", [...approved, step("say", { status: "running", endedAt: null })], {
+      updatedAt: at(24, 16),
+    }),
+  );
+  await expect.element(screen.getByRole("status").getByText("Running…")).toBeVisible();
+  // Sooner than the note goes away by itself.
+  await expect.element(noAnswer, { timeout: 1_000 }).not.toBeInTheDocument();
+});
+
+it("keeps what came of Stop when the answer to Resume comes after it", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  const answer = Promise.withResolvers<void>();
+  server.slow = answer.promise;
+  await using screen = await withDialog();
+  const banner = screen.getByRole("status");
+  await userEvent.click(banner.getByRole("button", { name: "Resume" }));
+  server.slow = null;
+  await userEvent.click(banner.getByRole("button", { name: "Stop" }));
+  server.refuse = "movedOn";
+  const working = [...approved, step("say", { status: "running", endedAt: null })];
+  server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
+  const question = screen.getByRole("alertdialog");
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(question.getByText(/It is at work/)).toBeVisible();
+  server.refuse = false;
+  server.onAsk = () =>
+    nowRan(ran("completed", approved, { endedAt: at(24, 16, 1), updatedAt: at(24, 16, 1) }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect
+    .poll(() => server.asked.map(({ what }) => what))
+    .toEqual(["resume", "cancel", "cancel"]);
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  await expect.element(nothingLeft).toBeVisible();
+  answer.resolve();
+  // The answer is in by the time a step chosen after it is on screen.
+  await userEvent.click(card(screen, /Poser les questions/));
+  await expect.element(panel()).toBeVisible();
+  expect(nothingLeft.elements()).toHaveLength(1);
+});
+
+it("does not resume a run whose version is no longer loaded, and says why", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })], {
+    retired: true,
+  });
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText(/version of the automation it follows/)).toBeVisible();
+  const banner = screen.getByRole("status");
+  await expect.element(banner.getByRole("button", { name: "Resume" })).toBeDisabled();
+  await expect.element(banner.getByRole("button", { name: "Stop" })).toBeEnabled();
 });
 
 it("says which paused workflow a step waits for, where to resume it, and that it was stopped", async () => {
@@ -1247,7 +1329,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
     .toBeVisible();
   await expect
     .element(waits.getByRole("link", { name: "Open the workflow's run" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+    .toHaveAttribute("href", "/automations/mac/code?run=run-9");
   await expect.element(panel().getByRole("button", { name: /resume/i })).not.toBeInTheDocument();
 
   nowRan({
@@ -1269,7 +1351,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
       .getByRole("link", { name: "Open the workflow's run" })
       .elements()
       .map((link) => link.getAttribute("href")),
-  ).toEqual(["/workflows?env=mac&run=run-9", "/workflows?env=mac&run=run-10"]);
+  ).toEqual(["/automations/mac/code?run=run-9", "/automations/mac/code?run=run-10"]);
 
   const { pausedBelow: _, ...going } = server.detail;
   nowRan(going);
@@ -1288,7 +1370,7 @@ it("says which paused workflow a step waits for, where to resume it, and that it
     .toBeVisible();
   await expect
     .element(panel().getByRole("link", { name: "Open the workflow's run" }))
-    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+    .toHaveAttribute("href", "/automations/mac/code?run=run-9");
 });
 
 it.each([

@@ -1384,6 +1384,23 @@ export const AutomationListResult = Schema.Struct({
 });
 export type AutomationListResult = typeof AutomationListResult.Type;
 
+export const AutomationsHeldInput = Schema.Struct({});
+/**
+ * What goes on once the automations of a server that has them off run again. Its scheduled tasks
+ * are left out: they run either way.
+ */
+export const AutomationsHeld = Schema.Struct({
+  /** The automations that are on, by name. */
+  active: Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String })),
+  /** The runs under way that go on by themselves. */
+  unfinishedRuns: NonNegativeInt,
+  /** Those that stopped before the end: resumed by a person, or tried again when that is due. */
+  pausedRuns: NonNegativeInt,
+  /** What had already come in and waited its turn. */
+  waitingStarts: NonNegativeInt,
+});
+export type AutomationsHeld = typeof AutomationsHeld.Type;
+
 export const AutomationUpdateDraftInput = Schema.Struct({
   id: AutomationId,
   /** The draft revision this change was made on. */
@@ -2383,7 +2400,7 @@ export class AutomationsDisabledError extends Schema.TaggedError<AutomationsDisa
   {},
 ) {
   override get message(): string {
-    return "Automations are off on this server. Turn them on in Settings → Labs.";
+    return "Automations are stopped on this server. A person can restart them on the Automations page.";
   }
 }
 

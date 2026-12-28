@@ -24,6 +24,9 @@ type Answer = AsyncResult.AsyncResult<unknown, unknown>;
 const { Children, server } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => <>{children}</>,
   server: {
+    /** The server can say what goes on once automations restart, and what it says. */
+    canSayHeld: false,
+    held: null as unknown,
     machines: [] as ReadonlyArray<EnvironmentAutomations>,
     history: null as AutomationHistoryResult | null,
     detail: null as Automation | null,
@@ -148,7 +151,9 @@ vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
   useEnvironmentServerConfig: () => ({
-    environment: { capabilities: { automationPublishLoss: server.tellsLoss } },
+    environment: {
+      capabilities: { automationsHeld: server.canSayHeld, automationPublishLoss: server.tellsLoss },
+    },
   }),
 }));
 vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
@@ -162,6 +167,7 @@ vi.mock("../../state/automations", () => ({
   readAutomationList: { name: "list" },
   automationEnvironment: {
     list: () => "list",
+    held: () => "held",
     history: () => "history",
     setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
     read: { name: "read" },
@@ -176,7 +182,14 @@ vi.mock("../../state/automations", () => ({
 vi.mock("../../state/query", () => ({
   ENVIRONMENT_REQUEST_INTERRUPTED: "The connection dropped before this finished.",
   useEnvironmentQuery: (asked: string) => ({
-    data: asked === "history" ? server.history : asked === "detail" ? server.detail : null,
+    data:
+      asked === "history"
+        ? server.history
+        : asked === "detail"
+          ? server.detail
+          : asked === "held"
+            ? server.held
+            : null,
     error: null,
     failure: null,
     isPending: false,
@@ -279,6 +292,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   Object.assign(server, {
     machines: [],
+    canSayHeld: false,
+    held: null,
     history: null,
     detail: null,
     mayWrite: true,
@@ -394,11 +409,34 @@ describe("the list", () => {
     expect(screen.page.textContent).toContain("macbook is offline. Its items may be out of date.");
   });
 
-  it("turns automations on once for two taps, and says when that failed", async () => {
+  it("says what goes on once they restart, and nothing to tap before that is read", async () => {
+    server.machines = [{ environmentId: MAC, label: "macbook", kind: "off" }];
+    server.canSayHeld = true;
+    {
+      using screen = list();
+      expect(screen.page.textContent).toContain("Automations are stopped");
+      expect(screen.page.textContent).not.toContain("Restart");
+    }
+    server.held = {
+      active: [{ id: "a1", name: "Monday report" }],
+      unfinishedRuns: 2,
+      pausedRuns: 0,
+      waitingStarts: 0,
+    };
+    using screen = list();
+    expect(screen.page.textContent).toContain("1 automation is on: Monday report.");
+    expect(screen.page.textContent).toContain("2 unfinished runs go on where they stopped.");
+    await tap(screen.button("Restart"));
+    expect(server.sent).toEqual([
+      { what: "settings", input: { patch: { automationsEnabled: true } } },
+    ]);
+  });
+
+  it("restarts automations once for two taps, and says when that failed", async () => {
     server.machines = [{ environmentId: MAC, label: "macbook", kind: "off" }];
     server.answers["settings"] = () => AsyncResult.failure(Cause.fail(new Error("Refused")));
     using screen = list();
-    await tap(screen.button("Turn on"), 2);
+    await tap(screen.button("Restart"), 2);
     expect(server.sent).toEqual([
       { what: "settings", input: { patch: { automationsEnabled: true } } },
     ]);

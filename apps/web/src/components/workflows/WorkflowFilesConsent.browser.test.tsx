@@ -7,11 +7,10 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
-import { WorkflowFilesControl } from "../settings/WorkflowFilesControl";
 import { WorkflowFilesConsent } from "./WorkflowFilesConsent";
 
 const environmentId = EnvironmentId.make("workshop");
@@ -160,54 +159,4 @@ it("keeps the files and says why when the server could not save the choice", asy
   await expect.element(page.getByText("Your choice could not be saved.")).toBeVisible();
   await expect.element(page.getByText("// release.ts")).toBeVisible();
   await expect.element(allowButton).toBeEnabled();
-});
-
-const environment = (workflowsEnabled: boolean, workflowFilesConsent: boolean) =>
-  ({
-    environmentId,
-    label: "Workshop",
-    serverConfig: {
-      settings: { workflowsEnabled },
-      environment: { capabilities: { workflowFilesConsent } },
-    },
-  }) as never;
-
-it("says what stopping does before it stops, and never allows from the settings", async () => {
-  given();
-  state.answer = AsyncResult.success(undefined);
-  await using screen = await render(
-    <WorkflowFilesControl environment={environment(true, true)} />,
-    {
-      router: "/settings/labs",
-    },
-  );
-  const stop = page.getByRole("button", { name: "Stop workflows on Workshop" });
-  await stop.click();
-  const dialog = page.getByRole("alertdialog");
-  await expect
-    .element(dialog.getByText(/a run that waits for your answer cannot take it/))
-    .toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(dialog).not.toBeInTheDocument();
-  expect(state.calls).toEqual([]);
-  await stop.click();
-  await dialog.getByRole("button", { name: "Stop workflows" }).click();
-  await expect.element(dialog).not.toBeInTheDocument();
-  expect(state.calls).toEqual([{}]);
-
-  await screen.rerender(<WorkflowFilesControl environment={environment(false, true)} />);
-  await expect
-    .element(page.getByRole("link", { name: "Review the workflow files of Workshop" }))
-    .toHaveAttribute("href", "/workflows?env=workshop");
-});
-
-it("keeps the switch of a server from before the consent", async () => {
-  given();
-  state.answer = AsyncResult.success(undefined);
-  await using _screen = await render(
-    <WorkflowFilesControl environment={environment(false, false)} />,
-    { router: "/settings/labs" },
-  );
-  await page.getByRole("switch", { name: "Workflows on Workshop" }).click();
-  expect(state.calls).toEqual([{ patch: { workflowsEnabled: true } }]);
 });

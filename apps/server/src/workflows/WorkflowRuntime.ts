@@ -109,9 +109,14 @@ export class WorkflowDefinitions extends Context.Service<
     readonly read: Effect.Effect<WorkflowDefinitionFiles>;
     /**
      * Verify `source` as the file `name`, and when nothing is wrong write it and run it from now
-     * on. A file that was written can still fail to run, and then says why.
+     * on. A file that was written can still fail to run, and then says why. With `from`, the text
+     * it was written over, a file that holds another one by now is left as it is.
      */
-    readonly save: (name: string, source: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
+    readonly save: (
+      name: string,
+      source: string,
+      from?: string,
+    ) => Effect.Effect<WorkflowDefinitionChangeResult>;
     /** Take a file away, unless runs still need what it defines. */
     readonly remove: (name: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
     /** Never waits for an engine that is starting: nothing is known to be wrong yet. */
@@ -1229,7 +1234,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     };
   });
 
-  const save = Effect.fn("WorkflowRuntime.save")(function* (name: string, source: string) {
+  const save = Effect.fn("WorkflowRuntime.save")(function* (
+    name: string,
+    source: string,
+    from: string | undefined,
+  ) {
     const no = refused(name);
     if (no !== undefined) return refusal([no]);
     const file = path.join(directory, name);
@@ -1249,6 +1258,19 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     const definitions = checked.definitions;
     const problems = yield* wouldBreak((files) => files.set(name, definitions));
     if (problems.length > 0) return refusal(problems);
+    if (from !== undefined) {
+      const now = yield* fileSystem.readFileString(file).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeed(""),
+        ),
+        Effect.result,
+      );
+      if (now._tag === "Failure") {
+        return refusal([{ message: `Could not read ${file}: ${wholeText(now.failure)}` }]);
+      }
+      if (now.success !== from) return { ...refusal([]), onDisk: now.success };
+    }
     const written = yield* fileSystem.writeFileString(file, source).pipe(Effect.result);
     if (written._tag === "Failure") {
       return refusal([{ message: `Could not write ${file}: ${wholeText(written.failure)}` }]);
@@ -1321,8 +1343,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
             ...at,
           };
         }),
-        save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
-          const answer = yield* lock.withPermits(1)(save(name, source));
+        save: Effect.fn("WorkflowDefinitions.save")(function* (name, source, from) {
+          const answer = yield* lock.withPermits(1)(save(name, source, from));
           return { ...answer, problems: yield* shown(answer.problems) };
         }),
         remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
@@ -1509,8 +1531,8 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
         WorkflowDefinitions,
         WorkflowDefinitions.of({
           read: Effect.flatMap(definitions, (files) => files.read),
-          save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
-            return yield* (yield* definitions).save(name, source);
+          save: Effect.fn("WorkflowDefinitions.save")(function* (name, source, from) {
+            return yield* (yield* definitions).save(name, source, from);
           }),
           remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
             return yield* (yield* definitions).remove(name);
@@ -1551,7 +1573,7 @@ export const layer = Layer.effectContext(
     });
     const changes = yield* settings.subscribeChanges;
     // One engine runs both: workflow files once allowed, automations only with their switch on.
-    // Those that hold a scheduled task run all the same, as tasks are no part of Labs.
+    // Those that hold a scheduled task run all the same: that switch is not about tasks.
     let mode = { files: false, automations: false, isUp: false };
     const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
       mode.isUp

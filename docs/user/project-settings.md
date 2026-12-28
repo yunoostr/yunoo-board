@@ -54,7 +54,7 @@ Enable **Settings → Source control & issues → Automatically pull** to fast-f
 
 Create and manage scheduled tasks in **Settings → Scheduled tasks**.
 
-Each scheduled task is an automation with one step, its prompt. With **Automations** on in **Settings → Labs**, it is in the **Automations** page too, where you can add steps to it. Tasks run whether Labs is on or not.
+Each scheduled task is an automation with one step, its prompt. It is in the **Automations** page too, where you can add steps to it. Tasks run even on a machine where [automations are stopped](./automations.md#automations-are-stopped).
 
 - **Schedules**: Recurring fixed-time schedules use the target environment's time zone. **Once** uses your local time zone (runs on reconnect if offline).
 - **Destination**: Choose **New thread each run**, **One thread, continuing the conversation**, or **One thread, fresh session each run**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).

@@ -5189,7 +5189,7 @@ it.effect("a settings write cannot turn workflow files on, and still turns them 
     const read = client[WS_METHODS.serverGetSettings]({});
 
     const refused = yield* Effect.flip(patch(true));
-    assert.match(refused.message, /open the Workflows page/);
+    assert.match(refused.message, /Open workflow files/);
     assert.deepInclude(yield* read, { workflowsEnabled: false, defaultAutoPull: false });
 
     const { digest } = yield* client[WS_METHODS.workflowsReviewFiles]({});

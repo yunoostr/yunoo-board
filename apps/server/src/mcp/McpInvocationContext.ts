@@ -187,7 +187,7 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
-  /** True while Labs → Automations is on here; `/mcp` reads it per request. Unset is off. */
+  /** True while automations run here; `/mcp` reads it per request. Unset is off. */
   readonly automations?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a Tailscale address. Hosted clients cannot

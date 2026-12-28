@@ -1,28 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import {
-  DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
-  MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
-} from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 
-import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Switch } from "../ui/switch";
-import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { ScopedSwitch } from "./ScopedSwitch";
-import {
-  SettingResetButton,
-  SettingsPageContainer,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import {
-  useScopedSettings,
-  useScopedSettingsMixed,
-  useUpdateScopedSettings,
-} from "./useScopedSettings";
+import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { WorkflowFilesControl } from "./WorkflowFilesControl";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 
 /** Features still settling in. */
@@ -35,9 +19,6 @@ export function LabsSettingsPanel() {
         <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         <LinkedEnvironmentsRow />
-        <WorkflowsRow />
-        <WorkflowSkippedRunsRow />
-        <AutomationsRow />
         <PromptSuggestionsRow />
         <McpGatewayRow />
         <SimlockHostsRow />
@@ -173,117 +154,6 @@ function LinkedEnvironmentsRow() {
           }
           aria-label={gt`Linked environments`}
         />
-      }
-    />
-  );
-}
-
-function WorkflowsRow() {
-  const searchableSetting = useSearchableSetting();
-  const { connectedEnvironments } = useSettingsScope();
-  const gt = useGT();
-  const [only] = connectedEnvironments;
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("workflows-beta")}
-      settingKeys={["workflowsEnabled"]}
-      mixed={false}
-      description={gt`Run multi-step workflows from files in the workflows folder of this server's Yunoo home. You read the files before you allow them. While off, nothing in that folder runs; runs wait until it is on again.`}
-      control={
-        connectedEnvironments.length === 1 && only !== undefined ? (
-          <WorkflowFilesControl environment={only} />
-        ) : null
-      }
-    >
-      {connectedEnvironments.length < 2 ? null : (
-        <ul className="mb-2 flex flex-col gap-1.5 border-l-2 border-border/60 ps-3">
-          {connectedEnvironments.map((environment) => (
-            <li
-              key={environment.environmentId}
-              className="flex min-h-8 items-center justify-between gap-3 text-sm"
-            >
-              <span className="min-w-0 truncate">{environment.label}</span>
-              <WorkflowFilesControl environment={environment} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </SettingsRow>
-  );
-}
-
-function AutomationsRow() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("automations-beta")}
-      settingKeys={["automationsEnabled"]}
-      description={gt`Run automations drawn step by step on this server: at a time, on an interval or by hand. While off, none starts, and runs under way stop at their next step until it is on again.`}
-      control={
-        <ScopedSwitch
-          settingKeys={["automationsEnabled"]}
-          checked={settings.automationsEnabled}
-          onCheckedChange={(checked) => updateSettings({ automationsEnabled: Boolean(checked) })}
-          aria-label={gt`Automations`}
-        />
-      }
-    />
-  );
-}
-
-const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
-
-function WorkflowSkippedRunsRow() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const mixed = useScopedSettingsMixed(["workflowSkippedRunsKept"]);
-  const gt = useGT();
-  if (!settings.workflowsEnabled) return null;
-  const kept = settings.workflowSkippedRunsKept;
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("workflow-skipped-runs")}
-      settingKeys={["workflowSkippedRunsKept"]}
-      description={gt`How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.`}
-      resetAction={
-        mixed || kept !== DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset skipped runs kept to default`}
-            onClick={() =>
-              updateSettings({ workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT })
-            }
-          />
-        ) : null
-      }
-      control={
-        <div className="w-24">
-          <NumberField
-            value={mixed ? null : kept}
-            min={0}
-            max={MAX_WORKFLOW_SKIPPED_RUNS_KEPT}
-            format={NO_GROUPING}
-            size="sm"
-            onValueCommitted={(value) => {
-              if (value === null || !Number.isInteger(value) || (!mixed && value === kept)) return;
-              updateSettings({ workflowSkippedRunsKept: value });
-            }}
-          >
-            <NumberFieldGroup>
-              <NumberFieldInput
-                aria-label={gt`Skipped runs kept`}
-                placeholder={mixed ? gt`Mixed` : undefined}
-                onKeyDown={commitNumberFieldOnEnter}
-              />
-            </NumberFieldGroup>
-          </NumberField>
-        </div>
       }
     />
   );

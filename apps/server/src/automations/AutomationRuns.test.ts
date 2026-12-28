@@ -999,7 +999,7 @@ describe("new issues and pull requests", () => {
           yield* runs.sweep;
           assert.lengthOf(started, 0, "what was there before starts nothing");
 
-          // Labs off: what comes in meanwhile starts nothing once it is back on.
+          // Automations off: what comes in meanwhile starts nothing once it is back on.
           yield* settings.updateSettings({ automationsEnabled: false });
           yield* runs.sweep;
           yield* at("2026-12-23T09:05:00.000Z");

@@ -44,7 +44,8 @@ import { useOpening } from "./automationRunText";
 import { servicePresentation, useServicesAt } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
-import { CodeWorkflowRow, CodeWorkflowsNotice, StoppedWorkflowFiles } from "./CodeWorkflowRows";
+import { AutomationsOff } from "./AutomationsOff";
+import { CodeWorkflowRow, CodeWorkflowsNotice, WorkflowFilesRow } from "./CodeWorkflowRows";
 import { Active, warning } from "./automationLine";
 import { useWithheldText } from "./withheldText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -606,7 +607,7 @@ function AutomationsBreadcrumb() {
 export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { entries, environments, services, stopped, loaded, waiting } = useAutomations();
+  const { entries, environments, off, services, stopped, loaded, waiting } = useAutomations();
   const proposals = useAutomationProposals();
   const codeOf = useCodeWorkflows();
   const stoppedFiles = useStoppedWorkflowEnvironmentIds();
@@ -645,22 +646,35 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const isCodeRead = codeOf.every(({ state }) => state !== "loading");
   /** Every machine something of this page is on. */
   const places = [
-    ...environments,
-    ...codeOf.map(({ environmentId }) => environmentId).filter((id) => !environments.includes(id)),
+    ...new Set([...environments, ...off, ...codeOf.map(({ environmentId }) => environmentId)]),
   ];
   const isSeveral = new Set([...places, ...stoppedFiles]).size > 1;
   // Never among what is active or paused: it is about files, whatever they define.
-  const toAllow =
+  const withFiles =
     show !== "all" || props.search.id !== undefined || words !== ""
       ? []
-      : stoppedFiles.filter((id) => machines.length === 0 || machines.includes(id));
+      : [
+          ...codeOf
+            // An older server does not say what is in its folder: what it defines tells of files.
+            .filter(({ hasFilesReview, workflows }) => hasFilesReview || workflows.length > 0)
+            .map(({ environmentId, hasFilesReview }) => ({
+              environmentId,
+              hasReview: hasFilesReview,
+              isAllowed: true,
+            })),
+          ...stoppedFiles.map((environmentId) => ({
+            environmentId,
+            hasReview: true,
+            isAllowed: false,
+          })),
+        ].filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId));
   const isListed = shown.length + code.length > 0;
-  const stoppedRows = toAllow.map((id) => (
-    <StoppedWorkflowFiles
-      key={id}
-      environmentId={id}
-      label={labelOf(id)}
-      machine={isSeveral ? labelOf(id) : undefined}
+  const fileRows = withFiles.map((each) => (
+    <WorkflowFilesRow
+      key={each.environmentId}
+      {...each}
+      label={labelOf(each.environmentId)}
+      machine={isSeveral ? labelOf(each.environmentId) : undefined}
     />
   ));
   // The inbox links to one automation: what waits beside it is not what it is about.
@@ -675,11 +689,12 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
 
   let body: ReactNode;
   if (environments.length === 0 && isCodeRead && !hasCode) {
-    body = (
-      <p className="px-2 text-sm text-muted-foreground">
-        <T>Automations are off. Turn them on in Settings, under Labs.</T>
-      </p>
-    );
+    body =
+      off.length > 0 ? null : (
+        <p className="px-2 text-sm text-muted-foreground">
+          <T>No machine is connected.</T>
+        </p>
+      );
   } else if ((!loaded || !isCodeRead) && entries.length === 0 && !hasCode) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
@@ -742,7 +757,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               machine={isSeveral ? labelOf(entry.environmentId) : undefined}
             />
           ))}
-          {stoppedRows}
+          {fileRows}
         </ul>
       </CatalogSection>
     );
@@ -786,6 +801,15 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           </>
         }
       />
+      {off
+        .filter((id) => machines.length === 0 || machines.includes(id))
+        .map((id) => (
+          <AutomationsOff
+            key={id}
+            environmentId={id}
+            machine={isSeveral ? labelOf(id) : undefined}
+          />
+        ))}
       {stopped.map((id) => (
         <p
           key={id}
@@ -820,8 +844,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         </CatalogSection>
       )}
       {body}
-      {isListed || toAllow.length === 0 ? null : (
-        <ul className="empty:hidden [&>li:last-child>div]:border-b-0">{stoppedRows}</ul>
+      {isListed || withFiles.length === 0 ? null : (
+        <ul className="empty:hidden [&>li:last-child>div]:border-b-0">{fileRows}</ul>
       )}
       {home === undefined || !loaded ? null : (
         <AutomationTemplates

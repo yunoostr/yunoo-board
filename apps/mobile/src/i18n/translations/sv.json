@@ -10696,8 +10696,6 @@
   "d2c89b16f1170cdf": "Servern är äldre än den här appen. Dess automatiseringar fortsätter att köras, men de kan inte visas här.",
   "c79932c3d6dad2a4": "Servern är äldre än den här appen. Dess automatiseringar kan inte visas här.",
   "75d6b173d608f4d0": "Se hur",
-  "0e8605f1fda7f3b2": "Automatiseringar är avstängda.",
-  "e0ba31a8b02bd1a8": "Aktivera",
   "62ed7ca106c0375b": "Automatiseringarna kunde inte läsas.",
   "c0efb210bead69e1": "Läser automatiseringarna…",
   "deeb3f46ecd00700": [["machine"], " svarade inte."],
@@ -11079,11 +11077,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " har arbetat"],
   "c4e29c2e9cb5becc": "en bot arbetar",
-  "63efce655ee576e9": "Kunde inte stänga steget",
-  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
-  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
-  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
-  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
   "6d7fffa28578a614": ["väntar på ", ["machine"], ", som är avstängd"],
   "458d08077674d2a1": [
     "Väntar på ",
@@ -14699,6 +14692,63 @@
     ["machine"]
   ],
   "92c6a06c0a215c51": "Körningen var redan avslutad: det fanns inget kvar att stoppa.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering är på: ", ["names"], "."],
+        "other": [["count"], " automatiseringar är på: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter där den stannade."],
+        "other": [["count"], " oavslutade körningar fortsätter där de stannade."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start som väntade på sin tur blir av."],
+        "other": [["count"], " starter som väntade på sin tur blir av."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Ingen är på: att starta om dem sätter inte igång något.",
+  "695f89bf972df339": "Automatiseringarna är stoppade",
+  "d07e0c35775f1e89": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
+  "7575262873ed33c2": "Läser vad som skulle fortsätta…",
+  "4636ca0a57554abc": "De som är på startar igen, och oavslutade körningar fortsätter.",
+  "9f7e11e10f43ec0f": "Starta om",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
+        ],
+        "other": [
+          ["count"],
+          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
+        ]
+      }
+    ]
+  ],
+  "63efce655ee576e9": "Kunde inte stänga steget",
+  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
+  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
+  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
+  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
   "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
   "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut."
 }

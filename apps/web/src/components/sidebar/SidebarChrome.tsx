@@ -23,7 +23,7 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useAutomations, useAutomationsNeedingOwner } from "../../state/automations";
+import { useAutomationsNeedingOwner, useAutomationsOffered } from "../../state/automations";
 import { usePullRequestsSupported } from "../../state/environments";
 import { APP_STAGE_LABEL } from "../../branding";
 import { resolveEnvironmentIdentificationPillLabel } from "../SidebarStageBackdrop";
@@ -262,7 +262,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/automations" });
   };
-  const automationsOn = useAutomations().environments.length > 0;
+  const automationsOffered = useAutomationsOffered();
   const needingOwner = useAutomationsNeedingOwner();
   const automationsLabel =
     needingOwner === 0
@@ -317,7 +317,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={handleAtelierClick}
           />
           {/* At 208 px six places fit: the automations take the fifth. */}
-          {automationsOn ? (
+          {automationsOffered ? (
             <SidebarUtilityItem
               icon={
                 // The dot sits on the item, not in a wrapper the button would cut ("truncate").

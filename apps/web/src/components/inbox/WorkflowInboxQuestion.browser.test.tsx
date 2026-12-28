@@ -5,7 +5,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 import type { EnvironmentWorkflowQuestion } from "~/state/codeWorkflows";
 import { ToastProvider } from "../ui/toast";
 import { InboxPage } from "./InboxPage";
@@ -292,6 +292,44 @@ it("opens the question that was read on the way back from its run", async () => 
   store.open = [asked("j3", 9), ...store.open];
   await using again = await render(inbox(), { router: back ?? "/" });
   await expect.element(again.getByRole("heading", { name: "Publish j1?" })).toBeVisible();
+});
+
+it("says that the list could not be read, not that it checks", async () => {
+  await seed("l1");
+  await using screen = await render(inbox());
+  await expect.element(screen.getByRole("heading", { name: "Publish l1?" })).toBeVisible();
+  store.open = [];
+  store.unread = [laptop];
+  await screen.rerender(inbox());
+  await expect
+    .element(
+      screen.getByText("What the workflows ask could not be read. You can answer once it is."),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Checking that this still waits for you…"))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+});
+
+it("leaves the address of the page it goes to alone", async () => {
+  await seed("m2", "m1");
+  await using screen = await render(inbox());
+  await expect.element(screen.getByRole("heading", { name: "Publish m2?" })).toBeVisible();
+  const router = screen.router!;
+  await expect.poll(() => router.state.location.search).toMatchObject({ env: laptop });
+  // The test's router keeps the page on screen, as the app does while the next one loads.
+  await act(() =>
+    router.navigate({
+      to: "/automations/$environmentId/code",
+      params: { environmentId: laptop },
+      search: { run: "m2" },
+    }),
+  );
+  await screen.getByTestId("inbox-workflow-m1").click();
+  await expect.element(screen.getByRole("heading", { name: "Publish m1?" })).toBeVisible();
+  expect(router.state.location.pathname).toBe(`/automations/${laptop}/code`);
+  expect(router.state.location.search).toEqual({ run: "m2" });
 });
 
 it("says that a machine asks more than the list holds", async () => {

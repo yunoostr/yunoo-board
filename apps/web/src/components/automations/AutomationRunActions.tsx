@@ -169,6 +169,37 @@ export function RunActions(props: {
   );
 }
 
+/** Resumes a run that stopped with none of its steps failed: there is nothing to correct first. */
+export function ResumeRun(props: {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRunDetail["run"];
+  readonly onOver: (outcome: Outcome) => void;
+}) {
+  const gt = useGT();
+  const { environmentId, run } = props;
+  const mayResume = useAtomValue(serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId));
+  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { reportFailure: false });
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    const outcome = outcomeOf(
+      await resume({ environmentId, input: workflowResumeInput(run, null, false) }),
+    );
+    setBusy(false);
+    props.onOver(outcome);
+  };
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={busy || !mayResume || run.retired}
+      onClick={() => void send()}
+    >
+      {gt`Resume`}
+    </Button>
+  );
+}
+
 /** The run as it is by the time a question about it is answered. */
 type LatestRun = RefObject<WorkflowRunDetail["run"]>;
 

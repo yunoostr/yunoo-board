@@ -57,6 +57,8 @@ const OPENS = [WS_METHODS.automationsSetHookInternet];
 /** What only reads, which is not kept from a client that may only read. */
 const READS = [
   WS_METHODS.automationsList,
+  /** What goes on once they run again: names the list gives to the same clients, and counts. */
+  WS_METHODS.automationsHeld,
   WS_METHODS.automationsGet,
   WS_METHODS.automationsPublishLoss,
   WS_METHODS.automationsNames,

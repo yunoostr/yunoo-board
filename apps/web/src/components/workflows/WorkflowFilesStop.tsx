@@ -1,15 +1,18 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
-import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
   AuthTerminalOperateScope,
+  type EnvironmentId,
   isManagedSettingPath,
 } from "@yunoo/contracts";
-import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import type { EnvironmentPresentation } from "../../state/environments";
+import { useEnvironment } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -23,81 +26,51 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 
-/** Allows a server's workflow files, by way of the page that shows them, or stops them. */
-export function WorkflowFilesControl({
-  environment,
-}: {
-  readonly environment: Pick<EnvironmentPresentation, "environmentId" | "label" | "serverConfig">;
-}) {
-  const { environmentId, label, serverConfig } = environment;
+/** Stops the workflow files of a server that runs them. Reading them again is how they restart. */
+export function WorkflowFilesStop({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const m = useMessages();
+  const environment = useEnvironment(environmentId);
   const [isAsking, setIsAsking] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const stop = useAtomCommand(serverEnvironment.stopWorkflowFiles, { reportFailure: false });
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const canStop = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const canOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  if (serverConfig === null) return null;
-  const isOn = serverConfig.settings.workflowsEnabled;
+  const config = environment?.serverConfig ?? null;
+  if (environment === null || config === null) return null;
+  const name = environment.label;
+  // A server from before the consent goes by its setting.
+  const hasConsent = config.environment.capabilities.workflowFilesConsent === true;
+  const canStop = hasConsent
+    ? canOperate
+    : canWriteSettings && !isManagedSettingPath(config.managedPolicy, "workflowsEnabled");
 
-  const save = async (
-    saving: ReturnType<typeof stop> | ReturnType<typeof update>,
-  ): Promise<void> => {
+  const stopNow = async () => {
     setIsSaving(true);
-    const result = await saving;
+    const result = await (hasConsent
+      ? stop({ environmentId, input: {} })
+      : update({ environmentId, input: { patch: { workflowsEnabled: false } } }));
     setIsSaving(false);
     setIsAsking(false);
-    if (result._tag === "Success") return;
+    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     toastManager.add({
       type: "error",
-      title: gt`Setting not saved`,
+      title: gt`The workflows were not stopped`,
       description:
         thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
     });
   };
 
-  // A server from before the consent goes by its setting.
-  if (serverConfig.environment.capabilities.workflowFilesConsent !== true) {
-    return (
-      <Switch
-        checked={isOn}
-        disabled={
-          isSaving ||
-          !canWriteSettings ||
-          isManagedSettingPath(serverConfig.managedPolicy, "workflowsEnabled")
-        }
-        onCheckedChange={(checked) =>
-          void save(
-            update({ environmentId, input: { patch: { workflowsEnabled: Boolean(checked) } } }),
-          )
-        }
-        aria-label={gt`Workflows on ${{ name: label }}`}
-      />
-    );
-  }
-  if (!isOn) {
-    return (
-      <Button
-        size="xs"
-        variant="outline"
-        aria-label={gt`Review the workflow files of ${{ name: label }}`}
-        render={<Link to="/workflows" search={{ env: environmentId }} />}
-      >
-        <T>Review files</T>
-      </Button>
-    );
-  }
   return (
     <>
       <Button
-        size="xs"
+        size="sm"
         variant="outline"
         disabled={!canStop}
-        aria-label={gt`Stop workflows on ${{ name: label }}`}
+        aria-label={gt`Stop workflows on ${{ name }}`}
         onClick={() => setIsAsking(true)}
       >
         <T>Stop…</T>
@@ -105,7 +78,7 @@ export function WorkflowFilesControl({
       <AlertDialog open={isAsking} onOpenChange={(next) => !isSaving && setIsAsking(next)}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{gt`Stop workflows on ${{ name: label }}?`}</AlertDialogTitle>
+            <AlertDialogTitle>{gt`Stop workflows on ${{ name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               <T>
                 Runs under way stop where they are, and an agent already at work finishes its turn.
@@ -113,17 +86,19 @@ export function WorkflowFilesControl({
                 is deleted: once you allow the files again, runs go on, and a step cut short starts
                 over.
               </T>
+              {hasConsent ? null : (
+                <>
+                  {" "}
+                  <T>This machine has an older Yunoo: update it to allow them again.</T>
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" disabled={isSaving} />}>
               <T>Cancel</T>
             </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={isSaving}
-              onClick={() => void save(stop({ environmentId, input: {} }))}
-            >
+            <Button variant="destructive" disabled={isSaving} onClick={() => void stopNow()}>
               <T>Stop workflows</T>
             </Button>
           </AlertDialogFooter>

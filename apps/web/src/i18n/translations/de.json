@@ -6534,7 +6534,6 @@
   "62b66356b58cb841": "Pull Requests öffnen",
   "6e63446be265174c": "Issues öffnen",
   "b965d3764623339a": "Bots öffnen",
-  "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
@@ -10316,7 +10315,6 @@
   "c1664f6687ef9819": "In seinem Thread antworten",
   "a787e50859c39b4f": "Seinen Thread öffnen",
   "23bc2fffc7b65740": "Im Posteingang antworten",
-  "c10f2c8f6ac07e1c": "In Workflows fortsetzen oder anhalten",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Andere auswählen"],
   "32eb4273c43a5e00": "Auswählen…",
@@ -10676,7 +10674,6 @@
   "80bbda74ee500b82": "Rechner",
   "baaf07d893736ec8": "Erstellen",
   "88c3375158cba6e7": "Selbst bauen",
-  "b6bb4fa7694505d1": "Automatisierungen sind ausgeschaltet. Schalten Sie sie unter Einstellungen, Labs ein.",
   "5d4a490ab1dd7891": "Automatisierungen werden gelesen…",
   "a52f1623085c446c": "Noch läuft nichts",
   "ed8a7aa1fd5ebc9e": "Beginnen Sie mit einer Vorlage unten oder bauen Sie Ihre eigene Schritt für Schritt.",
@@ -20036,9 +20033,6 @@
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "b43641ed4dc3539a": "Workflows",
-  "47f61db9b8e78955": "Führen Sie Schritt für Schritt gebaute Automatisierungen auf diesem Server aus: zu einer Uhrzeit, in einem Intervall oder von Hand. Solange es aus ist, startet keine, und laufende halten beim nächsten Schritt an, bis es wieder an ist.",
-  "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
   "b02798098387a77e": "Behaltene übersprungene Läufe",
   "bb45f1f3e73b1a88": "Gemischt",
@@ -23744,9 +23738,6 @@
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
   "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
-  "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
-  "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
-  "aa964347df8a65d4": "beta automatisierung canvas schritte auslöser zeitplan freigabe posteingang",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway anmelden oauth token claude codex connector proxy",
   "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
@@ -24519,7 +24510,6 @@
   "a452844ccad82afd": "Nicht gespeichert. Auf dem Server hat sich nichts geändert.",
   "aa9de22e6979bf06": "Speichern fehlgeschlagen",
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
-  "afa988b92bfd930b": "Ihre Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
   "a35e203303a6dbf6": "Die Workflow-Dateien konnten nicht gelesen werden",
   "a2ffa16af33852b3": [
     ["name"],
@@ -24542,198 +24532,22 @@
   "5912d817be03247a": "Die Datei wurde auf der Festplatte geändert, während du sie bearbeitet hast. Speichern ersetzt diese Änderung.",
   "0b1e6f5608826387": "Datei laden und meine Änderungen verwerfen",
   "f47b4c06aeb77c1c": "Workflow-Dateien werden geladen…",
-  "c7e4523200298174": [
-    "Jede Datei in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definiert Workflows. Änderungen werden ohne Neustart übernommen."
-  ],
   "0c165251a06f10f1": "Neue Datei",
   "8e97cf734b4463e7": "Erstellen",
   "2ec0d5108fd6cebe": "Noch keine Workflows. Erstelle hier die erste Datei oder bitte einen Agenten, eine in diesem Ordner zu schreiben.",
   "5601350626e8cfe9": "Lässt sich nicht laden",
-  "4ac409f8bf70ce6e": "Sonstige",
-  "7d6347e616f3d1dd": "Workflow-Ausführungen konnten nicht geladen werden",
-  "e9afc8b777d5ad22": "Diesen Lauf gibt es hier nicht",
-  "cfb5a6c51e948b3f": "Dieser Link nennt nicht die Ausführung, aus der das stammt.",
   "c39d3d15fe08b066": "Diese Ausführung führt es nicht mehr auf.",
-  "fe37795066feca8e": "Noch keine Workflow-Ausführungen",
   "7f9ba1635ae9dda1": "Workflow-Ausführungen",
-  "7782481f5c90d8ae": "Fragen, die auf dich warten",
-  "929542200fbf35bf": "Filtern",
-  "6ab17ee6d574224b": "Läufe filtern",
-  "d3f471b112c784d1": "Fragen filtern",
-  "7a14fd27fb7d2023": "Workflow",
-  "1f234f546c8cb9d5": "Alle Workflows",
-  "1678039af0cea7ea": "Art der Frage",
-  "543a3951db444a35": "Alle Arten",
-  "a38e1ea592180dcf": "Reihenfolge",
-  "ac0aa5d12ede894b": "Workflow-Läufe werden geladen",
-  "cbffef669b8d6c8f": "Noch nie gelaufen.",
-  "3c5913885f50099a": "Kein Lauf passt zum Filter.",
-  "faddd2cd3785f761": "Nichts wartet auf dich.",
-  "42db5ac20ca78625": "Keine Frage passt zum Filter.",
-  "9df234c85ea4dd13": "Ausführungen",
-  "ddb4eff81475fcdd": "Anderswo geschlossen",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Lauf"],
-        "other": [["count"], " Läufe"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " warten auf dich"],
-  "eea200a1bede92b3": [["count"], " wartend"],
-  "417e75621733422e": [["count"], " beantwortet"],
   "63b544ca065ab8d5": "Übersprungene ausblenden",
   "8ee0c7ef7b01eb58": [["count"], " übersprungene anzeigen"],
-  "db71c0643c33a4eb": "Der gewählte Lauf",
-  "1a0156884c000be7": "Die gewählte Frage",
-  "e9a2106deb26d981": "Zurück zur Liste",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
-  "f12c220132c148da": "Begründung (r). Gilt für die Antwort, die du wählst.",
   "df319c2f329d9589": "Der Lauf",
   "e9fa2a9e07bc739a": "Auf eigener Seite öffnen",
   "43940245d18474c4": "Im Web öffnen",
   "5b2d286c615193ef": "Verknüpftes Element",
-  "3b1102df77761fb7": "Hier wartet nichts auf dich.",
-  "6abe01667275d0ab": "Warteschlange leer.",
-  "98c3e3f0f7430d74": [["count"], " in dieser Sitzung beantwortet. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " weiterer wartet außerhalb dieses Filters."],
-        "other": [["count"], " weitere warten außerhalb dieses Filters."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Tastenkürzel",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Eine Workflow-Datei hat ein Problem."
-    },
-    " ",
-    "Die letzte funktionierende Version läuft weiter."
-  ],
-  "ed8ce6ebc73dc12d": "Datei öffnen",
-  "145e1f7503ba3b2c": [
-    "Diese Umgebung hat keinen Lauf mit diesem Link.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Zurück zu den Läufen"
-    }
-  ],
-  "783e616cb0476c17": [
-    "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitionen"
-    },
-    ", oder bitte einen Agenten darum.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Anleitung lesen"
-    }
-  ],
-  "4af0894e3bf41cce": "Lauf wird geladen…",
-  "5d8d278ff828102d": "Alle Workflows",
-  "3b0f1659172107e4": "Alle Arten",
-  "33f61ceb98a7f91d": "Älteste zuerst",
-  "fafb84c35e1cd95d": "Neueste zuerst",
-  "5609160185fd6322": [
-    "gefragt",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Ausführung öffnen",
-  "92b3fd4692be3196": "Diese Frage wurde anderswo geschlossen, daher kann sie hier nicht beantwortet werden. Drück J für die nächste.",
-  "4533c2667c3e567d": [
-    "Beantwortet: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Der Lauf geht ohne dich weiter."
-  ],
-  "77073122a060f708": [
-    "Sende ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Nicht beantwortet: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Nichts wurde geändert; versuch es erneut."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " braucht eine Begründung. Schreib sie und drück dann"
-  ],
-  "6e6338dff630da85": [
-    "Mit ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " antworten? Drück"
-  ],
-  "5dcc608130058a91": "Du kannst diese Frage lesen, aber hier nicht beantworten.",
-  "5a67b54b4d3b5e88": "Wähl mit einer Zahl und bestätige mit Enter, oder klick eine Option an.",
-  "2c88228dcf68136f": "Klick eine Option an, oder drück Esc und wähl mit einer Zahl.",
-  "a0853e7a9b995cd3": "Zurück zur Entscheidung",
   "1513a15edb785f58": "Zurück zum Lauf",
   "a9daa49a2cea608e": "Zurück zur Frage",
-  "b46c8cabe10d10dc": "Was der Lauf getan hat",
-  "6bc7d41e095831d3": "Alle anzeigen",
-  "fab2b840662befd1": "zurück zur Entscheidung",
-  "10adc9b6e0f77f91": "zurück zum Lauf",
-  "63b70a451c08e1aa": "zurück zur Liste",
-  "0bfd940ca0057c26": "scrollen",
-  "4150fabf1c2ab1e0": "seine Bedienelemente",
-  "80c048a9aa342fd6": "bewegen",
-  "ad54b42fb39e5444": "zwischen Elementen wechseln",
-  "88e1a60a5763ae49": "drücken",
-  "6ae2c21c8ce9a9be": "Option wählen",
-  "ed21071d64e5b294": "bestätigen",
-  "de36e8073b449873": "abbrechen",
-  "de83551dc1d3e27f": "verknüpftes Element öffnen",
-  "0f2d3267c005ee86": "begründen",
-  "e5f0a740f34abf81": "Lauf öffnen",
-  "b64bad46b0393fcc": "Lauf lesen",
-  "8779da9f65deb1b4": "filtern",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24931,31 +24745,10 @@
     },
     " braucht eine Begründung."
   ],
-  "5b89593fcd070edf": "hängt möglicherweise",
   "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
   "4963c6955bddfb92": "Thread wird geladen…",
-  "11dd359b78813cb2": "Workflows-Breadcrumb",
-  "1cc2901cea59419c": "Anzeige der Workflows",
-  "5a91caa9e89d9378": "Definitionen",
   "97c2f81dfd3f97c7": "Workflows sind aus",
-  "6b3d4937bd201f1a": "Keine Umgebung verbunden",
-  "1f4cbbe2dbf718ea": "Verbinde eine Umgebung, um ihre Workflow-Ausführungen zu sehen.",
-  "2d6107cb78382d08": "Workflows",
-  "16f7df687349b399": "Definitionen",
-  "bf25ea7a59cfa33d": "Braucht dich",
-  "ff20ebd6cbe36638": "Alle Läufe",
   "f0a212aadfe1257b": "Editor wird geladen…",
-  "2400254d362de84d": "Workflow-Ausführungen werden geladen…",
-  "20f194e003885e95": [
-    "Aktiviere sie für diesen Server in den",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Einstellungen → Labs"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "Name der Ansicht",
   "ed593c35fd2a753a": "Als Ansicht speichern",
   "efbf3dbe0d24d041": "Die Ansicht behält die Filter und die Darstellung und erscheint bei den Standardansichten.",
@@ -25240,9 +25033,6 @@
     "“ arbeitet vielleicht noch auf ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Verzeichnisses dieses Servers aus. Du liest die Dateien, bevor du sie erlaubst. Solange das aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
-  "2e58eaf7e47c6c64": ["Workflows auf ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Workflow-Dateien von ", ["name"], " prüfen"],
   "3f09830f031bb8ec": ["Workflows auf ", ["name"], " stoppen"],
   "ca84e82984e39c3b": ["Workflows auf ", ["name"], " stoppen?"],
   "5b360fde63e58856": "Dateien prüfen",
@@ -25276,16 +25066,6 @@
   "efd5bd4d73c47888": "Eine Datei kann weiteren Code von diesem Computer laden, der hier nicht gezeigt wird.",
   "b83629296916bee7": "Die Zeitpläne in diesen Dateien starten. Einer, der in der Zwischenzeit fällig war, kann sofort loslaufen.",
   "e4bd04a6b04b38a4": "Nicht beendete Läufe gehen weiter.",
-  "05919f4ef01d04b9": [
-    "Du kannst sie jederzeit stoppen unter",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Einstellungen → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
   "62a5418abf797a2b": "Diesen Ordner erlauben",
   "cef1325e8426fc2e": "Diese Dateien erlauben",
@@ -25383,6 +25163,113 @@
     " warten zu viele Ausführungen, um alle aufzulisten: Die ältesten Fragen der als Code geschriebenen Workflows können hier fehlen. Sie erscheinen, sobald du die anderen beantwortest."
   ],
   "edba0d3120f30cf5": "Es wird geprüft, ob dies noch auf dich wartet …",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung ist aktiv: ", ["names"], "."],
+        "other": [["count"], " Automatisierungen sind aktiv: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " nicht abgeschlossener Durchlauf geht dort weiter, wo er angehalten hat."
+        ],
+        "other": [
+          ["count"],
+          " nicht abgeschlossene Durchläufe gehen dort weiter, wo sie angehalten haben."
+        ]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Start wird ausgeführt."],
+        "other": [["count"], " wartende Starts werden ausgeführt."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Keine ist aktiv: Beim Neustart wird nichts gestartet.",
+  "19868a96e1b02400": "Automatisierungen öffnen",
+  "3bfcca6adbe44e9f": "Workflow-Dateien öffnen",
+  "201d23b39a70d0df": "Fortsetzen",
+  "695f89bf972df339": "Die Automatisierungen sind angehalten",
+  "da4d9847b02e65ed": ["Die Automatisierungen sind auf ", ["machine"], " angehalten"],
+  "9f0a4ad5bc143426": [["organization"], " lässt sie ausgeschaltet."],
+  "191317aaedf9f77c": "Nichts startet, bis du sie neu startest. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
+  "664744e00491ba3a": "Es wird gelesen, was weitergehen würde…",
+  "895b89637c05da1b": "Die aktiven starten wieder, und nicht abgeschlossene Durchläufe gehen weiter.",
+  "b2d3c27dd55c4891": "Diese Verbindung kann sie nicht neu starten. Verwende einen Client, der Einstellungen ändern darf.",
+  "1323d8dd40a37291": "Neu starten",
+  "eb5792e41b4d293c": "Kein Rechner ist verbunden.",
+  "0cb2e6208a171cce": "Ohne Datei",
+  "e982be78775838c8": "Diese Workflows werden von nichts mehr gestartet. Ihr Verlauf bleibt erhalten.",
+  "f27f33e9c8bbe2e8": "Aktualisiere Yunoo auf diesem Rechner, um seine Workflow-Dateien zu lesen und zu erlauben.",
+  "b9d2fe8ea796544f": "Dürfen ausgeführt werden.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei, darf ausgeführt werden."],
+        "other": [["count"], " Dateien, dürfen ausgeführt werden."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "Die Fragen der Workflows konnten nicht gelesen werden. Sobald das gelingt, kannst du antworten.",
+  "077336247a1da112": "Wie viele übersprungene Läufe jede Automatisierung und jeder als Code geschriebene Workflow im Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
+  "a21add40c58269fc": "automatisierung workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook automation history retention skipped runs",
+  "d6aa329c9385cdfb": "Nicht gespeichert: Die Datei wurde inzwischen auf der Festplatte geändert. Was du geschrieben hast, ist noch da. Erneutes Speichern ersetzt diese Änderung.",
+  "ceb603346ee6086f": [
+    "Jede Datei in",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "definiert Workflows. Änderungen werden ohne Neustart übernommen.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Anleitung lesen"
+    }
+  ],
+  "5329bcb8048ef2bf": "Du kannst sie jederzeit auf dieser Seite anhalten.",
+  "6059fdf879fbf31e": "Die Workflows wurden nicht angehalten",
+  "95e5f5627f8b48e5": "Auf diesem Rechner läuft ein älteres Yunoo: Aktualisiere es, um sie wieder zu erlauben.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Durchlauf hat vor dem Ende angehalten: Er geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ],
+        "other": [
+          ["count"],
+          " Durchläufe haben vor dem Ende angehalten: Jeder geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ]
+      }
+    ]
+  ],
+  "e311d2649269caaf": "Diese Datei wurde von der Festplatte gelöscht oder umbenannt. Ihr Text ist noch da: Speichere ihn, um sie zurückzuholen.",
   "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
   "00bdc3753b28a62e": "Sein Rechner ist nicht verknüpft",
   "6f60cf2e408b7b07": [["machine"], " ist nicht verknüpft"],
