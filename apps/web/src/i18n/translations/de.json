@@ -10965,26 +10965,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
-  "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
-  "00bdc3753b28a62e": "Sein Rechner ist nicht verknüpft",
-  "6f60cf2e408b7b07": [["machine"], " ist nicht verknüpft"],
-  "3b4b6126b94722e4": "Die Verknüpfung mit dem Rechner dieses Bots ist abgelaufen oder wurde entfernt. Dieser Schritt schlägt fehl, bis Sie ihn erneut verknüpfen.",
-  "2ba4891d9023a196": [
-    "Die Verknüpfung mit ",
-    ["machine"],
-    " ist abgelaufen oder wurde entfernt. Dieser Schritt schlägt fehl, bis Sie den Rechner erneut verknüpfen."
-  ],
-  "8c27e836def9ab24": "Es kam keine Antwort. Sehen Sie nach, wo der Lauf steht, bevor Sie es erneut versuchen.",
-  "defa206fa84fe475": [
-    "Sein Bot arbeitet vielleicht noch auf ",
-    ["machine"],
-    ", der Rechner ist aus."
-  ],
-  "93f18aba99da2d96": "Diesen Lauf jetzt stoppen? Er ist weitergelaufen, während Sie geantwortet haben, und wurde deshalb nicht gestoppt. Ein gestoppter Lauf kann nicht fortgesetzt werden.",
-  "adcac8eb5d307925": "Der Schritt ist geschlossen: Der Bot ist gestoppt, oder du hast das angegeben.",
-  "592bd9a142a6e2be": "Der Bot ist gestoppt, Schritt schließen",
-  "63efce655ee576e9": "Der Schritt konnte nicht geschlossen werden",
-  "9c4f119bf34184d8": "Die Arbeit ist gestoppt, Schritt schließen",
   "3dbab5a4b894c88b": "Sein Rechner ist aus",
   "95cbe32b1799e0f1": [["machine"], " ist aus"],
   "720f095c7420a9b2": "Der Rechner dieses Bots ist aus. Ein Lauf wartet bei diesem Schritt, bis er wieder da ist.",
@@ -24509,10 +24489,6 @@
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
   "afa988b92bfd930b": "Ihre Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
   "a35e203303a6dbf6": "Die Workflow-Dateien konnten nicht gelesen werden",
-  "d06916c7f844b313": [
-    ["file"],
-    " löschen? Die darin definierten Workflows können dann nicht mehr gestartet werden."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " ist nicht verbunden. Was du hier schreibst, bleibt erhalten und lässt sich speichern, sobald die Verbindung wieder da ist."
@@ -25326,6 +25302,75 @@
   "1ffe9581ff6c8f4f": "Dateien ansehen",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "Kein aktueller Durchlauf",
+  "ea3d111669057a3d": "Die Datei wurde gelöscht: Die letzte Version läuft, bis ihre Durchläufe beendet sind",
+  "0b89b2328246abfe": "Antworten",
+  "91afc5d888dfc3b6": [
+    "Die Workflow-Dateien sind auf ",
+    ["label"],
+    " angehalten. Du kannst antworten, sobald sie wieder erlaubt sind."
+  ],
+  "62325f53a7a0fe6b": "Der Workflow wartet auf deine Antwort, um weiterzumachen.",
+  "63116f18ff3fa547": [["file"], " löschen?"],
+  "4e3f2f48d6310701": [
+    ["file"],
+    " löschen? Was darin definiert ist, kann nicht mehr gestartet werden: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Diese Datei ist nicht mehr da",
+  "3ad2b4a2c8623202": [["file"], " wurde aus dem Workflow-Ordner gelöscht oder umbenannt."],
+  "20abeaf3ebb5af61": "Diese Verbindung kann die Frage lesen, aber nicht beantworten.",
+  "d4d1d03b08642098": "Diese Frage wartet nicht mehr auf dich.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " nicht abgeschlossener Durchlauf von „",
+          ["workflow"],
+          "“ braucht noch Version ",
+          ["version"],
+          ". Behalte diese Version, bis der Durchlauf beendet ist, oder halte ihn zuerst an."
+        ],
+        "other": [
+          ["count"],
+          " nicht abgeschlossene Durchläufe von „",
+          ["workflow"],
+          "“ brauchen noch Version ",
+          ["version"],
+          ". Behalte diese Version, bis sie beendet sind, oder halte sie zuerst an."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Auf ",
+    ["machine"],
+    " warten zu viele Ausführungen, um alle aufzulisten: Die ältesten Fragen der als Code geschriebenen Workflows können hier fehlen. Sie erscheinen, sobald du die anderen beantwortest."
+  ],
+  "edba0d3120f30cf5": "Es wird geprüft, ob dies noch auf dich wartet …",
+  "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
+  "00bdc3753b28a62e": "Sein Rechner ist nicht verknüpft",
+  "6f60cf2e408b7b07": [["machine"], " ist nicht verknüpft"],
+  "3b4b6126b94722e4": "Die Verknüpfung mit dem Rechner dieses Bots ist abgelaufen oder wurde entfernt. Dieser Schritt schlägt fehl, bis Sie ihn erneut verknüpfen.",
+  "2ba4891d9023a196": [
+    "Die Verknüpfung mit ",
+    ["machine"],
+    " ist abgelaufen oder wurde entfernt. Dieser Schritt schlägt fehl, bis Sie den Rechner erneut verknüpfen."
+  ],
+  "8c27e836def9ab24": "Es kam keine Antwort. Sehen Sie nach, wo der Lauf steht, bevor Sie es erneut versuchen.",
+  "defa206fa84fe475": [
+    "Sein Bot arbeitet vielleicht noch auf ",
+    ["machine"],
+    ", der Rechner ist aus."
+  ],
+  "93f18aba99da2d96": "Diesen Lauf jetzt stoppen? Er ist weitergelaufen, während Sie geantwortet haben, und wurde deshalb nicht gestoppt. Ein gestoppter Lauf kann nicht fortgesetzt werden.",
+  "adcac8eb5d307925": "Der Schritt ist geschlossen: Der Bot ist gestoppt, oder du hast das angegeben.",
+  "592bd9a142a6e2be": "Der Bot ist gestoppt, Schritt schließen",
+  "63efce655ee576e9": "Der Schritt konnte nicht geschlossen werden",
+  "9c4f119bf34184d8": "Die Arbeit ist gestoppt, Schritt schließen",
   "6fed4b9c37c93e09": [
     "Ein Lauf hat auf ",
     ["machine"],

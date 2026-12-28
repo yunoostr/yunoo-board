@@ -10783,26 +10783,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " har arbetat"],
   "c4e29c2e9cb5becc": "en bot arbetar",
-  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
-  "00bdc3753b28a62e": "Dess dator är inte länkad",
-  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
-  "3b4b6126b94722e4": "Länken till den här botens dator har gått ut eller tagits bort. Det här steget misslyckas tills du länkar den igen.",
-  "2ba4891d9023a196": [
-    "Länken till ",
-    ["machine"],
-    " har gått ut eller tagits bort. Det här steget misslyckas tills du länkar datorn igen."
-  ],
-  "8c27e836def9ab24": "Inget svar kom. Titta var körningen är innan du försöker igen.",
-  "defa206fa84fe475": [
-    "Dess bot kanske fortfarande arbetar på ",
-    ["machine"],
-    ", som är avstängd."
-  ],
-  "93f18aba99da2d96": "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. En stoppad körning kan inte återupptas.",
-  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
-  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
-  "63efce655ee576e9": "Kunde inte stänga steget",
-  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
   "3dbab5a4b894c88b": "Dess dator är avstängd",
   "95cbe32b1799e0f1": [["machine"], " är avstängd"],
   "720f095c7420a9b2": "Den här botens dator är avstängd. En körning väntar vid det här steget tills den är tillbaka.",
@@ -24208,11 +24188,6 @@
   "eb70fb86f07d8766": [["name"], " är inte ansluten"],
   "afa988b92bfd930b": "Dess arbetsflöden visas igen när den ansluter igen. Välj en annan miljö för att se dess körningar.",
   "a35e203303a6dbf6": "Kunde inte läsa arbetsflödesfilerna",
-  "d06916c7f844b313": [
-    "Ta bort ",
-    ["file"],
-    "? Arbetsflödena som den definierar kan inte längre startas."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " är inte ansluten. Det du skriver här finns kvar och kan sparas när den är tillbaka."
@@ -25010,6 +24985,76 @@
   "1ffe9581ff6c8f4f": "Visa filerna",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "Ingen körning nyligen",
+  "ea3d111669057a3d": "Filen har tagits bort: den senaste versionen körs tills dess körningar är klara",
+  "0b89b2328246abfe": "Svara",
+  "91afc5d888dfc3b6": [
+    "Arbetsflödesfilerna är stoppade på ",
+    ["label"],
+    ". Du kan svara när de har tillåtits igen."
+  ],
+  "62325f53a7a0fe6b": "Arbetsflödet väntar på ditt svar för att fortsätta.",
+  "63116f18ff3fa547": ["Ta bort ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Ta bort ",
+    ["file"],
+    "? Det som den definierar kan inte längre startas: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Den här filen finns inte längre",
+  "3ad2b4a2c8623202": [["file"], " har tagits bort från arbetsflödesmappen eller bytt namn."],
+  "20abeaf3ebb5af61": "Den här anslutningen kan läsa frågan men inte svara på den.",
+  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " oavslutad körning av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills körningen är klar, eller stoppa den först."
+        ],
+        "other": [
+          ["count"],
+          " oavslutade körningar av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills de är klara, eller stoppa dem först."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "För många körningar väntar på ",
+    ["machine"],
+    " för att alla ska kunna visas: de äldsta frågorna från arbetsflöden skrivna i kod kan saknas här. De visas när du svarar på de andra."
+  ],
+  "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…",
+  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
+  "00bdc3753b28a62e": "Dess dator är inte länkad",
+  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
+  "3b4b6126b94722e4": "Länken till den här botens dator har gått ut eller tagits bort. Det här steget misslyckas tills du länkar den igen.",
+  "2ba4891d9023a196": [
+    "Länken till ",
+    ["machine"],
+    " har gått ut eller tagits bort. Det här steget misslyckas tills du länkar datorn igen."
+  ],
+  "8c27e836def9ab24": "Inget svar kom. Titta var körningen är innan du försöker igen.",
+  "defa206fa84fe475": [
+    "Dess bot kanske fortfarande arbetar på ",
+    ["machine"],
+    ", som är avstängd."
+  ],
+  "93f18aba99da2d96": "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. En stoppad körning kan inte återupptas.",
+  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
+  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
+  "63efce655ee576e9": "Kunde inte stänga steget",
+  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
   "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
   "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut."
 }

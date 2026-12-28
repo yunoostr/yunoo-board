@@ -25,6 +25,8 @@ What bots write to each other never lands here ([Mail between bots](./bot-mail.m
 
 Questions and approvals also appear for threads no bot runs, so the Inbox covers any thread on your server. A thread another agent started on your behalf sends its questions to that agent first, but its approvals still come to you, since nobody else can give them.
 
+A [workflow](./workflows.md) written in code that asks you something shows its question here too, on the web and on desktop: pick an answer, with a reason where one is needed, or **See the run** first. Answered here, on the run's page or from another device, it leaves the list everywhere. If two answers go out at once, only the first counts, and the other person is told so. A connection without the right to answer sees the question without its buttons. These questions are not kept in Done: the run keeps its answer.
+
 ## Tabs
 
 - **For you** lists the decisions still open, newest first, with the count next to the tab name. Each line shows the bot, the ticket in small grey text, the question and its age. A blue dot marks an item you haven't opened. Under the lines, "N other topics are moving without you" counts the tickets with nothing for you where a bot is at work or a ready pull request waits for its bot to merge it; they are not listed.

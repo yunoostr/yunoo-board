@@ -109,8 +109,9 @@ function QuestionCard(props: {
     setBusy(null);
     const title = gt`Could not send the answer`;
     const failure = result._tag === "Failure" ? squashAtomCommandFailure(result) : null;
-    if (isWorkflowRequestError(failure) && failure.isAnswered === true) {
-      Dialog.alert(title, workflowAnswerNotTakenText({ title: view.title, isAnswered: true }, m));
+    const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
+    if (isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true)) {
+      Dialog.alert(title, workflowAnswerNotTakenText({ title: view.title, isAnswered }, m));
     } else reportFailure(title, result);
   };
   const thread = question.thread;

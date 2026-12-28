@@ -187,7 +187,9 @@ it.effect(
           'yunoo.workflow("hooks", { version: 1, payload: yunoo.WebhookRequest, triggers: [yunoo.webhook("in"), yunoo.webhook("in")] }, () => Effect.void);\n',
         );
         assert.include(twoHooks.problems[0]?.message ?? "", 'two hooks named "in"');
-        assert.include((yield* definitions.remove("hold.ts")).problems[0]?.message ?? "", "hold@1");
+        const kept = (yield* definitions.remove("hold.ts")).problems[0];
+        assert.include(kept?.message ?? "", "hold@1");
+        assert.deepStrictEqual(kept?.neededBy, { workflow: "hold", version: 1, runs: 1 });
         assert.deepStrictEqual(
           (yield* definitions.read).files.map((file) => file.name),
           ["hold.ts"],
@@ -242,6 +244,14 @@ it.effect(
         );
         yield* writeOutside("hold.ts", hold);
         yield* told(false);
+        // Deleted outside the app, it is kept for its run, and no longer said to be there.
+        yield* fileSystem.remove(at("hold.ts"));
+        yield* Queue.offer(changed, { _tag: "Remove", path: at("hold.ts") });
+        assert.deepStrictEqual(Option.getOrThrow(yield* told(true)).workflows, [
+          { name: "hold", version: 1, triggers: [], isFileGone: true, hasProblem: true },
+        ]);
+        yield* writeOutside("hold.ts", hold);
+        assert.equal(Option.getOrThrow(yield* told(false)).workflows[0]?.file, "hold.ts");
 
         // A new file that passes is there from now on, and what it defines can be started.
         const saved = { changed: true, problems: [] };
@@ -1667,6 +1677,32 @@ it.effect(
         assert.equal(freed.result, "go on");
       }).pipe(Effect.scoped, Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))));
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a list sent while no engine runs is told from one that has the files", () =>
+  Effect.gen(function* () {
+    const { made, directory } = yield* setup();
+    yield* Effect.gen(function* () {
+      const { turn, context } = yield* WorkflowRuntime.gate(made, directory);
+      const workflows = Context.get(context, Workflows.Workflows);
+      const lists = yield* Queue.unbounded<string>();
+      yield* workflows.watch.pipe(
+        Stream.filter((update) => !("_tag" in update)),
+        Stream.runForEach((list) =>
+          Queue.offer(lists, "definition" in list && list.definition ? "files" : "none"),
+        ),
+        Effect.forkScoped,
+      );
+      // Turned off and on again, as when automations are turned on or off beside allowed files.
+      assert.equal(yield* Queue.take(lists), "none");
+      yield* turn(true);
+      assert.equal(yield* Queue.take(lists), "files");
+      yield* turn(false);
+      assert.equal(yield* Queue.take(lists), "none");
+      yield* turn(true);
+      assert.equal(yield* Queue.take(lists), "files");
+    }).pipe(Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 /** `definition`, made so that no engine can take it. */

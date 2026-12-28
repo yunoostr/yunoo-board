@@ -149,12 +149,24 @@ describe("inboxPage", () => {
     outcome: null,
   });
 
-  it("mixes the threads' items and the automations' requests, newest first", () => {
+  it("mixes the threads' items, the automations' requests and the workflows' questions, newest first", () => {
     const page = inboxPage(
       [onMac(question("q1"))],
       [
         { environmentId: vps, item: approval("run-1:ok", "2026-12-10T10:00:00.000Z") },
         { environmentId: mac, item: approval("run-2:ok", "2026-12-10T08:00:00.000Z") },
+      ],
+      [
+        {
+          environmentId: mac,
+          item: {
+            id: "workflow:w1",
+            createdAt: "2026-12-10T07:00:00.000Z",
+            doneAt: null,
+            question: {} as never,
+            run: {} as never,
+          },
+        },
       ],
       "createdAt",
     );
@@ -162,6 +174,7 @@ describe("inboxPage", () => {
       ["automation", vps, "run-1:ok"],
       ["thread", mac, "q1"],
       ["automation", mac, "run-2:ok"],
+      ["workflow", mac, "workflow:w1"],
     ]);
     expect(adjacentInboxItem(page, page[1]!, 1, "createdAt")?.item.id).toBe("run-2:ok");
     // Gone from the page, it counts from where it was.

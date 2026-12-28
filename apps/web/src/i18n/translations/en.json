@@ -10698,22 +10698,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " worked"],
   "c4e29c2e9cb5becc": "a bot is at work",
-  "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
-  "00bdc3753b28a62e": "Its machine is not linked",
-  "6f60cf2e408b7b07": [["machine"], " is not linked"],
-  "3b4b6126b94722e4": "The link to the machine of this bot has expired or was removed. This step fails until you link it again.",
-  "2ba4891d9023a196": [
-    "The link to ",
-    ["machine"],
-    " has expired or was removed. This step fails until you link it again."
-  ],
-  "8c27e836def9ab24": "No answer came. Look at where the run is before you try again.",
-  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
-  "93f18aba99da2d96": "Stop this run now? It went on while you were answering, so it was not stopped. A stopped run cannot be resumed.",
-  "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
-  "592bd9a142a6e2be": "The bot has stopped, close the step",
-  "63efce655ee576e9": "Could not close the step",
-  "9c4f119bf34184d8": "The work has stopped, close the step",
   "3dbab5a4b894c88b": "Its machine is off",
   "95cbe32b1799e0f1": [["machine"], " is off"],
   "720f095c7420a9b2": "The machine of this bot is off. A run waits at this step until it is back.",
@@ -24035,7 +24019,6 @@
   "eb70fb86f07d8766": [["name"], " is not connected"],
   "afa988b92bfd930b": "Its workflows show again when it reconnects. Pick another environment to see its runs.",
   "a35e203303a6dbf6": "Could not read the workflow files",
-  "d06916c7f844b313": ["Delete ", ["file"], "? The workflows it defines can no longer be started."],
   "a2ffa16af33852b3": [
     ["name"],
     " is not connected. What you write here stays, and saves once it is back."
@@ -24829,6 +24812,72 @@
   "1ffe9581ff6c8f4f": "See the files",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "No recent run",
+  "ea3d111669057a3d": "Its file was deleted: its last version runs until its runs are over",
+  "0b89b2328246abfe": "Reply",
+  "91afc5d888dfc3b6": [
+    "The workflow files are stopped on ",
+    ["label"],
+    ". You can answer once they are allowed again."
+  ],
+  "62325f53a7a0fe6b": "The workflow waits for your answer to go on.",
+  "63116f18ff3fa547": ["Delete ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Delete ",
+    ["file"],
+    "? What it defines can no longer be started: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "This file is no longer there",
+  "3ad2b4a2c8623202": [["file"], " was deleted from the workflows folder, or renamed."],
+  "20abeaf3ebb5af61": "This connection can read the question, not answer it.",
+  "d4d1d03b08642098": "This question no longer waits for you.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " unfinished run of “",
+          ["workflow"],
+          "” still needs its version ",
+          ["version"],
+          ". Keep that version until the run is over, or stop the run first."
+        ],
+        "other": [
+          ["count"],
+          " unfinished runs of “",
+          ["workflow"],
+          "” still need its version ",
+          ["version"],
+          ". Keep that version until they are over, or stop them first."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Too many runs wait on ",
+    ["machine"],
+    " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
+  ],
+  "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
+  "00bdc3753b28a62e": "Its machine is not linked",
+  "6f60cf2e408b7b07": [["machine"], " is not linked"],
+  "3b4b6126b94722e4": "The link to the machine of this bot has expired or was removed. This step fails until you link it again.",
+  "2ba4891d9023a196": [
+    "The link to ",
+    ["machine"],
+    " has expired or was removed. This step fails until you link it again."
+  ],
+  "8c27e836def9ab24": "No answer came. Look at where the run is before you try again.",
+  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
+  "93f18aba99da2d96": "Stop this run now? It went on while you were answering, so it was not stopped. A stopped run cannot be resumed.",
+  "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
+  "592bd9a142a6e2be": "The bot has stopped, close the step",
+  "63efce655ee576e9": "Could not close the step",
+  "9c4f119bf34184d8": "The work has stopped, close the step",
   "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
   "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute."
 }

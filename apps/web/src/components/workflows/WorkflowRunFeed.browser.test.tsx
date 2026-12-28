@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   WorkflowMovedOnError,
+  type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -43,6 +44,7 @@ vi.mock(import("../../state/server"), async (original) => {
       resumeWorkflowRun: command("resume"),
       cancelWorkflowRun: command("cancel"),
       sayWorkflowStepStopped: command("close"),
+      answerWorkflowQuestion: command("answer"),
     },
   };
 });
@@ -109,11 +111,11 @@ const failedOn = (failure: WorkflowStepFailure) => {
   return { run, steps: [step], children: [], references: [], questions: [] };
 };
 const unsure = failedOn({ code: "unavailable", service: "linear", unsure: true });
-const view = (shown: WorkflowRun) => (
+const view = (shown: WorkflowRun, questions: ReadonlyArray<WorkflowQuestion> = []) => (
   <ToastProvider>
     <WorkflowRunFeed
       environmentId={EnvironmentId.make("laptop")}
-      node={{ run: shown, children: [], questions: [] } as never}
+      node={{ run: shown, children: [], questions } as never}
       parent={null}
       shownTab={null}
       onSelect={() => {}}
@@ -126,6 +128,7 @@ const feed = ({
   detail = unsure,
   hasMovedOn = false,
   shown = run,
+  questions = [],
   error = null,
   isPending = false,
 }: {
@@ -134,12 +137,13 @@ const feed = ({
     | null;
   readonly hasMovedOn?: boolean;
   readonly shown?: WorkflowRun;
+  readonly questions?: ReadonlyArray<WorkflowQuestion>;
   readonly error?: string | null;
   readonly isPending?: boolean;
 } = {}) => {
   Object.assign(server, { detail, hasMovedOn, error, isPending, asked: [] });
   server.refresh.mockClear();
-  return render(view(shown));
+  return render(view(shown, questions));
 };
 
 it("warns beside its button that a step may have written already", async () => {
@@ -347,5 +351,33 @@ it("offers no close to a server that knows none", async () => {
     await expect.element(screen.getByRole("button", CLOSE)).not.toBeInTheDocument();
   } finally {
     server.canClose = true;
+  }
+});
+
+it("keeps a reason typed and not sent when its run is left, and drops it once sent", async () => {
+  const waiting = { ...run, status: "waiting" as const };
+  const question = {
+    runId: run.runId,
+    name: "publish",
+    request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
+    askedAt: PAUSED_AT,
+    thread: null,
+  };
+  const asking = {
+    detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
+    shown: waiting,
+    questions: [question],
+  } as never;
+  const reason = { name: "Reason for Publish 1.2?" };
+  {
+    await using screen = await feed(asking);
+    await screen.getByRole("button", { name: "Add a reason" }).click();
+    await screen.getByRole("textbox", reason).fill("Not on a Friday");
+  }
+  {
+    await using screen = await feed(asking);
+    await expect.element(screen.getByRole("textbox", reason)).toHaveValue("Not on a Friday");
+    await screen.getByRole("button", { name: "Wait" }).click();
+    await expect.element(screen.getByRole("textbox", reason)).not.toBeInTheDocument();
   }
 });

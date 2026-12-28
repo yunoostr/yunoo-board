@@ -378,6 +378,28 @@ export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<Cod
     });
 }
 
+/** A question that waits for a person, with the run that asks it. */
+export interface CodeWorkflowQuestion {
+  readonly question: WorkflowQuestion;
+  readonly run: WorkflowRun;
+}
+
+/** What the workflows written in code ask. An automation's requests have an inbox of their own. */
+export function codeWorkflowQuestions({
+  questions,
+  runs,
+}: Pick<WorkflowRunsSnapshot, "questions" | "runs">): ReadonlyArray<CodeWorkflowQuestion> {
+  const byId = new Map(runs.map((run) => [run.runId, run]));
+  return questions.flatMap((question) => {
+    const run = byId.get(question.runId);
+    return run === undefined || isAutomationWorkflow(run.workflow) ? [] : [{ question, run }];
+  });
+}
+
+/** The run of `node`, itself or one below it, that asks a question; none when it asks nothing. */
+export const workflowRunAsking = (node: WorkflowRunNode): WorkflowRunNode | undefined =>
+  flattenWorkflowRunNodes([node]).find(({ questions }) => questions.length > 0);
+
 /** What starts a workflow, in words. */
 export function workflowTriggerLine(section: WorkflowSection, resolve: M = mFallback): string {
   if (section.triggers === null) return resolve(msg("No longer registered on this server"));

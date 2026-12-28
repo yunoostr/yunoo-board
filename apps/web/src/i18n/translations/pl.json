@@ -11838,26 +11838,6 @@
   ],
   "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
-  "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
-  "00bdc3753b28a62e": "Jego komputer nie jest powiązany",
-  "6f60cf2e408b7b07": ["Komputer ", ["machine"], " nie jest powiązany"],
-  "3b4b6126b94722e4": "Połączenie z komputerem tego bota wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie.",
-  "2ba4891d9023a196": [
-    "Połączenie z komputerem ",
-    ["machine"],
-    " wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie."
-  ],
-  "8c27e836def9ab24": "Nie nadeszła odpowiedź. Zanim spróbujesz ponownie, sprawdź, na jakim etapie jest uruchomienie.",
-  "defa206fa84fe475": [
-    "Jego bot może nadal pracować na komputerze ",
-    ["machine"],
-    ", który jest wyłączony."
-  ],
-  "93f18aba99da2d96": "Zatrzymać teraz to uruchomienie? Poszło dalej, gdy udzielano odpowiedzi, więc nie zostało zatrzymane. Zatrzymanego uruchomienia nie można wznowić.",
-  "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
-  "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
-  "63efce655ee576e9": "Nie udało się zamknąć kroku",
-  "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
   "3dbab5a4b894c88b": "Jego komputer jest wyłączony",
   "95cbe32b1799e0f1": ["Komputer ", ["machine"], " jest wyłączony"],
   "720f095c7420a9b2": "Komputer tego bota jest wyłączony. Uruchomienie czeka na tym kroku, aż komputer wróci.",
@@ -26077,11 +26057,6 @@
   "eb70fb86f07d8766": [["name"], " nie jest połączony"],
   "afa988b92bfd930b": "Jego workflowy pokażą się ponownie po ponownym połączeniu. Wybierz inne środowisko, aby zobaczyć jego uruchomienia.",
   "a35e203303a6dbf6": "Nie udało się odczytać plików workflowów",
-  "d06916c7f844b313": [
-    "Usunąć ",
-    ["file"],
-    "? Zdefiniowanych w nim workflowów nie będzie można już uruchomić."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " nie jest połączony. To, co tu napiszesz, zostaje i zapisze się, gdy wróci."
@@ -26921,6 +26896,96 @@
   "1ffe9581ff6c8f4f": "Zobacz pliki",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "Brak ostatnich uruchomień",
+  "ea3d111669057a3d": "Plik został usunięty: ostatnia wersja działa do końca swoich uruchomień",
+  "0b89b2328246abfe": "Odpowiedz",
+  "91afc5d888dfc3b6": [
+    "Pliki workflowów na ",
+    ["label"],
+    " są zatrzymane. Odpowiesz, gdy znów zostaną dozwolone."
+  ],
+  "62325f53a7a0fe6b": "Workflow czeka na Twoją odpowiedź, aby kontynuować.",
+  "63116f18ff3fa547": ["Usunąć ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Usunąć ",
+    ["file"],
+    "? Tego, co definiuje, nie będzie można już uruchomić: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Tego pliku już nie ma",
+  "3ad2b4a2c8623202": [
+    "Plik ",
+    ["file"],
+    " został usunięty z folderu workflowów lub zmieniono jego nazwę."
+  ],
+  "20abeaf3ebb5af61": "To połączenie może odczytać pytanie, ale nie może na nie odpowiedzieć.",
+  "d4d1d03b08642098": "To pytanie już na Ciebie nie czeka.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " niedokończone uruchomienie „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do jego końca albo najpierw je zatrzymaj."
+        ],
+        "few": [
+          ["count"],
+          " niedokończone uruchomienia „",
+          ["workflow"],
+          "” nadal potrzebują wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ],
+        "many": [
+          ["count"],
+          " niedokończonych uruchomień „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ],
+        "other": [
+          ["count"],
+          " niedokończonego uruchomienia „",
+          ["workflow"],
+          "” nadal potrzebuje wersji ",
+          ["version"],
+          ". Zachowaj tę wersję do ich końca albo najpierw je zatrzymaj."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Na ",
+    ["machine"],
+    " czeka zbyt wiele uruchomień, aby wyświetlić wszystkie: może tu brakować najstarszych pytań workflowów napisanych w kodzie. Pojawią się, gdy odpowiesz na pozostałe."
+  ],
+  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…",
+  "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
+  "00bdc3753b28a62e": "Jego komputer nie jest powiązany",
+  "6f60cf2e408b7b07": ["Komputer ", ["machine"], " nie jest powiązany"],
+  "3b4b6126b94722e4": "Połączenie z komputerem tego bota wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie.",
+  "2ba4891d9023a196": [
+    "Połączenie z komputerem ",
+    ["machine"],
+    " wygasło lub zostało usunięte. Ten krok kończy się błędem, dopóki nie powiążesz go ponownie."
+  ],
+  "8c27e836def9ab24": "Nie nadeszła odpowiedź. Zanim spróbujesz ponownie, sprawdź, na jakim etapie jest uruchomienie.",
+  "defa206fa84fe475": [
+    "Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony."
+  ],
+  "93f18aba99da2d96": "Zatrzymać teraz to uruchomienie? Poszło dalej, gdy udzielano odpowiedzi, więc nie zostało zatrzymane. Zatrzymanego uruchomienia nie można wznowić.",
+  "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
+  "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
+  "63efce655ee576e9": "Nie udało się zamknąć kroku",
+  "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
   "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
   "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę."
 }

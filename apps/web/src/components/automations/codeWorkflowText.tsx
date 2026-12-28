@@ -30,6 +30,12 @@ export function useCodeWorkflowLine() {
         isWarning: needsYou.run.status === "paused",
       };
     }
+    if (workflow.isFileGone === true) {
+      return {
+        text: gt`Its file was deleted: its last version runs until its runs are over`,
+        isWarning: true,
+      };
+    }
     if (workflow.hasProblem === true) {
       return { text: gt`Its file has a problem: its last change does not run`, isWarning: true };
     }

@@ -76,6 +76,8 @@ export class WorkflowInputError extends Schema.TaggedError<WorkflowInputError>()
 /** Why an answer is refused when its question took another one. */
 export const ANSWERED_ALREADY =
   "This question already has another answer, so this one was not taken.";
+/** Why an answer is refused when its question ended without one: withdrawn, expired or cancelled. */
+export const QUESTION_CLOSED = "This question is closed, so the answer was not taken.";
 
 /** A hook that has started as many runs as it may for now. */
 export class WorkflowHookBusyError extends Schema.TaggedError<WorkflowHookBusyError>()(

@@ -4870,7 +4870,8 @@ const doubtful = { runId: "run-in-doubt", pausedAt: "" };
 /** Questions that take no answer, by name, with why. */
 const refusedAnswers: Readonly<Record<string, string>> = {
   answered: Workflows.ANSWERED_ALREADY,
-  closed: "This question is closed.",
+  closed: Workflows.QUESTION_CLOSED,
+  unknown: "There is no run run-1, so nothing takes this.",
 };
 const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
@@ -5231,7 +5232,7 @@ it.effect("tells every client at once that workflow files may run, or not any mo
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
-it.effect("says apart from its words that a question took another answer", () =>
+it.effect("says apart from its words that a question took another answer or was closed", () =>
   Effect.gen(function* () {
     const client = yield* makeWorkflowClient([AuthOrchestrationOperateScope], []);
     const refused = (name: string) =>
@@ -5241,7 +5242,10 @@ it.effect("says apart from its words that a question took another answer", () =>
       message: Workflows.ANSWERED_ALREADY,
       isAnswered: true,
     });
-    assert.notProperty(yield* refused("closed"), "isAnswered");
+    const closed = yield* refused("closed");
+    assert.deepInclude(closed, { _tag: "WorkflowRequestError", isClosed: true });
+    assert.notProperty(closed, "isAnswered");
+    assert.notProperty(yield* refused("unknown"), "isClosed");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

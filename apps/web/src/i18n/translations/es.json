@@ -10841,22 +10841,6 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " ha trabajado"],
   "c4e29c2e9cb5becc": "un bot está trabajando",
-  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
-  "00bdc3753b28a62e": "Su equipo no está vinculado",
-  "6f60cf2e408b7b07": [["machine"], " no está vinculado"],
-  "3b4b6126b94722e4": "El enlace con el equipo de este bot caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular.",
-  "2ba4891d9023a196": [
-    "El enlace con ",
-    ["machine"],
-    " caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular."
-  ],
-  "8c27e836def9ab24": "No llegó ninguna respuesta. Mira en qué punto está la ejecución antes de volver a intentarlo.",
-  "defa206fa84fe475": ["Puede que su bot siga trabajando en ", ["machine"], ", que está apagado."],
-  "93f18aba99da2d96": "¿Detener esta ejecución ahora? Continuó mientras usted respondía, así que no se detuvo. Una ejecución detenida no se puede reanudar.",
-  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
-  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
-  "63efce655ee576e9": "No se pudo cerrar el paso",
-  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
   "3dbab5a4b894c88b": "Su equipo está apagado",
   "95cbe32b1799e0f1": [["machine"], " está apagado"],
   "720f095c7420a9b2": "El equipo de este bot está apagado. Una ejecución espera en este paso hasta que vuelva.",
@@ -24370,11 +24354,6 @@
   "eb70fb86f07d8766": [["name"], " no está conectado"],
   "afa988b92bfd930b": "Sus flujos de trabajo vuelven a mostrarse cuando se reconecta. Elige otro entorno para ver sus ejecuciones.",
   "a35e203303a6dbf6": "No se pudieron leer los archivos de flujos de trabajo",
-  "d06916c7f844b313": [
-    "¿Eliminar ",
-    ["file"],
-    "? Los flujos de trabajo que define ya no se podrán iniciar."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " no está conectado. Lo que escribas aquí se conserva y se puede guardar en cuanto vuelva."
@@ -25198,6 +25177,83 @@
   "1ffe9581ff6c8f4f": "Ver los archivos",
   "72198615c8a65a82": [["when"], ": ", ["result"]],
   "f755144cc2db7f95": "Sin ejecuciones recientes",
+  "ea3d111669057a3d": "Su archivo se eliminó: la última versión sigue hasta que terminen sus ejecuciones",
+  "0b89b2328246abfe": "Responder",
+  "91afc5d888dfc3b6": [
+    "Los archivos de flujos de trabajo están detenidos en ",
+    ["label"],
+    ". Podrás responder cuando se permitan de nuevo."
+  ],
+  "62325f53a7a0fe6b": "El flujo de trabajo espera tu respuesta para continuar.",
+  "63116f18ff3fa547": ["¿Eliminar ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "¿Eliminar ",
+    ["file"],
+    "? Lo que define ya no se podrá iniciar: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Este archivo ya no está",
+  "3ad2b4a2c8623202": [
+    ["file"],
+    " se eliminó de la carpeta de flujos de trabajo o se le cambió el nombre."
+  ],
+  "20abeaf3ebb5af61": "Esta conexión puede leer la pregunta, pero no responderla.",
+  "d4d1d03b08642098": "Esta pregunta ya no te espera.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución sin terminar de «",
+          ["workflow"],
+          "» aún necesita la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que termine la ejecución o detenla primero."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones sin terminar de «",
+          ["workflow"],
+          "» aún necesitan la versión ",
+          ["version"],
+          ". Conserva esa versión hasta que terminen o detenlas primero."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Hay demasiadas ejecuciones en espera en ",
+    ["machine"],
+    " para mostrarlas todas: aquí pueden faltar las preguntas más antiguas de los flujos de trabajo escritos en código. Aparecen a medida que respondes a las demás."
+  ],
+  "edba0d3120f30cf5": "Comprobando que esto aún te espera…",
+  "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
+  "00bdc3753b28a62e": "Su equipo no está vinculado",
+  "6f60cf2e408b7b07": [["machine"], " no está vinculado"],
+  "3b4b6126b94722e4": "El enlace con el equipo de este bot caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular.",
+  "2ba4891d9023a196": [
+    "El enlace con ",
+    ["machine"],
+    " caducó o se eliminó. Este paso falla hasta que lo vuelvas a vincular."
+  ],
+  "8c27e836def9ab24": "No llegó ninguna respuesta. Mira en qué punto está la ejecución antes de volver a intentarlo.",
+  "defa206fa84fe475": ["Puede que su bot siga trabajando en ", ["machine"], ", que está apagado."],
+  "93f18aba99da2d96": "¿Detener esta ejecución ahora? Continuó mientras usted respondía, así que no se detuvo. Una ejecución detenida no se puede reanudar.",
+  "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
+  "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
+  "63efce655ee576e9": "No se pudo cerrar el paso",
+  "9c4f119bf34184d8": "El trabajo se ha detenido, cerrar el paso",
   "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
   "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto."
 }

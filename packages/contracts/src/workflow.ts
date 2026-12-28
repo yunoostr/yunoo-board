@@ -186,6 +186,8 @@ export const WorkflowSummary = Schema.Struct({
   file: Schema.optionalKey(Schema.String),
   /** Set when that file has a problem: what runs is the last version of it that loaded. */
   hasProblem: Schema.optionalKey(Schema.Boolean),
+  /** Set, with `file` left out, when that file was deleted while a run of it was not over. */
+  isFileGone: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkflowSummary = typeof WorkflowSummary.Type;
 
@@ -194,6 +196,10 @@ export const WorkflowDefinitionProblem = Schema.Struct({
   message: Schema.String,
   file: Schema.optional(Schema.String),
   line: Schema.optional(Schema.Number),
+  /** Set when the change would drop a version that so many of its runs still need. */
+  neededBy: Schema.optionalKey(
+    Schema.Struct({ workflow: Schema.String, version: Schema.Number, runs: Schema.Number }),
+  ),
 });
 export type WorkflowDefinitionProblem = typeof WorkflowDefinitionProblem.Type;
 
@@ -574,5 +580,7 @@ export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestErro
     message: Schema.String,
     /** The question took another answer, so this one was not. A server from before never says so. */
     isAnswered: Schema.optional(Schema.Boolean),
+    /** The question ended without an answer, and takes none. A server from before never says so. */
+    isClosed: Schema.optional(Schema.Boolean),
   },
 ) {}

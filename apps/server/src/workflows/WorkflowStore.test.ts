@@ -730,6 +730,10 @@ it.effect("reads that run on every change or sweep do not read every run", () =>
           .every((detail) => detail.includes("workflow_runs_skipped")),
         JSON.stringify(plans.pruneSkipped),
       );
+      // Nor does a count of them go through the workflow's other runs.
+      assert.deepStrictEqual(plans.skippedOf, [
+        "SEARCH workflow_runs USING INDEX workflow_runs_skipped (workflow=?)",
+      ]);
       // Tags are read from the index, not from each run of the status behind its large input.
       assert.isTrue(
         plans.listOfStatusTag!.some((detail) => detail.includes("workflow_runs_status_tags")),

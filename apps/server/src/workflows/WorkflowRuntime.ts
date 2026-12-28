@@ -339,10 +339,11 @@ const definitionProblems = (
       where.set(engineTag(definition), [...(where.get(engineTag(definition)) ?? []), file.name]);
     }
   }
-  const waiting = new Map<string, number>();
-  for (const run of unfinished) {
-    const tag = engineTag({ name: run.workflow, version: run.version });
-    if (!where.has(tag)) waiting.set(tag, (waiting.get(tag) ?? 0) + 1);
+  const waiting = new Map<string, NonNullable<WorkflowDefinitionProblem["neededBy"]>>();
+  for (const { workflow, version } of unfinished) {
+    const tag = engineTag({ name: workflow, version });
+    const runs = (waiting.get(tag)?.runs ?? 0) + 1;
+    if (!where.has(tag)) waiting.set(tag, { workflow, version, runs });
   }
   return [
     ...[...where]
@@ -354,9 +355,10 @@ const definitionProblems = (
         files: [...new Set(names)],
         clash: true,
       })),
-    ...[...waiting].map(([tag, runs]) => ({
+    ...[...waiting].map(([tag, neededBy]) => ({
       problem: {
-        message: `${tag} is no longer defined, and ${runs} of its runs ${runs === 1 ? "has" : "have"} not ended. Keep that version until they end, or cancel them first.`,
+        neededBy,
+        message: `${tag} is no longer defined, and ${neededBy.runs} of its runs ${neededBy.runs === 1 ? "has" : "have"} not ended. Keep that version until they end, or cancel them first.`,
       },
       files: [...before]
         .filter(([, definitions]) =>
@@ -1094,7 +1096,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           return Deferred.succeed(start.over, undefined);
         }),
     );
-  /** Each workflow with the file that defines it, and whether that file is wrong now. */
+  /** Each workflow with the file that defines it, and whether that file is wrong or gone now. */
   const withFiles = (workflows: ReadonlyArray<WorkflowSummary>) => {
     const files = new Map<string, string>();
     for (const [file, definitions] of [...good, ...pending]) {
@@ -1103,6 +1105,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     return workflows.map((workflow) => {
       const file = files.get(workflow.name);
       if (file === undefined) return workflow;
+      // Kept for a run that is not over: there is no file to open any more.
+      if (pending.get(file) === null) return { ...workflow, isFileGone: true, hasProblem: true };
       const hasProblem = broken.has(file) || held.has(file);
       return { ...workflow, file, ...(hasProblem ? { hasProblem } : {}) };
     });

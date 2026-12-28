@@ -16,6 +16,7 @@ import { AutomationInboxRow } from "./AutomationInbox";
 import { environmentKey, type InboxPageEntry, isPageEntry, type PageRef } from "./inbox.logic";
 import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
 import { inboxBouilleState } from "./inboxKind";
+import { WorkflowInboxRow } from "./WorkflowInboxQuestion";
 
 /** The icon of the project the item's thread works on, before its name; none for no project. */
 function InboxThreadProjectIcon(props: { environmentId: EnvironmentId; projectId: ProjectId }) {
@@ -120,6 +121,14 @@ export function InboxList(props: {
               key={environmentKey(entry.environmentId, entry.item.id)}
               entry={entry}
               done={props.done}
+              showEnvironment={props.showEnvironment}
+              selected={isPageEntry(entry, props.selected)}
+              onOpen={() => props.onOpen(entry)}
+            />
+          ) : entry.source === "workflow" ? (
+            <WorkflowInboxRow
+              key={environmentKey(entry.environmentId, entry.item.id)}
+              entry={entry}
               showEnvironment={props.showEnvironment}
               selected={isPageEntry(entry, props.selected)}
               onOpen={() => props.onOpen(entry)}
