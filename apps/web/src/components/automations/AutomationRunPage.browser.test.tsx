@@ -1188,6 +1188,59 @@ it("resumes a run that stopped with none of its steps failed", async () => {
   ]);
 });
 
+const pausedWithoutFailure = () =>
+  ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
+
+it("says that no answer came to Resume, and nothing more once the run goes on", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  server.refuse = "lost";
+  await using screen = await render(<RoutedRun />);
+  await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Resume" }));
+  const noAnswer = screen.getByText(/^No answer came\. Look at where the run is/);
+  await expect.element(noAnswer).toBeVisible();
+  nowRan(
+    ran("running", [...approved, step("say", { status: "running", endedAt: null })], {
+      updatedAt: at(24, 16),
+    }),
+  );
+  await expect.element(screen.getByRole("status").getByText("Running…")).toBeVisible();
+  // Sooner than the note goes away by itself.
+  await expect.element(noAnswer, { timeout: 1_000 }).not.toBeInTheDocument();
+});
+
+it("keeps what came of Stop when the answer to Resume comes after it", async () => {
+  await using _window = await seed();
+  server.detail = pausedWithoutFailure();
+  const answer = Promise.withResolvers<void>();
+  server.slow = answer.promise;
+  await using screen = await withDialog();
+  const banner = screen.getByRole("status");
+  await userEvent.click(banner.getByRole("button", { name: "Resume" }));
+  server.slow = null;
+  await userEvent.click(banner.getByRole("button", { name: "Stop" }));
+  server.refuse = "movedOn";
+  const working = [...approved, step("say", { status: "running", endedAt: null })];
+  server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
+  const question = screen.getByRole("alertdialog");
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect.element(question.getByText(/It is at work/)).toBeVisible();
+  server.refuse = false;
+  server.onAsk = () =>
+    nowRan(ran("completed", approved, { endedAt: at(24, 16, 1), updatedAt: at(24, 16, 1) }));
+  await userEvent.click(question.getByRole("button", { name: "Stop here" }));
+  await expect
+    .poll(() => server.asked.map(({ what }) => what))
+    .toEqual(["resume", "cancel", "cancel"]);
+  const nothingLeft = screen.getByText(/^The run had already ended/);
+  await expect.element(nothingLeft).toBeVisible();
+  answer.resolve();
+  // The answer is in by the time a step chosen after it is on screen.
+  await userEvent.click(card(screen, /Poser les questions/));
+  await expect.element(panel()).toBeVisible();
+  expect(nothingLeft.elements()).toHaveLength(1);
+});
+
 it("does not resume a run whose version is no longer loaded, and says why", async () => {
   await using _window = await seed();
   server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })], {

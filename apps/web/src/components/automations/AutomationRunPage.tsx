@@ -142,10 +142,18 @@ function RunCanvas(
 
   const onResumed = (outcome: Outcome) => {
     props.onRefresh();
-    // Resumed, the page itself says that the run goes on.
-    if (outcome === "done") setMovedOn(null);
-    if (outcome === "failed") setMovedOn({ asked: "notResumed", from: "" });
-    if (outcome === "movedOn") setMovedOn({ asked: "resume", from: detail.run.updatedAt });
+    const { updatedAt } = detail.run;
+    setMovedOn((shown) =>
+      // Stop was asked since: what came of it matters more, and may be a question to answer.
+      shown !== null && !ASKED_TO_RESUME.has(shown.asked)
+        ? shown
+        : // Resumed, the page itself says that the run goes on.
+          outcome === "done"
+          ? null
+          : outcome === "movedOn"
+            ? { asked: "resume", from: updatedAt }
+            : { asked: outcome === "lost" ? "resumeLost" : "notResumed", from: "" },
+    );
   };
 
   const answersOf = (step: AutomationStep): ReadonlyArray<string> => {
@@ -308,13 +316,14 @@ function RunCanvas(
               }}
             />
           ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
-            (movedOn.asked === "lost" && wasStopped) ? null : (
+            (movedOn.asked === "lost" && wasStopped) ||
+            (movedOn.asked === "resumeLost" && detail.run.status !== "paused") ? null : (
             <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
                 : movedOn.asked === "notResumed"
                   ? gt`The run could not be resumed. Try again.`
-                  : movedOn.asked === "lost"
+                  : movedOn.asked === "lost" || movedOn.asked === "resumeLost"
                     ? noAnswer
                     : movedOn.asked === "resume"
                       ? workflowMovedOnText("resume", m)
@@ -392,10 +401,25 @@ interface Resumed {
 
 /** A click that came after the run had left the pause it was about. */
 interface MovedOn {
-  readonly asked: "resume" | "notResumed" | "stop" | "stopped" | "failed" | "lost" | "paused";
+  readonly asked:
+    | "resume"
+    | "notResumed"
+    | "resumeLost"
+    | "stop"
+    | "stopped"
+    | "failed"
+    | "lost"
+    | "paused";
   /** The `updatedAt` it was asked about. */
   readonly from: string;
 }
+
+/** What is said about Resume, the rest being about Stop. */
+const ASKED_TO_RESUME: ReadonlySet<MovedOn["asked"]> = new Set([
+  "resume",
+  "notResumed",
+  "resumeLost",
+]);
 
 /** What to look at next, by what came of stopping the run as it went on. */
 const OVER = { done: "stopped", movedOn: "stop", failed: "failed", lost: "lost" } as const;
