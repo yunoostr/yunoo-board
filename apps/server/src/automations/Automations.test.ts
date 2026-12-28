@@ -345,7 +345,7 @@ describe("Automations", () => {
       assert.deepStrictEqual((yield* publish(null, 2)).published, LINEAR);
       // Taken out again, the steps stay linked, and what runs stays as it was.
       const without = yield* save(2, unstarted);
-      assert.deepStrictEqual([without.draft.graph, without.published], [unstarted, LINEAR]);
+      assert.deepStrictEqual([without.draft?.graph, without.published], [unstarted, LINEAR]);
       assert.strictEqual(yield* failureTag(publish(1, 3)), "AutomationGraphError");
     }).pipe(Effect.provide(layerWith(true))),
   );
