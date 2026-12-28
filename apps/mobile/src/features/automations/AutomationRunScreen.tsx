@@ -3,8 +3,10 @@ import { StackActions, type StaticScreenProps, useNavigation } from "@react-navi
 import {
   isWorkflowAtWork,
   isWorkflowFinished,
+  isWorkflowRunCutOff,
   stepAsksLines,
   stepPausedLines,
+  workflowPausedDetail,
   type WorkflowRunFollowed,
   workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
@@ -318,6 +320,7 @@ function StepNews(
 
 function RunBody(props: BodyProps) {
   const gt = useGT();
+  const m = useMessages();
   const insets = useSafeAreaInsets();
   const { automationId, detail, environmentId, isAway, source } = props;
   const { graph, item } = source;
@@ -402,7 +405,9 @@ function RunBody(props: BodyProps) {
     ...(run.status === "paused" && failed === null
       ? [
           [
-            gt`This run has stopped before the end.`,
+            isWorkflowRunCutOff(run)
+              ? workflowPausedDetail(run.detail ?? "", m)
+              : gt`This run has stopped before the end.`,
             ...(run.resumesAt === null
               ? []
               : [gt`It tries again by itself ${{ when: moment(run.resumesAt) }}.`]),

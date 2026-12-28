@@ -2,6 +2,9 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  Automation,
+  AutomationChanged,
+  AutomationId,
   type AutomationReference,
   type AutomationGraph,
   AutomationProblem,
@@ -750,6 +753,36 @@ describe("Linear and GitHub", () => {
         ["triggerGivesNoItem:ask:issue"],
       );
     }
+  });
+});
+
+describe("an answer to a change, read by an app that wants a draft in each", () => {
+  const encodeChanged = Schema.encodeSync(Schema.fromJsonString(AutomationChanged));
+  const readBefore = Schema.decodeExit(Schema.fromJsonString(Automation));
+  const changed: AutomationChanged = {
+    id: AutomationId.make("a-1"),
+    name: "Sort the issues",
+    enabled: true,
+    publishedVersion: 1,
+    createdAt: "2026-12-28T08:00:00.000Z",
+    updatedAt: "2026-12-28T09:00:00.000Z",
+    published: null,
+  };
+  const draft = {
+    revision: 2,
+    graph: taskGraph(),
+    updatedAt: "2026-12-28T09:00:00.000Z",
+    problems: [],
+  };
+
+  it("is read as before when the draft is there", () => {
+    const read = readBefore(encodeChanged({ ...changed, draft }));
+    assert.strictEqual(read._tag, "Success");
+  });
+  it("is refused without a draft, and not shown as an automation with no steps", () => {
+    const read = readBefore(encodeChanged(changed));
+    assert.strictEqual(read._tag, "Failure");
+    assert.include(String(read), "draft");
   });
 });
 

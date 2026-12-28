@@ -261,7 +261,7 @@ const harness = Effect.fnUntraced(function* (
         ),
         Layer.provide(
           Layer.mock(WorkflowDefinitions)({
-            health: Effect.succeed({ stopped: false, aside: new Map() }),
+            health: Effect.succeed({ stopped: false, aside: new Map(), unread: false }),
           }),
         ),
         Layer.provideMerge(Layer.succeed(StorageHealth, makeStorageHealth())),
@@ -1089,7 +1089,7 @@ it.effect.each(["automations.answer", "workflows.answer"] as const)(
                 )
               : Effect.mapError(
                   workflows.answer(runId, question!.name, { choice: "approve" }),
-                  ({ problem }) => problem,
+                  ({ message }) => message,
                 );
           yield* breaks;
           for (let times = 0; times < 2; times++) {

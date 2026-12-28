@@ -86,7 +86,7 @@ export const setUp = Effect.fnUntraced(function* (
           get: () => Effect.succeed({ run: { resumesAt: null } } as never),
         }),
         Layer.mock(WorkflowDefinitions)({
-          health: Effect.succeed({ stopped: false, aside: new Map() }),
+          health: Effect.succeed({ stopped: false, aside: new Map(), unread: false }),
           read: Effect.succeed({ files: [] } as never),
         }),
         Layer.succeed(WorkflowForge, tracker.service),

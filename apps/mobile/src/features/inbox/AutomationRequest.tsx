@@ -4,6 +4,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   answerToStuckRunText,
   isAnswerToStuckRun,
+  workflowAnswerHeldText,
   workflowNotDoneText,
 } from "@yunoo/client-runtime/workflows";
 import {
@@ -146,7 +147,11 @@ function Choices({ environmentId, isAway, item }: ActionsProps<Approval>) {
     sent.settle(approve, given?.state === "unsure" ? "unsure" : null);
     const cannotGoOn = isAnswerToStuckRun(failure);
     setIsStuck(cannotGoOn);
-    setRefusal(cannotGoOn ? answerToStuckRunText(m) : withheld(failure.message));
+    setRefusal(
+      cannotGoOn
+        ? answerToStuckRunText(m)
+        : (workflowAnswerHeldText(failure, m) ?? withheld(failure.message)),
+    );
   };
   if (given?.state === "closed" || given?.state === "taken") {
     return (

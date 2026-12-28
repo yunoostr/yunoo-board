@@ -24,6 +24,8 @@ import type { WorkflowRun } from "../../apps/server/src/workflows/WorkflowStore.
 
 export type AgentTurnInput = Parameters<WorkflowAgents["Service"]["start"]>[0];
 
+type Refused = Workflows.WorkflowError | Workflows.WorkflowAnswerHeldError;
+
 /**
  * One server holding the file's workflows. Each `server` call is one lifetime of it: the file
  * loaded afresh and a new engine on the same database, as after a restart.
@@ -33,8 +35,8 @@ export interface World {
   /** Every agent turn the workflows asked for, in order. */
   readonly turns: ReadonlyArray<AgentTurnInput>;
   readonly server: <A>(
-    use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, Workflows.WorkflowError>,
-  ) => Effect.Effect<A, Workflows.WorkflowError>;
+    use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, Refused>,
+  ) => Effect.Effect<A, Refused>;
   /** The run once it is in one of these states, or nothing after ten seconds. */
   readonly reaches: (
     workflows: Workflows.Workflows["Service"],
@@ -58,7 +60,7 @@ export interface Case {
     readonly name: string;
     readonly agent: (turn: AgentTurnInput) => Partial<AgentResult>;
     /** The problems found. None is a pass. */
-    readonly check: (world: World) => Effect.Effect<ReadonlyArray<string>, Workflows.WorkflowError>;
+    readonly check: (world: World) => Effect.Effect<ReadonlyArray<string>, Refused>;
   }>;
 }
 

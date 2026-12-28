@@ -1,7 +1,9 @@
 import {
   EnvironmentId,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowMovedOnError,
   type WorkflowQuestion,
+  WorkflowRequestError,
   type WorkflowRun,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -21,6 +23,7 @@ const server = vi.hoisted(() => ({
   error: null as string | null,
   isPending: false,
   hasMovedOn: false,
+  isHeld: false,
   asked: [] as Array<unknown>,
   refresh: vi.fn(),
   confirm: vi.fn(async () => true),
@@ -69,6 +72,11 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   useAtomCommand: ((command: { readonly name?: string }) =>
     async ({ input }: { readonly input: unknown }) => {
       server.asked.push({ what: command.name, input });
+      if (server.isHeld) {
+        return AsyncResult.failure(
+          Cause.fail(new WorkflowRequestError({ message: "No.", isStuck: true })),
+        );
+      }
       return server.hasMovedOn
         ? AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})))
         : AsyncResult.success(undefined);
@@ -209,6 +217,26 @@ it.each([
   await expect
     .poll(() => server.asked)
     .toEqual([{ what: "cancel", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+});
+
+it("says of a run cut off that resuming does the cut step again, and of no step that failed", async () => {
+  const cut = { ...run, detail: WORKFLOW_RUN_CUT_OFF };
+  const [step] = unsure.steps;
+  const steps: ReadonlyArray<WorkflowStep> = [
+    { ...step!, name: "read", status: "completed", detail: null, failure: undefined },
+    { ...step!, status: "running", detail: null, failure: undefined, endedAt: null },
+  ];
+  await using screen = await feed({ detail: { ...unsure, run: cut, steps }, shown: cut });
+  await expect
+    .element(screen.getByText(/a step that was cut off is done again from its beginning/).last())
+    .toBeVisible();
+  await expect.element(screen.getByText(WORKFLOW_RUN_CUT_OFF)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^Only the failed step runs again/)).toHaveLength(0);
+  // The step itself says so too, and no longer counts its time.
+  await expect.element(screen.getByText("cut off", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText(/^running/)).toHaveLength(0);
+  await expect.element(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
 });
 
 it("resumes on the steps of its pause, though reading them again failed", async () => {
@@ -369,20 +397,67 @@ it("offers no close to a server that knows none", async () => {
   }
 });
 
+const waiting = { ...run, status: "waiting" as const };
+const question = {
+  runId: run.runId,
+  name: "publish",
+  request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
+  askedAt: PAUSED_AT,
+  thread: null,
+};
+const asking = {
+  detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
+  shown: waiting,
+  questions: [question],
+} as never;
+
+it.each(["with its steps", "before they are read"])(
+  "a paused run that asks shows how to resume it once, beside its question, %s",
+  async (when) => {
+    const paused = { ...run, detail: WORKFLOW_RUN_CUT_OFF };
+    const [step] = unsure.steps;
+    const steps: ReadonlyArray<WorkflowStep> = [
+      { ...step!, name: "read", status: "completed", detail: null, failure: undefined },
+      {
+        ...step!,
+        name: question.name,
+        kind: "ask",
+        status: "running",
+        detail: null,
+        failure: undefined,
+        endedAt: null,
+      },
+    ];
+    const detail = when === "with its steps" ? { ...unsure, run: paused, steps } : null;
+    await using screen = await feed({ detail, shown: paused, questions: [question] });
+    await expect.element(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+    await expect.element(screen.getByText(/goes on once it is resumed too/)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Resume" })).toHaveLength(1);
+    await expect.element(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+    await screen.rerender(view({ ...paused, status: "waiting", detail: "asks ok" }, [question]));
+    await expect.element(screen.getByText(/goes on once it is resumed too/)).toHaveLength(0);
+    await expect.element(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+  },
+);
+
+it("says in the question, whole, why its run cannot take the answer now", async () => {
+  server.isHeld = true;
+  try {
+    await using screen = await feed(asking);
+    const publish = screen.getByRole("button", { name: "Publish", exact: true });
+    await publish.click();
+    await expect
+      .element(screen.getByRole("alert"))
+      .toHaveTextContent(
+        "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
+      );
+    await expect.element(publish).toBeEnabled();
+  } finally {
+    server.isHeld = false;
+  }
+});
+
 it("keeps a reason typed and not sent when its run is left, and drops it once sent", async () => {
-  const waiting = { ...run, status: "waiting" as const };
-  const question = {
-    runId: run.runId,
-    name: "publish",
-    request: { title: "Publish 1.2?", choices: ["Publish", "Wait"] },
-    askedAt: PAUSED_AT,
-    thread: null,
-  };
-  const asking = {
-    detail: { run: waiting, steps: [], children: [], references: [], questions: [question] },
-    shown: waiting,
-    questions: [question],
-  } as never;
   const reason = { name: "Reason for Publish 1.2?" };
   {
     await using screen = await feed(asking);

@@ -128,6 +128,21 @@ const answers = (runId: string) => {
   store.open = store.open.filter(({ item }) => item.run.runId !== runId);
 };
 
+it("says of a paused run that its answer alone does not make it go on", async () => {
+  await seed("a1");
+  await using screen = await render(inbox());
+  const alone = screen.getByText(/the run goes on once it is resumed too/);
+  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  await expect.element(alone).not.toBeInTheDocument();
+  store.open = store.open.map(({ environmentId, item }) => ({
+    environmentId,
+    item: { ...item, run: { ...item.run, status: "paused" } },
+  }));
+  await screen.rerender(inbox());
+  await expect.element(alone).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See the run" })).toBeVisible();
+});
+
 it("answers a question with its reason, and opens the next one", async () => {
   await seed("a1", "a2");
   await using screen = await render(inbox());
@@ -187,6 +202,20 @@ it("says that another answer came first, though the question left before the rep
     .element(screen.getByRole("alert"))
     .toHaveTextContent("Another answer to “Publish c1?” was already taken, so yours was not.");
   await expect.element(screen.getByRole("heading", { name: "Publish c1?" })).toBeVisible();
+});
+
+it.each([
+  ["isStuck", /this run cannot go on.*The question stays open/],
+  ["isLoading", /is not loaded yet\. Answer again in a moment\.$/],
+] as const)("keeps a question open whose run cannot take the answer now: %s", async (why, said) => {
+  await seed("held");
+  store.reply = async () =>
+    AsyncResult.failure(Cause.fail(new WorkflowRequestError({ message: "No.", [why]: true })));
+  await using screen = await render(inbox());
+  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  await publish.click();
+  await expect.element(screen.getByText(said)).toBeVisible();
+  await expect.element(publish).toBeEnabled();
 });
 
 it("says it over the page when the person has moved on, and leaves them there", async () => {

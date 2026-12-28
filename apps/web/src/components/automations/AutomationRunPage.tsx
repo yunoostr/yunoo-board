@@ -11,7 +11,9 @@ import {
 } from "@yunoo/contracts";
 import {
   isWorkflowAtWork,
+  isWorkflowRunCutOff,
   workflowMovedOnText,
+  workflowPausedDetail,
   type WorkflowRunFollowed,
   workflowWaitsFor,
 } from "@yunoo/client-runtime/workflows";
@@ -245,7 +247,9 @@ function RunCanvas(
         >
           <p>
             {[
-              gt`This run has stopped before the end.`,
+              isWorkflowRunCutOff(detail.run)
+                ? workflowPausedDetail(detail.run.detail ?? "", m)
+                : gt`This run has stopped before the end.`,
               ...(detail.run.resumesAt === null
                 ? []
                 : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),

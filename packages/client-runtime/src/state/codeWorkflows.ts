@@ -142,6 +142,7 @@ export const isSameWorkflowQuestions = (left: WorkflowQuestions, right: Workflow
     return (
       entry.environmentId === other?.environmentId &&
       entry.item.question === other.item.question &&
-      entry.item.run.workflow === other.item.run.workflow
+      entry.item.run.workflow === other.item.run.workflow &&
+      (entry.item.run.status === "paused") === (other.item.run.status === "paused")
     );
   });

@@ -7,6 +7,7 @@ import {
   type AutomationRunSource,
   type AutomationStepToFix,
   EnvironmentId,
+  WORKFLOW_RUN_CUT_OFF,
   WorkflowMovedOnError,
   type WorkflowRunDetail,
   type WorkflowStep,
@@ -370,6 +371,20 @@ describe("a step the service may have done already", () => {
     await screen.tap("Stop here");
     await answer("Stop here");
     expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+  });
+
+  it("says of a run cut off that it was, and that it waits to be resumed or stopped", () => {
+    server.detail = {
+      run: run({ detail: WORKFLOW_RUN_CUT_OFF }),
+      references: [],
+      steps: [step("say")],
+    };
+    using screen = mount();
+    expect(screen.page.textContent).toContain("the run was cut off");
+    expect(screen.page.textContent).not.toContain("This run has stopped before the end.");
+    for (const label of ["Resume", "Stop this run"]) {
+      expect(screen.button(label).disabled).toBe(false);
+    }
   });
 
   it("resumes from here a run that stopped with no step failed, once for two taps", async () => {
