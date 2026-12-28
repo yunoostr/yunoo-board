@@ -476,6 +476,11 @@ it("says in its review what will be empty, and applies it all the same", async (
       graph: { ...chain(tell), trigger: { type: "manual" } },
     }),
   );
+  // On the canvas too, and not as something that holds it back.
+  await expect.element(screen.getByRole("img", { name: "An info will be empty" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("img", { name: "Something is missing" }))
+    .not.toBeInTheDocument();
   const empty = screen.getByRole("region", { name: "What will be empty" });
   await expect
     .element(
@@ -1040,8 +1045,55 @@ it.each<[Omit<AutomationProblem, "step" | "message">, string]>([
   await using screen = await open(change());
   server.fails.set("apply-proposal", new AutomationGraphError({ problems: [problem] }));
   await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
-  await expect.element(screen.getByText(said)).toBeVisible();
+  await expect.element(screen.getByText(`Notify me: ${said}`)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
+});
+
+it("names the steps that a refusal is about, one on each line", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(change());
+  server.fails.set(
+    "apply-proposal",
+    new AutomationGraphError({
+      problems: [
+        { code: "required", step: "tell", detail: "message", message: "" },
+        { code: "unknownBot", step: "study", detail: "bot", message: "" },
+      ],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  const alert = screen.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  expect((alert.element() as HTMLElement).innerText.split("\n")).toEqual([
+    "Hugo étudie l'issue: This bot was deleted. Choose another one: what it had to do is kept.",
+    "Notify me: Some of its settings are still empty.",
+  ]);
+});
+
+it("keeps one line a step when its bot changes the draft that was refused", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  server.fails.set(
+    "apply-proposal",
+    new AutomationGraphError({
+      problems: ["study", "tell"].map((step) => ({
+        code: "blockedByPolicy",
+        step,
+        message: "",
+      })),
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  const said = () =>
+    (screen.getByRole("alert").element() as HTMLElement).innerText
+      .split("\n")
+      .map((line) => line.split(":")[0]);
+  await vi.waitFor(() => expect(said()).toEqual(["Hugo étudie l'issue", "Notify me"]));
+  await happens(() => {
+    server.proposal = proposed({ stamp: "s2", message: "I changed it." });
+  });
+  await expect.element(screen.getByText(/^Hugo changed this draft/).first()).toBeVisible();
+  expect(said()).toEqual(expect.arrayContaining(["Hugo étudie l'issue", "Notify me"]));
 });
 
 it("out of date, cannot be applied and asks its bot, in its thread, only when told to", async () => {

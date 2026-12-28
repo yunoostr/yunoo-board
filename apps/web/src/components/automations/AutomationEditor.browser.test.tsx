@@ -1609,7 +1609,6 @@ it("tells the steps that keep it from being turned on from those that only warn"
     .toHaveTextContent(
       "First gap: Some of its settings are still empty. Second gap: Some of its settings are still empty.",
     );
-  await expect.element(screen.getByRole("alert")).not.toHaveTextContent("Only warns");
   const cardOf = (name: RegExp) => screen.getByRole("button", { name });
   for (const name of [/^First gap/, /^Second gap/]) {
     await expect
@@ -1622,6 +1621,67 @@ it("tells the steps that keep it from being turned on from those that only warn"
   await expect
     .element(cardOf(/^Only warns/).getByRole("img", { name: "Something is missing" }))
     .not.toBeInTheDocument();
+});
+
+it("names every step that holds it back, though the server tells some of them only", async () => {
+  freshServer();
+  server.bots = [bot("juno", "Juno")];
+  const title = { ref: { step: "trigger", path: ["title"] } };
+  server.graph = {
+    trigger: { type: "manual" },
+    // Drawn in another order than they were added.
+    steps: [
+      { id: "last", title: "Rename", type: "workflow", workflow: "tidy" },
+      // A comment that will be empty, on an issue that is not named.
+      {
+        id: "both",
+        title: "Both",
+        type: "issue",
+        action: "comment",
+        project: "p",
+        issue: [],
+        body: [title],
+      },
+      { id: "gap", title: "Gap", type: "notify", message: [] },
+      { ...study, title: "Lost bot", project: "p" },
+    ],
+    links: [
+      { from: "trigger", to: "study" },
+      { from: "study", to: "gap" },
+      { from: "gap", to: "last" },
+      { from: "last", to: "both" },
+    ],
+  };
+  // Its own checks go first: the message left empty is not among them.
+  server.refuse = [
+    { code: "unknownWorkflow", step: "last", detail: "workflow", message: "" },
+    { code: "unknownBot", step: "study", detail: "bot", message: "" },
+  ];
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  const alert = screen.getByRole("alert");
+  await expect.element(alert).toBeVisible();
+  const lines = () => (alert.element() as HTMLElement).innerText.split("\n");
+  const names = () => lines().map((line) => line.split(":")[0]);
+  expect(names()).toEqual(["Lost bot", "Gap", "Rename", "Both"]);
+  expect(lines()[0]).toBe(
+    "Lost bot: This bot was deleted. Choose another one: what it had to do is kept.",
+  );
+  // It warns and it blocks: the mark is that of what blocks.
+  const both = screen.getByRole("button", { name: /^Both/ });
+  await expect.element(both.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await expect
+    .element(both.getByRole("img", { name: "An info will be empty" }))
+    .not.toBeInTheDocument();
+  // One corrected, its line goes; what the server said of the others stays.
+  await userEvent.click(screen.getByRole("button", { name: /^Gap/ }));
+  await userEvent.click(screen.getByRole("textbox", { name: "The message" }));
+  await userEvent.keyboard("Hi");
+  await vi.waitFor(() => expect(names()).not.toContain("Gap"));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[2]).toMatchObject({ message: [{ text: "Hi" }] }),
+  );
+  expect(names()).toEqual(["Lost bot", "Rename", "Both"]);
 });
 
 it("names what a call gave in words once another start is chosen", async () => {

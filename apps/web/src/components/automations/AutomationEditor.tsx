@@ -109,9 +109,15 @@ import {
   draftKeeper,
   draftSaver,
 } from "./automationDraftSaves";
-import { AutomationStepPanel, type StepMoving, useProblemText } from "./AutomationStepPanel";
+import { AutomationStepPanel, type StepMoving, useRefusalText } from "./AutomationStepPanel";
 import { isInSamePlace } from "./automationTask.logic";
-import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
+import {
+  BotThreadLink,
+  botStepRun,
+  isBotGone,
+  type StepBots,
+  useStepBots,
+} from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
 import { AutomationStuckRuns } from "./AutomationStuckRuns";
 import { AutomationUnreadable } from "./AutomationUnreadable";
@@ -357,6 +363,54 @@ export interface ProposedDraft {
   readonly onSettled: () => void;
 }
 
+/** What keeps `graph` from being turned on, as far as this screen can tell. */
+const problemsOf = (graph: AutomationGraph, bots: StepBots): ReadonlyArray<AutomationProblem> => [
+  ...automationProblems(graph, { publishing: true }),
+  // The server says it only once published: here a bot just deleted shows at once.
+  ...graph.steps.flatMap((step): ReadonlyArray<AutomationProblem> =>
+    isBotGone(bots, step)
+      ? [{ code: "unknownBot", step: step.id, detail: "bot", message: "" }]
+      : [],
+  ),
+];
+
+/** The last refusal, for as long as a step it named still holds the automation back. */
+interface Refusal {
+  /** What only the server could tell. */
+  readonly problems: ReadonlyArray<AutomationProblem>;
+  /** The steps it named. */
+  readonly steps: ReadonlyArray<string>;
+}
+const NOT_REFUSED: Refusal = { problems: [], steps: [] };
+
+/** `refusal` without the steps that no longer hold `graph` back. */
+const stillRefused = (refusal: Refusal, graph: AutomationGraph, bots: StepBots): Refusal => {
+  const holding = new Set(
+    [...problemsOf(graph, bots), ...refusal.problems].map(({ step }) => step),
+  );
+  return { ...refusal, steps: refusal.steps.filter((step) => holding.has(step)) };
+};
+
+/** The same once `before` became `next`: what the server said of a step changed since is over. */
+const refusedAfter = (
+  refusal: Refusal,
+  before: AutomationGraph,
+  next: AutomationGraph,
+  bots: StepBots,
+) => {
+  const partOf = (graph: AutomationGraph, id: string) =>
+    id === AUTOMATION_TRIGGER_ID ? graph.trigger : graph.steps.find((step) => step.id === id);
+  const problems = refusal.problems.filter(({ step }) => {
+    const part = partOf(next, step);
+    return part !== undefined && part === partOf(before, step);
+  });
+  return stillRefused({ ...refusal, problems }, next, bots);
+};
+
+/** An error of several lines, which scrolls rather than hide the canvas. */
+const ERROR_LINES =
+  "max-h-40 overflow-y-auto whitespace-pre-line text-destructive-foreground wrap-anywhere";
+
 /** The steps that use what their start never gives, but for those just added. */
 const emptySteps = (graph: AutomationGraph, fresh: ReadonlySet<string>) => {
   const empty = new Set(automationEmptyInfos(graph).map(({ step }) => step));
@@ -471,15 +525,15 @@ export function Editor(props: {
   const [conflict, setConflict] = useState(false);
   /** The last save failed: leaving would lose the change, so it asks first. */
   const [unsent, setUnsent] = useState(false);
-  /** What the server gave for refusing to apply: said, and marked on their steps. */
-  const [refused, setRefused] = useState<ReadonlyArray<AutomationProblem>>([]);
+  /** Why it was not applied: said, and marked on their steps. */
+  const [refusal, setRefusal] = useState(NOT_REFUSED);
   /** Leaving waits for a save: it says so, so the link does not look dead. */
   const [leaving, setLeaving] = useState(false);
   /** What a screen reader hears after a step is added or taken out. */
   const [announced, setAnnounced] = useState("");
   /** The card that takes the focus once the canvas is drawn again under it. */
   const focusing = useRef<string | null>(null);
-  const problemText = useProblemText();
+  const refusalText = useRefusalText();
   // Denied only once the session says so: no read-only banner while it loads.
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
@@ -653,7 +707,7 @@ export function Editor(props: {
   const change = (next: AutomationGraph, key?: string) => {
     if (readOnly) return;
     closeTrial();
-    setRefused([]);
+    setRefusal(refusedAfter(refusal, graph, next, bots));
     setUnmoved(null);
     const now = Date.now();
     const last = lastChange.current;
@@ -688,7 +742,7 @@ export function Editor(props: {
       if (found?.type !== "prompt" || !isInSamePlace(from, found)) return true;
       const next = updateStep(before, { ...found, ...to, workspaceStrategy });
       closeTrial();
-      setRefused([]);
+      setRefusal((now) => refusedAfter(now, before, next, bots));
       lastChange.current = null;
       setHistory(({ past }) => ({ past: [...past, before].slice(-HISTORY_KEPT), future: [] }));
       latest.current = next;
@@ -704,6 +758,7 @@ export function Editor(props: {
     const previous = history.past.at(-1);
     if (previous === undefined) return;
     closeTrial();
+    setRefusal(refusedAfter(refusal, graph, previous, bots));
     setHistory({ past: history.past.slice(0, -1), future: [graph, ...history.future] });
     setGraph(previous);
   };
@@ -713,11 +768,16 @@ export function Editor(props: {
     const [next, ...rest] = history.future;
     if (next === undefined) return;
     closeTrial();
+    setRefusal(refusedAfter(refusal, graph, next, bots));
     setHistory({ past: [...history.past, graph], future: rest });
     setGraph(next);
   };
 
-  const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+  const failed = (
+    result: Parameters<typeof squashAtomCommandFailure>[0],
+    /** Whether it is of what is on the canvas, not of what was published before. */
+    isOfCanvas = true,
+  ) => {
     const failure = squashAtomCommandFailure(result);
     // Changed or published from another window meanwhile: said, nothing more is saved until the
     // owner chooses, and nothing is lost.
@@ -726,28 +786,24 @@ export function Editor(props: {
       return setConflict(true);
     }
     if (isRefusedGraph(failure)) {
-      // The server's own reasons, a time zone or a project it cannot watch among them.
-      setRefused(failure.problems);
+      if (failure.problems.length === 0) return setError(gt`It cannot run like this yet.`);
+      // The server checks one thing after another and may tell only the first: with what shows
+      // here, all that holds it back is said at once.
+      const known = isOfCanvas ? problemsOf(graph, bots) : [];
+      setRefusal({
+        problems: failure.problems.filter(
+          ({ step, code }) => !known.some((each) => each.step === step && each.code === code),
+        ),
+        steps: [...new Set([...known, ...failure.problems].map(({ step }) => step))],
+      });
+      setError(null);
       // Refused, every step counts as set: one just added stays marked until it is.
       setFresh(new Set());
       // Its key is set on its start, once the draft is the owner's: the panel that says so opens.
       if (theirs && failure.problems.some(({ code }) => code === "missingKey")) {
         setSelected(AUTOMATION_TRIGGER_ID);
       }
-      // One line for each step that holds it back, by its name.
-      const lines = new Map(
-        failure.problems.map((problem) => {
-          const { step } = problem;
-          const said = problemText(problem);
-          const isNamed =
-            step === AUTOMATION_TRIGGER_ID || graph.steps.some((each) => each.id === step);
-          return [
-            `${step}:${said}`,
-            isNamed ? gt`${{ name: stepName(step) }}: ${{ problem: said }}` : said,
-          ] as const;
-        }),
-      );
-      return setError([...lines.values()].join("\n") || gt`It cannot run like this yet.`);
+      return;
     }
     setError(gt`It could not be applied.`);
   };
@@ -1384,6 +1440,7 @@ export function Editor(props: {
       return null;
     }
     let now: AutomationChanged = done.value;
+    setRefusal(NOT_REFUSED);
     setPublishedAt(now.updatedAt);
     let isOff = false;
     if (enable && !now.enabled) {
@@ -1466,7 +1523,8 @@ export function Editor(props: {
       environmentId,
       input: { id, enabled: !published.enabled, ...(held === undefined ? {} : { held }) },
     });
-    if (result._tag !== "Success") return failed(result);
+    if (result._tag !== "Success") return failed(result, sameGraph(published.graph, graph));
+    if (!published.enabled) setRefusal(NOT_REFUSED);
     setPublished(result.value);
     listed.refresh();
   };
@@ -1529,19 +1587,21 @@ export function Editor(props: {
   const nameOf = (step: AutomationStep) => text.step(step).name;
   // Nothing is held against a step just added, nor against an empty canvas.
   // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
-  const problems = [
-    ...automationProblems(graph, { publishing: true }),
-    // The server says it only once published: here a bot just deleted shows at once.
-    ...graph.steps.flatMap((step): ReadonlyArray<AutomationProblem> =>
-      isBotGone(bots, step)
-        ? [{ code: "unknownBot", step: step.id, detail: "bot", message: "" }]
-        : [],
-    ),
-  ];
-  const shown = problems.filter(
-    (problem) =>
-      (problem.code !== "noTrigger" || graph.steps.length > 0) && !fresh.has(problem.step),
+  const shown = problemsOf(graph, bots).filter(
+    ({ code, step }) =>
+      refusal.steps.includes(step) ||
+      ((code !== "noTrigger" || graph.steps.length > 0) && !fresh.has(step)),
   );
+  const holding = [...shown, ...refusal.problems];
+  /** The last thing that went wrong, or what still holds back what was refused. */
+  const told =
+    error ??
+    (refusalText(
+      graph,
+      holding.filter(({ step }) => refusal.steps.includes(step)),
+      stepName,
+    ) ||
+      null);
   const stopped = trial === null ? undefined : stoppedAt(trial);
   const stoppedStep = graph.steps.find((step) => step.id === stopped?.step);
   const silent = trial === null ? null : silentText(trial);
@@ -1556,7 +1616,7 @@ export function Editor(props: {
         : null;
   const canvasProps = {
     selected: showHistory ? null : open,
-    problems: new Set([...shown, ...refused].map((problem) => problem.step)),
+    problems: new Set(holding.map(({ step }) => step)),
     empty: new Set(emptySteps(graph, fresh).map((step) => step.id)),
     readOnly,
     ...(trial === null ? {} : { tried: triedCard(trial) }),
@@ -1825,9 +1885,7 @@ export function Editor(props: {
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
             {endedText}
-            {error === null ? null : (
-              <span className="block text-destructive-foreground">{error}</span>
-            )}
+            {told === null ? null : <span className={cn("block", ERROR_LINES)}>{told}</span>}
           </span>
           {mayWrite ? (
             <Button
@@ -1844,9 +1902,7 @@ export function Editor(props: {
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
             {gt`${{ name: botName }} changed this draft since you opened it.`}
-            {error === null ? null : (
-              <span className="block text-destructive-foreground">{error}</span>
-            )}
+            {told === null ? null : <span className={cn("block", ERROR_LINES)}>{told}</span>}
           </span>
           {isTyped && mayWrite ? (
             <Button
@@ -1874,17 +1930,15 @@ export function Editor(props: {
             <T>Take the other one</T>
           </Button>
         </div>
-      ) : error === null && unmoved === null ? null : (
+      ) : told === null && unmoved === null ? null : (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
-          <span className="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-line text-destructive-foreground wrap-anywhere">
-            {error ?? unmoved}
-          </span>
+          <span className={cn("min-w-0 flex-1", ERROR_LINES)}>{told ?? unmoved}</span>
           {unsent ? (
             <Button size="xs" variant="outline" onClick={() => void saveNow()}>
               <T>Try again</T>
             </Button>
           ) : null}
-          {error !== wayOut?.error ? null : wayOut.by === "retry" ? (
+          {told !== wayOut?.error ? null : wayOut.by === "retry" ? (
             <Button
               size="xs"
               variant="outline"
@@ -2176,7 +2230,7 @@ export function Editor(props: {
           )}
         </div>
       ) : null}
-      {!readOnly && trial === null && !reviewing && error === null ? (
+      {!readOnly && trial === null && !reviewing && told === null ? (
         <EmptyInfosNotice
           graph={graph}
           fresh={fresh}
@@ -2279,8 +2333,8 @@ export function Editor(props: {
                     internet: published.internet,
                     onHistory: () => props.onHistory(true),
                     onKeySaved: () => {
-                      setRefused(refused.filter((problem) => problem.code !== "missingKey"));
-                      if (refused.some((problem) => problem.code === "missingKey")) setError(null);
+                      const problems = refusal.problems.filter(({ code }) => code !== "missingKey");
+                      setRefusal(stillRefused({ ...refusal, problems }, graph, bots));
                     },
                   }
             }
@@ -2291,7 +2345,7 @@ export function Editor(props: {
             graph={graph}
             selected={open}
             title={selectedTitle}
-            problems={[...shown, ...refused]}
+            problems={holding}
             readOnly={readOnly}
             examples={examples}
             trial={trial}
