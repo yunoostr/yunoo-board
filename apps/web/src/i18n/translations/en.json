@@ -502,6 +502,18 @@
     ["service"],
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run is stuck: the older version it follows can no longer run."],
+        "other": [["count"], " runs are stuck: the older version they follow can no longer run."]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Meanwhile, new runs wait.",
+  "519787a8f6955151": "Meanwhile, new starts are skipped.",
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
   "23eaf78cac5dfe48": [
@@ -9665,6 +9677,8 @@
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
   "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
+  "2b2e413507cab41b": "The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.",
+  "cdfa22ad683421c5": "Your changes that are not applied yet will be published too.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "416d867bba320b95": "A tool is not installed on this computer: it cannot see what it watches.",
@@ -9954,6 +9968,9 @@
   "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop.",
   "423d85d939871060": ["Resumed at “", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Resumed at “", ["step"], "”. The steps before it were not done again."],
+  "d71adae435f3f476": "The version of the automation this run follows can no longer be read, so its steps cannot be shown.",
+  "7ac48d156d88da2f": "The run cannot go on.",
+  "fa5980d4df006cc6": "If the Yunoo it runs on is not up to date, update it first: that may be enough.",
   "3646c113ffaa8f74": "This run is no longer kept.",
   "67a966484d97b659": "This run could not be read.",
   "b5d56ba601af5621": "The automation",
@@ -10300,6 +10317,11 @@
   "faad47854fe51bdf": "Turn it on again",
   "2313bc0d4555a50c": "From then on, it runs by itself. You can pause it at any time.",
   "4decf86257c352ef": "It was decided elsewhere: there is nothing left to turn on here.",
+  "4d3ee612c6df8636": "Its steps can no longer be read, so it cannot start, nor be changed.",
+  "46f968bca10ef2ca": "The changes you were making to it can no longer be read, so it cannot be opened. It still runs as you last applied it.",
+  "c3ea8a2dc12bcc4e": "The changes you were making to it can no longer be read, so it cannot be opened. It is paused.",
+  "dd4894bf3cc10310": "Its steps, its settings and its history will be gone.",
+  "c4759485b1f82dd5": "Otherwise, you can delete it and make it again.",
   "3740d3c4485b96f5": "When an issue comes in, study it. If something is missing, ask on the issue. Otherwise, sort it and tell me.",
   "3debdc22a3a6d457": [
     "Throw “",
@@ -10764,6 +10786,7 @@
   ],
   "51a79cd943da43c5": "not started, Yunoo was off at that time",
   "a568f6c960c97825": "not started, Yunoo was off for more than twelve hours",
+  "ab3429b5d82ffda8": "not started, its version could not run at that time: it waits for the next one",
   "a9dcf87775524a46": [
     "too many changes at once in ",
     ["project"],
@@ -20883,7 +20906,10 @@
   "fc29cdce9f0c7403": "Could not load scheduled tasks",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
+  "6c1f9e87864f3770": "Any run still going on stops now.",
   "916cac37cfe13e64": "This cannot be undone.",
+  "ad312e97c0b7a734": ["Delete “", ["name"], "”?"],
+  "dda0b75fc5854fda": "Delete",
   "b0526919863fa87e": "Could not update scheduled task",
   "1c4e8f979f5fe1f0": "Listening",
   "ee29435a561b86a5": "Not scheduled",

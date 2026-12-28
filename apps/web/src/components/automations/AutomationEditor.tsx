@@ -1,6 +1,7 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { onceAgreed, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { stuckRunsText } from "@yunoo/client-runtime/workflows";
 import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
@@ -23,6 +24,7 @@ import {
   AuthOrchestrationOperateScope,
   automationWatches,
   type EnvironmentId,
+  isAutomationUnreadable,
   whileRunningOf,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
@@ -106,6 +108,8 @@ import { AutomationStepPanel, type StepMoving, useProblemText } from "./Automati
 import { isInSamePlace } from "./automationTask.logic";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { AutomationStuckRuns } from "./AutomationStuckRuns";
+import { AutomationUnreadable } from "./AutomationUnreadable";
 import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
 import { useInternetText } from "./AutomationInternet";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -1421,6 +1425,8 @@ export function Editor(props: {
   const releasing = published.enabled && (summary?.heldStarts ?? 0) > 0;
   // A project is read again later; a call past the most it keeps is refused.
   const readsRestLater = summary?.heldFull === true && readsLater(published.graph?.trigger?.type);
+  const stuck = summary === undefined ? null : stuckRunsText(summary, messages);
+  const stuckRun = summary?.stuckRuns?.runIds[0];
   /**
    * The one thing said at the top of one that is on: what keeps it from starting at all, then
    * what fills it, as it reads nothing meanwhile, then what goes on by itself.
@@ -1431,17 +1437,20 @@ export function Editor(props: {
       ? "cannotStart"
       : summary?.problem === "disconnected" || summary?.problem === "missingTool"
         ? "problem"
-        : summary?.queueFull !== undefined
-          ? "queueFull"
-          : releasing && summary?.heldFull === true
-            ? "releasing"
-            : summary?.problem === "unavailable" || summary?.problem === "waiting"
-              ? "problem"
-              : summary?.lastRun?.status === "stopped"
-                ? "lastRun"
-                : releasing
-                  ? "releasing"
-                  : null;
+        : // What fills it as long as nobody stops them.
+          stuck !== null
+          ? "stuck"
+          : summary?.queueFull !== undefined
+            ? "queueFull"
+            : releasing && summary?.heldFull === true
+              ? "releasing"
+              : summary?.problem === "unavailable" || summary?.problem === "waiting"
+                ? "problem"
+                : summary?.lastRun?.status === "stopped"
+                  ? "lastRun"
+                  : releasing
+                    ? "releasing"
+                    : null;
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) => {
     if (node.step === null) return text.trigger(graph.trigger);
@@ -1944,6 +1953,16 @@ export function Editor(props: {
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
             {said === null ? null : ` ${said}`}
+            {/* Publishing takes all of the draft: more than what stopped, when it was changed since. */}
+            {summary.cannotStart !== "publish" ? null : published.graph === null ? (
+              <span className="block">
+                {gt`The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.`}
+              </span>
+            ) : differs ? (
+              <span className="block">
+                {gt`Your changes that are not applied yet will be published too.`}
+              </span>
+            ) : null}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button
@@ -1979,6 +1998,20 @@ export function Editor(props: {
             </Button>
           ) : null}
         </div>
+      ) : null}
+      {/* Paused too: nothing else ends them. */}
+      {(notice === "stuck" || !published.enabled) &&
+      stuck !== null &&
+      stuckRun !== undefined &&
+      error === null ? (
+        <AutomationStuckRuns
+          key={stuckRun}
+          environmentId={environmentId}
+          automationId={automation.id}
+          runId={stuckRun}
+          text={stuck}
+          onOver={listed.refresh}
+        />
       ) : null}
       {/* On, but with no room for one more run: what waits, and what makes room. */}
       {notice === "queueFull" && summary?.queueFull !== undefined && error === null ? (
@@ -2246,7 +2279,7 @@ function OpenedEditor(props: EditorPageProps) {
     readonly automation: Automation;
     readonly generation: number;
   } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"unread" | "unreadable" | null>(null);
   const key = draftKey(props.environmentId, props.automationId);
   // Opened from its address, the page comes up before its server is connected: it reads then.
   const connected = useConnectedEnvironmentIds().includes(props.environmentId);
@@ -2260,7 +2293,11 @@ function OpenedEditor(props: EditorPageProps) {
         }),
       )
       .then((result) => {
-        if (result._tag !== "Success") return setFailed(true);
+        if (result._tag !== "Success") {
+          return setFailed(
+            isAutomationUnreadable(squashAtomCommandFailure(result)) ? "unreadable" : "unread",
+          );
+        }
         setOpened((current) => ({
           automation: result.value,
           generation: (current?.generation ?? 0) + 1,
@@ -2269,7 +2306,7 @@ function OpenedEditor(props: EditorPageProps) {
   };
   const reload = () => {
     setOpened(null);
-    setFailed(false);
+    setFailed(null);
     fetchFresh();
   };
   /** Read once: a reconnection does not open it again under the person's hands. */
@@ -2287,7 +2324,12 @@ function OpenedEditor(props: EditorPageProps) {
     >
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
-          {failed ? (
+          {failed === "unreadable" ? (
+            <AutomationUnreadable
+              environmentId={props.environmentId}
+              automationId={props.automationId}
+            />
+          ) : failed === "unread" ? (
             <div className="flex flex-col items-center gap-3">
               <p className="text-sm text-muted-foreground">
                 {gt`This automation could not be read.`}

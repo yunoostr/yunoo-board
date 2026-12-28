@@ -17,6 +17,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Scheduler from "effect/Scheduler";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -31,6 +32,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
+import { makeStorageHealth, StorageHealth } from "../workflows/storageWait.ts";
 import { layer as forgeLayer, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -78,7 +80,7 @@ const setup = Effect.fnUntraced(function* (
   } = {},
 ) {
   const started: Array<Started> = [];
-  /** The runs waiting their turn that were stopped. */
+  /** The runs that were stopped. */
   const cancelled: Array<string> = [];
   /** While set, a start waits on it: a start under way, for a test to cut short. */
   const gate: {
@@ -220,6 +222,11 @@ const setup = Effect.fnUntraced(function* (
             ? Effect.sync(() => void asked.answers.push(name))
             : Effect.fail(new Workflows.WorkflowInputError({ problem: asked.refusal })),
         cancelQueued: (runId) =>
+          Effect.sync(() => {
+            cancelled.push(runId);
+            return true;
+          }),
+        cancel: (runId) =>
           Effect.sync(() => {
             cancelled.push(runId);
             return true;
@@ -3341,7 +3348,8 @@ describe("a run for real while no engine can run it", () => {
         yield* sweepFor("2026-12-23T09:05:00.000Z", 90);
         assert.lengthOf(started, 0);
         assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
-        // The same try still runs once the engine can.
+        // The same try still runs once the engine can, whatever became of the draft.
+        yield* sql`UPDATE automations SET draft_json = '{}'`;
         yield* runs.runNow(tried, "test");
         assert.lengthOf(started, 1);
       }).pipe(Effect.provide(layer));
@@ -6329,7 +6337,10 @@ describe("the list of automations", () => {
         assert.strictEqual(yield* cure, "publish");
         yield* sql`UPDATE automations SET draft_json = '{}'`;
         assert.strictEqual(yield* cure, "unreadable");
-        // An older version set aside, whose runs wait, keeps the newest from nothing.
+        // Its steps cannot be changed either: the editor does not open.
+        harness.health.aside.set(tag, "broken");
+        assert.strictEqual(yield* cure, "unreadable");
+        // An older version set aside, with no run left on it, keeps the newest from nothing.
         harness.health.aside.clear();
         harness.health.aside.set(`${Automations.workflowName(id)}@0`, "broken");
         assert.isUndefined(yield* cure);
@@ -6362,6 +6373,220 @@ describe("the list of automations", () => {
           revision: draft.revision,
         });
         assert.strictEqual(yield* cure, "change");
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+});
+
+describe("an older version that cannot run", () => {
+  it.effect.each([
+    ["queue", { holds: "queue" }],
+    ["skip", { holds: "skip" }],
+    ["parallel", {}],
+  ] as const)("has its runs said, and what they do to new ones: %s", ([whileRunning, holds]) =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const id = yield* automationWith(opened("project-1"), whileRunning);
+        // Listed after it.
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(opened("project-2"), whileRunning);
+        yield* running(id, 2);
+        yield* republish(id, opened("project-2"));
+        const stuck = Effect.map(runs.list, ({ automations }) =>
+          automations.map((each) => each.stuckRuns),
+        );
+        assert.deepStrictEqual(yield* stuck, [undefined, undefined]);
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "broken");
+        assert.deepStrictEqual(yield* stuck, [
+          { runIds: ["held-0", "held-1"], ...holds },
+          undefined,
+        ]);
+        // The newest starts all the same: nothing of it is to be changed.
+        assert.isUndefined((yield* runs.list).automations[0]?.cannotStart);
+        // A run that stopped on an error gave its place back: only one that skips minds it.
+        yield* sql`UPDATE workflow_runs SET status = 'paused'`;
+        assert.deepStrictEqual(yield* stuck, [
+          {
+            runIds: ["held-0", "held-1"],
+            ...(whileRunning === "skip" ? { holds: "skip" } : {}),
+          },
+          undefined,
+        ]);
+        yield* sql`UPDATE workflow_runs SET ended_at = started_at WHERE run_id = 'held-0'`;
+        assert.deepStrictEqual((yield* stuck)[0]?.runIds, ["held-1"]);
+        yield* sql`UPDATE workflow_runs SET ended_at = started_at`;
+        assert.deepStrictEqual(yield* stuck, [undefined, undefined]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+});
+
+describe("the times of a version that cannot run", () => {
+  const hourly = { type: "interval", everyMinutes: 60 } as const;
+  const missed = Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql<{ readonly code: string; readonly kind: string; readonly count: number }>`
+      SELECT json_extract(about_json, '$.code') AS "code", kind, count
+      FROM automation_events ORDER BY event_id
+    `,
+  );
+  const publishAgain = Effect.fnUntraced(function* (id: AutomationId) {
+    const runs = yield* AutomationRuns.AutomationRuns;
+    const { draft, publishedVersion } = yield* (yield* Automations.Automations).find({ id });
+    yield* runs.publish({ id, baseVersion: publishedVersion, revision: draft.revision }, true);
+  });
+
+  it.effect.each([
+    ["it breaks", "broken", "publish", daily, "2026-12-24T08:00:00.000Z", 1],
+    ["it cannot be read", "unreadable", "publish", daily, "2026-12-24T08:00:00.000Z", 1],
+    ["a new server runs it", "broken", "server", daily, "2026-12-24T08:00:00.000Z", 1],
+    ["it runs at an interval", "broken", "publish", hourly, "2026-12-23T18:00:00.000Z", 10],
+    ["an interval not read", "unreadable", "publish", hourly, "2026-12-23T18:00:00.000Z", 10],
+  ] as const)(
+    "are not made up for once it is mended, and the history says so: %s",
+    ([, how, by, trigger, next, count]) =>
+      Effect.gen(function* () {
+        const harness = yield* setup();
+        const id = yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T07:00:00.000Z");
+          const id = yield* automationWith(trigger);
+          yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+          harness.failing.unregistered = true;
+          harness.health.aside.set(`${Automations.workflowName(id)}@1`, how);
+          if (how === "unreadable") yield* unreadable(id, "{}");
+          return id;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          for (let hour = 8; hour <= 17; hour++) {
+            yield* sweepFor(`2026-12-23T${String(hour).padStart(2, "0")}:00:00.000Z`, 1);
+          }
+          assert.lengthOf(harness.started, 0);
+          harness.failing.unregistered = false;
+          if (by === "publish") yield* publishAgain(id);
+          harness.health.aside.clear();
+          yield* sweepFor("2026-12-23T17:02:00.000Z", 5);
+          assert.lengthOf(harness.started, 0);
+          assert.deepStrictEqual(yield* missed, [{ code: "couldNotRun", kind: "missed", count }]);
+          assert.strictEqual((yield* runs.list).automations[0]?.nextRunAt, next);
+          yield* sweepFor(next, 1);
+          assert.deepStrictEqual(
+            harness.started.map((run) => run.trigger),
+            [{ trigger: { scheduledAt: next } }],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect.each(["broken", "unreadable"] as const)(
+    "are passed over by publishing, before any look at them: %s",
+    (how) =>
+      Effect.gen(function* () {
+        const harness = yield* setup();
+        const id = yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T07:00:00.000Z");
+          const id = yield* automationWith(daily);
+          yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+          if (how === "unreadable") yield* unreadable(id, "{}");
+          return id;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          harness.health.aside.set(`${Automations.workflowName(id)}@1`, how);
+          yield* at("2026-12-23T17:00:00.000Z");
+          yield* publishAgain(id);
+          harness.health.aside.clear();
+          yield* sweepFor("2026-12-23T17:00:30.000Z", 1);
+          assert.lengthOf(harness.started, 0);
+          assert.deepStrictEqual(yield* missed, [
+            { code: "couldNotRun", kind: "missed", count: 1 },
+          ]);
+          // A server that was off is another matter: it makes up for the last time, as before.
+          yield* sweepFor("2026-12-24T17:00:00.000Z", 1);
+          assert.deepStrictEqual(
+            harness.started.map((run) => run.trigger),
+            [{ trigger: { scheduledAt: "2026-12-24T08:00:00.000Z", late: true } }],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect("keep none of the others from theirs, whatever fails as they are left behind", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T07:00:00.000Z");
+        yield* automationWith(daily);
+        yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+        harness.health.aside = Object.assign(new Map([["another@1", "broken" as const]]), {
+          has: () => {
+            throw new Error("Not to be read.");
+          },
+        });
+        yield* sweepFor("2026-12-23T08:00:00.000Z", 1);
+        assert.lengthOf(harness.started, 1);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("wait for the end of an outage, which is said once", () => {
+    const logged: Array<string> = [];
+    const logs = Logger.layer([
+      Logger.make(({ logLevel, message }) => {
+        if (logLevel !== "Debug" && logLevel !== "Trace") logged.push(String([message].flat()[0]));
+      }),
+    ]);
+    return Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const id = yield* automationWith(daily);
+        yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "broken");
+        logged.length = 0;
+        yield* sql.unsafe("PRAGMA query_only = ON");
+        yield* sweepFor("2026-12-23T08:00:00.000Z", 10);
+        const [first, ...more] = logged;
+        assert.match(first ?? "", /^The database takes no writes/);
+        assert.deepStrictEqual(more, []);
+        yield* sql.unsafe("PRAGMA query_only = OFF");
+        yield* sweepFor("2026-12-23T08:10:00.000Z", 1);
+        assert.deepStrictEqual(yield* missed, [{ code: "couldNotRun", kind: "missed", count: 1 }]);
+        assert.lengthOf(harness.started, 0);
+      }).pipe(
+        Effect.provide(
+          harness.layer.pipe(
+            Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),
+            Layer.provideMerge(logs),
+          ),
+        ),
+      );
+    });
+  });
+
+  it.effect("are kept when it is mended before one comes", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T07:00:00.000Z");
+        const id = yield* automationWith(daily);
+        yield* sweepFor("2026-12-23T07:00:00.000Z", 0);
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "broken");
+        yield* sweepFor("2026-12-23T07:30:00.000Z", 1);
+        yield* publishAgain(id);
+        harness.health.aside.clear();
+        yield* sweepFor("2026-12-23T08:00:00.000Z", 1);
+        assert.lengthOf(harness.started, 1);
+        assert.deepStrictEqual(yield* missed, []);
       }).pipe(Effect.provide(harness.layer));
     }),
   );
@@ -6661,6 +6886,51 @@ describe("a version that cannot be read", () => {
           assert.isFalse(harness.started.some(({ key }) => key.includes(full)));
         }).pipe(Effect.provide(harness.layer));
       }),
+  );
+
+  it.effect("is turned on with starts it kept, without an error", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      const id = yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        yield* unreadable(id, "{}");
+        return id;
+      }).pipe(Effect.provide(harness.layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { enabled } = yield* runs.setEnabled({ id, enabled: true });
+        assert.isTrue(enabled);
+        const [line] = (yield* runs.list).automations;
+        assert.isTrue(line?.enabled);
+        assert.strictEqual(line?.heldStarts, 3);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("is deleted though its draft cannot be read either, and its runs are stopped", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      const id = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const id = yield* automationWith(opened("project-1"));
+        yield* running(id, 1);
+        yield* unreadable(id, "{}");
+        yield* (yield* SqlClient.SqlClient)`UPDATE automations SET draft_json = '{}'`;
+        return id;
+      }).pipe(Effect.provide(harness.layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        assert.deepStrictEqual(yield* runs.delete({ id }), { stoppedRuns: 1 });
+        assert.deepStrictEqual(harness.cancelled, ["held-0"]);
+        assert.deepStrictEqual((yield* runs.list).automations, []);
+        assert.strictEqual(
+          (yield* Effect.flip(runs.delete({ id })))._tag,
+          "AutomationNotFoundError",
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
   );
 
   it.effect("on again with starts it kept, leaves the list readable", () =>
@@ -7464,9 +7734,12 @@ describe("a start that keeps failing", () => {
           const turnOn = runs.setEnabled({ id, enabled: true, ...held });
           if (how === "given up") yield* turnOn;
           yield* withoutHistory(
-            how === "given up"
-              ? sweepFor("2026-12-23T09:06:00.000Z", 65)
-              : Effect.flip(turnOn).pipe(Effect.asVoid),
+            Effect.gen(function* () {
+              if (how === "given up") yield* sweepFor("2026-12-23T09:06:00.000Z", 65);
+              else if (how === "dropped") yield* Effect.flip(turnOn);
+              // Turned on all the same, what it kept waits for the next look.
+              else yield* turnOn;
+            }),
           );
           assert.strictEqual(yield* waitingIn("automation_held_starts"), 1);
           if (how === "given up") yield* sweepFor("2026-12-23T10:12:00.000Z", 1);

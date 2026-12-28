@@ -36,6 +36,7 @@ import {
   workflowRunNow,
   workflowNotDoneText,
   workflowResumeInput,
+  stuckRunsText,
   workflowRunShown,
   workflowRunToAct,
   isWorkflowAtWork,
@@ -634,6 +635,30 @@ describe("workflowNotDoneText", () => {
     expect(isWorkflowRefusal(new WorkflowRequestError({ message: "no" }))).toBe(true);
     expect(isWorkflowRefusal(new WorkflowDoubtError({ pausedAt: at(5) }))).toBe(true);
     expect(isWorkflowRefusal(new Error("No answer."))).toBe(false);
+  });
+});
+
+describe("stuckRunsText", () => {
+  it("counts them, and tells what they do to new runs only while new ones come", () => {
+    const stuck = (count: number, holds?: string, enabled = true) =>
+      stuckRunsText({
+        enabled,
+        stuckRuns: {
+          runIds: Array.from({ length: count }, (_, index) => `r${index}`),
+          ...(holds === undefined ? {} : { holds }),
+        },
+      });
+    expect(stuckRunsText({ enabled: true })).toBeNull();
+    expect(stuck(0)).toBeNull();
+    const one = "1 run is stuck: the older version it follows can no longer run.";
+    expect(stuck(1)).toBe(one);
+    expect(stuck(1, "queue")).toBe(`${one} Meanwhile, new runs wait.`);
+    expect(stuck(2, "skip")).toBe(
+      "2 runs are stuck: the older version they follow can no longer run. Meanwhile, new starts are skipped.",
+    );
+    expect(stuck(1, "queue", false)).toBe(one);
+    // A newer server may do something else with new runs: nothing is promised.
+    expect(stuck(1, "merge")).toBe(one);
   });
 });
 

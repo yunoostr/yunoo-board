@@ -4978,6 +4978,32 @@
     ["service"],
     " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " uruchomienie utknęło: starsza wersja, według której działa, nie może już działać."
+        ],
+        "few": [
+          ["count"],
+          " uruchomienia utknęły: starsza wersja, według której działają, nie może już działać."
+        ],
+        "many": [
+          ["count"],
+          " uruchomień utknęło: starsza wersja, według której działają, nie może już działać."
+        ],
+        "other": [
+          ["count"],
+          " uruchomienia utknęło: starsza wersja, według której działają, nie może już działać."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "W tym czasie nowe uruchomienia czekają.",
+  "519787a8f6955151": "W tym czasie nowe starty są pomijane.",
   "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
   "1d4e445866a39eca": [
     "Przyjęto już inną odpowiedź na „",
@@ -11862,8 +11888,13 @@
   "a109a66fc8f40ba0": "To uruchomienie zatrzymało się przed końcem.",
   "b5d56ba601af5621": "Automatyzacja",
   "1233ab3a16c68f1f": "Usunięto ją albo znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
+  "d71adae435f3f476": "Wersji automatyzacji, według której działa to uruchomienie, nie można już odczytać, więc nie da się pokazać jego kroków.",
+  "7ac48d156d88da2f": "Uruchomienie nie może być kontynuowane.",
+  "fa5980d4df006cc6": "Jeśli Yunoo, na którym działa, nie jest aktualne, najpierw je zaktualizuj: to może wystarczyć.",
   "3646c113ffaa8f74": "To uruchomienie nie jest już przechowywane.",
   "67a966484d97b659": "Nie udało się odczytać tego uruchomienia.",
+  "4d3ee612c6df8636": "Jej kroków nie można już odczytać, więc nie może się uruchomić ani zostać zmieniona.",
+  "cde6955250dd1472": "W przeciwnym razie możesz ją usunąć na komputerze i utworzyć od nowa.",
   "d4fd3a61a1912093": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, aby znów działała.",
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
   "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
@@ -12226,6 +12257,7 @@
   ],
   "51a79cd943da43c5": "nie uruchomiono, Yunoo było wtedy wyłączone",
   "a568f6c960c97825": "nie uruchomiono, Yunoo było wyłączone ponad dwanaście godzin",
+  "ab3429b5d82ffda8": "nie uruchomiono, jej wersja nie mogła wtedy działać: czeka na następny termin",
   "a9dcf87775524a46": [
     "zbyt wiele zmian naraz w ",
     ["project"],

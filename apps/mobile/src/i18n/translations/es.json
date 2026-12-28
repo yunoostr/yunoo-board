@@ -4822,6 +4822,24 @@
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución está bloqueada: la versión anterior que sigue ya no puede funcionar."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones están bloqueadas: la versión anterior que siguen ya no puede funcionar."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Mientras tanto, las nuevas ejecuciones esperan.",
+  "519787a8f6955151": "Mientras tanto, los nuevos inicios se omiten.",
   "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
   "1d4e445866a39eca": [
     "Ya se aceptó otra respuesta a «",
@@ -10882,8 +10900,13 @@
   "a109a66fc8f40ba0": "Esta ejecución se ha parado antes del final.",
   "b5d56ba601af5621": "La automatización",
   "1233ab3a16c68f1f": "Se eliminó o está en un entorno al que esta app no está conectada.",
+  "d71adae435f3f476": "La versión de la automatización que sigue esta ejecución ya no se puede leer, así que no se pueden mostrar sus pasos.",
+  "7ac48d156d88da2f": "La ejecución no puede continuar.",
+  "fa5980d4df006cc6": "Si el Yunoo en el que se ejecuta no está actualizado, actualízalo primero: puede ser suficiente.",
   "3646c113ffaa8f74": "Esta ejecución ya no se guarda.",
   "67a966484d97b659": "No se pudo leer esta ejecución.",
+  "4d3ee612c6df8636": "Sus pasos ya no se pueden leer, así que no puede iniciarse ni modificarse.",
+  "cde6955250dd1472": "Si no, puedes eliminarla desde un ordenador y volver a crearla.",
   "d4fd3a61a1912093": "Esta automatización no puede iniciarse. Publícala de nuevo para que vuelva a funcionar.",
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
   "10d111f3bca5e174": "Esta automatización no puede iniciarse. Publícala de nuevo antes de activarla.",
@@ -11207,6 +11230,7 @@
   ],
   "51a79cd943da43c5": "no se inició, Yunoo estaba apagado en ese momento",
   "a568f6c960c97825": "no se inició, Yunoo estuvo apagado más de doce horas",
+  "ab3429b5d82ffda8": "no iniciada, su versión no podía ejecutarse a esa hora: espera a la próxima",
   "a9dcf87775524a46": [
     "demasiados cambios a la vez en ",
     ["project"],

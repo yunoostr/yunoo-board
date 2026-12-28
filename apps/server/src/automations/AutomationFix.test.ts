@@ -186,7 +186,11 @@ const served = Effect.fnUntraced(function* <A, E>(
           Layer.provide(NodeCrypto.layer),
         ),
       ),
-      Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+      Layer.provide(
+        Layer.mock(WorkflowDefinitions)({
+          health: Effect.succeed({ stopped: false, aside: new Map() }),
+        }),
+      ),
       Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),
     );
     return yield* Effect.provide(use, server);
@@ -301,6 +305,14 @@ it.effect("a refused comment is corrected for its run only, and the run goes on"
         project: "project-1",
         values: { item: opened.url, body: "Texte refusé" },
       });
+      // The step is one of the version that runs, whatever became of the draft.
+      const sql = yield* SqlClient.SqlClient;
+      const [kept] = yield* sql<{ readonly draft: string }>`
+        SELECT draft_json AS draft FROM automations
+      `;
+      yield* sql`UPDATE automations SET draft_json = '{}'`;
+      assert.deepStrictEqual(yield* fixes.stepToFix(pause), known);
+      yield* sql`UPDATE automations SET draft_json = ${kept?.draft ?? ""}`;
       assert.deepInclude(known.item, { name: "VEL-1", title: "Export vide" });
       assert.notProperty(known, "isApproved");
 
