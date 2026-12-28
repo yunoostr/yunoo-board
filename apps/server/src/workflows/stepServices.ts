@@ -6,10 +6,14 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { WorkflowEngine } from "effect/workflow";
 
 import { checkOptions } from "./options.ts";
 import { type StepReferences, stepReferences } from "./runReferences.ts";
@@ -169,7 +173,25 @@ export class EngineLink extends Context.Service<
     readonly inFlight: InFlight;
   }
 >()("yunoo/workflows/stepServices/EngineLink") {}
+
+/** One replay of a run's body: the engine makes another each time it wakes the run. */
+export type Replay = WorkflowEngine.WorkflowInstance["Service"];
+
 export interface InFlight {
+  /**
+   * Runs one action of a step in a fiber of its own. The engine wakes a run by cutting its body
+   * short, and whatever runs in it: the action goes on, and the next replay joins it here.
+   */
+  readonly apart: <A, E, R>(
+    at: { readonly runId: string; readonly action: string; readonly replay: Replay },
+    effect: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<A, E, R>;
+  /** The body has what the action gave, or lost interest in it: it is cut if it still runs. */
+  readonly done: (runId: string, action: string) => Effect.Effect<void>;
+  /** Cuts what the run left running, but for what `except` asked for: its next replay joins that. */
+  readonly doneAll: (runId: string, except?: Replay) => Effect.Effect<void>;
+  /** Whether `replay` asked for an action whose result it does not have. */
+  readonly isAsked: (runId: string, replay: Replay) => boolean;
   readonly track: <A, E, R>(
     runId: string,
     step: string,
@@ -181,10 +203,64 @@ export interface InFlight {
   readonly settled: (runId: string) => Effect.Effect<void>;
 }
 
+interface Apart {
+  readonly fiber: Fiber.Fiber<unknown, unknown>;
+  /** The last one that asked for it. */
+  replay: Replay;
+}
+
 // A step cannot be interrupted, so whatever cleans up after a cancelled run waits for it here.
-const makeInFlight = (): InFlight => {
+const makeInFlight = (scope: Scope.Scope): InFlight => {
+  // What each action gave stays here until a body has it, which is once the engine has stored it.
+  const actions = new Map<string, Map<string, Apart>>();
+  const forget = (runId: string, action: string) => {
+    const ofRun = actions.get(runId);
+    ofRun?.delete(action);
+    if (ofRun?.size === 0) actions.delete(runId);
+  };
+  const done = (runId: string, action: string) =>
+    Effect.suspend(() => {
+      const fiber = actions.get(runId)?.get(action)?.fiber;
+      forget(runId, action);
+      return fiber === undefined ? Effect.void : Fiber.interrupt(fiber);
+    });
   const running = new Map<string, { steps: Array<string>; idle: Deferred.Deferred<void> }>();
   return {
+    apart: <A, E, R>(
+      { runId, action, replay }: Parameters<InFlight["apart"]>[0],
+      effect: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const kept = actions.get(runId)?.get(action);
+          if (kept !== undefined) {
+            kept.replay = replay;
+            // Kept under the name of this action, so it gives what this action gives.
+            return yield* restore(Fiber.join(kept.fiber as Fiber.Fiber<A, E>));
+          }
+          const fiber = yield* Effect.forkIn(restore(effect), scope, { startImmediately: true });
+          const ofRun = actions.get(runId) ?? new Map<string, Apart>();
+          actions.set(runId, ofRun.set(action, { fiber, replay }));
+          // A failure is not kept: its run is paused, and once resumed it runs the action again.
+          fiber.addObserver((exit) => {
+            if (Exit.isFailure(exit) && actions.get(runId)?.get(action)?.fiber === fiber) {
+              forget(runId, action);
+            }
+          });
+          return yield* restore(Fiber.join(fiber));
+        }),
+      ),
+    done,
+    doneAll: (runId, except) =>
+      Effect.suspend(() =>
+        Effect.forEach(
+          [...(actions.get(runId) ?? [])].filter(([, { replay }]) => replay !== except),
+          ([action]) => done(runId, action),
+          { discard: true },
+        ),
+      ),
+    isAsked: (runId, replay) =>
+      [...(actions.get(runId)?.values() ?? [])].some((kept) => kept.replay === replay),
     track: (runId, step, effect) =>
       Effect.acquireUseRelease(
         Effect.sync(() => {
@@ -212,11 +288,14 @@ const makeInFlight = (): InFlight => {
   };
 };
 
-export const layerEngineLink = Layer.sync(EngineLink, () => ({
-  current: undefined,
-  unsaid: new Map<string, Beside>(),
-  inFlight: makeInFlight(),
-}));
+export const layerEngineLink = Layer.effect(
+  EngineLink,
+  Effect.map(Effect.scope, (scope) => ({
+    current: undefined,
+    unsaid: new Map<string, Beside>(),
+    inFlight: makeInFlight(scope),
+  })),
+);
 
 const engineOf = (link: EngineLink["Service"]) =>
   link.current === undefined
