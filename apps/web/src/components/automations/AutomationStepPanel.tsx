@@ -1328,7 +1328,7 @@ const readPaths = Schema.decodeUnknownOption(
 );
 
 /** Which infos a step uses that what starts the automation never gives, and what to do about it. */
-export function useEmptyInfoText() {
+function useEmptyInfoText() {
   const gt = useGT();
   const locale = useLocale();
   const infoName = useInfoNames();

@@ -10,6 +10,7 @@ import {
   type AutomationInboxChange,
   type AutomationInboxList,
   type AutomationValue,
+  isAutomationReferencePart,
   EnvironmentId,
   type IssueDetail,
   IssueOperationError,
@@ -4607,7 +4608,7 @@ it.effect("a run that starts while its automation is deleted is stopped too", ()
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-/** What a comment step on `target` says, with the title of what started the run in it. */
+/** What a comment step on `target` says; on what started the run, with its title in it. */
 const commentOn = (target: AutomationValue, project = "project-1") =>
   ({
     id: "say",
@@ -4616,7 +4617,9 @@ const commentOn = (target: AutomationValue, project = "project-1") =>
     action: "comment",
     project,
     issue: target,
-    body: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+    body: target.some(isAutomationReferencePart)
+      ? [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }]
+      : text("Bonjour"),
   }) as const;
 
 it.effect.each([
@@ -5856,13 +5859,15 @@ it.effect("a workflow is not started on what does not fit, and waits for a perso
     );
     const files: Array<WorkflowDefinition> = [strict as WorkflowDefinition];
     const { boot, storage } = yield* harness(undefined, undefined, undefined, files as never);
-    const id = yield* automationWith(
-      givesReport([
+    // Started by hand, it has no time it was due at.
+    const id = yield* automationWith({
+      ...givesReport([
         { text: '{"title":' },
-        { ref: { step: "trigger", path: ["title"] } },
+        { ref: { step: "trigger", path: ["scheduledAt"] } },
         { text: ',"count":"hunter2"}' },
       ]),
-    ).pipe(Effect.provide(storage));
+      trigger: { type: "interval", everyMinutes: 527_040 },
+    }).pipe(Effect.provide(storage));
     const runId = yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
