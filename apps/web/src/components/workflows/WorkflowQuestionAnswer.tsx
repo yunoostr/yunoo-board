@@ -9,6 +9,7 @@ import {
   workflowAnswerHeldText,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
+  workflowPausedQuestionText,
   type WorkflowQuestionChoice,
 } from "@yunoo/client-runtime/workflows";
 import {
@@ -40,6 +41,8 @@ export function WorkflowQuestionAnswer(props: {
    * message over the page says it, except when the question stays open.
    */
   readonly outlivesQuestion?: boolean;
+  /** Its run is paused, so an answer is not all it needs to go on. */
+  readonly isPaused: boolean;
   /** The question no longer waits: what it said stays, with no choice left to make. */
   readonly isClosed?: boolean;
   /** The server took the answer, and the person is still here. */
@@ -159,6 +162,9 @@ export function WorkflowQuestionAnswer(props: {
           ))}
         </div>
       )}
+      {props.isPaused && !isOver ? (
+        <p className="mt-2 text-sm text-muted-foreground">{workflowPausedQuestionText(m)}</p>
+      ) : null}
       {canChoose ? (
         <div className="mt-2.5 flex flex-wrap items-start gap-2">
           {view.choices.map((choice, index) => (

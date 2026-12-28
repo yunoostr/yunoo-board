@@ -8,6 +8,7 @@ import {
   workflowAnswerHeldText,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
+  workflowPausedQuestionText,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
 } from "@yunoo/client-runtime/workflows";
@@ -34,6 +35,8 @@ export function WorkflowQuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
   readonly canAnswer: boolean;
+  /** Its run is paused, so an answer is not all it needs to go on. */
+  readonly isPaused: boolean;
   /** Nothing can be sent for now, which the screen says. */
   readonly isHeld?: boolean;
   /** Null where this device cannot open the question's thread. */
@@ -128,6 +131,9 @@ export function WorkflowQuestionCard(props: {
           onPress={() => void tryOpenExternalUrl(link.url)}
         />
       ))}
+      {props.isPaused ? (
+        <Text className="text-sm text-foreground-muted">{workflowPausedQuestionText(m)}</Text>
+      ) : null}
       <View className="gap-2 pt-1">
         {view.choices.map((choice, index) => (
           <View key={choice.value} className="gap-1">

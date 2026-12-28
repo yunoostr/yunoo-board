@@ -408,6 +408,35 @@ const asking = {
   questions: [question],
 } as never;
 
+it.each(["with its steps", "before they are read"])(
+  "a paused run that asks shows how to resume it once, beside its question, %s",
+  async (when) => {
+    const paused = { ...run, detail: WORKFLOW_RUN_CUT_OFF };
+    const [step] = unsure.steps;
+    const steps: ReadonlyArray<WorkflowStep> = [
+      { ...step!, name: "read", status: "completed", detail: null, failure: undefined },
+      {
+        ...step!,
+        name: question.name,
+        kind: "ask",
+        status: "running",
+        detail: null,
+        failure: undefined,
+        endedAt: null,
+      },
+    ];
+    const detail = when === "with its steps" ? { ...unsure, run: paused, steps } : null;
+    await using screen = await feed({ detail, shown: paused, questions: [question] });
+    await expect.element(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+    await expect.element(screen.getByText(/goes on once it is resumed too/)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Resume" })).toHaveLength(1);
+    await expect.element(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+    await screen.rerender(view({ ...paused, status: "waiting", detail: "asks ok" }, [question]));
+    await expect.element(screen.getByText(/goes on once it is resumed too/)).toHaveLength(0);
+    await expect.element(screen.getByRole("button", { name: "Publish" })).toBeVisible();
+  },
+);
+
 it("says in the question, whole, why its run cannot take the answer now", async () => {
   server.isHeld = true;
   try {

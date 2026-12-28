@@ -417,12 +417,16 @@ export function WorkflowRunFeed({
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
   );
+  const pauseCard = () =>
+    pausedAt === null
+      ? pause(null, run.pauses, run.detail)
+      : pause(pausedAt.name, pausedAt.attempts, pausedAt.detail ?? run.detail);
   const beatCard = (beat: WorkflowBeat) => {
     if (beat === pausedAt) {
       // The step's own card stays, so its transcript can be read before resuming.
       return (
         <div className="flex flex-col gap-3">
-          {pause(beat.name, beat.attempts, beat.detail ?? run.detail)}
+          {pauseCard()}
           {stepCard(beat)}
         </div>
       );
@@ -563,6 +567,13 @@ export function WorkflowRunFeed({
     Boolean(detail.error) ||
     feed === null ||
     (feed.length === 0 && run.status === "paused" && loose.length === 0);
+  // The panel is taken by what led up to the question: the way to resume is said beside it.
+  const isPauseAbove =
+    !withoutSteps &&
+    run.status === "paused" &&
+    node.questions.length > 0 &&
+    shown !== "pause" &&
+    (shownBeat === undefined || shownBeat !== pausedAt);
 
   return (
     <>
@@ -673,11 +684,12 @@ export function WorkflowRunFeed({
             {/* A question the run already asks is answerable without its step history. */}
             {run.status === "paused" ? (
               <div className="mt-4 border-t border-border pt-4">
-                <div className="max-w-2xl">{pause(null, run.pauses, run.detail)}</div>
+                <div className="max-w-2xl">{pauseCard()}</div>
               </div>
             ) : null}
           </>
         ) : null}
+        {isPauseAbove ? <div className="mt-4 max-w-3xl">{pauseCard()}</div> : null}
         {/* Above the steps, so a waiting question is read at full width without scrolling to it.
             One element whether or not the steps are there: a card made again when they arrive
             loses focus and forgets an answer it is still sending. */}
@@ -687,6 +699,7 @@ export function WorkflowRunFeed({
               <WorkflowQuestionCard
                 environmentId={environmentId}
                 question={question}
+                isPaused={run.status === "paused"}
                 onOpenThread={onOpenThread}
               />
             ) : (
@@ -735,7 +748,7 @@ export function WorkflowRunFeed({
               ) : shownQuick !== undefined && shownQuick.kind === "quick" ? (
                 <WorkflowQuickStepsCard row={shownQuick} />
               ) : asking ? null : focus === "pause" ? (
-                pause(null, run.pauses, run.detail)
+                pauseCard()
               ) : focus === "end" ? (
                 <FeedCard tone={run.status === "completed" ? "done" : "plain"}>
                   <CardHead
@@ -2082,10 +2095,12 @@ function DecisionLink({
 function WorkflowQuestionCard({
   environmentId,
   question,
+  isPaused,
   onOpenThread,
 }: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
+  readonly isPaused: boolean;
   readonly onOpenThread: (thread: WorkflowThreadTarget) => void;
 }) {
   const view = readWorkflowQuestion(question);
@@ -2115,6 +2130,7 @@ function WorkflowQuestionCard({
       <WorkflowQuestionAnswer
         environmentId={environmentId}
         question={question}
+        isPaused={isPaused}
         aside={
           question.thread === null || !reachable ? null : (
             <button

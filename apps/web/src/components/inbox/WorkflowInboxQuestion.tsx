@@ -100,6 +100,7 @@ export function WorkflowInboxDetail(props: {
           <WorkflowQuestionAnswer
             environmentId={environmentId}
             question={item.question}
+            isPaused={item.run.status === "paused"}
             size="default"
             outlivesQuestion
             isClosed={props.closed}

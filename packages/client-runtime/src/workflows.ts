@@ -1371,6 +1371,12 @@ export const workflowPausedDetail = (detail: string, resolve: M = mFallback): st
 export const isWorkflowRunCutOff = (run: Pick<WorkflowRun, "status" | "detail">) =>
   run.status === "paused" && run.detail === WORKFLOW_RUN_CUT_OFF;
 
+/** Said beside a question of a paused run, whose answer alone does not make it go on. */
+export const workflowPausedQuestionText = (resolve: M = mFallback): string =>
+  resolve(
+    msg("This run is paused: your answer is kept, and the run goes on once it is resumed too."),
+  );
+
 /** Said of an answer the server did not take, once its question `title` takes no other. */
 export const workflowAnswerNotTakenText = (
   { title, isAnswered }: { readonly title: string; readonly isAnswered: boolean },

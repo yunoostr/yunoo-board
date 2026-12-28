@@ -243,6 +243,17 @@ it("sends one answer for two taps, and says what was answered once the question 
   });
 });
 
+it("does not say that a paused run goes on for its answer alone", async () => {
+  const runs = [{ runId: "r1", workflow: "publication", status: "paused" } as WorkflowRun];
+  await lists(asking({ runs }));
+  using screen = open();
+  expect(screen.text()).toContain("the run goes on once it is resumed too");
+  await screen.tap("Publish");
+  await lists(asking({ runs, questions: [] }));
+  expect(screen.text()).toContain("You answered “Publish”. The run is paused: open it and resume");
+  expect(screen.text()).not.toContain("The workflow goes on.");
+});
+
 it("asks for a reason first, and keeps what was typed when another answer came before", async () => {
   using screen = open();
   await screen.tap("Wait");

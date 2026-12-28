@@ -121,7 +121,9 @@ export function WorkflowQuestionPage(props: {
           <Text accessibilityLiveRegion="polite" textRole="body" className="text-foreground-muted">
             {answered === null
               ? gt`This question no longer waits for you.`
-              : gt`You answered “${{ choice: answered }}”. The workflow goes on.`}
+              : run.status === "paused"
+                ? gt`You answered “${{ choice: answered }}”. The run is paused: open it and resume it for it to go on.`
+                : gt`You answered “${{ choice: answered }}”. The workflow goes on.`}
           </Text>
           {/* What was typed and not sent can still be read and copied. */}
           {answered !== null || reason === null || reason.text.trim() === "" ? null : (
@@ -140,6 +142,7 @@ export function WorkflowQuestionPage(props: {
           <WorkflowQuestionCard
             environmentId={environmentId}
             question={question}
+            isPaused={run.status === "paused"}
             canAnswer={canAnswer || held !== null}
             isHeld={held !== null}
             onOpenThread={null}
