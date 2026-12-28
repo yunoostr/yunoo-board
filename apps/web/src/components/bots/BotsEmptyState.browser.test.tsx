@@ -55,6 +55,8 @@ it("shows nothing in the sidebar until the bots are loaded", async () => {
     </SidebarProvider>,
   );
   expect(pending.container.textContent).not.toContain("Nobody here");
+  // Gone first: drawn again, it would shift the next screen, which is found by its place.
+  await pending.unmount();
   bots.loaded = true;
   await using loaded = await render(
     <SidebarProvider>
