@@ -46,7 +46,7 @@ export default workflow(
 
 - `yunoo`, `Effect`, `Schema`, and `Option` are globals - no imports needed.
 - Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; edits to them reload the workflows that import them).
-- **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
+- **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs. If a version cannot be loaded (its file is broken, empty or gone), its unfinished runs wait, however long it takes, and go on where they were once it is back. They can be stopped meanwhile.
 
 ## CLI commands
 
