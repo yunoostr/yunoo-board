@@ -20,7 +20,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
-import { useEnvironmentQuery } from "../../state/query";
+import { type EnvironmentQueryView, useEnvironmentQuery } from "../../state/query";
 import { StepMark, type StepTone, usePalette } from "../workflows/WorkflowTimeline";
 import { type LineTone, useMoments, useOpening } from "./automationRunText";
 
@@ -220,7 +220,7 @@ export function HistoryPages<Entry extends HistoryEntry, Data, Failure>(
     /** Under its oldest entry, once there is no older one to show. */
     readonly endText?: (oldest: HistoryPage<Entry>) => string | null;
     /** Why there is nothing left to read, from how reading the latest failed. */
-    readonly goneText?: (failure: Failure | null) => string | null;
+    readonly goneText?: (failure: EnvironmentQueryView<Data>["failure"]) => string | null;
     /** Over the entries, from what the latest read gave. */
     readonly top?: (latest: Data) => ReactNode;
   },

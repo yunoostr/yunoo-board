@@ -20,6 +20,7 @@ import {
   isPausedAutomation,
   useAutomations,
 } from "../../state/automations";
+import { useMachineCodeWorkflows } from "../../state/code-workflows";
 import { useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
@@ -28,6 +29,7 @@ import { AutomationIcon } from "./AutomationIcon";
 import { useApprovalLine, useAutomationLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
+import { CodeWorkflowRows, countOf } from "./CodeWorkflowRows";
 
 type Show = "all" | "active" | "paused";
 
@@ -172,6 +174,9 @@ function Machine(props: {
       ? automationEnvironment.list({ environmentId: machine.environmentId, input: {} })
       : null,
   );
+  // Nothing pauses a workflow written in code: it is among what is active.
+  const codeCount = countOf(useMachineCodeWorkflows(machine.environmentId));
+  const withCode = show !== "paused";
   const note = (text: string, isWarning = false) => (
     <Text
       textRole="footnote"
@@ -213,13 +218,20 @@ function Machine(props: {
               onRefresh={listed.refresh}
             />
           ))}
-          {shown.length > 0
+          {shown.length > 0 || (withCode && codeCount > 0)
             ? null
-            : machine.list.automations.length > 0
+            : machine.list.automations.length + codeCount > 0
               ? note(gt`No automation matches.`)
               : note(gt`Nothing runs yet. Create an automation on a computer, and it shows here.`)}
         </>
       )}
+      {withCode ? (
+        <CodeWorkflowRows
+          environmentId={machine.environmentId}
+          label={machine.label}
+          withFiles={show === "all"}
+        />
+      ) : null}
     </View>
   );
 }
