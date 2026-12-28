@@ -3701,12 +3701,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               (thread) => (thread.settledOverride === "settled") !== settles,
             );
             if (!checkThreadOperations(targets, true)) return;
-            const coSettlingKeys = new Set(targets.map(threadShellKey));
-            for (const thread of targets) {
-              const ref = scopeThreadRef(thread.environmentId, thread.id);
-              if (settles) attemptSettle(ref, { coSettlingKeys });
-              else attemptUnsettle(ref);
-            }
+            const refs = targets.map((thread) => scopeThreadRef(thread.environmentId, thread.id));
+            if (settles) void settleTogether(refs);
+            else refs.forEach(attemptUnsettle);
             return;
           }
           case "rename":
