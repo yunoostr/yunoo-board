@@ -240,6 +240,8 @@ import * as UsageService from "./usage/UsageService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as WorkflowFilesConsent from "./workflows/WorkflowFilesConsent.ts";
+import * as WorkflowFilesConsentWrites from "./workflows/WorkflowFilesConsentWrites.ts";
 import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
@@ -783,7 +785,13 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
   // The secrets it withholds are the same for the runs, their inbox and their history.
   Layer.provideMerge(MilestoneHub.layer.pipe(Layer.provideMerge(KnownSecrets.layer))),
-  Layer.provideMerge(Layer.merge(layerTaskFolders, LayoutCommandApprovalWrites.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      layerTaskFolders,
+      LayoutCommandApprovalWrites.layer,
+      WorkflowFilesConsentWrites.layer.pipe(Layer.provideMerge(WorkflowFilesConsent.layer)),
+    ),
+  ),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   // Settlement registers queued settle scripts in PendingSettleScripts; storage cleanup reads them.
   Layer.provideMerge(

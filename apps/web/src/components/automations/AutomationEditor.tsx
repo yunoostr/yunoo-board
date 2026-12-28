@@ -47,6 +47,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment, useAutomationProposals } from "~/state/automations";
 import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -83,7 +84,13 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
-import { readsLater, useLostText, useQueueFullText, useReleasingText } from "./automationHeld";
+import {
+  readsLater,
+  useLostText,
+  useQueueFullText,
+  useReleasingText,
+  type Waiting,
+} from "./automationHeld";
 import {
   afterSaves,
   ANSWER_WITHIN_MS,
@@ -422,6 +429,10 @@ export function Editor(props: {
   const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
   const navigate = useNavigate();
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
+  const readList = useAtomQueryRunner(automationEnvironment.list, {
+    reportFailure: false,
+    refresh: true,
+  });
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
   const lostText = useLostText();
@@ -1203,19 +1214,30 @@ export function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
-  const lost = lostText({
-    summary,
-    published: published.graph,
-    listed:
-      (starts.findLast(({ at }) => at <= (summary?.updatedAt ?? "")) ?? starts[0])?.trigger ?? null,
-    next: graph,
-  });
+  const lostBy = (told: Waiting | undefined) =>
+    lostText({
+      summary: told,
+      published: published.graph,
+      listed:
+        (starts.findLast(({ at }) => at <= (told?.updatedAt ?? "")) ?? starts[0])?.trigger ?? null,
+      next: graph,
+    });
+  const said = lostBy(summary);
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy || moving !== null) return null;
     setBusy(true);
-    const reach = await internetText({ id, internet: published.internet }, graph);
+    // Read now when it would drop what waits: the list on screen may be half a minute old.
+    const drops = lostBy({ ...summary, heldStarts: 1, waitingCalls: 1 }) !== null;
+    const [reach, told] = await Promise.all([
+      internetText({ id, internet: published.internet }, graph),
+      drops ? answeredWithin(readList({ environmentId, input: {} }), ANSWER_WITHIN_MS, null) : null,
+    ]);
     setBusy(false);
+    const lost =
+      told?._tag === "Success"
+        ? lostBy(told.value.automations.find((each) => each.id === id))
+        : said;
     if (lost !== null || reach !== null) {
       // Over a version nobody can read, there are no changes to tell: it is published again.
       const isAgain = published.graph === null;
@@ -1876,7 +1898,7 @@ export function Editor(props: {
               : summary.cannotStart === "publish"
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
-            {lost === null ? null : ` ${lost}`}
+            {said === null ? null : ` ${said}`}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button

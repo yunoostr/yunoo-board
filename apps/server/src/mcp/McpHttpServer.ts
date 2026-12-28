@@ -90,6 +90,7 @@ import * as ProjectHandlers from "./toolkits/project/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
+import * as WorkflowFilesConsent from "../workflows/WorkflowFilesConsent.ts";
 import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
 import * as WorkflowHandlers from "./toolkits/workflow/handlers.ts";
 import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
@@ -370,10 +371,16 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
-  const settingsFlags = serverSettings.getSettings.pipe(
-    Effect.map((settings) => ({
+  // A server without it runs no workflow file.
+  const workflowFiles = yield* Effect.serviceOption(WorkflowFilesConsent.WorkflowFilesConsent);
+  const workflowsAllowed = Option.match(workflowFiles, {
+    onNone: () => Effect.succeed(false),
+    onSome: (consent) => consent.isAllowed,
+  });
+  const settingsFlags = Effect.zip(serverSettings.getSettings, workflowsAllowed).pipe(
+    Effect.map(([settings, workflows]) => ({
       linkedEnvironments: settings.linkedEnvironmentsEnabled,
-      workflows: settings.workflowsEnabled,
+      workflows,
       threadGroups: settings.threadGroupsEnabled,
       automations: settings.automationsEnabled,
     })),
@@ -1809,7 +1816,7 @@ export const layerMilestoneEvents = Layer.effectDiscard(
     for (const options of events.threads) {
       yield* McpServer.registerEvent({ ...options, annotations });
     }
-    // Listed only while Labs → Workflows is on, since no run can reach them otherwise.
+    // Listed only while a person allows the workflow files, since no run can reach them otherwise.
     const workflowAnnotations = Context.make(
       McpSchema.EnabledWhen,
       McpInvocationContext.hiddenUnlessWorkflowEvents,

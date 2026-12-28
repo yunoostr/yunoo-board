@@ -10672,7 +10672,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Aufrufe ihrer Adresse starten sie nicht mehr.",
+  "ef6c2af031bc1d5c": "Ihre Adresse wird gelöscht: Aufrufe an sie starten diese Aufgabe nicht mehr.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -19956,7 +19956,6 @@
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "aed000dcd004e06f": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "b43641ed4dc3539a": "Workflows",
   "47f61db9b8e78955": "Führen Sie Schritt für Schritt gebaute Automatisierungen auf diesem Server aus: zu einer Uhrzeit, in einem Intervall oder von Hand. Solange es aus ist, startet keine, und laufende halten beim nächsten Schritt an, bis es wieder an ist.",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
@@ -25151,5 +25150,57 @@
     ["workflow"],
     "“ arbeitet vielleicht noch auf ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Verzeichnisses dieses Servers aus. Du liest die Dateien, bevor du sie erlaubst. Solange das aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "2e58eaf7e47c6c64": ["Workflows auf ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Workflow-Dateien von ", ["name"], " prüfen"],
+  "3f09830f031bb8ec": ["Workflows auf ", ["name"], " stoppen"],
+  "ca84e82984e39c3b": ["Workflows auf ", ["name"], " stoppen?"],
+  "5b360fde63e58856": "Dateien prüfen",
+  "332135eef2e0cf8e": "Stoppen…",
+  "34950cb28f0c648e": "Laufende Läufe halten an, wo sie gerade sind, und ein Agent, der schon arbeitet, beendet seinen Zug. Kein Zeitplan startet einen Lauf, und ein Lauf, der auf deine Antwort wartet, kann sie nicht annehmen. Nichts wird gelöscht: Sobald du die Dateien wieder erlaubst, laufen sie weiter, und ein abgebrochener Schritt beginnt von vorn.",
+  "11a0509575e7f5dd": "Workflows stoppen",
+  "e59de754be1a0f64": "Die Workflow-Dateien konnten nicht gelesen werden",
+  "519eb91af49f4b60": [["organization"], " hält Workflows auf ", ["name"], " ausgeschaltet."],
+  "4b32b4b541f7fbb0": ["Workflow-Dateien auf ", ["name"], " laufen lassen?"],
+  "fa04db605a873228": "Workflow-Dateien",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nicht beendeter Lauf geht weiter."],
+        "other": [["count"], " nicht beendete Läufe gehen weiter."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Diese Dateien sind Code. Sind sie erlaubt, können sie auf diesem Computer alles, was du dort kannst: Dateien lesen und ändern, das Netzwerk nutzen, Agenten starten. Bis dahin läuft keine davon.",
+  "1356656a5931468f": "Die Dateien haben sich geändert, seit du sie gelesen hast",
+  "e7210ef24fe3f63f": "Es wurde nichts erlaubt. Hier sind sie, wie sie jetzt sind: Lies sie noch einmal.",
+  "064c2ca5c5641c92": "Ordner:",
+  "2d63fb4779c9bec9": "Verweist auf:",
+  "3d104a68db55b4da": "Dieser Ordner kann nicht gelesen werden",
+  "c1f2d492bfd39ea0": "Er kann erst erlaubt werden, wenn seine Dateien hier gezeigt werden können.",
+  "43a11d8d2395d91f": "Es gibt noch keine Workflow-Datei.",
+  "f7ed9a0edd1c6810": "Wenn du sie erlaubst",
+  "a040e78a2ed20bce": "Jede Datei, die später in diesen Ordner kommt oder geändert wird, läuft ebenfalls, ohne dass du noch einmal gefragt wirst, auch wenn ein Agent sie geschrieben hat.",
+  "efd5bd4d73c47888": "Eine Datei kann weiteren Code von diesem Computer laden, der hier nicht gezeigt wird.",
+  "b83629296916bee7": "Die Zeitpläne in diesen Dateien starten. Einer, der in der Zwischenzeit fällig war, kann sofort loslaufen.",
+  "e4bd04a6b04b38a4": "Nicht beendete Läufe gehen weiter.",
+  "05919f4ef01d04b9": [
+    "Du kannst sie jederzeit stoppen unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Einstellungen → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
+  "62a5418abf797a2b": "Diesen Ordner erlauben",
+  "cef1325e8426fc2e": "Diese Dateien erlauben",
+  "fc85329d00b8a7af": "Ordner neu lesen",
+  "59b61e6e807372cb": "Diese Datei kann gerade nicht gelesen werden. Wenn du den Ordner erlaubst, läuft sie, sobald sie lesbar ist.",
+  "c3c3b9b206d61cd9": "Diese Datei ist länger als das, was gezeigt wird. Öffne sie auf diesem Computer, um den Rest zu lesen."
 }

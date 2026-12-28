@@ -10496,7 +10496,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Anrop till dess adress startar den inte längre.",
+  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],
@@ -19683,7 +19683,6 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
-  "aed000dcd004e06f": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns Yunoo-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
   "b43641ed4dc3539a": "Arbetsflöden",
   "47f61db9b8e78955": "Kör automatiseringar som byggts steg för steg på den här servern: vid en tid, med ett intervall eller manuellt. När det är avstängt startar ingen, och pågående stannar vid nästa steg tills det slås på igen.",
   "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
@@ -24851,5 +24850,57 @@
     ["workflow"],
     "” kanske fortfarande arbetar på ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Kör arbetsflöden i flera steg från filer i mappen workflows i den här serverns Yunoo-katalog. Du läser filerna innan du tillåter dem. När det är avstängt körs inget i mappen; körningar väntar tills det slås på igen.",
+  "2e58eaf7e47c6c64": ["Arbetsflöden på ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Granska arbetsflödesfilerna på ", ["name"]],
+  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
+  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
+  "5b360fde63e58856": "Granska filer",
+  "332135eef2e0cf8e": "Stoppa…",
+  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
+  "11a0509575e7f5dd": "Stoppa arbetsflöden",
+  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
+  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
+  "fa04db605a873228": "Arbetsflödesfiler",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter."],
+        "other": [["count"], " oavslutade körningar fortsätter."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
+  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
+  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
+  "064c2ca5c5641c92": "Mapp:",
+  "2d63fb4779c9bec9": "Länk till:",
+  "3d104a68db55b4da": "Den här mappen kan inte läsas",
+  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
+  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
+  "f7ed9a0edd1c6810": "Om du tillåter dem",
+  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
+  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
+  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
+  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
+  "05919f4ef01d04b9": [
+    "Du kan stoppa dem när som helst i",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "62a5418abf797a2b": "Tillåt den här mappen",
+  "cef1325e8426fc2e": "Tillåt de här filerna",
+  "fc85329d00b8a7af": "Läs mappen igen",
+  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
+  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten."
 }

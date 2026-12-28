@@ -109,6 +109,7 @@ import {
   type ServerLifecycleStreamEvent,
   type ServerProvider,
   type ServerSettings as ContractServerSettings,
+  ServerSettingsError,
   compactProviderModelCapabilities,
   diffServerSettingsWire,
   encodeSparseServerSettings,
@@ -176,6 +177,8 @@ import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
 import * as Workflows from "./workflows/Workflows.ts";
+import * as WorkflowFilesConsent from "./workflows/WorkflowFilesConsent.ts";
+import * as WorkflowFilesConsentWrites from "./workflows/WorkflowFilesConsentWrites.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import {
@@ -1216,6 +1219,7 @@ const SPLIT_WS_RPC_PREFIXES = [
   "provider",
   "orchestration",
   "bots",
+  "workflows",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
@@ -2114,6 +2118,9 @@ export const layerWsRpc = (
       const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
       const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
       const taskFolders = yield* TaskFolders.TaskFolders;
+      const workflowFilesConsent = yield* WorkflowFilesConsent.WorkflowFilesConsent;
+      const workflowFilesConsentWrites =
+        yield* WorkflowFilesConsentWrites.WorkflowFilesConsentWrites;
       const layoutCommandApprovalWrites =
         yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
       const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
@@ -2394,6 +2401,16 @@ export const layerWsRpc = (
           ),
         );
 
+      // Clients read `workflowsEnabled` as whether workflow files run, so it says what the person
+      // decided and not what the settings file still holds.
+      const settingsForClient = (settings: ContractServerSettings) =>
+        Effect.map(workflowFilesConsent.isAllowed, (workflowsEnabled) =>
+          ServerSettings.redactServerSettingsForClient(
+            { ...settings, workflowsEnabled },
+            settingsClient,
+          ),
+        );
+
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
         readonly workspaceSnapshotsOnDemand: boolean;
@@ -2435,10 +2452,7 @@ export const layerWsRpc = (
               options.catalogDigests,
             )
           : commandProviders;
-        const settings = ServerSettings.redactServerSettingsForClient(
-          currentSettings,
-          settingsClient,
-        );
+        const settings = yield* settingsForClient(currentSettings);
         const discovery = yield* resolveOpenDiscoveryForConfig({
           editors: options.deferOpenDiscovery
             ? Effect.succeed([])
@@ -3204,6 +3218,10 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
+        [WS_METHODS.workflowsReviewFiles]: (_input) => workflowFilesConsent.review,
+        // The one place the consent is given: a person's client session, behind the scope.
+        [WS_METHODS.workflowsAllowFiles]: (input) => workflowFilesConsentWrites.allow(input.digest),
+        [WS_METHODS.workflowsStopFiles]: (_input) => workflowFilesConsentWrites.stop,
         [WS_METHODS.automationsList]: (_input) => automationRuns.list,
         [WS_METHODS.automationsGet]: (input) => automations.get(input),
         [WS_METHODS.automationsNames]: (input) => automations.names(input),
@@ -3907,9 +3925,7 @@ export const layerWsRpc = (
             Effect.as({}),
           ),
         [WS_METHODS.serverGetSettings]: (_input) =>
-          Effect.map(serverSettings.getSettings, (settings) =>
-            ServerSettings.redactServerSettingsForClient(settings, settingsClient),
-          ),
+          Effect.flatMap(serverSettings.getSettings, settingsForClient),
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
@@ -3923,11 +3939,33 @@ export const layerWsRpc = (
                   Effect.provide(deviceHostContext),
                 )
               : undefined;
-            const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
+            // A client from before the consent turns workflows on and off by the setting. It can
+            // still stop them; allowing them takes the page where a person reads the files.
+            const { workflowsEnabled, ...settingsPatch } = patch;
+            if (workflowsEnabled === true && !(yield* workflowFilesConsent.isAllowed)) {
+              return yield* new EnvironmentAuthorizationError({
+                message:
+                  "To turn on workflows, open the Workflows page in an up-to-date Yunoo, on the web or on desktop.",
+                requiredScope: AuthTerminalOperateScope,
+              });
+            }
+            if (workflowsEnabled === false) {
+              yield* workflowFilesConsentWrites.stop.pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ServerSettingsError({
+                      settingsPath: config.settingsPath,
+                      operation: "write-file",
+                      cause,
+                    }),
+                ),
+              );
+            }
+            const nextPatch = { ...settingsPatch, ...(deviceHosts ? { deviceHosts } : {}) };
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
-            const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
+            const redacted = yield* settingsForClient(settings);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
               ? { ...redacted, sparseWire: true as const }
@@ -4651,6 +4689,7 @@ export const layerWsRpc = (
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const workflowsAllowed = yield* workflowFilesConsent.isAllowed;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -4750,10 +4789,17 @@ export const layerWsRpc = (
                       })),
                     )
                   : Stream.empty;
-              const settingsUpdates = settingsChanges.pipe(
-                Stream.map((settings) =>
-                  ServerSettings.redactServerSettingsForClient(settings, settingsClient),
+              const settingsUpdates = Stream.merge(
+                settingsChanges,
+                workflowFilesConsent.changes.pipe(
+                  // The snapshot says as much until it changes.
+                  Stream.dropWhile((isAllowed) => isAllowed === workflowsAllowed),
+                  Stream.mapEffect(() => Effect.option(serverSettings.getSettings)),
+                  Stream.filter(Option.isSome),
+                  Stream.map((settings) => settings.value),
                 ),
+              ).pipe(
+                Stream.mapEffect(settingsForClient),
                 Stream.map((settings) => ({
                   version: 1 as const,
                   type: "settingsUpdated" as const,

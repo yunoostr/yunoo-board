@@ -116,6 +116,8 @@ const server = vi.hoisted(() => ({
   branchesHeld: null as Promise<void> | null,
   /** The branches of each project; null when they cannot be read. */
   branches: [] as ReadonlyArray<{ readonly name: string; readonly isDefault: boolean }> | null,
+  /** The list of automations once read again; null for the one on screen. */
+  listNow: null as AutomationListResult | null,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -190,8 +192,9 @@ vi.mock(import("~/state/scheduledTaskThread"), () => ({
     threadId === null ? null : (server.taskThread as EnvironmentThreadShell | null),
 }));
 vi.mock("~/state/use-atom-query-runner", () => ({
-  // A list that is followed stays open: a read that waits for its end never has an answer.
-  useAtomQueryRunner: () => () => new Promise(() => {}),
+  // The list of automations, as it is by now.
+  useAtomQueryRunner: () => () =>
+    Promise.resolve(AsyncResult.success(server.listNow ?? server.list ?? { automations: [] })),
 }));
 
 vi.mock(import("~/state/session"), async (original) => ({
@@ -433,6 +436,7 @@ const freshServer = () => {
     { name: "main", isDefault: false },
     { name: "trunk", isDefault: true },
   ];
+  server.listNow = null;
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -4007,6 +4011,20 @@ it.each([
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 });
 
+it.each([
+  { key: "Undo", press: () => pressUndo() },
+  { key: "Redo", press: () => pressRedo() },
+])("$key, with nothing to go back to, takes away what a failed read said", async ({ press }) => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  server.branches = null;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await expect.element(screen.getByRole("alert")).toBeVisible();
+  await press();
+  await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+});
+
 it("in its thread, a task runs as that thread does, until it leaves it", async () => {
   heldTask({ threadId: "thread-1", prompt: { runtimeMode: "approval-required" } });
   server.taskThread = {
@@ -4104,12 +4122,37 @@ it.each([
   await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
   await vi.waitFor(() =>
     expect(host.asked).toEqual([
-      `Apply the changes?\nCalls to its address will no longer start it.${given.dropped}`,
+      `Apply the changes?\nIts address will be deleted: calls to it will no longer start this task.${given.dropped}`,
     ]),
   );
   // Refused there, its address is back as it was.
   await choose("What starts it", "When a service calls it");
   await vi.waitFor(() => expect(scheduleNow()).toEqual({ type: "webhook", signature: null }));
+});
+
+it("counts the calls that wait as it asks, not as the list on screen has them", async () => {
+  heldTask({ schedule: { type: "webhook", signature: null } });
+  const [told] = server.list?.automations ?? [];
+  server.listNow = { automations: [{ ...told!, waitingCalls: 3 }] };
+  using host = confirmHost();
+  await using screen = await render(editor());
+  await openCard("trigger");
+  await choose("What starts it", "Over and over");
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() => expect(host.asked[0]).toContain("the 3 starts that are waiting"));
+});
+
+it("offers no archived project, but the one it has", async () => {
+  heldTask();
+  server.projects = server.projects.map((project) => ({
+    ...project,
+    archivedAt: "2026-12-20T09:00:00.000Z",
+  }));
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+  await expect.element(screen.getByRole("option", { name: "Project p" })).toBeVisible();
+  await expect.element(screen.getByRole("option", { name: "Project q" })).not.toBeInTheDocument();
 });
 
 it("takes no step out from the keyboard while the history hides which", async () => {

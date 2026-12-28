@@ -183,7 +183,7 @@ export interface McpInvocationScope {
   readonly linkedEnvironments?: boolean;
   /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
-  /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
+  /** True while a person allows the workflow files here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;

@@ -177,6 +177,7 @@ import Migration0164 from "./Migrations/164_PublicDoor.ts";
 import Migration0165 from "./Migrations/165_LinkRequesters.ts";
 import Migration0166 from "./Migrations/166_AutomationTaskState.ts";
 import Migration0167 from "./Migrations/167_AgentStepSent.ts";
+import Migration0168 from "./Migrations/168_WorkflowFilesConsent.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -347,6 +348,7 @@ const migrationEntries = [
   [165, "LinkRequesters", Migration0165],
   [166, "AutomationTaskState", Migration0166],
   [167, "AgentStepSent", Migration0167],
+  [168, "WorkflowFilesConsent", Migration0168],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

@@ -314,6 +314,7 @@ export default defineConfig({
       // Test files only (the rule checks the filename).
       "yunoo/no-polling-loop-in-tests": "error",
       "yunoo/no-layout-command-approval-writes": "error",
+      "yunoo/no-workflow-files-consent-writes": "error",
       "yunoo/no-raw-mcp-registration": "error",
       "yunoo/no-real-time-wait-in-tests": "error",
       "yunoo/no-test-in-loop": "error",
@@ -402,6 +403,16 @@ export default defineConfig({
           "apps/server/src/workspace/TaskFolders.testkit.ts",
         ],
         rules: { "yunoo/no-layout-command-approval-writes": "off" },
+      },
+      {
+        // The client RPC, the layer that builds it, and the tests that stand in for a person.
+        files: [
+          "apps/server/src/ws.ts",
+          "apps/server/src/server.ts",
+          "apps/server/src/ws.test.ts",
+          "apps/server/src/workflows/WorkflowFilesConsent.test.ts",
+        ],
+        rules: { "yunoo/no-workflow-files-consent-writes": "off" },
       },
       {
         files: ["apps/web/src/**"],

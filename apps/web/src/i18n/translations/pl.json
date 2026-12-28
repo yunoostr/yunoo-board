@@ -11534,7 +11534,7 @@
       }
     ]
   ],
-  "b3a38c5ed2df493a": "Wywołania jej adresu nie będą jej już uruchamiać.",
+  "ef6c2af031bc1d5c": "Jej adres zostanie usunięty: jego wywołania nie będą już uruchamiać tego zadania.",
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],
@@ -21356,7 +21356,6 @@
   "3c308ae0ad70a2b1": "Kliknij wątek prawym przyciskiem myszy, aby otworzyć go w osobnym oknie.",
   "d5955ff43dc976f4": "Osobne okna wątków",
   "1c1929d5704758d3": "Powiązane środowiska",
-  "aed000dcd004e06f": "Uruchamiaj wieloetapowe przepływy pracy z plików w folderze workflows w katalogu domowym Yunoo tego serwera. Otwieraj je z palety poleceń. Gdy wyłączone, nic w tym folderze się nie uruchamia; uruchomienia czekają, aż zostanie włączone ponownie.",
   "b43641ed4dc3539a": "Przepływy pracy",
   "47f61db9b8e78955": "Uruchamiaj na tym serwerze automatyzacje zbudowane krok po kroku: o określonej godzinie, co pewien czas lub ręcznie. Gdy jest wyłączone, żadna się nie uruchamia, a trwające zatrzymują się na następnym kroku, dopóki nie zostanie ponownie włączone.",
   "1740c3938dd7faa9": "Ile pominiętych uruchomień każdy workflow przechowuje w swojej historii. Starsze pominięte uruchomienia są usuwane, a uruchomienia, które coś zrobiły, są zawsze przechowywane.",
@@ -26730,5 +26729,59 @@
     ["workflow"],
     "” może nadal pracować na ",
     ["machine"]
-  ]
+  ],
+  "5bf4efb84387d060": "Uruchamiaj wieloetapowe workflowy z plików w folderze workflows katalogu Yunoo tego serwera. Czytasz pliki, zanim na nie zezwolisz. Gdy ta opcja jest wyłączona, nic z tego folderu nie działa; uruchomienia czekają na ponowne włączenie.",
+  "2e58eaf7e47c6c64": ["Workflowy na ", ["name"]],
+  "e6b4e42bbcbbe2da": ["Przejrzyj pliki workflowów na ", ["name"]],
+  "3f09830f031bb8ec": ["Zatrzymaj workflowy na ", ["name"]],
+  "ca84e82984e39c3b": ["Zatrzymać workflowy na ", ["name"], "?"],
+  "5b360fde63e58856": "Przejrzyj pliki",
+  "332135eef2e0cf8e": "Zatrzymaj…",
+  "34950cb28f0c648e": "Trwające uruchomienia zatrzymują się tam, gdzie są, a agent, który już pracuje, kończy swoją turę. Żaden harmonogram nie rozpocznie nowego, a uruchomienie czekające na Twoją odpowiedź nie może jej przyjąć. Nic nie jest usuwane: gdy ponownie zezwolisz na pliki, uruchomienia będą kontynuowane, a przerwany krok zacznie się od nowa.",
+  "11a0509575e7f5dd": "Zatrzymaj workflowy",
+  "e59de754be1a0f64": "Nie udało się odczytać plików workflowów",
+  "519eb91af49f4b60": [["organization"], " utrzymuje workflowy wyłączone na ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Pozwolić plikom workflowów działać na ", ["name"], "?"],
+  "fa04db605a873228": "Pliki workflowów",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niedokończone uruchomienie będzie kontynuowane."],
+        "few": [["count"], " niedokończone uruchomienia będą kontynuowane."],
+        "many": [["count"], " niedokończonych uruchomień będzie kontynuowanych."],
+        "other": [["count"], " niedokończonego uruchomienia będzie kontynuowane."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "Te pliki to kod. Gdy na nie zezwolisz, mogą na tym komputerze robić wszystko, co Ty: czytać i zmieniać pliki, korzystać z sieci, uruchamiać agentów. Do tego czasu żaden z nich nie działa.",
+  "1356656a5931468f": "Pliki zmieniły się, odkąd je przeczytano",
+  "e7210ef24fe3f63f": "Na nic nie zezwolono. Oto one w obecnej postaci: przeczytaj je ponownie.",
+  "064c2ca5c5641c92": "Folder:",
+  "2d63fb4779c9bec9": "Link do:",
+  "3d104a68db55b4da": "Nie można odczytać tego folderu",
+  "c1f2d492bfd39ea0": "Nie można na niego zezwolić, dopóki jego plików nie da się tu pokazać.",
+  "43a11d8d2395d91f": "Nie ma jeszcze żadnego pliku workflowu.",
+  "f7ed9a0edd1c6810": "Jeśli na nie zezwolisz",
+  "a040e78a2ed20bce": "Każdy plik dodany do tego folderu lub zmieniony później też będzie działać, bez ponownego pytania, nawet jeśli napisał go agent.",
+  "efd5bd4d73c47888": "Plik może wczytać inny kod z tego komputera, który nie jest tu pokazany.",
+  "b83629296916bee7": "Harmonogramy z tych plików ruszają. Ten, którego termin minął w czasie wyłączenia, może wystartować od razu.",
+  "e4bd04a6b04b38a4": "Niedokończone uruchomienia będą kontynuowane.",
+  "05919f4ef01d04b9": [
+    "Możesz je zatrzymać w dowolnej chwili w",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ustawienia → Labs"
+    },
+    "."
+  ],
+  "74e8832cc3fdb5a1": "To połączenie nie może zezwolić na pliki workflowów. Użyj klienta, który może korzystać z terminala.",
+  "62a5418abf797a2b": "Zezwól na ten folder",
+  "cef1325e8426fc2e": "Zezwól na te pliki",
+  "fc85329d00b8a7af": "Odczytaj folder ponownie",
+  "59b61e6e807372cb": "Tego pliku nie można teraz odczytać. Jeśli zezwolisz na folder, zacznie działać, gdy tylko będzie to możliwe.",
+  "c3c3b9b206d61cd9": "Ten plik jest dłuższy niż to, co pokazano. Otwórz go na tym komputerze, aby przeczytać resztę."
 }

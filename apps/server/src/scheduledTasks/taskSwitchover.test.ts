@@ -1096,3 +1096,102 @@ it.effect("calls that wait are told, then dropped once something else starts the
     assert.deepStrictEqual(yield* onDisk(sentNow), []);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("once calls no longer start a task, its address is gone for good, and its key", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot } = yield* machine([{ ...KINDS.webhook, webhook_secret: "key-of-the-calls" }]);
+    const credentials = Effect.map(rowOf("webhook"), (row) => [
+      row?.["webhook_token"],
+      row?.["webhook_secret"],
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        // Another prompt is no other start: the address stays.
+        yield* editTask("webhook", { prompt: { prompt: "Autre chose" } });
+        assert.deepStrictEqual(yield* credentials, [TOKEN, "key-of-the-calls"]);
+        yield* editTask("webhook", { schedule: { type: "interval", everyMs: 3_600_000 } });
+        assert.deepStrictEqual(yield* credentials, [null, null]);
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const [task] = (yield* service.list()).tasks;
+        yield* service.upsert({
+          ...task!,
+          requireExisting: true,
+          schedule: { type: "webhook", signature: null },
+        });
+        const [token, secret] = yield* credentials;
+        assert.isString(token);
+        assert.notStrictEqual(token, TOKEN);
+        assert.isNull(secret);
+      }),
+      { isLabsOn: true },
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("published while it runs, a task ends that run and takes the change for the next", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([{ ...KINDS.interval, schedule_json: EVERY_MINUTE }]);
+    const sending = yield* Deferred.make<void>();
+    const published = yield* Deferred.make<void>();
+    yield* boot(
+      Effect.gen(function* () {
+        yield* Deferred.await(sending);
+        yield* editTask("interval", {
+          prompt: { prompt: "Autre chose", threadMode: "new_thread" },
+        });
+        yield* Deferred.succeed(published, undefined);
+        yield* until(sentNow, (sent) => sent.length > 1);
+        yield* until(rowOf("interval"), (row) => row?.["last_run_status"] === "succeeded");
+      }),
+      {
+        isLabsOn: true,
+        atSend: (moment) =>
+          moment === "before"
+            ? Deferred.succeed(sending, undefined).pipe(Effect.andThen(Deferred.await(published)))
+            : Effect.void,
+      },
+    );
+    const [first, second] = yield* onDisk(sentNow);
+    assert.deepStrictEqual([first?.text, second?.text], [OLD_TASK.prompt, "Autre chose"]);
+    assert.notStrictEqual(second?.thread, first?.thread);
+    // The run that was at work when it was published does not bind the task to its thread.
+    assert.isNull((yield* onDisk(rowOf("interval")))?.["thread_id"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("published while paused with an access the organization refuses, it stays paused", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([
+      { ...KINDS.interval, enabled: 0, next_run_at: null, runtime_mode: "auto-accept-edits" },
+    ]);
+    yield* boot(
+      Effect.gen(function* () {
+        // Paused, it does nothing yet: its owner may still lower it.
+        yield* editTask("interval", { prompt: { runtimeMode: "full-access" } });
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const refused = yield* Effect.flip(
+          runs.setEnabled({ id: yield* automationOf("interval"), enabled: true }),
+        );
+        assert.deepStrictEqual(
+          refused._tag === "AutomationGraphError"
+            ? refused.problems.map(({ code, detail }) => [code, detail])
+            : refused._tag,
+          [["taskRefused", "access"]],
+        );
+      }),
+      {
+        isLabsOn: true,
+        policy: {
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { maxRuntimeMode: "auto-accept-edits" },
+        },
+      },
+    );
+    const row = yield* onDisk(rowOf("interval"));
+    assert.deepStrictEqual([row?.["enabled"], row?.["next_run_at"]], [0, null]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

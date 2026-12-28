@@ -4,7 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { makeState, runPromise, setWorkflows, test, WEB } from "./yunoo.ts";
 
 const KEPT = "a".repeat(199);
 // The emoji's two UTF-16 units straddle unit 200, where the server cuts a run's title.
@@ -21,13 +21,7 @@ test(
     const definition = await runPromise(
       Effect.map(Path.Path, (path) => path.join(YUNOO_HOME, "workflows/titled.ts")),
     );
-    const workflowsOn = (on: boolean) =>
-      runPromise(
-        Effect.gen(function* () {
-          const client = yield* rpcClient(YUNOO_HOME, app.baseUrl ?? "");
-          yield* client["server.updateSettings"]({ patch: { workflowsEnabled: on } });
-        }).pipe(Effect.scoped),
-      );
+    const workflowsOn = (on: boolean) => runPromise(setWorkflows(app.baseUrl ?? "", on));
     try {
       await runPromise(
         Effect.gen(function* () {
