@@ -3348,7 +3348,8 @@ describe("a run for real while no engine can run it", () => {
         yield* sweepFor("2026-12-23T09:05:00.000Z", 90);
         assert.lengthOf(started, 0);
         assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
-        // The same try still runs once the engine can.
+        // The same try still runs once the engine can, whatever became of the draft.
+        yield* sql`UPDATE automations SET draft_json = '{}'`;
         yield* runs.runNow(tried, "test");
         assert.lengthOf(started, 1);
       }).pipe(Effect.provide(layer));

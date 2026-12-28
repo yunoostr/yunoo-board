@@ -3794,14 +3794,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** On, and still the version the person saw: published again meanwhile, it is a conflict. */
   const runnable = Effect.fnUntraced(function* (input: TriedRun) {
-    const automation = yield* automations.find(input);
+    const automation = yield* automations.findPublished(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
     }
     if (input.version !== automation.publishedVersion) {
       return yield* new AutomationConflictError({ what: "version" });
     }
-    return { automation, version: automation.publishedVersion };
+    return {
+      graph: automation.published ?? (yield* automations.find(input)).draft.graph,
+      version: automation.publishedVersion,
+    };
   });
 
   /** A service that could not be read, with why, so the person is told in their language. */
@@ -3854,7 +3857,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     by: string,
     fired: { readonly [key: string]: Schema.Json } | null,
   ) {
-    const { automation, version } = yield* runnable(input);
+    const { graph, version } = yield* runnable(input);
     // Read again under the lock: the same try, or one of the same item, may just have run.
     const tried = yield* tryOf(input);
     if (tried.stopped) {
@@ -3863,7 +3866,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         code: "tryStopped",
       });
     }
-    const graph = automation.published ?? automation.draft.graph;
     if ((yield* textDigest(automationGraphText(graph))) !== tried.graph) {
       return yield* new AutomationRunError({
         problem: "What was tried is not what runs, so nothing was written. Try it again.",
@@ -3989,9 +3991,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       });
     }
     const run: TriedRun = { id, tryId, version };
-    const { automation } = yield* runnable(run);
+    const { graph } = yield* runnable(run);
     const { on } = yield* tryOf(run);
-    const fired = yield* itemToRun(automation.published ?? automation.draft.graph, on);
+    const fired = yield* itemToRun(graph, on);
     return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
@@ -4484,7 +4486,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     forgetKey,
 
     events: Effect.fn("AutomationRuns.events")(function* (input) {
-      yield* automations.find(input);
+      yield* automations.findPublished(input);
       const events = yield* sql`
         SELECT kind, reason, about_json AS "about", first_at AS "firstAt", last_at AS "lastAt", count
         FROM automation_events WHERE automation_id = ${input.id}

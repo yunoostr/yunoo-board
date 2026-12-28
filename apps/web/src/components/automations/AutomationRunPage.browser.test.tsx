@@ -1041,7 +1041,9 @@ it("says that the version of a run cannot be read, and whether that stops it", a
     await using screen = await render(<RoutedRun />);
     await expect.element(screen.getByText(why)).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-    expect(screen.getByText(/The run cannot go on\.$/).elements()).toHaveLength(isOver ? 0 : 1);
+    expect(screen.getByText(/The run cannot go on\. .*update it first/).elements()).toHaveLength(
+      isOver ? 0 : 1,
+    );
     expect(screen.getByRole("button", { name: "Stop" }).elements()).toHaveLength(isOver ? 0 : 1);
   }
   await using screen = await withDialog();

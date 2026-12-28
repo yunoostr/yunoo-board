@@ -37,7 +37,7 @@ export function AutomationUnreadable(props: {
   const why = (automation: AutomationSummary) => {
     // What runs is another version than the one being changed: it can be sound all the same.
     if (automation.publishedVersion === null || automation.cannotStart !== undefined) {
-      return gt`Its steps can no longer be read, so it cannot start, nor be changed. You can only delete it, then make it again.`;
+      return gt`Its steps can no longer be read, so it cannot start, nor be changed.`;
     }
     return automation.enabled
       ? gt`The changes you were making to it can no longer be read, so it cannot be opened. It still runs as you last applied it.`
@@ -49,9 +49,8 @@ export function AutomationUnreadable(props: {
     const starts = (automation.heldStarts ?? 0) + (automation.waitingCalls ?? 0);
     const costs = [
       gt`Its steps, its settings and its history will be gone.`,
-      ...(automation.lastRun?.endedAt === null || automation.stuckRuns !== undefined
-        ? [gt`What it is running stops now.`]
-        : []),
+      // Several can go on at once, and the list tells of the last one only.
+      gt`Any run still going on stops now.`,
       publishLossText({ ...NO_LOSS, starts }, messages),
       gt`This cannot be undone.`,
     ];
@@ -83,16 +82,24 @@ export function AutomationUnreadable(props: {
   return (
     <div className="flex max-w-md flex-col items-center gap-3 px-6 text-center">
       <h1 className="text-base font-medium wrap-anywhere">{summary.name}</h1>
-      <p className="text-sm text-muted-foreground">{why(summary)}</p>
+      <p className="text-sm text-muted-foreground">
+        {/* Made by a newer Yunoo, it reads again once this one is as new. */}
+        {`${why(summary)} ${gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`}`}
+      </p>
       {mayWrite ? (
-        <Button
-          size="sm"
-          variant="destructive-outline"
-          disabled={busy}
-          onClick={() => void askThenDelete(summary)}
-        >
-          <T>Delete</T>
-        </Button>
+        <>
+          <p className="text-sm text-muted-foreground">
+            {gt`Otherwise, you can delete it and make it again.`}
+          </p>
+          <Button
+            size="sm"
+            variant="destructive-outline"
+            disabled={busy}
+            onClick={() => void askThenDelete(summary)}
+          >
+            <T>Delete</T>
+          </Button>
+        </>
       ) : null}
       {failed ? (
         <p role="alert" className="text-sm text-destructive-foreground">

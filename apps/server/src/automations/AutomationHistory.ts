@@ -306,7 +306,7 @@ const make = Effect.gen(function* () {
   });
 
   const page = Effect.fn("AutomationHistory.page")(function* (input: AutomationHistoryInput) {
-    yield* automations.find(input);
+    yield* automations.findPublished(input);
     const limit = input.limit ?? PAGE;
     const from = placeOf(input.before);
     const until = placeOf(input.until);
@@ -386,7 +386,7 @@ const make = Effect.gen(function* () {
   });
 
   const run = Effect.fn("AutomationHistory.run")(function* (input: AutomationRunGetInput) {
-    const { publishedVersion } = yield* automations.find({ id: input.id });
+    const { publishedVersion } = yield* automations.findPublished({ id: input.id });
     const [row] = yield* sql`
       SELECT runs.version, versions.graph_json AS "graph", runs.input_json AS "input",
         runs.status, runs.detail

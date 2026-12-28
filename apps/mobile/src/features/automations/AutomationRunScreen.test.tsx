@@ -579,7 +579,7 @@ describe("a run that waits for a machine that is off", () => {
       unreadable: true,
     });
     using screen = mount();
-    expect(screen.page.textContent).toContain("The run cannot go on.");
+    expect(screen.page.textContent).toMatch(/The run cannot go on\. .*update it first/);
     await screen.tap("Stop this run");
     await answer("Stop here");
     expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1" } }]);

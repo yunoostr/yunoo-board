@@ -459,7 +459,9 @@ describe("publishing again", () => {
     for (const enabled of [true, false]) {
       server.machines = [listed([stuck({ enabled, cannotStart: "unreadable" })])];
       using screen = one();
-      expect(screen.page.textContent).toContain("You can only delete it, on a computer.");
+      expect(screen.page.textContent).toContain(
+        "update it first: that may be enough. Otherwise, you can delete it on a computer",
+      );
       expect(screen.button("Publish")).toBeUndefined();
     }
   });

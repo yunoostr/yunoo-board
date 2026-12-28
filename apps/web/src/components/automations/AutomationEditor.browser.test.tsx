@@ -3972,16 +3972,19 @@ it("nobody can read it: says why, and deletes it once its owner knows what goes 
   unread({
     cannotStart: "unreadable",
     heldStarts: 2,
+    // The last is over: one before it can still go on.
     lastRun: {
-      status: "running",
+      status: "completed",
       startedAt: "2026-12-20T09:00:00.000Z",
-      endedAt: null,
+      endedAt: "2026-12-20T09:01:00.000Z",
       detail: null,
     },
   });
   server.staysThere = true;
   await using screen = await render(editor());
-  await expect.element(screen.getByText(/^Its steps can no longer be read/)).toBeVisible();
+  await expect
+    .element(screen.getByText(/^Its steps can no longer be read.*update it first/))
+    .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   const remove = screen.getByRole("button", { name: "Delete" });
   {
@@ -3989,7 +3992,7 @@ it("nobody can read it: says why, and deletes it once its owner knows what goes 
     await userEvent.click(remove);
     await vi.waitFor(() => expect(host.asked).toHaveLength(1));
     expect(host.asked[0]?.split("\n")[1]).toBe(
-      "Its steps, its settings and its history will be gone. What it is running stops now. 2 starts are waiting: they will be dropped and will never go. This cannot be undone.",
+      "Its steps, its settings and its history will be gone. Any run still going on stops now. 2 starts are waiting: they will be dropped and will never go. This cannot be undone.",
     );
     await expect.element(remove).toBeEnabled();
     expect(server.deletedIds).toEqual([]);
@@ -4011,7 +4014,7 @@ it("only its draft cannot be read: says that it still runs, or that it is paused
   }
   unread({ enabled: false });
   await using screen = await render(editor());
-  await expect.element(screen.getByText(/It is paused\.$/)).toBeVisible();
+  await expect.element(screen.getByText(/It is paused\./)).toBeVisible();
 });
 
 it("asks to change one that would break again, and says when all are stopped", async () => {

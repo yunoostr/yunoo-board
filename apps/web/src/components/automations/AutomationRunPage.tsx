@@ -414,7 +414,12 @@ export function AutomationRunPage(props: RunPageProps) {
                     ? [
                         gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
                         // It went on by those steps: with none to read, nothing does it.
-                        ...(detail?.run.endedAt === null ? [gt`The run cannot go on.`] : []),
+                        ...(detail?.run.endedAt === null
+                          ? [
+                              gt`The run cannot go on.`,
+                              gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
+                            ]
+                          : []),
                       ].join(" ")
                     : isOver
                       ? gt`This run is no longer kept.`

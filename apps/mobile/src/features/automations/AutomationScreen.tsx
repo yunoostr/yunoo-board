@@ -54,7 +54,11 @@ function useNotice() {
     if (cannotStart === "unreadable") {
       return {
         tone: "warning",
-        text: gt`Its steps can no longer be read, so it cannot start, nor be changed. You can only delete it, on a computer.`,
+        text: [
+          gt`Its steps can no longer be read, so it cannot start, nor be changed.`,
+          gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
+          gt`Otherwise, you can delete it on a computer and make it again.`,
+        ].join(" "),
       };
     }
     if (cannotStart !== undefined) {
