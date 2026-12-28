@@ -9,7 +9,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
@@ -198,4 +198,25 @@ it("keeps the choice open with the server's words when threads would wait for ea
   await rejectPendingCommand(refusal);
   await expect.element(dialog.getByRole("alert")).toHaveTextContent(refusal);
   await expect.element(dialog.getByRole("checkbox", { name: /Emails/ })).toBeChecked();
+});
+
+it("saves nothing when Enter is pressed in the search", async () => {
+  const removed = queued("removed", "Addresses", [], { type: "removed" });
+  const others = Array.from({ length: 9 }, (_, index) =>
+    started(`other-${index}`, `Other ${index}`),
+  );
+  await using _app = await open(removed, [cart, ...others]);
+  await page.getByRole("button", { name: "Put back in the queue" }).click();
+  const dialog = page.getByRole("dialog", { name: "This thread starts after" });
+  await dialog.getByRole("searchbox", { name: "Search threads" }).fill("Cart");
+  await expect.poll(() => dialog.getByRole("checkbox").elements()).toHaveLength(1);
+  await userEvent.keyboard("{Enter}");
+  // Had Enter sent a command, it would come before this one.
+  await dialog.getByRole("checkbox", { name: /Cart/ }).click();
+  // On a choice, Enter still saves.
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(queueCommands()).toEqual([
+    expect.objectContaining({ type: "thread.queue.update", waitsFor: [cart.id] }),
+  ]);
 });

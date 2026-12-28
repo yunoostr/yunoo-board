@@ -135,40 +135,41 @@ export function QueuedThreadDialog(props: {
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogPopup className="sm:max-w-md">
-        <form
-          className="flex min-h-0 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            // The dialog is inside the composer for React, whose own form must not send.
-            event.stopPropagation();
-            void save();
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>
-              <T>This thread starts after</T>
-            </DialogTitle>
-            <DialogDescription>
-              {chosen.size === 0 ? (
-                <T>With no thread chosen, it starts as soon as a place is free.</T>
-              ) : (
-                <T>
-                  It starts by itself once they are all done: pull request merged or, without one,
-                  thread settled.
-                </T>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogPanel>
-            {choices.length > SEARCH_FROM ? (
-              <Input
-                type="search"
-                aria-label={gt`Search threads`}
-                placeholder={gt`Search threads`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            ) : null}
+        <DialogHeader>
+          <DialogTitle>
+            <T>This thread starts after</T>
+          </DialogTitle>
+          <DialogDescription>
+            {chosen.size === 0 ? (
+              <T>With no thread chosen, it starts as soon as a place is free.</T>
+            ) : (
+              <T>
+                It starts by itself once they are all done: pull request merged or, without one,
+                thread settled.
+              </T>
+            )}
+          </DialogDescription>
+          {/* Outside the form: Enter in the search must not save the choice. */}
+          {choices.length > SEARCH_FROM ? (
+            <Input
+              type="search"
+              aria-label={gt`Search threads`}
+              placeholder={gt`Search threads`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          ) : null}
+        </DialogHeader>
+        <DialogPanel>
+          <form
+            id="queued-thread-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              // The dialog is inside the composer for React, whose own form must not send.
+              event.stopPropagation();
+              void save();
+            }}
+          >
             {shown.length === 0 ? (
               <p role="status" className="py-4 text-center text-sm text-muted-foreground">
                 {choices.length === 0 ? (
@@ -207,21 +208,21 @@ export function QueuedThreadDialog(props: {
                 ))}
               </ul>
             )}
-          </DialogPanel>
-          {error === null ? null : (
-            <p role="alert" className="px-6 pb-4 text-sm text-destructive wrap-anywhere">
-              {error}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
-              <T>Cancel</T>
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {removed ? <T>Put back in the queue</T> : <T>Save</T>}
-            </Button>
-          </DialogFooter>
-        </form>
+          </form>
+        </DialogPanel>
+        {error === null ? null : (
+          <p role="alert" className="px-6 pb-4 text-sm text-destructive wrap-anywhere">
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
+            <T>Cancel</T>
+          </Button>
+          <Button type="submit" form="queued-thread-form" disabled={saving}>
+            {removed ? <T>Put back in the queue</T> : <T>Save</T>}
+          </Button>
+        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );
