@@ -7720,12 +7720,26 @@
   "109d9b2e249f0b3b": "No se pudieron actualizar algunos hilos",
   "69b4919df47f81df": "Comprueba la conexión e inténtalo de nuevo.",
   "e383e5fef833243b": "Cambiar nombre del grupo",
+  "06d824749013e56a": "Nuevo hilo en el grupo",
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Finalizar grupo",
+  "215831c1ff3fa4da": "Solo desaparece el grupo. Sus hilos se conservan y los que están en marcha continúan.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Hilos terminados: ", ["done"], " de ", ["count"]],
+        "other": ["Hilos terminados: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
   "016a8894ec3445da": "Desagrupar hilos",
   "3f6d72fd4277b411": "Añadir a un grupo",
   "1d712cbfb1c36bc6": "Nombre del grupo",
   "ab72d114d0d156a9": "Guardar",
   "17a26127d9e6c769": "Crear grupo",
-  "b1d47cb8da547ee1": "Los hilos se quedan en sus listas actuales.",
   "91dd9851247de1ac": "este entorno",
   "02158996aa76f7f1": "Buscando…",
   "4fb8f22ba6bb3b31": "Falló la búsqueda",
@@ -19980,8 +19994,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
-  "450a2adc716f74ab": "Mantén juntos en la barra lateral los hilos relacionados de esta máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mientras está desactivado, sus hilos conservan sus grupos, pero nada los muestra.",
-  "2f50aa20dc2b1bf0": "Grupos de hilos",
   "d15c3375b72fa1de": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, los elementos que colocas en la tarjeta de hilo de la barra lateral en Apariencia.",
   "6601877529f4e924": "Filas de carpeta en dos líneas",
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
@@ -23685,7 +23697,6 @@
   "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
   "fb5930b624619d64": "bots hilos barra lateral lista modo workers subagentes",
   "743dda5e37bdd614": "beta carpetas proyecto árbol barra lateral clásica",
-  "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral simple boring sidebar filas de carpetas multilínea rama pull request detalles",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
   "87826b0c9c56666e": "ocultar llamadas a herramientas comandos ediciones búsquedas registro de trabajo actividad chat silencioso zen solo respuestas finales",

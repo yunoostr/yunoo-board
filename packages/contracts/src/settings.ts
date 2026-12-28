@@ -1575,8 +1575,9 @@ export const ServerSettings = Schema.Struct({
    */
   linkedEnvironmentsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
-   * Beta: thread groups, for this machine's threads on every client and for its agents. Off hides
-   * groups and refuses agent edits; threads keep their group.
+   * Thread groups, for this machine's threads on every client and for its agents. Off hides groups
+   * and refuses edits; threads keep their group. A server is on unless its policy locks this off;
+   * one from before groups left Labs is off until the user turned it on there.
    */
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**

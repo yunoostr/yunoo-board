@@ -460,6 +460,16 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   } satisfies ServerSettingsService["Service"];
 });
 
+/**
+ * Thread groups left Labs: no screen turns them off any more, so a choice made there, or by an older
+ * client, no longer counts. Only a policy that locks them off still does. An older server or client
+ * reads the setting, so it stays in the file and on the wire.
+ */
+const withThreadGroups = (settings: ServerSettings): ServerSettings => ({
+  ...settings,
+  threadGroupsEnabled: true,
+});
+
 /** Test settings; `managedPolicy` only tells consumers a policy applies, it does not lock values. */
 export const layerTest = (
   overrides: DeepPartial<ServerSettings> = {},
@@ -1083,7 +1093,7 @@ const make = Effect.gen(function* () {
     // Settings saved by a server that kept the mode in `compactIdleThreads` move
     // it to `idleCompaction`, so that switch goes to clients as a boolean. The
     // defaults gain the field too, which tells clients this server reads modes.
-    settings = withIdleCompaction(settings, globalIdleCompaction(settings));
+    settings = withThreadGroups(withIdleCompaction(settings, globalIdleCompaction(settings)));
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);
@@ -1505,11 +1515,13 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
-        const updated = withoutRedirectedSecrets(
-          current,
-          withEchoedObservabilityUrls(
+        const updated = withThreadGroups(
+          withoutRedirectedSecrets(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedObservabilityUrls(
+              current,
+              withEchoedSecretReferences(current, yield* update(current)),
+            ),
           ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.

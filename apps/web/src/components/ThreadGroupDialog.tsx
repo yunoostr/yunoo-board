@@ -168,7 +168,7 @@ function ThreadGroupDialog({ request }: { request: Request }) {
             </DialogTitle>
             {removing ? (
               <DialogDescription>
-                <T>Threads stay in their current lists.</T>
+                <T>Only the group goes away. Its threads stay, and those at work go on.</T>
               </DialogDescription>
             ) : null}
           </DialogHeader>
