@@ -19,6 +19,7 @@ import {
   scheduledTaskScheduleOf,
   whileRunningOf,
 } from "./automation.ts";
+import { BotId } from "./bots.ts";
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(AutomationGraphSchema));
 const fromJson = Schema.decodeSync(Schema.fromJsonString(AutomationGraphSchema));
@@ -291,6 +292,8 @@ describe("automationProblems", () => {
       [],
     );
     assert.deepStrictEqual(codes({ ...draft, trigger: { type: "manual" } }, true), [
+      'triggerGivesNoInfo:c:[["title"]]',
+      'triggerGivesNoInfo:a:[["title"]]',
       "triggerGivesNoItem:read:issue",
     ]);
     // What the canvas cannot draw is refused all the same.
@@ -808,12 +811,13 @@ describe("infos that what starts an automation never gives", () => {
       "headBranch",
     ]);
     for (const trigger of [
-      { type: "manual" },
       { type: "interval", everyMs: 3_600_000 },
       { type: "time", time: "09:00", timeZone: "Europe/Paris" },
     ] as const) {
       assert.deepStrictEqual(given(trigger, ...all), itself);
     }
+    // Nothing plans what a person starts.
+    assert.deepStrictEqual(given({ type: "manual" }, ...all), ["startedBy", "startedAt"]);
     // A name is a text: there is nothing in it.
     assert.isFalse(isAutomationStartInfo({ type: "manual" }, ["startedBy", "name"]));
   });
@@ -833,11 +837,15 @@ describe("infos that what starts an automation never gives", () => {
   const notify = (id: string, message: AutomationValue) =>
     ({ id, title: "", type: "notify", message }) as const;
 
-  it("names each of them once by step, and publishes all the same", () => {
+  it("names each of them once by step, and refuses to publish until none is left", () => {
     const graph: AutomationGraph = {
       trigger: { type: "manual" },
       steps: [
-        notify("a", [...ref("trigger", "title"), ...ref("trigger", "title"), ...text("!")]),
+        notify("a", [
+          ...ref("trigger", "title"),
+          ...ref("trigger", "title"),
+          ...ref("trigger", "labels", "name"),
+        ]),
         notify("b", [...ref("trigger", "startedAt"), ...text("!")]),
       ],
       links: [
@@ -845,11 +853,50 @@ describe("infos that what starts an automation never gives", () => {
         { from: "a", to: "b" },
       ],
     };
-    assert.deepStrictEqual(automationEmptyInfos(graph), [{ step: "a", paths: [["title"]] }]);
-    assert.deepStrictEqual(automationProblems(graph, { publishing: true }), []);
+    assert.deepStrictEqual(automationEmptyInfos(graph), [
+      { step: "a", paths: [["title"], ["labels", "name"]] },
+    ]);
+    assert.deepStrictEqual(automationProblems(graph, { publishing: true }), [
+      {
+        code: "triggerGivesNoInfo",
+        step: "a",
+        detail: '[["title"],["labels","name"]]',
+        message:
+          '"a" uses title, labels.name, which the trigger never gives: take it out, or choose another trigger.',
+      },
+    ]);
+    // A draft is saved all the same.
+    assert.deepStrictEqual(automationProblems(graph, { publishing: false }), []);
+    const onIssue: AutomationGraph = { ...graph, trigger: { type: "issueOpened", project: "p" } };
+    assert.deepStrictEqual(automationEmptyInfos(onIssue), [{ step: "b", paths: [["startedAt"]] }]);
+    assert.deepStrictEqual(codes(onIssue, true), ['triggerGivesNoInfo:b:[["startedAt"]]']);
+    // With no trigger yet, only that is said.
+    assert.deepStrictEqual(codes({ ...graph, trigger: null }, true), ["noTrigger:trigger"]);
+  });
+
+  it("refuses it wherever a step uses it: a condition, a workflow's data, a brief, a target", () => {
+    const title = ref("trigger", "title");
+    const branch = ref("trigger", "headBranch");
+    const refusedOn = (
+      trigger: AutomationGraph["trigger"],
+      step: AutomationGraph["steps"][number],
+    ) => codes({ trigger, steps: [step], links: [{ from: "trigger", to: step.id }] }, true);
+    const rule = { left: title, operator: "equals", right: text("x") } as const;
+    for (const step of [
+      { id: "a", title: "", type: "condition", rules: [rule] },
+      { id: "a", title: "", type: "workflow", workflow: "w", payload: title },
+      { id: "a", title: "", type: "bot", bot: BotId.make("hugo"), brief: title },
+      { id: "a", title: "", type: "approval", question: title },
+    ] as const) {
+      assert.deepStrictEqual(refusedOn({ type: "manual" }, step), [
+        'triggerGivesNoInfo:a:[["title"]]',
+      ]);
+    }
+    const target = [...text("https://github.com/o/r/issues/"), ...branch];
+    const read = { id: "a", title: "", type: "issue", action: "read", project: "p" } as const;
     assert.deepStrictEqual(
-      automationEmptyInfos({ ...graph, trigger: { type: "issueOpened", project: "p" } }),
-      [{ step: "b", paths: [["startedAt"]] }],
+      refusedOn({ type: "issueOpened", project: "p" }, { ...read, issue: target }),
+      ['triggerGivesNoInfo:a:[["headBranch"]]'],
     );
   });
 
@@ -876,6 +923,10 @@ describe("infos that what starts an automation never gives", () => {
     );
     assert.deepStrictEqual(automationEmptyInfos(comment(ref("trigger", "body"))), [
       { step: "ask", paths: [["body"]] },
+    ]);
+    assert.deepStrictEqual(codes(comment(ref("trigger", "body")), true), [
+      "triggerGivesNoItem:ask:issue",
+      'triggerGivesNoInfo:ask:[["body"]]',
     ]);
   });
 

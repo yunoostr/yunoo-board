@@ -17,10 +17,12 @@ import {
   isAutomationReferencePart,
   isAutomationStartedByOthers,
   isAutomationStartInfo,
+  lacksItem,
   isAutomationTextPart,
 } from "@yunoo/contracts";
-import type * as Schema from "effect/Schema";
-import { part, plural, useGT, useLocale, useMessages } from "gt-react";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { useGT, useLocale, useMessages } from "gt-react";
 import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { use, useId, useState } from "react";
 
@@ -1216,6 +1218,7 @@ function WorkflowChoice(props: {
 /** What publishing it would be refused for, said as the panel's settings name it. */
 export function useProblemText() {
   const gt = useGT();
+  const emptyText = useEmptyInfoText();
   return (problem: AutomationProblem) => {
     switch (problem.code) {
       case "noTrigger":
@@ -1226,6 +1229,11 @@ export function useProblemText() {
         return problem.detail === "pullRequest"
           ? gt`What starts it brings no pull request: name one.`
           : gt`What starts it brings no issue: name one.`;
+      case "triggerGivesNoInfo":
+        return Option.match(readPaths(problem.detail), {
+          onNone: () => gt`It cannot be turned on like this yet.`,
+          onSome: emptyText.says,
+        });
       case "missingReference":
         return gt`An info it uses is no longer there.`;
       case "referenceNotBefore":
@@ -1315,35 +1323,24 @@ export function useRefusalText() {
   };
 }
 
-/** Which infos a step uses that what starts the automation never gives; it runs all the same. */
+const readPaths = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(Schema.Array(Schema.String))),
+);
+
+/** Which infos a step uses that what starts the automation never gives, and what to do about it. */
 export function useEmptyInfoText() {
   const gt = useGT();
   const locale = useLocale();
   const infoName = useInfoNames();
-  const listed = (
-    trigger: AutomationTrigger | null,
-    paths: ReadonlyArray<ReadonlyArray<string>>,
-  ) => {
-    const names = new Set(paths.map((path) => gt`“${{ name: infoName(path, trigger) }}”`));
-    return {
-      count: names.size,
-      infos: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
-    };
-  };
+  const listed = (paths: ReadonlyArray<ReadonlyArray<string>>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(
+      new Set(paths.map((path) => gt`“${{ name: infoName(path) }}”`)),
+    );
   return {
-    says: (...given: Parameters<typeof listed>) => {
-      const { count, infos } = listed(...given);
-      return gt`${plural(
-        { count },
-        {
-          one: part`What starts it never gives ${{ infos }}: there will be nothing in its place.`,
-          other: part`What starts it never gives ${{ infos }}: there will be nothing in their place.`,
-        },
-      )}`;
-    },
-    fix: gt`Remove what is missing, or choose another start.`,
-    takeOut: (...given: Parameters<typeof listed>) =>
-      gt`Take out ${{ infos: listed(...given).infos }}`,
+    says: (paths: ReadonlyArray<ReadonlyArray<string>>) =>
+      gt`What starts it never gives ${{ infos: listed(paths) }}. Remove what is missing, or choose another start.`,
+    takeOut: (paths: ReadonlyArray<ReadonlyArray<string>>) =>
+      gt`Take out ${{ infos: listed(paths) }}`,
   };
 }
 
@@ -1432,7 +1429,12 @@ export function AutomationStepPanel(props: {
     ),
   );
   const said = [
-    ...new Set(mine.filter((problem) => !missing.has(problem.detail ?? "")).map(problemText)),
+    ...new Set(
+      mine
+        // Said with the button that takes them out.
+        .filter(({ code, detail }) => code !== "triggerGivesNoInfo" && !missing.has(detail ?? ""))
+        .map(problemText),
+    ),
   ];
   const lost = mine.some((problem) => LOST.has(problem.code));
   const { graph } = props;
@@ -1503,6 +1505,7 @@ export function AutomationStepPanel(props: {
     const kept = mapValues(each, (value) =>
       value.filter((part) => !isAutomationReferencePart(part) || !isEmpty(part.ref)),
     );
+    if (!lacksItem(graph.trigger, each)) return kept;
     return kept.type === "issue" && each.type === "issue" && each.issue !== undefined
       ? { ...kept, issue: each.issue }
       : kept.type === "pullRequest" && each.type === "pullRequest" && each.pullRequest !== undefined
@@ -1589,8 +1592,7 @@ export function AutomationStepPanel(props: {
                 {step === null || empty.length === 0 ? null : (
                   <div className="flex flex-col items-start gap-2">
                     <p role="status" className="text-sm text-warning-foreground wrap-anywhere">
-                      {emptyText.says(graph.trigger, empty)}
-                      {props.readOnly ? null : ` ${emptyText.fix}`}
+                      {emptyText.says(empty)}
                     </p>
                     {props.readOnly ? null : (
                       <Button
@@ -1599,7 +1601,7 @@ export function AutomationStepPanel(props: {
                         className="h-auto max-w-full whitespace-normal text-left"
                         onClick={() => props.onChangeStep(dropEmpty(step))}
                       >
-                        {emptyText.takeOut(graph.trigger, empty)}
+                        {emptyText.takeOut(empty)}
                       </Button>
                     )}
                   </div>

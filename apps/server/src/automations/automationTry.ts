@@ -28,7 +28,7 @@ import {
   Issue,
   PullRequest,
   WorkflowForge,
-  type WorkflowForgeError,
+  WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import {
   addressOf,
@@ -225,8 +225,13 @@ export const tryStep = Effect.fnUntraced(function* (
           ? { shown, result: { empty: true } }
           : { shown, result: null, isGuess: true };
       }
-      const forge = yield* WorkflowForge;
       const address = addressOf(each, results);
+      if (address.url === "") {
+        return yield* Effect.fail(
+          notDone(new WorkflowForgeError({ reason: "It has no address to read." })),
+        );
+      }
+      const forge = yield* WorkflowForge;
       const detail = yield* Effect.mapError(
         each.type === "issue"
           ? Effect.map(forge.issues.read(address), jsonOfDetail)
@@ -467,16 +472,36 @@ export const readOf = (graph: AutomationGraph, fired: typeof Fired.Type) => {
 const listedItems = (items: ReadonlyArray<typeof Fired.Type>) =>
   items.flatMap((item) => itemOf(item) ?? []);
 
+/** `from` and the steps it leads to. */
+const reachedFrom = (graph: AutomationGraph, from: string) => {
+  const reached = new Set([from]);
+  for (const at of reached) {
+    for (const link of graph.links) if (link.from === at) reached.add(link.to);
+  }
+  return reached;
+};
+
+/** A step a try of `graph` can come to that uses what starts it, with which info of it. */
+export const startUse = (graph: AutomationGraph) => {
+  const reached = reachedFrom(graph, AUTOMATION_TRIGGER_ID);
+  for (const step of graph.steps) {
+    if (!reached.has(step.id)) continue;
+    const used = automationUsedValues(step)
+      .flatMap((value) => value ?? [])
+      .filter(isAutomationReferencePart)
+      .find(({ ref }) => ref.step === AUTOMATION_TRIGGER_ID);
+    if (used !== undefined) return { step, info: used.ref.path.join(".") };
+  }
+  return null;
+};
+
 /** What the steps from `from` on use of the ones before them, as text. */
 const usedAfter = (
   graph: AutomationGraph,
   from: string,
   results: ReadonlyMap<string, Schema.Json>,
 ) => {
-  const reached = new Set([from]);
-  for (const at of reached) {
-    for (const link of graph.links) if (link.from === at) reached.add(link.to);
-  }
+  const reached = reachedFrom(graph, from);
   return JSON.stringify(
     graph.steps
       .filter((each) => reached.has(each.id))

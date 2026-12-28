@@ -620,6 +620,41 @@ describe("a try", () => {
     }),
   );
 
+  it.effect("asks no service for an issue or a pull request without its address", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const asked: Array<string> = [];
+      const never = (name: string) => () =>
+        Effect.suspend(() => {
+          asked.push(name);
+          return Effect.die(new Error(`A try read ${name}.`));
+        });
+      const service = {
+        ...forge,
+        issues: { ...forge.issues, read: never("issue") },
+        pullRequests: { ...forge.pullRequests, read: never("pullRequest") },
+      };
+      const read = { id: "s", title: "", action: "read", project: "project-1" } as const;
+      const lastOf = (step: AutomationStep) =>
+        tryGraph({ ...graphOf(step), trigger: null }, null).pipe(
+          Effect.provideService(WorkflowForge, service),
+          Effect.map(({ steps }) => [steps.at(-1)?.outcome, steps.at(-1)?.needs]),
+        );
+      const started = [{ ref: { step: "trigger", path: ["url"] } }];
+      const unknown = ["skipped", "trigger"];
+      assert.deepStrictEqual(yield* lastOf({ ...read, type: "issue", issue: started }), unknown);
+      assert.deepStrictEqual(
+        yield* lastOf({ ...read, type: "pullRequest", pullRequest: started }),
+        unknown,
+      );
+      assert.deepStrictEqual(yield* lastOf({ ...read, type: "issue", issue: [] }), [
+        "failed",
+        undefined,
+      ]);
+      assert.deepStrictEqual(asked, []);
+    }),
+  );
+
   it.effect("says why a step failed for the app to say it, not in the server's words alone", () =>
     Effect.gen(function* () {
       const { forge } = setUp();

@@ -340,6 +340,47 @@ it.effect("a new automation is a proposal alone, which the owner's list does not
   ),
 );
 
+it.effect("a bot's try asks for a start first when a step uses what starts it", () =>
+  withServer(({ tracker }) =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const read: Array<string> = [];
+      const { issues } = tracker.service;
+      const { read: readIssue } = issues;
+      Object.assign(issues, {
+        read: (...given: Parameters<typeof readIssue>) => {
+          const [address] = given;
+          read.push("url" in address ? address.url : "");
+          return readIssue(...given);
+        },
+      });
+      const step = {
+        id: "look",
+        title: "Look",
+        type: "issue",
+        action: "read",
+        project: "project-1",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      };
+      const { id } = yield* proposals.create(HUGO, "Tri", [{ type: "setStep", step }]);
+      // Nothing leads to it yet: a try does not come to it.
+      assert.lengthOf((yield* proposals.tryIt(HUGO, id)).steps, 1);
+      yield* proposals.change(HUGO, id, [{ type: "link", link: { from: "trigger", to: "look" } }]);
+      const error = yield* Effect.flip(proposals.tryIt(HUGO, id));
+      assert.strictEqual(error._tag, "AutomationRunError");
+      assert.strictEqual(
+        error.message,
+        'Choose a start first: "Look" uses url of what starts the automation.',
+      );
+      assert.deepStrictEqual(read, []);
+      yield* proposals.change(HUGO, id, [
+        { type: "setStart", start: { type: "issueOpened", project: "project-1" } },
+      ]);
+      assert.strictEqual((yield* proposals.tryIt(HUGO, id)).steps.at(-1)?.outcome, "read");
+    }),
+  ),
+);
+
 it.effect("a bot's try writes nothing, says nothing of a call, and allows no run for real", () =>
   withServer(({ tracker }) =>
     Effect.gen(function* () {
