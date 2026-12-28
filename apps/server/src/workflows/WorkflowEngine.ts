@@ -413,6 +413,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     );
   // Runs being resumed now: until the engine has them, the sweep must not take them for paused.
   const resuming = new Set<string>();
+  // Runs resumed whose failure the engine has yet to record, as a step beside the failed one still
+  // works: the sweep resumes them once it has. A restart before that pauses them again.
+  const resumedEarly = new Set<string>();
   // The engine would replay a paused run for the wake and run its failed step again unasked. The
   // claim keeps the value, and the resume sends it.
   const wake = Effect.fnUntraced(function* (wait: WorkflowStore.WaitRow, value: typeof Woke.Type) {
@@ -1068,18 +1071,21 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         resume: withEngine(engine.resume(runId)),
       };
       if (Option.isSome(cutOff) && (yield* cutOff.value.takeBack(runId, row.engine_tag, held))) {
+        resumedEarly.delete(runId);
         yield* store.runUnheld(runId);
         return true;
       }
       // The step marks its run paused from inside the engine, a moment before the engine records
       // the failure. Resuming in that moment would do nothing, so the record is waited for.
-      yield* withEngine(engine.poll(runId)).pipe(
+      const recorded = yield* withEngine(engine.poll(runId)).pipe(
         Effect.repeat({
           until: (result) => Option.isSome(result) && result.value._tag === "Suspended",
           schedule: Schedule.spaced(RESUME_LOOK_EVERY),
           times: RESUME_LOOKS,
         }),
+        Effect.andThen(withEngine(engine.poll(runId))),
       );
+      if (Option.isSome(recorded)) resumedEarly.delete(runId);
       yield* held.resume;
       yield* store.runUnheld(runId);
       return true;
@@ -1102,6 +1108,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         );
         if (!unpaused && pause !== undefined) return false;
         unpausedHere = unpaused;
+        if (unpaused) resumedEarly.add(runId);
       }
       return yield* waiting(goingOn);
     }).pipe(Effect.ensuring(Effect.sync(() => resuming.delete(runId))));
@@ -1170,7 +1177,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       return;
     }
     if (Option.isNone(result) || result.value._tag !== "Suspended") return;
-    if (isAtRest(result.value)) {
+    const isResumed = resumedEarly.delete(row.run_id) && !link.unsaid.has(row.run_id);
+    if (isAtRest(result.value) || (isResumed && result.value.failed === true)) {
       if (definitionByTag.get(row.engine_tag)?.parked) return;
       yield* withEngine(engine.resume(row.run_id));
       return;

@@ -909,3 +909,33 @@ it.effect(
         .pipe(Effect.provide(layer));
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect.each([1, 2])(
+  "a run resumed as a step beside the failed one still works goes on after it, failed %i times",
+  (failsLeft) =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      counts.unknownVersions.failsLeft = failsLeft;
+      const slow = `yunoo.step("slow", { returns: Schema.Void }, Effect.sleep("1 minute"))`;
+      yield* home.fileSystem.writeFileString(home.at("ship.ts"), fails("ship", [], slow));
+      yield* home.boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
+          yield* workflows.waitFor(runId, (run) => run.status === "paused");
+          assert.isTrue(yield* workflows.resume(runId));
+          // Asked again meanwhile, as a bot can, the first is not lost.
+          yield* workflows.resume(runId);
+          yield* Effect.sleep("2 minutes");
+          const { run, steps } = yield* get(runId);
+          // Asked once, it is resumed once: failed again, it waits for a person again.
+          assert.strictEqual(run.status, failsLeft === 1 ? "completed" : "paused");
+          const attempts = steps.map(({ name, attempts }) => [name, attempts]);
+          assert.sameDeepMembers(attempts, [
+            ["slow", 1],
+            ["try", 2],
+          ]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
