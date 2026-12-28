@@ -3137,6 +3137,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         { databaseLayer: layerDatabase, runEffectWorker: false },
       );
       const layerSettings = ServerSettings.layerTest({
+        threadGroupsEnabled: true,
         providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
       });
       const layerThreads = ThreadManagementService.layer.pipe(
@@ -3203,15 +3204,18 @@ describe("OrchestratorMcpService provider resolution", () => {
           dispatchMode: { type: "start_immediately" },
         });
 
-        const created = yield* service.createThreads(scope, {
-          threads: [
-            { prompt: "Bound the year tab." },
-            { prompt: "Add keyboard support." },
-            { prompt: "Write the help page." },
-            { prompt: "Check the contrast." },
-          ],
-          clientRequestId: "hugo-threads",
-        });
+        const created = yield* service.createThreads(
+          { ...scope, threadGroups: true },
+          {
+            threads: [
+              { prompt: "Bound the year tab." },
+              { prompt: "Add keyboard support." },
+              { prompt: "Write the help page." },
+              { prompt: "Check the contrast." },
+            ],
+            clientRequestId: "hugo-threads",
+          },
+        );
         // Three work at once; the fourth keeps its prompt until one of them is done.
         assert.deepEqual(
           created.threads.map(({ status }) => status),
@@ -3225,6 +3229,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           const { thread, runs } = yield* orchestrator.getThreadProjection(threadId);
           // His instructions, memory and Inbox face follow `botId`.
           assert.equal(thread.botId, hugo);
+          // Nobody named a group, so it joins none.
+          assert.notProperty(thread, "group");
           assert.deepEqual(thread.originBot, { botId: hugo });
           assert.deepEqual(thread.spawnedBy, { threadId: parentThreadId });
           assert.deepEqual(thread.modelSelection, hugoModel);
