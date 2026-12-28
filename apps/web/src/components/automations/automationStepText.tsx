@@ -32,7 +32,16 @@ import {
 import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";
-import { AnyBot, botIcon, botOf, isBotGone, type StepBots } from "./AutomationBotStep";
+import {
+  AnyBot,
+  botIcon,
+  botNameOf,
+  botOf,
+  farBotOf,
+  isBotGone,
+  type StepBots,
+  useFarBotText,
+} from "./AutomationBotStep";
 import { triedSteps } from "./automationCanvas.logic";
 import { useInfoNames } from "./automationInfos";
 import { LinearIcon } from "../Icons";
@@ -153,6 +162,7 @@ export function useStepText(
   const projectAt = useProjectAt(bots?.environmentId);
   const servicesAt = useServicesAt(bots?.environmentId, automation.services);
   const valueText = useValueText(graph);
+  const farText = useFarBotText();
   const projectName = (project: string | undefined) => projectAt(project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
     const found = servicesAt(project)?.[kind];
@@ -346,15 +356,16 @@ export function useStepText(
         const [rule] = value.rules;
         const looksAt = rule?.left.find(isAutomationReferencePart)?.ref.step;
         const asked = graph?.steps.find((each) => each.id === looksAt);
-        const bot = asked?.type === "bot" && bots !== undefined ? botOf(bots, asked) : undefined;
+        const asker =
+          asked?.type === "bot" && bots !== undefined ? botNameOf(bots, asked) : undefined;
         return {
           name: named(value, gt`Two paths`),
           line:
             value.rules.length > 1
               ? gt`By ${{ count: value.rules.length }} rules`
-              : bot === undefined
+              : asker === undefined
                 ? gt`By a rule`
-                : gt`By the answer of ${{ name: bot.name }}`,
+                : gt`By the answer of ${{ name: asker }}`,
           ...plain(SplitIcon),
         };
       }
@@ -362,14 +373,17 @@ export function useStepText(
         const bot = bots === undefined ? undefined : botOf(bots, value);
         const brief = valueText(value.brief);
         if (bot === undefined || bots === undefined) {
+          const far = bots === undefined ? null : farBotOf(bots, value);
           return {
-            name: named(value, gt`A bot`),
+            name: named(value, far?.bot?.name ?? gt`A bot`),
             line:
-              bots !== undefined && isBotGone(bots, value)
-                ? gt`This bot was deleted`
-                : value.bot === undefined
-                  ? gt`Choose a bot`
-                  : "",
+              far !== null
+                ? farText(far).line
+                : bots !== undefined && isBotGone(bots, value)
+                  ? gt`This bot was deleted`
+                  : value.bot === undefined
+                    ? gt`Choose a bot`
+                    : "",
             brief,
             Icon: AnyBot,
             logo: true,
@@ -506,7 +520,7 @@ export function useStepAction(bots: StepBots) {
       case "workflow":
         return gt`Runs the workflow ${{ workflow: step.workflow ?? "…" }}`;
       case "bot": {
-        const name = botOf(bots, step)?.name ?? gt`A bot`;
+        const name = botNameOf(bots, step) ?? gt`A bot`;
         return item === null ? gt`${{ name }} works` : gt`${{ name }} works on ${{ item }}`;
       }
       case "prompt":

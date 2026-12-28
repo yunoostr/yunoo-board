@@ -85,7 +85,7 @@ function ThreadCard(props: {
   const read = useLiveProposal(environmentId, live);
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
     .data?.services;
-  const bots = useStepBots(environmentId, false);
+  const bots = useStepBots(environmentId, null);
   const [isTurningOn, setIsTurningOn] = useState(false);
   return (
     <>

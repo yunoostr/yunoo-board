@@ -36,10 +36,11 @@ import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { AsyncResult } from "effect/reactivity";
 import { page, userEvent } from "vite-plus/test/browser";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { openCard, openedPanel, typeAtOnce, typesNothing } from "../../../test/automationPanel";
+import type { LinkedMachine } from "~/state/linkedMachines";
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import {
   completeConfirmDialogClose,
@@ -111,6 +112,8 @@ const server = vi.hoisted(() => ({
   bots: [] as Array<Bot>,
   /** What to do with the starts kept while paused, as each turning on asked. */
   heldAsked: [] as Array<string | undefined>,
+  /** What is known of the linked machine a step names. */
+  linked: { name: "Studio", isOff: false, bots: null } as LinkedMachine,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
   /** Set, a publication waits for it, as for a start under way on the server. */
@@ -194,6 +197,10 @@ vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useBotsOf: (environmentId) => ({ environmentId, bots: server.bots, loaded: true }),
   useBotLayouts: () => [],
+}));
+
+vi.mock(import("~/state/linkedMachines"), () => ({
+  useLinkedMachines: (_, ids) => new Map(ids.map((id) => [id, server.linked])),
 }));
 
 vi.mock(import("~/state/entities"), async (original) => ({
@@ -433,6 +440,7 @@ const addNotify = async () => {
 };
 
 const freshServer = () => {
+  server.linked = { name: "Studio", isOff: false, bots: null };
   server.graph = { trigger: { type: "manual" }, steps: [], links: [] };
   server.revision = 1;
   server.saves = [];
@@ -1492,6 +1500,69 @@ it("opened from its address before its server is connected, reads it once connec
   connection.set(["mac" as EnvironmentId]);
   await expect.element(screen.getByRole("button", { name: "Try", exact: true })).toBeVisible();
   expect(server.readCount).toBe(1);
+});
+
+describe("a bot of a linked machine", () => {
+  const there = { ...study, title: "", environment: "studio" };
+  const shown = async () => {
+    server.graph = onIssue([there]);
+    server.published = server.graph;
+    server.version = 1;
+    server.enabled = true;
+    server.trial = twoIssues;
+    return render(editor());
+  };
+  const runForReal = async (screen: Screen) => {
+    await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  };
+
+  it("that is off is not said to be deleted, and can be run", async () => {
+    freshServer();
+    // A bot of this machine with the same id is another one.
+    server.bots = [bot("hugo", "Hugo")];
+    server.linked = { name: "Studio", isOff: true, bots: null };
+    using _host = confirmHost(true);
+    await using screen = await shown();
+    await userEvent.click(screen.getByRole("button", { name: /^A bot.*Studio is off/ }));
+    const settings = screen.getByRole("complementary", { name: "Settings of the step" });
+    await expect
+      .element(settings.getByRole("status").getByText(/^Studio is off\. A run waits/))
+      .toBeVisible();
+    await expect.element(screen.getByText(/deleted/i)).not.toBeInTheDocument();
+    await runForReal(screen);
+    await vi.waitFor(() => expect(server.ran).toEqual(["try-1"]));
+  });
+
+  it("is named once that machine answers", async () => {
+    freshServer();
+    server.linked = { name: "Studio", isOff: false, bots: [bot("hugo", "Hugo")] };
+    await using screen = await shown();
+    await expect.element(screen.getByRole("button", { name: /^Hugo.*On Studio/ })).toBeVisible();
+  });
+
+  it("is deleted once its machine no longer has it, and then nothing is run", async () => {
+    freshServer();
+    server.linked = { name: "Studio", isOff: false, bots: [] };
+    await using screen = await shown();
+    await userEvent.click(screen.getByRole("button", { name: /^A bot.*This bot was deleted/ }));
+    await runForReal(screen);
+    await expect
+      .element(screen.getByText("A step is still to set up: nothing was run."))
+      .toBeVisible();
+    expect(server.ran).toEqual([]);
+  });
+
+  it("gives its place to one of this machine", async () => {
+    freshServer();
+    server.bots = [bot("ines", "Ines")];
+    await using screen = await shown();
+    await userEvent.click(screen.getByRole("button", { name: /^A bot.*On Studio/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Bot", exact: true }));
+    await userEvent.click(screen.getByText("Ines").first());
+    await vi.waitFor(() => expect(lastStep()).toMatchObject({ bot: "ines" }));
+    expect(lastStep()).not.toHaveProperty("environment");
+  });
 });
 
 it("does it for real once on a double click, and stays off while it sends", async () => {
@@ -3115,6 +3186,18 @@ it("says the bot waits for an answer, with its thread a click away", async () =>
   await expect
     .element(screen.getByText("Hugo is waiting for your answer about VEL-52"))
     .toBeVisible();
+});
+
+it("says which machine the bot waits for, whatever its thread was last known to do", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  const ran = botRan("running");
+  server.runDetail = { ...ran, run: { ...ran.run, detail: "away study\nStudio" } };
+  server.threadAsks = false;
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Waiting for Studio, which is off").first()).toBeVisible();
+  await expect.element(screen.getByText(/at work|Hugo works/)).not.toBeInTheDocument();
 });
 
 it.each([

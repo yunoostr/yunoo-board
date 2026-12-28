@@ -117,10 +117,7 @@ function DrawingWindow(props: {
   const { failed, proposal, retry } = useLiveProposal(environmentId, live);
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
     .data?.services;
-  const bots = useStepBots(
-    environmentId,
-    proposal?.graph.steps.some((step) => step.type === "bot") === true,
-  );
+  const bots = useStepBots(environmentId, proposal?.graph.steps ?? null);
   const review = useOpenReview(environmentId);
   const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
     reportFailure: false,

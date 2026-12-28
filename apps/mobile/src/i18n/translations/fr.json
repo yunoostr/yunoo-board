@@ -11193,6 +11193,19 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " a travaillé"],
   "c4e29c2e9cb5becc": "un bot travaille",
+  "6d7fffa28578a614": ["en attente : la machine ", ["machine"], " est éteinte"],
+  "458d08077674d2a1": [
+    "En attente : la machine ",
+    ["machine"],
+    " est éteinte. L'exécution continue toute seule quand elle revient."
+  ],
+  "defa206fa84fe475": [
+    "Son bot travaille peut-être encore sur la machine ",
+    ["machine"],
+    ", qui est éteinte."
+  ],
+  "b231efb274a0b4f9": "Ce qu'elle fait en ce moment sera peut-être fait quand même.",
+  "904661024c1100b4": "Arrêter cette exécution",
   "e5edc6e20534ba24": "attend son tour",
   "4ec6ceda1d2dd6f9": "arrêtée avant la fin",
   "5b48d414b9fa23be": [["problem"], ", réessaie ", ["when"]],
@@ -14851,5 +14864,6 @@
     ["workflow"],
     " » travaille peut-être encore sur ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter."
 }

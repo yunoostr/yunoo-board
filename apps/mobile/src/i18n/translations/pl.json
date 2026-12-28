@@ -12180,6 +12180,19 @@
   ],
   "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
+  "6d7fffa28578a614": ["czeka na komputer ", ["machine"], ", który jest wyłączony"],
+  "458d08077674d2a1": [
+    "Czeka na komputer ",
+    ["machine"],
+    ", który jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "defa206fa84fe475": [
+    "Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony."
+  ],
+  "b231efb274a0b4f9": "To, co teraz robi, może mimo to zostać wykonane.",
+  "904661024c1100b4": "Zatrzymaj to uruchomienie",
   "e5edc6e20534ba24": "czeka na swoją kolej",
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
   "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
@@ -16026,5 +16039,6 @@
     ["workflow"],
     "” może nadal pracować na ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać."
 }

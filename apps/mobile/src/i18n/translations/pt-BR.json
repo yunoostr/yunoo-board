@@ -11143,6 +11143,19 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " trabalhou"],
   "c4e29c2e9cb5becc": "um bot está trabalhando",
+  "6d7fffa28578a614": ["aguardando a máquina ", ["machine"], ", que está desligada"],
+  "458d08077674d2a1": [
+    "Aguardando a máquina ",
+    ["machine"],
+    ", que está desligada. A execução continua sozinha quando ela voltar."
+  ],
+  "defa206fa84fe475": [
+    "O bot dela talvez ainda esteja trabalhando em ",
+    ["machine"],
+    ", que está desligada."
+  ],
+  "b231efb274a0b4f9": "O que ela está fazendo agora talvez seja feito mesmo assim.",
+  "904661024c1100b4": "Parar esta execução",
   "e5edc6e20534ba24": "aguarda sua vez",
   "4ec6ceda1d2dd6f9": "interrompida antes do fim",
   "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
@@ -14803,5 +14816,6 @@
     ["workflow"],
     "” talvez ainda esteja trabalhando em ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "A execução já tinha terminado: não havia mais nada para parar."
 }
