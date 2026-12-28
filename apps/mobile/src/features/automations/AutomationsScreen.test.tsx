@@ -47,12 +47,15 @@ const { Children, server } = vi.hoisted(() => ({
     mayWrite: true,
     /** Whether the computer counts what publishing gives up. */
     tellsLoss: false,
+    /** Whether the computer pauses every automation at once. */
+    canPauseAll: false,
     /** What each automation waits on, by its id, the oldest first. */
     approvals: {} as Record<string, ReadonlyArray<object>>,
     sent: [] as Array<{ what: string; input: unknown }>,
     answers: {} as Record<string, () => Answer | Promise<Answer>>,
     navigate: vi.fn(),
     alert: vi.fn(),
+    confirm: vi.fn(),
     refresh: vi.fn(),
   },
 }));
@@ -116,7 +119,10 @@ vi.mock("../../components/ui/Button", () => ({
     </button>
   ),
 }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
+vi.mock("../../components/ui/Dialog", () => ({
+  alert: server.alert,
+  confirm: server.confirm,
+}));
 vi.mock("../../components/ui/EmptyState", () => ({
   EmptyState: (props: { title: string; detail?: string; children?: ReactNode }) => (
     <>
@@ -174,6 +180,7 @@ vi.mock("../../state/entities", () => ({
     environment: {
       capabilities: {
         automationsHeld: server.canSayHeld,
+        automationsPauseAll: server.canPauseAll,
         automationPublishLoss: server.tellsLoss,
         workflowHistory: true,
       },
@@ -218,11 +225,14 @@ vi.mock("../../state/automation-inbox", () => ({
 }));
 vi.mock("../../state/automations", () => ({
   readAutomationList: { name: "list" },
+  readAutomationsHeld: { name: "readHeld" },
   automationEnvironment: {
     list: () => "list",
     held: () => "held",
     history: () => "history",
     setEnabled: { name: "setEnabled", permissionAtom: () => "may" },
+    pauseAll: { name: "pauseAll", permissionAtom: () => "may" },
+    resumeAll: { name: "resumeAll", permissionAtom: () => "may" },
     read: { name: "read" },
     publish: { name: "publish", permissionAtom: () => "may" },
     readPublishLoss: { name: "loss" },
@@ -348,6 +358,7 @@ beforeEach(() => {
   Object.assign(server, {
     machines: [],
     canSayHeld: false,
+    canPauseAll: false,
     offBy: null,
     areFilesAllowed: true,
     code: null,
@@ -364,6 +375,7 @@ beforeEach(() => {
   server.answers = {};
   server.navigate.mockClear();
   server.alert.mockReset();
+  server.confirm.mockReset();
   server.refresh.mockClear();
 });
 afterEach(() => vi.useRealTimers());
@@ -506,6 +518,76 @@ describe("the list", () => {
       { what: "settings", input: { patch: { automationsEnabled: true } } },
     ]);
     expect(server.alert).toHaveBeenCalledWith("Could not save settings", "Refused");
+  });
+
+  it("pauses them all once a person read what that does, and only once", async () => {
+    server.canPauseAll = true;
+    server.machines = [listed([automation()])];
+    server.answers.readHeld = () =>
+      AsyncResult.success({
+        active: [],
+        unfinishedRuns: 0,
+        pausedRuns: 0,
+        waitingStarts: 0,
+        pausing: { active: 3, underWay: 1, waiting: 0 },
+      });
+    using screen = list();
+    await tap(screen.button("Pause all"), 2);
+    expect(server.confirm).toHaveBeenCalledTimes(1);
+    const asked = server.confirm.mock.calls[0]![0] as {
+      readonly title: string;
+      readonly message: string;
+      readonly onConfirm: () => void;
+    };
+    expect(asked.title).toBe("Pause all automations?");
+    expect(asked.message).toContain("3 automations are on, scheduled tasks included.");
+    expect(asked.message).toContain("1 run is under way: it goes to its end.");
+    expect(asked.message).not.toContain("Workflow files");
+    // Nothing is sent before the answer.
+    expect(server.sent.map(({ what }) => what)).toEqual(["readHeld"]);
+    await act(async () => {
+      asked.onConfirm();
+      asked.onConfirm();
+    });
+    expect(server.sent.map(({ what }) => what)).toEqual(["readHeld", "pauseAll"]);
+    expect(server.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns back on those it paused together, and names those that cannot be", async () => {
+    server.canPauseAll = true;
+    server.machines = [
+      listed([
+        automation({ enabled: false, pausedAt: at(26, 9), pausedTogether: true }),
+        automation({ id: AutomationId.make("a-2"), enabled: false, pausedAt: at(20, 9) }),
+      ]),
+    ];
+    server.answers.resumeAll = () =>
+      AsyncResult.success({ resumed: 0, refused: [{ id: "a-1", name: "Morning summary" }] });
+    using screen = list();
+    expect(screen.page.textContent).toContain("1 automation was paused with “Pause all”");
+    expect(screen.button("Pause all")).toBeUndefined();
+    await tap(screen.button("Turn them back on"), 2);
+    expect(server.sent.map(({ what }) => what)).toEqual(["resumeAll"]);
+    expect(server.alert).toHaveBeenCalledWith(
+      "Some stay paused",
+      "They cannot run as they are: Morning summary. Open them to see why.",
+    );
+  });
+
+  it("offers no pause of all to who may only read, nor on an older computer", () => {
+    server.machines = [
+      listed([automation(), automation({ id: AutomationId.make("a-2"), pausedTogether: true })]),
+    ];
+    {
+      using screen = list();
+      expect(screen.button("Pause all")).toBeUndefined();
+    }
+    server.canPauseAll = true;
+    server.mayWrite = false;
+    using screen = list();
+    expect(screen.page.textContent).toContain("paused with “Pause all”");
+    expect(screen.button("Pause all")).toBeUndefined();
+    expect(screen.button("Turn them back on")).toBeUndefined();
   });
 
   it("offers no restart where an organization keeps automations off", () => {

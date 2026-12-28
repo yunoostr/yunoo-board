@@ -119,6 +119,20 @@ const askableAtom = Atom.make((get) => {
   });
 }).pipe(Atom.withLabel("web-automations-askable"));
 
+/** The servers where this client may pause every automation at once: none older than that. */
+const pausableAtom = Atom.make((get) => {
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).filter(
+    (environmentId) =>
+      configs.get(environmentId)?.environment.capabilities.automationsPauseAll === true &&
+      get(automationEnvironment.pauseAll.permissionAtom(environmentId)),
+  );
+}).pipe(Atom.withLabel("web-automations-pausable"));
+
+export function usePausableEnvironments(): ReadonlyArray<EnvironmentId> {
+  return useAtomValue(pausableAtom);
+}
+
 /** The approvals an automation waits on: the oldest, to open it, and how many there are. */
 export interface WaitingApproval {
   readonly itemId: string;

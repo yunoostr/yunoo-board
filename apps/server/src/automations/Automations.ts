@@ -38,13 +38,20 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
-import { makeTaskStore, missedWhileOff, type TaskStore, waitingCalls } from "./taskStore.ts";
+import {
+  isCallNotBegun,
+  makeTaskStore,
+  missedWhileOff,
+  type TaskStore,
+  waitingCalls,
+} from "./taskStore.ts";
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -122,6 +129,21 @@ export class Automations extends Context.Service<
       input: AutomationSetEnabledInput,
       pausedBy?: "starts" | "bot",
     ) => Effect.Effect<AutomationChanged, AutomationError>;
+    /** Pauses all that are on, or none if one cannot be written, and gives those it paused. */
+    readonly pauseAll: Effect.Effect<ReadonlyArray<AutomationId>, AutomationError>;
+    /** Those `pauseAll` paused and nobody turned on since, by name. */
+    readonly pausedTogether: Effect.Effect<
+      ReadonlyArray<{ readonly id: AutomationId; readonly name: string }>,
+      AutomationStorageError
+    >;
+    /**
+     * Turns on those of `ids` that `pauseAll` paused. The `others` stay paused, as if a person had
+     * paused each: they are not among `pausedTogether` any more.
+     */
+    readonly resumeTogether: (
+      ids: ReadonlyArray<AutomationId>,
+      others: ReadonlyArray<AutomationId>,
+    ) => Effect.Effect<void, AutomationError>;
     /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
@@ -167,6 +189,13 @@ export class Automations extends Context.Service<
     > & {
       /** Brings over what a start could not, and does nothing once all of it is. */
       readonly reconcile: Effect.Effect<void>;
+      /**
+       * Does a start of the automation's task apart from its pause: one that waits for the other
+       * finds what it did. Not to be asked for inside itself.
+       */
+      readonly starting: (
+        id: AutomationId,
+      ) => <A, E, R>(start: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
     };
     /** One each time a task was changed by another than what plans it. */
     readonly taskChanges: Stream.Stream<void>;
@@ -205,6 +234,8 @@ export interface NewestVersion extends RunnableVersion {
 }
 
 export const AUTOMATION_PREFIX = "automation:";
+/** `paused_by` of those paused with all the others: only these are turned on together again. */
+const TOGETHER = "all";
 
 /** The engine's name for an automation's runs. */
 export const workflowName = (id: AutomationId) => `${AUTOMATION_PREFIX}${id}`;
@@ -301,6 +332,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       heldStarts: Schema.Number,
       heldFull: Schema.Number,
       pausedByPerson: Schema.Number,
+      pausedTogether: Schema.Number,
       scheduleNextAt: Schema.NullOr(Schema.String),
       taskId: Schema.NullOr(ScheduledTaskId),
       taskNextAt: Schema.NullOr(Schema.String),
@@ -341,6 +373,12 @@ const decodeHeldActive = Schema.decodeUnknownEffect(
 );
 const decodeHeldRuns = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ paused: Schema.Number, count: Schema.Number })),
+);
+
+const decodePausing = Schema.decodeUnknownEffect(
+  Schema.Tuple([
+    Schema.Struct({ active: Schema.Number, underWay: Schema.Number, waiting: Schema.Number }),
+  ]),
 );
 
 export const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
@@ -628,6 +666,54 @@ const make = Effect.gen(function* () {
   );
   yield* reconcile;
 
+  /** Turns one on or off, in a transaction, and says whether it is a task that changed. */
+  const turn = Effect.fnUntraced(function* (
+    input: Pick<AutomationSetEnabledInput, "enabled" | "id">,
+    pausedBy?: "starts" | "bot" | typeof TOGETHER,
+  ) {
+    const now = yield* nowIso;
+    // Turned on again, it starts from now: a time it was off for is not run late.
+    const wrote = yield* sql`
+      UPDATE automations SET
+        enabled = ${input.enabled ? 1 : 0},
+        updated_at = ${now},
+        paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
+        paused_by = ${input.enabled ? null : (pausedBy ?? null)},
+        starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`},
+        turned_on_at = ${input.enabled ? now : sql`turned_on_at`},
+        -- Turned on again, all it kept is let go together: 0 until the first of them does.
+        held_batch_size = ${
+          input.enabled
+            ? sql`(
+                SELECT 0 FROM automation_held_starts h
+                WHERE h.automation_id = automations.automation_id LIMIT 1
+              )`
+            : null
+        }, held_batch_until = NULL, held_batch_few = NULL
+      WHERE automation_id = ${input.id}
+        -- On already, it goes on counting what it started: another device can ask twice.
+        ${input.enabled ? sql`AND enabled = 0` : sql``}
+        -- Paused just before: that pause stays as it was made.
+        ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
+      RETURNING 1
+    `;
+    yield* sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`;
+    if (wrote.length === 0) return false;
+    return yield* taskOf(input.id, tasks.settled(input.id, yield* localNow));
+  });
+  const togetherNow = sql<{ readonly id: AutomationId; readonly name: string }>`
+    SELECT automation_id AS "id", name FROM automations
+    WHERE enabled = 0 AND paused_by = ${TOGETHER}
+    ORDER BY name, automation_id
+  `;
+  // ponytail: one per task ever started in this process, never dropped; a few bytes each.
+  const taskStarts = new Map<AutomationId, Semaphore.Semaphore>();
+  const starting: Automations["Service"]["tasks"]["starting"] = (id) => {
+    const known = taskStarts.get(id) ?? Semaphore.makeUnsafe(1);
+    taskStarts.set(id, known);
+    return known.withPermits(1);
+  };
+
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
@@ -651,6 +737,7 @@ const make = Effect.gen(function* () {
             FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldFull",
           g.enabled = 0 AND g.paused_by IS NOT 'starts' AS "pausedByPerson",
+          g.enabled = 0 AND g.paused_by IS ${TOGETHER} AS "pausedTogether",
           s.next_at AS "scheduleNextAt",
           t.task_id AS "taskId",
           t.next_run_at AS "taskNextAt",
@@ -743,6 +830,7 @@ const make = Effect.gen(function* () {
             problem,
             heldFull,
             pausedByPerson,
+            pausedTogether,
             taskRunAt,
             taskRunStatus,
             taskRunError,
@@ -818,6 +906,7 @@ const make = Effect.gen(function* () {
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),
               ...(pausedByPerson === 1 && row.heldStarts > 0 ? { pausedByPerson: true } : {}),
+              ...(pausedTogether === 1 ? { pausedTogether: true } : {}),
               ...(triggerService === null ? {} : { triggerService }),
               ...(stepServices.length === 0 ? {} : { stepServices }),
             };
@@ -850,12 +939,37 @@ const make = Effect.gen(function* () {
           )
         GROUP BY r.status = 'paused'
       `.pipe(Effect.flatMap(decodeHeldRuns));
+      // `begun` as `runsNotBegun` in AutomationRuns has it: those are what a pause stops.
+      const [pausing] = yield* sql`
+        SELECT
+          (SELECT COUNT(*) FROM automations WHERE enabled = 1) AS "active",
+          COUNT(*) FILTER (WHERE begun AND status != 'paused') AS "underWay",
+          COUNT(*) FILTER (WHERE NOT begun) + (
+            SELECT COUNT(*) FROM scheduled_task_webhook_pending p
+            JOIN automation_tasks t ON t.task_id = p.task_id
+            JOIN automations a ON a.automation_id = t.automation_id
+            WHERE a.enabled = 1 AND ${isCallNotBegun(sql)}
+          ) AS "waiting"
+        FROM (
+          SELECT r.status, EXISTS (
+            SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.kind != 'queue'
+          ) OR EXISTS (
+            SELECT 1 FROM automation_released_starts k
+            WHERE r.workflow = ${AUTOMATION_PREFIX} || k.automation_id
+              AND k.start_key = r.idempotency_key
+          ) AS begun
+          FROM workflow_runs r
+          WHERE r.ended_at IS NULL
+            AND substr(r.workflow, 1, ${AUTOMATION_PREFIX.length}) = ${AUTOMATION_PREFIX}
+        )
+      `.pipe(Effect.flatMap(decodePausing));
       const runsOf = (paused: number) => runs.find((each) => each.paused === paused)?.count ?? 0;
       return {
         active: active.map(({ id, name }) => ({ id, name })),
         unfinishedRuns: runsOf(0),
         pausedRuns: runsOf(1),
         waitingStarts: active.reduce((sum, { waiting }) => sum + waiting, 0),
+        pausing,
       };
     }).pipe(Effect.mapError(readFailed), Effect.withSpan("Automations.held")),
 
@@ -1038,43 +1152,54 @@ const make = Effect.gen(function* () {
       if (input.enabled && row.publishedVersion === null) {
         return yield* new AutomationNotPublishedError({ id: input.id });
       }
-      const now = yield* nowIso;
-      // Turned on again, it starts from now: a time it was off for is not run late.
-      const isTask = yield* transaction(
-        Effect.gen(function* () {
-          const wrote = yield* sql`
-            UPDATE automations SET
-              enabled = ${input.enabled ? 1 : 0},
-              updated_at = ${now},
-              paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
-              paused_by = ${input.enabled ? null : (pausedBy ?? null)},
-              starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`},
-              turned_on_at = ${input.enabled ? now : sql`turned_on_at`},
-              -- Turned on again, all it kept is let go together: 0 until the first of them does.
-              held_batch_size = ${
-                input.enabled
-                  ? sql`(
-                      SELECT 0 FROM automation_held_starts h
-                      WHERE h.automation_id = automations.automation_id LIMIT 1
-                    )`
-                  : null
-              }, held_batch_until = NULL, held_batch_few = NULL
-            WHERE automation_id = ${input.id}
-              -- On already, it goes on counting what it started: another device can ask twice.
-              ${input.enabled ? sql`AND enabled = 0` : sql``}
-              -- Paused just before: that pause stays as it was made.
-              ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
-            RETURNING 1
-          `;
-          yield* sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`;
-          if (wrote.length === 0) return false;
-          return yield* taskOf(input.id, tasks.settled(input.id, yield* localNow));
-        }),
-      );
+      const isTask = yield* transaction(turn(input, pausedBy));
       yield* touched;
       if (isTask) yield* taskTouched;
       // What starts a run is decided before it starts: the engine runs the same versions.
       return yield* readChanged(input.id);
+    }),
+
+    pauseAll: Effect.gen(function* () {
+      yield* enabled;
+      const { ids, isTask } = yield* transaction(
+        Effect.gen(function* () {
+          const on = yield* sql<{ readonly id: AutomationId }>`
+            SELECT automation_id AS "id" FROM automations WHERE enabled = 1
+          `;
+          const turned = yield* Effect.forEach(on, ({ id }) =>
+            Effect.andThen(tasks.refuseCalls(id), turn({ id, enabled: false }, TOGETHER)),
+          );
+          return { ids: on.map(({ id }) => id), isTask: turned.includes(true) };
+        }),
+      );
+      if (ids.length > 0) yield* touched;
+      if (isTask) yield* taskTouched;
+      return ids;
+    }).pipe(Effect.withSpan("Automations.pauseAll")),
+
+    pausedTogether: togetherNow.pipe(Effect.mapError(readFailed)),
+
+    resumeTogether: Effect.fn("Automations.resumeTogether")(function* (ids, others) {
+      yield* enabled;
+      const isTask = yield* transaction(
+        Effect.gen(function* () {
+          // Read again: one a person turned on meanwhile, or paused since, is theirs.
+          const still = new Set((yield* togetherNow).map(({ id }) => id));
+          const turned = yield* Effect.forEach(
+            ids.filter((id) => still.has(id)),
+            (id) => turn({ id, enabled: true }),
+          );
+          if (others.length > 0) {
+            yield* sql`
+              UPDATE automations SET paused_by = NULL
+              WHERE enabled = 0 AND paused_by = ${TOGETHER} AND automation_id IN ${sql.in(others)}
+            `;
+          }
+          return turned.includes(true);
+        }),
+      );
+      yield* touched;
+      if (isTask) yield* taskTouched;
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {
@@ -1191,7 +1316,7 @@ const make = Effect.gen(function* () {
       ),
     ),
     touched,
-    tasks: { ...tasks, reconcile },
+    tasks: { ...tasks, reconcile, starting },
     taskChanges: Stream.fromPubSub(taskTouches),
     taskTouched,
   });

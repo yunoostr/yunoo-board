@@ -10973,6 +10973,30 @@
   "96b2a252dde3ec7f": "Nur für dieses Mal. Für die nächsten Male ändern Sie die Automatisierung an einem Computer.",
   "3873edb6a2c785bc": "Das ist nicht mehr das, was zuvor in diesem Lauf genehmigt wurde. Wenn Sie fortsetzen, wird der korrigierte Schritt ohne erneute Genehmigung ausgeführt.",
   "d8bf52041e4d5dde": ["vielleicht: ", ["line"]],
+  "8e4277cf7192b12d": "Etwas ist schiefgelaufen.",
+  "09d8a44770921cd7": "Die Automatisierungen konnten nicht pausiert werden",
+  "3fa37f3ea0acee45": "Alle Automatisierungen pausieren?",
+  "27516101033228bb": ["Alle Automatisierungen auf ", ["machines"], " pausieren?"],
+  "26ba30007ee1bc28": "Alle pausieren",
+  "d1d3ec6097e271ae": "Die Automatisierungen konnten nicht wieder eingeschaltet werden",
+  "3ed7c4953374a3f2": "Einige bleiben pausiert",
+  "e9dceac97b0d0567": [
+    "So, wie sie sind, können sie nicht laufen: ",
+    ["names"],
+    ". Der Grund steht auf ihrer Seite."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung wurde mit „Alle pausieren“ pausiert"],
+        "other": [["count"], " Automatisierungen wurden mit „Alle pausieren“ pausiert"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Was vorher schon pausiert war, bleibt pausiert. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
+  "ce87715e8adeb654": "Wieder einschalten",
   "71d7be15521c37d8": "Kann nicht starten",
   "0f5b427987aa98b9": "Entwurf",
   "bdd70951eef90656": "Aktiv",
@@ -14944,6 +14968,44 @@
     ]
   ],
   "7d8de0e6389c117d": "Keine ist aktiv: Beim Neustart wird nichts gestartet.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Automatisierung ist aktiv, geplante Aufgaben eingeschlossen. Sie startet nichts mehr, bis sie wieder eingeschaltet wird."
+        ],
+        "other": [
+          ["count"],
+          " Automatisierungen sind aktiv, geplante Aufgaben eingeschlossen. Sie starten nichts mehr, bis sie wieder eingeschaltet werden."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Es läuft gerade kein Durchlauf.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Durchlauf ist im Gange: Er läuft bis zum Ende."],
+        "other": [["count"], " Durchläufe sind im Gange: Sie laufen bis zum Ende."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Start wird verworfen."],
+        "other": [["count"], " wartende Starts werden verworfen."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow-Dateien werden nicht pausiert: Sie werden auf ihrer eigenen Seite gestoppt.",
   "695f89bf972df339": "Die Automatisierungen sind angehalten",
   "d07e0c35775f1e89": "Nichts startet, bis du sie neu startest. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
   "7575262873ed33c2": "Es wird gelesen, was weitergehen würde…",
