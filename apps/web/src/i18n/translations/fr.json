@@ -14724,7 +14724,6 @@
   "b49fd118a0456f5d": "Voir l'exécution",
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
-  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
   "5a82e9a79fe278f7": "Ce message est rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
@@ -14807,7 +14806,6 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "72e7c6715f434c10": "Voir l'automatisation",
   "7265cc88f80607f7": "Modifier l'automatisation",
-  "a45ce028110cf674": "Le bot s’est arrêté",
   "d27377e3d05dde53": "Ranger",
   "2ec581c9a0c56c00": [["service"], " est déconnecté"],
   "f7673f0a0b3c0848": [
@@ -25250,5 +25248,27 @@
       }
     ]
   ],
-  "e311d2649269caaf": "Ce fichier a été effacé du disque, ou renommé. Son texte est toujours là : enregistrez-le pour le remettre."
+  "e311d2649269caaf": "Ce fichier a été effacé du disque, ou renommé. Son texte est toujours là : enregistrez-le pour le remettre.",
+  "3db4dbfbb67b3ff2": "Cette étape était déjà fermée. Voici où en est l'exécution.",
+  "00bdc3753b28a62e": "Sa machine n'est plus associée",
+  "6f60cf2e408b7b07": ["La machine ", ["machine"], " n'est plus associée"],
+  "3b4b6126b94722e4": "Le lien avec la machine de ce bot a expiré ou a été retiré. Cette étape échouera tant que vous ne l'aurez pas associée à nouveau.",
+  "2ba4891d9023a196": [
+    "Le lien avec ",
+    ["machine"],
+    " a expiré ou a été retiré. Cette étape échouera tant que vous n'aurez pas associé cette machine à nouveau."
+  ],
+  "8c27e836def9ab24": "Aucune réponse n'est arrivée. Regardez où en est l'exécution avant de réessayer.",
+  "defa206fa84fe475": [
+    "Son bot travaille peut-être encore sur la machine ",
+    ["machine"],
+    ", qui est éteinte."
+  ],
+  "93f18aba99da2d96": "Arrêter cette exécution maintenant ? Elle a continué pendant que vous répondiez, elle n'a donc pas été arrêtée. Une exécution arrêtée ne peut pas être reprise.",
+  "adcac8eb5d307925": "L’étape est fermée : le bot s’est arrêté, ou vous avez dit qu’il l’était.",
+  "592bd9a142a6e2be": "Le bot s’est arrêté, fermer l’étape",
+  "63efce655ee576e9": "Impossible de fermer l’étape",
+  "9c4f119bf34184d8": "Le travail est arrêté, fermer l’étape",
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
+  "87a6032405b3794d": "Le bot de cette étape est peut-être en train de démarrer là-bas, l'étape n'a donc pas été fermée. Réessayez dans une minute."
 }

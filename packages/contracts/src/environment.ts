@@ -222,6 +222,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   workflowHistory: Schema.optionalKey(Schema.Boolean),
   /** Answers `automations.held`, what goes on once automations that are off run again. */
   automationsHeld: Schema.optionalKey(Schema.Boolean),
+  /** Answers `workflows.sayStopped`, for a step whose agent may still be at work elsewhere. */
+  workflowStepStopped: Schema.optionalKey(Schema.Boolean),
   /** Checks what a scheduled task becomes when its automation is published: it can be edited there. */
   automationTaskEdits: Schema.optionalKey(Schema.Boolean),
   /** Tells what publishing an automation gives up, and gives up no more than was agreed to. */

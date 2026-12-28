@@ -172,35 +172,38 @@ export class EngineLink extends Context.Service<
 export interface InFlight {
   readonly track: <A, E, R>(
     runId: string,
+    step: string,
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E, R>;
-  /** Whether a step of `runId` is running now. */
-  readonly busy: (runId: string) => boolean;
+  /** Whether a step of `runId`, or that `step` of it, is running now. */
+  readonly busy: (runId: string, step?: string) => boolean;
   /** Waits until no step of `runId` is running. */
   readonly settled: (runId: string) => Effect.Effect<void>;
 }
 
 // A step cannot be interrupted, so whatever cleans up after a cancelled run waits for it here.
 const makeInFlight = (): InFlight => {
-  const running = new Map<string, { count: number; idle: Deferred.Deferred<void> }>();
+  const running = new Map<string, { steps: Array<string>; idle: Deferred.Deferred<void> }>();
   return {
-    track: (runId, effect) =>
+    track: (runId, step, effect) =>
       Effect.acquireUseRelease(
         Effect.sync(() => {
-          const entry = running.get(runId) ?? { count: 0, idle: Deferred.makeUnsafe<void>() };
-          entry.count++;
+          const entry = running.get(runId) ?? { steps: [], idle: Deferred.makeUnsafe<void>() };
+          entry.steps.push(step);
           running.set(runId, entry);
           return entry;
         }),
         () => effect,
         (entry) =>
           Effect.suspend(() => {
-            if (--entry.count > 0) return Effect.void;
+            entry.steps.splice(entry.steps.indexOf(step), 1);
+            if (entry.steps.length > 0) return Effect.void;
             running.delete(runId);
             return Deferred.succeed(entry.idle, undefined);
           }),
       ),
-    busy: (runId) => running.has(runId),
+    busy: (runId, step) =>
+      step === undefined ? running.has(runId) : running.get(runId)?.steps.includes(step) === true,
     settled: (runId) =>
       Effect.suspend(() => {
         const entry = running.get(runId);

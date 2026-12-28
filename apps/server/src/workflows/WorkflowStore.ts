@@ -89,8 +89,11 @@ const CANCEL_STOP_PASS = "engine/cancel-stop-pass";
 /** The mark of since when, in epoch milliseconds, the machine of a run's agent step is off; 0 when it is not. */
 export const awayMark = (step: string) => `away-since:${step}`;
 
-/** The mark of an owner who says that the agent of a cancelled run's step has stopped. */
-export const stopSaidMark = (step: string) => `stop-said:${step}`;
+/**
+ * What came of its owner's word that the agent of a step has stopped: the step is `closed`, was
+ * `settled` before, or it is `tooSoon`: a turn they cannot know of may be starting there.
+ */
+export type StopSaid = "closed" | "settled" | "tooSoon";
 
 /** A start that was not sent again: an earlier try may be at work on a linked machine. */
 export const MAYBE_STARTED = "maybeStarted";
@@ -107,8 +110,6 @@ interface RunningThread {
   };
   /** What it was asked for by, for one sent to a linked machine. */
   readonly request?: string;
-  /** Its owner says it has stopped. */
-  readonly isSaidStopped: boolean;
   /** The row it was read from: one that changed since is another turn's. */
   readonly row: string;
 }
@@ -513,6 +514,12 @@ export class WorkflowStore extends Context.Service<
       stopped: ReadonlyArray<RunningThread>,
       closeAgentSteps: boolean,
     ) => Effect.Effect<void>;
+    /** Closes a step in doubt on its owner's word, if its turn is still the `known` one. */
+    readonly stopSaid: (
+      runId: string,
+      step: string,
+      known: string | undefined,
+    ) => Effect.Effect<StopSaid>;
     /** Whether cleanup can start after giving recorded turns a chance to stop. */
     readonly cancelStopReady: (runId: string) => Effect.Effect<boolean>;
     /** Cancelled runs whose `onEnd` has not completed and may still be tried, with its tries. */
@@ -777,6 +784,14 @@ export const make = Effect.gen(function* () {
   const unstopped = sql`(${isOpenStep} OR ${isUnanswered})`;
   /** It had its result, and only an earlier start of it kept it open. */
   const isDone = sql`(result_json IS NOT NULL AND status != 'running')`;
+  /** What becomes of an unstopped step once its agents have stopped. */
+  const closedStep = (at: string) => sql`
+    status = CASE WHEN ${isDone} THEN 'completed' WHEN ${isOpenStep} THEN 'failed' ELSE status END,
+    detail = CASE WHEN ${isDone} THEN NULL WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
+    failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
+    ended_at = CASE WHEN ${isOpenStep} AND NOT ${isDone} THEN ${at} ELSE ended_at END,
+    sent_json = NULL
+  `;
   /** A step that changes once its run has ended moves the run: a screen reads it again on that. */
   const endedRunMoved = (runId: string, at: string) =>
     sql`UPDATE workflow_runs SET updated_at = ${at} WHERE run_id = ${runId} AND ended_at IS NOT NULL`;
@@ -1747,13 +1762,7 @@ export const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const rows = yield* sql`
               UPDATE workflow_steps
-              SET status = CASE WHEN ${isDone} THEN 'completed'
-                  WHEN ${isOpenStep} THEN 'failed' ELSE status END,
-                detail = CASE WHEN ${isDone} THEN NULL
-                  WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
-                failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
-                ended_at = CASE WHEN ${isOpenStep} AND NOT ${isDone} THEN ${at} ELSE ended_at END,
-                sent_json = NULL
+              SET ${closedStep(at)}
               WHERE run_id = ${runId} AND ${unstopped} AND name != ${except}
                 AND (
                   (thread_id IS NULL AND environment_id IS NULL AND NOT ${isUnanswered}
@@ -1787,6 +1796,37 @@ export const make = Effect.gen(function* () {
           );
       },
     ),
+    stopSaid: Effect.fn("WorkflowStore.stopSaid")(function* (runId, step, known) {
+      const at = yield* now;
+      return yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const isDoubtful = sql`
+              run_id = ${runId} AND name = ${step}
+              AND json_extract(failure_json, '$.code') = ${MAY_STILL_WORK}
+              AND EXISTS (
+                SELECT 1 FROM workflow_runs r WHERE r.run_id = ${runId} AND r.status = 'cancelled'
+              )
+            `;
+            const doubtful = yield* sql`SELECT 1 FROM workflow_steps WHERE ${isDoubtful}`;
+            if (doubtful.length === 0) return "settled" as const;
+            const closed = yield* sql`
+              UPDATE workflow_steps SET ${closedStep(at)}
+              WHERE ${isDoubtful} AND ${turnRow} = ${known ?? null}
+              RETURNING name
+            `;
+            if (closed.length === 0) return "tooSoon" as const;
+            yield* endedRunMoved(runId, at);
+            return "closed" as const;
+          }),
+        )
+        .pipe(
+          stored,
+          Effect.orDie,
+          Effect.tap((said) => (said === "closed" ? PubSub.publish(changes, runId) : Effect.void)),
+          Effect.uninterruptible,
+        );
+    }),
     cancelStopReady: Effect.fn("WorkflowStore.cancelStopReady")(function* (runId) {
       const rows = yield* sql`
         SELECT 1 WHERE EXISTS (
@@ -1979,14 +2019,10 @@ export const make = Effect.gen(function* () {
         turn_id: string | null;
         sent_json: string | null;
         row: string;
-        said: number | null;
         is_over: number | bigint;
         run_started_at: string;
       }>`
         SELECT name, (${isDone} OR NOT ${isOpenStep}) AS is_over, thread_id, environment_id, turn_id, sent_json, ${turnRow} AS "row",
-          (SELECT count FROM workflow_marks m
-            WHERE m.run_id = workflow_steps.run_id AND m.name = ${stopSaidMark("")} || workflow_steps.name
-          ) AS said,
           (SELECT started_at FROM workflow_runs r WHERE r.run_id = workflow_steps.run_id)
             AS run_started_at
         FROM workflow_steps
@@ -1995,7 +2031,7 @@ export const make = Effect.gen(function* () {
       `.pipe(Effect.orDie);
       return rows.flatMap((row): ReadonlyArray<RunningThread> => {
         const sent = Option.getOrUndefined(decodeSent(row.sent_json));
-        const known = { name: row.name, row: row.row, isSaidStopped: row.said !== null };
+        const known = { name: row.name, row: row.row };
         const earlier = (sent?.earlier ?? []).map((each) => ({
           ...known,
           request: each.request,

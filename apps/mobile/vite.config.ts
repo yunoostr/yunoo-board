@@ -65,6 +65,7 @@ const reactTests = [
   "src/features/terminal/useTerminalExitNavigation.test.tsx",
   "src/features/threads/use-composer-command-menu.select.test.tsx",
   "src/features/workflows/WorkflowRunRouteScreen.test.tsx",
+  "src/features/workflows/WorkflowStepSheet.test.tsx",
   "src/features/threads/ThreadScreenHost.test.tsx",
   "src/features/threads/useThreadListV2.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
