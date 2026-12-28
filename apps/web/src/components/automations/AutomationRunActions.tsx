@@ -173,6 +173,8 @@ export function RunActions(props: {
 export function ResumeRun(props: {
   readonly environmentId: EnvironmentId;
   readonly run: WorkflowRunDetail["run"];
+  /** It is pressed: what comes of it is not known yet. */
+  readonly onAsk: () => void;
   readonly onOver: (outcome: Outcome) => void;
 }) {
   const gt = useGT();
@@ -182,6 +184,7 @@ export function ResumeRun(props: {
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
+    props.onAsk();
     const outcome = outcomeOf(
       await resume({ environmentId, input: workflowResumeInput(run, null, false) }),
     );
@@ -210,6 +213,8 @@ export function StopRun(props: {
   /** Something of the run is at work now. */
   readonly isAtWork: boolean;
   readonly latest: LatestRun;
+  /** The question is answered yes: what comes of it is not known yet. */
+  readonly onAsk: () => void;
   /** `paused`: the run paused while the question was up, so it was not stopped. */
   readonly onOver: (outcome: Outcome | "paused") => void;
 }) {
@@ -230,6 +235,7 @@ export function StopRun(props: {
           : gt`Stop this run now? A stopped run cannot be resumed.`,
       { variant: "destructive", confirmLabel: gt`Stop here` },
     ) ?? Promise.resolve(false));
+    if (sure) props.onAsk();
     const outcome = !sure
       ? null
       : hasWorkflowPausedSince(run, latest.current)
