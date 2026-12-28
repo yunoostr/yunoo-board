@@ -1,6 +1,7 @@
 import {
   AUTOMATION_TRIGGER_ID,
   type Automation,
+  automationEmptyInfos,
   type AutomationProposal,
   type AutomationProposalSummary,
   type AutomationStep,
@@ -59,7 +60,9 @@ export function ProposalCanvas(
   const { root, loose } = canvasTree(proposal.graph);
   const canvasProps = {
     selected: props.selected,
-    problems: new Set(proposal.problems.map((problem) => problem.step)),
+    problems: new Set(
+      [...proposal.problems, ...automationEmptyInfos(proposal.graph)].map(({ step }) => step),
+    ),
     readOnly: true,
     afterName: () => "",
     ...(props.marks === undefined ? {} : { marks: props.marks }),

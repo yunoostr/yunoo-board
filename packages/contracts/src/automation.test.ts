@@ -8,8 +8,10 @@ import {
   AutomationSummary,
   type AutomationValue,
   AutomationGraph as AutomationGraphSchema,
+  automationEmptyInfos,
   automationProblems,
   isAutomationStartedByOthers,
+  isAutomationStartInfo,
   scheduledTaskPromptOf,
   scheduledTaskScheduleOf,
   whileRunningOf,
@@ -748,5 +750,99 @@ describe("Linear and GitHub", () => {
         ["triggerGivesNoItem:ask:issue"],
       );
     }
+  });
+});
+
+describe("infos that what starts an automation never gives", () => {
+  const given = (trigger: AutomationGraph["trigger"], ...paths: ReadonlyArray<string>) =>
+    paths.filter((path) => isAutomationStartInfo(trigger, path.split(".")));
+  const issue = ["displayKey", "title", "body", "author.login", "labels.name", "state.name"];
+  const itself = ["scheduledAt", "late", "startedBy", "startedAt"];
+
+  it("tells what each kind of start gives", () => {
+    const all = [...issue, "headBranch", ...itself];
+    for (const trigger of [
+      { type: "issueOpened", project: "p" },
+      { type: "issueChanged", project: "p", change: "state", to: "Triage" },
+    ] as const) {
+      assert.deepStrictEqual(given(trigger, ...all), issue);
+    }
+    assert.deepStrictEqual(given({ type: "pullRequestOpened", project: "p" }, ...all), [
+      "title",
+      "body",
+      "author.login",
+      "labels.name",
+      "headBranch",
+    ]);
+    for (const trigger of [
+      { type: "manual" },
+      { type: "interval", everyMs: 3_600_000 },
+      { type: "time", time: "09:00", timeZone: "Europe/Paris" },
+    ] as const) {
+      assert.deepStrictEqual(given(trigger, ...all), itself);
+    }
+    // A name is a text: there is nothing in it.
+    assert.isFalse(isAutomationStartInfo({ type: "manual" }, ["startedBy", "name"]));
+  });
+
+  it("holds back where it cannot tell: a call, no start yet, a scheduled task, a newer one", () => {
+    const newer = decode({ trigger: { type: "mailReceived" }, steps: [], links: [] }).trigger;
+    const task = decode(taskGraph()).trigger;
+    for (const trigger of [null, task, newer]) {
+      assert.deepStrictEqual(given(trigger, ...issue), issue);
+    }
+    assert.deepStrictEqual(
+      given({ type: "webhook" }, "body", "body.order.id", "title", "startedAt"),
+      ["body", "body.order.id"],
+    );
+  });
+
+  const notify = (id: string, message: AutomationValue) =>
+    ({ id, title: "", type: "notify", message }) as const;
+
+  it("names each of them once by step, and publishes all the same", () => {
+    const graph: AutomationGraph = {
+      trigger: { type: "manual" },
+      steps: [
+        notify("a", [...ref("trigger", "title"), ...ref("trigger", "title"), ...text("!")]),
+        notify("b", [...ref("trigger", "startedAt"), ...text("!")]),
+      ],
+      links: [
+        { from: "trigger", to: "a" },
+        { from: "a", to: "b" },
+      ],
+    };
+    assert.deepStrictEqual(automationEmptyInfos(graph), [{ step: "a", paths: [["title"]] }]);
+    assert.deepStrictEqual(automationProblems(graph, { publishing: true }), []);
+    assert.deepStrictEqual(
+      automationEmptyInfos({ ...graph, trigger: { type: "issueOpened", project: "p" } }),
+      [{ step: "b", paths: [["startedAt"]] }],
+    );
+  });
+
+  it("leaves the item a step acts on to its own problem", () => {
+    const comment = (body: AutomationValue): AutomationGraph => ({
+      trigger: { type: "manual" },
+      steps: [
+        {
+          id: "ask",
+          title: "",
+          type: "issue",
+          action: "comment",
+          project: "p",
+          issue: ref("trigger", "url"),
+          body,
+        },
+      ],
+      links: [{ from: "trigger", to: "ask" }],
+    });
+    assert.deepStrictEqual(automationEmptyInfos(comment(text("?"))), []);
+    assert.deepStrictEqual(
+      automationProblems(comment(text("?")), { publishing: true }).map(({ code }) => code),
+      ["triggerGivesNoItem"],
+    );
+    assert.deepStrictEqual(automationEmptyInfos(comment(ref("trigger", "body"))), [
+      { step: "ask", paths: [["body"]] },
+    ]);
   });
 });

@@ -461,6 +461,31 @@ it("shows a new draft with its bot's words, its try and what it lacks", async ()
   expect(asked()).toEqual([]);
 });
 
+it("says in its review what will be empty, and applies it all the same", async () => {
+  await using _start = await freshStart();
+  const tell: AutomationStep = {
+    id: "tell",
+    title: "",
+    type: "notify",
+    message: [{ text: "Look: " }, { ref: { step: "trigger", path: ["title"] } }],
+  };
+  await using screen = await open(
+    proposed({
+      trigger: "manual",
+      steps: ["notify"],
+      graph: { ...chain(tell), trigger: { type: "manual" } },
+    }),
+  );
+  const empty = screen.getByRole("region", { name: "What will be empty" });
+  await expect
+    .element(
+      empty.getByText("What starts it never gives “Title”: there will be nothing in its place."),
+    )
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Turn on", exact: true }));
+  await vi.waitFor(() => expect(asked()).toContain("apply-proposal"));
+});
+
 it("shows a bot's words as text, never as a link, a tag or a button", async () => {
   await using _start = await freshStart();
   const trap = '<button>Turn on</button> [ok](https://evil.example) <a href="//evil.example">x</a>';

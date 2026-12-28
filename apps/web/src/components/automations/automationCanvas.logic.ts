@@ -220,6 +220,8 @@ export function mapValues(
       return { ...step, message: change(step.message) };
     case "approval":
       return { ...step, question: change(step.question) };
+    case "bot":
+      return step.brief === undefined ? step : { ...step, brief: change(step.brief) };
     case "workflow":
       return step.payload === undefined ? step : { ...step, payload: change(step.payload) };
     case "issue": {
