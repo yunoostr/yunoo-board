@@ -320,22 +320,34 @@ export function botTasks(
   });
 }
 
+/** The states that show through a folded task, most urgent first. */
+const URGENT_DOTS = ["input", "failed", "working", "queued"] as const;
+
+/** The thread whose dot a folded task shows: its most urgent one, the task itself first. */
+export function taskDotThread(task: BotTask): BotThread {
+  const all = [task.thread, ...task.children].map((thread) => ({
+    thread,
+    dot: resolveThreadDot(thread).dot,
+  }));
+  for (const urgent of URGENT_DOTS) {
+    const found = all.find(({ dot }) => dot === urgent);
+    if (found !== undefined) return found.thread;
+  }
+  return task.thread;
+}
+
 /**
  * A task the bot's row keeps in view: it is not done, waits for another bot, or something under it
  * still moves, failed or waits for you. The rest fold away under the row's "N done".
  */
 export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
-  return (
-    waitsOnBot ||
-    resolveThreadDot(task.thread).dot !== "done" ||
-    task.children.some((child) => {
-      const { dot } = resolveThreadDot(child);
-      return dot === "input" || dot === "failed" || dot === "working" || dot === "queued";
-    })
-  );
+  return waitsOnBot || resolveThreadDot(taskDotThread(task)).dot !== "done";
 }
 
-/** What a task shows when folded: its most urgent thread, a decision before work before itself. */
+/**
+ * The thread a task counts as in its bot's totals: a decision before work before itself. Its dot is
+ * `taskDotThread`'s, which also knows plans, failures and the queue.
+ */
 export function taskStatusThread(task: BotTask): BotThread {
   const all = [task.thread, ...task.children];
   return all.find(needsDecision) ?? all.find(isBusy) ?? task.thread;

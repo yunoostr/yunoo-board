@@ -68,6 +68,7 @@ import {
   latestBotMessage,
   needsDecision as threadNeedsDecision,
   summarizeBotThreads,
+  taskDotThread,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -259,7 +260,7 @@ function BotTaskRow(props: {
         <div className="min-w-0 flex-1">
           <BotThreadButton
             thread={thread}
-            status={open ? thread : taskStatusThread(props.task)}
+            status={open ? thread : taskDotThread(props.task)}
             waitedOn={props.waitedOn}
             orphanOf={orphan}
             dimmed={dimmed}

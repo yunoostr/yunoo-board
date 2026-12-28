@@ -195,8 +195,8 @@ describe("resolveThreadDot", () => {
       "working",
     ],
     [
-      "the queue over a settled thread",
-      present({ ...queue({ type: "place" }), settledOverride: "settled" }),
+      "the queue over a pull request in review",
+      present({ ...queue({ type: "place" }), pullRequests: [pullRequest("open")] }),
       "queued",
     ],
     [
@@ -211,6 +211,15 @@ describe("resolveThreadDot", () => {
     ],
   ])("puts %s", (_name, thread, dot) => {
     expect(resolveThreadDot(thread).dot).toBe(dot);
+  });
+
+  // regression: the server starts no settled thread, yet the dot still said it was in line
+  it("takes a settled thread out of the line, and puts it back once reopened", () => {
+    const dot = (fields: Partial<OrchestrationV2ThreadShell>) =>
+      resolveThreadDot(present({ ...queue({ type: "place" }), ...fields })).dot;
+    expect(dot({ settledOverride: "settled" })).toBe("done");
+    expect(dot({ settledOverride: "settled", pullRequests: [pullRequest("open")] })).toBe("review");
+    expect(dot({ settledOverride: "active" })).toBe("queued");
   });
 
   it("follows a settle this device has not sent yet", () => {

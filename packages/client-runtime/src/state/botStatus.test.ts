@@ -24,6 +24,7 @@ import {
   isWaiting,
   rootBotThreads,
   summarizeBotThreads,
+  taskDotThread,
   taskStatusThread,
   withoutBotMainChats,
   botLine,
@@ -818,5 +819,44 @@ describe("isTaskOngoing", () => {
     expect(isTaskOngoing(task(settled, { runtime: { status: "running" } }), false)).toBe(true);
     // A subagent that answered never settles by itself.
     expect(isTaskOngoing(task(settled, {}), false)).toBe(false);
+  });
+
+  it("shows on a folded task its most urgent thread, itself when nothing under it is", () => {
+    const busy = { runtime: { status: "running" } };
+    const failed = { latestRun: { status: "failed" } };
+    const asking = { hasPendingUserInput: true };
+    const queued = { source: { queue: { hold: { type: "place" } } } };
+    const plan = {
+      interactionMode: "plan",
+      hasActionableProposedPlan: true,
+      latestRun: { runId: "run-1", status: "completed" },
+    };
+    // Which one it picks: 0 is the task itself.
+    const shown = (...threads: ReadonlyArray<object>) => {
+      const [main = {}, ...children] = threads.map((fields, id) => ({ ...fields, id }));
+      return taskDotThread(task(main, ...children)).id;
+    };
+    expect(shown(settled, queued, busy, failed, asking)).toBe(4);
+    expect(shown(settled, queued, busy, failed)).toBe(3);
+    expect(shown(settled, queued, busy)).toBe(2);
+    expect(shown(settled, queued)).toBe(1);
+    expect(shown(plan, asking)).toBe(0);
+    expect(shown(failed, busy)).toBe(0);
+    expect(shown(settled, {})).toBe(0);
+    expect(shown(pullRequest("open"), {})).toBe(0);
+  });
+
+  it("counts a task in the bot's totals by its decision or its work, whatever its dot shows", () => {
+    const failed = { latestRun: { status: "failed" } };
+    const total = (...tasks: ReadonlyArray<never>) =>
+      summarizeBotThreads(tasks.map(taskStatusThread));
+    expect(total(task(failed, { runtime: { status: "running" } }))).toEqual({
+      running: 1,
+      needsDecision: 0,
+    });
+    expect(total(task(failed, { hasPendingApprovals: true }))).toEqual({
+      running: 0,
+      needsDecision: 1,
+    });
   });
 });

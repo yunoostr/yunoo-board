@@ -87,7 +87,8 @@ function resolveDot(thread: ThreadDotInput): ThreadDot {
   ) {
     return "working";
   }
-  if (isThreadQueued(thread.source)) return "queued";
+  // The server starts no settled thread; reopened, it is back in line.
+  if (isThreadQueued(thread.source) && thread.settledOverride !== "settled") return "queued";
   const outcome = threadOutcome({
     ...thread.source,
     pullRequests: thread.pullRequests,
@@ -101,7 +102,7 @@ function resolveDot(thread: ThreadDotInput): ThreadDot {
   ) {
     return "review";
   }
-  // Not queued any more, so a queue still there is one the thread was taken out of.
+  // Not in line any more, and it never ran.
   if (thread.latestRun === null && thread.source.queue != null) return "stopped";
   switch (thread.latestRun?.status) {
     case "interrupted":
