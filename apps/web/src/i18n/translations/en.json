@@ -9588,6 +9588,24 @@
   "6c1317c06aa5ee85": ["If you say no to “", ["name"], "”:"],
   "60266775bb030e46": ["If you say no to “", ["name"], "”, after a no to ", ["names"], ":"],
   "3947010c65ccb2c6": ["“", ["name"], "”"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "The step ",
+          ["steps"],
+          " uses something that what starts the automation never gives: there will be nothing in its place."
+        ],
+        "other": [
+          "The steps ",
+          ["steps"],
+          " use something that what starts the automation never gives: there will be nothing in its place."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "nothing more is written",
   "4a22f0d1ddcf24d9": "Do it for real?",
   "aa64c127765f0573": "It runs the automation as it is turned on. Nothing it does writes.",
@@ -9714,6 +9732,7 @@
   "9dc22774232e58d9": "This automation could not be read.",
   "f65a5f58a1a1ca3d": "Try on another one",
   "9136d176885f47ad": "Try on it",
+  "24873842ade524da": "See the step",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
   "e20c131d6ea42c01": "Your changes do not run yet",
@@ -9918,6 +9937,7 @@
   "3cbf8b95cfbdd24b": ["After a “No” to “", ["name"], "”"],
   "7faadb9a3821ed4d": "No other step it had comes next",
   "0951c78daa7555e6": "The whole automation",
+  "1af1c7b3f044511a": "What will be empty",
   "0bb3477fe4533a5d": [["name"], " proposes a change"],
   "fa61f3c629164368": ["Prepared in its thread ", ["when"]],
   "dbce20cd99b17549": "Nothing changes before you agree",
@@ -10252,6 +10272,22 @@
   "e65d38126fed2b8f": "This scheduled task cannot be turned on for now.",
   "5ea29d7e4ac2bbc2": "It needs a newer version of Yunoo.",
   "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["What starts it never gives ", ["infos"], ": there will be nothing in its place."],
+        "other": [
+          "What starts it never gives ",
+          ["infos"],
+          ": there will be nothing in their place."
+        ]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Remove what is missing, or choose another start.",
+  "71498895a7e139b8": ["Take out ", ["infos"]],
   "3c7979e65b20b1be": "Choose the bot that does it.",
   "c95dfa2abf7e58f8": "Settings of the step",
   "3222972ae4f7e3fc": "A thread of its own, with its tools",
@@ -10497,6 +10533,7 @@
   "543181390566de04": "What it returned",
   "43b09b5c335f7564": "An answer",
   "4e5991e52a293103": "(its step is gone)",
+  "d3dce76db36f3631": "(it will be empty)",
   "c832d36ed8bc2b3e": "Search an info",
   "7177b669faaedf3e": "No step before this one gives an info.",
   "4a7c8b0443709dce": "No info matches.",

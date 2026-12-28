@@ -9671,6 +9671,24 @@
     ":"
   ],
   "3947010c65ccb2c6": ["”", ["name"], "”"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Steget ",
+          ["steps"],
+          " använder något som det som startar automatiseringen aldrig ger: det blir tomt på den platsen."
+        ],
+        "other": [
+          "Stegen ",
+          ["steps"],
+          " använder något som det som startar automatiseringen aldrig ger: det blir tomt på den platsen."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "inget mer skrivs",
   "4a22f0d1ddcf24d9": "Göra det på riktigt?",
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
@@ -9801,6 +9819,7 @@
   "9dc22774232e58d9": "Den här automatiseringen kunde inte läsas.",
   "f65a5f58a1a1ca3d": "Testa på ett annat",
   "9136d176885f47ad": "Testa på det",
+  "24873842ade524da": "Visa steget",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
   "e20c131d6ea42c01": "Dina ändringar körs inte än",
@@ -10004,6 +10023,7 @@
   "3cbf8b95cfbdd24b": ["Efter ett ”Nej” till ”", ["name"], "”"],
   "7faadb9a3821ed4d": "Inget annat tidigare steg kommer efter",
   "0951c78daa7555e6": "Hela automatiseringen",
+  "1af1c7b3f044511a": "Vad som blir tomt",
   "0bb3477fe4533a5d": [["name"], " föreslår en ändring"],
   "fa61f3c629164368": ["Förberett i sin tråd ", ["when"]],
   "dbce20cd99b17549": "Inget ändras innan du godkänner",
@@ -10341,6 +10361,18 @@
   "e65d38126fed2b8f": "Den här schemalagda uppgiften kan inte slås på just nu.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
   "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Det som startar den ger aldrig ", ["infos"], ": det blir tomt på den platsen."],
+        "other": ["Det som startar den ger aldrig ", ["infos"], ": det blir tomt på de platserna."]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Ta bort det som saknas eller välj en annan start.",
+  "71498895a7e139b8": ["Ta bort ", ["infos"]],
   "3c7979e65b20b1be": "Välj boten som gör det.",
   "c95dfa2abf7e58f8": "Stegets inställningar",
   "3222972ae4f7e3fc": "En egen tråd, med sina verktyg",
@@ -10588,6 +10620,7 @@
   "543181390566de04": "Vad det gav tillbaka",
   "43b09b5c335f7564": "Ett svar",
   "4e5991e52a293103": "(dess steg finns inte längre)",
+  "d3dce76db36f3631": "(blir tomt)",
   "c832d36ed8bc2b3e": "Sök en uppgift",
   "7177b669faaedf3e": "Inget steg före detta ger någon uppgift.",
   "4a7c8b0443709dce": "Ingen uppgift matchar.",
