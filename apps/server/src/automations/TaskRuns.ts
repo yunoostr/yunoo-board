@@ -121,11 +121,20 @@ const make = Effect.gen(function* () {
     return row;
   });
 
-  const requireOn = Effect.fnUntraced(function* (id: AutomationId) {
-    const on = yield* sql`SELECT 1 FROM automations WHERE automation_id = ${id} AND enabled = 1`;
-    if (on.length > 0) return;
-    return yield* new TaskPausedError({ message: "The task was paused before it started." });
-  });
+  /** Fails once the automation was paused since the first look, even if it is on again by now. */
+  const stillOn = (id: AutomationId) => {
+    let since: string | null | undefined;
+    return Effect.gen(function* () {
+      const [on] = yield* sql<{ readonly at: string | null }>`
+        SELECT turned_on_at AS "at" FROM automations WHERE automation_id = ${id} AND enabled = 1
+      `;
+      if (on !== undefined && (since === undefined || since === on.at)) {
+        since = on.at;
+        return;
+      }
+      return yield* new TaskPausedError({ message: "The task was paused before it started." });
+    });
+  };
 
   return TaskRuns.of({
     start: Effect.fn("TaskRuns.start")(function* ({ automationId, key, trigger, unlessPaused }) {
@@ -137,9 +146,7 @@ const make = Effect.gen(function* () {
       // Looked at before each try: they go on for a while, and a pause can come between two.
       const { runId } = yield* (
         unlessPaused === true
-          ? automations.tasks.starting(automationId)(
-              Effect.andThen(requireOn(automationId), stored),
-            )
+          ? automations.tasks.starting(automationId)(Effect.andThen(stillOn(automationId), stored))
           : stored
       ).pipe(
         // Starting again, the engine can also be stopped halfway: the key keeps it one run.

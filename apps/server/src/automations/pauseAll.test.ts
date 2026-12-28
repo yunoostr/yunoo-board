@@ -322,3 +322,171 @@ it.effect("says which cannot be on again, and leaves alone what a person changed
     }),
   ),
 );
+
+/** Calls of a group go together, ten minutes after the first; the same one twice is one. */
+const GROUPED: OldTask = {
+  ...CALLED,
+  schedule_json: JSON.stringify({
+    type: "webhook",
+    signature: null,
+    dedupe: {
+      replayKey: "{{headers.content-type}}",
+      coalesceKey: "{{headers.content-type}}",
+      coalesceWindowSeconds: 600,
+    },
+  }),
+};
+const callsNow = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return {
+    kept: yield* sql<{ readonly state: string }>`
+      SELECT state FROM scheduled_task_webhook_pending ORDER BY due_at, rowid
+    `.pipe(Effect.map((rows) => rows.map(({ state }) => state))),
+    log: yield* sql<{ readonly outcome: string; readonly error: string | null }>`
+      SELECT outcome, error FROM scheduled_task_webhook_deliveries ORDER BY received_at, rowid
+    `,
+  };
+});
+const REFUSED = {
+  outcome: "dispatch_failed",
+  error: "The task was paused before this delivery ran.",
+};
+const outcomeOf = Effect.map(callTask, (answer) =>
+  answer._tag === "accepted" ? answer.outcome : answer._tag,
+);
+const pausingNow = Effect.flatMap(Automations.Automations, ({ held }) =>
+  Effect.map(held, ({ pausing }) => pausing),
+);
+const passes = Effect.fnUntraced(function* (minutes: number) {
+  yield* passed(DateTime.formatIso(DateTime.add(yield* DateTime.now, { minutes })));
+});
+
+it.effect("a call that waits for its group is dropped, and can be sent again", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot } = yield* machine([GROUPED]);
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          assert.strictEqual(yield* outcomeOf, "accepted");
+          assert.deepStrictEqual(yield* pausingNow, { active: 1, underWay: 0, waiting: 1 });
+          yield* runs.pauseAll;
+          assert.deepStrictEqual(yield* callsNow, { kept: [], log: [REFUSED] });
+          yield* passes(1);
+          yield* runs.resumeAll;
+          yield* passes(12);
+          assert.deepStrictEqual(yield* sentNow, []);
+          assert.strictEqual(yield* outcomeOf, "accepted");
+          yield* until(sentNow, (sent) => sent.length > 0);
+        }),
+        { isLabsOn },
+      );
+    }),
+  ),
+);
+
+it.effect("a call behind one whose prompt is still to be sent is dropped, and only that one", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot } = yield* machine([CALLED]);
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const automations = yield* Automations.Automations;
+          const { automationId: id } = (yield* automations.tasks.get("webhook"))!;
+          const { draft, publishedVersion } = yield* automations.get({ id });
+          const saved = yield* automations.updateDraft({
+            id,
+            revision: draft.revision,
+            graph: {
+              ...draft.graph,
+              steps: [
+                ...draft.graph.steps,
+                { id: "rest", title: "", type: "wait", duration: { amount: 5, unit: "minutes" } },
+              ],
+              links: [
+                { from: "trigger", to: "rest" },
+                { from: "rest", to: "prompt" },
+              ],
+            },
+          });
+          yield* automations.publish({
+            id,
+            baseVersion: publishedVersion,
+            revision: saved.draft?.revision ?? -1,
+          });
+          assert.strictEqual(yield* outcomeOf, "accepted");
+          yield* until(pausingNow, (now) => now?.underWay === 1);
+          assert.strictEqual(yield* outcomeOf, "accepted");
+          assert.deepStrictEqual(yield* pausingNow, { active: 1, underWay: 1, waiting: 1 });
+          yield* runs.pauseAll;
+          assert.deepStrictEqual((yield* callsNow).kept, ["running"]);
+          yield* runs.resumeAll;
+          yield* until(sentNow, (sent) => sent.length > 0);
+          yield* passes(12);
+          assert.lengthOf(yield* sentNow, 1);
+          assert.deepStrictEqual(yield* callsNow, {
+            kept: [],
+            log: [{ outcome: "accepted", error: null }, REFUSED],
+          });
+        }),
+        { isLabsOn },
+      );
+    }),
+  ),
+);
+
+it.effect("a call in hand that nothing took yet is announced, and never goes", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot } = yield* machine([CALLED]);
+      let isAway = true;
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* callTask;
+          yield* until(callsNow, ({ kept }) => kept[0] === "running");
+          assert.deepStrictEqual(yield* pausingNow, { active: 1, underWay: 0, waiting: 1 });
+          // Turned on again before its next try.
+          yield* runs.pauseAll;
+          yield* runs.resumeAll;
+          isAway = false;
+          yield* passes(5);
+          assert.deepStrictEqual(yield* sentNow, []);
+          assert.deepInclude(yield* callsNow, { kept: [] });
+        }),
+        { isLabsOn, isEngineAway: () => isAway && "lacking" },
+      );
+    }),
+  ),
+);
+
+it.effect("a call that comes as the task is paused is refused, or dropped with the others", () =>
+  scenario(
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot } = yield* machine([GROUPED]);
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const outcomes = new Set<string>();
+          for (let turns = 0; turns < 60; turns += 3) {
+            const answer = yield* Effect.forkChild(outcomeOf);
+            for (let turn = 0; turn < turns; turn += 1) yield* Effect.yieldNow;
+            yield* runs.pauseAll;
+            outcomes.add(yield* Fiber.join(answer));
+            assert.deepStrictEqual((yield* callsNow).kept, [], `after ${turns} turns`);
+            yield* runs.resumeAll;
+          }
+          assert.deepStrictEqual([...outcomes].toSorted(), ["accepted", "disabled"]);
+          yield* passes(12);
+          assert.deepStrictEqual(yield* sentNow, []);
+        }),
+        { isLabsOn },
+      );
+    }),
+  ),
+);

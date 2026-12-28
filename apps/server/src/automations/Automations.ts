@@ -46,7 +46,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
 import {
-  isCallWaiting,
+  isCallNotBegun,
   makeTaskStore,
   missedWhileOff,
   type TaskStore,
@@ -948,7 +948,7 @@ const make = Effect.gen(function* () {
             SELECT COUNT(*) FROM scheduled_task_webhook_pending p
             JOIN automation_tasks t ON t.task_id = p.task_id
             JOIN automations a ON a.automation_id = t.automation_id
-            WHERE a.enabled = 1 AND ${isCallWaiting(sql)}
+            WHERE a.enabled = 1 AND ${isCallNotBegun(sql)}
           ) AS "waiting"
         FROM (
           SELECT r.status, EXISTS (
@@ -1167,7 +1167,7 @@ const make = Effect.gen(function* () {
             SELECT automation_id AS "id" FROM automations WHERE enabled = 1
           `;
           const turned = yield* Effect.forEach(on, ({ id }) =>
-            turn({ id, enabled: false }, TOGETHER),
+            Effect.andThen(tasks.refuseCalls(id), turn({ id, enabled: false }, TOGETHER)),
           );
           return { ids: on.map(({ id }) => id), isTask: turned.includes(true) };
         }),

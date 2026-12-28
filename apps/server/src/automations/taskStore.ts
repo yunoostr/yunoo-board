@@ -244,8 +244,26 @@ export const waitingCalls = (sql: SqlClient.SqlClient, taskId: Statement.Fragmen
   WHERE task_id = ${taskId} AND ${isCallWaiting(sql)}
 )`;
 
+/** The keys the task's own scheduler starts runs under; the send of each keeps it. */
+export const TASK_KEY = "scheduled-task:";
+const CALL = ":webhook:";
+/** What stands for a call in the key of its run, after `TASK_KEY`. */
+export const callFireKey = (taskId: string, deliveryId: string) => `${taskId}${CALL}${deliveryId}`;
+/**
+ * The calls a pause of the task keeps from ever starting: those that wait, and one in hand whose
+ * run is not stored yet, which is turned down at its next try. `p` is the row of the call.
+ */
+export const isCallNotBegun = (sql: SqlClient.SqlClient) => sql`(
+  ${isCallWaiting(sql)} OR (state = 'running' AND NOT EXISTS (
+    SELECT 1 FROM workflow_runs
+    WHERE idempotency_key = ${TASK_KEY} || p.task_id || ${CALL} || p.delivery_id
+  ))
+)`;
+
 /** What the log of a task's calls says of one that waited for a start it no longer has. */
 export const TRIGGER_CHANGED = "The task's trigger changed before this delivery ran.";
+/** The same of one that waited as the task was paused. */
+export const TASK_PAUSED = "The task was paused before this delivery ran.";
 
 /** What the history says of starts deleted because of a new version, in English for an older app. */
 export const droppedByPublishing = (count: number) =>
@@ -367,24 +385,30 @@ export const makeTaskStore = (input: {
     }
   });
 
-  /** Deletes the stored calls `which`, and says so. What was sent can be sent again, as after a failure. */
+  /** Deletes the stored calls `which`, and gives how many. What was sent can be sent again, as after a failure. */
+  const refuseWhere = Effect.fnUntraced(function* (which: Statement.Fragment, error: string) {
+    const dropped = yield* sql<{ readonly id: string }>`
+      DELETE FROM scheduled_task_webhook_pending WHERE ${which} RETURNING delivery_id AS id
+    `;
+    if (dropped.length === 0) return 0;
+    const ids = sql.in(dropped.map((call) => call.id));
+    yield* sql`
+      UPDATE scheduled_task_webhook_deliveries
+      SET outcome = 'dispatch_failed', error = ${error}
+      WHERE delivery_id IN ${ids}
+    `;
+    yield* sql`DELETE FROM scheduled_task_webhook_replay_keys WHERE delivery_id IN ${ids}`;
+    return dropped.length;
+  });
+  /** The same because of a new version, and the history says so. */
   const dropWhere = Effect.fnUntraced(function* (
     id: AutomationId,
     which: Statement.Fragment,
     at: string,
   ) {
-    const dropped = yield* sql<{ readonly id: string }>`
-      DELETE FROM scheduled_task_webhook_pending WHERE ${which} RETURNING delivery_id AS id
-    `;
-    if (dropped.length === 0) return;
-    const ids = sql.in(dropped.map((call) => call.id));
-    yield* sql`
-      UPDATE scheduled_task_webhook_deliveries
-      SET outcome = 'dispatch_failed', error = ${TRIGGER_CHANGED}
-      WHERE delivery_id IN ${ids}
-    `;
-    yield* sql`DELETE FROM scheduled_task_webhook_replay_keys WHERE delivery_id IN ${ids}`;
-    const { code, count, reason } = droppedByPublishing(dropped.length);
+    const dropped = yield* refuseWhere(which, TRIGGER_CHANGED);
+    if (dropped === 0) return;
+    const { code, count, reason } = droppedByPublishing(dropped);
     yield* sql`
       INSERT INTO automation_events (
         automation_id, kind, reason, about_json, first_at, last_at, count
@@ -400,6 +424,13 @@ export const makeTaskStore = (input: {
   /** The same for one that was taken in hand by then, and that nothing started after all. */
   const dropCall = (id: AutomationId, deliveryId: string, at: string) =>
     sql.withTransaction(dropWhere(id, sql`delivery_id = ${deliveryId}`, at));
+  /** The task is paused with all the others: its calls that wait never go, even once it is on again. */
+  const refuseCalls = (id: AutomationId) =>
+    refuseWhere(
+      sql`task_id IN (SELECT task_id FROM automation_tasks WHERE automation_id = ${id})
+        AND ${isCallWaiting(sql)}`,
+      TASK_PAUSED,
+    );
 
   /**
    * After its automation was turned on or off, or published: its thread, its next time, then its
@@ -744,6 +775,7 @@ export const makeTaskStore = (input: {
     change,
     noteMissed,
     dropCall,
+    refuseCalls,
     remove,
     reconcile,
     mirror,

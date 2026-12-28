@@ -12,7 +12,7 @@ A workflow written in code cannot be paused alone. To stop all those of a machin
 
 ## Pause them all
 
-**Pause all**, at the top of the **Automations** page, pauses every automation that is on, [scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) included. On the web and on desktop it covers the machines the page shows; on the phone app each machine has its own button. It first says how many are on and how many runs are under way. Those runs go to their end, and nothing new starts. A start that waits its turn, for instance behind a run, is dropped.
+**Pause all**, at the top of the **Automations** page, pauses every automation that is on, [scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) included. On the web and on desktop it covers the machines the page shows; on the phone app each machine has its own button. It first says how many are on and how many runs are under way. Those runs go to their end, and nothing new starts. A start that waits its turn, for instance behind a run, is dropped: it does not start later either, once they are back on. So is a call to a scheduled task that waits for its group. The service can send that call again after that.
 
 The page then says how many were paused this way. **Turn them back on** brings back those, and only those: an automation you had paused before stays paused, and so does one you paused or turned on by yourself in between. The machine remembers them, so you can do it later, from another device, or after a restart. What came due in the meantime is not caught up.
 
