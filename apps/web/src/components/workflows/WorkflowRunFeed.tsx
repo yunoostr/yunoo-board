@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -11,6 +11,7 @@ import {
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowRunReference,
+  workflowQuestionKey,
 } from "@yunoo/contracts";
 import { formatModelSlugName } from "@yunoo/shared/model";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
@@ -29,14 +30,7 @@ import {
   SquareIcon,
 } from "lucide-react";
 import { secondTick } from "@yunoo/client-runtime/clock";
-import {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -49,6 +43,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentSessionId } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { workflowReasonsAtom } from "../../state/workflowAnswers";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -227,13 +222,6 @@ const queuedText = (beat: WorkflowBeat, resolve: MessageResolver) =>
         )}`,
       );
 
-// The loading view and the timeline each draw a question's card, so a reason typed while the
-// steps load is kept here rather than in the card that is about to be replaced.
-const AnswerDrafts = createContext<{
-  readonly get: (key: string) => string | null;
-  readonly set: (key: string, reason: string | null) => void;
-} | null>(null);
-
 export function WorkflowRunFeed({
   environmentId,
   node,
@@ -312,17 +300,6 @@ export function WorkflowRunFeed({
     if (told === null) return reportFailure(title, result);
     detail.refresh();
     toastManager.add(stackedThreadToast({ type: "info", title: told }));
-  };
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const answerDrafts = {
-    get: (key: string) => drafts.get(key) ?? null,
-    set: (key: string, reason: string | null) =>
-      setDrafts((current) => {
-        const next = new Map(current);
-        if (reason === null) next.delete(key);
-        else next.set(key, reason);
-        return next;
-      }),
   };
   const resumeRun = async (isStepDone: boolean) => {
     if (busy) return;
@@ -539,7 +516,7 @@ export function WorkflowRunFeed({
     (feed.length === 0 && run.status === "paused" && loose.length === 0);
 
   return (
-    <AnswerDrafts.Provider value={answerDrafts}>
+    <>
       <article aria-label={title} className="flex w-full min-w-0 flex-col px-5 pt-5 pb-10">
         <header className="space-y-1">
           {context}
@@ -730,7 +707,7 @@ export function WorkflowRunFeed({
           </div>
         )}
       </article>
-    </AnswerDrafts.Provider>
+    </>
   );
 }
 
@@ -2050,12 +2027,15 @@ function WorkflowQuestionCard({
 }) {
   const gt = useGT();
   const view = readWorkflowQuestion(question);
-  const drafts = useContext(AnswerDrafts);
-  const [ownReason, setOwnReason] = useState<string | null>(null);
-  const draftKey = `${question.runId}:${question.name}:${question.askedAt}`;
-  const reason = drafts === null ? ownReason : drafts.get(draftKey);
+  const [reasons, setReasons] = useAtom(workflowReasonsAtom(environmentId));
+  const reason = reasons.get(workflowQuestionKey(question)) ?? null;
   const setReason = (next: string | null) =>
-    drafts === null ? setOwnReason(next) : drafts.set(draftKey, next);
+    setReasons((current) => {
+      const kept = new Map(current);
+      if (next === null) kept.delete(workflowQuestionKey(question));
+      else kept.set(workflowQuestionKey(question), next);
+      return kept;
+    });
   const [busy, setBusy] = useState(false);
   const canAnswer = useAtomValue(
     serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
@@ -2090,6 +2070,7 @@ function WorkflowQuestionCard({
       },
     });
     setBusy(false);
+    if (result._tag === "Success") setReason(null);
     reportFailure(gt`Could not answer the question`, result);
   };
   return (

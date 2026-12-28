@@ -242,6 +242,14 @@ it.effect(
         );
         yield* writeOutside("hold.ts", hold);
         yield* told(false);
+        // Deleted outside the app, it is kept for its run, and no longer said to be there.
+        yield* fileSystem.remove(at("hold.ts"));
+        yield* Queue.offer(changed, { _tag: "Remove", path: at("hold.ts") });
+        assert.deepStrictEqual(Option.getOrThrow(yield* told(true)).workflows, [
+          { name: "hold", version: 1, triggers: [], isFileGone: true, hasProblem: true },
+        ]);
+        yield* writeOutside("hold.ts", hold);
+        assert.equal(Option.getOrThrow(yield* told(false)).workflows[0]?.file, "hold.ts");
 
         // A new file that passes is there from now on, and what it defines can be started.
         const saved = { changed: true, problems: [] };

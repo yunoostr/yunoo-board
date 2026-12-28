@@ -359,6 +359,10 @@ workflow(
 );
 `;
 
+/** The workflows a file says it defines, `name@version` each, by their names. */
+const workflowNames = (tags: ReadonlyArray<string>) =>
+  [...new Set(tags.map((tag) => tag.replace(/@\d+$/, "")))].join(", ");
+
 /**
  * The files that define this server's workflows: the list of them, or `file` in an editor. A
  * `file` the folder does not have yet is a new one, which exists once it is saved.
@@ -367,6 +371,7 @@ export default function WorkflowDefinitionEditor({
   environmentId,
   file,
   away,
+  isExisting = false,
   onOpen,
   actions,
 }: {
@@ -374,6 +379,8 @@ export default function WorkflowDefinitionEditor({
   readonly file: string | null;
   /** The environment's name while it is not connected. */
   readonly away: string | null;
+  /** `file` is opened as one that is there: missing, it was deleted, and is no new one. */
+  readonly isExisting?: boolean;
   readonly onOpen: (file: string | null) => void;
   readonly actions: HTMLElement | null;
 }) {
@@ -394,6 +401,15 @@ export default function WorkflowDefinitionEditor({
     readonly problems: ReadonlyArray<WorkflowDefinitionProblem>;
     readonly deleted: boolean;
   } | null>(null);
+  // Once open, a file stays in its editor when it is deleted elsewhere, with what was typed in it.
+  const [wasThere, setWasThere] = useState<string | null>(null);
+  if (
+    file !== null &&
+    wasThere !== file &&
+    query.data?.files.some((candidate) => candidate.name === file) === true
+  ) {
+    setWasThere(file);
+  }
   // Data already read stays on screen through a failed refresh or a dropped connection.
   if (!query.data) {
     if (away !== null) {
@@ -427,8 +443,11 @@ export default function WorkflowDefinitionEditor({
     open(/\.(ts|mts|js|mjs)$/.test(wanted) ? wanted : `${wanted}.ts`);
   };
   const removeFile = async (target: string) => {
+    const defined = files.find((candidate) => candidate.name === target)?.workflows ?? [];
     const confirmed = await (requestConfirmDialog(
-      gt`Delete ${{ file: target }}? The workflows it defines can no longer be started.`,
+      defined.length === 0
+        ? gt`Delete ${{ file: target }}?`
+        : gt`Delete ${{ file: target }}? What it defines can no longer be started: ${{ workflows: workflowNames(defined) }}.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return false;
@@ -482,6 +501,14 @@ export default function WorkflowDefinitionEditor({
 
   if (file !== null) {
     const shown = files.find((candidate) => candidate.name === file) ?? null;
+    if (shown === null && isExisting && wasThere !== file) {
+      return (
+        <WorkflowsEmpty
+          title={gt`This file is no longer there`}
+          description={gt`${{ file }} was deleted from the workflows folder, or renamed.`}
+        />
+      );
+    }
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {between}
@@ -572,7 +599,7 @@ export default function WorkflowDefinitionEditor({
                       <span className="block truncate text-xs text-muted-foreground">
                         {candidate.workflows.length === 0
                           ? gt`Defines no workflows`
-                          : candidate.workflows.map((tag) => tag.replace(/@\d+$/, "")).join(", ")}
+                          : workflowNames(candidate.workflows)}
                       </span>
                     </span>
                     {candidate.problems.length > 0 ? (

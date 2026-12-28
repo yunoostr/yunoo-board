@@ -186,6 +186,8 @@ export const WorkflowSummary = Schema.Struct({
   file: Schema.optionalKey(Schema.String),
   /** Set when that file has a problem: what runs is the last version of it that loaded. */
   hasProblem: Schema.optionalKey(Schema.Boolean),
+  /** Set, with `file` left out, when that file was deleted while a run of it was not over. */
+  isFileGone: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkflowSummary = typeof WorkflowSummary.Type;
 
