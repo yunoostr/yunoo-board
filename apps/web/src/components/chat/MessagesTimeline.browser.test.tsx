@@ -440,7 +440,8 @@ describe("MessagesTimeline work rows", () => {
         ]}
       />,
     );
-    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    // The list glides to the end while a turn works: about a second, more on a busy machine.
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2), { timeout: 10_000 });
   });
 
   it.each(["delegated", "legacy", "missing"] as const)(
