@@ -10964,6 +10964,15 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " worked"],
   "c4e29c2e9cb5becc": "a bot is at work",
+  "6d7fffa28578a614": ["waiting for ", ["machine"], ", which is off"],
+  "458d08077674d2a1": [
+    "Waiting for ",
+    ["machine"],
+    ", which is off. The run goes on by itself once it is back."
+  ],
+  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
+  "b231efb274a0b4f9": "What it is doing now may be done all the same.",
+  "904661024c1100b4": "Stop this run",
   "e5edc6e20534ba24": "waiting for its turn",
   "4ec6ceda1d2dd6f9": "stopped before the end",
   "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
@@ -14561,5 +14570,6 @@
     ["workflow"],
     "” may still be at work on ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop."
 }

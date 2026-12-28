@@ -464,10 +464,7 @@ function OpenedProposal(props: ProposalPageProps) {
     void follow(false);
   }, [connected, liveKey]);
 
-  const bots = useStepBots(
-    environmentId,
-    seen?.graph.steps.some((step) => step.type === "bot") === true,
-  );
+  const bots = useStepBots(environmentId, seen?.graph.steps ?? null);
   const name = useProposalBotName(bots, seen?.botId ?? end?.botId ?? null);
   const toItsPage = (
     <Navigate

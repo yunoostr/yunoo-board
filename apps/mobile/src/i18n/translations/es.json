@@ -11155,6 +11155,15 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " ha trabajado"],
   "c4e29c2e9cb5becc": "un bot está trabajando",
+  "6d7fffa28578a614": ["a la espera de ", ["machine"], ", que está apagado"],
+  "458d08077674d2a1": [
+    "A la espera de ",
+    ["machine"],
+    ", que está apagado. La ejecución continúa sola cuando vuelva."
+  ],
+  "defa206fa84fe475": ["Puede que su bot siga trabajando en ", ["machine"], ", que está apagado."],
+  "b231efb274a0b4f9": "Puede que lo que hace ahora se haga de todos modos.",
+  "904661024c1100b4": "Detener esta ejecución",
   "e5edc6e20534ba24": "espera su turno",
   "4ec6ceda1d2dd6f9": "detenida antes del final",
   "5b48d414b9fa23be": [["problem"], ", vuelve a intentarlo ", ["when"]],
@@ -14790,5 +14799,6 @@
     ["workflow"],
     "» siga trabajando en ",
     ["machine"]
-  ]
+  ],
+  "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener."
 }

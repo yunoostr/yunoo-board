@@ -32,9 +32,11 @@ import {
 } from "lucide-react";
 import { type ElementType, type ReactNode, use, useState } from "react";
 
+import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import { cn, randomUUID } from "~/lib/utils";
 import { useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
 import { useProjects } from "~/state/entities";
+import { type LinkedMachine, useLinkedMachines } from "~/state/linkedMachines";
 import { SkillMark } from "../atelier/skillPresentation";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { Bouille } from "../bots/Bouille";
@@ -50,7 +52,7 @@ import { Choice, Field, Missing, NumberField, StillToFill, ValueField } from "./
 
 export type BotStep = Extract<AutomationStep, { readonly type: "bot" }>;
 
-/** The bots of the machine an automation runs on, for its steps to name. */
+/** The bots the steps of an automation can name: those of its machine, and of the linked ones. */
 export interface StepBots {
   readonly environmentId: EnvironmentId;
   readonly list: ReadonlyArray<Bot>;
@@ -59,21 +61,60 @@ export interface StepBots {
   readonly loaded: boolean;
   /** Every skill of the machine, for a bot's own and for their marks. */
   readonly skills: ReadonlyArray<SkillLibraryEntry>;
+  /** The other machines the steps name, by id. */
+  readonly linked: ReadonlyMap<string, LinkedMachine>;
 }
 
 const NO_SKILLS: ReadonlyArray<SkillLibraryEntry> = [];
 const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
-/** `named`: a step names one, so its skills show. */
-export function useStepBots(environmentId: EnvironmentId, named: boolean): StepBots {
+/** The machine of a step's bot when it is not the automation's own; undefined for one of its own. */
+const farOf = (environmentId: EnvironmentId, step: AutomationStep) =>
+  step.type === "bot" && step.environment !== environmentId
+    ? (step.environment as EnvironmentId | undefined)
+    : undefined;
+
+/** `steps`: those shown, null where no step is. The skills show once one of them is a bot's. */
+export function useStepBots(
+  environmentId: EnvironmentId,
+  steps: ReadonlyArray<AutomationStep> | null,
+): StepBots {
   const { bots, loaded } = useBotsOf(environmentId);
-  const skills = useSkillLibrary(named ? environmentId : null).data ?? NO_SKILLS;
+  const isNamed = steps?.some((step) => step.type === "bot") === true;
+  const skills = useSkillLibrary(isNamed ? environmentId : null).data ?? NO_SKILLS;
+  const linked = useLinkedMachines(environmentId, [
+    ...new Set((steps ?? []).flatMap((step) => farOf(environmentId, step) ?? [])),
+  ]);
   const layout = useBotLayouts().find((each) => each.environmentId === environmentId)?.layout;
-  return { environmentId, list: bots, layout: layout ?? NO_LAYOUT, loaded, skills };
+  return { environmentId, list: bots, layout: layout ?? NO_LAYOUT, loaded, skills, linked };
 }
 
-export const botOf = (bots: StepBots, step: Pick<BotStep, "bot">) =>
-  bots.list.find((bot) => bot.id === step.bot);
+/** The step's bot, when it lives on the automation's machine: two can have a bot of one id. */
+export const botOf = (bots: StepBots, step: Extract<AutomationStep, { type: "bot" | "prompt" }>) =>
+  farOf(bots.environmentId, step) === undefined
+    ? bots.list.find((bot) => bot.id === step.bot)
+    : undefined;
+
+/** The step's bot on a linked machine, with that machine; null for a step of the automation's own. */
+export function farBotOf(bots: StepBots, step: AutomationStep) {
+  const home = farOf(bots.environmentId, step);
+  if (home === undefined || step.type !== "bot" || step.bot === undefined) return null;
+  const machine = bots.linked.get(home);
+  return {
+    machine: machine?.name ?? null,
+    isOff: machine?.isOff === true,
+    /** Undefined when it is not known from here. */
+    bot: machine?.bots?.find((bot) => bot.id === step.bot),
+    // Only its own machine can tell, and only while it answers.
+    isGone: machine?.bots?.every((bot) => bot.id !== step.bot) === true,
+  };
+}
+
+/** The name of a step's bot, wherever it lives; undefined when it is not known from here. */
+export const botNameOf = (
+  bots: StepBots,
+  step: Extract<AutomationStep, { type: "bot" | "prompt" }>,
+) => (botOf(bots, step) ?? farBotOf(bots, step)?.bot)?.name;
 
 /** The permissions of each step's bot itself; unknown for one this machine does not have. */
 export const ownRightsIn = (bots: StepBots) => (step: BotStep) =>
@@ -83,8 +124,7 @@ export const ownRightsIn = (bots: StepBots) => (step: BotStep) =>
 export const isBotGone = (bots: StepBots, step: AutomationStep) =>
   (step.type === "bot" || step.type === "prompt") &&
   step.bot !== undefined &&
-  bots.loaded &&
-  botOf(bots, step) === undefined;
+  (farBotOf(bots, step)?.isGone ?? (bots.loaded && botOf(bots, step) === undefined));
 
 /** What a bot has to answer that a reference reads, when it reads one still asked for. */
 export const answerAt = (graph: AutomationGraph, reference: AutomationReference | undefined) => {
@@ -112,7 +152,9 @@ export const AnyBot = (props: { readonly size?: number; readonly className?: str
 
 /** What a bot's step did on the automation's newest run. */
 export interface BotStepRun {
-  readonly status: "working" | "waiting" | "done" | "failed";
+  readonly status: "working" | "waiting" | "away" | "done" | "failed";
+  /** The machine it waits for, which is off, when it is `away`. */
+  readonly awayOn: string | null;
   readonly thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null;
   /** What it answered and used, once it is done. */
   readonly result: AutomationBotResult | null;
@@ -130,7 +172,10 @@ export const botStepRun = (
   const worked = detail?.steps.find((step) => step.name === stepId && step.kind === "agent");
   if (detail === null || detail === undefined || worked === undefined) return null;
   const uses = detail.steps.find((step) => step.name === `${stepId}/uses`);
+  const away = workflowWaitsFor(detail.run);
+  const awayOn = worked.status === "running" && away?.step === stepId ? away.machine : null;
   return {
+    awayOn,
     status:
       worked.status === "failed"
         ? "failed"
@@ -138,7 +183,9 @@ export const botStepRun = (
           ? "done"
           : detail.run.detail === `asks ${stepId}`
             ? "waiting"
-            : "working",
+            : awayOn !== null
+              ? "away"
+              : "working",
     thread:
       worked.threadId === null
         ? null
@@ -316,6 +363,26 @@ export function useAnswerText() {
   };
 }
 
+/** Where a step's bot lives when it is not on the automation's machine, and what comes of that. */
+export function useFarBotText() {
+  const gt = useGT();
+  return ({ isGone, isOff, machine }: NonNullable<ReturnType<typeof farBotOf>>) =>
+    isGone
+      ? { line: gt`This bot was deleted`, note: null }
+      : isOff
+        ? {
+            line: machine === null ? gt`Its machine is off` : gt`${{ machine }} is off`,
+            note:
+              machine === null
+                ? gt`The machine of this bot is off. A run waits at this step until it is back.`
+                : gt`${{ machine }} is off. A run waits at this step until it is back.`,
+          }
+        : {
+            line: machine === null ? gt`On another machine` : gt`On ${{ machine }}`,
+            note: null,
+          };
+}
+
 /** Chooses the step's bot, among those of this machine by group. */
 function BotChoice(props: {
   readonly bots: StepBots;
@@ -326,10 +393,13 @@ function BotChoice(props: {
   const [open, setOpen] = useState(false);
   const { bots, step } = props;
   const bot = botOf(bots, step);
+  const far = farBotOf(bots, step);
+  const farText = useFarBotText();
+  const isGone = isBotGone(bots, step);
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm text-muted-foreground">{gt`Bot`}</span>
-      {bots.loaded && bots.list.length === 0 ? (
+      {bots.loaded && bots.list.length === 0 && (far === null || isGone) ? (
         <div className="flex items-center justify-between gap-3 text-sm">
           <span>
             {step.bot === undefined ? null : <span className="block">{gt`Deleted bot`}</span>}
@@ -345,8 +415,15 @@ function BotChoice(props: {
             {bot === undefined ? (
               step.bot === undefined ? (
                 <span className="text-muted-foreground">{gt`Choose a bot`}</span>
-              ) : bots.loaded ? (
+              ) : isGone ? (
                 gt`Deleted bot`
+              ) : far !== null ? (
+                <span className="flex items-center gap-2">
+                  <span className="truncate">{far.bot?.name ?? gt`A bot`}</span>
+                  <span className="ms-auto truncate text-muted-foreground">
+                    {farText(far).line}
+                  </span>
+                </span>
               ) : (
                 "…"
               )
@@ -371,6 +448,11 @@ function BotChoice(props: {
             />
           </PopoverPopup>
         </Popover>
+      )}
+      {far === null || farText(far).note === null ? null : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {farText(far).note}
+        </p>
       )}
       <StillToFill name="bot" />
     </div>
@@ -615,9 +697,9 @@ function BotOptions(props: {
   );
 }
 
-/** Another bot keeps the brief and the answers, and drops what only the last one could do. */
+/** Another bot, of this machine, keeps the brief and the answers, and drops what was the last one's. */
 const withBot = (step: BotStep, bot: Bot): BotStep => {
-  const { project, runtimeMode, ...kept } = step;
+  const { environment: _, project, runtimeMode, ...kept } = step;
   return {
     ...kept,
     bot: bot.id,
@@ -711,6 +793,8 @@ export function BotRunLine(props: { readonly name: string; readonly run: BotStep
     <span className="text-warning-foreground">
       {gt`${{ name: props.name }} is waiting for your answer`}
     </span>
+  ) : run.awayOn !== null ? (
+    gt`Waiting for ${{ machine: run.awayOn }}, which is off`
   ) : run.status === "working" ? (
     gt`${{ name: props.name }} is at work`
   ) : (

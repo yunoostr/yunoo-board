@@ -11838,6 +11838,35 @@
   ],
   "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
+  "3dbab5a4b894c88b": "Jego komputer jest wyłączony",
+  "95cbe32b1799e0f1": ["Komputer ", ["machine"], " jest wyłączony"],
+  "720f095c7420a9b2": "Komputer tego bota jest wyłączony. Uruchomienie czeka na tym kroku, aż komputer wróci.",
+  "20de9284ef05a364": [
+    "Komputer ",
+    ["machine"],
+    " jest wyłączony. Uruchomienie czeka na tym kroku, aż wróci."
+  ],
+  "66bd5898a3ad733d": "Na innym komputerze",
+  "53158875ff4da837": ["Na komputerze ", ["machine"]],
+  "610b14aff6b51a02": ["Czeka na komputer ", ["machine"], ", który jest wyłączony"],
+  "622520d161141b28": [
+    "Zatrzymać teraz to uruchomienie? Jego bot może nadal pracować na komputerze ",
+    ["machine"],
+    ", który jest wyłączony. Zatrzymanego uruchomienia nie można wznowić."
+  ],
+  "5c9a6111b9bcfa95": "Zatrzymać teraz to uruchomienie? Zatrzymanego uruchomienia nie można wznowić.",
+  "b5429ebe8f76bb00": "Zatrzymać teraz to uruchomienie? To, co teraz robi, może mimo to zostać wykonane. Zatrzymanego uruchomienia nie można wznowić.",
+  "458d08077674d2a1": [
+    "Czeka na komputer ",
+    ["machine"],
+    ", który jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "526e330657719b79": [
+    "Komputer ",
+    ["machine"],
+    " jest wyłączony. Uruchomienie ruszy dalej samo, gdy komputer wróci."
+  ],
+  "6d7fffa28578a614": ["czeka na komputer ", ["machine"], ", który jest wyłączony"],
   "e5edc6e20534ba24": "czeka na swoją kolej",
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
   "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],

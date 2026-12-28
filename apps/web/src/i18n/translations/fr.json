@@ -10904,6 +10904,35 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " a travaillé"],
   "c4e29c2e9cb5becc": "un bot travaille",
+  "3dbab5a4b894c88b": "Sa machine est éteinte",
+  "95cbe32b1799e0f1": ["La machine ", ["machine"], " est éteinte"],
+  "720f095c7420a9b2": "La machine de ce bot est éteinte. Une exécution attend à cette étape qu'elle revienne.",
+  "20de9284ef05a364": [
+    "La machine ",
+    ["machine"],
+    " est éteinte. Une exécution attend à cette étape qu'elle revienne."
+  ],
+  "66bd5898a3ad733d": "Sur une autre machine",
+  "53158875ff4da837": ["Sur ", ["machine"]],
+  "610b14aff6b51a02": ["En attente : la machine ", ["machine"], " est éteinte"],
+  "622520d161141b28": [
+    "Arrêter cette exécution maintenant ? Son bot travaille peut-être encore sur la machine ",
+    ["machine"],
+    ", qui est éteinte. Une exécution arrêtée ne peut pas être reprise."
+  ],
+  "5c9a6111b9bcfa95": "Arrêter cette exécution maintenant ? Une exécution arrêtée ne peut pas être reprise.",
+  "b5429ebe8f76bb00": "Arrêter cette exécution maintenant ? Ce qu'elle fait en ce moment sera peut-être fait quand même. Une exécution arrêtée ne peut pas être reprise.",
+  "458d08077674d2a1": [
+    "En attente : la machine ",
+    ["machine"],
+    " est éteinte. L'exécution continue toute seule quand elle revient."
+  ],
+  "526e330657719b79": [
+    "La machine ",
+    ["machine"],
+    " est éteinte. L'exécution continue toute seule quand elle revient."
+  ],
+  "6d7fffa28578a614": ["en attente : la machine ", ["machine"], " est éteinte"],
   "e5edc6e20534ba24": "attend son tour",
   "4ec6ceda1d2dd6f9": "arrêtée avant la fin",
   "5b48d414b9fa23be": [["problem"], ", réessaie ", ["when"]],

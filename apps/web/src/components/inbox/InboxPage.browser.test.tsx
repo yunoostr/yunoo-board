@@ -549,7 +549,11 @@ describe("an automation's request", () => {
       waits: { pausedWorkflow: { workflow: "build", runId: "run-9", stepTitle: "Ship" } },
       title: /The workflow “build”, started by the step “Ship”, is paused/,
     },
-    { what: "a machine that is off", waits: { waitsFor: { machine: "Mac" } }, title: "Message w1" },
+    {
+      what: "a machine that is off",
+      waits: { waitsFor: { machine: "Mac" } },
+      title: /^Waiting for Mac, which is off/,
+    },
     {
       what: "a bot that may still be at work",
       waits: { mayStillWork: { machine: "Mac", stepTitle: "Ship" } },

@@ -10841,6 +10841,30 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " ha trabajado"],
   "c4e29c2e9cb5becc": "un bot está trabajando",
+  "3dbab5a4b894c88b": "Su equipo está apagado",
+  "95cbe32b1799e0f1": [["machine"], " está apagado"],
+  "720f095c7420a9b2": "El equipo de este bot está apagado. Una ejecución espera en este paso hasta que vuelva.",
+  "20de9284ef05a364": [
+    ["machine"],
+    " está apagado. Una ejecución espera en este paso hasta que vuelva."
+  ],
+  "66bd5898a3ad733d": "En otro equipo",
+  "53158875ff4da837": ["En ", ["machine"]],
+  "610b14aff6b51a02": ["A la espera de ", ["machine"], ", que está apagado"],
+  "622520d161141b28": [
+    "¿Detener esta ejecución ahora? Puede que su bot siga trabajando en ",
+    ["machine"],
+    ", que está apagado. Una ejecución detenida no se puede reanudar."
+  ],
+  "5c9a6111b9bcfa95": "¿Detener esta ejecución ahora? Una ejecución detenida no se puede reanudar.",
+  "b5429ebe8f76bb00": "¿Detener esta ejecución ahora? Puede que lo que hace ahora se haga de todos modos. Una ejecución detenida no se puede reanudar.",
+  "458d08077674d2a1": [
+    "A la espera de ",
+    ["machine"],
+    ", que está apagado. La ejecución continúa sola cuando vuelva."
+  ],
+  "526e330657719b79": [["machine"], " está apagado. La ejecución continúa sola cuando vuelva."],
+  "6d7fffa28578a614": ["a la espera de ", ["machine"], ", que está apagado"],
   "e5edc6e20534ba24": "espera su turno",
   "4ec6ceda1d2dd6f9": "detenida antes del final",
   "5b48d414b9fa23be": [["problem"], ", vuelve a intentarlo ", ["when"]],

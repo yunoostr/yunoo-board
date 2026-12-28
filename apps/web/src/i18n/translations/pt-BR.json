@@ -10874,6 +10874,35 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " trabalhou"],
   "c4e29c2e9cb5becc": "um bot está trabalhando",
+  "3dbab5a4b894c88b": "A máquina dele está desligada",
+  "95cbe32b1799e0f1": ["A máquina ", ["machine"], " está desligada"],
+  "720f095c7420a9b2": "A máquina deste bot está desligada. Uma execução espera nesta etapa até ela voltar.",
+  "20de9284ef05a364": [
+    "A máquina ",
+    ["machine"],
+    " está desligada. Uma execução espera nesta etapa até ela voltar."
+  ],
+  "66bd5898a3ad733d": "Em outra máquina",
+  "53158875ff4da837": ["Em ", ["machine"]],
+  "610b14aff6b51a02": ["Aguardando a máquina ", ["machine"], ", que está desligada"],
+  "622520d161141b28": [
+    "Parar esta execução agora? O bot dela talvez ainda esteja trabalhando em ",
+    ["machine"],
+    ", que está desligada. Uma execução parada não pode ser retomada."
+  ],
+  "5c9a6111b9bcfa95": "Parar esta execução agora? Uma execução parada não pode ser retomada.",
+  "b5429ebe8f76bb00": "Parar esta execução agora? O que ela está fazendo agora talvez seja feito mesmo assim. Uma execução parada não pode ser retomada.",
+  "458d08077674d2a1": [
+    "Aguardando a máquina ",
+    ["machine"],
+    ", que está desligada. A execução continua sozinha quando ela voltar."
+  ],
+  "526e330657719b79": [
+    "A máquina ",
+    ["machine"],
+    " está desligada. A execução continua sozinha quando ela voltar."
+  ],
+  "6d7fffa28578a614": ["aguardando a máquina ", ["machine"], ", que está desligada"],
   "e5edc6e20534ba24": "aguarda sua vez",
   "4ec6ceda1d2dd6f9": "interrompida antes do fim",
   "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
