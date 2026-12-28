@@ -52,15 +52,13 @@ const startedOverItsLinks = (
   target.linkOrigin !== undefined &&
   client?.provenSessions?.includes(target.linkOrigin.sessionId) === true;
 
-/** A thread a fenced caller may change: one its own link started, also before it was made again. */
+/** A thread a fenced caller may change: one its own link started. */
 export const assertSameLink = (
   caller: Pick<Caller, "scope" | "caller">,
   target: Pick<OrchestrationV2ThreadShell, "id" | "linkOrigin">,
 ) => {
   const origin = fencingLinkOrigin(caller);
-  return origin === undefined ||
-    target.linkOrigin?.sessionId === origin.sessionId ||
-    (caller.caller === undefined && startedOverItsLinks(caller.scope.client, target))
+  return origin === undefined || target.linkOrigin?.sessionId === origin.sessionId
     ? Effect.void
     : Effect.fail(outsideLink(origin, `it may change only threads that link started.`));
 };
@@ -76,6 +74,15 @@ export const isOwnStep = (
   client?.workflowEngine === true &&
   target.workflowRun !== undefined &&
   startedOverItsLinks(client, target);
+
+/**
+ * Whether an agent there may stop `target` as its link's work: a link made again with the same key
+ * keeps this one right over what the earlier ones started. Its modes still limit it.
+ */
+export const isOwnLinksWork = (
+  client: McpClientCaller | undefined,
+  target: Pick<OrchestrationV2ThreadShell, "linkOrigin">,
+) => client?.workflowEngine !== true && startedOverItsLinks(client, target);
 
 /**
  * Whether the calling thread there gave `target` its work as a delegated task, over this link or one

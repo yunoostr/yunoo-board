@@ -172,7 +172,7 @@ export class McpClientAuthenticator extends Context.Service<
     readonly authenticate: (
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<McpInvocationContext.McpInvocationScope | undefined>;
-    /** Who a link session's workflow engine asks for. Undefined when it could not be read. */
+    /** Who a link session's calls are made for. Undefined when it could not be read. */
     readonly requesterOf: (
       sessionId: string,
       workflowEngine: boolean,

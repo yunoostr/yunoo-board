@@ -29,6 +29,7 @@ import {
   assertNotLinked,
   assertSameLink,
   callerLinkOrigin,
+  isOwnLinksWork,
   isOwnStep,
   isOwnTask,
 } from "./linkOrigin.ts";
@@ -236,7 +237,7 @@ export const writesThreads = <P, A, E, R>(
   handle: (params: P) => Effect.Effect<A, E, R>,
   /**
    * What a workflow engine may do here to its own steps (`isOwnStep`) from before its link. With
-   * "stops", a thread there may also stop its own tasks (`isOwnTask`).
+   * "stops", an agent there may also stop what its earlier links started (`isOwnLinksWork`).
    */
   ownSteps?: "continues" | "stops",
 ) =>
@@ -250,15 +251,18 @@ export const writesThreads = <P, A, E, R>(
             .getThreadShell(threadId)
             .pipe(Effect.mapError(unavailable));
           if (target !== null && target.deletedAt === null) {
+            const { client } = caller.scope;
+            const stops = ownSteps === "stops";
             const own =
-              ownSteps !== undefined &&
-              (isOwnStep(caller.scope.client, target) ||
-                (ownSteps === "stops" && isOwnTask(caller.scope.client, target)));
+              (ownSteps !== undefined && isOwnStep(client, target)) ||
+              (stops && isOwnTask(client, target));
             // The handler of a stop checks the thread's own modes again.
-            if (!own || ownSteps !== "stops") {
+            if (!own || !stops) {
               yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
             }
-            if (!own) yield* assertSameLink(caller, target);
+            if (!own && !(stops && isOwnLinksWork(client, target))) {
+              yield* assertSameLink(caller, target);
+            }
           }
         }
         // Modes can rise after this check; the orchestrator rechecks under lock and records refusal before handlers wrap errors.
