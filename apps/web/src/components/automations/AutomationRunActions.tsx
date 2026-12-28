@@ -214,7 +214,7 @@ export function StopRun(props: {
   readonly isAtWork: boolean;
   readonly latest: LatestRun;
   /** The question is answered yes: what comes of it is not known yet. */
-  readonly onAsk: () => void;
+  readonly onAsk?: () => void;
   /** `paused`: the run paused while the question was up, so it was not stopped. */
   readonly onOver: (outcome: Outcome | "paused") => void;
 }) {
@@ -235,7 +235,7 @@ export function StopRun(props: {
           : gt`Stop this run now? A stopped run cannot be resumed.`,
       { variant: "destructive", confirmLabel: gt`Stop here` },
     ) ?? Promise.resolve(false));
-    if (sure) props.onAsk();
+    if (sure) props.onAsk?.();
     const outcome = !sure
       ? null
       : hasWorkflowPausedSince(run, latest.current)
