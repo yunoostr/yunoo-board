@@ -101,8 +101,8 @@ export function CatalogHeader<Value extends string>(props: {
         <h1 className="text-3xl leading-none font-semibold tracking-tight">{props.title}</h1>
         <p className="mt-2.5 text-base text-muted-foreground">{props.description}</p>
       </div>
-      <div className="flex items-center gap-2">
-        <InputGroup variant="filled" size="xl" className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup variant="filled" size="xl" className="min-w-40 flex-1">
           <InputGroupAddon>
             <SearchIcon aria-hidden />
           </InputGroupAddon>
@@ -138,7 +138,9 @@ export function CatalogHeader<Value extends string>(props: {
             ))}
           </ToggleGroup>
         ) : null}
-        {props.controls}
+        {props.controls === undefined ? null : (
+          <div className="flex flex-wrap items-center gap-2">{props.controls}</div>
+        )}
       </div>
     </div>
   );

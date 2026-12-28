@@ -37,6 +37,8 @@ import {
   type AutomationTryResult,
   type AutomationTryStep,
   type AutomationSetEnabledInput,
+  type AutomationsPaused,
+  type AutomationsResumed,
   type AutomationSummary,
   AutomationsDisabledError,
   AutomationNotFoundError,
@@ -321,6 +323,16 @@ export class AutomationRuns extends Context.Service<
       id: AutomationId,
       name: string,
     ) => Effect.Effect<boolean, Automations.AutomationError>;
+    /**
+     * Pauses every automation that is on, scheduled tasks included: nothing more starts, the runs
+     * still waiting their turn are stopped, and those under way go to their end.
+     */
+    readonly pauseAll: Effect.Effect<AutomationsPaused, Automations.AutomationError>;
+    /**
+     * Turns those `pauseAll` paused on again, and none that was paused otherwise. One that cannot
+     * be on any more stays paused, and is said.
+     */
+    readonly resumeAll: Effect.Effect<AutomationsResumed, Automations.AutomationError>;
     /** Stops the runs that are not over, then deletes the automation. */
     readonly delete: (
       input: AutomationDeleteInput,
@@ -1782,7 +1794,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** Once the start under way is made, no other is. The run going on goes to its end. */
   const stopWaiting = Effect.fnUntraced(function* (id: AutomationId) {
-    const waiting = yield* lockOf(id).withPermits(1)(runsNotBegun(id));
+    const waiting = yield* runsNotBegun(id).pipe(
+      automations.tasks.starting(id),
+      lockOf(id).withPermits(1),
+    );
     yield* stopRuns(id, waiting);
   });
 
@@ -1799,6 +1814,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return true;
   });
 
+  /** Why it cannot be turned on; none when it can. */
+  const refusedOn = Effect.fnUntraced(function* (id: AutomationId) {
+    const { published } = yield* automations.findPublished({ id });
+    if (published === null) return [];
+    return [...(yield* callProblems(id, published)), ...(yield* turnOnProblems(id, published))];
+  });
+
+  /** Just turned on: `wasReading` when it read its project while it was paused too. */
+  const goOn = Effect.fnUntraced(function* (id: AutomationId, wasReading: boolean) {
+    // Read at once, so what comes in from now on starts it. One that read on while it was paused
+    // starts what it kept first, which came before.
+    const read = startWatching(id).pipe(Effect.ignore);
+    if (!wasReading) yield* read;
+    // It is on by now, whatever comes of them: the next sweep takes those that did not go.
+    yield* inPass((pass) => releaseHeld(id, false, newSweep(pass))).pipe(
+      Effect.catch((cause) => Effect.logWarning("Kept starts did not start", { id, cause })),
+    );
+    if (wasReading) yield* read;
+  });
+
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
     "AutomationRuns.setEnabled",
   )(function* (input: AutomationSetEnabledInput) {
@@ -1807,14 +1842,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* stopWaiting(input.id);
       return paused;
     }
-    const { published } = yield* automations.findPublished(input);
-    const problems =
-      published === null
-        ? []
-        : [
-            ...(yield* callProblems(input.id, published)),
-            ...(yield* turnOnProblems(input.id, published)),
-          ];
+    const problems = yield* refusedOn(input.id);
     if (problems.length > 0) return yield* new AutomationGraphError({ problems });
     // Before it is on: a sweep would start them. What it had no room to read is dropped too, all
     // under the lock, so a read under way keeps no more in between.
@@ -1827,19 +1855,50 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     const reading = (yield* inbox.watch(input.id)) !== undefined;
     const automation = yield* automations.setEnabled(input);
-    // Read at once, so what comes in from now on starts it. One that read on while it was paused
-    // starts what it kept first, which came before.
-    const read = startWatching(input.id).pipe(Effect.ignore);
-    if (!reading) yield* read;
-    // It is on by now, whatever comes of them: the next sweep takes those that did not go.
-    yield* inPass((pass) => releaseHeld(input.id, false, newSweep(pass))).pipe(
-      Effect.catch((cause) =>
-        Effect.logWarning("Kept starts did not start", { id: input.id, cause }),
-      ),
-    );
-    if (reading) yield* read;
+    yield* goOn(input.id, reading);
     return automation;
   });
+
+  // One at a time, so a pause that comes while they are turned on again has the last word.
+  const allAtOnce = yield* Semaphore.make(1);
+  const pauseAll: AutomationRuns["Service"]["pauseAll"] = Effect.gen(function* () {
+    const paused = yield* allAtOnce.withPermits(1)(automations.pauseAll);
+    // Those of an earlier pause too: a server that stopped halfway left runs that wait.
+    const together = yield* automations.pausedTogether;
+    yield* Effect.forEach(together, ({ id }) => stopWaiting(id), {
+      concurrency: 8,
+      discard: true,
+    });
+    return { paused: paused.length };
+    // Whoever asked may be gone by now, and what waits is stopped all the same.
+  }).pipe(Effect.uninterruptible, Effect.withSpan("AutomationRuns.pauseAll"));
+
+  /** Turns on those that can be, and nothing slow: a pause of all waits for it. */
+  const turnOnTogether = Effect.gen(function* () {
+    yield* requireOn;
+    const resumed: Array<{ readonly id: AutomationId; readonly wasReading: boolean }> = [];
+    const refused: Array<AutomationsResumed["refused"][number]> = [];
+    for (const each of yield* automations.pausedTogether) {
+      if ((yield* refusedOn(each.id)).length > 0) refused.push(each);
+      else {
+        const wasReading = (yield* inbox.watch(each.id)) !== undefined;
+        resumed.push({ id: each.id, wasReading });
+      }
+    }
+    yield* automations.resumeTogether(
+      resumed.map(({ id }) => id),
+      refused.map(({ id }) => id),
+    );
+    return { refused, resumed };
+  });
+  const resumeAll: AutomationRuns["Service"]["resumeAll"] = Effect.gen(function* () {
+    const { refused, resumed } = yield* allAtOnce.withPermits(1)(turnOnTogether);
+    yield* Effect.forEach(resumed, ({ id, wasReading }) => goOn(id, wasReading), {
+      concurrency: 8,
+      discard: true,
+    });
+    return { resumed: resumed.length, refused };
+  }).pipe(Effect.withSpan("AutomationRuns.resumeAll"));
 
   /** How many starts are kept for it, and whether that is all it can keep. */
   const keptFor = (id: AutomationId) =>
@@ -4482,6 +4541,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     delete: remove,
 
     setEnabled,
+    pauseAll,
+    resumeAll,
 
     pauseForBot,
 

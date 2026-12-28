@@ -139,6 +139,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.automationsPublish]: "automations",
   [WS_METHODS.automationsPublishLoss]: "automations",
   [WS_METHODS.automationsSetEnabled]: "automations",
+  [WS_METHODS.automationsPauseAll]: "automations",
+  [WS_METHODS.automationsResumeAll]: "automations",
   [WS_METHODS.automationsDelete]: "automations",
   [WS_METHODS.automationsRunNow]: "automations",
   [WS_METHODS.automationsNames]: "automations",

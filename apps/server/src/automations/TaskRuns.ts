@@ -28,12 +28,19 @@ export class TaskCannotStartError extends Schema.TaggedError<TaskCannotStartErro
   { message: Schema.String },
 ) {}
 
+/** The task was paused before the run was stored: it started nothing, and nothing is to be sent. */
+export class TaskPausedError extends Schema.TaggedError<TaskPausedError>()("TaskPausedError", {
+  message: Schema.String,
+}) {}
+
 export interface TaskStart {
   readonly automationId: AutomationId;
   /** One key is one run and one message, however often it is started. */
   readonly key: string;
   /** What started it, for the run's steps and its history. */
   readonly trigger: Readonly<Record<string, Schema.Json>>;
+  /** Not a person's: a pause that comes before the run is stored keeps it from starting. */
+  readonly unlessPaused?: boolean;
 }
 
 export class TaskRuns extends Context.Service<
@@ -42,7 +49,7 @@ export class TaskRuns extends Context.Service<
     /** Starts the run of `key`, or finds the one it has, and gives its id. */
     readonly start: (
       input: TaskStart,
-    ) => Effect.Effect<string, TaskCannotStartError | TaskNotSentError>;
+    ) => Effect.Effect<string, TaskCannotStartError | TaskNotSentError | TaskPausedError>;
     /**
      * The thread the run sent the prompt to, once it did; null when it ends without sending. One
      * that pauses on a failure only a person can help with did not send either.
@@ -114,39 +121,65 @@ const make = Effect.gen(function* () {
     return row;
   });
 
+  /** Fails once the automation was paused since the first look, even if it is on again by now. */
+  const stillOn = (id: AutomationId) => {
+    let since: string | null | undefined;
+    return Effect.gen(function* () {
+      const [on] = yield* sql<{ readonly at: string | null }>`
+        SELECT turned_on_at AS "at" FROM automations WHERE automation_id = ${id} AND enabled = 1
+      `;
+      if (on !== undefined && (since === undefined || since === on.at)) {
+        since = on.at;
+        return;
+      }
+      return yield* new TaskPausedError({ message: "The task was paused before it started." });
+    });
+  };
+
   return TaskRuns.of({
-    start: Effect.fn("TaskRuns.start")(function* ({ automationId, key, trigger }) {
-      const { runId } = yield* workflows
-        .start(Automations.workflowName(automationId), { trigger }, { idempotencyKey: key })
-        .pipe(
-          // Starting again, the engine can also be stopped halfway: the key keeps it one run.
-          Effect.sandbox,
-          Effect.retry({
-            schedule: Schedule.spaced("250 millis").pipe(
-              Schedule.upTo({ duration: START_RETRIED_FOR }),
-            ),
-            while: (cause) =>
-              Option.getOrUndefined(Cause.findErrorOption(cause))?._tag !== "WorkflowInputError",
-          }),
-          Effect.catch((cause) =>
-            Effect.gen(function* () {
-              // Written down before it was refused, it goes on once it can: that is the run.
-              const run = yield* runOf(automationId, [key]).pipe(Effect.orDie);
-              if (run !== undefined) return run;
-              yield* Effect.logWarning("A scheduled task's run did not start", {
-                automationId,
-                cause,
-              });
-              const refusal = Option.getOrUndefined(Cause.findErrorOption(cause));
-              if (refusal?._tag === "WorkflowInputError" && refusal.final === true) {
-                return yield* new TaskNotSentError({ message: refusal.message });
-              }
-              return yield* new TaskCannotStartError({
-                message: "It could not start for now. Yunoo tries again by itself.",
-              });
-            }),
+    start: Effect.fn("TaskRuns.start")(function* ({ automationId, key, trigger, unlessPaused }) {
+      const stored = workflows.start(
+        Automations.workflowName(automationId),
+        { trigger },
+        { idempotencyKey: key },
+      );
+      // Looked at before each try: they go on for a while, and a pause can come between two.
+      const { runId } = yield* (
+        unlessPaused === true
+          ? automations.tasks.starting(automationId)(Effect.andThen(stillOn(automationId), stored))
+          : stored
+      ).pipe(
+        // Starting again, the engine can also be stopped halfway: the key keeps it one run.
+        Effect.sandbox,
+        Effect.retry({
+          schedule: Schedule.spaced("250 millis").pipe(
+            Schedule.upTo({ duration: START_RETRIED_FOR }),
           ),
-        );
+          while: (cause) => {
+            const tag = Option.getOrUndefined(Cause.findErrorOption(cause))?._tag;
+            return tag !== "WorkflowInputError" && tag !== "TaskPausedError";
+          },
+        }),
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            // Written down before it was refused, it goes on once it can: that is the run.
+            const run = yield* runOf(automationId, [key]).pipe(Effect.orDie);
+            if (run !== undefined) return run;
+            const refusal = Option.getOrUndefined(Cause.findErrorOption(cause));
+            if (refusal?._tag === "TaskPausedError") return yield* refusal;
+            yield* Effect.logWarning("A scheduled task's run did not start", {
+              automationId,
+              cause,
+            });
+            if (refusal?._tag === "WorkflowInputError" && refusal.final === true) {
+              return yield* new TaskNotSentError({ message: refusal.message });
+            }
+            return yield* new TaskCannotStartError({
+              message: "It could not start for now. Yunoo tries again by itself.",
+            });
+          }),
+        ),
+      );
       return runId;
     }),
 
