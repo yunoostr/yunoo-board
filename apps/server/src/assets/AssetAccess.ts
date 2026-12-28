@@ -73,6 +73,7 @@ import {
   realPathWithoutNativeResolver,
   type OpenMediaFile,
 } from "./MediaFile.ts";
+import { botAvatarThumbnail } from "./botAvatarThumbnail.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 
@@ -195,6 +196,7 @@ const AssetClaimsSchema = Schema.Union([
     version: Schema.Literal(1),
     kind: Schema.Literal("bot-avatar"),
     botId: BotId,
+    thumbnail: Schema.optionalKey(Schema.Literal(true)),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -266,6 +268,36 @@ function decodeRelativePath(value: string): string | null {
     return null;
   }
 }
+
+const openBotAvatar = Effect.fn("AssetAccess.openBotAvatar")(function* (botId: BotId) {
+  const config = yield* ServerConfig.ServerConfig;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  // openMediaFile refuses any path that is not canonical, and the bots folder may be a symlink.
+  const botDir = yield* fileSystem
+    .realPath(path.join(config.botsDir, botId))
+    .pipe(Effect.orElseSucceed(() => null));
+  if (botDir === null) return null;
+  const picture = yield* fileSystem.readFileString(path.join(botDir, "bot.json")).pipe(
+    Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(BotPictureFile))),
+    Effect.map((bot) => bot.picture),
+    Effect.orElseSucceed(() => null),
+  );
+  if (picture?.kind !== "image") return null;
+  const avatarPath = path.join(botDir, picture.file);
+  const file = yield* openMediaFile(avatarPath).pipe(Effect.orElseSucceed(() => null));
+  return file ? { path: avatarPath, file } : null;
+});
+
+/** Moves whenever the bot's picture file is edited or replaced. Null without a picture to read. */
+const botAvatarRevision = Effect.fn("AssetAccess.botAvatarRevision")(function* (botId: BotId) {
+  const digest = yield* Digest.Digest;
+  const avatar = yield* openBotAvatar(botId);
+  if (avatar === null) return null;
+  return yield* digest
+    .digestHex(Digest.sha256, new TextEncoder().encode(mediaFileRevision(avatar.file.info)))
+    .pipe(Effect.orElseSucceed(() => null));
+}, Effect.scoped);
 
 export const readMcpAppHtml = Effect.fn("AssetAccess.readMcpAppHtml")(function* (filePath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -959,9 +991,15 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         version: 1,
         kind: "bot-avatar",
         botId: input.resource.botId,
+        ...(input.resource.thumbnail ? { thumbnail: true } : {}),
         expiresAt,
       };
       fileName = `${input.resource.botId}-avatar`;
+      if (input.resource.thumbnail) {
+        // Lets a client keep the picture and know it is still the right one without loading it.
+        const revision = yield* botAvatarRevision(input.resource.botId);
+        if (revision !== null) fileName = `v${revision}-${fileName}`;
+      }
       break;
     }
     case "environment-theme-background": {
@@ -1144,23 +1182,14 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
   }
 
   if (claims.kind === "bot-avatar") {
-    const config = yield* ServerConfig.ServerConfig;
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    // openMediaFile refuses any path that is not canonical, and the bots folder may be a symlink.
-    const botDir = yield* fileSystem
-      .realPath(path.join(config.botsDir, claims.botId))
-      .pipe(Effect.orElseSucceed(() => null));
-    if (botDir === null) return null;
-    const picture = yield* fileSystem.readFileString(path.join(botDir, "bot.json")).pipe(
-      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(BotPictureFile))),
-      Effect.map((bot) => bot.picture),
-      Effect.orElseSucceed(() => null),
-    );
-    if (picture?.kind !== "image") return null;
-    const avatarPath = path.join(botDir, picture.file);
-    const file = yield* openMediaFile(avatarPath).pipe(Effect.orElseSucceed(() => null));
-    return file ? ({ kind: "file", path: avatarPath, file } satisfies ResolvedAsset) : null;
+    const avatar = yield* openBotAvatar(claims.botId);
+    if (avatar === null) return null;
+    const thumbnail = claims.thumbnail
+      ? yield* Effect.promise(() => botAvatarThumbnail(avatar.file))
+      : null;
+    return thumbnail === null
+      ? ({ kind: "file", ...avatar } satisfies ResolvedAsset)
+      : ({ kind: "bytes", bytes: thumbnail, mimeType: "image/png" } satisfies ResolvedAsset);
   }
 
   if (claims.kind === "environment-theme-background") {

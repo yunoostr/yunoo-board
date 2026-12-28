@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { mediaMimeType } from "@yunoo/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,
@@ -10,6 +10,17 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 export const PROJECT_FAVICON_THUMBNAIL_SIZE = 96;
+/** How small a kept image is made: `size` pixels on its long side, or on its short one. */
+export interface ThumbnailFit {
+  readonly size: number;
+  readonly side: "long" | "short";
+}
+const PROJECT_FAVICON_FIT: ThumbnailFit = { size: PROJECT_FAVICON_THUMBNAIL_SIZE, side: "long" };
+/**
+ * Sharp on a double-density screen up to 96 px, the largest a bot's picture is drawn. A round frame
+ * is filled by the short side.
+ */
+export const BOT_PHOTO_FIT: ThumbnailFit = { size: 192, side: "short" };
 export const PROJECT_FAVICON_MAX_DATA_URL_LENGTH = 32 * 1024;
 const PROJECT_FAVICON_MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 export const PROJECT_FAVICON_CACHE_MAX_BYTES = 1024 * 1024;
@@ -21,25 +32,52 @@ export interface ProjectFaviconTarget {
   readonly faviconPath?: string | null | undefined;
 }
 
+/** A bot's picture, kept with the icons: the same limits, and gone with its environment. */
+export interface BotPhotoTarget {
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+  /** The bot's `updatedAt`: tells pictures apart for a server that does not name their revision. */
+  readonly updatedAt: string;
+}
+
+type ImageTarget = ProjectFaviconTarget | BotPhotoTarget;
+
 const ImageDataUrl = Schema.String.check(
   Schema.isMaxLength(PROJECT_FAVICON_MAX_DATA_URL_LENGTH),
   Schema.isPattern(
     /^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/]+={0,2}$/,
   ),
 );
-const Entry = Schema.Struct({
-  environmentId: EnvironmentId,
-  cwd: Schema.String,
-  faviconPath: Schema.NullOr(Schema.String),
-  revision: Schema.String,
-  dataUrl: ImageDataUrl,
-});
+const Entry = Schema.Union([
+  Schema.Struct({
+    environmentId: EnvironmentId,
+    cwd: Schema.String,
+    faviconPath: Schema.NullOr(Schema.String),
+    revision: Schema.String,
+    dataUrl: ImageDataUrl,
+  }),
+  Schema.Struct({
+    environmentId: EnvironmentId,
+    botId: BotId,
+    revision: Schema.String,
+    dataUrl: ImageDataUrl,
+  }),
+]);
 export type ProjectFaviconEntry = typeof Entry.Type;
 const decodeEntry = Schema.decodeUnknownOption(Entry);
 const isImageDataUrl = Schema.is(ImageDataUrl);
 
-function keyFor(target: ProjectFaviconTarget) {
-  return getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
+function keyFor(target: ProjectFaviconTarget | Omit<BotPhotoTarget, "updatedAt">) {
+  return "botId" in target
+    ? JSON.stringify([target.environmentId, "bot", target.botId, "photo"])
+    : getProjectFaviconResourceKey(target.environmentId, target.cwd, target.faviconPath);
+}
+
+/** Never holds the signed part of the URL. */
+function revisionFor(target: ImageTarget, url: string) {
+  return "botId" in target
+    ? (/\/(v[0-9a-f]{64})-[^/]*$/.exec(url)?.[1] ?? target.updatedAt)
+    : getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
 }
 
 export interface ProjectFaviconStorage {
@@ -95,10 +133,15 @@ export function createProjectFaviconImageLoader(input: {
       readonly bytes: Uint8Array<ArrayBuffer>;
     },
     signal: AbortSignal,
+    fit: ThumbnailFit,
   ) => Promise<string>;
 }) {
   const fetchImpl = input.fetch ?? globalThis.fetch;
-  return async (url: string, signal: AbortSignal): Promise<string | null> => {
+  return async (
+    url: string,
+    signal: AbortSignal,
+    fit: ThumbnailFit = PROJECT_FAVICON_FIT,
+  ): Promise<string | null> => {
     const response = await fetchImpl(url, { signal });
     if (!response.ok) throw new Error(`Project icon request failed with ${response.status}.`);
     const contentType = response.headers
@@ -114,16 +157,24 @@ export function createProjectFaviconImageLoader(input: {
     const dataUrl = `data:${mimeType};base64,${Base64.encode(bytes)}`;
     if (isImageDataUrl(dataUrl)) return dataUrl;
     if (mimeType === "image/svg+xml") return null;
-    return input.downscale({ url, mimeType, bytes }, signal);
+    try {
+      return await input.downscale({ url, mimeType, bytes }, signal, fit);
+    } catch (error) {
+      // The new photo arrived, so the kept one is out of date. A project's icon keeps its last copy.
+      if (fit !== BOT_PHOTO_FIT || signal.aborted) throw error;
+      return null;
+    }
   };
 }
 
 export function createProjectFaviconCache(input: {
   readonly storage: ProjectFaviconStorage;
-  readonly load: (url: string, signal: AbortSignal) => Promise<string | null>;
+  readonly load: (url: string, signal: AbortSignal, fit?: ThumbnailFit) => Promise<string | null>;
 }) {
   const entries = new Map<string, ProjectFaviconEntry>();
   const environmentRevisions = new Map<EnvironmentId, number>();
+  /** How often each bot photo was forgotten. */
+  const forgotten = new Map<string, number>();
   let generation = 0;
   let hydration: Promise<void> | undefined;
   let clearing: Promise<void> | undefined;
@@ -163,7 +214,10 @@ export function createProjectFaviconCache(input: {
       const loaded = [...entries];
       for (const record of records) {
         const entry = decodeEntry(record);
-        if (Option.isSome(entry)) entries.set(keyFor(entry.value), entry.value);
+        if (Option.isNone(entry)) continue;
+        const key = keyFor(entry.value);
+        if (!forgotten.has(key)) entries.set(key, entry.value);
+        else if (!entries.has(key)) persist(() => input.storage.remove(key, entry.value));
       }
       // Icons loaded while storage was failing are newer than their saved copies.
       for (const [key] of loaded) entries.delete(key);
@@ -171,24 +225,33 @@ export function createProjectFaviconCache(input: {
       trim();
     })().catch(() => (hydration = undefined)));
 
-  const peek = (target: ProjectFaviconTarget) => entries.get(keyFor(target))?.dataUrl ?? null;
+  const peek = (target: ImageTarget) => entries.get(keyFor(target))?.dataUrl ?? null;
+
+  /** The bot shows no photo any more: its last one must not come back when it gets another. */
+  const forgetBotPhoto = (target: Pick<BotPhotoTarget, "environmentId" | "botId">) => {
+    const key = keyFor(target);
+    // Also read by a load under way, and by the first read of the storage.
+    forgotten.set(key, (forgotten.get(key) ?? 0) + 1);
+    remove(key);
+  };
 
   const resolve = async (
-    target: ProjectFaviconTarget,
+    target: ImageTarget,
     url: string | null,
     signal: AbortSignal,
   ): Promise<string | null> => {
     await clearing;
     const startGeneration = generation;
     const startRevision = environmentRevisions.get(target.environmentId) ?? 0;
+    const key = keyFor(target);
+    const startForgotten = forgotten.get(key);
     await hydrate();
     if (signal.aborted || url === null) return peek(target);
-    const key = keyFor(target);
     if (isProjectFaviconFallbackUrl(url)) {
       remove(key);
       return null;
     }
-    const revision = getProjectFaviconCacheKey(target.environmentId, target.cwd, url);
+    const revision = revisionFor(target, url);
     const cached = entries.get(key);
     if (cached) {
       entries.delete(key);
@@ -196,10 +259,13 @@ export function createProjectFaviconCache(input: {
       if (cached.revision === revision) return cached.dataUrl;
     }
     try {
-      const dataUrl = await input.load(url, signal);
+      const dataUrl = await ("botId" in target
+        ? input.load(url, signal, BOT_PHOTO_FIT)
+        : input.load(url, signal));
       if (
         signal.aborted ||
         startGeneration !== generation ||
+        startForgotten !== forgotten.get(key) ||
         startRevision !== (environmentRevisions.get(target.environmentId) ?? 0)
       ) {
         return peek(target);
@@ -207,8 +273,9 @@ export function createProjectFaviconCache(input: {
       if (isImageDataUrl(dataUrl)) {
         const entry = {
           environmentId: target.environmentId,
-          cwd: target.cwd,
-          faviconPath: target.faviconPath || null,
+          ...("botId" in target
+            ? { botId: target.botId }
+            : { cwd: target.cwd, faviconPath: target.faviconPath || null }),
           revision,
           dataUrl,
         };
@@ -252,6 +319,7 @@ export function createProjectFaviconCache(input: {
     hydrate,
     peek,
     resolve,
+    forgetBotPhoto,
     clearEnvironment: (environmentId: EnvironmentId) => clear(environmentId),
     clearAll: () => clear(),
     flush,

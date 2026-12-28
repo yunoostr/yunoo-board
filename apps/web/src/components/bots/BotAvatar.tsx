@@ -1,7 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
-import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
+import { botPhotoUrlAtom } from "~/state/assets";
 import { BadgedPicture, Bouille, type BouilleState } from "./Bouille";
 
 /** What a picture needs of a bot: a list may know no more of it. */
@@ -14,15 +15,17 @@ function BotImageAvatar(props: {
   bot: PicturedBot;
   className: string;
 }) {
-  const state = useAssetUrlState(
-    props.environmentId,
-    { _tag: "bot-avatar", botId: props.bot.id },
-    props.bot.updatedAt,
+  const url = useAtomValue(
+    botPhotoUrlAtom({
+      environmentId: props.environmentId,
+      botId: props.bot.id,
+      updatedAt: props.bot.updatedAt,
+    }),
   );
-  return state._tag === "Success" ? (
-    <img src={state.url} alt="" className={props.className} />
-  ) : (
+  return url === null ? (
     <span aria-hidden className={props.className} />
+  ) : (
+    <img src={url} alt="" className={props.className} />
   );
 }
 
