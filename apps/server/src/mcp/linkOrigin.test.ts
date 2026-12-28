@@ -1070,7 +1070,7 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
           Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
         );
 
-      // Off: no offered tool names groups, and a direct call finds no tool.
+      // Off: only `create_threads` names groups, and it refuses one. A direct call finds no tool.
       const whileOff = yield* offered(agent(false));
       assert.isTrue(whileOff.some((tool) => tool.name === "yunoo_thread_organize"));
       assert.deepEqual(
@@ -1079,7 +1079,7 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
             /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
-        [],
+        ["create_threads"],
       );
       const direct = yield* call(agent(false), "yunoo_thread_group", {
         action: "group",
@@ -1093,14 +1093,131 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
       // A launched thread joins no group by itself, neither its launcher's nor a new one.
       assert.equal(yield* groupOf(yield* launch(agent(true), "From an ungrouped thread")), null);
       assert.equal(yield* groupOf(parent), null);
+      const grouping = (
+        scope: McpInvocationContext.McpInvocationScope,
+        args: Record<string, unknown>,
+      ) => call(scope, "yunoo_thread_group", args);
       const payment = { id: "payment", name: "Payment" };
-      yield* call(agent(true), "yunoo_thread_group", { action: "group", group: payment });
-      assert.equal(yield* groupOf(yield* launch(agent(true), "From a grouped thread")), null);
+      yield* grouping(agent(true), { action: "group", group: payment });
+      const worker = yield* launch(agent(true), "From a grouped thread");
+      assert.equal(yield* groupOf(worker), null);
+      assert.deepEqual(yield* groupOf(parent), payment);
       assert.deepEqual((yield* listed(agent(true))).group, payment);
+
+      // A rename reaches every thread of the group.
+      yield* grouping(agent(true), { action: "group", threadId: worker, group: payment });
+      const checkout = { ...payment, name: "Checkout" };
+      yield* grouping(agent(true), { action: "rename", group: checkout });
+      assert.deepEqual(yield* Effect.forEach([parent, worker], groupOf), [checkout, checkout]);
+      // One that its caller may not change in full changes nothing.
+      const linked = { ...laptop, threadGroups: true };
+      const own = yield* launch(linked, "The laptop's own");
+      yield* grouping(agent(true), { action: "group", threadId: own, group: checkout });
+      const fenced = yield* grouping(linked, { action: "rename", group: payment });
+      assert.isDefined(failureCode(fenced));
+      assert.deepEqual(yield* Effect.forEach([parent, worker, own], groupOf), [
+        checkout,
+        checkout,
+        checkout,
+      ]);
+      const unknown = yield* grouping(agent(true), {
+        action: "rename",
+        group: { id: "nobody", name: "Nobody" },
+      });
+      assert.equal(failureCode(unknown), "invalid_request");
 
       // Off again: the threads keep their group, and no result shows it.
       assert.isFalse("group" in (yield* listed(agent(false))));
-      assert.deepEqual(yield* groupOf(parent), payment);
+      assert.deepEqual(yield* groupOf(parent), checkout);
+    }),
+  );
+
+  it.effect("an agent changes what a queued thread waits for, within its rights", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const create = (
+        name: string,
+        runtimeMode: "auto" | "full-access",
+        waitsFor?: ReadonlyArray<ThreadId>,
+      ) => {
+        const threadId = ThreadId.make(`thread:after-${name}`);
+        return orchestrator
+          .dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`create:after-${name}`),
+            threadId,
+            projectId,
+            title: name,
+            modelSelection: { instanceId, model: "gpt-5" },
+            runtimeMode,
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            createdBy: "agent",
+            creationSource: "mcp",
+            ...(waitsFor === undefined
+              ? {}
+              : {
+                  queue: { waitsFor },
+                  initialMessage: {
+                    messageId: MessageId.make(`message:after-${name}`),
+                    text: name,
+                    attachments: [],
+                  },
+                }),
+          })
+          .pipe(Effect.as(threadId));
+      };
+      const caller = clientScope("after", false, "auto");
+      const base = yield* create("base", "auto");
+      const other = yield* create("other", "auto");
+      const above = yield* create("above", "full-access");
+      const queued = yield* create("queued", "auto", [base]);
+      const next = yield* create("next", "auto", [queued]);
+      const setAfter = (threadId: ThreadId, after?: ReadonlyArray<ThreadId>) =>
+        call(caller, "yunoo_thread_organize", {
+          action: "set_after",
+          threadId,
+          ...(after === undefined ? {} : { after }),
+        });
+      const waitsFor = projections
+        .getThreadShell(queued)
+        .pipe(Effect.map((shell) => shell?.queue?.waitsFor.map((link) => link.threadId)));
+
+      assert.isFalse((yield* setAfter(queued, [base, other])).isError);
+      assert.deepEqual(yield* waitsFor, [base, other]);
+      const reasons = yield* Effect.forEach(
+        [undefined, [next], [above], [ThreadId.make("thread:nobody")]],
+        (after) =>
+          setAfter(queued, after).pipe(
+            Effect.map(({ content: [text] }) => (text?.type === "text" ? text.text : "")),
+          ),
+      );
+      for (const [index, why] of [
+        "needs `after`",
+        "wait for each other",
+        "above this caller's",
+        "was not found",
+      ].entries())
+        assert.include(reasons[index]!, why);
+      assert.include(
+        JSON.stringify((yield* setAfter(base, [other])).content),
+        "no longer in the queue",
+      );
+      assert.deepEqual(yield* waitsFor, [base, other]);
+
+      // What a person took out of the queue stays out.
+      yield* orchestrator.dispatch({
+        type: "thread.queue.remove",
+        commandId: CommandId.make("after:remove"),
+        threadId: queued,
+      });
+      assert.include(JSON.stringify((yield* setAfter(queued, [])).content), "Only a person");
+      const read = (yield* call(caller, "yunoo_thread_read", { threadId: queued }))
+        .structuredContent as { thread: { status: string; queue: { reason: string } } };
+      assert.equal(read.thread.status, "idle");
+      assert.equal(read.thread.queue.reason, "removed");
     }),
   );
 

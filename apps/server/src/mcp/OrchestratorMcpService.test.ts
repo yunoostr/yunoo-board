@@ -12,6 +12,7 @@ import {
   MessageId,
   NodeId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  type OrchestratorMcpCreateThreadsInput,
   type OrchestratorMcpCapabilitiesResult,
   type Project,
   OrchestratorMcpTarget,
@@ -93,7 +94,9 @@ const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 /** Leaves bot mail to the test, for one that reads which chain a thread joins. */
 const layerOrchestratorServiceNeedingMail = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
-  Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
+  Layer.provide(
+    Layer.mock(ThreadQueue.ThreadQueue)({ queuedThreadIds: Effect.succeed(new Set<ThreadId>()) }),
+  ),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
 );
 const layerOrchestratorService = layerOrchestratorServiceNeedingMail.pipe(
@@ -3114,95 +3117,129 @@ describe("OrchestratorMcpService provider resolution", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  const hugo = BotId.make("hugo");
+  // Hugo's thread runs with his model, as a launch with him does.
+  const hugoModel = { instanceId: codexInstanceId, model: "gpt-5.5" };
+
+  /** The service on a real store and queue. `inherited` gets the threads that join a mail chain. */
+  const layerBotThreads = (
+    name: string,
+    cwd: string,
+    inherited: Array<readonly [ThreadId, ThreadId]>,
+    /** Fails a command as a database that does not answer does. */
+    isLost: (command: OrchestrationV2ServerCommand) => boolean = () => false,
+  ) => {
+    const driver = ProviderDriverKind.make("codex");
+    const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+      {
+        instanceId: codexInstanceId,
+        driver,
+        getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+        planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+        openSession: () =>
+          Effect.die("These tests exercise committed commands before provider execution."),
+      },
+    ]);
+    const layerDatabase = SqlitePersistence.layerMemory;
+    const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+      { name, runtimePolicyOverride: { cwd } },
+      layerRegistry,
+      { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
+    );
+    const layerSettings = ServerSettings.layerTest({
+      providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
+      threadGroupsEnabled: true,
+    });
+    const layerThreads = Layer.effect(
+      ThreadManagementService.ThreadManagementService,
+      Effect.map(ThreadManagementService.ThreadManagementService, (threads) => ({
+        ...threads,
+        dispatch: (command) =>
+          isLost(command)
+            ? Effect.fail(
+                new Orchestrator.OrchestratorDispatchError({
+                  commandId: command.commandId,
+                  commandType: command.type,
+                  cause: "The database did not answer.",
+                }),
+              )
+            : threads.dispatch(command),
+      })),
+    ).pipe(
+      Layer.provide(ThreadManagementService.layer),
+      Layer.provideMerge(layerOrchestrator),
+      Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+      Layer.provideMerge(layerSettings),
+    );
+    return OrchestratorMcpService.layer.pipe(
+      Layer.provide(layerThreadQueue(layerDatabase)),
+      Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+      Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+      Layer.provideMerge(layerThreads),
+      Layer.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          layerRegistry,
+          layerSettings,
+          providerRegistryLayer([
+            providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.5" }),
+          ]),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+          Layer.mock(BotMail.BotMail)({
+            inheritChain: ({ parentThreadId, threadId }) =>
+              Effect.sync(() => {
+                inherited.push([parentThreadId, threadId]);
+              }),
+          }),
+        ),
+      ),
+    );
+  };
+
+  /** Opens the calling thread and starts its turn. */
+  const startCaller = (cwd: string, botId?: BotId) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("hugo:create"),
+        threadId: parentThreadId,
+        projectId,
+        title: "Hugo",
+        modelSelection: hugoModel,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: cwd,
+        ...(botId === undefined ? {} : { botId }),
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("hugo:start"),
+        threadId: parentThreadId,
+        messageId: MessageId.make("hugo:message"),
+        text: "Split the work in two threads.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+    });
+
   it.effect("threads a bot opens run as that bot and write in its launcher's chain", () =>
     Effect.gen(function* () {
-      const driver = ProviderDriverKind.make("codex");
-      const hugo = BotId.make("hugo");
       const inherited: Array<readonly [ThreadId, ThreadId]> = [];
       const cwd = yield* checkpointWorkspace("mcp-bot-identity");
-      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
-        {
-          instanceId: codexInstanceId,
-          driver,
-          getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
-          planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
-          openSession: () =>
-            Effect.die("These tests exercise committed commands before provider execution."),
-        },
-      ]);
-      const layerDatabase = SqlitePersistence.layerMemory;
-      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
-        { name: "mcp-bot-identity", runtimePolicyOverride: { cwd } },
-        layerRegistry,
-        { databaseLayer: layerDatabase, runEffectWorker: false },
-      );
-      const layerSettings = ServerSettings.layerTest({
-        threadGroupsEnabled: true,
-        providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
-      });
-      const layerThreads = ThreadManagementService.layer.pipe(
-        Layer.provideMerge(layerOrchestrator),
-        Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-        Layer.provideMerge(layerSettings),
-      );
-      const layerTest = OrchestratorMcpService.layer.pipe(
-        Layer.provide(layerThreadQueue(layerDatabase)),
-        Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
-        Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-        Layer.provideMerge(layerThreads),
-        Layer.provide(
-          Layer.mergeAll(
-            NodeServices.layer,
-            NodeCrypto.layer,
-            layerRegistry,
-            layerSettings,
-            providerRegistryLayer([
-              providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.5" }),
-            ]),
-            Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
-            Layer.mock(SecretRequests.SecretRequests)({}),
-            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-            Layer.mock(BotMail.BotMail)({
-              inheritChain: ({ parentThreadId, threadId }) =>
-                Effect.sync(() => {
-                  inherited.push([parentThreadId, threadId]);
-                }),
-            }),
-          ),
-        ),
-      );
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        // Hugo's thread runs with his model, as a launch with him does.
-        const hugoModel = { instanceId: codexInstanceId, model: "gpt-5.5" };
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make("hugo:create"),
-          threadId: parentThreadId,
-          projectId,
-          title: "Hugo",
-          modelSelection: hugoModel,
-          runtimeMode: "approval-required",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: cwd,
-          botId: hugo,
-        });
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make("hugo:start"),
-          threadId: parentThreadId,
-          messageId: MessageId.make("hugo:message"),
-          text: "Split the work in two threads.",
-          attachments: [],
-          dispatchMode: { type: "start_immediately" },
-        });
+        yield* startCaller(cwd, hugo);
 
         const created = yield* service.createThreads(
           { ...scope, threadGroups: true },
@@ -3251,7 +3288,239 @@ describe("OrchestratorMcpService provider resolution", () => {
           ...created.threads.map(({ threadId }) => [parentThreadId, threadId] as const),
           [parentThreadId, child.thread.id],
         ]);
-      }).pipe(Effect.provide(layerTest));
+      }).pipe(Effect.provide(layerBotThreads("mcp-bot-identity", cwd, inherited)));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.effect("one call opens fifteen linked threads in three groups, a few at work at once", () =>
+    Effect.gen(function* () {
+      const inherited: Array<readonly [ThreadId, ThreadId]> = [];
+      const cwd = yield* checkpointWorkspace("mcp-linked-threads");
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* startCaller(cwd, hugo);
+        const grouped = { ...scope, threadGroups: true };
+        // Three chains, each last thread first, so nothing waits for a thread already created.
+        const request = {
+          threads: ["Payment", "Search", "Help"].flatMap((group) =>
+            [5, 4, 3, 2, 1].map((step) => ({
+              key: `${group} ${step}`,
+              title: `${group} ${step}`,
+              prompt: `Do step ${step}.`,
+              group,
+              ...(step === 1 ? {} : { after: [`${group} ${step - 1}`] }),
+            })),
+          ),
+          clientRequestId: "fifteen",
+        };
+        const { threads } = yield* service.createThreads(grouped, request);
+        assert.lengthOf(threads, 15);
+        const byTitle = new Map(threads.map((thread) => [thread.title, thread]));
+        for (const { key, after = [] } of request.threads) {
+          const thread = byTitle.get(key)!;
+          assert.equal(thread.status, after.length === 0 ? "starting" : "queued", key);
+          assert.deepEqual(
+            thread.queue,
+            after.length === 0
+              ? undefined
+              : {
+                  reason: "waits_for_threads",
+                  waitsFor: after.map((title) => ({
+                    threadId: byTitle.get(title)!.threadId,
+                    title,
+                    state: "unfinished" as const,
+                  })),
+                },
+            key,
+          );
+        }
+        const groups = Map.groupBy(threads, ({ group }) => group?.id);
+        assert.deepEqual(
+          [...groups.values()].map((members) => [
+            members.length,
+            ...new Set(members.map(({ group }) => group?.name)),
+          ]),
+          [
+            [5, "Payment"],
+            [5, "Search"],
+            [5, "Help"],
+          ],
+        );
+        // The caller itself stays in no group.
+        assert.isUndefined(
+          (yield* orchestrator.getThreadProjection(parentThreadId)).thread.group ?? undefined,
+        );
+
+        // The same call again changes nothing.
+        assert.deepEqual(yield* service.createThreads(grouped, request), { threads });
+        const listed = (statuses?: ReadonlyArray<"queued" | "starting">) =>
+          service.listThreads(grouped, {
+            allProjects: true,
+            ...(statuses === undefined ? {} : { statuses }),
+          });
+        assert.equal((yield* listed()).total, 16);
+
+        // Three are at work, so a free thread waits for a place and says so.
+        const { threads: late } = yield* service.createThreads(grouped, {
+          threads: [{ title: "Late", prompt: "Do it." }],
+          clientRequestId: "late",
+        });
+        assert.equal(late[0]!.status, "queued");
+        assert.deepEqual(late[0]!.queue, { reason: "waits_for_place", waitsFor: [] });
+
+        // A read and a list say the same, also when the list asks for queued threads only.
+        const second = byTitle.get("Payment 2")!;
+        const read = (yield* service.readThread(grouped, { threadId: second.threadId })).thread;
+        assert.equal(read.status, "queued");
+        assert.deepEqual(read.queue, second.queue);
+        const queued = yield* listed(["queued"]);
+        assert.equal(queued.total, 13);
+        assert.deepEqual(
+          queued.threads.find(({ threadId }) => threadId === second.threadId)?.queue,
+          second.queue,
+        );
+        assert.equal((yield* listed(["starting"])).total, 4);
+      }).pipe(Effect.provide(layerBotThreads("mcp-linked-threads", cwd, inherited)));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.effect("a refused link or group creates no thread at all", () =>
+    Effect.gen(function* () {
+      const inherited: Array<readonly [ThreadId, ThreadId]> = [];
+      const cwd = yield* checkpointWorkspace("mcp-refused-links");
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* startCaller(cwd, hugo);
+        const other = (name: string, runtimeMode: "approval-required" | "full-access") =>
+          orchestrator.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`${name}:create`),
+            threadId: ThreadId.make(name),
+            projectId,
+            title: name,
+            modelSelection: hugoModel,
+            runtimeMode,
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+          });
+        yield* other("above", "full-access");
+        yield* other("gone", "approval-required");
+        yield* orchestrator.dispatch({
+          type: "thread.delete",
+          commandId: CommandId.make("gone:delete"),
+          threadId: ThreadId.make("gone"),
+        });
+        const prompt = "Do it.";
+        const grouped = { ...scope, threadGroups: true };
+        const total = Effect.map(
+          service.listThreads(grouped, { allProjects: true }),
+          (listed) => listed.total,
+        );
+        const before = yield* total;
+        for (const [name, threads, why, caller = grouped] of [
+          [
+            "loop",
+            [
+              { key: "a", prompt, after: ["c"] },
+              { key: "b", prompt, after: ["a"] },
+              { key: "c", prompt, after: ["b"] },
+            ],
+            'These threads would wait for each other: "a" → "c" → "b" → "a".',
+          ],
+          ["self", [{ key: "a", prompt, after: ["a"] }], '"a" cannot wait for itself.'],
+          [
+            "twice",
+            [
+              { key: "a", prompt },
+              { key: "a", prompt },
+            ],
+            'Two threads have the key "a".',
+          ],
+          ["unknown", [{ prompt }, { prompt, after: ["nobody"] }], 'Thread 2: "nobody" in `after`'],
+          ["deleted", [{ prompt }, { prompt, after: ["gone"] }], 'Thread 2: "gone" in `after`'],
+          [
+            "above",
+            [{ prompt }, { prompt, after: ["above"] }],
+            'Thread 2 cannot wait for "above".',
+          ],
+          ["empty", [{ key: "a", prompt }, { after: ["a"] }], "Thread 2: a thread with `after`"],
+          [
+            "groups-off",
+            [{ prompt }, { prompt, group: "Payment" }],
+            "Thread groups are off",
+            { ...scope, threadGroups: false },
+          ],
+        ] satisfies ReadonlyArray<
+          readonly [
+            string,
+            OrchestratorMcpCreateThreadsInput["threads"],
+            string,
+            McpInvocationScope?,
+          ]
+        >) {
+          const refused = yield* service
+            .createThreads(caller, { threads, clientRequestId: `refused-${name}` })
+            .pipe(Effect.flip);
+          assert.include(refused.message, why, name);
+          assert.include(refused.message, "No thread was created.", name);
+          assert.equal(yield* total, before, name);
+          assert.lengthOf(inherited, 0, name);
+        }
+      }).pipe(Effect.provide(layerBotThreads("mcp-refused-links", cwd, inherited)));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.effect("a creation that fails on the way leaves no thread waiting for a missing one", () =>
+    Effect.gen(function* () {
+      const cwd = yield* checkpointWorkspace("mcp-half-created");
+      let lostTitle: string | undefined = "Second";
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        // Without a bot, only `after` puts a thread in the queue.
+        yield* startCaller(cwd);
+        const request = {
+          threads: [
+            { key: "third", title: "Third", prompt: "Do it.", after: ["second"] },
+            { key: "second", title: "Second", prompt: "Do it.", after: ["first"] },
+            { key: "first", title: "First", prompt: "Do it." },
+          ],
+          clientRequestId: "half",
+        };
+        const titles = Effect.map(service.listThreads(scope, { allProjects: true }), (listed) =>
+          listed.threads.map(({ title }) => title).toSorted(),
+        );
+        const failed = yield* service.createThreads(scope, request).pipe(Effect.flip);
+        assert.include(failed.message, "Unable to create thread 2");
+        assert.match(failed.message, /stay: thread 3 is "[^"]+"\. Create only the others/);
+        assert.deepEqual(yield* titles, ["First", "Hugo"]);
+
+        // The same call again creates the others, and the first only once.
+        lostTitle = undefined;
+        const { threads } = yield* service.createThreads(scope, request);
+        assert.deepEqual(
+          threads.map(({ status, queue }) => [status, queue?.waitsFor.map(({ title }) => title)]),
+          [
+            ["queued", ["Second"]],
+            ["queued", ["First"]],
+            ["starting", undefined],
+          ],
+        );
+        assert.deepEqual(yield* titles, ["First", "Hugo", "Second", "Third"]);
+      }).pipe(
+        Effect.provide(
+          layerBotThreads(
+            "mcp-half-created",
+            cwd,
+            [],
+            (command) => command.type === "thread.create" && command.title === lostTitle,
+          ),
+        ),
+      );
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 

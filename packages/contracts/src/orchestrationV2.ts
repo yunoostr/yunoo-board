@@ -4050,6 +4050,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     waitsFor: Schema.Array(ThreadId),
+    /** Rejected for a thread that was removed: an agent never puts back what a person took out. */
+    onlyIfQueued: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     /** Takes a thread out of the queue. It keeps its prompt, and only `thread.queue.start` starts it. */

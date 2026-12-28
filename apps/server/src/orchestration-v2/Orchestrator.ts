@@ -4564,6 +4564,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (queue.hold.type !== "removed") yield* save({ ...queue, hold: { type: "removed" } });
       return;
     } else if (command.type === "thread.queue.update") {
+      if (command.onlyIfQueued === true && queue.hold.type === "removed") {
+        return yield* queueRefusal(
+          command,
+          "This thread was taken out of the queue. Only a person can put it back or start it.",
+        );
+      }
       yield* refuseQueueLoop(command);
       const waitsFor = yield* queueLinks(command, command.waitsFor, queue.waitsFor);
       yield* save({ ...queue, waitsFor, hold: waitingHold(waitsFor) });
@@ -18187,7 +18193,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||
           command.type === "subagent.stop" ||
-          // A group the thread already has changes nothing; a launch claims its command id this way.
+          // A group the thread already has changes nothing.
           command.type === "thread.group.set" ||
           // It already left the queue, or its place in it changed since the decision.
           command.type === "thread.queue.start" ||
