@@ -10484,6 +10484,36 @@
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
+  "dcd6ea8492b51eed": ["The automations of ", ["machine"], " could not be paused"],
+  "27516101033228bb": ["Pause all automations on ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Pause all automations?",
+  "26ba30007ee1bc28": "Pause all",
+  "d1d3ec6097e271ae": "The automations could not be turned back on",
+  "3ed7c4953374a3f2": "Some stay paused",
+  "e9dceac97b0d0567": ["They cannot run as they are: ", ["names"], ". Open them to see why."],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation was paused with “Pause all”"],
+        "other": [["count"], " automations were paused with “Pause all”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation was paused with “Pause all” on ", ["machine"]],
+        "other": [["count"], " automations were paused with “Pause all” on ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pause all",
+  "9ef358d2c7fe5e72": "Those that were paused before stay paused. What came due in the meantime is not caught up.",
+  "94a355dc1f572c1a": "Turn them back on",
   "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "bcc97e9d06af2733": [
@@ -24776,6 +24806,44 @@
     ]
   ],
   "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automation is on, scheduled tasks included. It starts nothing more until you turn it back on."
+        ],
+        "other": [
+          ["count"],
+          " automations are on, scheduled tasks included. They start nothing more until you turn them back on."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No run is under way.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run is under way: it goes to its end."],
+        "other": [["count"], " runs are under way: they go to their end."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that waits its turn is dropped."],
+        "other": [["count"], " starts that wait their turn are dropped."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
   "19868a96e1b02400": "Open automations",
   "3bfcca6adbe44e9f": "Open workflow files",
   "201d23b39a70d0df": "Resume",
@@ -24865,5 +24933,9 @@
   "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
   "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
   "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
-  "fb7f4b31e9699a56": "No workflow written in code runs on this machine."
+  "fb7f4b31e9699a56": "No workflow written in code runs on this machine.",
+  "708b1dde6171c5ee": [["count"], " machines cannot save"],
+  "02a2c168c5ae3305": [["name"], " cannot save"],
+  "4a2d1efa2d073d73": "Yunoo cannot save",
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves."
 }

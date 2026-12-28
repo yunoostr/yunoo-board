@@ -1,5 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import {
+  type EnvironmentAutomation,
+  pausedTogetherIn,
+} from "@yunoo/client-runtime/state/automations";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
   AutomationGraph,
@@ -47,6 +50,7 @@ import { servicePresentation, useServicesAt } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
 import { AutomationsOff } from "./AutomationsOff";
+import { PauseAll, PausedTogether } from "./AutomationsPauseAll";
 import { CodeWorkflowRow, CodeWorkflowsNotice, WorkflowFilesRow } from "./CodeWorkflowRows";
 import { Active, warning } from "./automationLine";
 import { useWithheldText } from "./withheldText";
@@ -799,6 +803,19 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               shown={machines}
               onChange={setMachines}
             />
+            <PauseAll
+              machines={places
+                .filter((id) => machines.length === 0 || machines.includes(id))
+                .map((id) => ({
+                  id,
+                  label: labelOf(id),
+                  hasCode: codeOf.some(
+                    ({ environmentId, workflows }) => environmentId === id && workflows.length > 0,
+                  ),
+                }))}
+              entries={entries}
+              isSeveral={isSeveral}
+            />
             <CreateMenu
               environments={environments.map((id) => ({ id, label: labelOf(id) }))}
               onAskBot={setAsking}
@@ -812,6 +829,20 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           <AutomationsOff
             key={id}
             environmentId={id}
+            machine={isSeveral ? labelOf(id) : undefined}
+          />
+        ))}
+      {environments
+        .filter((id) => machines.length === 0 || machines.includes(id))
+        .map((id) => (
+          <PausedTogether
+            key={id}
+            environmentId={id}
+            count={pausedTogetherIn(
+              entries.flatMap(({ automation, environmentId }) =>
+                environmentId === id ? [automation] : [],
+              ),
+            )}
             machine={isSeveral ? labelOf(id) : undefined}
           />
         ))}

@@ -34,6 +34,8 @@ const CHANGES = [
   WS_METHODS.automationsRestartDraft,
   WS_METHODS.automationsPublish,
   WS_METHODS.automationsSetEnabled,
+  WS_METHODS.automationsPauseAll,
+  WS_METHODS.automationsResumeAll,
   WS_METHODS.automationsDelete,
   WS_METHODS.automationsRunNow,
   WS_METHODS.automationsAnswer,

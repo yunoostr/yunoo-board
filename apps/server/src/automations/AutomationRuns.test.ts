@@ -8080,6 +8080,26 @@ describe("a start that keeps failing", () => {
     }),
   );
 
+  // A full disk takes a statement that changes nothing: only a real write tells of it.
+  it.effect("writes in each sweep while automations are off, to tell whether it still can", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup({ on: false });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const writes = Effect.map(
+          sql<{ readonly count: number }>`SELECT total_changes() AS count`,
+          ([row]) => row!.count,
+        );
+        yield* runs.sweep;
+        const before = yield* writes;
+        yield* runs.sweep;
+        assert.isAbove(yield* writes, before);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("leaves nothing behind a failed try, and five in a sweep write twice each", () =>
     Effect.gen(function* () {
       const harness = yield* setup({ recordRuns: true });
@@ -8092,7 +8112,11 @@ describe("a start that keeps failing", () => {
             SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
           `;
           return yield* Effect.forEach(tables, ({ name }) =>
-            Effect.map(sql`SELECT * FROM ${sql(name)}`, (rows) => [name, rows] as const),
+            // But for when the sweep last ran, which it notes under no run.
+            Effect.map(
+              sql`SELECT * FROM ${sql(name)}`,
+              (rows) => [name, rows.filter((row) => row.run_id !== "")] as const,
+            ),
           );
         });
         const writes = Effect.map(

@@ -3259,6 +3259,8 @@ export const layerWsRpc = (
             ? automationRuns.publishLoss(id)
             : automationReview.loss({ id, stamp }),
         [WS_METHODS.automationsSetEnabled]: (input) => automationRuns.setEnabled(input),
+        [WS_METHODS.automationsPauseAll]: (_input) => automationRuns.pauseAll,
+        [WS_METHODS.automationsResumeAll]: (_input) => automationRuns.resumeAll,
         [WS_METHODS.automationsDelete]: (input) => automationRuns.delete(input),
         [WS_METHODS.automationsRunNow]: (input) =>
           Effect.flatMap(caller, (by) => automationRuns.runNow(input, by.label)),

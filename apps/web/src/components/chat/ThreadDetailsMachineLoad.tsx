@@ -183,7 +183,9 @@ export function ThreadDetailsMachineLoad({
   const cpuTone =
     pressure === undefined
       ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+      : toneOf(
+          worstHostPressureLevel({ ...pressure, saving: "none", memory: "none", disk: "none" }),
+        );
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
