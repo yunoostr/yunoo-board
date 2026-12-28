@@ -5,6 +5,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import previewStreamScript from "@yunoo/mobile-preview-stream";
 import {
   previewStreamControlLabel,
+  previewStreamFailureReason,
   previewStreamHostSetupMessage,
   type PreviewStreamControl,
   type PreviewStreamDownload,
@@ -135,7 +136,6 @@ export function PreviewStreamWebView(
     },
 ) {
   const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
-  const gt = useGT();
   if (access && !props.paused) {
     return (
       <AuthorizedPreviewStream
@@ -146,16 +146,29 @@ export function PreviewStreamWebView(
       />
     );
   }
+  return <PreviewStreamWaiting compact={props.compact} error={error} onRetry={refresh} />;
+}
+
+function PreviewStreamWaiting({
+  compact,
+  error,
+  onRetry,
+}: {
+  readonly compact: boolean | undefined;
+  readonly error: string | null;
+  readonly onRetry: () => void;
+}) {
+  const gt = useGT();
   return (
     <View
       className={
-        props.compact
+        compact
           ? "flex-1 items-center justify-center"
           : "flex-1 items-center justify-center gap-4 px-6"
       }
     >
-      {props.compact || !error ? <AppActivityIndicator colorClassName="accent-icon" /> : null}
-      {!props.compact && (
+      {compact || !error ? <AppActivityIndicator colorClassName="accent-icon" /> : null}
+      {!compact && (
         <>
           <AppText
             selectable={!!error}
@@ -167,7 +180,7 @@ export function PreviewStreamWebView(
           </AppText>
           {error && (
             <View className="items-center">
-              <Button label={gt`Retry`} tone="secondary" onPress={refresh} />
+              <Button label={gt`Retry`} tone="secondary" onPress={onRetry} />
             </View>
           )}
         </>
@@ -183,10 +196,13 @@ function AuthorizedPreviewStream({
   const gt = useGT();
   const [attempt, setAttempt] = useState(0);
   const [previousAccess, setPreviousAccess] = useState(props.access);
+  // Reconnect drops the failed viewer at once, then starts a new one with fresh access.
+  const [reconnecting, setReconnecting] = useState(false);
   // Wait for refreshed access, including cookie credentials with unchanged JSON.
   if (props.access !== previousAccess) {
     setPreviousAccess(props.access);
     setAttempt((current) => current + 1);
+    setReconnecting(false);
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
@@ -203,6 +219,11 @@ function AuthorizedPreviewStream({
       pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
     },
   } satisfies PreviewStreamConfiguration);
+  if (reconnecting) {
+    return (
+      <PreviewStreamWaiting compact={props.compact} error={null} onRetry={props.onUnauthorized} />
+    );
+  }
   return (
     <PreviewStreamDocumentView
       key={`${attempt}:${configuration}`}
@@ -218,6 +239,7 @@ function AuthorizedPreviewStream({
       onRetry={() => {
         processRetried.current = false;
         unauthorized.current = 0;
+        setReconnecting(true);
         props.onUnauthorized();
       }}
       onStreaming={() => {
@@ -263,6 +285,7 @@ function PreviewStreamDocumentView({
   const messages = useMessages();
   const active = useRef(false);
   const failed = useRef(false);
+  const loggedFailure = useRef<string | null>(null);
   const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
@@ -345,11 +368,7 @@ function PreviewStreamDocumentView({
     };
   }, []);
   const source = {
-    html: previewStreamDocument(
-      configuration,
-      previewStreamScript,
-      gt`Browser viewer stopped unexpectedly.`,
-    ),
+    html: previewStreamDocument(configuration, previewStreamScript),
     baseUrl: Platform.OS === "android" ? "https://localhost/" : "file:///",
   };
   useImperativeHandle(ref, () => ({
@@ -415,6 +434,28 @@ function PreviewStreamDocumentView({
                 setPromptText((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 setPassword((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 onControl?.(message);
+                return;
+              }
+              case "failure": {
+                const reason = previewStreamFailureReason(message.reason);
+                // A failure can repeat with every frame.
+                if (reason !== loggedFailure.current) {
+                  loggedFailure.current = reason;
+                  console.error(
+                    "[browser-viewer]",
+                    message.fatal ? "did not start:" : "error:",
+                    reason,
+                  );
+                }
+                if (message.fatal) {
+                  fail(
+                    m(
+                      msg(
+                        "This app could not start the browser viewer. Reconnect to try again. If it keeps happening, update the app.",
+                      ),
+                    ),
+                  );
+                }
                 return;
               }
               case "unauthorized":
