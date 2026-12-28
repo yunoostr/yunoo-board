@@ -5,6 +5,7 @@ import {
   completeBotLayout,
   createBotEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/bots";
+import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connection";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
 import { createShownBotsAtomFamily } from "@yunoo/client-runtime/state/shown-bots";
 import {
@@ -281,8 +282,13 @@ interface SidebarBots {
   readonly nobody: boolean;
 }
 
+const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
+  "offline",
+  "reconnecting",
+  "error",
+]);
+
 const sidebarBotsAtom = Atom.make((get): SidebarBots => {
-  const disconnected = get(disconnectedEnvironmentsAtom);
   const entries: Array<EnvironmentBot> = [];
   const lists: Array<SidebarBotList> = [];
   const waiting: Array<SidebarBotWait> = [];
@@ -298,14 +304,14 @@ const sidebarBotsAtom = Atom.make((get): SidebarBots => {
     if (!environment.isEnabled) continue;
     const { environmentId, environmentLabel: label } = environment;
     const note = { key: environmentId, label };
-    const away = disconnected.some((entry) => entry.environmentId === environmentId);
+    const away = AWAY_PHASES.has(environment.connectionState);
     const { bots, layout, kept, live, failed } = get(shownBotsAtom(environmentId));
     if (bots === null) {
-      if (away) notes.push({ ...note, kind: "hidden" });
-      else if (failed || environment.connectionState === "unsupported") {
+      if (away) {
+        (environment.isExpectedOffline === true ? quiet : notes).push({ ...note, kind: "hidden" });
+      } else if (failed || environment.connectionState === "unsupported") {
         notes.push({ ...note, kind: "failed" });
-      } else if (environment.isExpectedOffline === true) quiet.push({ ...note, kind: "hidden" });
-      else waiting.push(note);
+      } else waiting.push(note);
       continue;
     }
     if (bots.length === 0) {
@@ -313,14 +319,9 @@ const sidebarBotsAtom = Atom.make((get): SidebarBots => {
       continue;
     }
     if (away) notes.push({ ...note, kind: "away" });
-    else if (kept && environment.isExpectedOffline !== true) remembered.push(note);
+    else if (kept) remembered.push(note);
     const complete = completeBotLayout(bots, layout ?? NO_LAYOUT);
-    lists.push({
-      environmentId,
-      layout: complete,
-      live,
-      away: away || environment.isExpectedOffline === true,
-    });
+    lists.push({ environmentId, layout: complete, live, away });
     const byId = new Map(bots.map((bot) => [bot.id, bot]));
     for (const id of [...complete.ungrouped, ...complete.groups.flatMap((group) => group.botIds)]) {
       const bot = byId.get(id);

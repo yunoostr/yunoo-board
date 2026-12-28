@@ -1267,7 +1267,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const { entries: environmentBots, lists: botLists, waiting: botsWaiting } = useSidebarBots();
-  // Threads name their bot only where every bot is known, from the server or from this device.
+  // From the server or from this device; until then the threads that name a bot stay hidden.
   const botsKnown = botsWaiting.length === 0;
   const sidebarMode = useClientSettings((s) => s.sidebarMode);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();

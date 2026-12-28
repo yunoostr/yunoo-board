@@ -123,6 +123,19 @@ it("says there is nobody only when no machine is left to answer", async () => {
   ).toMatchObject({ nobody: true, notes: [] });
 });
 
+it("opens the kept bots of a machine that is often offline while it still connects", async () => {
+  const laptop = { laptop: { ...nothing, kept: true, bots: [bot("bob")] } };
+  const often = { isExpectedOffline: true };
+  expect(await read([machine(LAPTOP, "connecting", often)], laptop)).toMatchObject({
+    bots: ["laptop/bob"],
+    away: [],
+  });
+  expect(await read([machine(LAPTOP, "reconnecting", often)], laptop)).toMatchObject({
+    away: ["laptop"],
+    notes: ["away:laptop"],
+  });
+});
+
 it("shows nothing of a machine that was turned off in the settings", async () => {
   expect(
     await read([machine(SERVER, "connected", { isEnabled: false })], {
