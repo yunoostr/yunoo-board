@@ -1846,6 +1846,12 @@ it.effect("the history comes page by page, and a run keeps the version it was ma
 
       const gone = yield* Effect.flip(history.run({ id, runId: "none" }));
       assert.strictEqual(gone._tag, "AutomationRunError");
+
+      // The page of a run whose version makes no sense any more says that, not that it is gone.
+      yield* sql`UPDATE automation_versions SET graph_json = '{}' WHERE version = 1`;
+      const input = { id, runId: old?.kind === "run" ? old.runId : "" };
+      const unreadable = yield* Effect.flip(history.run(input));
+      assert.deepInclude(unreadable, { _tag: "AutomationStorageError", unreadable: true });
     }),
   );
 });

@@ -396,7 +396,11 @@ const make = Effect.gen(function* () {
   `;
 
   const toAutomation = Effect.fn("Automations.toAutomation")(function* (row: typeof Row.Type) {
-    const draft = yield* decodeGraph(row.draft);
+    const draft = yield* decodeGraph(row.draft).pipe(
+      Effect.mapError(
+        (cause) => new AutomationStorageError({ operation: "read", cause, unreadable: true }),
+      ),
+    );
     // One that cannot be read does not keep the draft from opening, nor from being published.
     const published =
       row.published === null
@@ -418,7 +422,7 @@ const make = Effect.gen(function* () {
       published,
       internet: { isOpen: row.isPublic === 1, allowsUnsigned: row.allowsUnsigned === 1 },
     } satisfies Automation;
-  }, Effect.mapError(readFailed));
+  });
 
   const rowOf = Effect.fn("Automations.rowOf")(function* (id: AutomationId) {
     const rows = yield* select(sql`a.automation_id = ${id}`).pipe(

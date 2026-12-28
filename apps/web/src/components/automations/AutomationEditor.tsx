@@ -23,6 +23,7 @@ import {
   AuthOrchestrationOperateScope,
   automationWatches,
   type EnvironmentId,
+  isAutomationUnreadable,
   whileRunningOf,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
@@ -106,6 +107,7 @@ import { AutomationStepPanel, type StepMoving, useProblemText } from "./Automati
 import { isInSamePlace } from "./automationTask.logic";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { AutomationUnreadable } from "./AutomationUnreadable";
 import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
 import { useInternetText } from "./AutomationInternet";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
@@ -1947,6 +1949,16 @@ export function Editor(props: {
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
             {said === null ? null : ` ${said}`}
+            {/* Publishing takes all of the draft: more than what stopped, when it was changed since. */}
+            {summary.cannotStart !== "publish" ? null : published.graph === null ? (
+              <span className="block">
+                {gt`The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.`}
+              </span>
+            ) : differs ? (
+              <span className="block">
+                {gt`Your changes that are not applied yet will be published too.`}
+              </span>
+            ) : null}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button
@@ -2249,7 +2261,7 @@ function OpenedEditor(props: EditorPageProps) {
     readonly automation: Automation;
     readonly generation: number;
   } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"unread" | "unreadable" | null>(null);
   const key = draftKey(props.environmentId, props.automationId);
   // Opened from its address, the page comes up before its server is connected: it reads then.
   const connected = useConnectedEnvironmentIds().includes(props.environmentId);
@@ -2263,7 +2275,11 @@ function OpenedEditor(props: EditorPageProps) {
         }),
       )
       .then((result) => {
-        if (result._tag !== "Success") return setFailed(true);
+        if (result._tag !== "Success") {
+          return setFailed(
+            isAutomationUnreadable(squashAtomCommandFailure(result)) ? "unreadable" : "unread",
+          );
+        }
         setOpened((current) => ({
           automation: result.value,
           generation: (current?.generation ?? 0) + 1,
@@ -2272,7 +2288,7 @@ function OpenedEditor(props: EditorPageProps) {
   };
   const reload = () => {
     setOpened(null);
-    setFailed(false);
+    setFailed(null);
     fetchFresh();
   };
   /** Read once: a reconnection does not open it again under the person's hands. */
@@ -2290,7 +2306,12 @@ function OpenedEditor(props: EditorPageProps) {
     >
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
-          {failed ? (
+          {failed === "unreadable" ? (
+            <AutomationUnreadable
+              environmentId={props.environmentId}
+              automationId={props.automationId}
+            />
+          ) : failed === "unread" ? (
             <div className="flex flex-col items-center gap-3">
               <p className="text-sm text-muted-foreground">
                 {gt`This automation could not be read.`}

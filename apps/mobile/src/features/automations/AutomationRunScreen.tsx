@@ -9,6 +9,7 @@ import {
   type AutomationRunSource,
   type AutomationStep,
   EnvironmentId,
+  isAutomationUnreadable,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
@@ -486,7 +487,8 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
   );
   const steps = useRunDetail(environmentId, runId);
   const wasDeleted = isDeleted(source.failure);
-  const isOver = wasDeleted || isGone(source.failure);
+  const cannotBeRead = isAutomationUnreadable(source.failure);
+  const isOver = wasDeleted || isGone(source.failure) || cannotBeRead;
   const unread = [source, steps].filter((query) => query.error !== null);
   return (
     <View className="flex-1 bg-screen">
@@ -524,9 +526,15 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
           text={
             wasDeleted
               ? gt`This automation was deleted.`
-              : isOver
-                ? gt`This run is no longer kept.`
-                : gt`This run could not be read.`
+              : cannotBeRead
+                ? [
+                    gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
+                    // It went on by those steps: with none to read, nothing does it.
+                    ...(steps.detail?.run.endedAt === null ? [gt`The run cannot go on.`] : []),
+                  ].join(" ")
+                : isOver
+                  ? gt`This run is no longer kept.`
+                  : gt`This run could not be read.`
           }
         >
           {isOver ? null : (

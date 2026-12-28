@@ -7,6 +7,7 @@ import {
   type AutomationRunSource,
   type AutomationStep,
   type EnvironmentId,
+  isAutomationUnreadable,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import { workflowMovedOnText } from "@yunoo/client-runtime/workflows";
@@ -357,7 +358,8 @@ export function AutomationRunPage(props: RunPageProps) {
 
   const body = ((): ReactNode => {
     const wasDeleted = isDeleted(source.failure);
-    const isOver = wasDeleted || isGone(source.failure);
+    const cannotBeRead = isAutomationUnreadable(source.failure);
+    const isOver = wasDeleted || isGone(source.failure) || cannotBeRead;
     if (!wasDeleted && source.data !== null && detail !== null) {
       return (
         <RunCanvas
@@ -379,9 +381,15 @@ export function AutomationRunPage(props: RunPageProps) {
               <p className="text-sm text-muted-foreground">
                 {wasDeleted
                   ? gt`This automation was deleted.`
-                  : isOver
-                    ? gt`This run is no longer kept.`
-                    : gt`This run could not be read.`}
+                  : cannotBeRead
+                    ? [
+                        gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
+                        // It went on by those steps: with none to read, nothing does it.
+                        ...(detail?.run.endedAt === null ? [gt`The run cannot go on.`] : []),
+                      ].join(" ")
+                    : isOver
+                      ? gt`This run is no longer kept.`
+                      : gt`This run could not be read.`}
               </p>
               {isOver ? null : (
                 <Button

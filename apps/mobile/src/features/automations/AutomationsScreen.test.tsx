@@ -441,6 +441,15 @@ describe("publishing again", () => {
     server.tellsLoss = false;
   });
 
+  it("says of one nobody can read that it can only be deleted, on or paused", () => {
+    for (const enabled of [true, false]) {
+      server.machines = [listed([stuck({ enabled, cannotStart: "unreadable" })])];
+      using screen = one();
+      expect(screen.page.textContent).toContain("You can only delete it, on a computer.");
+      expect(screen.button("Publish")).toBeUndefined();
+    }
+  });
+
   it("counts what is lost as the server does, and shows it again when it is more by then", async () => {
     const losing = (starts: number) => ({ starts, deletesAddress: false, isMoreUnread: false });
     server.tellsLoss = true;

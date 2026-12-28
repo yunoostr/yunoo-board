@@ -49,7 +49,13 @@ function useNotice() {
   return (automation: AutomationSummary): Notice | null => {
     const { cannotStart, enabled, problem } = automation;
     // Turned on, it still would not start: said while it is paused too.
-    if (cannotStart !== undefined && cannotStart !== "unreadable") {
+    if (cannotStart === "unreadable") {
+      return {
+        tone: "warning",
+        text: gt`Its steps can no longer be read, so it cannot start, nor be changed. You can only delete it, on a computer.`,
+      };
+    }
+    if (cannotStart !== undefined) {
       const isAsItIs = cannotStart === "publish";
       return {
         tone: "warning",

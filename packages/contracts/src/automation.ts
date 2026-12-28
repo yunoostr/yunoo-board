@@ -1255,6 +1255,17 @@ export const AutomationSummary = Schema.Struct({
   publishGivesUp: Schema.optionalKey(Schema.Boolean),
   /** Not the starts a pause kept, though: those can go once it is on. */
   publishKeepsHeld: Schema.optionalKey(Schema.Boolean),
+  /** The runs that cannot go on: the older version they are on cannot run any more. */
+  stuckRuns: Schema.optionalKey(
+    Schema.Struct({
+      runIds: Schema.Array(Schema.String),
+      /**
+       * What they do to new runs: `queue`, they keep them waiting; `skip`, they have them skipped.
+       * Absent when new runs go all the same. Read as text: a newer server may add one.
+       */
+      holds: Schema.optionalKey(Schema.String),
+    }),
+  ),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -2484,12 +2495,21 @@ export class AutomationLossError extends Schema.TaggedError<AutomationLossError>
 
 export class AutomationStorageError extends Schema.TaggedError<AutomationStorageError>()(
   "AutomationStorageError",
-  { operation: Schema.Literals(["read", "write"]), cause: Schema.Defect() },
+  {
+    operation: Schema.Literals(["read", "write"]),
+    cause: Schema.Defect(),
+    /** What is stored of it makes no sense to this server: reading it again changes nothing. */
+    unreadable: Schema.optionalKey(Schema.Literal(true)),
+  },
 ) {
   override get message(): string {
     return `Could not ${this.operation} the automations.`;
   }
 }
+const isStorageError = Schema.is(AutomationStorageError);
+/** Whether what is stored makes no sense to the server: reading it again would change nothing. */
+export const isAutomationUnreadable = (error: Parameters<typeof isStorageError>[0]) =>
+  isStorageError(error) && error.unreadable === true;
 
 export class AutomationInternetError extends Schema.TaggedError<AutomationInternetError>()(
   "AutomationInternetError",

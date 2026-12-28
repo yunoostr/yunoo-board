@@ -467,6 +467,8 @@ export function useEventLine() {
         return gt`not started, Yunoo was off at that time`;
       case "offTooLong":
         return gt`not started, Yunoo was off for more than twelve hours`;
+      case "couldNotRun":
+        return gt`not started, its version could not run at that time: it waits for the next one`;
       case "readIncomplete":
         return gt`too many changes at once in ${{ project: at }}, only the latest ${{ count }} were read`;
       case "gaveUp":

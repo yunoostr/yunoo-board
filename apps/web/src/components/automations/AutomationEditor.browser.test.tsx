@@ -6,6 +6,7 @@ import {
   AutomationPausedError,
   type AutomationProblem,
   AutomationRunError,
+  AutomationStorageError,
   type AutomationGraph,
   type AutomationListResult,
   type AutomationTryInput,
@@ -80,6 +81,10 @@ const server = vi.hoisted(() => ({
   /** The names asked for, as each request comes in. */
   nameAsked: [] as Array<string>,
   readCount: 0,
+  /** Nothing of its draft makes sense to the server. */
+  isUnreadable: false,
+  /** Set, deleting it fails. */
+  staysThere: false,
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
   /** Set, a name change has had no answer in time once it resolves. */
@@ -280,6 +285,13 @@ vi.mock("~/state/use-atom-command", () => ({
       if (command.label.endsWith(":read")) {
         server.readCount += 1;
         await server.reads.get(call.input.id);
+        if (server.isUnreadable) {
+          return AsyncResult.failure(
+            Cause.fail(
+              new AutomationStorageError({ operation: "read", cause: "steps", unreadable: true }),
+            ),
+          );
+        }
         return AsyncResult.success(automation(call.input.id));
       }
       if (command.label.endsWith(":read-publish-loss")) {
@@ -336,6 +348,7 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
       if (command.label.endsWith(":delete")) {
+        if (server.staysThere) return AsyncResult.failure(Cause.fail(new Error("locked")));
         server.deletedIds.push(call.input.id);
         return AsyncResult.success({ stoppedRuns: 0 });
       }
@@ -440,6 +453,8 @@ const freshServer = () => {
   server.trial = null;
   server.tryHeld = null;
   server.readCount = 0;
+  server.isUnreadable = false;
+  server.staysThere = false;
   server.nameHeld = null;
   server.tooLate = null;
   server.deletedIds = [];
@@ -3773,6 +3788,82 @@ it("says the starts a pause kept can still go, though the rest starts nothing", 
     )
     .toBeVisible();
   await expect.element(screen.getByText(/will start nothing/)).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    why: "the running version cannot be read",
+    running: null,
+    said: /can no longer be read.*draft/,
+  },
+  {
+    why: "the draft was changed since",
+    running: onIssue([]),
+    said: "Your changes that are not applied yet will be published too.",
+  },
+])("says before publishing again that it takes the changes along: $why", async (each) => {
+  freshServer();
+  published(onIssue([]));
+  server.graph = onIssue([study]);
+  server.published = each.running;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, cannotStart: "publish" }] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(each.said)).toBeVisible();
+});
+
+const unread = (extra: Partial<AutomationSummary> = {}) => {
+  freshServer();
+  published(onIssue([]));
+  server.isUnreadable = true;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, ...extra }] };
+};
+
+it("nobody can read it: says why, and deletes it once its owner knows what goes with it", async () => {
+  unread({
+    cannotStart: "unreadable",
+    heldStarts: 2,
+    lastRun: {
+      status: "running",
+      startedAt: "2026-12-20T09:00:00.000Z",
+      endedAt: null,
+      detail: null,
+    },
+  });
+  server.staysThere = true;
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/^Its steps can no longer be read/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  const remove = screen.getByRole("button", { name: "Delete" });
+  {
+    using host = confirmHost(false);
+    await userEvent.click(remove);
+    await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+    expect(host.asked[0]?.split("\n")[1]).toBe(
+      "Its steps, its settings and its history will be gone. What it is running stops now. 2 starts are waiting: they will be dropped and will never go. This cannot be undone.",
+    );
+    await expect.element(remove).toBeEnabled();
+    expect(server.deletedIds).toEqual([]);
+  }
+  using _yes = confirmHost(true);
+  await userEvent.click(remove);
+  await expect.element(screen.getByText("It could not be deleted.")).toBeVisible();
+  server.staysThere = false;
+  await userEvent.click(remove);
+  await vi.waitFor(() => expect(server.deletedIds).toEqual(["a1"]));
+});
+
+it("only its draft cannot be read: says that it still runs, or that it is paused", async () => {
+  unread({ enabled: true });
+  {
+    await using screen = await render(editor());
+    await expect.element(screen.getByText(/It still runs as you last applied it/)).toBeVisible();
+    await expect.element(screen.getByText(/cannot start/)).not.toBeInTheDocument();
+  }
+  unread({ enabled: false });
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/It is paused\.$/)).toBeVisible();
 });
 
 it("asks to change one that would break again, and says when all are stopped", async () => {

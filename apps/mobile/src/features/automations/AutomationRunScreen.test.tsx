@@ -3,6 +3,7 @@ import {
   AutomationNotFoundError,
   AutomationId,
   AutomationRunError,
+  AutomationStorageError,
   type AutomationRunSource,
   type AutomationStepToFix,
   EnvironmentId,
@@ -521,6 +522,14 @@ it("tells a run no longer kept from one that could not be read", async () => {
   server.failure = new AutomationNotFoundError({ id: AutomationId.make("a-1") });
   screen.render();
   expect(screen.page.textContent).toContain("This automation was deleted.");
+  server.failure = new AutomationStorageError({
+    operation: "read",
+    cause: "steps",
+    unreadable: true,
+  });
+  screen.render();
+  expect(screen.page.textContent).toContain("can no longer be read, so its steps cannot be shown.");
+  expect(screen.button("Try again")).toBeUndefined();
   server.failure = new Error("The connection dropped");
   screen.render();
   expect(screen.page.textContent).toContain("This run could not be read.");
