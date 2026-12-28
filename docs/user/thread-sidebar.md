@@ -57,6 +57,17 @@ In the web and desktop sidebar, each thread has one dot for its state, in **Bots
 
 When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title. Under a bot, only threads that are done and in no group fold away behind **N done threads**.
 
+### A thread in the queue
+
+Open a queued thread on the web or desktop to see the message it will start with. Above the composer, one sentence says why it waits, **Waits for** lists the threads it starts after, and **Next** lists those that start after it. Click one to open it.
+
+- **Start now** starts it without waiting.
+- **Change** chooses the threads it starts after. Yunoo refuses a choice that would make threads wait for each other.
+- **Answer** or **See the failure** opens the thread that holds it back.
+- A thread out of the queue does not start by itself. **Start now** starts it, and **Put back in the queue** makes it wait for its turn again.
+
+You cannot write in the thread until it starts.
+
 ### Working section (beta)
 
 Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running - or waiting on subagents, watched PRs, or monitors - collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group stay with their group in Active or Pinned.

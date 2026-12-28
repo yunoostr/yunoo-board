@@ -20,6 +20,8 @@ export interface ComposerBannerStackItem {
   readonly icon: ReactNode;
   readonly title: ReactNode;
   readonly description?: ReactNode;
+  /** Shows the whole text, on several lines if needed, instead of cutting it at one. */
+  readonly fullDescription?: boolean;
   readonly children?: ReactNode;
   readonly actions?: ReactNode;
   readonly dismissLabel?: string;
@@ -186,28 +188,37 @@ function NoticeCard({
           {item.icon}
         </ComposerBanner.Icon>
         <ComposerBanner.Content className="items-baseline whitespace-nowrap">
-          <NoticeText
-            detailsLabel={
-              typeof item.title === "string"
-                ? gt`Show full title: ${{ title: item.title }}`
-                : gt`Show title details`
-            }
-            className="min-w-0 truncate font-medium leading-7 sm:leading-6"
-          >
-            {item.title}
-          </NoticeText>
-          {item.description ? (
-            <NoticeText
-              detailsLabel={
-                typeof item.title === "string"
-                  ? gt`Show details: ${{ title: item.title }}`
-                  : gt`Show notice details`
-              }
-              className="w-0 min-w-0 grow truncate text-muted-foreground @max-[400px]:sr-only"
-            >
-              {item.description}
-            </NoticeText>
-          ) : null}
+          {item.fullDescription ? (
+            <span className="max-h-20 min-w-0 overflow-y-auto py-1 whitespace-normal wrap-anywhere text-muted-foreground">
+              <span className="font-medium text-foreground">{item.title}</span>{" "}
+              <span>{item.description}</span>
+            </span>
+          ) : (
+            <>
+              <NoticeText
+                detailsLabel={
+                  typeof item.title === "string"
+                    ? gt`Show full title: ${{ title: item.title }}`
+                    : gt`Show title details`
+                }
+                className="min-w-0 truncate font-medium leading-7 sm:leading-6"
+              >
+                {item.title}
+              </NoticeText>
+              {item.description ? (
+                <NoticeText
+                  detailsLabel={
+                    typeof item.title === "string"
+                      ? gt`Show details: ${{ title: item.title }}`
+                      : gt`Show notice details`
+                  }
+                  className="w-0 min-w-0 grow truncate text-muted-foreground @max-[400px]:sr-only"
+                >
+                  {item.description}
+                </NoticeText>
+              ) : null}
+            </>
+          )}
         </ComposerBanner.Content>
         {item.actions || item.onDismiss ? (
           <ComposerBanner.Actions className="min-w-14 sm:min-w-12">
