@@ -11,14 +11,7 @@ import {
 describe("navigation tabs", () => {
   it("has three fixed tabs, and More holds every page it opens", () => {
     expect(NAVIGATION_TAB_ORDER).toEqual(["bots", "inbox", "more"]);
-    expect(WORKSPACE_TABS.map(navigationTabOf)).toEqual([
-      "bots",
-      "inbox",
-      "more",
-      "more",
-      "more",
-      "more",
-    ]);
+    expect(WORKSPACE_TABS.map(navigationTabOf)).toEqual(["bots", "inbox", "more", "more", "more"]);
   });
 
   it("keeps a slot on the page More opened, and on its own list otherwise", () => {

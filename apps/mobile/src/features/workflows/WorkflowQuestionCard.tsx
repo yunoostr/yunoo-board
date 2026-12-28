@@ -8,7 +8,7 @@ import {
 } from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId, WorkflowQuestion } from "@yunoo/contracts";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -46,17 +46,20 @@ export function WorkflowQuestionCard(props: {
   const gt = useGT();
   const m = useMessages();
   const [busy, setBusy] = useState<string | null>(null);
+  // Taken in the handler itself: a second tap can land before the busy state renders.
+  const acting = useRef(false);
   const answer = useAtomCommand(serverEnvironment.answerWorkflowQuestion, {
     label: "workflow answer",
     reportFailure: false,
   });
   const choose = async ({ value: choice, requireReason }: WorkflowQuestionChoice) => {
-    if (busy !== null) return;
+    if (acting.current) return;
     const given = reason?.text.trim() ?? "";
     if (requireReason && given === "") {
       setReason({ for: choice, text: reason?.text ?? "" });
       return;
     }
+    acting.current = true;
     setBusy(choice);
     const result = await answer({
       environmentId: props.environmentId,
@@ -67,6 +70,7 @@ export function WorkflowQuestionCard(props: {
         ...(given === "" ? {} : { reason: given }),
       },
     });
+    acting.current = false;
     setBusy(null);
     if (result._tag === "Success") return props.onAnswered?.(choice);
     const title = gt`Could not send the answer`;

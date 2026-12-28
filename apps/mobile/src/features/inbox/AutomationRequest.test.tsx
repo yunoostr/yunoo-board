@@ -107,6 +107,11 @@ vi.mock("../../state/bot-directory", async () => {
 vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
 }));
+vi.mock("../../state/code-workflows", () => ({
+  useWorkflowQuestions: () => ({ entries: [], loading: [], unread: [], stopped: [], cut: [] }),
+  findWorkflowQuestion: () => null,
+}));
+vi.mock("./WorkflowQuestion", () => ({}));
 vi.mock("../../state/inbox", () => ({
   inboxEnvironment: { markRead: { name: "markRead" } },
   useInbox: () => ({
