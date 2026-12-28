@@ -132,9 +132,7 @@ function LinkedThreads(props: {
               </span>
               <span className="truncate text-foreground">{link.title}</span>
               {group == null || group.id === props.groupId ? null : (
-                <span className="min-w-0 shrink-[4] truncate text-muted-foreground">
-                  {group.name}
-                </span>
+                <span className="w-0 grow truncate text-muted-foreground">{group.name}</span>
               )}
               <span className="ms-auto shrink-0 ps-2 text-muted-foreground">{label}</span>
             </>
@@ -195,6 +193,7 @@ export function useQueuedThreadBannerItem(
       bots.find((bot) => bot.id === botId) ?? null,
       messages,
     ),
+    fullDescription: true,
     actions: (
       <QueuedThreadActions key={key} thread={thread} reason={reason} onOpenThread={onOpenThread} />
     ),

@@ -5,7 +5,6 @@ import {
   type OrchestrationV2ThreadQueueHold,
   ThreadId,
 } from "@yunoo/contracts";
-import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -118,7 +117,7 @@ it("says a launched thread is queued and stops it before it starts", async () =>
       ...state.shell!,
       source: {
         ...state.shell!.source,
-        queue: { queuedAt: DateTime.makeUnsafe("2026-12-28T10:00:00.000Z"), waitsFor: [], hold },
+        queue: { queuedAt: "2026-12-28T10:00:00.000Z", waitsFor: [], hold },
       },
     };
   };

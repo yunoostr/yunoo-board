@@ -219,7 +219,9 @@ export function queuedThreadSentence(
     case "question":
       return resolve(msg`“${{ title: reason.title }}” is waiting for your answer.`);
     case "failed":
-      return resolve(msg`It will not start as long as “${{ title: reason.title }}” is failed.`);
+      return resolve(
+        msg`It will not start until “${{ title: reason.title }}” recovers from its failure.`,
+      );
     case "deleted":
       return resolve(msg`It will not start by itself: “${{ title: reason.title }}” was deleted.`);
     case "pull_request_closed":

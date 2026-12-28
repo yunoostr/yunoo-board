@@ -59,7 +59,10 @@ const asks = { hasPendingUserInput: true };
 const bot = { name: "Basile" };
 
 /** What the opened thread says, with where its blue button would lead. */
-function says(opened: EnvironmentThreadShell, others: ReadonlyArray<EnvironmentThreadShell> = []) {
+function says(
+  opened: EnvironmentThreadShell,
+  others: ReadonlyArray<EnvironmentThreadShell> = [],
+): { readonly title: string; readonly sentence: string; readonly opens: string | null } {
   const { reason } = queuedThreadView(opened, [opened, ...others])!;
   return {
     title: queuedThreadTitle(reason),
@@ -106,7 +109,7 @@ describe("why a queued thread has not started", () => {
       [thread("Photos", { ...running, status: "failed" })],
       {
         title: "Queued",
-        sentence: "It will not start as long as “Photos” is failed.",
+        sentence: "It will not start until “Photos” recovers from its failure.",
         opens: "Photos",
       },
     ],
