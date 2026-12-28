@@ -4173,7 +4173,6 @@
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
   "1f4cbbe2dbf718ea": "Połącz środowisko, aby zobaczyć jego uruchomienia workflow.",
   "fe37795066feca8e": "Brak uruchomień workflow",
-  "ae256243ff39801c": "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go na swoim komputerze, w sekcji Workflows, a potem Definitions.",
   "4a5656545d7afcc7": "Wszystkie rodzaje",
   "4ac409f8bf70ce6e": "Inne",
   "3abbdc3094b1008f": "Przewodnik przeglądu",
@@ -11887,7 +11886,6 @@
   "eb22a422d869022d": "Automatyzacja zmieniła się od tego uruchomienia. To jej kroki z tamtego czasu.",
   "dea4bca828d0aa85": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
   "a109a66fc8f40ba0": "To uruchomienie zatrzymało się przed końcem.",
-  "c10f2c8f6ac07e1c": "Wznów lub zatrzymaj w Workflowach",
   "b5d56ba601af5621": "Automatyzacja",
   "1233ab3a16c68f1f": "Usunięto ją albo znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
   "d71adae435f3f476": "Wersji automatyzacji, według której działa to uruchomienie, nie można już odczytać, więc nie da się pokazać jego kroków.",
@@ -16114,11 +16112,75 @@
       }
     ]
   ],
+  "d81c69eb6b513185": "Workflow",
+  "9f0a4ad5bc143426": [["organization"], " utrzymuje je wyłączone."],
+  "e5d9c771846d7332": "napisany w kodzie",
+  "e59de754be1a0f64": "Nie udało się odczytać plików workflowów",
+  "519eb91af49f4b60": [["organization"], " utrzymuje workflowy wyłączone na ", ["name"], "."],
+  "fa05ba386f09e4ff": "Pliki workflowów są zatrzymane, dopóki nie zezwolisz na nie na komputerze.",
+  "1dbf7edafd60c55e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Pliki workflowów są zatrzymane, dopóki nie zezwolisz na nie na komputerze. Zostało ",
+          ["count"],
+          " niedokończone uruchomienie."
+        ],
+        "few": [
+          "Pliki workflowów są zatrzymane, dopóki nie zezwolisz na nie na komputerze. Zostały ",
+          ["count"],
+          " niedokończone uruchomienia."
+        ],
+        "many": [
+          "Pliki workflowów są zatrzymane, dopóki nie zezwolisz na nie na komputerze. Zostało ",
+          ["count"],
+          " niedokończonych uruchomień."
+        ],
+        "other": [
+          "Pliki workflowów są zatrzymane, dopóki nie zezwolisz na nie na komputerze. Zostało ",
+          ["count"],
+          " niedokończonego uruchomienia."
+        ]
+      }
+    ]
+  ],
+  "ebe03b1a9b98ac2f": [
+    "Nie udało się odczytać workflowów napisanych w kodzie na ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Coś jest nie tak z plikami workflowów na ", ["machine"], "."],
+  "d4c7d856c3b77f01": "Tego workflowu tu nie ma",
+  "737aaf34232cce1e": "Znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
+  "fa04db605a873228": "Pliki workflowów",
+  "dac557517b79a01e": "Może tu brakować starszych uruchomień. Zaktualizuj Yunoo na komputerze, na którym działały, aby zobaczyć wszystkie.",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "ea3d111669057a3d": "Plik został usunięty: ostatnia wersja działa do końca swoich uruchomień",
+  "a9e10f6a22b5ba0b": "Plik ma problem: ostatnia zmiana nie działa",
+  "f755144cc2db7f95": "Brak ostatnich uruchomień",
+  "705601744d5e9002": [
+    "Na ",
+    ["machine"],
+    " czeka zbyt wiele uruchomień, aby wyświetlić wszystkie: może tu brakować najstarszych pytań workflowów napisanych w kodzie. Pojawią się, gdy odpowiesz na pozostałe."
+  ],
+  "62325f53a7a0fe6b": "Workflow czeka na Twoją odpowiedź, aby kontynuować.",
+  "91afc5d888dfc3b6": [
+    "Pliki workflowów na ",
+    ["label"],
+    " są zatrzymane. Odpowiesz, gdy znów zostaną dozwolone."
+  ],
+  "407444342de3e1d0": "Nie udało się odczytać pytań workflowów. Odpowiesz, gdy tylko zostaną odczytane.",
+  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…",
+  "1166af0fbb9e46c6": "To pytanie już na Ciebie nie czeka.",
+  "fdbc62039b0f4f93": ["Twoja odpowiedź to „", ["choice"], "”. Workflow działa dalej."],
   "63efce655ee576e9": "Nie udało się zamknąć kroku",
   "9c4f119bf34184d8": "Praca się zatrzymała, zamknij krok",
+  "c2e8213f0aa7ac20": "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go na swoim komputerze, w sekcji Automatyzacje.",
+  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę.",
   "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
   "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
   "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
-  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
-  "87a6032405b3794d": "Bot tego kroku może się tam właśnie uruchamiać, więc krok nie został zamknięty. Spróbuj ponownie za minutę."
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."]
 }

@@ -27,6 +27,7 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useAutomationInbox, useAutomationItem } from "../../state/automation-inbox";
+import { findWorkflowQuestion, useWorkflowQuestions } from "../../state/code-workflows";
 import { inboxEnvironment, useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -41,6 +42,7 @@ import { InboxLinkRow } from "./InboxLinkRow";
 import { InboxFaces } from "./InboxRow";
 import { formatInboxTime } from "./inbox-time";
 import { inboxTicketLine } from "./inbox-ticket";
+import { WorkflowQuestionPage } from "./WorkflowQuestion";
 import {
   inboxItemKey,
   type InboxItemParams,
@@ -238,6 +240,10 @@ function InboxItemRoute(props: {
   // One that left the list while on screen stays there as it was, with nothing left to choose.
   const [lastRequest, setLastRequest] = useState(request);
   if (request !== null && request !== lastRequest) setLastRequest(request);
+  const workflows = useWorkflowQuestions();
+  const asked = findWorkflowQuestion(workflows, environmentId, itemId)?.item ?? null;
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== null && asked !== lastAsked) setLastAsked(asked);
   const markRead = useAtomCommand(inboxEnvironment.markRead, { reportFailure: false });
   const marked = useRef<string | null>(null);
   const unread = entry !== null && entry.item.readAt === null && entry.item.doneAt === null;
@@ -248,7 +254,7 @@ function InboxItemRoute(props: {
     void markRead({ environmentId, input: { ids: [itemId], read: true } });
   }, [unread, itemId, environmentId, markRead]);
   const missing = missingInboxItemView({
-    loaded: loaded && automations.loaded,
+    loaded: loaded && automations.loaded && !workflows.loading.includes(environmentId),
     offline: offlineEnvironmentIds.includes(environmentId),
   });
 
@@ -265,6 +271,14 @@ function InboxItemRoute(props: {
           environmentId={environmentId}
           item={request ?? lastRequest}
           hasLeft={request === null}
+        />
+      ) : lastAsked !== null ? (
+        <WorkflowQuestionPage
+          // Asked again by the same step, it is another question: it starts afresh.
+          key={(asked ?? lastAsked).createdAt}
+          environmentId={environmentId}
+          item={asked ?? lastAsked}
+          hasLeft={asked === null}
         />
       ) : missing === "offline" ? (
         <MachineOffline environmentId={environmentId} />

@@ -127,10 +127,15 @@ function RunCanvas(
     current?.type === "workflow" && !detail.pausedBelow?.some((each) => each.step === current.id),
   );
   const latest = useRef(detail.run);
+  /** Which button was pressed last: its result is the one to show. */
+  const askedLast = useRef<"resume" | "stop" | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
   useEffect(() => {
     latest.current = detail.run;
   }, [detail.run]);
+  const onAskedToStop = () => {
+    askedLast.current = "stop";
+  };
   const onStopped = (outcome: Outcome | "paused") => {
     setResumed(null);
     props.onRefresh();
@@ -144,17 +149,20 @@ function RunCanvas(
 
   const onResumed = (outcome: Outcome) => {
     props.onRefresh();
-    const { updatedAt } = detail.run;
+    const { pauses, updatedAt } = detail.run;
+    const isStopLast = askedLast.current === "stop";
+    const next: MovedOn | null =
+      outcome === "done"
+        ? // Resumed, the page itself says that the run goes on.
+          null
+        : outcome === "movedOn"
+          ? { asked: "resume", from: updatedAt }
+          : { asked: outcome === "lost" ? "resumeLost" : "notResumed", from: "", pauses };
     setMovedOn((shown) =>
-      // Stop was asked since: what came of it matters more, and may be a question to answer.
-      shown !== null && !ASKED_TO_RESUME.has(shown.asked)
+      // A question about Stop waits for its answer, whatever was pressed since.
+      shown?.asked === "stop" || (isStopLast && shown !== null && !ASKED_TO_RESUME.has(shown.asked))
         ? shown
-        : // Resumed, the page itself says that the run goes on.
-          outcome === "done"
-          ? null
-          : outcome === "movedOn"
-            ? { asked: "resume", from: updatedAt }
-            : { asked: outcome === "lost" ? "resumeLost" : "notResumed", from: "" },
+        : next,
     );
   };
 
@@ -246,12 +254,20 @@ function RunCanvas(
             ].join(" ")}
           </p>
           <div className="ms-auto flex items-center gap-2">
-            <ResumeRun environmentId={environmentId} run={detail.run} onOver={onResumed} />
+            <ResumeRun
+              environmentId={environmentId}
+              run={detail.run}
+              onAsk={() => {
+                askedLast.current = "resume";
+              }}
+              onOver={onResumed}
+            />
             <StopRun
               environmentId={environmentId}
               run={detail.run}
               isAtWork={isAtWork}
               latest={latest}
+              onAsk={onAskedToStop}
               onOver={onStopped}
             />
           </div>
@@ -273,6 +289,7 @@ function RunCanvas(
             run={detail.run}
             isAtWork={isAtWork}
             latest={latest}
+            onAsk={onAskedToStop}
             onOver={onStopped}
           />
         </div>
@@ -319,7 +336,8 @@ function RunCanvas(
             />
           ) : (movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped)) ||
             (movedOn.asked === "lost" && wasStopped) ||
-            (movedOn.asked === "resumeLost" && detail.run.status !== "paused") ? null : (
+            (movedOn.asked === "resumeLost" &&
+              (detail.run.status !== "paused" || detail.run.pauses !== movedOn.pauses)) ? null : (
             <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
@@ -414,6 +432,8 @@ interface MovedOn {
     | "paused";
   /** The `updatedAt` it was asked about. */
   readonly from: string;
+  /** The pause that Resume was asked about: what is said of it does not come back on another. */
+  readonly pauses?: number;
 }
 
 /** What is said about Resume, the rest being about Stop. */

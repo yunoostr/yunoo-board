@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
   AutomationGraph,
   AutomationProjectServices,
@@ -35,6 +36,7 @@ import { useEnvironmentBots } from "~/state/bots";
 import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
+import { useEnvironmentScopeDenied } from "~/state/session";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { AnyBot, useStepBots } from "./AutomationBotStep";
@@ -219,6 +221,7 @@ function AutomationState(props: {
   readonly automation: AutomationSummary;
   /** How many approvals it waits on; the oldest opens first. */
   readonly waiting: number;
+  readonly mayAnswer: boolean;
   readonly onReply: () => void;
   readonly onReconnect: () => void;
   readonly onSee: () => void;
@@ -227,7 +230,7 @@ function AutomationState(props: {
   const { automation } = props;
   if (props.waiting > 0) {
     return (
-      <Button variant="outline" size="sm" onClick={props.onReply}>
+      <Button variant="outline" size="sm" disabled={!props.mayAnswer} onClick={props.onReply}>
         {props.waiting === 1 ? gt`Reply` : gt`Reply (${{ count: props.waiting }})`}
       </Button>
     );
@@ -428,6 +431,7 @@ export function AutomationRow(props: {
   const line = useAutomationLine();
   const { approval } = props;
   const { environmentId, automation } = props.entry;
+  const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   return (
     <CatalogRow
       onOpen={() =>
@@ -447,6 +451,7 @@ export function AutomationRow(props: {
             <AutomationState
               automation={automation}
               waiting={approval?.count ?? 0}
+              mayAnswer={mayAnswer}
               onReply={() =>
                 void navigate({
                   to: "/inbox",

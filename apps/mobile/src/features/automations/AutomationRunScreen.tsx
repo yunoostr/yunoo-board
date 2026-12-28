@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import {
   isWorkflowAtWork,
@@ -31,7 +32,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { automationEnvironment, useEnvironmentAutomations } from "../../state/automations";
-import { useWaitingApprovals } from "../../state/automation-inbox";
+import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkflowThreadOpener } from "../workflows/WorkflowStepCard";
 import { StepMark, type StepTone, usePalette } from "../workflows/WorkflowTimeline";
@@ -51,7 +52,7 @@ import {
   stoppedOn,
   touchedBy,
 } from "./automationRun.logic";
-import { StopRun } from "./AutomationRunStop";
+import { ResumeRun, StopRun } from "./AutomationRunStop";
 import { isSaidDone, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import type { StepDraft } from "./AutomationStepFix";
 import { botOf, type StepBots, useStepBots, useStepName } from "./automationStepText";
@@ -255,6 +256,7 @@ function StepNews(
       ? written(step.question, props.results)
       : "";
   const approvals = useWaitingApprovals(environmentId, props.automationId);
+  const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const request =
     ran.state === "waiting"
       ? approvals.find((item) => item.runId === detail.run.runId && item.step === step.id)
@@ -283,6 +285,7 @@ function StepNews(
         <Button
           size="compact"
           label={gt`Reply`}
+          disabled={!mayAnswer}
           onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: request.id })}
         />
       )}
@@ -300,7 +303,6 @@ function StepNews(
 function RunBody(props: BodyProps) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
   const { automationId, detail, environmentId, isAway, source } = props;
   const { graph, item } = source;
   const { run } = detail;
@@ -388,6 +390,11 @@ function RunBody(props: BodyProps) {
             ...(run.resumesAt === null
               ? []
               : [gt`It tries again by itself ${{ when: moment(run.resumesAt) }}.`]),
+            ...(run.retired
+              ? [
+                  gt`This run cannot be resumed: the version of the automation it follows is not loaded.`,
+                ]
+              : []),
           ].join(" "),
         ]
       : []),
@@ -485,6 +492,14 @@ function RunBody(props: BodyProps) {
           );
         })}
       </View>
+      {run.status !== "paused" || failed !== null ? null : (
+        <ResumeRun
+          environmentId={environmentId}
+          run={run}
+          isAway={isAway}
+          onRefresh={props.onRefresh}
+        />
+      )}
       {isOver || failed !== null ? null : (
         <StopRun
           environmentId={environmentId}
@@ -494,13 +509,6 @@ function RunBody(props: BodyProps) {
           isAway={isAway}
           onStopped={() => setStopAsked(true)}
           onRefresh={props.onRefresh}
-        />
-      )}
-      {run.status !== "paused" || failed !== null ? null : (
-        <Button
-          tone="text"
-          label={gt`Resume or stop it in Workflows`}
-          onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId: run.runId })}
         />
       )}
     </ScreenScrollView>

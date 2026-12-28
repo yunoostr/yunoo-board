@@ -27,7 +27,7 @@ import {
   linesOf,
   withOlder,
   withRead,
-} from "./automationHistory.logic";
+} from "@yunoo/client-runtime/historyPages";
 import { type LineTone, PHRASE, useMoments } from "./automationRunText";
 
 /** The column beside a canvas; over it in a narrow window, where both do not fit. */

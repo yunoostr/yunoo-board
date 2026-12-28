@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
@@ -20,7 +21,8 @@ import {
   isPausedAutomation,
   useAutomations,
 } from "../../state/automations";
-import { useWaitingApprovals } from "../../state/automation-inbox";
+import { useMachineCodeWorkflows } from "../../state/code-workflows";
+import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
 import { useActiveScheduledTaskCount } from "../more/useMoreCounts";
@@ -28,6 +30,7 @@ import { AutomationIcon } from "./AutomationIcon";
 import { useApprovalLine, useAutomationLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
 import { AutomationPublishAgain } from "./AutomationPublishAgain";
+import { CodeWorkflowRows, countOf } from "./CodeWorkflowRows";
 
 type Show = "all" | "active" | "paused";
 
@@ -83,6 +86,7 @@ function AutomationRow(props: {
   const navigation = useNavigation();
   const { automation, environmentId } = props;
   const approvals = useWaitingApprovals(environmentId, automation.id);
+  const mayAnswer = useAtomValue(automationInbox.answer.permissionAtom(environmentId));
   const [oldest] = approvals;
   const lineOf = useAutomationLine();
   const approvalLine = useApprovalLine();
@@ -126,6 +130,7 @@ function AutomationRow(props: {
             size="compact"
             label={approvals.length === 1 ? gt`Reply` : gt`Reply (${{ count: approvals.length }})`}
             accessibilityLabel={gt`Reply to ${{ automation: automation.name }}`}
+            disabled={!mayAnswer}
             onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: oldest.id })}
           />
         </View>
@@ -172,6 +177,9 @@ function Machine(props: {
       ? automationEnvironment.list({ environmentId: machine.environmentId, input: {} })
       : null,
   );
+  // Nothing pauses a workflow written in code: it is among what is active.
+  const codeCount = countOf(useMachineCodeWorkflows(machine.environmentId));
+  const withCode = show !== "paused";
   const note = (text: string, isWarning = false) => (
     <Text
       textRole="footnote"
@@ -213,13 +221,20 @@ function Machine(props: {
               onRefresh={listed.refresh}
             />
           ))}
-          {shown.length > 0
+          {shown.length > 0 || (withCode && codeCount > 0)
             ? null
-            : machine.list.automations.length > 0
+            : machine.list.automations.length + codeCount > 0
               ? note(gt`No automation matches.`)
               : note(gt`Nothing runs yet. Create an automation on a computer, and it shows here.`)}
         </>
       )}
+      {withCode ? (
+        <CodeWorkflowRows
+          environmentId={machine.environmentId}
+          label={machine.label}
+          withFiles={show === "all"}
+        />
+      ) : null}
     </View>
   );
 }
