@@ -117,7 +117,7 @@ import {
   LiveVersions,
   WorkflowHookBusyError,
   WorkflowInputError,
-  StandsIn,
+  MayExist,
   WorkflowAnswerHeldError,
   WorkflowNotRegisteredError,
   WorkflowRunNotFoundError,
@@ -1345,6 +1345,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* store.deadlinesMoved(outage);
       outageSeen = outage.id;
     }
+    // Before anything wakes them: what was cut off comes first, as when an engine starts.
+    yield* recoverBack;
     for (const [runId, beside] of link.unsaid) {
       yield* alone(
         "save its pause",
@@ -2087,6 +2089,19 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           Effect.orDie,
         ),
     });
+  const canRun = (tag: string) => {
+    const version = versions().byTag.get(tag);
+    return version !== undefined && !version.definition.parked;
+  };
+  /** The versions back since this engine is up, whose runs cut off before are still to put right. */
+  const back = new Set<string>();
+  // Kept until it is done, as an outage can end it after the change that brought them back.
+  const recoverBack = Effect.gen(function* () {
+    const tags = new Set([...back].filter(canRun));
+    if (tags.size === 0) return;
+    yield* recover((tag) => tags.has(tag));
+    for (const tag of tags) back.delete(tag);
+  });
 
   /** Works out all that follows from `startable`; the others are only there for their runs. */
   const versionsOf = Effect.fn("WorkflowEngine.versionsOf")(function* (
@@ -2218,15 +2233,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
 
   // A schedule taken out and put back is new again: its first run is one interval away. What is
   // stored of the others goes with the change, so both are made or neither is.
-  const change = (next: Versions) =>
-    store.triggersKeep([...next.triggerIds.values()]).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          current = next;
-        }),
-      ),
-      Effect.uninterruptible,
-    );
+  const change = Effect.fnUntraced(function* (next: Versions) {
+    const mayExist = yield* MayExist;
+    const unread = (yield* store.triggerIds).filter((id) => mayExist(id.split("/")[0]!));
+    yield* store.triggersKeep([...next.triggerIds.values(), ...unread]);
+    current = next;
+  }, Effect.uninterruptible);
 
   const stillNeeded = Effect.map(
     Effect.all([store.unfinished, store.runsToEnd(END_STEP, END_TRIES)]),
@@ -2256,7 +2268,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
 
   const live = LiveVersions.of({
     replace: Effect.fn("WorkflowEngine.replace")(function* (definitions) {
-      const back = yield* Effect.gen(function* () {
+      yield* Effect.gen(function* () {
         const before = versions();
         const wanted = new Set(definitions.map(engineTag));
         const others = [...before.byTag].filter(([tag]) => !wanted.has(tag));
@@ -2267,14 +2279,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         );
         yield* Effect.forEach(next.byTag.values(), register, { discard: true });
         yield* change(next);
-        return new Set(
-          definitions
-            .filter((each) => !each.parked)
-            .map(engineTag)
-            .filter((tag) => before.byTag.get(tag)?.definition.parked === true),
-        );
+        for (const tag of next.byTag.keys()) {
+          if (before.byTag.get(tag)?.definition.parked && canRun(tag)) back.add(tag);
+        }
       }).pipe(changing.withPermits(1));
-      if (back.size > 0) yield* recover((tag) => back.has(tag));
       // As an engine that starts does: what is due, and the runs that waited for a version.
       yield* Effect.forkIn(Effect.ignoreCause(sweep), scope);
     }),
@@ -2329,14 +2337,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   };
 
   const first = yield* versionsOf(definitions, unknownDefinitions, []);
-  if (yield* StandsIn) current = first;
-  else yield* change(first);
+  yield* change(first);
   yield* Effect.forEach(first.byTag.values(), register, { discard: true });
-  const canRun = (all: Versions) => (tag: string) => {
-    const version = all.byTag.get(tag);
-    return version !== undefined && !version.definition.parked;
-  };
-  yield* recover(canRun(first));
+  yield* recover(canRun);
   // Definition-dependent work needs loaded workflows. Pending stops only need the store.
   if (first.byTag.size > 0) yield* repeatSweep(sweep, SWEEP_EVERY);
   yield* repeatSweep(recoverCancels, STOP_RETRY_EVERY);

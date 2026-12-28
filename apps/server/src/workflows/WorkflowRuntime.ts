@@ -622,7 +622,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       Layer.buildWithScope(layerEngine(definitions), scope),
     ).pipe(
       Effect.provideContext(services),
-      Effect.provideService(Workflows.StandsIn, standsIn),
+      Effect.provideService(Workflows.MayExist, standsIn ? () => true : isUnread),
       Effect.forkIn(outer),
       Effect.flatMap(Fiber.await),
     );
@@ -633,6 +633,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     return built;
   });
+  /** The definitions beside the files could not be read since they last were. */
+  let unread = false;
+  /** The folder was read at least once: what is not in it is not only late. */
+  let isListed = false;
+  /** Whether what defines `workflow` could not be read, so that one not known may only be late. */
+  const isUnread = (workflow: string) => (more.owns(workflow) ? unread : !isListed);
   /** Ends once these starts are over, or have taken too long. */
   const settled = Effect.fnUntraced(function* (starts: ReadonlySet<Deferred.Deferred<void>>) {
     // Forked, since a timeout cannot cut short what it waits for in here.
@@ -722,7 +728,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   ) {
     if (live === undefined) return yield* boot(wanted);
     const definitions = yield* wanted;
-    const taken = yield* Effect.exit(live.replace(definitions));
+    const taken = yield* Effect.exit(
+      live.replace(definitions).pipe(Effect.provideService(Workflows.MayExist, isUnread)),
+    );
     if (Exit.isSuccess(taken)) {
       running = definitions;
       startable = definitions;
@@ -754,8 +762,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** Tells one set of definitions from another, and one whose version is set aside. */
   const asked = (definitions: ReadonlyArray<WorkflowDefinition>) =>
     definitions.map((each) => `${engineTag(each)}${each.parked ? " aside" : ""}`).join("\n");
-  /** They could not be read since. */
-  let unread = false;
   /** The versions among them that no engine can take, by tag: their runs wait. */
   let aside: WorkflowHealth["aside"] = new Map();
   /**
@@ -854,8 +860,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   // Set once `reload` exists, which it schedules again; the indirection keeps its type inferred.
   let retryLater: Effect.Effect<void> = Effect.void;
-  /** The folder was read at least once: what is not in it is not only late. */
-  let isListed = false;
   /** Take in what changed in the folder, and run the result unless something is wrong with it. */
   const reload = Effect.fn("WorkflowRuntime.reload")(function* () {
     const listed = yield* Effect.option(entries);
@@ -1184,7 +1188,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const heldBecause = ({ workflow }: Workflows.WorkflowAnswerHeldError) =>
     new Workflows.WorkflowAnswerHeldError({
       workflow,
-      isLoading: more.owns(workflow) ? unread : !isListed,
+      isLoading: isUnread(workflow),
     });
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {

@@ -13,6 +13,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -23,7 +24,8 @@ import { WorkflowAgents } from "./WorkflowAgents.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import { Issue, unavailable, WorkflowForge } from "./WorkflowForge.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
-import { workflow } from "./workflow.ts";
+import { every, Tick } from "./triggers.ts";
+import { workflow, type WorkflowDefinition } from "./workflow.ts";
 import { ask } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
@@ -71,6 +73,11 @@ const beside = workflow(
   { version: 1, payload: Schema.Struct({}), returns: Schema.String },
   () => Effect.as(ask("ok", { title: "Ship it?", choices: ["yes", "no"] }), "done"),
 );
+const besideHourly = workflow(
+  "beside hourly",
+  { version: 1, payload: Tick, triggers: [every("1 hour")] },
+  () => Effect.void,
+);
 
 /** Lets the test's clock run for as long as `effect` does. */
 const ticking = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -91,18 +98,26 @@ const makeHome = Effect.gen(function* () {
   );
   yield* Effect.provide(runMigrations(), database);
   const sql = Context.get(yield* Layer.build(database), SqlClient.SqlClient);
-  const mode = { files: true, unreadable: false, unlisted: false, pausesRefused: 0 };
+  const mode = { files: true, unreadable: false, unlisted: false, pausesRefused: 0, marksLost: 0 };
+  const automations: Array<WorkflowDefinition> = [beside];
+  const published = yield* PubSub.unbounded<void>();
   const issues: Array<Issue> = [];
   const forge = WorkflowForge.of({
     ...unavailable,
     issues: { ...unavailable.issues, list: () => Effect.sync(() => [...issues]) },
   });
-  /** Whose disk is full for the next `pausesRefused` pauses. */
+  /**
+   * Whose disk is full for the next `pausesRefused` pauses, and whose marks cannot be read by the
+   * next `marksLost` engines, though the disk is well.
+   */
   const store = Layer.effect(
     WorkflowStore.WorkflowStore,
     Effect.map(WorkflowStore.WorkflowStore, (service) =>
       WorkflowStore.WorkflowStore.of({
         ...service,
+        triggerIds: Effect.suspend(() =>
+          mode.marksLost-- > 0 ? Effect.die(new Error("no marks")) : service.triggerIds,
+        ),
         runPaused: (...input) =>
           Effect.suspend(() =>
             mode.pausesRefused-- > 0
@@ -139,13 +154,13 @@ const makeHome = Effect.gen(function* () {
       Effect.succeed(true),
       {
         files: mode.files,
-        changes: Stream.empty,
-        owns: (name) => name === "beside",
+        changes: Stream.fromPubSub(published),
+        owns: (name) => name.startsWith("beside"),
         definitions: () =>
           Effect.suspend(() =>
             mode.unreadable
               ? Effect.fail(new AutomationStorageError({ operation: "read", cause: "away" }))
-              : Effect.succeed([beside]),
+              : Effect.succeed([...automations]),
           ),
       },
     ).pipe(Effect.provideService(FileSystem.FileSystem, folder)),
@@ -156,6 +171,15 @@ const makeHome = Effect.gen(function* () {
     at,
     directory,
     mode,
+    automations,
+    published,
+    /** The workflows with a mark of what they started last. */
+    marks: Effect.map(
+      sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers ORDER BY 1`.pipe(
+        Effect.orDie,
+      ),
+      (rows) => rows.map((row) => row.trigger_id.split("/")[0]),
+    ),
     issues,
     make,
     sql,
@@ -935,9 +959,14 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect.each([1, 2])(
-  "a run resumed as a step beside the failed one still works goes on after it, failed %i times",
-  (failsLeft) =>
+it.effect.each([
+  [1, "as they were"],
+  [2, "as they were"],
+  [1, "changed meanwhile"],
+  [2, "changed meanwhile"],
+] as const)(
+  "a run resumed as a step beside the failed one still works goes on after it, failed %i times, its files %s",
+  ([failsLeft, files]) =>
     Effect.gen(function* () {
       const home = yield* makeHome;
       counts.unknownVersions.failsLeft = failsLeft;
@@ -951,8 +980,21 @@ it.effect.each([1, 2])(
           assert.isTrue(yield* workflows.resume(runId));
           // Asked again meanwhile, as a bot can, the first is not lost.
           yield* workflows.resume(runId);
+          const isChanged = files === "changed meanwhile";
+          if (isChanged) {
+            const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+            const changed = fails("ship", [], slow).replace('"done"', '"changed"');
+            for (const [name, source] of Object.entries({
+              "hourly.ts": HOURLY,
+              "ship.ts": changed,
+            })) {
+              assert.deepStrictEqual((yield* definitions.save(name, source)).problems, []);
+            }
+            assert.strictEqual((yield* get(runId)).run.status, "running");
+          }
           yield* Effect.sleep("2 minutes");
           const { run, steps } = yield* get(runId);
+          if (failsLeft === 1) assert.strictEqual(run.result, isChanged ? "changed" : "done");
           // Asked once, it is resumed once: failed again, it waits for a person again.
           assert.strictEqual(run.status, failsLeft === 1 ? "completed" : "paused");
           const attempts = steps.map(({ name, attempts }) => [name, attempts]);
@@ -1001,15 +1043,11 @@ it.effect.each([
   ({ refused, isRemoved }) =>
     Effect.gen(function* () {
       const home = yield* makeHome;
-      const marks = Effect.map(
-        home.sql<{ trigger_id: string }>`SELECT trigger_id FROM workflow_triggers ORDER BY 1`,
-        (rows) => rows.map((row) => row.trigger_id.split("/")[0]),
-      );
       yield* home.fileSystem.writeFileString(home.at("hourly.ts"), HOURLY);
       yield* home.fileSystem.writeFileString(home.at("triage.ts"), TRIAGE);
       counts.unknownVersions.isSlow = true;
       const runId = yield* begun(home);
-      assert.deepStrictEqual(yield* marks, ["hourly", "triage"]);
+      assert.deepStrictEqual(yield* home.marks, ["hourly", "triage"]);
       yield* home.bootBefore;
       yield* ticking(Effect.sleep("1 hour"));
       home.issues.push(issueAt(DateTime.formatIso(yield* DateTime.now)));
@@ -1032,10 +1070,97 @@ it.effect.each([
             started.map((run) => run.workflow),
             expected,
           );
-          assert.deepStrictEqual(yield* marks, expected);
+          assert.deepStrictEqual(yield* home.marks, expected);
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a run cut off before is put right after an outage that began as its file came back",
+  () =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      counts.unknownVersions.isSlow = true;
+      const runId = yield* begun(home);
+      counts.unknownVersions.isSlow = false;
+      yield* home.bootBefore;
+      yield* outages["does not load"]!(home);
+      yield* home.boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* Effect.sleep("1 minute");
+          assert.strictEqual((yield* get(runId)).run.status, "running");
+          const held = yield* workflows.start("hold", {}, { idempotencyKey: "a" });
+          home.mode.pausesRefused = 2;
+          // The change is made all the same: its file has no problem, and it takes starts.
+          yield* repaired(home);
+          assert.strictEqual((yield* get(runId)).run.retired, false);
+          yield* workflows.start("ship", {}, { idempotencyKey: "b" });
+          yield* workflows
+            .waitFor(runId, (run) => run.status === "paused")
+            .pipe(Effect.timeout("2 minutes"));
+          assert.isBelow(home.mode.pausesRefused, 0);
+          assert.strictEqual((yield* get(runId)).run.detail, WORKFLOW_RUN_CUT_OFF);
+          assert.isTrue(yield* workflows.resume(runId));
+          yield* workflows
+            .waitFor(runId, (run) => run.status === "waiting")
+            .pipe(Effect.timeout("2 minutes"));
+          yield* answer(runId);
+          assert.strictEqual((yield* ends(runId)).status, "completed");
+          yield* workflows.signal({ runId: held.runId, wait: "go" }, "on", { id: "s" });
+          assert.strictEqual((yield* ends(held.runId)).result, "on");
+        }),
+      );
+      // Once before the server stopped, once as it is resumed, and once for the other run.
+      assert.deepInclude(counts.unknownVersions, { before: 3, after: 1 });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  ["the automations", "as the server starts"],
+  ["the automations", "and a file changes"],
+  ["the automations", "and an engine stands in for one that did not start"],
+  ["the folder", "as the server starts"],
+  ["the folder", "and an automation changes"],
+] as const)("what could not be read keeps its marks: %s, %s", ([list, when]) =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const isFolder = list === "the folder";
+    home.automations.push(besideHourly);
+    yield* home.fileSystem.writeFileString(home.at("hourly.ts"), HOURLY);
+    yield* home.boot(Effect.sleep("1 minute"));
+    assert.deepStrictEqual(yield* home.marks, ["beside hourly", "hourly"]);
+    Object.assign(home.mode, isFolder ? { unlisted: true } : { unreadable: true });
+    yield* home.boot(
+      Effect.gen(function* () {
+        const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+        if (when === "and a file changes") {
+          assert.deepStrictEqual((yield* definitions.save("ship.ts", ASKS)).problems, []);
+        }
+        if (when === "and an automation changes") {
+          home.automations.push({ ...beside, name: "beside too" });
+          yield* PubSub.publish(home.published, undefined);
+        }
+        if (when === "and an engine stands in for one that did not start") {
+          home.mode.marksLost = 2;
+          assert.strictEqual((yield* definitions.save("ship.ts", ASKS)).problems.length, 1);
+          assert.deepStrictEqual(yield* home.marks, ["beside hourly", "hourly"]);
+        }
+        yield* Effect.sleep("40 seconds");
+        assert.isBelow(home.mode.marksLost, 1);
+        assert.deepStrictEqual(yield* home.marks, ["beside hourly", "hourly"]);
+        // Read at last, what is not in it was taken away.
+        if (isFolder) yield* home.fileSystem.remove(home.at("hourly.ts"));
+        else home.automations.pop();
+        Object.assign(home.mode, { unlisted: false, unreadable: false });
+        yield* Effect.sleep("1 minute");
+        yield* PubSub.publish(home.published, undefined);
+        yield* Effect.sleep("1 minute");
+        assert.deepStrictEqual(yield* home.marks, [isFolder ? "beside hourly" : "hourly"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("one wait of a run that cannot be looked after is said once, beside one that can", () =>
