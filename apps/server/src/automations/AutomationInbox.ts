@@ -594,6 +594,10 @@ export class AutomationInbox extends Context.Service<
     readonly targetFound: (
       automationId: AutomationId,
     ) => Effect.Effect<void, AutomationStorageError>;
+    /** Whether a service it reads does not let it for now. */
+    readonly cannotRead: (
+      automationId: AutomationId,
+    ) => Effect.Effect<boolean, AutomationStorageError>;
     /** Forgets where an automation stands: it starts over from its next read. */
     readonly forgetPlace: (
       automationId: AutomationId,
@@ -2228,6 +2232,16 @@ const make = Effect.gen(function* () {
     targetFound: Effect.fn("AutomationInbox.targetFound")(function* (automationId) {
       yield* clearFailures(sql`account = ${targetAccount(automationId)}`);
     }),
+    cannotRead: Effect.fn("AutomationInbox.cannotRead")(
+      function* (automationId) {
+        const failures = yield* sql`
+          SELECT 1 FROM automation_failures
+          WHERE automation_id = ${automationId} AND account != ${targetAccount(automationId)}
+        `;
+        return failures.length > 0;
+      },
+      Effect.mapError(failed("read")),
+    ),
     forgetPlace,
     forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
       yield* forgetPlace(automationId);

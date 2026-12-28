@@ -59,7 +59,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Automations from "../automations/Automations.ts";
 import { TASK_KEY } from "../automations/AutomationTasks.ts";
 import * as TaskRuns from "../automations/TaskRuns.ts";
-import { leavesThread, promptIn, type StoredTask } from "../automations/taskStore.ts";
+import {
+  leavesThread,
+  promptIn,
+  type StoredTask,
+  TRIGGER_CHANGED,
+  waitingCalls,
+} from "../automations/taskStore.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -589,8 +595,24 @@ export const layer = Layer.effect(
         readonly secret: string | null;
         readonly secretChanged: boolean;
       },
-    ) =>
-      tasks
+      /** How many waiting calls the person agreed to lose; undefined when they were not asked. */
+      agreedDroppedCalls: number | undefined,
+    ) => {
+      // Read in the save's own transaction: no call comes between.
+      const requireAgreed = Effect.gen(function* () {
+        if (agreedDroppedCalls === undefined) return;
+        const [waiting] = yield* sql<{ readonly count: number }>`
+          SELECT ${waitingCalls(sql, sql`${task.id}`)} AS count
+        `;
+        if ((waiting?.count ?? 0) <= agreedDroppedCalls) return;
+        return yield* new ScheduledTaskError({
+          message: "Calls that wait to start this task would be dropped.",
+          taskId: task.id,
+          reason: "dropsCalls",
+          waitingCalls: waiting!.count,
+        });
+      });
+      return tasks
         .change(task.id, (stored) => {
           const known = stored?.row;
           if (known === undefined) {
@@ -649,7 +671,7 @@ export const layer = Layer.effect(
           return base === undefined ||
             isBasedOn(base.stamp, known, base.keepsThread) ||
             settingsStamp(next) === settingsStamp(known)
-            ? Effect.succeed(next)
+            ? Effect.as(webhook.token === null ? requireAgreed : Effect.void, next)
             : changedSince(task.id);
         })
         .pipe(
@@ -662,6 +684,7 @@ export const layer = Layer.effect(
             isWritten ? refreshLogMask : taskError("Schedule task not found.", { taskId: task.id }),
           ),
         );
+    };
 
     /** Deletes the tasks `isGone` finds, once nothing of them runs any more. */
     const removeTasks = Effect.fnUntraced(function* (
@@ -996,8 +1019,17 @@ export const layer = Layer.effect(
       // One transaction, so an edit cannot land between reading the schedule and
       // writing the next run computed from it.
       const record = Effect.gen(function* () {
-        const current = yield* findTask(task.id);
+        const held = yield* findHeld(task.id);
+        const current = held?.task ?? null;
         const scheduleSource = current ?? task;
+        // Calls stopped starting it while nothing took this one: kept, it would be put aside at the
+        // next look without a word, or go once calls start it again.
+        const isDropped =
+          isPutOff &&
+          deliveryId !== undefined &&
+          current !== null &&
+          current.createdAt === task.createdAt &&
+          current.schedule.type !== "webhook";
         const completed: ScheduledTask = {
           ...scheduleSource,
           updatedAt: iso(completedAt),
@@ -1006,10 +1038,10 @@ export const layer = Layer.effect(
             ? scheduleSource.nextRunAt
             : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
           lastRunStatus,
-          lastRunError,
+          lastRunError: isDropped ? TRIGGER_CHANGED : lastRunError,
           runCount: scheduleSource.runCount + (isPutOff ? 0 : 1),
         };
-        if (current === null) return { recorded: completed, written: false };
+        if (held === null || current === null) return { recorded: completed, written: false };
         // startedAtIso in the guard ensures this writes only to the row this
         // run marked as running — a task deleted mid-run and recreated with
         // the same id (idempotent commandId replay) must not be stamped.
@@ -1018,14 +1050,17 @@ export const layer = Layer.effect(
           completedAtIso: completed.updatedAt,
           nextRunAtIso: completed.nextRunAt,
           status: lastRunStatus,
-          error: lastRunError,
+          error: completed.lastRunError,
           startedAtIso,
           isCounted: !isPutOff,
           pendingOutcome: threadId === null ? null : { threadId, messageId },
         });
         let written = false;
         if (deliveryId === undefined) written = yield* completion;
-        else {
+        else if (isDropped) {
+          yield* tasks.dropCall(held.stored.automationId, deliveryId, completed.updatedAt);
+          written = yield* completion;
+        } else {
           const pending =
             yield* sql`SELECT 1 FROM scheduled_task_webhook_pending WHERE delivery_id = ${deliveryId}`;
           if (pending.length === 0) written = yield* completion;
@@ -1172,12 +1207,24 @@ export const layer = Layer.effect(
             active.createdAt !== task.createdAt
               ? "The task was replaced before this delivery ran."
               : active.schedule.type !== "webhook"
-                ? "The task's trigger changed before this delivery ran."
+                ? TRIGGER_CHANGED
                 : webhookPolicyBlock !== undefined
                   ? webhookPolicyBlock
                   : !active.enabled
                     ? "The task was paused before this delivery ran."
                     : null;
+          // Those that waited went with the change: this one was in hand then, and a server cut
+          // before anything took it.
+          if (reason === TRIGGER_CHANGED) {
+            yield* tasks
+              .dropCall(stored.automationId, webhook.deliveryId, startedAtIso)
+              .pipe(
+                Effect.mapError((cause) =>
+                  taskError("Could not drop a webhook delivery.", { taskId: task.id, cause }),
+                ),
+              );
+            yield* automations.touched;
+          }
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
@@ -1188,12 +1235,19 @@ export const layer = Layer.effect(
               Effect.gen(function* () {
                 yield* markRunning(active.id, startedAtIso, webhook.deliveryId);
                 // Recovery must distinguish this delivery from other windows waiting on the same task.
-                yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'running' WHERE delivery_id = ${webhook.deliveryId}`;
+                const taken =
+                  yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'running' WHERE delivery_id = ${webhook.deliveryId} RETURNING delivery_id`;
+                // Deleted since it was read, by a version its owner published: it was counted out.
+                if (taken.length === 0 && begun === undefined) {
+                  return yield* new WebhookDeliverySkipped({ reason: TRIGGER_CHANGED });
+                }
               }),
             )
             .pipe(
               Effect.mapError((cause) =>
-                taskError("Could not start webhook run.", { taskId: task.id, cause }),
+                cause._tag === "WebhookDeliverySkipped"
+                  ? cause
+                  : taskError("Could not start webhook run.", { taskId: task.id, cause }),
               ),
             );
 
@@ -1835,6 +1889,7 @@ export const layer = Layer.effect(
         input.botId === undefined,
         base,
         webhook,
+        input.agreedDroppedCalls,
       );
       yield* notifyChanged;
       return { task: yield* shown((yield* findTask(id)) ?? task) };
@@ -2683,7 +2738,11 @@ export const layer = Layer.effect(
           // Its run would find no task: the sender hears so instead of "accepted".
           const notDeleted = Effect.gen(function* () {
             const kept = yield* tasks.get(task.id);
-            if (kept?.row.created_at !== task.createdAt)
+            // Nor does it start one whose address was deleted since, even if it has another by now.
+            if (
+              kept?.row.created_at !== task.createdAt ||
+              kept.row.webhook_token !== row.webhook_token
+            )
               return yield* Effect.fail("not_found" as const);
           });
           const admit = <A, E>(effect: Effect.Effect<A, E>) =>

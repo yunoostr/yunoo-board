@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   type AutomationGraph,
+  type AutomationPublishLoss,
   type AutomationStep,
   BotId,
   ScheduledTaskId,
@@ -841,6 +842,7 @@ const editTask = Effect.fnUntraced(function* (
     readonly schedule?: Schema.Json;
     readonly prompt?: Pick<PromptStep, "project" | "prompt" | "runtimeMode" | "threadMode">;
   },
+  agreed?: AutomationPublishLoss,
 ) {
   const automations = yield* Automations.Automations;
   const id = yield* automationOf(taskId);
@@ -860,10 +862,16 @@ const editTask = Effect.fnUntraced(function* (
   });
   const runs = yield* AutomationRuns.AutomationRuns;
   return yield* runs.publish(
-    { id, baseVersion: publishedVersion, revision: saved.draft.revision },
+    {
+      id,
+      baseVersion: publishedVersion,
+      revision: saved.draft.revision,
+      ...(agreed === undefined ? {} : { agreed }),
+    },
     true,
   );
 });
+const NO_LOSS: AutomationPublishLoss = { starts: 0, deletesAddress: false, isMoreUnread: false };
 const refusedFor = (...edit: Parameters<typeof editTask>) =>
   editTask(...edit).pipe(
     Effect.flip,
@@ -1073,27 +1081,253 @@ it.effect("a form is saved after a run, a new address, and its own save sent twi
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("calls that wait are told, then dropped once something else starts the task", () =>
+/** What the history says was dropped, and how each call is told in the log. */
+const droppedNow = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const said = yield* sql<{ readonly count: number }>`
+    SELECT json_extract(about_json, '$.count') AS count FROM automation_events
+    WHERE json_extract(about_json, '$.code') = 'droppedByPublishing' ORDER BY event_id
+  `;
+  const { log, waiting } = yield* callsNow;
+  return {
+    said: said.map(({ count }) => count),
+    log: log.map(({ outcome }) => outcome),
+    pending: waiting.length,
+  };
+});
+/** Long enough for all a test does before its calls go. */
+const WAITS = {
+  ...KINDS.webhook,
+  schedule_json: JSON.stringify({
+    type: "webhook",
+    signature: null,
+    dedupe: { coalesceKey: "{{body.group}}", coalesceWindowSeconds: 120 },
+  }),
+};
+const HOURLY = { type: "interval", everyMs: 3_600_000 } as const;
+/** Calls start it again, at a new address, as its owner sets it in the settings. */
+const callsAgain = Effect.gen(function* () {
+  yield* saveForm({
+    ...(yield* settingsForm("webhook")),
+    schedule: { type: "webhook", signature: null },
+  });
+});
+
+it.effect.each(["in the tab", "in the settings"])(
+  "calls that wait are told, then never go once something else is to start the task, %s",
+  (where) =>
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot, onDisk } = yield* machine([WAITS]);
+      yield* boot(
+        Effect.gen(function* () {
+          const waitingNow = Effect.map(
+            Effect.flatMap(Automations.Automations, ({ list }) => list),
+            ({ automations }) => automations[0]?.waitingCalls,
+          );
+          assert.isUndefined(yield* waitingNow);
+          yield* call("call-1", "one", "group");
+          yield* call("call-2", "two", "other");
+          assert.strictEqual(yield* waitingNow, 2);
+          const waiting = yield* droppedNow;
+          assert.deepInclude(waiting, { said: [], pending: 2 });
+          if (where === "in the tab") {
+            const refused = yield* Effect.flip(
+              editTask("webhook", { schedule: HOURLY }, { ...NO_LOSS, deletesAddress: true }),
+            );
+            const loss = { starts: 2, deletesAddress: true, isMoreUnread: false };
+            assert.deepInclude(refused, { _tag: "AutomationLossError", loss });
+            assert.deepStrictEqual(yield* droppedNow, waiting);
+            const runs = yield* AutomationRuns.AutomationRuns;
+            assert.deepStrictEqual(yield* runs.publishLoss(yield* automationOf("webhook")), loss);
+            yield* editTask("webhook", { schedule: HOURLY }, loss);
+          } else {
+            const form = { ...(yield* settingsForm("webhook")), schedule: HOURLY };
+            const refused = yield* Effect.flip(saveForm({ ...form, agreedDroppedCalls: 1 }));
+            assert.deepInclude(refused, { reason: "dropsCalls", waitingCalls: 2 });
+            assert.deepStrictEqual(yield* droppedNow, waiting);
+            yield* saveForm({ ...form, agreedDroppedCalls: 2 });
+          }
+          assert.isUndefined(yield* waitingNow);
+          const dropped = {
+            said: [2],
+            log: ["dispatch_failed", "dispatch_failed"],
+            pending: 0,
+          };
+          assert.deepStrictEqual(yield* droppedNow, dropped);
+          // Back to calls before the time they were to go together.
+          yield* callsAgain;
+          yield* until(DateTime.now, (now) => DateTime.formatIso(now) > later(240));
+          assert.deepStrictEqual(yield* droppedNow, dropped);
+        }),
+        { isLabsOn: true },
+      );
+      assert.deepStrictEqual(yield* onDisk(sentNow), []);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("another prompt drops no call that waits, and asks nothing", () =>
   Effect.gen(function* () {
     yield* at(NOON);
-    const { boot, onDisk } = yield* machine([COALESCED]);
+    const { boot, onDisk } = yield* machine([WAITS]);
     yield* boot(
       Effect.gen(function* () {
-        const waitingNow = Effect.map(
-          Effect.flatMap(Automations.Automations, ({ list }) => list),
-          ({ automations }) => automations[0]?.waitingCalls,
-        );
-        assert.isUndefined(yield* waitingNow);
         yield* call("call-1", "one", "group");
-        yield* call("call-2", "two", "other");
-        assert.strictEqual(yield* waitingNow, 2);
-        yield* editTask("webhook", { schedule: { type: "interval", everyMs: 3_600_000 } });
+        yield* editTask("webhook", { prompt: { prompt: "Autre chose" } }, NO_LOSS);
+        yield* saveForm({
+          ...(yield* settingsForm("webhook")),
+          prompt: "Encore",
+          agreedDroppedCalls: 0,
+        });
+        assert.deepInclude(yield* droppedNow, { said: [], pending: 1 });
         yield* isAllSent;
-        assert.isUndefined(yield* waitingNow);
       }),
       { isLabsOn: true },
     );
-    assert.deepStrictEqual(yield* onDisk(sentNow), []);
+    assert.lengthOf(yield* onDisk(sentNow), 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call taken in hand as it is published goes; the one behind it is dropped", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([KINDS.webhook]);
+    const sending = yield* Deferred.make<void>();
+    const published = yield* Deferred.make<void>();
+    yield* boot(
+      Effect.gen(function* () {
+        yield* call("call-1", "one");
+        yield* Deferred.await(sending);
+        yield* call("call-2", "two");
+        yield* editTask(
+          "webhook",
+          { schedule: HOURLY },
+          { ...NO_LOSS, starts: 1, deletesAddress: true },
+        );
+        assert.deepInclude(yield* droppedNow, { said: [1] });
+        yield* callsAgain;
+        yield* Deferred.succeed(published, undefined);
+        yield* isAllSent;
+      }),
+      {
+        isLabsOn: true,
+        atSend: (moment) =>
+          moment === "before"
+            ? Deferred.succeed(sending, undefined).pipe(Effect.andThen(Deferred.await(published)))
+            : Effect.void,
+      },
+    );
+    const sent = yield* onDisk(sentNow);
+    assert.lengthOf(sent, 1);
+    assert.match(sent[0]!.text, /one/);
+    assert.deepStrictEqual(yield* onDisk(droppedNow), {
+      said: [1],
+      log: ["accepted", "dispatch_failed"],
+      pending: 0,
+    });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Until a call was taken in hand, and the engine did not take it yet. */
+const isTakenInHand = until(callsNow, ({ waiting }) => waiting[0]?.state === "running");
+/** What publishing says it gives up while a call is in hand: that one is not counted. */
+const ONE_IN_HAND = { ...NO_LOSS, deletesAddress: true };
+
+it.effect.each([
+  ["goes once the engine is back within its tries", 5],
+  ["is dropped, and the history says so, once they are over", 90],
+] as const)(
+  "a call taken in hand while the engine is away, then published over, %s",
+  ([, seconds]) =>
+    Effect.gen(function* () {
+      yield* at(NOON);
+      const { boot, onDisk } = yield* machine([KINDS.webhook]);
+      let isAway = true;
+      yield* boot(
+        Effect.gen(function* () {
+          yield* call("call-1", "one");
+          yield* isTakenInHand;
+          yield* editTask("webhook", { schedule: HOURLY }, ONE_IN_HAND);
+          const back = DateTime.add(yield* DateTime.now, { seconds });
+          // Calls start it again before anything could look at that one another time.
+          if (seconds > 20) {
+            yield* until(callsNow, ({ waiting }) => waiting[0]?.state !== "running");
+            yield* callsAgain;
+          }
+          yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, back));
+          isAway = false;
+          yield* isAllSent;
+          const settled = DateTime.add(yield* DateTime.now, { seconds: 120 });
+          yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, settled));
+        }),
+        { isLabsOn: true, isEngineAway: () => (isAway ? "lacking" : false) },
+      );
+      const goes = seconds < 20;
+      assert.lengthOf(yield* onDisk(sentNow), goes ? 1 : 0);
+      assert.deepStrictEqual(yield* onDisk(droppedNow), {
+        said: goes ? [] : [1],
+        log: [goes ? "accepted" : "dispatch_failed"],
+        pending: 0,
+      });
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a call in hand as the power goes, published over by then, is dropped and said", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, cutPower, onDisk } = yield* machine([KINDS.webhook]);
+    yield* boot(
+      Effect.gen(function* () {
+        yield* call("call-1", "one");
+        yield* isTakenInHand;
+        yield* editTask("webhook", { schedule: HOURLY }, ONE_IN_HAND);
+        yield* cutPower;
+      }),
+      { isLabsOn: true, isEngineAway: () => "lacking" },
+    );
+    assert.deepInclude(yield* onDisk(droppedNow), { said: [], pending: 1 });
+    yield* boot(
+      Effect.gen(function* () {
+        yield* until(callsNow, ({ waiting }) => waiting.length === 0);
+        yield* callsAgain;
+        const settled = DateTime.add(yield* DateTime.now, { seconds: 120 });
+        yield* until(DateTime.now, (now) => DateTime.isGreaterThan(now, settled));
+      }),
+      { isLabsOn: true },
+    );
+    assert.lengthOf(yield* onDisk(sentNow), 0);
+    assert.deepStrictEqual(yield* onDisk(droppedNow), {
+      said: [1],
+      log: ["dispatch_failed"],
+      pending: 0,
+    });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("cut short as it says what it dropped, a new start drops nothing", () =>
+  Effect.gen(function* () {
+    yield* at(NOON);
+    const { boot, onDisk } = yield* machine([WAITS]);
+    yield* boot(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* call("call-1", "one", "group");
+        const before = yield* droppedNow;
+        yield* sql`
+          CREATE TRIGGER full BEFORE INSERT ON automation_events
+          BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END
+        `;
+        const refused = yield* Effect.flip(editTask("webhook", { schedule: HOURLY }));
+        assert.strictEqual(refused._tag, "AutomationStorageError");
+        yield* Effect.flip(saveForm({ ...(yield* settingsForm("webhook")), schedule: HOURLY }));
+        yield* sql`DROP TRIGGER full`;
+        assert.deepStrictEqual(yield* droppedNow, before);
+        assert.strictEqual((yield* rowOf("webhook"))?.["webhook_token"], TOKEN);
+        yield* isAllSent;
+      }),
+      { isLabsOn: true },
+    );
+    assert.lengthOf(yield* onDisk(sentNow), 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

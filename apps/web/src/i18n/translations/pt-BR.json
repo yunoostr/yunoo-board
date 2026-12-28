@@ -10591,6 +10591,17 @@
     ]
   ],
   "ef6c2af031bc1d5c": "O endereço dela será excluído: as chamadas a ele não iniciarão mais esta tarefa.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início está em espera: será descartado e nunca acontecerá."],
+        "other": [["count"], " inícios estão em espera: serão descartados e nunca acontecerão."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "O que chegou e ainda não foi lido não iniciará nada.",
   "4379c75c7454a452": [["count"], " execuções esperam a vez, é o máximo."],
   "fcd46f3ceeff4934": [["count"], " execuções estão bloqueadas por um erro, é o máximo."],
   "aed2b9bef990155b": [["count"], " execuções estão em espera, é o máximo."],
@@ -10958,6 +10969,17 @@
   "db8da7f38d5e950a": "não iniciada, falhou durante uma hora",
   "526f7d8229febde6": "ainda não iniciada, falha há uma hora: vai iniciar assim que puder",
   "322c6b92db96bad5": "abandonada, a versão que ela aguardava não podia mais ser lida",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "o início em espera foi descartado quando a automação mudou",
+        "other": ["os ", ["count"], " inícios em espera foram descartados quando a automação mudou"]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "o que havia chegado e ainda não tinha sido lido quando a automação mudou não inicia nada",
   "74e5ec583e518cb4": "o que chegou enquanto a automação não podia ser lida não inicia nada",
   "19bdf1a226d109ac": [
     ["project"],
@@ -21208,6 +21230,8 @@
   "6e6233b42c10bd09": "Este ambiente roda uma versão antiga do Yunoo. Atualize-o para agendar uma tarefa única ou escolha outro agendamento.",
   "99799e968e7056d2": "O caminho do checkout é obrigatório",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
+  "cd00cc7ea97fd2aa": "Salvar as alterações?",
+  "e762366777a1fde3": "Salvar as alterações",
   "e9cb2528597b7ea5": "Não foi possível salvar a tarefa agendada",
   "11a4cfb3a6ce7527": "Esta tarefa mudou desde que você a abriu. Abra-a de novo para partir da versão atual.",
   "9c285087ff3b7120": "Editar tarefa",

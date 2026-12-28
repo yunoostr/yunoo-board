@@ -10415,6 +10415,17 @@
     ]
   ],
   "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting: it will be dropped and will never go."],
+        "other": [["count"], " starts are waiting: they will be dropped and will never go."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],
@@ -10766,6 +10777,21 @@
   "db8da7f38d5e950a": "not started, it failed for an hour",
   "526f7d8229febde6": "not started yet, it has failed for an hour: it will start once it can",
   "322c6b92db96bad5": "given up, the version it waited on could no longer be read",
+  "a8160bf7c46e2021": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "the start that was waiting was dropped when the automation changed",
+        "other": [
+          "the ",
+          ["count"],
+          " starts that were waiting were dropped when the automation changed"
+        ]
+      }
+    ]
+  ],
+  "6079ceb4482784b9": "what came in and was not read yet when the automation changed starts nothing",
   "74e5ec583e518cb4": "what came in while the automation could not be read starts nothing",
   "19bdf1a226d109ac": [
     ["project"],
@@ -20917,6 +20943,8 @@
   "6e6233b42c10bd09": "This environment runs an older Yunoo. Update it to schedule a one-time task, or pick another schedule.",
   "99799e968e7056d2": "Checkout path is required",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
+  "cd00cc7ea97fd2aa": "Save the changes?",
+  "e762366777a1fde3": "Save the changes",
   "e9cb2528597b7ea5": "Could not save scheduled task",
   "11a4cfb3a6ce7527": "This task changed since you opened it. Open it again to start from its current version.",
   "9c285087ff3b7120": "Edit task",

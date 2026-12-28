@@ -18,6 +18,7 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     upsert: vi.fn(),
     alert: vi.fn(),
+    confirm: vi.fn<(request: ConfirmDialogRequest) => void>(),
     tasks: [] as ScheduledTask[],
     timePicker: null as {
       value: Date;
@@ -47,7 +48,7 @@ vi.mock("@expo/ui/community/datetime-picker", () => ({
     return null;
   },
 }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/EnvironmentMachineSymbol", () => ({
@@ -155,6 +156,7 @@ vi.mock("../../state/queries", () => ({
 }));
 
 import { appAtomRegistry } from "../../state/atom-registry";
+import type { ConfirmDialogRequest } from "../../components/ui/Dialog.types";
 import { editDraft } from "./scheduledTaskDraft";
 import {
   scheduledTaskEditorSessionAtom,
@@ -172,6 +174,7 @@ beforeEach(() => {
   container = document.createElement("div");
   root = createRoot(container);
   mocks.alert.mockReset();
+  mocks.confirm.mockReset();
   mocks.upsert.mockReset();
   mocks.timePicker = null;
   mocks.upsert.mockResolvedValue({ _tag: "Success" });
@@ -282,6 +285,28 @@ describe("scheduled task batched edits", () => {
       "This task changed since you opened it. Open it again to start from its current version.",
     );
     expect(button("Save changes")).toBeDefined();
+  });
+  it("asks before the calls that wait are dropped, and again when more came", async () => {
+    const refused = (waitingCalls: number) => ({
+      _tag: "Failure",
+      cause: Cause.fail(
+        new ScheduledTaskError({ message: "No", reason: "dropsCalls", waitingCalls }),
+      ),
+    });
+    const agreed = () => mocks.upsert.mock.calls.map(([{ input }]) => input.agreedDroppedCalls);
+    mocks.upsert.mockResolvedValueOnce(refused(1));
+    mocks.confirm.mockImplementationOnce(({ onCancel }) => onCancel?.());
+    await act(async () => button("Save changes").click());
+    expect(mocks.confirm.mock.lastCall?.[0].message).toBe(
+      "Its address will be deleted: calls to it will no longer start this task. 1 start is waiting: it will be dropped and will never go.",
+    );
+    expect(agreed()).toEqual([0]);
+    mocks.upsert.mockResolvedValueOnce(refused(1)).mockResolvedValueOnce(refused(2));
+    mocks.confirm.mockImplementation(({ onConfirm }) => onConfirm());
+    await act(async () => button("Save changes").click());
+    expect(mocks.confirm.mock.lastCall?.[0].message).toContain("2 starts are waiting");
+    expect(agreed()).toEqual([0, 0, 1, 2]);
+    expect(mocks.alert).not.toHaveBeenCalled();
   });
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;

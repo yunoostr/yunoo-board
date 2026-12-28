@@ -1429,52 +1429,47 @@ describe("AutomationHooks", () => {
     }),
   );
 
-  it.effect("starts a call on the version published while it was starting", () =>
-    Effect.gen(function* () {
-      const { next, server, sql, started } = yield* setup();
-      yield* Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
-        const publish = (id: AutomationId, trigger: Trigger) =>
-          Effect.gen(function* () {
-            yield* redraft(id, trigger);
-            const { draft, publishedVersion } = yield* (yield* Automations.Automations).find({
-              id,
-            });
-            const { revision } = draft;
-            yield* runs.publish({ id, baseVersion: publishedVersion, revision }, false);
+  it.effect.each([
+    { trigger: { ignoreDuplicates: false }, behind: "accepted", versions: [1, 2] },
+    // It checks signatures: the call it no longer takes starts nothing.
+    { trigger: { verifySignature: true }, behind: "rejected_signature", versions: [1] },
+  ])(
+    "published while a call starts, waits for it, and the call behind is on the new version: $behind",
+    ({ trigger, behind, versions }) =>
+      Effect.gen(function* () {
+        const { next, server, sql } = yield* setup();
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* live();
+          yield* (yield* AutomationHooks.AutomationHooks).setKey({ id, key: KEY });
+          yield* redraft(id, trigger);
+          const starting = yield* Deferred.make<void>();
+          const go = yield* Deferred.make<void>();
+          next.push({
+            after: Deferred.succeed(starting, undefined).pipe(Effect.andThen(Deferred.await(go))),
           });
-        const services = yield* Effect.context<Automations.Automations>();
-        for (const ignoreDuplicates of [true, false]) {
-          const id = yield* live({ ignoreDuplicates });
-          const then = publish(id, { ignoreDuplicates }).pipe(
-            Effect.provideContext(services),
-            Effect.orDie,
+          const first = yield* Effect.forkChild(send(id, numbered(1)));
+          yield* Deferred.await(starting);
+          const publishing = yield* Effect.forkChild(
+            runs.publish({ id, baseVersion: 1, revision: 1 }, false),
           );
-          next.push(then, then);
-          const sent = yield* Effect.forkChild(send(id));
           yield* TestClock.adjust("1 second");
-          assert.strictEqual(yield* Fiber.join(sent), "accepted");
-          const versions = yield* sql`
+          const second = yield* Effect.forkChild(send(id, numbered(2)));
+          yield* TestClock.adjust("1 second");
+          yield* Deferred.succeed(go, undefined);
+          assert.strictEqual(yield* Fiber.join(first), "accepted");
+          assert.strictEqual((yield* Fiber.join(publishing)).publishedVersion, 2);
+          assert.strictEqual(yield* Fiber.join(second), behind);
+          const started = yield* sql<{ readonly version: number }>`
             SELECT version FROM workflow_runs WHERE workflow = ${Automations.workflowName(id)}
+            ORDER BY version
           `;
-          assert.deepStrictEqual(versions, [{ version: 3 }]);
-        }
-        assert.lengthOf(started, 2);
-        // The new version checks signatures: the call it no longer takes starts nothing.
-        const id = yield* live();
-        yield* (yield* AutomationHooks.AutomationHooks).setKey({ id, key: KEY });
-        const stricter = publish(id, { verifySignature: true }).pipe(
-          Effect.provideContext(services),
-          Effect.orDie,
-        );
-        next.push(stricter);
-        const refused = yield* Effect.forkChild(send(id));
-        yield* TestClock.adjust("1 second");
-        assert.strictEqual(yield* Fiber.join(refused), "rejected_signature");
-        assert.lengthOf(started, 2);
-        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 1 }]);
-      }).pipe(Effect.provide(server()));
-    }),
+          assert.deepStrictEqual(
+            started.map(({ version }) => version),
+            versions,
+          );
+        }).pipe(Effect.provide(server()));
+      }),
   );
 
   it.effect("tells two events with one body apart, and one sent again with a new time", () =>

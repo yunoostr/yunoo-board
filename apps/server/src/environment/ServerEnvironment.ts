@@ -224,6 +224,7 @@ export const make = Effect.gen(function* () {
       workflowFilesConsent: true,
       workflowHistory: true,
       automationTaskEdits: true,
+      automationPublishLoss: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,

@@ -2,6 +2,7 @@ import {
   type Automation,
   AutomationConflictError,
   AutomationGraphError,
+  AutomationLossError,
   AutomationPausedError,
   type AutomationProblem,
   AutomationRunError,
@@ -11,6 +12,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
+  type AutomationPublishLoss,
   type AutomationRunSource,
   type AutomationRunNowInput,
   type AutomationSetEnabledInput,
@@ -109,6 +111,8 @@ const server = vi.hoisted(() => ({
   linked: { name: "Studio", isOff: false, bots: null } as LinkedMachine,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
+  /** Set, a publication waits for it, as for a start under way on the server. */
+  publishHeld: null as Promise<void> | null,
   /** The scheduled tasks of its machine, and the thread they go on in. */
   tasks: [] as ReadonlyArray<ScheduledTask>,
   taskThread: null as Partial<EnvironmentThreadShell> | null,
@@ -121,6 +125,13 @@ const server = vi.hoisted(() => ({
   branches: [] as ReadonlyArray<{ readonly name: string; readonly isDefault: boolean }> | null,
   /** The list of automations once read again; null for the one on screen. */
   listNow: null as AutomationListResult | null,
+  /** What publishing gives up, counted as it is asked; null for a server that does not tell. */
+  loss: null as AutomationPublishLoss | null,
+  /** False: what it gives up cannot be read. */
+  readsLoss: true,
+  /** The drafts it was counted for, and what each publish said was agreed to. */
+  counted: [] as Array<AutomationGraph["trigger"]>,
+  agreed: [] as Array<AutomationPublishLoss | undefined>,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -158,7 +169,12 @@ vi.mock(import("~/state/environments"), async (original) => {
       environmentId,
       label: "Mac",
       serverConfig: {
-        environment: { capabilities: server.checksTasks ? { automationTaskEdits: true } : {} },
+        environment: {
+          capabilities: {
+            ...(server.checksTasks ? { automationTaskEdits: true } : {}),
+            ...(server.loss === null ? {} : { automationPublishLoss: true }),
+          },
+        },
       },
     })) as never,
     useConnectedEnvironmentIds: () =>
@@ -273,17 +289,30 @@ vi.mock("~/state/use-atom-command", () => ({
         await server.reads.get(call.input.id);
         return AsyncResult.success(automation(call.input.id));
       }
+      if (command.label.endsWith(":read-publish-loss")) {
+        server.counted.push(server.graph.trigger);
+        return server.readsLoss
+          ? AsyncResult.success(server.loss)
+          : AsyncResult.failure(Cause.fail(new Error("cut")));
+      }
       if (command.label.endsWith(":publish") && server.refuse !== null) {
         return AsyncResult.failure(
           Cause.fail(new AutomationGraphError({ problems: server.refuse })),
         );
       }
       if (command.label.endsWith(":publish")) {
+        await server.publishHeld;
         if (call.input.baseVersion !== server.version) {
           return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "version" })));
         }
         if (call.input.revision !== server.revision) {
           return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "draft" })));
+        }
+        const { agreed } = call.input;
+        server.agreed.push(agreed);
+        // As the server does: no more is given up than what was agreed to.
+        if (server.loss !== null && agreed !== undefined && server.loss.starts > agreed.starts) {
+          return AsyncResult.failure(Cause.fail(new AutomationLossError({ loss: server.loss })));
         }
         server.published = server.graph;
         server.version = (server.version ?? 0) + 1;
@@ -425,6 +454,7 @@ const freshServer = () => {
   server.tried = [];
   server.ran = [];
   server.runHeld = null;
+  server.publishHeld = null;
   server.runFails = null;
   server.runDetail = null;
   server.runSource = null;
@@ -438,6 +468,10 @@ const freshServer = () => {
   server.tasks = [];
   server.taskThread = null;
   server.checksTasks = true;
+  server.loss = null;
+  server.readsLoss = true;
+  server.counted = [];
+  server.agreed = [];
   server.branchesOf = [];
   server.branchesHeld = null;
   server.branches = [
@@ -3346,6 +3380,106 @@ it.each([
     await expect.element(screen.getByRole("button", { name: "Apply the changes" })).toBeEnabled();
     expect(server.version).toBe(1);
   }
+});
+
+const losing = (starts: number): AutomationPublishLoss => ({
+  starts,
+  deletesAddress: false,
+  isMoreUnread: false,
+});
+const WAITING_3 =
+  "Apply the changes?\n3 starts are waiting: they will be dropped and will never go.";
+/** Its draft starts on something else; the list on screen knows of nothing that waits. */
+const startsElsewhere = (loss: AutomationPublishLoss) => {
+  freshServer();
+  published(onIssue([study]));
+  server.graph = { ...onIssue([study]), trigger: { type: "webhook" } };
+  server.loss = loss;
+  server.list = { automations: [] };
+};
+const applyIn = (screen: Screen) => screen.getByRole("button", { name: "Apply the changes" });
+
+it("asks with what the server counts, whatever the list knows, and Cancel changes nothing", async () => {
+  startsElsewhere(losing(3));
+  await using screen = await render(editor());
+  {
+    using host = confirmHost(false);
+    await userEvent.click(applyIn(screen));
+    await vi.waitFor(() => expect(host.asked).toEqual([WAITING_3]));
+    await expect.element(applyIn(screen)).toBeEnabled();
+    expect(server.agreed).toEqual([]);
+    expect(server.version).toBe(1);
+    expect(server.graph.trigger).toEqual({ type: "webhook" });
+  }
+  using _yes = confirmHost(true);
+  await userEvent.click(applyIn(screen));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(server.agreed).toEqual([losing(3)]);
+});
+
+it("shows that it works while the server takes its time to apply, then no more", async () => {
+  startsElsewhere(losing(0));
+  const slow = Promise.withResolvers<void>();
+  server.publishHeld = slow.promise;
+  await using screen = await render(editor());
+  await expect.element(applyIn(screen)).toBeEnabled();
+  const working = screen.getByRole("button", { name: "Loading Apply the changes" });
+  await expect.element(working).not.toBeInTheDocument();
+  await userEvent.click(applyIn(screen));
+  await expect.element(working).toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  await expect.element(working).not.toBeInTheDocument();
+});
+
+it("asks nothing when nothing waits", async () => {
+  startsElsewhere(losing(0));
+  using host = confirmHost(false);
+  await using screen = await render(editor());
+  await userEvent.click(applyIn(screen));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(host.asked).toEqual([]);
+});
+
+it("asks all the same when what it gives up could not be counted before", async () => {
+  startsElsewhere(losing(3));
+  server.readsLoss = false;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(applyIn(screen));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  expect(host.asked).toEqual([WAITING_3]);
+  expect(server.agreed).toEqual([losing(0), losing(3)]);
+});
+
+it("counts for what is on screen, sent first", async () => {
+  startsElsewhere(losing(3));
+  server.graph = onIssue([study]);
+  server.projects = projectsOf("p", "q");
+  server.services = { p: github, q: github };
+  server.published = { ...onIssue([study]), trigger: { type: "webhook" } };
+  await using screen = await render(editor());
+  await openCard("trigger");
+  await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+  await userEvent.click(page.getByRole("option", { name: "Project q" }));
+  using _no = confirmHost(false);
+  await userEvent.click(applyIn(screen));
+  await vi.waitFor(() => expect(server.counted).toHaveLength(1));
+  expect(server.counted[0]).toMatchObject({ project: "q" });
+});
+
+it("once applied, no longer tells of the starts it gave up, however late the list is", async () => {
+  startsElsewhere(losing(3));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, heldStarts: 3 }] };
+  using _yes = confirmHost(true);
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/3 starts are waiting/)).toBeVisible();
+  server.updatedAt = "2026-12-20T10:00:00.000Z";
+  await userEvent.click(applyIn(screen));
+  await vi.waitFor(() => expect(server.version).toBe(2));
+  await expect.element(screen.getByText(/3 starts are waiting/)).not.toBeInTheDocument();
 });
 
 const NOTHING_STARTS = "What came in meanwhile will start nothing.";
