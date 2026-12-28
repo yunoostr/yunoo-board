@@ -84,7 +84,9 @@ const server = vi.hoisted(() => ({
   readCount: 0,
   /** Nothing of its draft makes sense to the server. */
   isUnreadable: false,
-  /** Set, deleting it fails. */
+  /** The runs asked to stop. */
+  stopped: [] as Array<object>,
+  /** Set, deleting it or stopping its run fails. */
   staysThere: false,
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
@@ -230,6 +232,20 @@ vi.mock(import("~/state/session"), async (original) => ({
   useEnvironmentScopeDenied: () => !server.mayWrite,
 }));
 
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const { cancelWorkflowRun } = actual.serverEnvironment;
+  const allowed = Atom.make(true);
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      cancelWorkflowRun: { ...cancelWorkflowRun, permissionAtom: () => allowed },
+    },
+  };
+});
+
 vi.mock(import("~/state/query"), async (original) => {
   const real = await original();
   // The list of automations answers from `server.list`; every other query as it is.
@@ -354,6 +370,11 @@ vi.mock("~/state/use-atom-command", () => ({
         if (server.tryFails !== null) return AsyncResult.failure(Cause.fail(server.tryFails));
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
+      if (command.label.endsWith(":cancel")) {
+        if (server.staysThere) return AsyncResult.failure(Cause.fail(new Error("locked")));
+        server.stopped.push(call.input);
+        return AsyncResult.success({});
+      }
       if (command.label.endsWith(":delete")) {
         if (server.staysThere) return AsyncResult.failure(Cause.fail(new Error("locked")));
         server.deletedIds.push(call.input.id);
@@ -463,6 +484,7 @@ const freshServer = () => {
   server.readCount = 0;
   server.isUnreadable = false;
   server.staysThere = false;
+  server.stopped = [];
   server.nameHeld = null;
   server.tooLate = null;
   server.deletedIds = [];
@@ -3802,7 +3824,7 @@ it.each<[string, Partial<AutomationSummary>]>([
   }
 });
 
-it("tells of a run stuck on an older version while paused too, a click away", async () => {
+it("tells of a run stuck on an older version while paused too, and stops it once asked", async () => {
   freshServer();
   published(onIssue([]));
   server.enabled = false;
@@ -3810,6 +3832,8 @@ it("tells of a run stuck on an older version while paused too, a click away", as
   server.list = {
     automations: [{ ...summary, stuckRuns: { runIds: ["r1"], holds: "skip" } }],
   };
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  server.runDetail = { ...ran, run: { ...ran.run, runId: "r1", status: "running", endedAt: null } };
   await using screen = await render(editor());
   await expect
     .element(
@@ -3818,7 +3842,24 @@ it("tells of a run stuck on an older version while paused too, a click away", as
       }),
     )
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "See the run" })).toBeVisible();
+  const banner = screen.getByRole("status").filter({ hasText: "is stuck" });
+  await expect.element(banner.getByRole("link", { name: "See the run" })).toBeVisible();
+  const stop = banner.getByRole("button", { name: "Stop", exact: true });
+  {
+    using host = confirmHost(false);
+    await userEvent.click(stop);
+    await vi.waitFor(() => expect(host.asked).toHaveLength(1));
+    await expect.element(stop).toBeEnabled();
+    expect(server.stopped).toEqual([]);
+  }
+  using _yes = confirmHost(true);
+  server.staysThere = true;
+  await userEvent.click(stop);
+  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+  server.staysThere = false;
+  await userEvent.click(stop);
+  await expect.element(stop).not.toBeInTheDocument();
+  expect(server.stopped).toEqual([{ runId: "r1" }]);
 });
 
 it("paused by a person while it caught up, does not blame too many starts", async () => {

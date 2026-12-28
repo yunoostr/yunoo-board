@@ -108,6 +108,7 @@ import { AutomationStepPanel, type StepMoving, useProblemText } from "./Automati
 import { isInSamePlace } from "./automationTask.logic";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { AutomationStuckRuns } from "./AutomationStuckRuns";
 import { AutomationUnreadable } from "./AutomationUnreadable";
 import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
 import { useInternetText } from "./AutomationInternet";
@@ -1063,11 +1064,6 @@ export function Editor(props: {
     if (result._tag !== "Success") return tryFailed(result);
     await runForReal(result.value);
   };
-  const openRun = (runId: string) =>
-    void navigate({
-      to: "/automations/$environmentId/$automationId/runs/$runId",
-      params: { environmentId, automationId: automation.id, runId },
-    });
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
     // Not read yet, the list cannot say whether a run is going on: the question says so.
@@ -2008,15 +2004,14 @@ export function Editor(props: {
       stuck !== null &&
       stuckRun !== undefined &&
       error === null ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
-        >
-          <span className="min-w-0 flex-1 basis-64 text-warning-foreground">{stuck}</span>
-          <Button size="xs" variant="outline" onClick={() => openRun(stuckRun)}>
-            <T>See the run</T>
-          </Button>
-        </div>
+        <AutomationStuckRuns
+          key={stuckRun}
+          environmentId={environmentId}
+          automationId={automation.id}
+          runId={stuckRun}
+          text={stuck}
+          onOver={listed.refresh}
+        />
       ) : null}
       {/* On, but with no room for one more run: what waits, and what makes room. */}
       {notice === "queueFull" && summary?.queueFull !== undefined && error === null ? (
@@ -2092,7 +2087,16 @@ export function Editor(props: {
             <Button
               size="xs"
               variant="outline"
-              onClick={() => openRun(summary.lastRun?.runId ?? "")}
+              onClick={() =>
+                void navigate({
+                  to: "/automations/$environmentId/$automationId/runs/$runId",
+                  params: {
+                    environmentId,
+                    automationId: automation.id,
+                    runId: summary.lastRun?.runId ?? "",
+                  },
+                })
+              }
             >
               <T>See the run</T>
             </Button>

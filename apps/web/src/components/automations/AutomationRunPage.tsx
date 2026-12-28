@@ -50,6 +50,7 @@ import type { StepDraft } from "./AutomationStepFix";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
+import { StopStuckRun } from "./AutomationStuckRuns";
 import { useServiceConnection } from "./serviceConnection";
 import { useWithheldText } from "./withheldText";
 
@@ -419,6 +420,14 @@ export function AutomationRunPage(props: RunPageProps) {
                       ? gt`This run is no longer kept.`
                       : gt`This run could not be read.`}
               </p>
+              {cannotBeRead && detail?.run.endedAt === null ? (
+                <StopStuckRun
+                  key={runId}
+                  environmentId={environmentId}
+                  run={detail.run}
+                  onOver={steps.refresh}
+                />
+              ) : null}
               {isOver ? null : (
                 <Button
                   size="sm"

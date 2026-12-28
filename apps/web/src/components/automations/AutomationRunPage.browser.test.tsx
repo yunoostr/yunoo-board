@@ -1042,7 +1042,20 @@ it("says that the version of a run cannot be read, and whether that stops it", a
     await expect.element(screen.getByText(why)).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.getByText(/The run cannot go on\.$/).elements()).toHaveLength(isOver ? 0 : 1);
+    expect(screen.getByRole("button", { name: "Stop" }).elements()).toHaveLength(isOver ? 0 : 1);
   }
+  await using screen = await withDialog();
+  server.refuse = true;
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  const sure = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  await userEvent.click(sure);
+  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+  server.refuse = false;
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await userEvent.click(sure);
+  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const asked = { what: "cancel", input: { runId: "run-1" } };
+  expect(server.asked).toEqual([asked, asked]);
 });
 
 it.each([

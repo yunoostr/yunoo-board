@@ -572,6 +572,19 @@ describe("a run that waits for a machine that is off", () => {
     expect(server.refresh).toHaveBeenCalled();
   });
 
+  it("can be stopped though its version can no longer be read", async () => {
+    server.failure = new AutomationStorageError({
+      operation: "read",
+      cause: "steps",
+      unreadable: true,
+    });
+    using screen = mount();
+    expect(screen.page.textContent).toContain("The run cannot go on.");
+    await screen.tap("Stop this run");
+    await answer("Stop here");
+    expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1" } }]);
+  });
+
   it("says when no answer came, and asks nothing of a machine that is away", async () => {
     using screen = mount();
     server.does["stop"] = () => refused(new Error("The connection dropped"));

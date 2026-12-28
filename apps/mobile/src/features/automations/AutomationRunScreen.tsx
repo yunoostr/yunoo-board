@@ -565,6 +565,15 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
                   : gt`This run could not be read.`
           }
         >
+          {cannotBeRead && steps.detail?.run.endedAt === null ? (
+            <StopRun
+              environmentId={environmentId}
+              run={steps.detail.run}
+              isAway={machine.isAway}
+              onStopped={() => {}}
+              onRefresh={steps.refresh}
+            />
+          ) : null}
           {isOver ? null : (
             <Button
               size="compact"
