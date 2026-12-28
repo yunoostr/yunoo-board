@@ -54,8 +54,8 @@ const hold = `yunoo.workflow("hold", { version: 1, payload: Schema.Struct({}), r
   Effect.map(yunoo.wait("go", { returns: Schema.String }), (said) => Option.getOrElse(said, () => "nobody")),
 );
 `;
-const greet = (says: string) => `const { workflow } = yunoo;
-workflow("greet", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
+const greet = (says: string, name = "greet") => `const { workflow } = yunoo;
+workflow("${name}", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
   Effect.succeed(${JSON.stringify(says)}),
 );
 `;
@@ -257,6 +257,24 @@ it.effect(
         const saved = { changed: true, problems: [] };
         assert.deepStrictEqual(yield* definitions.save("greet.ts", greet("hello")), saved);
         assert.equal(yield* fileSystem.readFileString(at("greet.ts")), greet("hello"));
+
+        // A save says which text it was written over. Another one on disk is kept, and shown.
+        const elsewhere = greet("from elsewhere");
+        yield* fileSystem.writeFileString(at("greet.ts"), elsewhere);
+        for (const from of [greet("hello"), ""]) {
+          const over = yield* definitions.save("greet.ts", greet("mine"), from);
+          assert.isFalse(over.changed);
+          assert.equal(over.onDisk, elsewhere);
+          assert.equal(yield* fileSystem.readFileString(at("greet.ts")), elsewhere);
+        }
+        // One deleted meanwhile does not come back unasked.
+        const unasked = yield* definitions.save("never.ts", greet("mine", "never"), "its text");
+        assert.equal(unasked.onDisk, "");
+        assert.isFalse(yield* fileSystem.exists(at("never.ts")));
+        assert.deepStrictEqual(
+          yield* definitions.save("greet.ts", greet("hello"), elsewhere),
+          saved,
+        );
         const greeted = yield* workflows.start("greet", {}, { idempotencyKey: "g" });
         const done = yield* workflows.waitFor(greeted.runId, (run) => run.status === "completed");
         assert.equal(done.result, "hello");

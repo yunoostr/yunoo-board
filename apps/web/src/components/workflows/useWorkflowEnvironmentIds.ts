@@ -45,9 +45,10 @@ const workflowsStartingAtom = Atom.family((asked: EnvironmentId | null) =>
   }),
 );
 
-const workflowsOfferedAtom = Atom.make((get) => {
+/** The connected environments with workflow files to show: they run, or a person can allow them. */
+const workflowFilesEnvironmentIdsAtom = Atom.make((get) => {
   const configs = get(environmentPresentations.serverConfigsAtom);
-  return get(environmentSummaries.connectedEnvironmentIdsAtom).some((id) => {
+  return get(environmentSummaries.connectedEnvironmentIdsAtom).filter((id) => {
     const config = configs.get(id);
     return (
       config?.settings.workflowsEnabled === true ||
@@ -56,9 +57,20 @@ const workflowsOfferedAtom = Atom.make((get) => {
   });
 });
 
-/** Whether the Workflows page has something to show: runs, or files a person can allow there. */
-export function useWorkflowsOffered(): boolean {
-  return useAtomValue(workflowsOfferedAtom);
+export function useWorkflowFilesEnvironmentIds(): ReadonlyArray<EnvironmentId> {
+  return useAtomValue(workflowFilesEnvironmentIdsAtom);
+}
+
+/** The environment whose files open when none is named: one that runs them first, then the main one. */
+const workflowFilesEnvironmentIdAtom = Atom.make((get): EnvironmentId | null => {
+  const primary = get(primaryEnvironmentIdAtom);
+  const running = get(workflowEnvironmentIdsAtom);
+  const ids = running.length > 0 ? running : get(workflowFilesEnvironmentIdsAtom);
+  return ids.find((id) => id === primary) ?? ids[0] ?? null;
+});
+
+export function useWorkflowFilesEnvironmentId(): EnvironmentId | null {
+  return useAtomValue(workflowFilesEnvironmentIdAtom);
 }
 
 /** The connected environments whose server runs workflow files. */

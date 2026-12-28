@@ -7,7 +7,6 @@ import {
   type WorkflowFilesReview,
   type WorkflowReviewedFile,
 } from "@yunoo/contracts";
-import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -189,13 +188,7 @@ export function WorkflowFilesConsent({
               </li>
             )}
             <li>
-              <T>
-                You can stop them at any time in{" "}
-                <Link to="/settings/labs" className="underline underline-offset-2">
-                  Settings → Labs
-                </Link>
-                .
-              </T>
+              <T>You can stop them at any time on this page.</T>
             </li>
           </ul>
         </section>

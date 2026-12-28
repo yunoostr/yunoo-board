@@ -613,29 +613,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
   },
   {
-    id: "workflows-beta",
-    title: msg("Workflows"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
-  },
-  {
-    id: "workflow-skipped-runs",
-    title: msg("Skipped runs kept"),
-    to: "/settings/labs",
-    // Shown only while workflows are on, so search lands on the switch that turns them on.
-    targetId: "workflows-beta",
-    scope: "environment-defaults",
-    searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
-  },
-  {
-    id: "automations-beta",
-    title: msg("Automations"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta automation canvas steps trigger schedule approval inbox")],
-  },
-  {
     id: "prompt-suggestions-beta",
     title: msg("Suggest next prompt"),
     to: "/settings/labs",
@@ -928,6 +905,13 @@ const SETTINGS_SEARCH_ITEMS = [
         "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
       ),
     ],
+  },
+  {
+    id: "workflow-skipped-runs",
+    title: msg("Skipped runs kept"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("automation workflow history retention delete old skipped runs webhook")],
   },
   {
     id: "provider-update-checks",

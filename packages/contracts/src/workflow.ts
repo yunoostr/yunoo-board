@@ -239,6 +239,11 @@ export const WorkflowDefinitionGetInput = Schema.Struct({});
 export const WorkflowDefinitionSaveInput = Schema.Struct({
   name: Schema.String,
   source: Schema.String,
+  /**
+   * The text on disk that `source` was written over, empty for a file that was not there. Another
+   * one on disk refuses the save. A client from before it leaves it out, and always writes.
+   */
+  from: Schema.optionalKey(Schema.String),
 });
 export const WorkflowDefinitionDeleteInput = Schema.Struct({ name: Schema.String });
 export const WorkflowDefinitionChangeResult = Schema.Struct({
@@ -246,6 +251,8 @@ export const WorkflowDefinitionChangeResult = Schema.Struct({
   changed: Schema.Boolean,
   /** Empty when the change is what runs now. With `changed`, why it does not run yet. */
   problems: Schema.Array(WorkflowDefinitionProblem),
+  /** Refused, as the file is no longer the one it was written over: its text now, empty when gone. */
+  onDisk: Schema.optionalKey(Schema.String),
 });
 export type WorkflowDefinitionChangeResult = typeof WorkflowDefinitionChangeResult.Type;
 

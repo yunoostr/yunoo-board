@@ -2,7 +2,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import { type EnvironmentId, type WorkflowDefinitionProblem } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  REPOSITORY_URL,
+  type WorkflowDefinitionProblem,
+} from "@yunoo/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -10,7 +14,7 @@ import {
 import { useBlocker } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
 import { FileCode2Icon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -175,10 +179,14 @@ function Surface({
   const normalizedBaseline = normalizeLineBreaks(baseline);
   const matchesBaseline = (text: string) => normalizeLineBreaks(text) === normalizedBaseline;
   const dirty = edited !== null && !matchesBaseline(edited);
-  const adopt = () => {
-    setBaseline(source);
-    setShown(fileOf(path, source, revision));
+  /** The last save was refused: the file held a text that this editor had not shown. */
+  const [refusedStale, setRefusedStale] = useState(false);
+  // What a refused save found on disk can be newer than the file as it was last read.
+  const adopt = (text = source) => {
+    setBaseline(text);
+    setShown(fileOf(path, text, revision));
     setEdited(null);
+    setRefusedStale(false);
     setProblems([]);
     setStaleAt(null);
   };
@@ -187,8 +195,10 @@ function Surface({
     // With nothing of the person's own in the editor, it follows the file.
     const change = diskChange({ source, baseline, dirty, saving: savingText });
     if (change === "stale") setStaleAt({ source });
-    else if (change === "settle") setStaleAt(null);
-    else if (change === "follow") adopt();
+    else if (change === "settle") {
+      setStaleAt(null);
+      setRefusedStale(false);
+    } else if (change === "follow") adopt();
   }
   // Why a saved file did not run is old news once the server loads it cleanly.
   if (revision !== seenRevision) {
@@ -204,7 +214,12 @@ function Surface({
     const overwrote = staleAt;
     setSavingText(edited);
     setFailure(null);
-    const result = await save({ environmentId, input: { name, source: edited } });
+    setRefusedStale(false);
+    const result = await save({
+      environmentId,
+      // What it replaces: the change on disk the person was shown, or what they started from.
+      input: { name, source: edited, from: overwrote?.source ?? baseline },
+    });
     setSavingText(null);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) setFailure(String(squashAtomCommandFailure(result)));
@@ -212,6 +227,11 @@ function Surface({
     }
     setProblems(result.value.problems);
     setWritten(result.value.changed);
+    const { onDisk: found } = result.value;
+    if (found !== undefined) {
+      setStaleAt({ source: found });
+      setRefusedStale(true);
+    }
     if (!result.value.changed) return;
     setBaseline(edited);
     setStaleAt((now) => staleAfterSave(now, overwrote));
@@ -299,12 +319,24 @@ function Surface({
             </>,
             actions,
           )}
-      {stale ? (
+      {staleAt !== null ? (
         <div role="status" className="flex shrink-0 items-center gap-3 border-b px-4 py-2 text-xs">
           <span className="min-w-0 flex-1 text-muted-foreground">
-            <T>The file changed on disk while you were editing. Saving replaces that change.</T>
+            {refusedStale ? (
+              <T>
+                Not saved: the file changed on disk in the meantime. What you wrote is still here.
+                Saving again replaces that change.
+              </T>
+            ) : (
+              <T>The file changed on disk while you were editing. Saving replaces that change.</T>
+            )}
           </span>
-          <Button size="xs" variant="outline" disabled={saving} onClick={adopt}>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={saving}
+            onClick={() => adopt(staleAt.source)}
+          >
             <T>Load the file and drop my changes</T>
           </Button>
         </div>
@@ -360,6 +392,8 @@ function Surface({
   );
 }
 
+const WORKFLOWS_GUIDE_URL = `${REPOSITORY_URL}/blob/main/docs/user/workflows.md`;
+
 const NEW_FILE = `const { workflow, step, agent, ask, stop } = yunoo;
 
 workflow(
@@ -386,6 +420,7 @@ export default function WorkflowDefinitionEditor({
   isExisting = false,
   onOpen,
   actions,
+  below,
 }: {
   readonly environmentId: EnvironmentId;
   readonly file: string | null;
@@ -395,6 +430,8 @@ export default function WorkflowDefinitionEditor({
   readonly isExisting?: boolean;
   readonly onOpen: (file: string | null) => void;
   readonly actions: HTMLElement | null;
+  /** What follows the list of the files. */
+  readonly below?: ReactNode;
 }) {
   const query = useEnvironmentQuery(
     serverEnvironment.workflowDefinition({ environmentId, input: {} }),
@@ -428,7 +465,7 @@ export default function WorkflowDefinitionEditor({
       return (
         <WorkflowsEmpty
           title={gt`${{ name: away }} is not connected`}
-          description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+          description={gt`Its workflows show again when it reconnects.`}
         />
       );
     }
@@ -556,7 +593,15 @@ export default function WorkflowDefinitionEditor({
                 <code className="font-mono text-foreground">
                   <Var>{directory}</Var>
                 </code>{" "}
-                defines workflows. A change to one is picked up without a restart.
+                defines workflows. A change to one is picked up without a restart.{" "}
+                <a
+                  href={WORKFLOWS_GUIDE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  Read the guide
+                </a>
               </T>
             </p>
             {single || !canChange ? null : naming === null ? (
@@ -624,6 +669,7 @@ export default function WorkflowDefinitionEditor({
               ))}
             </ul>
           )}
+          {below}
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
+import { workflowRunLink } from "~/lib/workflowRunLink";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -460,7 +461,7 @@ export function AutomationInboxDetail(props: {
     workflowRunId !== undefined ? (
       <Button
         variant={isOver ? "outline" : "default"}
-        render={<Link to="/workflows" search={{ env: environmentId, run: workflowRunId }} />}
+        render={<Link {...workflowRunLink(environmentId, { runId: workflowRunId })} />}
       >
         {gt`Open the workflow's run`}
       </Button>

@@ -14,12 +14,15 @@ import { serverEnvironment } from "./server";
 /** What one server that runs workflow files says of them. */
 export interface EnvironmentCodeWorkflows {
   readonly environmentId: EnvironmentId;
+  /** Those its files define, and those they no longer do while a run waits for a person. */
   readonly workflows: ReadonlyArray<CodeWorkflow>;
   readonly state: "loading" | "unread" | "read";
   /** Something is wrong with its files, whether one of them defines a workflow or not. */
   readonly hasFileProblem: boolean;
   /** Its list has the latest run of each workflow. One from an older server stops at a number. */
   readonly hasLatestRuns: boolean;
+  /** A person allowed its files, on a server that says what is in them. */
+  readonly hasFilesReview: boolean;
 }
 
 /** The workflows written in code of each connected server where a person allowed its files. */
@@ -34,10 +37,16 @@ const codeWorkflowsAtom = Atom.make((get) => {
       return [
         {
           environmentId,
-          workflows: snapshot === null ? [] : codeWorkflows(snapshot),
+          workflows:
+            snapshot === null
+              ? []
+              : codeWorkflows(snapshot).filter(
+                  ({ isLoaded, needsYou }) => isLoaded || needsYou !== null,
+                ),
           state: snapshot !== null ? "read" : live._tag === "Failure" ? "unread" : "loading",
           hasFileProblem: snapshot?.definition?.problem != null,
           hasLatestRuns: config.environment.capabilities.workflowHistory === true,
+          hasFilesReview: config.environment.capabilities.workflowFilesConsent === true,
         },
       ];
     },

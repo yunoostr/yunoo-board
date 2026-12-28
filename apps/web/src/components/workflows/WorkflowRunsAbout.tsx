@@ -7,6 +7,7 @@ import type { EnvironmentId, WorkflowRunsAboutInput } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
+import { workflowRunLink } from "../../lib/workflowRunLink";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useWorkflowEnvironmentIds } from "./useWorkflowEnvironmentIds";
@@ -36,8 +37,7 @@ export function WorkflowRunsAbout({
           return (
             <li key={node.run.runId}>
               <Link
-                to="/workflows"
-                search={{ env: environmentId, run: node.run.runId }}
+                {...workflowRunLink(environmentId, node.run)}
                 className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset focus-visible:outline-none"
               >
                 <WorkflowChip name={node.run.workflow} />

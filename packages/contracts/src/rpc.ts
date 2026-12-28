@@ -506,6 +506,8 @@ import {
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
+  AutomationsHeld,
+  AutomationsHeldInput,
   AutomationPublishInput,
   AutomationRpcError,
   AutomationSetEnabledInput,
@@ -824,6 +826,7 @@ export const WS_METHODS = {
   workflowsStopFiles: "workflows.stopFiles",
 
   automationsList: "automations.list",
+  automationsHeld: "automations.held",
   automationsGet: "automations.get",
   automationsCreate: "automations.create",
   automationsUpdateDraft: "automations.updateDraft",
@@ -2867,6 +2870,13 @@ const WsAutomationsListRpc = Rpc.make(WS_METHODS.automationsList, {
   error: AutomationRpcError,
 });
 
+/** The one thing a server with automations off answers of them. */
+const WsAutomationsHeldRpc = Rpc.make(WS_METHODS.automationsHeld, {
+  payload: AutomationsHeldInput,
+  success: AutomationsHeld,
+  error: AutomationRpcError,
+});
+
 const WsAutomationsGetRpc = Rpc.make(WS_METHODS.automationsGet, {
   payload: AutomationGetInput,
   success: Automation,
@@ -3646,6 +3656,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsAllowFilesRpc,
   WsWorkflowsStopFilesRpc,
   WsAutomationsListRpc,
+  WsAutomationsHeldRpc,
   WsAutomationsGetRpc,
   WsAutomationsCreateRpc,
   WsAutomationsUpdateDraftRpc,

@@ -3220,13 +3220,14 @@ export const layerWsRpc = (
             .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
         [WS_METHODS.workflowsGetDefinition]: (_input) => workflowDefinitions.read,
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
-          workflowDefinitions.save(input.name, input.source),
+          workflowDefinitions.save(input.name, input.source, input.from),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
         [WS_METHODS.workflowsReviewFiles]: (_input) => workflowFilesConsent.review,
         // The one place the consent is given: a person's client session, behind the scope.
         [WS_METHODS.workflowsAllowFiles]: (input) => workflowFilesConsentWrites.allow(input.digest),
         [WS_METHODS.workflowsStopFiles]: (_input) => workflowFilesConsentWrites.stop,
         [WS_METHODS.automationsList]: (_input) => automationRuns.list,
+        [WS_METHODS.automationsHeld]: (_input) => automations.held,
         [WS_METHODS.automationsGet]: (input) => automations.get(input),
         [WS_METHODS.automationsNames]: (input) => automations.names(input),
         [WS_METHODS.automationsCreate]: (input) => automations.create(input),

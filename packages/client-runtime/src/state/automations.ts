@@ -1,4 +1,5 @@
 import {
+  type AutomationsHeld,
   type AutomationSummary,
   type EnvironmentId,
   type WorkflowRunsSnapshot,
@@ -6,6 +7,8 @@ import {
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { mFallback, msg, part, plural } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { type EnvironmentRpcInput, runStream } from "../rpc/client.ts";
@@ -21,6 +24,59 @@ import {
 export interface EnvironmentAutomation {
   readonly environmentId: EnvironmentId;
   readonly automation: AutomationSummary;
+}
+
+const NAMES_SHOWN = 8;
+
+/** What goes on by itself once the automations of a server run again, a sentence each. */
+export function automationsHeldText(
+  { active, unfinishedRuns, waitingStarts }: AutomationsHeld,
+  resolve: M = mFallback,
+): ReadonlyArray<string> {
+  const names = active.slice(0, NAMES_SHOWN).map(({ name }) => name);
+  const list = [...names, ...(active.length > names.length ? ["…"] : [])].join(", ");
+  const said = [
+    ...(active.length === 0
+      ? []
+      : [
+          resolve(
+            msg`${plural(
+              { count: active.length },
+              {
+                one: part`${{ count: active.length }} automation is on: ${{ names: list }}.`,
+                other: part`${{ count: active.length }} automations are on: ${{ names: list }}.`,
+              },
+            )}`,
+          ),
+        ]),
+    ...(unfinishedRuns === 0
+      ? []
+      : [
+          resolve(
+            msg`${plural(
+              { count: unfinishedRuns },
+              {
+                one: part`${{ count: unfinishedRuns }} unfinished run goes on where it stopped.`,
+                other: part`${{ count: unfinishedRuns }} unfinished runs go on where they stopped.`,
+              },
+            )}`,
+          ),
+        ]),
+    ...(waitingStarts === 0
+      ? []
+      : [
+          resolve(
+            msg`${plural(
+              { count: waitingStarts },
+              {
+                one: part`${{ count: waitingStarts }} start that was waiting its turn goes ahead.`,
+                other: part`${{ count: waitingStarts }} starts that were waiting their turn go ahead.`,
+              },
+            )}`,
+          ),
+        ]),
+  ];
+  return said.length > 0 ? said : [resolve(msg("None is on: restarting them starts nothing."))];
 }
 
 /** Whether a run is over, or stopped on a step, as text. */
@@ -43,6 +99,11 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       label: "environment-data:automations:list",
       tag: WS_METHODS.automationsList,
       refreshIntervalMs: 30_000,
+    }),
+    held: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:held",
+      tag: WS_METHODS.automationsHeld,
+      staleTimeMs: 0,
     }),
     // A command, not a cached query: the editor always opens on what the server has now.
     read: createEnvironmentRpcCommand(runtime, {

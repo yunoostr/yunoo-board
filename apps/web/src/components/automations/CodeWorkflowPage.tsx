@@ -1,6 +1,7 @@
 import { Link, linkOptions, Navigate } from "@tanstack/react-router";
 import {
   allWorkflowRunNodes,
+  type CodeWorkflow,
   codeWorkflows,
   groupWorkflowRuns,
   isAutomationWorkflow,
@@ -44,6 +45,7 @@ import {
   useWorkflowsStarting,
 } from "../workflows/useWorkflowEnvironmentIds";
 import { WorkflowFilesConsent } from "../workflows/WorkflowFilesConsent";
+import { WorkflowFilesStop } from "../workflows/WorkflowFilesStop";
 import { LinkedViewer, showsReference } from "../workflows/WorkflowLinkedViewer";
 import {
   activeWorkflowPaneTab,
@@ -56,6 +58,7 @@ import { PHRASE, useMoments } from "./automationRunText";
 import { type CodeWorkflowSearch, fileDefining, historyRun } from "./codeWorkflow.logic";
 import { useCodeRunLine, useCodeWorkflowLine } from "./codeWorkflowText";
 import { HistoryLines, HistoryPages, HistoryPanel } from "./HistoryPages";
+import { WorkflowFileName, WorkflowFilesMachine } from "./WorkflowFilesHeader";
 
 // The editor brings the code view's highlighter with it, which the runs have no use for.
 const WorkflowDefinitionEditor = lazy(() => import("../workflows/WorkflowDefinitionEditor"));
@@ -141,6 +144,45 @@ function CodeWorkflowHistory(props: {
         empty={empty}
       />
     </HistoryPanel>
+  );
+}
+
+/** The workflows no file defines any more: what is left of each is its history. */
+function WorkflowsWithoutFile(props: {
+  readonly environmentId: EnvironmentId;
+  readonly workflows: ReadonlyArray<CodeWorkflow>;
+}) {
+  const line = useCodeWorkflowLine();
+  if (props.workflows.length === 0) return null;
+  return (
+    <section aria-labelledby="workflows-without-file" className="space-y-2 pt-3">
+      <h2 id="workflows-without-file" className="text-sm font-medium">
+        <T context="workflows whose file is gone">Without a file</T>
+      </h2>
+      <p className="text-xs text-muted-foreground">
+        <T>Nothing starts these workflows any more. Their history stays.</T>
+      </p>
+      <ul className="divide-y rounded-lg border">
+        {props.workflows.map((code) => (
+          <li key={code.workflow.name}>
+            <Link
+              to="/automations/$environmentId/code"
+              params={{ environmentId: props.environmentId }}
+              search={{ workflow: code.workflow.name, history: true }}
+              className="flex w-full items-center gap-3 px-3 py-2.5 text-start hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <HistoryIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-mono text-sm">{code.workflow.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {line(code, false).text}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -326,10 +368,14 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const { live, node, nodes, runId, unlisted } = useShownRun(environmentId, search, isOn);
   const name = node?.run.workflow ?? search.workflow;
-  const code =
-    live.data === null
-      ? undefined
-      : codeWorkflows(live.data).find(({ workflow }) => workflow.name === name);
+  const codes = live.data === null ? [] : codeWorkflows(live.data);
+  const code = codes.find(({ isLoaded, workflow }) => isLoaded && workflow.name === name);
+  const withoutFile = (
+    <WorkflowsWithoutFile
+      environmentId={environmentId}
+      workflows={codes.filter(({ isLoaded }) => !isLoaded)}
+    />
+  );
   const isEditing = search.file !== undefined || search.files === true;
   // An older server does not say which file a workflow is in; its files do.
   const definitions = useEnvironmentQuery(
@@ -416,10 +462,15 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
   const body = ((): ReactNode => {
     if (isEditing && isOn && cannotRead) {
       return (
-        <WorkflowsEmpty
-          title={gt`The code cannot be shown`}
-          description={<T>This connection cannot read the files of this machine.</T>}
-        />
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+          <WorkflowsEmpty
+            title={gt`The code cannot be shown`}
+            description={<T>This connection cannot read the files of this machine.</T>}
+          />
+          {search.file !== undefined ? null : (
+            <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">{withoutFile}</div>
+          )}
+        </div>
       );
     }
     // An open file stays open while its machine is away, so a draft in it is not lost.
@@ -447,6 +498,7 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
               )
             }
             actions={actions}
+            below={withoutFile}
           />
         </Suspense>
       );
@@ -473,13 +525,7 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
         <WorkflowsEmpty
           title={gt`Workflows are off`}
           description={
-            <T>
-              Turn them on for this server in{" "}
-              <Link to="/settings/labs" className="underline underline-offset-2">
-                Settings → Labs
-              </Link>
-              .
-            </T>
+            <T>Update Yunoo on this machine to read its workflow files and allow them.</T>
           }
         />
       );
@@ -581,9 +627,11 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
               <>
                 <WorkspaceBreadcrumbSeparator />
                 <WorkspaceBreadcrumbItem current className="shrink">
-                  <WorkspaceBreadcrumbText className="font-mono">
-                    {search.file}
-                  </WorkspaceBreadcrumbText>
+                  <WorkflowFileName
+                    environmentId={environmentId}
+                    file={search.file}
+                    canRead={isOn && !cannotRead}
+                  />
                 </WorkspaceBreadcrumbItem>
               </>
             ) : node === undefined || isEditing ? null : (
@@ -598,6 +646,12 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
             )}
           </WorkspaceBreadcrumb>
           <div className="ms-auto flex shrink-0 items-center gap-2">
+            {search.files !== true || search.file !== undefined ? null : (
+              <>
+                <WorkflowFilesMachine environmentId={environmentId} />
+                {isRunning ? <WorkflowFilesStop environmentId={environmentId} /> : null}
+              </>
+            )}
             {search.file === undefined ? null : (
               <div ref={setActions} className="flex shrink-0 items-center gap-2" />
             )}

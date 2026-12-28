@@ -395,7 +395,7 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
-  it.effect("refuses everything while the Labs setting is off", () =>
+  it.effect("refuses everything while they are off", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
       assert.strictEqual(yield* failureTag(automations.list), "AutomationsDisabledError");

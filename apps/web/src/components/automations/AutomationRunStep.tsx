@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { workflowRunLink } from "~/lib/workflowRunLink";
 import {
   AUTOMATION_TRIGGER_ID,
   type AutomationId,
@@ -364,7 +365,7 @@ export function AutomationRunStep(props: {
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);
   const runLink = (runId: string) => (
-    <Link to="/workflows" search={{ env: props.environmentId, run: runId }} className={LINK}>
+    <Link {...workflowRunLink(props.environmentId, { runId })} className={LINK}>
       {gt`Open the workflow's run`}
       <ArrowUpRightIcon aria-hidden className="size-3.5" />
     </Link>
