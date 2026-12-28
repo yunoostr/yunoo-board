@@ -304,7 +304,11 @@ const addStep = Effect.fnUntraced(function* (
             ],
     },
   });
-  yield* automations.publish({ id, baseVersion: publishedVersion, revision: saved.draft.revision });
+  yield* automations.publish({
+    id,
+    baseVersion: publishedVersion,
+    revision: saved.draft?.revision ?? -1,
+  });
 });
 const automationOf = (taskId: string) =>
   Effect.flatMap(Automations.Automations, ({ tasks }) => tasks.get(taskId)).pipe(
@@ -865,7 +869,7 @@ const editTask = Effect.fnUntraced(function* (
     {
       id,
       baseVersion: publishedVersion,
-      revision: saved.draft.revision,
+      revision: saved.draft?.revision ?? -1,
       ...(agreed === undefined ? {} : { agreed }),
     },
     true,

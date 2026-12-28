@@ -31,6 +31,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 const CHANGES = [
   WS_METHODS.automationsCreate,
   WS_METHODS.automationsUpdateDraft,
+  WS_METHODS.automationsRestartDraft,
   WS_METHODS.automationsPublish,
   WS_METHODS.automationsSetEnabled,
   WS_METHODS.automationsDelete,

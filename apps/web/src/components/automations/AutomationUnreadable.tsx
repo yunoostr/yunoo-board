@@ -16,25 +16,33 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { useUnreadText } from "./automationUnreadText";
 
 /** In place of the canvas of an automation nobody can read: why, and what is left to do. */
 export function AutomationUnreadable(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
+  /** Opens it once its draft was made anew; null when its published version cannot be read either. */
+  readonly onRestarted: (() => void) | null;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
-  const { environmentId } = props;
+  const unreadText = useUnreadText();
+  const { environmentId, onRestarted } = props;
   const id = AutomationId.make(props.automationId);
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const remove = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
+  const restart = useAtomCommand(automationEnvironment.restartDraft, { reportFailure: false });
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const summary = listed.data?.automations.find((each) => each.id === id);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"delete" | "restart" | null>(null);
 
   const why = (automation: AutomationSummary) => {
+    if (onRestarted !== null && automation.cannotStart !== undefined) {
+      return gt`The changes you were making to it can no longer be read, so it cannot be opened. It cannot start either.`;
+    }
     // What runs is another version than the one being changed: it can be sound all the same.
     if (automation.publishedVersion === null || automation.cannotStart !== undefined) {
       return gt`Its steps can no longer be read, so it cannot start, nor be changed.`;
@@ -43,9 +51,27 @@ export function AutomationUnreadable(props: {
       ? gt`The changes you were making to it can no longer be read, so it cannot be opened. It still runs as you last applied it.`
       : gt`The changes you were making to it can no longer be read, so it cannot be opened. It is paused.`;
   };
+  const askThenRestart = async (automation: AutomationSummary, onDone: () => void) => {
+    setBusy(true);
+    setFailed(null);
+    const costs = [
+      gt`The changes you were making to it are replaced and cannot be had back. The version you last applied does not change.`,
+      unreadText.updateFirst,
+    ];
+    const sure = await (requestConfirmDialog(
+      `${gt`Start “${{ name: automation.name }}” again from the version you last applied?`}\n${costs.join("\n")}`,
+      { variant: "destructive", confirmLabel: gt`Start again` },
+    ) ?? Promise.resolve(false));
+    if (sure) {
+      const result = await restart({ environmentId, input: { id } });
+      if (result._tag === "Success") return onDone();
+      setFailed("restart");
+    }
+    setBusy(false);
+  };
   const askThenDelete = async (automation: AutomationSummary) => {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     const starts = (automation.heldStarts ?? 0) + (automation.waitingCalls ?? 0);
     const costs = [
       gt`Its steps, its settings and its history will be gone.`,
@@ -55,13 +81,13 @@ export function AutomationUnreadable(props: {
       gt`This cannot be undone.`,
     ];
     const sure = await (requestConfirmDialog(
-      `${gt`Delete “${{ name: automation.name }}”?`}\n${costs.filter(Boolean).join(" ")}`,
+      `${gt`Delete “${{ name: automation.name }}”?`}\n${costs.filter(Boolean).join(" ")}\n${unreadText.updateFirst}`,
       { variant: "destructive", confirmLabel: gt`Delete` },
     ) ?? Promise.resolve(false));
     if (sure) {
       const result = await remove({ environmentId, input: { id } });
       if (result._tag === "Success") return void navigate({ to: "/automations" });
-      setFailed(true);
+      setFailed("delete");
     }
     setBusy(false);
   };
@@ -82,15 +108,23 @@ export function AutomationUnreadable(props: {
   return (
     <div className="flex max-w-md flex-col items-center gap-3 px-6 text-center">
       <h1 className="text-base font-medium wrap-anywhere">{summary.name}</h1>
-      <p className="text-sm text-muted-foreground">
-        {/* Made by a newer Yunoo, it reads again once this one is as new. */}
-        {`${why(summary)} ${gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`}`}
-      </p>
+      <p className="text-sm text-muted-foreground">{`${why(summary)} ${unreadText.updateFirst}`}</p>
       {mayWrite ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {gt`Otherwise, you can delete it and make it again.`}
+            {onRestarted === null
+              ? gt`Otherwise, you can delete it and make it again.`
+              : gt`Otherwise, you can start again from the version you last applied, or delete it.`}
           </p>
+          {onRestarted === null ? null : (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => void askThenRestart(summary, onRestarted)}
+            >
+              <T>Start again from the version you last applied</T>
+            </Button>
+          )}
           <Button
             size="sm"
             variant="destructive-outline"
@@ -101,9 +135,11 @@ export function AutomationUnreadable(props: {
           </Button>
         </>
       ) : null}
-      {failed ? (
+      {failed !== null ? (
         <p role="alert" className="text-sm text-destructive-foreground">
-          {gt`It could not be deleted.`}
+          {failed === "delete"
+            ? gt`It could not be deleted.`
+            : gt`It could not be started again from that version. Try again.`}
         </p>
       ) : null}
     </div>
