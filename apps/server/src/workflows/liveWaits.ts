@@ -5,6 +5,7 @@
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import type * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Schema from "effect/Schema";
@@ -25,6 +26,21 @@ const atWork = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Workflow.wrapActivityResult(effect, () => false);
 /** Once nothing in the body is at work. */
 const idle = Workflow.wrapActivityResult(Effect.void, () => true);
+
+/**
+ * Cuts the whole body, as the engine does. Cut alone, a wait's branch leaves the body going on when
+ * its author raced it, or awaits it in a fiber of its own.
+ */
+const cut = (
+  instance: WorkflowEngine.WorkflowInstance["Service"],
+  body: Fiber.Fiber<unknown, unknown>,
+) =>
+  Effect.suspend(() => {
+    // First: the body may end during the call, and reads there that it is only suspended.
+    instance.suspended = true;
+    body.interruptUnsafe();
+    return Workflow.suspend(instance);
+  });
 
 const make = () => {
   const runs = new Map<string, Waiting>();
@@ -63,10 +79,11 @@ const make = () => {
             return Deferred.succeed(changed, undefined);
           }),
       ),
-    /** Waits for `deferred`. A run that `isOver` by the time it ends stops there instead. */
+    /** Waits for `deferred` in `body`. A run that `isOver` by the time it ends stops there instead. */
     until: Effect.fnUntraced(function* <A extends Schema.Constraint, E extends Schema.Constraint>(
       deferred: DurableDeferred.DurableDeferred<A, E>,
       isOver: Effect.Effect<boolean>,
+      body: Fiber.Fiber<unknown, unknown>,
     ) {
       const engine = yield* WorkflowEngine.WorkflowEngine;
       const instance = yield* WorkflowEngine.WorkflowInstance;
@@ -83,7 +100,7 @@ const make = () => {
             wait.seen = run.version;
             const end = yield* atWork(engine.deferredResult(deferred));
             if (Option.isSome(end)) {
-              if (looks > 0 && (yield* atWork(isOver))) return yield* Workflow.suspend(instance);
+              if (looks > 0 && (yield* atWork(isOver))) return yield* cut(instance, body);
               return yield* end.value;
             }
             while (wait.seen === run.version) {
@@ -91,13 +108,14 @@ const make = () => {
               yield* run.saving > 0 ? changed : Effect.raceFirst(changed, idle);
               if (
                 run.saving === 0 &&
+                // A step may have begun since `idle` ended, before this fiber had its turn.
                 instance.activityState.count === 0 &&
                 [...run.waits].every((each) => each.seen === run.version)
               ) {
                 // In one go with the check: an end saved from here on finds the run asleep, or
                 // going to sleep, and the engine wakes it for any name it has here.
                 for (const { name } of run.waits) instance.awaitedDeferreds.set(name, 1);
-                return yield* Workflow.suspend(instance);
+                return yield* cut(instance, body);
               }
             }
           }

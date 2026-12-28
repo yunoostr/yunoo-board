@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -97,6 +98,8 @@ export class RunContext extends Context.Service<
     readonly inFlight: InFlight;
     /** What its body waits for, without the steps beside the wait being cut when it ends. */
     readonly waits: LiveWaits["Service"];
+    /** What the body runs in, for a wait to end all of it. */
+    readonly body: Fiber.Fiber<unknown, unknown>;
     /** Have the engine see the agent turn behind the open wait `wait` through, and wake it. */
     readonly watchTurn: (wait: string) => Effect.Effect<void>;
     /** Queue the wait `name` for a place in `pool`, which wakes it once it has one. */
@@ -457,6 +460,7 @@ export const heard = <A extends Schema.Constraint, E extends Schema.Constraint>(
   run.waits.until(
     deferred,
     Effect.map(run.store.run(run.runId), (row) => row?.ended_at != null),
+    run.body,
   );
 
 const sleptFor = Effect.fnUntraced(function* (
@@ -1515,6 +1519,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             secrets,
             inFlight: link.inFlight,
             waits: yield* LiveWaits,
+            body: yield* Effect.withFiber((fiber) => Effect.succeed(fiber)),
             watchTurn: Effect.fn("RunContext.watchTurn")(function* (wait: string) {
               if (link.current !== undefined) yield* link.current.watchTurn(runId, wait);
             }),

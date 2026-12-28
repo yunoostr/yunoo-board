@@ -333,23 +333,78 @@ it.effect("a step goes on as a second look beside it comes", () => {
   );
 });
 
-it.effect("a run stopped during a step cuts it as the delay beside it ends", () =>
-  running(
-    ({ say, work }) =>
-      beside(
-        step("work", text, work),
-        Effect.andThen(sleep("nap", "10 seconds"), step("next", text, Effect.as(say("next"), ""))),
-      ),
-    Effect.fnUntraced(function* ({ did, release, runId, workflows }) {
-      yield* workflows.cancel(runId);
-      yield* Effect.sleep("1 minute");
-      assert.deepStrictEqual(did, ["work begins", "work cut"]);
-      yield* release;
-      yield* Effect.sleep("10 minutes");
-      assert.deepStrictEqual(did, ["work begins", "work cut"]);
-    }),
-  ),
+// The test clock does not wait for what the run stores, so there is room around each moment.
+const nap = sleep("nap", "20 minutes");
+/** Ways to write a step beside a wait, some of which go on when only the wait's branch is cut. */
+const combined: ReadonlyArray<{
+  readonly name: string;
+  readonly both: (
+    work: Effect.Effect<unknown, never, InRun>,
+  ) => Effect.Effect<unknown, never, InRun>;
+}> = [
+  { name: "beside it", both: (work) => beside(work, nap) },
+  { name: "it is raced with", both: (work) => Effect.race(work, nap) },
+  { name: "it is raced with first", both: (work) => Effect.raceFirst(work, nap) },
+  {
+    name: "beside it, whatever becomes of it,",
+    both: (work) => beside(work, Effect.ignoreCause(nap)),
+  },
+  {
+    name: "beside it, in a fiber of its own,",
+    both: (work) => beside(work, Effect.flatMap(Effect.forkChild(nap), Fiber.await)),
+  },
+];
+it.effect.each(combined)(
+  "a run stopped during a step cuts it as the delay $name ends",
+  ({ both }) =>
+    running(
+      ({ say, work }) =>
+        Effect.andThen(
+          both(step("work", text, work)),
+          step("next", text, Effect.as(say("next"), "")),
+        ),
+      Effect.fnUntraced(function* ({ did, release, runId, workflows }) {
+        // Until the delay has begun too, wherever its body runs it.
+        yield* Effect.sleep("5 minutes");
+        yield* workflows.cancel(runId);
+        yield* Effect.sleep("20 minutes");
+        assert.deepStrictEqual(did, ["work begins", "work cut"]);
+        yield* release;
+        yield* Effect.sleep("10 minutes");
+        assert.deepStrictEqual(did, ["work begins", "work cut"]);
+      }),
+    ),
 );
+
+it.effect("a run goes to sleep whatever its body makes of a wait that is cut", () => {
+  const did: Array<string> = [];
+  const say = (what: string) => Effect.sync(() => (did.push(what), ""));
+  let waits: LiveWaits["Service"] | undefined;
+  const flow = workflow("flow", { version: 1, payload: Schema.Struct({}) }, () =>
+    Effect.gen(function* () {
+      ({ waits } = yield* RunContext);
+      yield* say("replay");
+      yield* Effect.race(
+        Effect.flatMap(Effect.forkChild(go), Fiber.await),
+        // Nothing the engine knows of: it would keep the body from ending.
+        Effect.never,
+      );
+      yield* step("next", text, say("next"));
+    }),
+  );
+  return serving(
+    [flow],
+    Effect.fnUntraced(function* (workflows) {
+      const { runId } = yield* workflows.start("flow", {}, { idempotencyKey: "a" });
+      yield* Effect.sleep("1 minute");
+      assert.deepStrictEqual([did, waits?.size()], [["replay"], 0]);
+      yield* workflows.signal({ runId, wait: "go" }, "on", { id: "s" });
+      const run = yield* workflows.waitFor(runId, isOver);
+      assert.strictEqual(run.status, "completed");
+      assert.deepStrictEqual(did, ["replay", "replay", "next"]);
+    }),
+  );
+});
 
 it.effect("a run that is over, paused or asleep leaves nothing of its waits in memory", () => {
   let waits: LiveWaits["Service"] | undefined;

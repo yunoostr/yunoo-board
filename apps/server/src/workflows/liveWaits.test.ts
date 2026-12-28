@@ -46,13 +46,11 @@ const replaying = <A, E>(
       instance,
       reads: () => reads,
       waiting: (deferred, isOver = Effect.succeed(false)) =>
-        waits
-          .until(deferred, isOver)
-          .pipe(
-            Effect.provideService(WorkflowEngine.WorkflowInstance, instance),
-            Effect.provideService(WorkflowEngine.WorkflowEngine, counted),
-            Effect.forkChild({ startImmediately: true }),
-          ),
+        Effect.withFiber((body) => waits.until(deferred, isOver, body)).pipe(
+          Effect.provideService(WorkflowEngine.WorkflowInstance, instance),
+          Effect.provideService(WorkflowEngine.WorkflowEngine, counted),
+          Effect.forkChild({ startImmediately: true }),
+        ),
       end: ({ name }) =>
         engine.deferredDone(go, {
           workflowName: flow._tag,
