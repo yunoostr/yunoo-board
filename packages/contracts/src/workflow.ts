@@ -538,6 +538,12 @@ export const WorkflowRunCancelInput = Schema.Struct({
   pausedAt: Schema.optional(Schema.String),
 });
 
+/** Its owner says that the agent of this step, which may still be at work, has stopped. */
+export const WorkflowStepStoppedInput = Schema.Struct({
+  runId: Schema.String,
+  step: Schema.String,
+});
+
 /** Nothing was done: the run went on from the pause it was asked for, or ended since. */
 export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnError>()(
   "WorkflowMovedOnError",
@@ -545,6 +551,16 @@ export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnErro
 ) {
   override get message(): string {
     return "The run went on in the meantime, so nothing was done.";
+  }
+}
+
+/** The step stays open: a turn its owner cannot know of may be starting, and is stopped first. */
+export class WorkflowStepStartingError extends Schema.TaggedError<WorkflowStepStartingError>()(
+  "WorkflowStepStartingError",
+  {},
+) {
+  override get message(): string {
+    return "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.";
   }
 }
 

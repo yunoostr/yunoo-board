@@ -186,6 +186,14 @@ export class Workflows extends Context.Service<
       at?: AtPause,
     ) => Effect.Effect<boolean, WorkflowError>;
     /**
+     * Take its owner's word that the agent of a cancelled run's step has stopped: the step closes,
+     * and its machine is no longer asked.
+     */
+    readonly sayStopped: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<WorkflowStore.StopSaid, WorkflowError>;
+    /**
      * Cancel a run only while it waits for its workflow's `concurrency` to let it in: true once it
      * is cancelled. One that was let in, or that waits for nobody, goes on and gives false.
      */
@@ -311,6 +319,7 @@ export const disabled = Workflows.of({
   answer: refuse,
   resume: refuse,
   cancel: refuse,
+  sayStopped: refuse,
   cancelQueued: refuse,
   withdraw: refuse,
   get: Effect.fn("Workflows.get")(function* (runId) {
@@ -376,6 +385,7 @@ export const off = Workflows.of({
   answer: refuseOff,
   resume: refuseOff,
   cancel: refuseOff,
+  sayStopped: refuseOff,
   cancelQueued: refuseOff,
   withdraw: refuseOff,
   get: refuseOff,

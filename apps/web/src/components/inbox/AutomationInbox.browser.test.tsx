@@ -1289,6 +1289,9 @@ it("says which machine a run waits for in the app's own words, and nothing of wh
     .element(screen.getByRole("heading", { name: /^Waiting for Studio, which is off/ }))
     .toBeVisible();
   await screen.rerender(detail({ ...waits, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect
+    .element(screen.getByRole("heading", { name: "A run waited for Studio, which was off." }))
+    .toBeVisible();
   await expect.element(screen.getByText("This message is put away.")).toBeVisible();
 });
 
@@ -1315,12 +1318,16 @@ it("says where a bot may still be at work, how to stop it, and that a person sai
   await expect
     .element(screen.getByRole("link", { name: "See the run" }))
     .toHaveAttribute("href", "/automations/env/auto-1/runs/run-1");
-  await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "The bot has stopped, close the step" }))
+    .toBeVisible();
   const toLookAt = { machine: "Mac", stepTitle: "", notAsked: true };
   await screen.rerender(detail({ ...working, mayStillWork: toLookAt } as AutomationInboxItem));
   await expect.element(screen.getByText(/Open that thread on Mac/)).toBeVisible();
   await expect.element(screen.getByText(/asks again by itself/)).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "The bot has stopped, close the step" }))
+    .toBeVisible();
   // In a workflow that the automation started, its run is on another page.
   const workflow = { name: "ship", runId: "child-1" };
   const inWorkflow = { machine: "Mac", stepTitle: "write", workflow };
@@ -1333,7 +1340,9 @@ it("says where a bot may still be at work, how to stop it, and that a person sai
     .toHaveAttribute("href", "/workflows?env=env&run=child-1");
   await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
   await screen.rerender(detail({ ...working, doneAt: "2026-12-23T11:00:00.000Z" }));
-  await expect.element(screen.getByText("The bot has stopped, or you said it has.")).toBeVisible();
+  await expect
+    .element(screen.getByText("The step is closed: the bot has stopped, or you said it has."))
+    .toBeVisible();
 });
 
 it("says that the description of what started a run could not be read, and why", async () => {

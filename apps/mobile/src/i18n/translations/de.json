@@ -11159,6 +11159,11 @@
   ],
   "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
+  "63efce655ee576e9": "Der Schritt konnte nicht geschlossen werden",
+  "9c4f119bf34184d8": "Die Arbeit ist gestoppt, Schritt schließen",
+  "3db4dbfbb67b3ff2": "Dieser Schritt war schon geschlossen. So steht es jetzt um den Lauf.",
+  "592bd9a142a6e2be": "Der Bot ist gestoppt, Schritt schließen",
+  "adcac8eb5d307925": "Der Schritt ist geschlossen: Der Bot ist gestoppt, oder du hast das angegeben.",
   "6d7fffa28578a614": ["wartet auf ", ["machine"], ", der Rechner ist aus"],
   "458d08077674d2a1": [
     "Wartet auf ",
@@ -12167,7 +12172,6 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "c728c3edc2017399": "Es kam keine Antwort zurück: deine Wahl ist vielleicht angekommen. Du kannst gefahrlos noch einmal wählen, es zählt nur die erste empfangene Wahl.",
   "d21029ee04664d68": "Sie wurde nicht abgelegt. Versuch es noch einmal.",
-  "a45ce028110cf674": "Der Bot ist gestoppt",
   "d27377e3d05dde53": "Ablegen",
   "5294a6e0cc28ce36": "Das geht an einem Computer.",
   "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
@@ -12230,7 +12234,6 @@
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
   "ab4993bda49324a2": "Diese Nachricht ist abgelegt: Ihre Ausführungen gingen weiter oder wurden gestoppt, oder du hast sie abgelegt.",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
-  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
   "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
@@ -14860,5 +14863,11 @@
     "“ arbeitet vielleicht noch auf ",
     ["machine"]
   ],
-  "92c6a06c0a215c51": "Der Lauf war schon beendet: Es gab nichts mehr zu stoppen."
+  "92c6a06c0a215c51": "Der Lauf war schon beendet: Es gab nichts mehr zu stoppen.",
+  "6fed4b9c37c93e09": [
+    "Ein Lauf hat auf ",
+    ["machine"],
+    " gewartet, der Rechner war ausgeschaltet."
+  ],
+  "87a6032405b3794d": "Der Bot dieses Schritts startet dort möglicherweise gerade, deshalb wurde der Schritt nicht geschlossen. Versuchen Sie es in einer Minute erneut."
 }

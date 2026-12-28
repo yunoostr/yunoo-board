@@ -188,16 +188,18 @@ it.effect("a bot that may still be at work is told apart from the failures of it
     assert.deepStrictEqual(yield* atWork, ["i1:say:stop", "i2:say:stop"]);
     assert.deepStrictEqual(yield* open, ["i4 x2"]);
 
-    // "The bot has stopped" says it of this one, and of nothing else.
+    // "The bot has stopped" is about this one, and nothing else.
+    assert.deepStrictEqual(yield* inbox.inDoubt(["i1:say:stop", "i3::failed"]), [
+      { id: "i1:say:stop", runId: "i1", step: "say" },
+    ]);
     yield* putAway("i1:say:stop");
+    assert.deepStrictEqual(yield* inbox.inDoubt(["i1:say:stop"]), []);
     assert.deepStrictEqual(yield* atWork, ["i2:say:stop"]);
     assert.deepStrictEqual(yield* open, ["i4 x2"]);
-    assert.deepStrictEqual(yield* sql`SELECT run_id AS "run" FROM workflow_marks`, [{ run: "i1" }]);
 
     yield* putAway("i3::failed");
     assert.deepStrictEqual(yield* open, []);
     assert.deepStrictEqual(yield* atWork, ["i2:say:stop"]);
-    assert.lengthOf(yield* sql`SELECT run_id FROM workflow_marks`, 1);
   }).pipe(Effect.provide(layer)),
 );
 
@@ -256,10 +258,10 @@ it.effect("a bot of a workflow that an automation started is told by that automa
     );
     assert.notInclude(known[0]?.text, "Look at its thread");
 
-    yield* putAway(known[0]!.id);
-    assert.deepStrictEqual(yield* sql`SELECT run_id AS "run", name FROM workflow_marks`, [
-      { run: "test-1", name: "stop-said:write" },
+    assert.deepStrictEqual(yield* inbox.inDoubt([known[0]!.id]), [
+      { id: known[0]!.id, runId: "test-1", step: "write" },
     ]);
+    yield* putAway(known[0]!.id);
     const [put] = yield* isLeft(JSON.stringify({ ...failure, notAsked: true }));
     assert.isNotNull(put?.doneAt);
     assert.deepStrictEqual(put?.mayStillWork, mayStillWork);
