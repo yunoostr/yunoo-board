@@ -675,8 +675,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     Layer.provide(Layer.merge(NodeCrypto.layer, BotMailTestkit.layerWithoutChains)),
     Layer.provide(layerBoxThreads),
-    Layer.provide(layerBoxLaunches),
-    Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
+    Layer.provide(Layer.merge(layerBoxLaunches, Layer.mock(ThreadQueue.ThreadQueue)({}))),
     Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
     Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
     Layer.provide(
