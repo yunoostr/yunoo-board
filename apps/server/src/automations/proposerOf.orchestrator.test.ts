@@ -74,6 +74,7 @@ import { backgroundWorkNotification } from "@yunoo/provider-core/server/notifica
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadQueue from "../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
@@ -188,6 +189,7 @@ const layerTools = Layer.mergeAll(
       Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
       Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadQueue.ThreadQueue)({}),
       Layer.mock(ThreadSearch.ThreadSearch)({}),
       Layer.mock(ProjectService.ProjectService)({}),
       Layer.mock(GitVcsDriver.GitVcsDriver)({}),
