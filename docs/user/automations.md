@@ -27,7 +27,7 @@ If the workflow is renamed or deleted later, or the workflow files are stopped, 
 
 ## An info will be empty
 
-A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place.
+A step can use an info that what starts the automation never gives, such as the title of an issue in an automation that starts every morning. The editor names the step, and the step names the info. Take it out, or choose another start. You can also leave it: the automation runs, with nothing in its place. Such a step has a circled “i” on the canvas. A step with a triangle is what keeps the automation from being turned on: **Turn on** then names each one, with what it lacks.
 
 ## Automations are stopped
 

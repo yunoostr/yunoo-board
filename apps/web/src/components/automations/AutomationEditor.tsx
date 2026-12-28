@@ -734,10 +734,20 @@ export function Editor(props: {
       if (theirs && failure.problems.some(({ code }) => code === "missingKey")) {
         setSelected(AUTOMATION_TRIGGER_ID);
       }
-      return setError(
-        [...new Set(failure.problems.map(problemText))].join(" ") ||
-          gt`It cannot run like this yet.`,
+      // One line for each step that holds it back, by its name.
+      const lines = new Map(
+        failure.problems.map((problem) => {
+          const { step } = problem;
+          const said = problemText(problem);
+          const isNamed =
+            step === AUTOMATION_TRIGGER_ID || graph.steps.some((each) => each.id === step);
+          return [
+            `${step}:${said}`,
+            isNamed ? gt`${{ name: stepName(step) }}: ${{ problem: said }}` : said,
+          ] as const;
+        }),
       );
+      return setError([...lines.values()].join("\n") || gt`It cannot run like this yet.`);
     }
     setError(gt`It could not be applied.`);
   };
@@ -1544,13 +1554,10 @@ export function Editor(props: {
       : stopped?.failure?.code === "missingTool"
         ? "install"
         : null;
-  const flagged = new Set([
-    ...[...shown, ...refused].map((problem) => problem.step),
-    ...emptySteps(graph, fresh).map((step) => step.id),
-  ]);
   const canvasProps = {
     selected: showHistory ? null : open,
-    problems: flagged,
+    problems: new Set([...shown, ...refused].map((problem) => problem.step)),
+    empty: new Set(emptySteps(graph, fresh).map((step) => step.id)),
     readOnly,
     ...(trial === null ? {} : { tried: triedCard(trial) }),
     afterName: (place: Place) =>
@@ -1869,7 +1876,9 @@ export function Editor(props: {
         </div>
       ) : error === null && unmoved === null ? null : (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
-          <span className="min-w-0 flex-1 text-destructive-foreground">{error ?? unmoved}</span>
+          <span className="max-h-40 min-w-0 flex-1 overflow-y-auto whitespace-pre-line text-destructive-foreground wrap-anywhere">
+            {error ?? unmoved}
+          </span>
           {unsent ? (
             <Button size="xs" variant="outline" onClick={() => void saveNow()}>
               <T>Try again</T>
