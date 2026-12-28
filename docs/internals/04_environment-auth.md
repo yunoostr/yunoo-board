@@ -71,8 +71,9 @@ The environment issues its own sessions and enforces their capabilities. See
   thing `WorkflowRuntime` asks, and a consent that cannot be read counts as none. Allowing and
   stopping are client RPCs only: `yunoo/no-workflow-files-consent-writes` keeps the write side
   out of every other module, MCP tools included. The former `workflowsEnabled` setting is carried
-  over once, on the first start with the consent, and never turns workflows on again; `false`
-  there, or an administrator's `false`, still keeps them off.
+  over once, on the first start with the consent, and never turns workflows on again. `false`
+  there ends a consent carried over from it, not one a person gave since; an administrator's
+  `false` keeps workflows off whoever allowed them.
 - **A repository's push hooks run for an agent below Full access only as a person approved
   them.** `pull_request_create` pushes as the server's OS user, and Git would run the checkout's
   `pre-push` and `reference-transaction` hooks, which the agent may have written. By the rule

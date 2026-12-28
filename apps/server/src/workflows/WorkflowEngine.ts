@@ -40,6 +40,7 @@ import {
   type PullRequestListCursors,
   type WorkflowRunProgress,
   type WorkflowRunsUpdate,
+  workflowHistoryPlace,
   workflowQuestionKey,
   WorkflowStepFailure,
   WorkflowDoubtError,
@@ -126,6 +127,15 @@ const RESUME_LOOK_EVERY = Duration.millis(25);
 const RESUME_LOOKS = 80;
 const decodeFailure = Schema.decodeOption(Schema.fromJsonString(WorkflowStepFailure));
 const WATCH_SETTLE = Duration.millis(100);
+const HISTORY_PAGE = 20;
+
+/** A place of a workflow's history, as `workflowHistoryPlace` writes it. */
+const placeOf = (place: string | undefined) => {
+  const cut = place?.indexOf(" run:") ?? -1;
+  return place === undefined || cut < 0
+    ? null
+    : { at: place.slice(0, cut), runId: place.slice(cut + 5) };
+};
 // What a watcher was last sent, as text to compare against, by run and by question.
 interface Sent {
   readonly runs: Map<string, string>;
@@ -1336,7 +1346,18 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         // watcher starts over on a whole list, which a client takes in place of what it holds.
         const kept = yield* store.waitingAmong(sent.filter((runId) => !listed.has(runId)));
         const whole = kept.length > WorkflowStore.WAITING_LISTED;
-        const rows = whole ? newest : [...newest, ...kept];
+        const listedRows = whole ? newest : [...newest, ...kept];
+        // The latest run of a workflow is listed too, however many of the others came since.
+        const ran = new Set(
+          newest
+            .filter((row) => row.status !== "skipped" || row.parent_run_id !== null)
+            .map((row) => row.workflow),
+        );
+        const latestRuns = yield* store.latestRuns(
+          summaries.flatMap(({ name }) => (ran.has(name) ? [] : [name])),
+        );
+        const known = new Set(listedRows.map((row) => row.run_id));
+        const rows = [...listedRows, ...latestRuns.filter((row) => !known.has(row.run_id))];
         const missing = rows
           .filter((row) => !progressByRun.has(row.run_id))
           .map((row) => row.run_id);
@@ -2055,6 +2076,29 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const about = new Set(runs.map((run) => run.runId));
       const open = yield* questions;
       return { runs, questions: open.filter((question) => about.has(question.runId)) };
+    }),
+    history: Effect.fn("Workflows.history")(function* (input) {
+      const limit = input.limit ?? HISTORY_PAGE;
+      const until = placeOf(input.until);
+      // One more than asked, so a page knows whether another follows.
+      const found = yield* store.runsBetween({
+        workflow: input.workflow,
+        before: placeOf(input.before),
+        until,
+        withSkipped: input.withSkipped === true,
+        limit: limit + 1,
+      });
+      // Half of a page that is full, so the next runs do not cut it again one by one.
+      const entries = yield* toRuns(
+        found.slice(0, until !== null && found.length > limit ? Math.ceil(limit / 2) : limit),
+      );
+      const last = entries.at(-1);
+      return {
+        entries,
+        next:
+          found.length > entries.length && last !== undefined ? workflowHistoryPlace(last) : null,
+        skipped: yield* store.skippedOf(input.workflow),
+      };
     }),
     waitFor: Effect.fn("Workflows.waitFor")(function* (runId, done) {
       // Subscribed before the first look, so a change in between is not missed.

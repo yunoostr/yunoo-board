@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AutomationStorageError } from "@yunoo/contracts";
+import { AutomationStorageError, type WorkflowRunsSnapshot } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -262,8 +262,17 @@ it.effect(
             Stream.filter((snapshot) => (snapshot.definition?.problem != null) === wanted),
             Stream.runHead,
           );
+        const files = (snapshot: Option.Option<WorkflowRunsSnapshot>) =>
+          Option.getOrThrow(snapshot).workflows.map((each) => [
+            each.name,
+            each.file,
+            each.hasProblem,
+          ]);
         yield* writeOutside("greet.ts", "yunoo.workflow(");
-        yield* problem(true);
+        assert.deepStrictEqual(files(yield* problem(true)), [
+          ["greet", "greet.ts", true],
+          ["hold", "hold.ts", undefined],
+        ]);
         const read = yield* definitions.read;
         assert.deepStrictEqual(
           read.files.map((file) => [file.name, file.problems.length]),
@@ -282,7 +291,10 @@ it.effect(
           "greet.ts",
           greet("hi").replace("\nworkflow(", "\nexport default workflow("),
         );
-        yield* problem(false);
+        assert.deepStrictEqual(files(yield* problem(false)), [
+          ["greet", "greet.ts", undefined],
+          ["hold", "hold.ts", undefined],
+        ]);
         const fixed = yield* workflows.start("greet", {}, { idempotencyKey: "g3" });
         assert.equal(
           (yield* workflows.waitFor(fixed.runId, (run) => run.status === "completed")).result,

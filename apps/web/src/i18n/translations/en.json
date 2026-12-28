@@ -24735,5 +24735,35 @@
   "cef1325e8426fc2e": "Allow these files",
   "fc85329d00b8a7af": "Read the folder again",
   "59b61e6e807372cb": "This file cannot be read now. If you allow the folder, it runs once it can be.",
-  "c3c3b9b206d61cd9": "This file is longer than what is shown. Open it on that computer to read the rest."
+  "c3c3b9b206d61cd9": "This file is longer than what is shown. Open it on that computer to read the rest.",
+  "5124a6556f19b167": "The workflows could not be read.",
+  "584d37860ad122d0": "This workflow is not loaded now: nothing starts it.",
+  "fad9009ce729aae3": "The code cannot be shown",
+  "a8ad55c74697a4e9": "Its workflows show again when it reconnects.",
+  "a9e10f6a22b5ba0b": "Its file has a problem: its last change does not run",
+  "5132cda6482adae6": "What to show of this workflow",
+  "dac557517b79a01e": "Older runs may be missing here. Update Yunoo on the machine they ran on to see them all.",
+  "a769b1dc499b9331": "This connection cannot read the files of this machine.",
+  "97b552fa11999ee8": "Workflow files",
+  "0e7dfb53fab50744": "Runs",
+  "f1a1d5bbe0c78854": "Code",
+  "e5d9c771846d7332": "written in code",
+  "ebe03b1a9b98ac2f": ["The workflows written in code on ", ["machine"], " could not be read."],
+  "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "This connection cannot allow workflow files. Use a client that can use the terminal.",
+  "8bb9e26cd9a19417": "Stopped until you allow them. Some of their runs may be unfinished.",
+  "b68e5c453ec7ffe5": "Stopped until you allow them.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped until you allow them, with ", ["count"], " unfinished run."],
+        "other": ["Stopped until you allow them, with ", ["count"], " unfinished runs."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "See the files",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "No recent run"
 }

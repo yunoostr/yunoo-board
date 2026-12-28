@@ -25210,5 +25210,47 @@
   "cef1325e8426fc2e": "Diese Dateien erlauben",
   "fc85329d00b8a7af": "Ordner neu lesen",
   "59b61e6e807372cb": "Diese Datei kann gerade nicht gelesen werden. Wenn du den Ordner erlaubst, läuft sie, sobald sie lesbar ist.",
-  "c3c3b9b206d61cd9": "Diese Datei ist länger als das, was gezeigt wird. Öffne sie auf diesem Computer, um den Rest zu lesen."
+  "c3c3b9b206d61cd9": "Diese Datei ist länger als das, was gezeigt wird. Öffne sie auf diesem Computer, um den Rest zu lesen.",
+  "5124a6556f19b167": "Die Workflows konnten nicht gelesen werden.",
+  "584d37860ad122d0": "Dieser Workflow ist gerade nicht geladen: Nichts startet ihn.",
+  "fad9009ce729aae3": "Der Code kann nicht angezeigt werden",
+  "a8ad55c74697a4e9": "Die Workflows erscheinen wieder, sobald die Verbindung steht.",
+  "a9e10f6a22b5ba0b": "Die Datei hat ein Problem: Die letzte Änderung läuft nicht",
+  "5132cda6482adae6": "Was von diesem Workflow angezeigt wird",
+  "dac557517b79a01e": "Ältere Durchläufe können hier fehlen. Aktualisiere Yunoo auf dem Rechner, auf dem sie liefen, um alle zu sehen.",
+  "a769b1dc499b9331": "Diese Verbindung kann die Dateien dieses Rechners nicht lesen.",
+  "97b552fa11999ee8": "Workflow-Dateien",
+  "0e7dfb53fab50744": "Durchläufe",
+  "f1a1d5bbe0c78854": "Code",
+  "e5d9c771846d7332": "als Code geschrieben",
+  "ebe03b1a9b98ac2f": [
+    "Die als Code geschriebenen Workflows auf ",
+    ["machine"],
+    " konnten nicht gelesen werden."
+  ],
+  "7fe0f23700686df6": ["Mit den Workflow-Dateien auf ", ["machine"], " stimmt etwas nicht."],
+  "5a6059f27f9b3d7d": "Über diese Verbindung lassen sich keine Workflow-Dateien erlauben. Verwende einen Client, der das Terminal verwenden darf.",
+  "8bb9e26cd9a19417": "Angehalten, bis du sie erlaubst. Einige ihrer Durchläufe sind möglicherweise nicht abgeschlossen.",
+  "b68e5c453ec7ffe5": "Angehalten, bis du sie erlaubst.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Angehalten, bis du sie erlaubst, mit ",
+          ["count"],
+          " nicht abgeschlossenen Durchlauf."
+        ],
+        "other": [
+          "Angehalten, bis du sie erlaubst, mit ",
+          ["count"],
+          " nicht abgeschlossenen Durchläufen."
+        ]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Dateien ansehen",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Kein aktueller Durchlauf"
 }

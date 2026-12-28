@@ -8,7 +8,7 @@ Use a **scheduled task** for a single prompt on a timer or webhook; use a **work
 
 Workflow files are code, so none of them runs until a person has read them and allowed them. Open the **Workflows** page (**Open workflows** in the command palette) on the web or on desktop: for each server that is not running them yet, it shows the folder, the text of every file and what changes once you allow them. This also works for a headless server you are connected to. You need a connection that can use the terminal; agents cannot allow them for you.
 
-- **What you allow** is the folder: files added or changed later run too, without asking again. A server given another folder asks again.
+- **What you allow** is the folder: files added or changed later run too, without asking again. If the folder is a link and it leads elsewhere later, the files there run too. A server given another folder with `YUNOO_WORKFLOWS` asks again.
 - **If a file changes while you read**, nothing is allowed: the page shows the files again as they are now.
 - **To stop**, use **Settings → Labs → Workflows → Stop…**. No workflow starts any more. A code step in progress is cut and starts over if you allow the files again, a run waiting for an answer waits, and a schedule does not start. An agent already at work finishes its turn.
 - **Coming from an earlier version** where Workflows was on, it stays on. The `workflowsEnabled` line of `settings.json` no longer turns it on.
@@ -87,6 +87,8 @@ yunoo workflow store set <key> '<json>'
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
 
 ## Follow runs, agent threads, and failures
+
+Each workflow of your files has a row in **Automations** on the web and on desktop, marked _written in code_, with how its latest run went. **See** opens that run; from there, **History** lists the runs it still has, and **Code** opens its file. A workflow cannot be paused on its own. Until the files are allowed, or while they are stopped, one line, **Workflow files**, stands for all of them and leads to the review.
 
 Open **Open workflows** from the command palette. **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 

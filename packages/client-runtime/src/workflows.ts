@@ -109,6 +109,16 @@ export function workflowRunRefreshKey(
   return run === undefined || run.endedAt === null ? snapshot : run.updatedAt;
 }
 
+/** The runs of one workflow and when each last moved, as text: it changes when one does. */
+export const workflowRunsKey = (
+  snapshot: Pick<WorkflowRunsSnapshot, "runs"> | undefined,
+  workflow: string,
+): string =>
+  (snapshot?.runs ?? [])
+    .filter((run) => run.workflow === workflow)
+    .map((run) => `${run.runId}@${run.updatedAt}`)
+    .join(" ");
+
 /**
  * Whether a run's detail needs no other read, `key` being what `workflowRunRefreshKey` gives now. A
  * step can change once its run has ended, as a linked machine confirms a stop: the run then moves
@@ -310,6 +320,58 @@ export function defaultWorkflowRunId(groups: WorkflowRunGroups): string | null {
       .sort((left, right) => right.run.updatedAt.localeCompare(left.run.updatedAt))[0]?.run.runId ??
     null
   );
+}
+
+/** Whether the server made this workflow of an automation: every other one is written in code. */
+export const isAutomationWorkflow = (name: string) => name.startsWith("automation:");
+
+/** What a run is about, when its title says it: a trigger's own only names the trigger. */
+export const workflowRunAbout = ({ subject, title, workflow }: WorkflowRun): string | null => {
+  const isNamed =
+    title !== workflow &&
+    !["trigger", "hook"].some((from) => title.startsWith(`${workflow} ${from}:`));
+  if (isNamed) return title;
+  return subject === undefined || subject.title === "" ? null : subject.title;
+};
+
+/** A workflow written in code, as one line among the automations. */
+export interface CodeWorkflow {
+  readonly workflow: WorkflowSummary;
+  /** Its latest run that was not skipped. Null when the list has none. */
+  readonly latest: WorkflowRunNode | null;
+  /** The latest of its runs that a person has to act on, itself or a run below it. */
+  readonly needsYou: WorkflowRunNode | null;
+  /** The list has runs of it, skipped ones alone included. */
+  readonly hasRun: boolean;
+}
+
+/** The workflows written in code that `snapshot` has, by name. */
+export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<CodeWorkflow> {
+  const { needsYou, workflows } = groupWorkflowRuns(
+    snapshot.workflows,
+    snapshot.runs,
+    snapshot.questions,
+  );
+  const nodes = allWorkflowRunNodes({ needsYou, workflows });
+  const newest = (found: ReadonlyArray<WorkflowRunNode>) =>
+    found.reduce<WorkflowRunNode | null>(
+      (best, node) => (best === null || node.run.startedAt > best.run.startedAt ? node : best),
+      null,
+    );
+  return snapshot.workflows
+    .filter(({ name }) => !isAutomationWorkflow(name))
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((workflow) => {
+      const own = nodes.filter(({ run }) => run.workflow === workflow.name);
+      return {
+        workflow,
+        latest: newest(
+          own.filter(({ run }) => run.status !== "skipped" || run.parentRunId !== null),
+        ),
+        needsYou: newest(own.filter(needsPerson)),
+        hasRun: own.length > 0,
+      };
+    });
 }
 
 /** What starts a workflow, in words. */
