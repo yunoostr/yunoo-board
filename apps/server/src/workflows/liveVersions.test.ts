@@ -66,10 +66,11 @@ const engineOn = Effect.fn("engineOn")(function* (
   on: Effect.Success<typeof database>,
   definitions: ReadonlyArray<WorkflowDefinition>,
   store?: typeof WorkflowStore.layer,
+  agents = atWork,
 ) {
   const context = yield* Layer.build(
     WorkflowEngine.layer(definitions, store).pipe(
-      Layer.provide(Layer.succeed(WorkflowAgents, atWork)),
+      Layer.provide(Layer.succeed(WorkflowAgents, agents)),
       Layer.provide(on),
       Layer.provide(NodeCrypto.layer),
     ),
@@ -601,6 +602,286 @@ it.effect.each(["wait", "sleep", "question", "bot"] as const)(
         yield* Effect.sleep("1 minute");
         assert.deepStrictEqual(did, ["short on old", "next on new"]);
         assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+      }),
+    ),
+);
+
+/** What ends while a step beside it works, how, and what the run makes of it. */
+const waysToEnd: ReadonlyArray<{
+  readonly name: string;
+  readonly until: Effect.Effect<unknown, StepFailed | WorkflowStop, InRun>;
+  readonly end: (runId: string, workflows: Workflows.Workflows["Service"]) => Effect.Effect<void>;
+}> = [
+  {
+    name: "a wait",
+    until: wait("it", { returns: Schema.String }),
+    end: (runId, { signal }) =>
+      Effect.orDie(Effect.asVoid(signal({ runId, wait: "it" }, "on", { id: "s" }))),
+  },
+  {
+    name: "a question",
+    until: ask("it", { title: "Ship it?", choices: ["yes", "no"] }),
+    end: (runId, { answer }) => Effect.orDie(Effect.asVoid(answer(runId, "it", { choice: "yes" }))),
+  },
+  { name: "a sleep", until: sleep("it", "10 minutes"), end: () => Effect.sleep("10 minutes") },
+  {
+    name: "a bot",
+    until: agent("it", { brief: "Do it.", project: "p" }),
+    end: () => Effect.sleep("10 minutes"),
+  },
+];
+/** Its bot is done after ten minutes. */
+const atWorkFor10: WorkflowAgents["Service"] = {
+  ...atWork,
+  result: () =>
+    Effect.as(Effect.sleep("10 minutes"), {
+      ending: "completed" as const,
+      detail: "",
+      reply: "done",
+    }),
+};
+/** A run whose workflow is changed while a step works, after which `way` ends beside that step. */
+const endedBeside = Effect.fn("endedBeside")(function* (
+  way: (typeof waysToEnd)[number],
+  body: (slow: Body, next: Body) => Body,
+) {
+  const did: Array<string> = [];
+  const { began, open, through } = yield* gate;
+  const file = (code: string) =>
+    workflow("changes", { version: 1, ...NOTHING }, () =>
+      Effect.as(
+        body(noted(did, "slow", code, through), noted(did, "next", code, Effect.void)),
+        code,
+      ),
+    );
+  const engine = yield* engineOn(yield* database, [file("old")], undefined, atWorkFor10);
+  const { runId } = yield* engine.workflows.start("changes", {}, { idempotencyKey: "a" });
+  yield* began;
+  yield* Effect.sleep("1 minute");
+  yield* engine.replace([file("new")]);
+  yield* way.end(runId, engine.workflows);
+  yield* Effect.sleep("1 minute");
+  return { ...engine, did, open, runId };
+});
+const statusOf = (workflows: Workflows.Workflows["Service"], runId: string) =>
+  Effect.map(workflows.get(runId), ({ steps }) =>
+    steps.map(({ name, status, attempts }) => `${name} ${status} ${attempts}`).toSorted(),
+  );
+
+it.effect.each(waysToEnd)(
+  "$name that ends beside a step, its workflow changed, is over once and cuts nothing",
+  (way) =>
+    inTest(
+      Effect.gen(function* () {
+        const { did, open, runId, workflows } = yield* endedBeside(way, (slow, next) =>
+          Effect.all([slow, Effect.andThen(way.until, next)], { concurrency: "unbounded" }),
+        );
+        assert.deepStrictEqual(did, ["slow on old"]);
+        yield* open;
+        assert.strictEqual(yield* resultOf(workflows, runId), "new");
+        assert.deepStrictEqual(did, ["slow on old", "next on new"]);
+        assert.deepStrictEqual(yield* statusOf(workflows, runId), [
+          "it completed 1",
+          "next completed 1",
+          "slow completed 1",
+        ]);
+      }),
+    ),
+);
+
+// A bot's end is for the newest code to read, so it comes after the step it is raced with.
+it.effect.each(waysToEnd.filter(({ name }) => name !== "a bot"))(
+  "$name that ends first in a race still wins it at once",
+  (way) =>
+    inTest(
+      Effect.gen(function* () {
+        const { did, runId, workflows } = yield* endedBeside(way, (slow, next) =>
+          Effect.andThen(Effect.raceFirst(slow, way.until), next),
+        );
+        assert.strictEqual(yield* resultOf(workflows, runId), "new");
+        assert.deepStrictEqual(did, ["slow on old", "next on new"]);
+      }),
+    ),
+);
+
+it.effect.each(waysToEnd)(
+  "$name that ends beside a step is told, though another wait goes on",
+  (way) =>
+    inTest(
+      Effect.gen(function* () {
+        const { open, runId, workflows } = yield* endedBeside(way, (slow) =>
+          Effect.all([slow, way.until, sleep("long", "3 days")], { concurrency: "unbounded" }),
+        );
+        yield* open;
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(yield* statusOf(workflows, runId), [
+          "it completed 1",
+          "long running 1",
+          "slow completed 1",
+        ]);
+      }),
+    ),
+);
+
+const asRead = (value: Option.Option<{ readonly choice: string } | string | number>) =>
+  Option.match(value, {
+    onNone: () => "nothing",
+    onSome: (it) => (typeof it === "object" ? it.choice : `${it}`),
+  });
+it.effect.each<{
+  readonly name: string;
+  readonly until: (code: string) => Effect.Effect<string, StepFailed, InRun>;
+  readonly end: (
+    runId: string,
+    value: "old" | "new",
+    workflows: Workflows.Workflows["Service"],
+  ) => Effect.Effect<void>;
+}>([
+  {
+    name: "a value",
+    until: (code) =>
+      code === "old"
+        ? Effect.map(wait("it", { returns: Schema.String }), asRead)
+        : Effect.map(
+            wait("it", { returns: Schema.NumberFromString.check(Schema.isFinite()) }),
+            asRead,
+          ),
+    end: (runId, value, { signal }) =>
+      Effect.orDie(
+        Effect.asVoid(
+          signal({ runId, wait: "it" }, value === "old" ? "word" : "12", { id: value }),
+        ),
+      ),
+  },
+  {
+    name: "a choice",
+    until: (code) => Effect.map(ask("it", { title: "Ship it?", choices: ["yes", code] }), asRead),
+    end: (runId, choice, { answer }) => Effect.orDie(answer(runId, "it", { choice })),
+  },
+])("$name only the old code can read, given beside a step, is asked for again", ({ until, end }) =>
+  inTest(
+    Effect.gen(function* () {
+      const did: Array<string> = [];
+      const { began, open, through } = yield* gate;
+      const file = (code: string) =>
+        workflow("changes", { version: 1, ...NOTHING }, () =>
+          Effect.map(
+            Effect.all([noted(did, "slow", code, through), until(code)], {
+              concurrency: "unbounded",
+            }),
+            ([, read]) => `${read} on ${code}`,
+          ),
+        );
+      const { workflows, replace } = yield* engineOn(yield* database, [file("old")]);
+      const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+      yield* began;
+      yield* Effect.sleep("1 minute");
+      yield* replace([file("new")]);
+      yield* end(runId, "old", workflows);
+      yield* Effect.sleep("1 minute");
+      yield* open;
+      yield* Effect.sleep("1 minute");
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+      yield* end(runId, "new", workflows);
+      assert.include(["12 on new", "new on new"], yield* resultOf(workflows, runId));
+      assert.deepStrictEqual(did, ["slow on old"]);
+      assert.deepStrictEqual(yield* statusOf(workflows, runId), [
+        "it completed 2",
+        "slow completed 1",
+      ]);
+    }),
+  ),
+);
+
+it.effect("a run takes the new code whatever its body makes of a branch that waits for it", () =>
+  inTest(
+    Effect.gen(function* () {
+      const did: Array<string> = [];
+      const [short, slow] = [yield* gate, yield* gate];
+      const file = (code: string) =>
+        workflow("changes", { version: 1, ...NOTHING }, () =>
+          Effect.as(
+            Effect.all(
+              [
+                noted(did, "slow", code, slow.through),
+                Effect.race(
+                  Effect.andThen(
+                    noted(did, "short", code, short.through),
+                    noted(did, "next", code, Effect.void),
+                  ),
+                  // Nothing the engine knows of: it would keep the body from ending.
+                  Effect.never,
+                ),
+              ],
+              { concurrency: "unbounded" },
+            ),
+            code,
+          ),
+        );
+      const { workflows, replace } = yield* engineOn(yield* database, [file("old")]);
+      const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+      yield* Effect.all([slow.began, short.began]);
+      yield* replace([file("new")]);
+      yield* short.open;
+      yield* Effect.sleep("1 minute");
+      assert.sameMembers(did, ["slow on old", "short on old"]);
+      yield* slow.open;
+      assert.strictEqual(yield* resultOf(workflows, runId), "new");
+      assert.sameMembers(did, ["slow on old", "short on old", "next on new"]);
+    }),
+  ),
+);
+
+it.effect(
+  "a step that fails as another branch waits to take the new code pauses its run once",
+  () =>
+    inTest(
+      Effect.gen(function* () {
+        const did: Array<string> = [];
+        const [short, slow] = [yield* gate, yield* gate];
+        let tries = 0;
+        const file = (code: string) =>
+          workflow("changes", { version: 1, ...NOTHING }, () =>
+            Effect.as(
+              Effect.all(
+                [
+                  noted(
+                    did,
+                    "slow",
+                    code,
+                    Effect.suspend(() =>
+                      ++tries === 1
+                        ? Effect.andThen(slow.through, Effect.die(new Error("It broke.")))
+                        : Effect.void,
+                    ),
+                  ),
+                  Effect.andThen(
+                    noted(did, "short", code, short.through),
+                    noted(did, "next", code, Effect.void),
+                  ),
+                ],
+                { concurrency: "unbounded" },
+              ),
+              code,
+            ),
+          );
+        const { workflows, replace } = yield* engineOn(yield* database, [file("old")]);
+        const { runId } = yield* workflows.start("changes", {}, { idempotencyKey: "a" });
+        yield* Effect.all([slow.began, short.began]);
+        yield* replace([file("new")]);
+        yield* short.open;
+        yield* Effect.sleep("1 minute");
+        yield* slow.open;
+        yield* Effect.sleep("5 minutes");
+        const { run } = yield* workflows.get(runId);
+        assert.deepStrictEqual([run.status, run.pauses], ["paused", 1]);
+        assert.sameMembers(
+          did.filter((each) => each !== "next on new"),
+          ["slow on old", "short on old"],
+        );
+        assert.isTrue(yield* workflows.resume(runId));
+        assert.strictEqual(yield* resultOf(workflows, runId), "new");
+        assert.sameMembers(did, ["slow on old", "short on old", "slow on new", "next on new"]);
       }),
     ),
 );

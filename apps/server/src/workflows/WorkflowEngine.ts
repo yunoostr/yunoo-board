@@ -74,7 +74,6 @@ import {
   parked,
   pauseAt,
   rest,
-  restAfterSteps,
   type Runner,
   runnerOf,
   waitsForPerson,
@@ -2203,13 +2202,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             const began = version();
             if (began === undefined) return rest;
             // Once old it stays so, whatever comes back: a step that began would be cut.
-            let isOld = false;
-            const onNewest = Effect.suspend(() => {
-              isOld ||= version()?.code !== began.code;
-              return isOld ? restAfterSteps : Effect.void;
-            });
-            return Effect.onExit(began.run(payload, runId, onNewest), () =>
-              isOld ? goOn(engine, runId) : Effect.void,
+            let wasReplaced = false;
+            const isOld = () => (wasReplaced ||= version()?.code !== began.code);
+            return Effect.onExit(began.run(payload, runId, isOld), () =>
+              wasReplaced ? goOn(engine, runId) : Effect.void,
             );
           }),
         )
