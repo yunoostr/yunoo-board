@@ -9763,6 +9763,24 @@
   "6c1317c06aa5ee85": ["Si vous dites non à « ", ["name"], " » :"],
   "60266775bb030e46": ["Si vous dites non à « ", ["name"], " », après un non à ", ["names"], " :"],
   "3947010c65ccb2c6": ["« ", ["name"], " »"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "L’étape ",
+          ["steps"],
+          " utilise une info que ce qui lance l’automatisation ne donne jamais : il n’y aura rien à la place."
+        ],
+        "other": [
+          "Les étapes ",
+          ["steps"],
+          " utilisent des infos que ce qui lance l’automatisation ne donne jamais : il n’y aura rien à la place."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "rien de plus n'est écrit",
   "4a22f0d1ddcf24d9": "Le faire pour de vrai ?",
   "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu'elle fait n'écrit.",
@@ -9911,6 +9929,7 @@
   "9dc22774232e58d9": "Cette automatisation n'a pas pu être lue.",
   "f65a5f58a1a1ca3d": "Essayer sur un autre",
   "9136d176885f47ad": "Essayer dessus",
+  "24873842ade524da": "Voir l’étape",
   "d6a2fed7345a37c6": "Le faire pour de vrai",
   "ab8d20793d6873ff": "Fermer l'essai",
   "e20c131d6ea42c01": "Vos changements ne tournent pas encore",
@@ -10119,6 +10138,7 @@
   "3cbf8b95cfbdd24b": ["Après un « Non » à « ", ["name"], " »"],
   "7faadb9a3821ed4d": "Aucune autre étape d'avant ne vient ensuite",
   "0951c78daa7555e6": "Toute l'automatisation",
+  "1af1c7b3f044511a": "Ce qui sera vide",
   "0bb3477fe4533a5d": [["name"], " propose un changement"],
   "fa61f3c629164368": ["Préparé dans son fil ", ["when"]],
   "dbce20cd99b17549": "Rien ne change avant votre accord",
@@ -10460,6 +10480,22 @@
   "e65d38126fed2b8f": "Cette tâche planifiée ne peut pas être activée pour l'instant.",
   "5ea29d7e4ac2bbc2": "Il faut une version plus récente de Yunoo.",
   "ad5c83b638d8b5a2": "Elle ne peut pas encore être activée ainsi.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ce qui la lance ne donne jamais ", ["infos"], " : il n’y aura rien à la place."],
+        "other": [
+          "Ce qui la lance ne donne jamais ",
+          ["infos"],
+          " : il n’y aura rien à leur place."
+        ]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Retirez ce qui manque, ou choisissez un autre départ.",
+  "71498895a7e139b8": ["Retirer ", ["infos"]],
   "3c7979e65b20b1be": "Choisissez le bot qui s'en charge.",
   "c95dfa2abf7e58f8": "Réglages de l'étape",
   "3222972ae4f7e3fc": "Un fil à lui, avec ses outils",
@@ -10715,6 +10751,7 @@
   "543181390566de04": "Ce qu'il a rendu",
   "43b09b5c335f7564": "Une réponse",
   "4e5991e52a293103": "(son étape n'est plus là)",
+  "d3dce76db36f3631": "(ce sera vide)",
   "c832d36ed8bc2b3e": "Chercher une info",
   "7177b669faaedf3e": "Aucune étape avant celle-ci ne donne d'info.",
   "4a7c8b0443709dce": "Aucune info ne correspond.",

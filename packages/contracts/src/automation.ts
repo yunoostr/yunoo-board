@@ -16,6 +16,8 @@ import {
 } from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
+import { IssueListEntry } from "./issue.ts";
+import { PullRequestListEntry } from "./pullRequest.ts";
 import { ScheduledTask, ScheduledTaskSchedule, ScheduledTaskThreadMode } from "./scheduledTask.ts";
 import { WorkflowStepFailure } from "./workflow.ts";
 
@@ -1203,6 +1205,83 @@ export const automationProblems = (
   return problems;
 };
 
+const namesOf = (fields: object): ReadonlySet<string> => new Set(Object.keys(fields));
+/** What each kind of start gives, by the first word of its path, and which of them hold more. */
+const GIVEN_BY_ISSUE = {
+  // The description is read apart: no listing gives it.
+  names: namesOf({ ...IssueListEntry.fields, body: true }),
+  withMore: new Set(["author", "state", "assignees", "labels"]),
+};
+const GIVEN_BY_PULL_REQUEST = {
+  names: namesOf({ ...PullRequestListEntry.fields, body: true }),
+  withMore: new Set(["stack", "author", "labels"]),
+};
+/** When it was to start or who started it: any of them may be run by hand. */
+const GIVEN_BY_ITSELF = {
+  names: new Set(["scheduledAt", "late", "startedBy", "startedAt"]),
+  withMore: new Set<string>(),
+};
+
+/**
+ * Whether what starts an automation may give the info at `path`. False only when no run can have
+ * it: one that some runs leave empty, or that this version cannot tell, is given.
+ */
+export const isAutomationStartInfo = (
+  trigger: AutomationTrigger | null,
+  path: ReadonlyArray<string>,
+): boolean => {
+  const [name] = path;
+  if (name === undefined) return true;
+  const given = (() => {
+    switch (trigger?.type) {
+      case "issueOpened":
+      case "issueChanged":
+        return GIVEN_BY_ISSUE;
+      case "pullRequestOpened":
+        return GIVEN_BY_PULL_REQUEST;
+      case "manual":
+      case "interval":
+      case "time":
+        return GIVEN_BY_ITSELF;
+      case "webhook":
+        // What its service puts in a call is not known here.
+        return { names: CALL_FIELDS, withMore: CALL_FIELDS };
+      // Not chosen yet, a scheduled task's, or a newer version's.
+      default:
+        return null;
+    }
+  })();
+  return given === null || (path.length === 1 ? given.names : given.withMore).has(name);
+};
+
+/**
+ * The infos of what starts `graph` that no run will have, by the step that uses them: each shows as
+ * nothing. Not a problem, as one may be left empty on purpose: publishing goes on. The issue or the
+ * pull request a step acts on is left out, which `triggerGivesNoItem` tells.
+ */
+export const automationEmptyInfos = (
+  graph: AutomationGraph,
+): ReadonlyArray<{ readonly step: string; readonly paths: ReadonlyArray<ReadonlyArray<string>> }> =>
+  graph.steps.flatMap((step) => {
+    const paths = new Map(
+      automationStepValues(withoutTarget(step))
+        .flatMap(referencesOf)
+        .filter(
+          ({ step: from, path }) =>
+            from === TRIGGER_ID && !isAutomationStartInfo(graph.trigger, path),
+        )
+        .map(({ path }) => [JSON.stringify(path), path] as const),
+    );
+    return paths.size === 0 ? [] : [{ step: step.id, paths: [...paths.values()] }];
+  });
+
+const withoutTarget = (step: AutomationStep): AutomationStep =>
+  step.type === "issue"
+    ? { ...step, issue: [] }
+    : step.type === "pullRequest"
+      ? { ...step, pullRequest: [] }
+      : step;
+
 export const AutomationName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(AUTOMATION_LIMITS.name),
 );
@@ -1696,6 +1775,7 @@ export const AutomationCall = Schema.Struct({
   body: Schema.Json,
 });
 export type AutomationCall = typeof AutomationCall.Type;
+const CALL_FIELDS = namesOf(AutomationCall.fields);
 
 /** An automation's address. Its path is a secret, so reading it asks what changing it asks. */
 export const AutomationHook = Schema.Struct({

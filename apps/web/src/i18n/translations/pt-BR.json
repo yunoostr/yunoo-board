@@ -9767,6 +9767,24 @@
     ":"
   ],
   "3947010c65ccb2c6": ["“", ["name"], "”"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "A etapa ",
+          ["steps"],
+          " usa algo que o que inicia a automação nunca fornece: não haverá nada no lugar."
+        ],
+        "other": [
+          "As etapas ",
+          ["steps"],
+          " usam algo que o que inicia a automação nunca fornece: não haverá nada no lugar."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "nada mais é escrito",
   "4a22f0d1ddcf24d9": "Fazer de verdade?",
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
@@ -9904,6 +9922,7 @@
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
   "9136d176885f47ad": "Testar nele",
+  "24873842ade524da": "Ver a etapa",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
   "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
@@ -10111,6 +10130,7 @@
   "3cbf8b95cfbdd24b": ["Depois de um “Não” para “", ["name"], "”"],
   "7faadb9a3821ed4d": "Nenhuma outra etapa anterior vem em seguida",
   "0951c78daa7555e6": "A automação inteira",
+  "1af1c7b3f044511a": "O que ficará vazio",
   "0bb3477fe4533a5d": [["name"], " propõe uma mudança"],
   "fa61f3c629164368": ["Preparado na conversa dele ", ["when"]],
   "dbce20cd99b17549": "Nada muda sem o seu acordo",
@@ -10448,6 +10468,18 @@
   "e65d38126fed2b8f": "Esta tarefa agendada não pode ser ativada por enquanto.",
   "5ea29d7e4ac2bbc2": "Precisa de uma versão mais recente do Yunoo.",
   "ad5c83b638d8b5a2": "Ela ainda não pode ser ativada assim.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["O que a inicia nunca fornece ", ["infos"], ": não haverá nada no lugar."],
+        "other": ["O que a inicia nunca fornece ", ["infos"], ": não haverá nada no lugar."]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Remova o que falta ou escolha outro início.",
+  "71498895a7e139b8": ["Remover ", ["infos"]],
   "3c7979e65b20b1be": "Escolha o bot que cuida disso.",
   "c95dfa2abf7e58f8": "Ajustes da etapa",
   "3222972ae4f7e3fc": "Uma thread própria, com suas ferramentas",
@@ -10685,6 +10717,7 @@
   "543181390566de04": "O que ele retornou",
   "43b09b5c335f7564": "Uma resposta",
   "4e5991e52a293103": "(sua etapa não existe mais)",
+  "d3dce76db36f3631": "(ficará vazio)",
   "c832d36ed8bc2b3e": "Buscar uma informação",
   "7177b669faaedf3e": "Nenhuma etapa antes desta dá informação.",
   "4a7c8b0443709dce": "Nenhuma informação corresponde.",

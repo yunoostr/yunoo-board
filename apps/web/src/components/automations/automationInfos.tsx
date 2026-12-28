@@ -147,26 +147,33 @@ export interface InfoChipLook {
   readonly Icon: ElementType<{ className?: string }>;
   /** Its step is gone, or no longer runs before on every path. */
   readonly lost: boolean;
+  /** What starts the automation never gives it. */
+  readonly empty?: boolean;
 }
 
 export function InfoChip(props: InfoChipLook) {
   const gt = useGT();
+  const flagged = props.lost || props.empty === true;
   return (
     <span
       className={cn(
         "mx-0.5 inline-flex items-center gap-1 rounded-md border px-1.5 align-baseline text-xs leading-snug",
-        props.lost
+        flagged
           ? "border-warning/60 bg-warning/10 text-warning-foreground"
           : "border-border bg-muted/60",
       )}
     >
-      {props.lost ? (
+      {flagged ? (
         <TriangleAlertIcon aria-hidden className="size-3 shrink-0" />
       ) : (
         <props.Icon className="size-3 shrink-0" />
       )}
       {props.label}
-      {props.lost ? <span className="sr-only">{gt`(its step is gone)`}</span> : null}
+      {props.lost ? (
+        <span className="sr-only">{gt`(its step is gone)`}</span>
+      ) : props.empty ? (
+        <span className="sr-only">{gt`(it will be empty)`}</span>
+      ) : null}
     </span>
   );
 }

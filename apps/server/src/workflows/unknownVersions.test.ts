@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { AutomationStorageError, WORKFLOW_RUN_CUT_OFF } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
-import { SingleRunner } from "effect/cluster";
+import { ClusterWorkflowEngine, SingleRunner } from "effect/cluster";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -27,7 +27,7 @@ import * as Workflows from "./Workflows.ts";
 
 /** What the workflow files of these tests count, as they run in this process. */
 const counts = globalThis as typeof globalThis & {
-  unknownVersions: { before: number; after: number; isSlow: boolean };
+  unknownVersions: { before: number; after: number; isSlow: boolean; failsLeft: number };
 };
 const STEP = (name: "before" | "after") =>
   `yield* yunoo.step("${name}", { returns: Schema.Number }, Effect.suspend(() => {
@@ -49,6 +49,16 @@ const ASKS_FOR_3_MINUTES = file(
   `yield* yunoo.ask("ok", { title: "Ship it?", choices: ["yes", "no"], timeout: "3 minutes" })`,
 );
 const SLEEPS = file(`yield* yunoo.sleep("nap", "3 minutes")`);
+/** Fails `failsLeft` times, and is tried again after each of `resumeAfter`. */
+const fails = (name: string, resumeAfter: ReadonlyArray<string>, beside = "Effect.void") =>
+  `yunoo.workflow("${name}", { version: 1, payload: Schema.Struct({}), returns: Schema.String, resumeAfter: ${JSON.stringify(resumeAfter)} }, () => Effect.gen(function* () {
+  yield* Effect.all([${beside}, yunoo.step("try", { returns: Schema.Number }, Effect.suspend(() => {
+    const counts = globalThis.unknownVersions;
+    return Effect.andThen(Effect.sleep("5 seconds"), counts.failsLeft-- > 0 ? Effect.fail(new Error("not yet")) : Effect.succeed(1));
+  }))], { concurrency: "unbounded" });
+  return "done";
+}));
+`;
 const HOLD = `yunoo.workflow("hold", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () =>
   Effect.map(yunoo.wait("go", { returns: Schema.String }), (said) => Option.getOrElse(said, () => "nobody")),
 );
@@ -65,7 +75,7 @@ const ticking = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 /** A server on a folder and a database that stay from one start to the next. */
 const makeHome = Effect.gen(function* () {
-  counts.unknownVersions = { before: 0, after: 0, isSlow: false };
+  counts.unknownVersions = { before: 0, after: 0, isSlow: false, failsLeft: 0 };
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-unknown-versions-" });
@@ -134,10 +144,12 @@ const makeHome = Effect.gen(function* () {
         ticking,
       ),
     /** The engine as it was before it knew the versions of its runs, until it ends them. */
-    bootBefore: Effect.sleep("150 seconds").pipe(
+    bootBefore: Effect.sleep("400 seconds").pipe(
       Effect.provide(
-        SingleRunner.layer({ runnerStorage: "memory" }).pipe(
+        ClusterWorkflowEngine.layer.pipe(
+          Layer.provideMerge(SingleRunner.layer({ runnerStorage: "memory" })),
           Layer.provide(Layer.merge(database, NodeCrypto.layer)),
+          Layer.provide(Layer.succeed(SqlClient.SafeIntegers, true)),
         ),
       ),
       Effect.scoped,
@@ -529,12 +541,13 @@ const cutOff = ({ sql }: Home) =>
     WHERE r.payload LIKE '%not registered%' ORDER BY m.tag
   `.pipe(Effect.map((rows) => rows.map((row) => row.tag)));
 
-/** What the log says of the runs put right. */
-const logged = () => {
+/** What the log says of the runs put right, or that has one of `about` in it. */
+const logged = (...about: ReadonlyArray<string>) => {
+  const sought = about.length === 0 ? ["cut off"] : about;
   const lines: Array<string> = [];
   const logger = Logger.make(({ message }) => {
     const text = JSON.stringify(message);
-    if (text.includes("cut off")) lines.push(text);
+    if (sought.some((words) => text.includes(words))) lines.push(text);
   });
   return { lines, layer: Logger.layer([logger]) };
 };
@@ -571,7 +584,7 @@ it.effect(
       assert.deepInclude(counts.unknownVersions, { before: 1, after: 1 });
       assert.deepStrictEqual(
         lines.map((line) => /\{.*\}/.exec(line)?.[0]),
-        ['{"resumed":1,"left":0}'],
+        ['{"resumed":1,"left":0,"unread":0}'],
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -581,6 +594,7 @@ const leftAlone: Readonly<
     string,
     {
       readonly tags: ReadonlyArray<string>;
+      readonly source?: string;
       readonly cut: (
         home: Home,
       ) => Effect.Effect<
@@ -609,8 +623,20 @@ const leftAlone: Readonly<
       return runId;
     }),
   },
+  "slept, and did not hear its sleep end": {
+    tags: ["deferred"],
+    source: SLEEPS,
+    cut: Effect.fnUntraced(function* (home) {
+      const runId = yield* begun(home, SLEEPS);
+      yield* ticking(Effect.sleep("3 minutes"));
+      // The start that hears it end. The next one cuts off what that sent to the run.
+      yield* home.bootBefore;
+      return runId;
+    }),
+  },
   "waits past its time limit": {
     tags: ["run"],
+    source: ASKS_FOR_3_MINUTES,
     cut: Effect.fnUntraced(function* (home) {
       const runId = yield* begun(home, ASKS_FOR_3_MINUTES, { settles: false });
       yield* ticking(Effect.sleep("5 minutes"));
@@ -624,11 +650,10 @@ it.effect.each(
 )("a run cut off before that %s is left for a person, and can be %s", ([how, then]) =>
   Effect.gen(function* () {
     const home = yield* makeHome;
-    const { cut, tags } = leftAlone[how]!;
+    const { cut, tags, source = ASKS } = leftAlone[how]!;
     const runId = yield* cut(home);
     yield* home.bootBefore;
     assert.deepStrictEqual([...new Set(yield* cutOff(home))], tags);
-    const source = how === "waits past its time limit" ? ASKS_FOR_3_MINUTES : ASKS;
     yield* home.fileSystem.writeFileString(home.at("ship.ts"), source);
     const { before } = counts.unknownVersions;
     const { lines, layer } = logged();
@@ -648,7 +673,7 @@ it.effect.each(
     }
     assert.deepStrictEqual(
       lines.map((line) => /\{.*\}/.exec(line)?.[0]),
-      ['{"resumed":0,"left":1}'],
+      ['{"resumed":0,"left":1,"unread":0}'],
     );
     assert.deepInclude(counts.unknownVersions, { before, after: 0 });
     yield* home.boot(
@@ -719,6 +744,109 @@ it.effect("a run that failed for good in another way is left as it is", () =>
         assert.deepStrictEqual([run.status, run.pauses], ["waiting", 0]);
         const workflows = yield* Workflows.Workflows;
         assert.isTrue(yield* workflows.cancel(runId, "enough"));
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["is gone", "does not load"])(
+  "a run cut off before whose file still %s holds no other run up",
+  (how) =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      const runId = yield* begun(home, ASKS, { settles: false });
+      yield* home.bootBefore;
+      yield* outages[how]!(home);
+      yield* home.fileSystem.writeFileString(home.at("flaky.ts"), fails("flaky", ["5 minutes"]));
+      counts.unknownVersions.failsLeft = 1;
+      const { lines, layer } = logged("sweep failed", "could not be looked after");
+      yield* home
+        .boot(
+          Effect.gen(function* () {
+            const workflows = yield* Workflows.Workflows;
+            const flaky = yield* workflows.start("flaky", {}, { idempotencyKey: "f" });
+            yield* workflows.waitFor(flaky.runId, (run) => run.status === "paused");
+            yield* Effect.sleep("20 minutes");
+            assert.strictEqual((yield* get(flaky.runId)).run.status, "completed");
+            assert.strictEqual((yield* get(runId)).run.status, "waiting");
+            // Said once, and by its id alone.
+            assert.deepStrictEqual(
+              lines.map((line) => /\{.*\}/.exec(line)?.[0]),
+              [JSON.stringify({ id: runId })],
+            );
+            assert.isTrue(yield* workflows.cancel(runId, "enough"));
+          }),
+        )
+        .pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run whose record cannot be read leaves those after it to be put right", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    yield* home.fileSystem.writeFileString(home.at("ship.ts"), ASKS);
+    const runs = yield* home.boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        return yield* Effect.forEach(["a", "b"], (idempotencyKey) =>
+          Effect.gen(function* () {
+            const { runId } = yield* workflows.start("ship", {}, { idempotencyKey });
+            yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+            return runId;
+          }),
+        );
+      }),
+    );
+    yield* home.bootBefore;
+    const [unreadable, after] = runs as [string, string];
+    yield* home.sql`
+      UPDATE cluster_replies SET payload = '{' WHERE request_id IN (
+        SELECT id FROM cluster_messages WHERE entity_id = ${unreadable} AND tag = 'run'
+      )
+    `;
+    const { lines, layer } = logged();
+    yield* home
+      .boot(
+        Effect.gen(function* () {
+          yield* Effect.sleep("5 minutes");
+          yield* answer(after);
+          assert.strictEqual((yield* ends(after)).status, "completed");
+          assert.strictEqual((yield* get(unreadable)).run.status, "waiting");
+        }),
+      )
+      .pipe(Effect.provide(layer));
+    assert.deepStrictEqual(
+      lines.map((line) => /\{.*\}/.exec(line)?.[0]),
+      ['{"resumed":1,"left":0,"unread":1}'],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run that failed, and whose sleep ended unheard, goes on when first resumed", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    counts.unknownVersions.failsLeft = 1;
+    const source = fails("ship", [], `yunoo.sleep("nap", "2 minutes")`);
+    yield* home.fileSystem.writeFileString(home.at("ship.ts"), source);
+    const runId = yield* home.boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const started = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
+        yield* workflows.waitFor(started.runId, (run) => run.status === "paused");
+        yield* Effect.sleep("5 seconds");
+        return started.runId;
+      }),
+    );
+    yield* ticking(Effect.sleep("2 minutes"));
+    // Its first start hears the sleep end, and its next one ends what that sent to the run.
+    yield* home.bootBefore;
+    yield* home.bootBefore;
+    assert.deepStrictEqual(yield* cutOff(home), ["deferred"]);
+    yield* home.boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        assert.isTrue(yield* workflows.resume(runId));
+        assert.strictEqual((yield* ends(runId)).status, "completed");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

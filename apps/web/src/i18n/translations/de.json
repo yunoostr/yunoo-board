@@ -9801,6 +9801,24 @@
     ":"
   ],
   "3947010c65ccb2c6": ["„", ["name"], "“"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Der Schritt ",
+          ["steps"],
+          " verwendet etwas, das der Auslöser der Automatisierung nie liefert: An dieser Stelle steht dann nichts."
+        ],
+        "other": [
+          "Die Schritte ",
+          ["steps"],
+          " verwenden etwas, das der Auslöser der Automatisierung nie liefert: An dieser Stelle steht dann nichts."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "es wird nichts weiter geschrieben",
   "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
@@ -9947,6 +9965,7 @@
   "9dc22774232e58d9": "Diese Automatisierung konnte nicht gelesen werden.",
   "f65a5f58a1a1ca3d": "An einem anderen testen",
   "9136d176885f47ad": "Daran testen",
+  "24873842ade524da": "Schritt ansehen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
@@ -10158,6 +10177,7 @@
   "3cbf8b95cfbdd24b": ["Nach einem „Nein“ zu „", ["name"], "“"],
   "7faadb9a3821ed4d": "Kein anderer bisheriger Schritt folgt",
   "0951c78daa7555e6": "Die ganze Automatisierung",
+  "1af1c7b3f044511a": "Was leer bleibt",
   "0bb3477fe4533a5d": [["name"], " schlägt eine Änderung vor"],
   "fa61f3c629164368": ["Im eigenen Thread vorbereitet, ", ["when"]],
   "dbce20cd99b17549": "Ohne Ihre Zustimmung ändert sich nichts",
@@ -10503,6 +10523,18 @@
   "e65d38126fed2b8f": "Diese geplante Aufgabe kann vorerst nicht eingeschaltet werden.",
   "5ea29d7e4ac2bbc2": "Dafür ist eine neuere Yunoo-Version nötig.",
   "ad5c83b638d8b5a2": "Sie kann so noch nicht eingeschaltet werden.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Der Auslöser liefert ", ["infos"], " nie: An dieser Stelle steht dann nichts."],
+        "other": ["Der Auslöser liefert ", ["infos"], " nie: An diesen Stellen steht dann nichts."]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Entfernen Sie, was fehlt, oder wählen Sie einen anderen Auslöser.",
+  "71498895a7e139b8": [["infos"], " entfernen"],
   "3c7979e65b20b1be": "Wählen Sie den Bot, der das übernimmt.",
   "c95dfa2abf7e58f8": "Einstellungen des Schritts",
   "3222972ae4f7e3fc": "Ein eigener Thread, mit seinen Werkzeugen",
@@ -10773,6 +10805,7 @@
   "543181390566de04": "Was er zurückgab",
   "43b09b5c335f7564": "Eine Antwort",
   "4e5991e52a293103": "(sein Schritt ist nicht mehr da)",
+  "d3dce76db36f3631": "(bleibt leer)",
   "c832d36ed8bc2b3e": "Angabe suchen",
   "7177b669faaedf3e": "Kein Schritt davor liefert eine Angabe.",
   "4a7c8b0443709dce": "Keine Angabe passt.",

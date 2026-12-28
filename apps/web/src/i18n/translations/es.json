@@ -9721,6 +9721,24 @@
   "6c1317c06aa5ee85": ["Si dices que no a «", ["name"], "»:"],
   "60266775bb030e46": ["Si dices que no a «", ["name"], "», después de un no a ", ["names"], ":"],
   "3947010c65ccb2c6": ["«", ["name"], "»"],
+  "80ff80ab85b40f84": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "El paso ",
+          ["steps"],
+          " usa algo que lo que inicia la automatización nunca da: no habrá nada en su lugar."
+        ],
+        "other": [
+          "Los pasos ",
+          ["steps"],
+          " usan algo que lo que inicia la automatización nunca da: no habrá nada en su lugar."
+        ]
+      }
+    ]
+  ],
   "dc7e7191d4d0f65e": "no se escribe nada más",
   "4a22f0d1ddcf24d9": "¿Hacerlo de verdad?",
   "aa64c127765f0573": "Ejecuta la automatización tal como está activada. Nada de lo que hace escribe.",
@@ -9862,6 +9880,7 @@
   "9dc22774232e58d9": "No se pudo leer esta automatización.",
   "f65a5f58a1a1ca3d": "Probar con otro",
   "9136d176885f47ad": "Probar con este",
+  "24873842ade524da": "Ver el paso",
   "d6a2fed7345a37c6": "Hacerlo de verdad",
   "ab8d20793d6873ff": "Cerrar la prueba",
   "e20c131d6ea42c01": "Tus cambios aún no se ejecutan",
@@ -10066,6 +10085,7 @@
   "3cbf8b95cfbdd24b": ["Después de un «No» a «", ["name"], "»"],
   "7faadb9a3821ed4d": "Ningún otro paso de antes viene después",
   "0951c78daa7555e6": "Toda la automatización",
+  "1af1c7b3f044511a": "Lo que quedará vacío",
   "0bb3477fe4533a5d": [["name"], " propone un cambio"],
   "fa61f3c629164368": ["Preparado en su hilo ", ["when"]],
   "dbce20cd99b17549": "Nada cambia sin tu aprobación",
@@ -10404,6 +10424,18 @@
   "e65d38126fed2b8f": "Esta tarea programada no se puede activar por ahora.",
   "5ea29d7e4ac2bbc2": "Necesita una versión más reciente de Yunoo.",
   "ad5c83b638d8b5a2": "Aún no se puede activar así.",
+  "25ee0b26a1d408a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Lo que la inicia nunca da ", ["infos"], ": no habrá nada en su lugar."],
+        "other": ["Lo que la inicia nunca da ", ["infos"], ": no habrá nada en su lugar."]
+      }
+    ]
+  ],
+  "5f352a60c4b326b7": "Quita lo que falta o elige otro inicio.",
+  "71498895a7e139b8": ["Quitar ", ["infos"]],
   "3c7979e65b20b1be": "Elige el bot que se encarga.",
   "c95dfa2abf7e58f8": "Ajustes del paso",
   "3222972ae4f7e3fc": "Un hilo propio, con sus herramientas",
@@ -10652,6 +10684,7 @@
   "543181390566de04": "Lo que devolvió",
   "43b09b5c335f7564": "Una respuesta",
   "4e5991e52a293103": "(su paso ya no está)",
+  "d3dce76db36f3631": "(quedará vacío)",
   "c832d36ed8bc2b3e": "Buscar un dato",
   "7177b669faaedf3e": "Ningún paso anterior da un dato.",
   "4a7c8b0443709dce": "Ningún dato coincide.",

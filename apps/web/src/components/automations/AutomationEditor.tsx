@@ -17,6 +17,7 @@ import {
   AutomationRunError,
   type AutomationProblem,
   type AutomationPublishLoss,
+  automationEmptyInfos,
   automationProblems,
   type AutomationStep,
   type AutomationTryItem,
@@ -354,6 +355,46 @@ export interface ProposedDraft {
   readonly onReview: () => Promise<boolean>;
   /** Problems may be settled: what it needs is read again. */
   readonly onSettled: () => void;
+}
+
+/** The steps that use what their start never gives, but for those just added. */
+const emptySteps = (graph: AutomationGraph, fresh: ReadonlySet<string>) => {
+  const empty = new Set(automationEmptyInfos(graph).map(({ step }) => step));
+  return graph.steps.filter((step) => empty.has(step.id) && !fresh.has(step.id));
+};
+
+/** Names those steps but the open one, which says it itself. It holds nothing back. */
+function EmptyInfosNotice(props: {
+  readonly graph: AutomationGraph;
+  readonly fresh: ReadonlySet<string>;
+  readonly nameOf: (step: AutomationStep) => string;
+  readonly open: string | null;
+  readonly onSee: (id: string) => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const empty = emptySteps(props.graph, props.fresh).filter((step) => step.id !== props.open);
+  const [first] = empty;
+  if (first === undefined) return null;
+  const steps = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    empty.map((step) => gt`“${{ name: props.nameOf(step) }}”`),
+  );
+  return (
+    <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+      <span className="min-w-0 flex-1 text-warning-foreground wrap-anywhere">
+        {gt`${plural(
+          { count: empty.length },
+          {
+            one: part`The step ${{ steps }} uses something that what starts the automation never gives: there will be nothing in its place.`,
+            other: part`The steps ${{ steps }} use something that what starts the automation never gives: there will be nothing in its place.`,
+          },
+        )}`}
+      </span>
+      <Button size="xs" variant="outline" onClick={() => props.onSee(first.id)}>
+        <T>See the step</T>
+      </Button>
+    </div>
+  );
 }
 
 export function Editor(props: {
@@ -1503,7 +1544,10 @@ export function Editor(props: {
       : stopped?.failure?.code === "missingTool"
         ? "install"
         : null;
-  const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
+  const flagged = new Set([
+    ...[...shown, ...refused].map((problem) => problem.step),
+    ...emptySteps(graph, fresh).map((step) => step.id),
+  ]);
   const canvasProps = {
     selected: showHistory ? null : open,
     problems: flagged,
@@ -2125,6 +2169,15 @@ export function Editor(props: {
             </Button>
           )}
         </div>
+      ) : null}
+      {!readOnly && trial === null && !reviewing && error === null ? (
+        <EmptyInfosNotice
+          graph={graph}
+          fresh={fresh}
+          nameOf={nameOf}
+          open={open}
+          onSee={canvasProps.onSelect}
+        />
       ) : null}
       {published.version === null || published.graph === null ? null : (
         <AutomationLastRun
