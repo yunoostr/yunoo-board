@@ -544,6 +544,24 @@
     ["service"],
     " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Lauf hängt fest: Die ältere Version, der er folgt, kann nicht mehr laufen."
+        ],
+        "other": [
+          ["count"],
+          " Läufe hängen fest: Die ältere Version, der sie folgen, kann nicht mehr laufen."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Solange warten neue Läufe.",
+  "519787a8f6955151": "Solange werden neue Starts übersprungen.",
   "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
   "1d4e445866a39eca": [
     "Eine andere Antwort auf „",
@@ -9875,6 +9893,8 @@
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
   "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
   "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
+  "2b2e413507cab41b": "Die Version, die lief, kann nicht mehr gelesen werden. Der angezeigte Entwurf tritt an ihre Stelle: Er kann Änderungen enthalten, die noch nicht veröffentlicht sind.",
+  "cdfa22ad683421c5": "Noch nicht übernommene Änderungen werden ebenfalls veröffentlicht.",
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
   "416d867bba320b95": "Ein Werkzeug ist auf diesem Computer nicht installiert: Sie sieht nicht, was sie beobachtet.",
@@ -10191,6 +10211,9 @@
     ["step"],
     "“. Die Schritte davor wurden nicht wiederholt."
   ],
+  "d71adae435f3f476": "Die Version der Automatisierung, der dieser Lauf folgt, kann nicht mehr gelesen werden. Ihre Schritte lassen sich deshalb nicht anzeigen.",
+  "7ac48d156d88da2f": "Der Lauf kann nicht fortgesetzt werden.",
+  "fa5980d4df006cc6": "Wenn das Yunoo, auf dem sie läuft, nicht aktuell ist, aktualisiere es zuerst: Das kann schon reichen.",
   "3646c113ffaa8f74": "Dieser Durchlauf wird nicht mehr aufbewahrt.",
   "67a966484d97b659": "Dieser Durchlauf konnte nicht gelesen werden.",
   "b5d56ba601af5621": "Die Automatisierung",
@@ -10549,6 +10572,11 @@
   "faad47854fe51bdf": "Erneut aktivieren",
   "2313bc0d4555a50c": "Danach läuft sie von selbst. Sie können sie jederzeit pausieren.",
   "4decf86257c352ef": "Darüber wurde anderswo entschieden: Hier gibt es nichts mehr zu aktivieren.",
+  "4d3ee612c6df8636": "Ihre Schritte können nicht mehr gelesen werden: Sie kann weder starten noch geändert werden.",
+  "46f968bca10ef2ca": "Die Änderungen, die in Arbeit waren, können nicht mehr gelesen werden: Sie lässt sich nicht öffnen. Sie läuft weiter, so wie sie zuletzt übernommen wurde.",
+  "c3ea8a2dc12bcc4e": "Die Änderungen, die in Arbeit waren, können nicht mehr gelesen werden: Sie lässt sich nicht öffnen. Sie ist pausiert.",
+  "dd4894bf3cc10310": "Ihre Schritte, ihre Einstellungen und ihr Verlauf gehen verloren.",
+  "c4759485b1f82dd5": "Andernfalls kannst du sie löschen und neu erstellen.",
   "3740d3c4485b96f5": "Wenn ein Issue eingeht, sieh es dir an. Fehlt etwas, frag im Issue nach. Sonst ordne es ein und sag mir Bescheid.",
   "3debdc22a3a6d457": [
     "„",
@@ -11048,6 +11076,7 @@
   ],
   "51a79cd943da43c5": "nicht gestartet, Yunoo war zu dieser Zeit aus",
   "a568f6c960c97825": "nicht gestartet, Yunoo war mehr als zwölf Stunden aus",
+  "ab3429b5d82ffda8": "nicht gestartet, ihre Version konnte zu dieser Zeit nicht laufen: Sie wartet auf den nächsten Zeitpunkt",
   "a9dcf87775524a46": [
     "zu viele Änderungen auf einmal in ",
     ["project"],
@@ -21295,7 +21324,10 @@
   "fc29cdce9f0c7403": "Geplante Aufgaben konnten nicht geladen werden",
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
   "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
+  "6c1f9e87864f3770": "Jeder noch laufende Durchlauf wird jetzt gestoppt.",
   "916cac37cfe13e64": "Das kann nicht rückgängig gemacht werden.",
+  "ad312e97c0b7a734": ["„", ["name"], "“ löschen?"],
+  "dda0b75fc5854fda": "Löschen",
   "b0526919863fa87e": "Geplante Aufgabe konnte nicht aktualisiert werden",
   "1c4e8f979f5fe1f0": "Lauscht",
   "ee29435a561b86a5": "Nicht geplant",

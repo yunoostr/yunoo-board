@@ -1,8 +1,9 @@
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
   AutomationRpcError,
   AutomationRunError,
+  type AutomationSummary,
   EnvironmentAuthorizationError,
   type IssueRef,
   type PullRequestRef,
@@ -1212,6 +1213,35 @@ export const workflowRunToAct = (listed: WorkflowRun, read: WorkflowRun | null) 
   const run = read === null || read.updatedAt < listed.updatedAt ? listed : read;
   return { run, isPauseKnown: run === read && run.status === "paused" };
 };
+
+/**
+ * The runs of an automation that cannot go on, and what they do to new ones; null when there are
+ * none. While it is paused nothing new starts, whatever they do.
+ */
+export function stuckRunsText(
+  { enabled, stuckRuns }: Pick<AutomationSummary, "enabled" | "stuckRuns">,
+  resolve: M = mFallback,
+) {
+  const count = stuckRuns?.runIds.length ?? 0;
+  if (count === 0) return null;
+  const stuck = resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`${{ count }} run is stuck: the older version it follows can no longer run.`,
+        other: part`${{ count }} runs are stuck: the older version they follow can no longer run.`,
+      },
+    )}`,
+  );
+  const holds = !enabled
+    ? null
+    : stuckRuns?.holds === "queue"
+      ? resolve(msg("Meanwhile, new runs wait."))
+      : stuckRuns?.holds === "skip"
+        ? resolve(msg("Meanwhile, new starts are skipped."))
+        : null;
+  return holds === null ? stuck : `${stuck} ${holds}`;
+}
 
 /** How to resume the pause on screen, with the `note` the person has read beside the button. */
 export const workflowResumeInput = (

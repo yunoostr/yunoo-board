@@ -4838,6 +4838,24 @@
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
   ],
+  "b704f391be2a449f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution est bloquée : l'ancienne version qu'elle suit ne peut plus tourner."
+        ],
+        "other": [
+          ["count"],
+          " exécutions sont bloquées : l'ancienne version qu'elles suivent ne peut plus tourner."
+        ]
+      }
+    ]
+  ],
+  "db288a3e41ae5691": "Pendant ce temps, les nouvelles exécutions attendent.",
+  "519787a8f6955151": "Pendant ce temps, les nouveaux départs sont ignorés.",
   "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
   "1d4e445866a39eca": [
     "Une autre réponse à « ",
@@ -10903,8 +10921,13 @@
   "c10f2c8f6ac07e1c": "La reprendre ou l'arrêter dans Workflows",
   "b5d56ba601af5621": "L'automatisation",
   "1233ab3a16c68f1f": "Elle a été supprimée, ou elle est sur un environnement auquel cette app n'est pas connectée.",
+  "d71adae435f3f476": "La version de l'automatisation que suit cette exécution n'est plus lisible : ses étapes ne peuvent pas être affichées.",
+  "7ac48d156d88da2f": "L'exécution ne peut pas continuer.",
+  "fa5980d4df006cc6": "Si le Yunoo sur lequel elle tourne n'est pas à jour, mettez-le d'abord à jour : cela peut suffire.",
   "3646c113ffaa8f74": "Cette exécution n'est plus gardée.",
   "67a966484d97b659": "Cette exécution n'a pas pu être lue.",
+  "4d3ee612c6df8636": "Ses étapes ne sont plus lisibles : elle ne peut ni démarrer, ni être modifiée.",
+  "cde6955250dd1472": "Sinon, vous pouvez la supprimer sur un ordinateur et la refaire.",
   "d4fd3a61a1912093": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau pour la remettre en marche.",
   "3e857ea92e98e44e": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la pour la remettre en marche.",
   "10d111f3bca5e174": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau avant de l'activer.",
@@ -11249,6 +11272,7 @@
   ],
   "51a79cd943da43c5": "pas lancée, Yunoo était éteint à ce moment-là",
   "a568f6c960c97825": "pas lancée, Yunoo a été éteint plus de douze heures",
+  "ab3429b5d82ffda8": "non lancée, sa version ne pouvait pas tourner à cette heure-là : elle attend la prochaine",
   "a9dcf87775524a46": [
     "trop de changements d'un coup dans ",
     ["project"],

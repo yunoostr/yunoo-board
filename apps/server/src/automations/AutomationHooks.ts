@@ -1,5 +1,4 @@
 import {
-  type Automation,
   AutomationCall,
   type AutomationCallWait,
   type AutomationGraph,
@@ -244,10 +243,6 @@ const callOf = (
   };
 };
 
-/** What starts it now, or what is about to when no call does yet. */
-const triggerOf = ({ published, draft }: Pick<Automation, "published" | "draft">) =>
-  published?.trigger?.type === "webhook" ? published.trigger : draft.graph.trigger;
-
 /** What a screen that waits for a call is told of it. */
 const SHOWN_AS = {
   started: "started",
@@ -369,11 +364,19 @@ const make = Effect.gen(function* () {
 
   const address: AutomationHooks["Service"]["address"] = Effect.fn("AutomationHooks.address")(
     function* (input) {
-      yield* automations.find(input);
+      yield* automations.findPublished(input);
       yield* ensure(input.id);
       return yield* read(input.id);
     },
   );
+
+  /** What starts it now, or what is about to when no call does yet. */
+  const triggerOf = Effect.fnUntraced(function* (id: AutomationId) {
+    const { published } = yield* automations.findPublished({ id });
+    return published?.trigger?.type === "webhook"
+      ? published.trigger
+      : (yield* automations.find({ id })).draft.graph.trigger;
+  });
 
   /** Whether a call is signed as `trigger` asks; one that needs no signature always is. */
   const signedFor = Effect.fnUntraced(
@@ -486,7 +489,14 @@ const make = Effect.gen(function* () {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
     }
-    const draft = (yield* automations.find({ id })).draft.graph.trigger;
+    // Only for the screens that show it: one that cannot be read keeps no call from what runs.
+    const draft = yield* automations.find({ id }).pipe(
+      Effect.map((automation) => automation.draft.graph.trigger),
+      Effect.catchTags({
+        AutomationStorageError: (error) =>
+          error.unreadable === true ? Effect.succeed(null) : Effect.fail(error),
+      }),
+    );
     const onScreen: CallTrigger = draft?.type === "webhook" ? draft : { type: "webhook" };
     const readBy = (trigger: AutomationGraph["trigger"] | undefined) =>
       callOf(
@@ -653,7 +663,7 @@ const make = Effect.gen(function* () {
     }),
 
     setKey: Effect.fn("AutomationHooks.setKey")(function* (input) {
-      const { published } = yield* automations.find(input);
+      const { published } = yield* automations.findPublished(input);
       if (input.key !== null && isWebhookKeyTooShort(input.key)) {
         return yield* new AutomationGraphError({
           problems: [
@@ -712,7 +722,7 @@ const make = Effect.gen(function* () {
     setInternet: Effect.fn("AutomationHooks.setInternet")(function* (input) {
       yield* address(input);
       yield* Effect.gen(function* () {
-        const trigger = triggerOf(yield* automations.find(input));
+        const trigger = yield* triggerOf(input.id);
         // Its owner would agree to unsigned calls before anything takes them.
         if (input.isOpen && trigger?.type !== "webhook") {
           return yield* new AutomationInternetError({ problem: "startsOnNoCall" });
@@ -760,11 +770,8 @@ const make = Effect.gen(function* () {
 
     closeCopied: Effect.fn("AutomationHooks.closeCopied")(function* (strangers, unagreed) {
       const unsigned = yield* Effect.filter(unagreed, (id) =>
-        automations.find({ id }).pipe(
-          Effect.map((automation) => {
-            const trigger = triggerOf(automation);
-            return trigger?.type !== "webhook" || trigger.verifySignature !== true;
-          }),
+        triggerOf(id).pipe(
+          Effect.map((trigger) => trigger?.type !== "webhook" || trigger.verifySignature !== true),
           // Nobody can say that its calls are signed.
           Effect.orElseSucceed(() => true),
         ),
@@ -812,7 +819,7 @@ const make = Effect.gen(function* () {
       ),
 
     keepExample: Effect.fn("AutomationHooks.keepExample")(function* (input) {
-      yield* automations.find(input);
+      yield* automations.findPublished(input);
       // Read inside: a key replaced at the same time has been withheld from it, or will be.
       yield* Effect.gen(function* () {
         const last = shown.get(input.id);

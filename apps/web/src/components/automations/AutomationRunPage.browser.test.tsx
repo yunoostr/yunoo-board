@@ -7,6 +7,7 @@ import {
   type AutomationListResult,
   AutomationNotFoundError,
   AutomationRunError,
+  AutomationStorageError,
   type AutomationRunSource,
   type AutomationStepToFix,
   type Bot,
@@ -46,6 +47,7 @@ const server = vi.hoisted(() => ({
   source: null as AutomationRunSource | null,
   /** Set, the run is no longer there. */
   gone: false,
+  isUnreadable: false,
   /** Set, its automation is no longer there. */
   deleted: false,
   detail: null as WorkflowRunDetail | null,
@@ -219,6 +221,14 @@ vi.mock(import("~/state/query"), async (original) => {
     if (label.includes("automations:run")) {
       if (server.deleted) return deleted();
       if (server.unread.has("source")) return unread("source");
+      if (server.isUnreadable) {
+        const failure = new AutomationStorageError({
+          operation: "read",
+          cause: "steps",
+          unreadable: true,
+        });
+        return { ...view, data: null, error: "no", failure: failure as typeof view.failure };
+      }
       return server.gone
         ? {
             ...view,
@@ -393,6 +403,7 @@ const seed = async () => {
   server.gone = false;
   server.deleted = false;
   server.unread.clear();
+  server.isUnreadable = false;
   server.unreadPages = new Set();
   server.bots = [];
   server.detail = null;
@@ -1118,6 +1129,45 @@ it("says a run went by an older version, or that it is no longer kept", async ()
   server.detail = null;
   await using screen = await render(<RoutedRun />);
   await expect.element(screen.getByText("This run is no longer kept.")).toBeVisible();
+});
+
+it("says that the version of a run cannot be read, and whether that stops it", async () => {
+  await using _window = await seed();
+  server.isUnreadable = true;
+  const why = /^The version of the automation this run follows can no longer be read/;
+  for (const [status, isOver] of [
+    ["completed", true],
+    ["running", false],
+  ] as const) {
+    server.detail = ran(status, approved);
+    await using screen = await render(<RoutedRun />);
+    await expect.element(screen.getByText(why)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByText(/The run cannot go on\. .*update it first/).elements()).toHaveLength(
+      isOver ? 0 : 1,
+    );
+    expect(screen.getByRole("button", { name: "Stop" }).elements()).toHaveLength(isOver ? 0 : 1);
+  }
+  await using screen = await withDialog();
+  const sure = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  // It paused while the question was up: what is asked is no longer about where it is.
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await expect.element(sure).toBeVisible();
+  nowRan(ran("paused", approved));
+  await userEvent.click(sure);
+  await expect.element(screen.getByText(/so it was not stopped/)).toBeVisible();
+  expect(server.asked).toEqual([]);
+  nowRan(ran("running", approved));
+  server.refuse = true;
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await userEvent.click(sure);
+  await expect.element(screen.getByText("The run could not be stopped. Try again.")).toBeVisible();
+  server.refuse = false;
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await userEvent.click(sure);
+  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const asked = { what: "cancel", input: { runId: "run-1" } };
+  expect(server.asked).toEqual([asked, asked]);
 });
 
 it.each([

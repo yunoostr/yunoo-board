@@ -14,6 +14,7 @@ import {
   type AutomationRunSource,
   type AutomationStep,
   EnvironmentId,
+  isAutomationUnreadable,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
@@ -527,7 +528,8 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
   );
   const steps = useRunDetail(environmentId, runId);
   const wasDeleted = isDeleted(source.failure);
-  const isOver = wasDeleted || isGone(source.failure);
+  const cannotBeRead = isAutomationUnreadable(source.failure);
+  const isOver = wasDeleted || isGone(source.failure) || cannotBeRead;
   const unread = [source, steps].filter((query) => query.error !== null);
   return (
     <View className="flex-1 bg-screen">
@@ -565,11 +567,31 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
           text={
             wasDeleted
               ? gt`This automation was deleted.`
-              : isOver
-                ? gt`This run is no longer kept.`
-                : gt`This run could not be read.`
+              : cannotBeRead
+                ? [
+                    gt`The version of the automation this run follows can no longer be read, so its steps cannot be shown.`,
+                    // It went on by those steps: with none to read, nothing does it.
+                    ...(steps.detail?.run.endedAt === null
+                      ? [
+                          gt`The run cannot go on.`,
+                          gt`If the Yunoo it runs on is not up to date, update it first: that may be enough.`,
+                        ]
+                      : []),
+                  ].join(" ")
+                : isOver
+                  ? gt`This run is no longer kept.`
+                  : gt`This run could not be read.`
           }
         >
+          {cannotBeRead && steps.detail?.run.endedAt === null ? (
+            <StopUnreadRun
+              key={runId}
+              environmentId={environmentId}
+              run={steps.detail.run}
+              isAway={machine.isAway}
+              onRefresh={steps.refresh}
+            />
+          ) : null}
           {isOver ? null : (
             <Button
               size="compact"
@@ -580,6 +602,30 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
         </Message>
       )}
     </View>
+  );
+}
+
+/** Stops a run whose steps cannot be read. */
+function StopUnreadRun(props: {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRunDetail["run"];
+  readonly isAway: boolean;
+  readonly onRefresh: () => void;
+}) {
+  const { run } = props;
+  const latest = useRef(run);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question asked before a change reads the run as it is once answered
+  useEffect(() => {
+    latest.current = run;
+  }, [run]);
+  return (
+    <StopRun
+      {...props}
+      // The step it waits on is not known: it may be a workflow that goes on by itself.
+      isAtWork={isWorkflowAtWork(run, true)}
+      latest={latest}
+      onStopped={() => {}}
+    />
   );
 }
 

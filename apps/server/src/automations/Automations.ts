@@ -72,6 +72,10 @@ export class Automations extends Context.Service<
     ) => Effect.Effect<AutomationNames, AutomationsDisabledError>;
     /** As `get`, without the services of its projects: for what only needs its graphs. */
     readonly find: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
+    /** The same without its draft: one that cannot be read keeps nothing from what runs. */
+    readonly findPublished: (
+      input: AutomationGetInput,
+    ) => Effect.Effect<Omit<Automation, "draft">, AutomationError>;
     readonly create: (input: AutomationCreateInput) => Effect.Effect<Automation, AutomationError>;
     /**
      * Makes a draft of what a bot prepared, under the id it had. It is done with the setting off
@@ -395,8 +399,7 @@ const make = Effect.gen(function* () {
     ORDER BY a.created_at, a.automation_id
   `;
 
-  const toAutomation = Effect.fn("Automations.toAutomation")(function* (row: typeof Row.Type) {
-    const draft = yield* decodeGraph(row.draft);
+  const toPublished = Effect.fnUntraced(function* (row: typeof Row.Type) {
     // One that cannot be read does not keep the draft from opening, nor from being published.
     const published =
       row.published === null
@@ -409,16 +412,27 @@ const make = Effect.gen(function* () {
       publishedVersion: row.publishedVersion,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      published,
+      internet: { isOpen: row.isPublic === 1, allowsUnsigned: row.allowsUnsigned === 1 },
+    } satisfies Omit<Automation, "draft">;
+  });
+
+  const toAutomation = Effect.fn("Automations.toAutomation")(function* (row: typeof Row.Type) {
+    const draft = yield* decodeGraph(row.draft).pipe(
+      Effect.mapError(
+        (cause) => new AutomationStorageError({ operation: "read", cause, unreadable: true }),
+      ),
+    );
+    return {
+      ...(yield* toPublished(row)),
       draft: {
         graph: draft,
         revision: row.revision,
         updatedAt: row.draftUpdatedAt,
         problems: automationProblems(draft, { publishing: true }),
       },
-      published,
-      internet: { isOpen: row.isPublic === 1, allowsUnsigned: row.allowsUnsigned === 1 },
     } satisfies Automation;
-  }, Effect.mapError(readFailed));
+  });
 
   const rowOf = Effect.fn("Automations.rowOf")(function* (id: AutomationId) {
     const rows = yield* select(sql`a.automation_id = ${id}`).pipe(
@@ -797,6 +811,11 @@ const make = Effect.gen(function* () {
     find: Effect.fn("Automations.find")(function* (input) {
       yield* enabled;
       return yield* read(input.id);
+    }),
+
+    findPublished: Effect.fn("Automations.findPublished")(function* (input) {
+      yield* enabled;
+      return yield* Effect.flatMap(rowOf(input.id), toPublished);
     }),
 
     get: Effect.fn("Automations.get")(function* (input) {

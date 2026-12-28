@@ -146,6 +146,7 @@ const setup = Effect.fnUntraced(function* () {
       ),
       Layer.provide(
         Layer.mock(WorkflowDefinitions)({
+          health: Effect.succeed({ stopped: false, aside: new Map() }),
           read: Effect.succeed({
             directory: "",
             single: false,
@@ -1546,6 +1547,29 @@ describe("AutomationHooks", () => {
           (yield* Effect.flip(hooks.keepExample({ id, callId })))._tag,
           "AutomationRunError",
         );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a draft nobody can read keeps no call from the version that runs", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const { path } = yield* hooks.address({ id });
+        yield* sql`UPDATE automations SET draft_json = '{}'`;
+        assert.strictEqual((yield* hooks.address({ id })).path, path);
+        const body = '{"n":1}';
+        assert.strictEqual(yield* send(id, { path, body, headers: signed(body) }), "accepted");
+        assert.strictEqual(yield* send(id, { path, body }), "rejected_signature");
+        assert.lengthOf(started, 1);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 1 }]);
+
+        // What its calls are checked with is that of the version too.
+        const missing = yield* Effect.flip(hooks.setKey({ id, key: null }));
+        assert.strictEqual(missing._tag, "AutomationGraphError");
+        assert.isTrue((yield* hooks.setInternet({ id, isOpen: true })).internet?.isOpen);
       }).pipe(Effect.provide(server()));
     }),
   );

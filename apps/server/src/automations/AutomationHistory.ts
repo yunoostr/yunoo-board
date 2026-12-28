@@ -101,12 +101,13 @@ const FixRow = Schema.Struct({ runId: Schema.String, name: Schema.String, note: 
 const decodeFixes = Schema.decodeUnknownEffect(Schema.Array(FixRow));
 const RunSourceRow = Schema.Struct({
   version: Schema.Number,
-  graph: Schema.fromJsonString(AutomationGraph),
+  graph: Schema.String,
   input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
   status: Schema.String,
   detail: Schema.NullOr(Schema.String),
 });
 const decodeSource = Schema.decodeUnknownEffect(Schema.Array(RunSourceRow));
+const decodeGraph = Schema.decodeEffect(Schema.fromJsonString(AutomationGraph));
 
 const asIssueAddress = Schema.decodeUnknownOption(WorkflowIssueAddress);
 const asPullRequestAddress = Schema.decodeUnknownOption(WorkflowPullRequestAddress);
@@ -305,7 +306,7 @@ const make = Effect.gen(function* () {
   });
 
   const page = Effect.fn("AutomationHistory.page")(function* (input: AutomationHistoryInput) {
-    yield* automations.find(input);
+    yield* automations.findPublished(input);
     const limit = input.limit ?? PAGE;
     const from = placeOf(input.before);
     const until = placeOf(input.until);
@@ -385,7 +386,7 @@ const make = Effect.gen(function* () {
   });
 
   const run = Effect.fn("AutomationHistory.run")(function* (input: AutomationRunGetInput) {
-    const { publishedVersion } = yield* automations.find({ id: input.id });
+    const { publishedVersion } = yield* automations.findPublished({ id: input.id });
     const [row] = yield* sql`
       SELECT runs.version, versions.graph_json AS "graph", runs.input_json AS "input",
         runs.status, runs.detail
@@ -397,11 +398,16 @@ const make = Effect.gen(function* () {
     if (row === undefined) {
       return yield* new AutomationRunError({ problem: "This run is no longer kept." });
     }
+    const graph = yield* decodeGraph(row.graph).pipe(
+      Effect.mapError(
+        (cause) => new AutomationStorageError({ operation: "read", cause, unreadable: true }),
+      ),
+    );
     const mask = yield* secrets;
     const fixes = yield* fixesOf([input.runId]);
     const fired = firedOf(row.input);
     const item = fired === null ? null : itemOf(fired);
-    const steps = row.graph.steps.map((step) => {
+    const steps = graph.steps.map((step) => {
       const fix = fixes.find((each) => each.step === step.id);
       return fix !== undefined && (step.type === "issue" || step.type === "pullRequest")
         ? withFix(step, fix.values)
@@ -410,7 +416,7 @@ const make = Effect.gen(function* () {
     return {
       version: row.version,
       publishedVersion,
-      graph: KnownSecrets.maskedGraph(mask, { ...row.graph, steps }),
+      graph: KnownSecrets.maskedGraph(mask, { ...graph, steps }),
       trigger: fired === null ? null : mask.json(fired),
       ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
       ...pausedFirst(mask, row),
