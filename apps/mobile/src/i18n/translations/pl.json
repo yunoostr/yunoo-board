@@ -16299,5 +16299,17 @@
   ],
   "02a2c168c5ae3305": ["Na ", ["name"], " nie można zapisywać"],
   "4a2d1efa2d073d73": "Yunoo nie może zapisywać",
-  "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same."
+  "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same.",
+  "47dac3444d320d41": "Czeka na Twoją odpowiedź",
+  "e76a49b86c75799f": "Niepowodzenie",
+  "29e84417e605e8b7": "W toku",
+  "96dbf65ec6b89f1e": "W kolejce",
+  "7fe5aba70155eded": "Gotowe",
+  "9102cb28311fb590": "W recenzji",
+  "f12df4b987296293": "Zatrzymano",
+  "ee97df78d0ea255d": "Odpowiedziano",
+  "b78caf7208c153bf": "Niepowodzenie: osiągnięto limit użycia",
+  "74314e937c421c09": "Nie rozpoczęto",
+  "81637e5d81ca080e": "Łączenie",
+  "290697130e4e1406": "Ponowne łączenie"
 }
