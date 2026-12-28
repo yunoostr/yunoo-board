@@ -319,10 +319,16 @@ it("leaves the address of the page it goes to alone", async () => {
   const router = screen.router!;
   await expect.poll(() => router.state.location.search).toMatchObject({ env: laptop });
   // The test's router keeps the page on screen, as the app does while the next one loads.
-  await act(() => router.navigate({ to: "/elsewhere", search: { run: "m2" } }));
+  await act(() =>
+    router.navigate({
+      to: "/automations/$environmentId/code",
+      params: { environmentId: laptop },
+      search: { run: "m2" },
+    }),
+  );
   await screen.getByTestId("inbox-workflow-m1").click();
   await expect.element(screen.getByRole("heading", { name: "Publish m1?" })).toBeVisible();
-  expect(router.state.location.pathname).toBe("/elsewhere");
+  expect(router.state.location.pathname).toBe(`/automations/${laptop}/code`);
   expect(router.state.location.search).toEqual({ run: "m2" });
 });
 

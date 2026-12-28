@@ -6490,7 +6490,6 @@
   "62b66356b58cb841": "Ouvrir les pull requests",
   "6e63446be265174c": "Ouvrir les tickets",
   "b965d3764623339a": "Ouvrir les bots",
-  "c4a57796810f295b": "Ouvrir les workflows",
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "43bf8f748f083289": "Activer la zone de travail suivante",
   "b67bb846c01caafa": "Activer la zone de travail précédente",
@@ -10250,7 +10249,6 @@
   "c1664f6687ef9819": "Répondre dans son fil",
   "a787e50859c39b4f": "Ouvrir son fil",
   "23bc2fffc7b65740": "Répondre dans la boîte de réception",
-  "c10f2c8f6ac07e1c": "La reprendre ou l'arrêter dans Workflows",
   "c58b93a7d1fc5b54": "Ticket",
   "e5abc49d43a24e15": [["item"], " : ", ["title"], ". Changer"],
   "32eb4273c43a5e00": "Choisir…",
@@ -10593,7 +10591,6 @@
   "80bbda74ee500b82": "Machine",
   "baaf07d893736ec8": "Créer",
   "88c3375158cba6e7": "Construire moi-même",
-  "b6bb4fa7694505d1": "Les automatisations sont désactivées. Activez-les dans Réglages, sous Labs.",
   "5d4a490ab1dd7891": "Lecture des automatisations…",
   "a52f1623085c446c": "Rien ne tourne encore",
   "ed8a7aa1fd5ebc9e": "Partez d'un modèle ci-dessous, ou construisez la vôtre étape par étape.",
@@ -19967,9 +19964,6 @@
   "3c308ae0ad70a2b1": "Faites un clic droit sur un fil pour l’ouvrir dans sa propre fenêtre.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "1c1929d5704758d3": "Environnements associés",
-  "b43641ed4dc3539a": "Workflows",
-  "47f61db9b8e78955": "Exécutez sur ce serveur des automatisations construites étape par étape : à une heure, à intervalle ou à la main. Tant que c'est désactivé, aucune ne démarre, et celles en cours s'arrêtent à leur étape suivante jusqu'à sa réactivation.",
-  "1740c3938dd7faa9": "Nombre d’exécutions ignorées que chaque workflow conserve dans son historique. Les exécutions ignorées plus anciennes sont supprimées ; celles qui ont fait quelque chose sont toujours conservées.",
   "a8db80235fa5f820": "Rétablir la valeur par défaut des exécutions ignorées conservées",
   "b02798098387a77e": "Exécutions ignorées conservées",
   "bb45f1f3e73b1a88": "Mixte",
@@ -23714,9 +23708,6 @@
   "c5fe746ec731243f": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur synthèse vocale annoncer lire à voix haute messages activité étapes",
   "6a6e92b79568d715": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur titre de fenêtre titre d’onglet alt tab barre des tâches statut du fil ordre en cours approbation",
   "5100b41c18d510a4": "bêta associer une autre machine vps pair agents y travaillent déléguer",
-  "250a9fc4b7e8bbda": "bêta workflow exécutions durables automatisation étapes planification webhook dossier",
-  "ad9c3407cab83d7a": "workflow historique rétention supprimer anciennes exécutions ignorées webhook history retention skipped runs",
-  "aa964347df8a65d4": "bêta automatisation canevas étapes déclencheur planification accord boîte de réception",
   "7e4e0b984dd8e00d": "bêta tab autocomplétion prédire prochain message claude codex texte fantôme",
   "68cb5aca87d53d1d": "bêta mcp serveur passerelle gateway connexion oauth jeton claude codex connecteur proxy",
   "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
@@ -24486,7 +24477,6 @@
   "a452844ccad82afd": "Non enregistré. Rien n’a changé sur le serveur.",
   "aa9de22e6979bf06": "Impossible d’enregistrer",
   "eb70fb86f07d8766": [["name"], " n’est pas connecté"],
-  "afa988b92bfd930b": "Ses workflows réapparaissent quand il se reconnecte. Choisissez un autre environnement pour voir ses exécutions.",
   "a35e203303a6dbf6": "Impossible de lire les fichiers de workflow",
   "a2ffa16af33852b3": [
     ["name"],
@@ -24509,200 +24499,22 @@
   "5912d817be03247a": "Le fichier a changé sur le disque pendant votre modification. L’enregistrement remplace ce changement.",
   "0b1e6f5608826387": "Charger le fichier et abandonner mes modifications",
   "f47b4c06aeb77c1c": "Chargement des fichiers de workflow…",
-  "c7e4523200298174": [
-    "Chaque fichier de",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "définit des workflows. Toute modification est prise en compte sans redémarrage."
-  ],
   "0c165251a06f10f1": "Nouveau fichier",
   "8e97cf734b4463e7": "Créer",
   "2ec0d5108fd6cebe": "Aucun workflow pour l’instant. Créez le premier fichier ici ou demandez à un agent d’en écrire un dans ce dossier.",
   "5601350626e8cfe9": "Ne se charge pas",
-  "4ac409f8bf70ce6e": "Autres",
-  "7d6347e616f3d1dd": "Impossible de charger les exécutions de workflow",
-  "e9afc8b777d5ad22": "Cette exécution n’est pas ici",
-  "cfb5a6c51e948b3f": "Ce lien n’indique pas de quelle exécution cela provient.",
   "c39d3d15fe08b066": "Cette exécution ne le mentionne plus.",
-  "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
   "7f9ba1635ae9dda1": "Exécutions de workflow",
-  "7782481f5c90d8ae": "Questions en attente de votre réponse",
-  "929542200fbf35bf": "Filtrer",
-  "6ab17ee6d574224b": "Filtrer les exécutions",
-  "d3f471b112c784d1": "Filtrer les questions",
-  "7a14fd27fb7d2023": "Workflow",
-  "1f234f546c8cb9d5": "Tous les workflows",
-  "1678039af0cea7ea": "Type de question",
-  "543a3951db444a35": "Tous les types",
-  "a38e1ea592180dcf": "Ordre",
-  "ac0aa5d12ede894b": "Chargement des exécutions de workflows",
-  "cbffef669b8d6c8f": "Pas encore exécuté.",
-  "3c5913885f50099a": "Aucune exécution ne correspond au filtre.",
-  "faddd2cd3785f761": "Rien n’attend votre réponse.",
-  "42db5ac20ca78625": "Aucune question ne correspond au filtre.",
-  "9df234c85ea4dd13": "Exécutions",
-  "ddb4eff81475fcdd": "Fermée ailleurs",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " exécution"],
-        "many": [["count"], " exécutions"],
-        "other": [["count"], " exécutions"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " en attente de votre réponse"],
-  "eea200a1bede92b3": [["count"], " en attente"],
-  "417e75621733422e": [["count"], " répondues"],
   "63b544ca065ab8d5": "Masquer les éléments ignorés",
   "8ee0c7ef7b01eb58": ["Afficher ", ["count"], " ignorés"],
-  "db71c0643c33a4eb": "L'exécution sélectionnée",
-  "1a0156884c000be7": "La question sélectionnée",
-  "e9a2106deb26d981": "Retour à la liste",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
-  "f12c220132c148da": "Motif (r). Joint à la réponse que vous choisissez.",
   "df319c2f329d9589": "L'exécution",
   "e9fa2a9e07bc739a": "Ouvrir sur sa propre page",
   "43940245d18474c4": "Ouvrir sur le web",
   "5b2d286c615193ef": "Élément lié",
-  "3b1102df77761fb7": "Rien ici n'attend votre réponse.",
-  "6abe01667275d0ab": "File d'attente vide.",
-  "98c3e3f0f7430d74": [["count"], " répondues dans cette session. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " autre attend hors de ce filtre."],
-        "many": [["count"], " autres attendent hors de ce filtre."],
-        "other": [["count"], " autres attendent hors de ce filtre."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Raccourcis clavier",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Un fichier de workflow présente un problème."
-    },
-    " ",
-    "La dernière version valide continue de s’exécuter."
-  ],
-  "ed8ce6ebc73dc12d": "Ouvrir le fichier",
-  "145e1f7503ba3b2c": [
-    "Cet environnement n’a aucune exécution avec ce lien.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Retour aux exécutions"
-    }
-  ],
-  "783e616cb0476c17": [
-    "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Définitions"
-    },
-    ", ou demandez-le à un agent.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Lire le guide"
-    }
-  ],
-  "4af0894e3bf41cce": "Chargement de l'exécution…",
-  "5d8d278ff828102d": "Tous les workflows",
-  "3b0f1659172107e4": "Tous les types",
-  "33f61ceb98a7f91d": "Plus anciennes d’abord",
-  "fafb84c35e1cd95d": "Plus récentes d’abord",
-  "5609160185fd6322": [
-    "posée",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Ouvrir l’exécution",
-  "92b3fd4692be3196": "Cette question a été fermée ailleurs ; impossible d'y répondre ici. Appuyez sur J pour passer à la suivante.",
-  "4533c2667c3e567d": [
-    "Répondu : ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". L'exécution continue sans vous."
-  ],
-  "77073122a060f708": [
-    "Envoi de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Non répondu : ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Rien n'a changé ; réessayez."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nécessite un motif. Saisissez-le, puis appuyez sur"
-  ],
-  "6e6338dff630da85": [
-    "Répondre ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ? Appuyez sur"
-  ],
-  "5dcc608130058a91": "Vous pouvez lire cette question, mais pas y répondre ici.",
-  "5a67b54b4d3b5e88": "Choisissez avec un chiffre puis confirmez avec Entrée, ou cliquez sur un choix.",
-  "2c88228dcf68136f": "Cliquez sur un choix, ou appuyez sur Esc et choisissez avec un chiffre.",
-  "a0853e7a9b995cd3": "Retour à la décision",
   "1513a15edb785f58": "Retour à l'exécution",
   "a9daa49a2cea608e": "Retour à la question",
-  "b46c8cabe10d10dc": "Ce qu'a fait l'exécution",
-  "6bc7d41e095831d3": "Tout afficher",
-  "fab2b840662befd1": "retour à la décision",
-  "10adc9b6e0f77f91": "retour à l'exécution",
-  "63b70a451c08e1aa": "retour à la liste",
-  "0bfd940ca0057c26": "défiler",
-  "4150fabf1c2ab1e0": "ses commandes",
-  "80c048a9aa342fd6": "déplacer",
-  "ad54b42fb39e5444": "passer d'une commande à l'autre",
-  "88e1a60a5763ae49": "appuyer",
-  "6ae2c21c8ce9a9be": "choisir une option",
-  "ed21071d64e5b294": "confirmer",
-  "de36e8073b449873": "annuler",
-  "de83551dc1d3e27f": "ouvrir l'élément lié",
-  "0f2d3267c005ee86": "motif",
-  "e5f0a740f34abf81": "ouvrir l'exécution",
-  "b64bad46b0393fcc": "lire l'exécution",
-  "8779da9f65deb1b4": "filtrer",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24901,31 +24713,10 @@
     },
     " nécessite une raison."
   ],
-  "5b89593fcd070edf": "peut-être bloquée",
   "16f1a3f1b6ae2035": "Ce fil n’existe plus.",
   "4963c6955bddfb92": "Chargement du fil…",
-  "11dd359b78813cb2": "Fil d’Ariane des workflows",
-  "1cc2901cea59419c": "Affichage des workflows",
-  "5a91caa9e89d9378": "Définitions",
   "97c2f81dfd3f97c7": "Les workflows sont désactivés",
-  "6b3d4937bd201f1a": "Aucun environnement connecté",
-  "1f4cbbe2dbf718ea": "Connectez un environnement pour voir ses exécutions de workflow.",
-  "2d6107cb78382d08": "Workflows",
-  "16f7df687349b399": "Définitions",
-  "bf25ea7a59cfa33d": "Vous attendent",
-  "ff20ebd6cbe36638": "Toutes les exécutions",
   "f0a212aadfe1257b": "Chargement de l’éditeur…",
-  "2400254d362de84d": "Chargement des exécutions de workflow…",
-  "20f194e003885e95": [
-    "Activez-les pour ce serveur dans",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Paramètres → Labs"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "Nom de la vue",
   "ed593c35fd2a753a": "Enregistrer comme vue",
   "efbf3dbe0d24d041": "La vue conserve les filtres et l’affichage, et apparaît avec les vues par défaut.",
@@ -25206,9 +24997,6 @@
     " » travaille peut-être encore sur ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Exécutez des workflows en plusieurs étapes à partir des fichiers du dossier workflows du répertoire Yunoo de ce serveur. Vous lisez les fichiers avant de les autoriser. Tant que c’est désactivé, rien dans ce dossier ne s’exécute ; les exécutions attendent sa réactivation.",
-  "2e58eaf7e47c6c64": ["Workflows sur ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Relire les fichiers de workflow de ", ["name"]],
   "3f09830f031bb8ec": ["Arrêter les workflows sur ", ["name"]],
   "ca84e82984e39c3b": ["Arrêter les workflows sur ", ["name"], " ?"],
   "5b360fde63e58856": "Relire les fichiers",
@@ -25243,16 +25031,6 @@
   "efd5bd4d73c47888": "Un fichier peut charger d’autre code de cet ordinateur, qui n’est pas montré ici.",
   "b83629296916bee7": "Les horaires de ces fichiers démarrent. Celui dont l’heure est passée pendant l’arrêt peut partir tout de suite.",
   "e4bd04a6b04b38a4": "Les exécutions inachevées continuent.",
-  "05919f4ef01d04b9": [
-    "Vous pouvez les arrêter à tout moment dans",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Paramètres → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "Cette connexion ne peut pas autoriser les fichiers de workflow. Utilisez un client qui peut utiliser le terminal.",
   "62a5418abf797a2b": "Autoriser ce dossier",
   "cef1325e8426fc2e": "Autoriser ces fichiers",
@@ -25363,5 +25141,93 @@
     ["machine"],
     " pour les afficher toutes : les questions les plus anciennes des workflows écrits en code peuvent manquer ici. Elles s’affichent à mesure que vous répondez aux autres."
   ],
-  "edba0d3120f30cf5": "Vérification que cela vous attend toujours…"
+  "edba0d3120f30cf5": "Vérification que cela vous attend toujours…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisation est active : ", ["names"], "."],
+        "many": [["count"], " automatisations sont actives : ", ["names"], "."],
+        "other": [["count"], " automatisations sont actives : ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution inachevée reprend là où elle s’est arrêtée."],
+        "many": [["count"], " exécutions inachevées reprennent là où elles se sont arrêtées."],
+        "other": [["count"], " exécutions inachevées reprennent là où elles se sont arrêtées."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ qui attendait son tour a lieu."],
+        "many": [["count"], " départs qui attendaient leur tour ont lieu."],
+        "other": [["count"], " départs qui attendaient leur tour ont lieu."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Aucune n’est active : les relancer ne démarre rien.",
+  "19868a96e1b02400": "Ouvrir les automatisations",
+  "3bfcca6adbe44e9f": "Ouvrir les fichiers de workflow",
+  "201d23b39a70d0df": "Reprendre",
+  "695f89bf972df339": "Les automatisations sont arrêtées",
+  "da4d9847b02e65ed": ["Les automatisations sont arrêtées sur ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " les garde arrêtées."],
+  "191317aaedf9f77c": "Rien ne démarre tant que vous ne les relancez pas. Ce qui devait partir entre-temps n’est pas rattrapé.",
+  "664744e00491ba3a": "Lecture de ce qui reprendrait…",
+  "895b89637c05da1b": "Celles qui sont actives redémarrent, et les exécutions inachevées reprennent.",
+  "b2d3c27dd55c4891": "Cette connexion ne peut pas les relancer. Utilisez un client qui peut modifier les paramètres.",
+  "1323d8dd40a37291": "Relancer",
+  "eb5792e41b4d293c": "Aucune machine n’est connectée.",
+  "0cb2e6208a171cce": "Sans fichier",
+  "e982be78775838c8": "Plus rien ne démarre ces workflows. Leur historique reste.",
+  "f27f33e9c8bbe2e8": "Mettez Yunoo à jour sur cette machine pour lire ses fichiers de workflow et les autoriser.",
+  "b9d2fe8ea796544f": "Autorisés à s’exécuter.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier, autorisé à s’exécuter."],
+        "many": [["count"], " fichiers, autorisés à s’exécuter."],
+        "other": [["count"], " fichiers, autorisés à s’exécuter."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "Les questions des workflows n’ont pas pu être lues. Vous pourrez répondre dès qu’elles le seront.",
+  "077336247a1da112": "Nombre d’exécutions ignorées que chaque automatisation et chaque workflow écrit en code conserve dans son historique. Les exécutions ignorées plus anciennes sont supprimées ; celles qui ont fait quelque chose sont toujours conservées.",
+  "a21add40c58269fc": "automatisation workflow historique rétention supprimer anciennes exécutions ignorées webhook automation history retention skipped runs",
+  "d6aa329c9385cdfb": "Non enregistré : le fichier a changé sur le disque entre-temps. Ce que vous avez écrit est toujours là. Enregistrer à nouveau remplace ce changement.",
+  "ceb603346ee6086f": [
+    "Chaque fichier de",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "définit des workflows. Toute modification est prise en compte sans redémarrage.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Lire le guide"
+    }
+  ],
+  "5329bcb8048ef2bf": "Vous pouvez les arrêter à tout moment sur cette page.",
+  "6059fdf879fbf31e": "Les workflows n’ont pas été arrêtés",
+  "95e5f5627f8b48e5": "Yunoo est plus ancien sur cette machine : mettez-le à jour pour les autoriser à nouveau."
 }

@@ -6351,7 +6351,6 @@
   "62b66356b58cb841": "Open pull requests",
   "6e63446be265174c": "Open issues",
   "b965d3764623339a": "Open bots",
-  "c4a57796810f295b": "Open workflows",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -10054,7 +10053,6 @@
   "c1664f6687ef9819": "Answer in its thread",
   "a787e50859c39b4f": "Open its thread",
   "23bc2fffc7b65740": "Answer in the inbox",
-  "c10f2c8f6ac07e1c": "Resume or stop it in Workflows",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Choose another one"],
   "32eb4273c43a5e00": "Choose…",
@@ -10386,7 +10384,6 @@
   "80bbda74ee500b82": "Machine",
   "baaf07d893736ec8": "Create",
   "88c3375158cba6e7": "Build it myself",
-  "b6bb4fa7694505d1": "Automations are off. Turn them on in Settings, under Labs.",
   "5d4a490ab1dd7891": "Reading the automations…",
   "a52f1623085c446c": "Nothing runs yet",
   "ed8a7aa1fd5ebc9e": "Start from a template below, or build your own step by step.",
@@ -19617,9 +19614,6 @@
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "1c1929d5704758d3": "Linked environments",
-  "b43641ed4dc3539a": "Workflows",
-  "47f61db9b8e78955": "Run automations drawn step by step on this server: at a time, on an interval or by hand. While off, none starts, and runs under way stop at their next step until it is on again.",
-  "1740c3938dd7faa9": "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
   "a8db80235fa5f820": "Reset skipped runs kept to default",
   "b02798098387a77e": "Skipped runs kept",
   "bb45f1f3e73b1a88": "Mixed",
@@ -23255,9 +23249,6 @@
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
   "6a6e92b79568d715": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
   "5100b41c18d510a4": "beta link another machine vps peer agents work there delegate",
-  "250a9fc4b7e8bbda": "beta workflow durable runs automation steps schedule webhook folder",
-  "ad9c3407cab83d7a": "workflow history retention delete old skipped runs webhook",
-  "aa964347df8a65d4": "beta automation canvas steps trigger schedule approval inbox",
   "7e4e0b984dd8e00d": "beta tab autocomplete predict next message claude codex ghost text",
   "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
@@ -24019,7 +24010,6 @@
   "a452844ccad82afd": "Not saved. Nothing changed on the server.",
   "aa9de22e6979bf06": "Could not save",
   "eb70fb86f07d8766": [["name"], " is not connected"],
-  "afa988b92bfd930b": "Its workflows show again when it reconnects. Pick another environment to see its runs.",
   "a35e203303a6dbf6": "Could not read the workflow files",
   "a2ffa16af33852b3": [
     ["name"],
@@ -24042,198 +24032,22 @@
   "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
   "0b1e6f5608826387": "Load the file and drop my changes",
   "f47b4c06aeb77c1c": "Loading the workflow files…",
-  "c7e4523200298174": [
-    "Every file in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "defines workflows. A change to one is picked up without a restart."
-  ],
   "0c165251a06f10f1": "New file",
   "8e97cf734b4463e7": "Create",
   "2ec0d5108fd6cebe": "No workflows yet. Make the first file here, or ask an agent to write one in that folder.",
   "5601350626e8cfe9": "Does not load",
-  "4ac409f8bf70ce6e": "Other",
-  "7d6347e616f3d1dd": "Could not load workflow runs",
-  "e9afc8b777d5ad22": "This run is not here",
-  "cfb5a6c51e948b3f": "This link does not say which run this is from.",
   "c39d3d15fe08b066": "This run no longer lists it.",
-  "fe37795066feca8e": "No workflow runs yet",
   "7f9ba1635ae9dda1": "Workflow runs",
-  "7782481f5c90d8ae": "Questions waiting on you",
-  "929542200fbf35bf": "Filter",
-  "6ab17ee6d574224b": "Filter runs",
-  "d3f471b112c784d1": "Filter questions",
-  "7a14fd27fb7d2023": "Workflow",
-  "1f234f546c8cb9d5": "All workflows",
-  "1678039af0cea7ea": "Kind of question",
-  "543a3951db444a35": "All kinds",
-  "a38e1ea592180dcf": "Order",
-  "ac0aa5d12ede894b": "Loading workflow runs",
-  "cbffef669b8d6c8f": "Has not run yet.",
-  "3c5913885f50099a": "No run matches the filter.",
-  "faddd2cd3785f761": "Nothing waits on you.",
-  "42db5ac20ca78625": "No question matches the filter.",
-  "9df234c85ea4dd13": "Runs",
-  "ddb4eff81475fcdd": "Closed elsewhere",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " run"],
-        "other": [["count"], " runs"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " waiting on you"],
-  "eea200a1bede92b3": [["count"], " waiting"],
-  "417e75621733422e": [["count"], " answered"],
   "63b544ca065ab8d5": "Hide skipped",
   "8ee0c7ef7b01eb58": ["Show ", ["count"], " skipped"],
-  "db71c0643c33a4eb": "The picked run",
-  "1a0156884c000be7": "The picked question",
-  "e9a2106deb26d981": "Back to the list",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
-  "f12c220132c148da": "Reason (r). Goes with whichever answer you pick.",
   "df319c2f329d9589": "The run",
   "e9fa2a9e07bc739a": "Open on its own page",
   "43940245d18474c4": "Open on the web",
   "5b2d286c615193ef": "Linked item",
-  "3b1102df77761fb7": "Nothing here waits on you.",
-  "6abe01667275d0ab": "Queue clear.",
-  "98c3e3f0f7430d74": [["count"], " answered in this session. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " more waits outside this filter."],
-        "other": [["count"], " more wait outside this filter."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Keyboard shortcuts",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "A workflow file has a problem."
-    },
-    " ",
-    "The last version that did keeps running."
-  ],
-  "ed8ce6ebc73dc12d": "Open the file",
-  "145e1f7503ba3b2c": [
-    "This environment has no run with that link.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Back to the runs"
-    }
-  ],
-  "783e616cb0476c17": [
-    "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definitions"
-    },
-    ", or ask an agent to.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Read the guide"
-    }
-  ],
-  "4af0894e3bf41cce": "Loading the run…",
-  "5d8d278ff828102d": "All workflows",
-  "3b0f1659172107e4": "All kinds",
-  "33f61ceb98a7f91d": "Oldest first",
-  "fafb84c35e1cd95d": "Newest first",
-  "5609160185fd6322": [
-    "asked",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Open run",
-  "92b3fd4692be3196": "This question was closed somewhere else, so nothing here can answer it. Press J for the next one.",
-  "4533c2667c3e567d": [
-    "Answered ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The run goes on without you."
-  ],
-  "77073122a060f708": [
-    "Sending ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Not answered: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Nothing changed; try again."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " needs a reason. Write it, then press"
-  ],
-  "6e6338dff630da85": [
-    "Answer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Press"
-  ],
-  "5dcc608130058a91": "You can read this question but not answer it here.",
-  "5a67b54b4d3b5e88": "Pick with a number, then confirm with Enter, or click a choice.",
-  "2c88228dcf68136f": "Click a choice, or press Esc and pick with a number.",
-  "a0853e7a9b995cd3": "Back to decision",
   "1513a15edb785f58": "Back to run",
   "a9daa49a2cea608e": "Back to question",
-  "b46c8cabe10d10dc": "What the run did",
-  "6bc7d41e095831d3": "Show all",
-  "fab2b840662befd1": "back to the decision",
-  "10adc9b6e0f77f91": "back to the run",
-  "63b70a451c08e1aa": "back to the list",
-  "0bfd940ca0057c26": "scroll",
-  "4150fabf1c2ab1e0": "its controls",
-  "80c048a9aa342fd6": "move",
-  "ad54b42fb39e5444": "move between controls",
-  "88e1a60a5763ae49": "press",
-  "6ae2c21c8ce9a9be": "pick a choice",
-  "ed21071d64e5b294": "confirm",
-  "de36e8073b449873": "cancel",
-  "de83551dc1d3e27f": "open linked item",
-  "0f2d3267c005ee86": "reason",
-  "e5f0a740f34abf81": "open run",
-  "b64bad46b0393fcc": "read the run",
-  "8779da9f65deb1b4": "filter",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24428,31 +24242,10 @@
     },
     " needs a reason."
   ],
-  "5b89593fcd070edf": "may be stalled",
   "16f1a3f1b6ae2035": "This thread is no longer there.",
   "4963c6955bddfb92": "Loading the thread…",
-  "11dd359b78813cb2": "Workflows breadcrumb",
-  "1cc2901cea59419c": "How to show workflows",
-  "5a91caa9e89d9378": "Definitions",
   "97c2f81dfd3f97c7": "Workflows are off",
-  "6b3d4937bd201f1a": "No environment connected",
-  "1f4cbbe2dbf718ea": "Connect an environment to see its workflow runs.",
-  "2d6107cb78382d08": "Workflows",
-  "16f7df687349b399": "Definitions",
-  "bf25ea7a59cfa33d": "Needs you",
-  "ff20ebd6cbe36638": "All runs",
   "f0a212aadfe1257b": "Loading the editor…",
-  "2400254d362de84d": "Loading workflow runs…",
-  "20f194e003885e95": [
-    "Turn them on for this server in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Labs"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "View name",
   "ed593c35fd2a753a": "Save as view",
   "efbf3dbe0d24d041": "The view keeps the filters and the display, and shows with the default views.",
@@ -24732,9 +24525,6 @@
     "” may still be at work on ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Run multi-step workflows from files in the workflows folder of this server's Yunoo home. You read the files before you allow them. While off, nothing in that folder runs; runs wait until it is on again.",
-  "2e58eaf7e47c6c64": ["Workflows on ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Review the workflow files of ", ["name"]],
   "3f09830f031bb8ec": ["Stop workflows on ", ["name"]],
   "ca84e82984e39c3b": ["Stop workflows on ", ["name"], "?"],
   "5b360fde63e58856": "Review files",
@@ -24768,16 +24558,6 @@
   "efd5bd4d73c47888": "A file can load other code from that computer, which is not shown here.",
   "b83629296916bee7": "The schedules in these files start. One that came due while they were off may start right away.",
   "e4bd04a6b04b38a4": "Runs that were not finished go on.",
-  "05919f4ef01d04b9": [
-    "You can stop them at any time in",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Settings → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "This connection cannot allow workflow files. Use a client that can use the terminal.",
   "62a5418abf797a2b": "Allow this folder",
   "cef1325e8426fc2e": "Allow these files",
@@ -24863,5 +24643,89 @@
     ["machine"],
     " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
   ],
-  "edba0d3120f30cf5": "Checking that this still waits for you…"
+  "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation is on: ", ["names"], "."],
+        "other": [["count"], " automations are on: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unfinished run goes on where it stopped."],
+        "other": [["count"], " unfinished runs go on where they stopped."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that was waiting its turn goes ahead."],
+        "other": [["count"], " starts that were waiting their turn go ahead."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
+  "19868a96e1b02400": "Open automations",
+  "3bfcca6adbe44e9f": "Open workflow files",
+  "201d23b39a70d0df": "Resume",
+  "695f89bf972df339": "Automations are stopped",
+  "da4d9847b02e65ed": ["Automations are stopped on ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " keeps them off."],
+  "191317aaedf9f77c": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
+  "664744e00491ba3a": "Reading what would go on…",
+  "895b89637c05da1b": "Those that are on start again, and unfinished runs go on.",
+  "b2d3c27dd55c4891": "This connection cannot restart them. Use a client that can change settings.",
+  "1323d8dd40a37291": "Restart",
+  "eb5792e41b4d293c": "No machine is connected.",
+  "0cb2e6208a171cce": "Without a file",
+  "e982be78775838c8": "Nothing starts these workflows any more. Their history stays.",
+  "f27f33e9c8bbe2e8": "Update Yunoo on this machine to read its workflow files and allow them.",
+  "b9d2fe8ea796544f": "Allowed to run.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file, allowed to run."],
+        "other": [["count"], " files, allowed to run."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
+  "077336247a1da112": "How many skipped runs each automation and each workflow written in code keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
+  "a21add40c58269fc": "automation workflow history retention delete old skipped runs webhook",
+  "d6aa329c9385cdfb": "Not saved: the file changed on disk in the meantime. What you wrote is still here. Saving again replaces that change.",
+  "ceb603346ee6086f": [
+    "Every file in",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "defines workflows. A change to one is picked up without a restart.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Read the guide"
+    }
+  ],
+  "5329bcb8048ef2bf": "You can stop them at any time on this page.",
+  "6059fdf879fbf31e": "The workflows were not stopped",
+  "95e5f5627f8b48e5": "This machine has an older Yunoo: update it to allow them again."
 }

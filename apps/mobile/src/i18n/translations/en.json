@@ -10593,8 +10593,6 @@
   "d2c89b16f1170cdf": "This server is older than this app. Its automations keep running, but they cannot be shown here.",
   "c79932c3d6dad2a4": "This server is older than this app. Its automations cannot be shown here.",
   "75d6b173d608f4d0": "See how",
-  "0e8605f1fda7f3b2": "Automations are off.",
-  "e0ba31a8b02bd1a8": "Turn on",
   "62ed7ca106c0375b": "The automations could not be read.",
   "c0efb210bead69e1": "Reading the automations…",
   "deeb3f46ecd00700": [["machine"], " did not answer."],
@@ -14571,5 +14569,41 @@
     "” may still be at work on ",
     ["machine"]
   ],
-  "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop."
+  "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation is on: ", ["names"], "."],
+        "other": [["count"], " automations are on: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unfinished run goes on where it stopped."],
+        "other": [["count"], " unfinished runs go on where they stopped."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that was waiting its turn goes ahead."],
+        "other": [["count"], " starts that were waiting their turn go ahead."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
+  "695f89bf972df339": "Automations are stopped",
+  "d07e0c35775f1e89": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
+  "7575262873ed33c2": "Reading what would go on…",
+  "4636ca0a57554abc": "Those that are on start again, and unfinished runs go on.",
+  "9f7e11e10f43ec0f": "Restart"
 }

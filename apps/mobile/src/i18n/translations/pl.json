@@ -11746,8 +11746,6 @@
   "d2c89b16f1170cdf": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacje nadal działają, ale nie można ich tu pokazać.",
   "c79932c3d6dad2a4": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacji nie można tu pokazać.",
   "75d6b173d608f4d0": "Zobacz jak",
-  "0e8605f1fda7f3b2": "Automatyzacje są wyłączone.",
-  "e0ba31a8b02bd1a8": "Włącz",
   "62ed7ca106c0375b": "Nie udało się odczytać automatyzacji.",
   "c0efb210bead69e1": "Wczytywanie automatyzacji…",
   "deeb3f46ecd00700": [["machine"], " nie odpowiedział."],
@@ -16010,5 +16008,56 @@
     "” może nadal pracować na ",
     ["machine"]
   ],
-  "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać."
+  "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatyzacja jest włączona: ", ["names"], "."],
+        "few": [["count"], " automatyzacje są włączone: ", ["names"], "."],
+        "many": [["count"], " automatyzacji jest włączonych: ", ["names"], "."],
+        "other": [["count"], " automatyzacji jest włączonych: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niedokończone uruchomienie rusza dalej od miejsca, w którym stanęło."],
+        "few": [
+          ["count"],
+          " niedokończone uruchomienia ruszają dalej od miejsca, w którym stanęły."
+        ],
+        "many": [
+          ["count"],
+          " niedokończonych uruchomień rusza dalej od miejsca, w którym stanęły."
+        ],
+        "other": [
+          ["count"],
+          " niedokończonego uruchomienia rusza dalej od miejsca, w którym stanęło."
+        ]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czekający na swoją kolej dojdzie do skutku."],
+        "few": [["count"], " starty czekające na swoją kolej dojdą do skutku."],
+        "many": [["count"], " startów czekających na swoją kolej dojdzie do skutku."],
+        "other": [["count"], " startu czekającego na swoją kolej dojdzie do skutku."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Żadna nie jest włączona: ponowne uruchomienie niczego nie zacznie.",
+  "695f89bf972df339": "Automatyzacje są zatrzymane",
+  "d07e0c35775f1e89": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
+  "7575262873ed33c2": "Odczytywanie, co ruszyłoby dalej…",
+  "4636ca0a57554abc": "Włączone ruszą ponownie, a niedokończone uruchomienia pójdą dalej.",
+  "9f7e11e10f43ec0f": "Uruchom ponownie"
 }

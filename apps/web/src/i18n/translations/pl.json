@@ -7197,7 +7197,6 @@
   "62b66356b58cb841": "Otwórz pull requesty",
   "6e63446be265174c": "Otwórz zgłoszenia",
   "b965d3764623339a": "Otwórz boty",
-  "c4a57796810f295b": "Otwórz przepływy pracy",
   "cb786d50180baabf": "Otwórz użycie",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
   "b67bb846c01caafa": "Przejdź do poprzedniego obszaru workspace",
@@ -11151,7 +11150,6 @@
   "c1664f6687ef9819": "Odpowiedz w jego wątku",
   "a787e50859c39b4f": "Otwórz jego wątek",
   "23bc2fffc7b65740": "Odpowiedz w skrzynce odbiorczej",
-  "c10f2c8f6ac07e1c": "Wznów lub zatrzymaj w Workflowach",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Wybierz inne"],
   "32eb4273c43a5e00": "Wybierz…",
@@ -11496,7 +11494,6 @@
   "80bbda74ee500b82": "Komputer",
   "baaf07d893736ec8": "Utwórz",
   "88c3375158cba6e7": "Zbuduj sam",
-  "b6bb4fa7694505d1": "Automatyzacje są wyłączone. Włącz je w Ustawieniach, w sekcji Labs.",
   "5d4a490ab1dd7891": "Wczytywanie automatyzacji…",
   "a52f1623085c446c": "Nic jeszcze nie działa",
   "ed8a7aa1fd5ebc9e": "Zacznij od szablonu poniżej albo zbuduj własną krok po kroku.",
@@ -21411,9 +21408,6 @@
   "3c308ae0ad70a2b1": "Kliknij wątek prawym przyciskiem myszy, aby otworzyć go w osobnym oknie.",
   "d5955ff43dc976f4": "Osobne okna wątków",
   "1c1929d5704758d3": "Powiązane środowiska",
-  "b43641ed4dc3539a": "Przepływy pracy",
-  "47f61db9b8e78955": "Uruchamiaj na tym serwerze automatyzacje zbudowane krok po kroku: o określonej godzinie, co pewien czas lub ręcznie. Gdy jest wyłączone, żadna się nie uruchamia, a trwające zatrzymują się na następnym kroku, dopóki nie zostanie ponownie włączone.",
-  "1740c3938dd7faa9": "Ile pominiętych uruchomień każdy workflow przechowuje w swojej historii. Starsze pominięte uruchomienia są usuwane, a uruchomienia, które coś zrobiły, są zawsze przechowywane.",
   "a8db80235fa5f820": "Przywróć domyślną liczbę przechowywanych pominiętych uruchomień",
   "b02798098387a77e": "Przechowywane pominięte uruchomienia",
   "bb45f1f3e73b1a88": "Mieszane",
@@ -25192,9 +25186,6 @@
   "c5fe746ec731243f": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator mowa ogłaszaj czytaj na głos wiadomości aktywność kroki",
   "6a6e92b79568d715": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator tytuł okna tytuł karty alt tab pasek zadań status wątku kolejność praca zatwierdzenie",
   "5100b41c18d510a4": "beta link inna maszyna vps peer agenci praca tam deleguj",
-  "250a9fc4b7e8bbda": "beta przepływ pracy trwałe uruchomienia automatyzacja kroki harmonogram webhook folder",
-  "ad9c3407cab83d7a": "workflow przepływ pracy historia retencja usuwanie stare pominięte uruchomienia webhook",
-  "aa964347df8a65d4": "beta automatyzacja kanwa kroki wyzwalacz harmonogram zgoda skrzynka odbiorcza",
   "7e4e0b984dd8e00d": "beta tab autouzupełnianie przewiduj następną wiadomość claude codex tekst widmo",
   "68cb5aca87d53d1d": "beta mcp serwer brama gateway logowanie oauth token claude codex konektor proxy",
   "6c09c8eca7fa5da8": "Host urządzeń Simlock (alfa)",
@@ -26057,7 +26048,6 @@
   "a452844ccad82afd": "Niezapisane. Na serwerze nic się nie zmieniło.",
   "aa9de22e6979bf06": "Nie udało się zapisać",
   "eb70fb86f07d8766": [["name"], " nie jest połączony"],
-  "afa988b92bfd930b": "Jego workflowy pokażą się ponownie po ponownym połączeniu. Wybierz inne środowisko, aby zobaczyć jego uruchomienia.",
   "a35e203303a6dbf6": "Nie udało się odczytać plików workflowów",
   "a2ffa16af33852b3": [
     ["name"],
@@ -26080,202 +26070,22 @@
   "5912d817be03247a": "Plik zmienił się na dysku podczas edycji. Zapisanie nadpisze tę zmianę.",
   "0b1e6f5608826387": "Wczytaj plik i porzuć moje zmiany",
   "f47b4c06aeb77c1c": "Wczytywanie plików workflowów…",
-  "c7e4523200298174": [
-    "Każdy plik w",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definiuje workflowy. Zmiana w jednym jest widoczna bez restartu."
-  ],
   "0c165251a06f10f1": "Nowy plik",
   "8e97cf734b4463e7": "Utwórz",
   "2ec0d5108fd6cebe": "Nie ma jeszcze workflowów. Utwórz tu pierwszy plik albo poproś agenta, żeby napisał jeden w tym folderze.",
   "5601350626e8cfe9": "Nie wczytuje się",
-  "4ac409f8bf70ce6e": "Inne",
-  "7d6347e616f3d1dd": "Nie udało się wczytać uruchomień workflowów",
-  "e9afc8b777d5ad22": "Tego uruchomienia tu nie ma",
-  "cfb5a6c51e948b3f": "Ten link nie wskazuje, z którego uruchomienia to pochodzi.",
   "c39d3d15fe08b066": "To uruchomienie już go nie listuje.",
-  "fe37795066feca8e": "Nie ma jeszcze uruchomień workflowów",
   "7f9ba1635ae9dda1": "Uruchomienia workflowów",
-  "7782481f5c90d8ae": "Pytania czekające na ciebie",
-  "929542200fbf35bf": "Filtruj",
-  "6ab17ee6d574224b": "Filtruj uruchomienia",
-  "d3f471b112c784d1": "Filtruj pytania",
-  "7a14fd27fb7d2023": "Workflow",
-  "1f234f546c8cb9d5": "Wszystkie workflowy",
-  "1678039af0cea7ea": "Rodzaj pytania",
-  "543a3951db444a35": "Wszystkie rodzaje",
-  "a38e1ea592180dcf": "Kolejność",
-  "ac0aa5d12ede894b": "Wczytywanie uruchomień workflowów",
-  "cbffef669b8d6c8f": "Jeszcze się nie uruchomiło.",
-  "3c5913885f50099a": "Żadne uruchomienie nie pasuje do filtra.",
-  "faddd2cd3785f761": "Nic nie czeka na Ciebie.",
-  "42db5ac20ca78625": "Żadne pytanie nie pasuje do filtra.",
-  "9df234c85ea4dd13": "Uruchomienia",
-  "ddb4eff81475fcdd": "Zamknięte gdzie indziej",
-  "53df0600313b6fc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " uruchomienie"],
-        "few": [["count"], " uruchomienia"],
-        "many": [["count"], " uruchomień"],
-        "other": [["count"], " uruchomienia"]
-      }
-    ]
-  ],
-  "6e273cbecdaed47a": [["count"], " czeka na ciebie"],
-  "eea200a1bede92b3": [["count"], " oczekuje"],
-  "417e75621733422e": [["count"], " z odpowiedzią"],
   "63b544ca065ab8d5": "Ukryj pominięte",
   "8ee0c7ef7b01eb58": ["Pokaż ", ["count"], " pominiętych"],
-  "db71c0643c33a4eb": "Wybrane uruchomienie",
-  "1a0156884c000be7": "Wybrane pytanie",
-  "e9a2106deb26d981": "Wróć do listy",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
-  "f12c220132c148da": "Powód (r). Dołączany do wybranej odpowiedzi.",
   "df319c2f329d9589": "Uruchomienie",
   "e9fa2a9e07bc739a": "Otwórz na osobnej stronie",
   "43940245d18474c4": "Otwórz w przeglądarce",
   "5b2d286c615193ef": "Powiązany element",
-  "3b1102df77761fb7": "Nic tu na ciebie nie czeka.",
-  "6abe01667275d0ab": "Kolejka pusta.",
-  "98c3e3f0f7430d74": [["count"], " z odpowiedzią w tej sesji. "],
-  "032890dd9de2a6a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kolejne czeka poza tym filtrem."],
-        "few": [["count"], " kolejne czekają poza tym filtrem."],
-        "many": [["count"], " kolejnych czeka poza tym filtrem."],
-        "other": [["count"], " kolejnych czeka poza tym filtrem."]
-      }
-    ]
-  ],
-  "ca238566fb4e2e4a": "Skróty klawiszowe",
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Plik workflowu ma problem."
-    },
-    " ",
-    "Ostatnia wersja, która działała, nadal działa."
-  ],
-  "ed8ce6ebc73dc12d": "Otwórz plik",
-  "145e1f7503ba3b2c": [
-    "To środowisko nie ma uruchomienia z tym linkiem.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Powrót do uruchomień"
-    }
-  ],
-  "783e616cb0476c17": [
-    "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definicjach"
-    },
-    ", albo poproś agenta.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Przeczytaj przewodnik"
-    }
-  ],
-  "4af0894e3bf41cce": "Wczytywanie uruchomienia…",
-  "5d8d278ff828102d": "Wszystkie workflowy",
-  "3b0f1659172107e4": "Wszystkie rodzaje",
-  "33f61ceb98a7f91d": "Od najstarszych",
-  "fafb84c35e1cd95d": "Od najnowszych",
-  "5609160185fd6322": [
-    "zadane",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c98009be9a273b31": "Otwórz uruchomienie",
-  "92b3fd4692be3196": "To pytanie zostało zamknięte gdzie indziej, więc nie można na nie tu odpowiedzieć. Naciśnij J, aby przejść do następnego.",
-  "4533c2667c3e567d": [
-    "Odpowiedziano: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Uruchomienie trwa dalej bez ciebie."
-  ],
-  "77073122a060f708": [
-    "Wysyłanie: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "04d149d37bd64a45": [
-    "Bez odpowiedzi: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Nic się nie zmieniło; spróbuj ponownie."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wymaga powodu. Wpisz go, a potem naciśnij"
-  ],
-  "6e6338dff630da85": [
-    "Wysłać odpowiedź ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Naciśnij"
-  ],
-  "5dcc608130058a91": "Możesz przeczytać to pytanie, ale nie możesz tu na nie odpowiedzieć.",
-  "5a67b54b4d3b5e88": "Wybierz numerem i zatwierdź Enterem albo kliknij opcję.",
-  "2c88228dcf68136f": "Kliknij opcję albo naciśnij Esc i wybierz numerem.",
-  "a0853e7a9b995cd3": "Wróć do decyzji",
   "1513a15edb785f58": "Wróć do uruchomienia",
   "a9daa49a2cea608e": "Wróć do pytania",
-  "b46c8cabe10d10dc": "Co zrobiło uruchomienie",
-  "6bc7d41e095831d3": "Pokaż wszystkie",
-  "fab2b840662befd1": "wróć do decyzji",
-  "10adc9b6e0f77f91": "wróć do uruchomienia",
-  "63b70a451c08e1aa": "wróć do listy",
-  "0bfd940ca0057c26": "przewiń",
-  "4150fabf1c2ab1e0": "jego kontrolki",
-  "80c048a9aa342fd6": "przesuń",
-  "ad54b42fb39e5444": "przechodź między kontrolkami",
-  "88e1a60a5763ae49": "naciśnij",
-  "6ae2c21c8ce9a9be": "wybierz opcję",
-  "ed21071d64e5b294": "zatwierdź",
-  "de36e8073b449873": "anuluj",
-  "de83551dc1d3e27f": "otwórz powiązany element",
-  "0f2d3267c005ee86": "powód",
-  "e5f0a740f34abf81": "otwórz uruchomienie",
-  "b64bad46b0393fcc": "czytaj uruchomienie",
-  "8779da9f65deb1b4": "filtruj",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -26474,31 +26284,10 @@
     },
     " wymaga podania powodu."
   ],
-  "5b89593fcd070edf": "możliwe zawieszenie",
   "16f1a3f1b6ae2035": "Ten wątek już tam nie ma.",
   "4963c6955bddfb92": "Wczytywanie wątku…",
-  "11dd359b78813cb2": "Okruszek workflowów",
-  "1cc2901cea59419c": "Sposób wyświetlania workflowów",
-  "5a91caa9e89d9378": "Definicje",
   "97c2f81dfd3f97c7": "Workflowy są wyłączone",
-  "6b3d4937bd201f1a": "Brak połączonego środowiska",
-  "1f4cbbe2dbf718ea": "Połącz środowisko, aby zobaczyć jego uruchomienia workflowów.",
-  "2d6107cb78382d08": "Workflowy",
-  "16f7df687349b399": "Definicje",
-  "bf25ea7a59cfa33d": "Potrzebuje Ciebie",
-  "ff20ebd6cbe36638": "Wszystkie uruchomienia",
   "f0a212aadfe1257b": "Wczytywanie edytora…",
-  "2400254d362de84d": "Wczytywanie uruchomień workflowów…",
-  "20f194e003885e95": [
-    "Włącz je dla tego serwera w",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Ustawienia → Laboratorium"
-    },
-    "."
-  ],
   "1075dc3f4efb7632": "Nazwa widoku",
   "ed593c35fd2a753a": "Zapisz jako widok",
   "efbf3dbe0d24d041": "Widok zachowuje filtry i sposób wyświetlania i pojawia się razem z widokami domyślnymi.",
@@ -26792,9 +26581,6 @@
     "” może nadal pracować na ",
     ["machine"]
   ],
-  "5bf4efb84387d060": "Uruchamiaj wieloetapowe workflowy z plików w folderze workflows katalogu Yunoo tego serwera. Czytasz pliki, zanim na nie zezwolisz. Gdy ta opcja jest wyłączona, nic z tego folderu nie działa; uruchomienia czekają na ponowne włączenie.",
-  "2e58eaf7e47c6c64": ["Workflowy na ", ["name"]],
-  "e6b4e42bbcbbe2da": ["Przejrzyj pliki workflowów na ", ["name"]],
   "3f09830f031bb8ec": ["Zatrzymaj workflowy na ", ["name"]],
   "ca84e82984e39c3b": ["Zatrzymać workflowy na ", ["name"], "?"],
   "5b360fde63e58856": "Przejrzyj pliki",
@@ -26830,16 +26616,6 @@
   "efd5bd4d73c47888": "Plik może wczytać inny kod z tego komputera, który nie jest tu pokazany.",
   "b83629296916bee7": "Harmonogramy z tych plików ruszają. Ten, którego termin minął w czasie wyłączenia, może wystartować od razu.",
   "e4bd04a6b04b38a4": "Niedokończone uruchomienia będą kontynuowane.",
-  "05919f4ef01d04b9": [
-    "Możesz je zatrzymać w dowolnej chwili w",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Ustawienia → Labs"
-    },
-    "."
-  ],
   "74e8832cc3fdb5a1": "To połączenie nie może zezwolić na pliki workflowów. Użyj klienta, który może korzystać z terminala.",
   "62a5418abf797a2b": "Zezwól na ten folder",
   "cef1325e8426fc2e": "Zezwól na te pliki",
@@ -26967,5 +26743,106 @@
     ["machine"],
     " czeka zbyt wiele uruchomień, aby wyświetlić wszystkie: może tu brakować najstarszych pytań workflowów napisanych w kodzie. Pojawią się, gdy odpowiesz na pozostałe."
   ],
-  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…"
+  "edba0d3120f30cf5": "Sprawdzanie, czy to nadal na Ciebie czeka…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatyzacja jest włączona: ", ["names"], "."],
+        "few": [["count"], " automatyzacje są włączone: ", ["names"], "."],
+        "many": [["count"], " automatyzacji jest włączonych: ", ["names"], "."],
+        "other": [["count"], " automatyzacji jest włączonych: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niedokończone uruchomienie rusza dalej od miejsca, w którym stanęło."],
+        "few": [
+          ["count"],
+          " niedokończone uruchomienia ruszają dalej od miejsca, w którym stanęły."
+        ],
+        "many": [
+          ["count"],
+          " niedokończonych uruchomień rusza dalej od miejsca, w którym stanęły."
+        ],
+        "other": [
+          ["count"],
+          " niedokończonego uruchomienia rusza dalej od miejsca, w którym stanęło."
+        ]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czekający na swoją kolej dojdzie do skutku."],
+        "few": [["count"], " starty czekające na swoją kolej dojdą do skutku."],
+        "many": [["count"], " startów czekających na swoją kolej dojdzie do skutku."],
+        "other": [["count"], " startu czekającego na swoją kolej dojdzie do skutku."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Żadna nie jest włączona: ponowne uruchomienie niczego nie zacznie.",
+  "19868a96e1b02400": "Otwórz automatyzacje",
+  "3bfcca6adbe44e9f": "Otwórz pliki workflowów",
+  "201d23b39a70d0df": "Wznów",
+  "695f89bf972df339": "Automatyzacje są zatrzymane",
+  "da4d9847b02e65ed": ["Automatyzacje są zatrzymane na ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " utrzymuje je wyłączone."],
+  "191317aaedf9f77c": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
+  "664744e00491ba3a": "Odczytywanie, co ruszyłoby dalej…",
+  "895b89637c05da1b": "Włączone ruszą ponownie, a niedokończone uruchomienia pójdą dalej.",
+  "b2d3c27dd55c4891": "To połączenie nie może uruchomić ich ponownie. Użyj klienta, który może zmieniać ustawienia.",
+  "1323d8dd40a37291": "Uruchom ponownie",
+  "eb5792e41b4d293c": "Żaden komputer nie jest połączony.",
+  "0cb2e6208a171cce": "Bez pliku",
+  "e982be78775838c8": "Nic już nie uruchamia tych workflowów. Ich historia pozostaje.",
+  "f27f33e9c8bbe2e8": "Zaktualizuj Yunoo na tym komputerze, aby odczytać jego pliki workflowów i na nie zezwolić.",
+  "b9d2fe8ea796544f": "Mogą działać.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " plik, może działać."],
+        "few": [["count"], " pliki, mogą działać."],
+        "many": [["count"], " plików, mogą działać."],
+        "other": [["count"], " pliku, mogą działać."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "Nie udało się odczytać pytań workflowów. Odpowiesz, gdy tylko zostaną odczytane.",
+  "077336247a1da112": "Ile pominiętych uruchomień każda automatyzacja i każdy workflow napisany w kodzie przechowuje w swojej historii. Starsze pominięte uruchomienia są usuwane, a uruchomienia, które coś zrobiły, są zawsze przechowywane.",
+  "a21add40c58269fc": "automatyzacja workflow przepływ pracy historia retencja usuwanie stare pominięte uruchomienia webhook",
+  "d6aa329c9385cdfb": "Nie zapisano: plik zmienił się w międzyczasie na dysku. To, co napisano, nadal tu jest. Ponowne zapisanie nadpisze tę zmianę.",
+  "ceb603346ee6086f": [
+    "Każdy plik w",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "definiuje workflowy. Zmiana w jednym jest widoczna bez restartu.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Przeczytaj przewodnik"
+    }
+  ],
+  "5329bcb8048ef2bf": "Możesz je zatrzymać w każdej chwili na tej stronie.",
+  "6059fdf879fbf31e": "Workflowy nie zostały zatrzymane",
+  "95e5f5627f8b48e5": "Na tym komputerze jest starsze Yunoo: zaktualizuj je, aby ponownie na nie zezwolić."
 }

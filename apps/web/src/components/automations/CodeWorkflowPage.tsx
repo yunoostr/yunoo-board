@@ -462,7 +462,7 @@ export function CodeWorkflowPage({ environmentId, search, onGo }: PageProps) {
   const body = ((): ReactNode => {
     if (isEditing && isOn && cannotRead) {
       return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto scrollbar-gutter-both">
           <WorkflowsEmpty
             title={gt`The code cannot be shown`}
             description={<T>This connection cannot read the files of this machine.</T>}

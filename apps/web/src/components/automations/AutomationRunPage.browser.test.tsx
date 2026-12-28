@@ -1076,7 +1076,7 @@ it("resumes a run that stopped with none of its steps failed", async () => {
   server.onAsk = () =>
     nowRan(ran("running", [...approved, step("say", { status: "running", endedAt: null })]));
   await userEvent.click(resume);
-  await expect.element(screen.getByText("Running…")).toBeVisible();
+  await expect.element(screen.getByRole("status")).toHaveTextContent(/Running…/);
   await expect.element(resume).not.toBeInTheDocument();
   await expect.element(screen.getByText(/could not be resumed/)).not.toBeInTheDocument();
   expect(server.asked).toEqual([

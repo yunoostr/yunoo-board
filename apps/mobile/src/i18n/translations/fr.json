@@ -10788,8 +10788,6 @@
   "d2c89b16f1170cdf": "Ce serveur est plus ancien que cette app. Ses automatisations continuent, mais elles ne peuvent pas s'afficher ici.",
   "c79932c3d6dad2a4": "Ce serveur est plus ancien que cette app. Ses automatisations ne peuvent pas s'afficher ici.",
   "75d6b173d608f4d0": "Voir comment faire",
-  "0e8605f1fda7f3b2": "Les automatisations sont désactivées.",
-  "e0ba31a8b02bd1a8": "Activer",
   "62ed7ca106c0375b": "Les automatisations n'ont pas pu être lues.",
   "c0efb210bead69e1": "Lecture des automatisations…",
   "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
@@ -14843,5 +14841,44 @@
     " » travaille peut-être encore sur ",
     ["machine"]
   ],
-  "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter."
+  "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter.",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisation est active : ", ["names"], "."],
+        "many": [["count"], " automatisations sont actives : ", ["names"], "."],
+        "other": [["count"], " automatisations sont actives : ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution inachevée reprend là où elle s’est arrêtée."],
+        "many": [["count"], " exécutions inachevées reprennent là où elles se sont arrêtées."],
+        "other": [["count"], " exécutions inachevées reprennent là où elles se sont arrêtées."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ qui attendait son tour a lieu."],
+        "many": [["count"], " départs qui attendaient leur tour ont lieu."],
+        "other": [["count"], " départs qui attendaient leur tour ont lieu."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Aucune n’est active : les relancer ne démarre rien.",
+  "695f89bf972df339": "Les automatisations sont arrêtées",
+  "d07e0c35775f1e89": "Rien ne démarre tant que vous ne les relancez pas. Ce qui devait partir entre-temps n’est pas rattrapé.",
+  "7575262873ed33c2": "Lecture de ce qui reprendrait…",
+  "4636ca0a57554abc": "Celles qui sont actives redémarrent, et les exécutions inachevées reprennent.",
+  "9f7e11e10f43ec0f": "Relancer"
 }
