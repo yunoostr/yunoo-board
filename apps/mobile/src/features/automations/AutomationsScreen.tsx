@@ -178,8 +178,13 @@ function Machine(props: {
       : null,
   );
   // Nothing pauses a workflow written in code: it is among what is active.
-  const codeCount = countOf(useMachineCodeWorkflows(machine.environmentId));
+  const code = useMachineCodeWorkflows(machine.environmentId);
+  const codeCount = countOf(code);
   const withCode = show !== "paused";
+  // Not read, its workflows leave open whether something runs there. "All" says it could not be.
+  const codeState = code?.kind === "allowed" ? code.from.state : "read";
+  const isCodeAwaited =
+    withCode && (codeState === "loading" || (codeState === "unread" && show === "all"));
   const note = (text: string, isWarning = false) => (
     <Text
       textRole="footnote"
@@ -221,9 +226,9 @@ function Machine(props: {
               onRefresh={listed.refresh}
             />
           ))}
-          {shown.length > 0 || (withCode && codeCount > 0)
+          {shown.length > 0 || (withCode && codeCount > 0) || isCodeAwaited
             ? null
-            : machine.list.automations.length + codeCount > 0
+            : machine.list.automations.length + codeCount > 0 || codeState !== "read"
               ? note(gt`No automation matches.`)
               : note(gt`Nothing runs yet. Create an automation on a computer, and it shows here.`)}
         </>

@@ -55,6 +55,19 @@ const codeWorkflowsAtom = Atom.family((environmentId: EnvironmentId) =>
 export const useMachineCodeWorkflows = (environmentId: EnvironmentId) =>
   useAtomValue(codeWorkflowsAtom(environmentId));
 
+/** How many every connected machine lists; null while one of them has yet to send its list. */
+export const codeWorkflowCountAtom = Atom.make((get) => {
+  let count = 0;
+  for (const environmentId of get(environmentIdsAtom)) {
+    if (get(machineAtom(environmentId))?.isAway !== false) continue;
+    const machine = get(codeWorkflowsAtom(environmentId));
+    if (machine?.kind !== "allowed") continue;
+    if (machine.from.state === "loading") return null;
+    count += machine.from.workflows.length;
+  }
+  return count;
+}).pipe(Atom.withLabel("mobile-code-workflow-count"));
+
 /** What the workflows written in code ask, over every machine that is turned on. */
 export const workflowQuestionsAtom = Atom.make((get): WorkflowQuestions => {
   const machines = get(environmentIdsAtom).flatMap((environmentId) => {

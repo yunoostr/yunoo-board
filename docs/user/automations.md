@@ -16,6 +16,8 @@ A workflow written in code cannot be paused alone. To stop all those of a machin
 
 The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
 
+If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume from this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.
+
 ## Automations are stopped
 
 Automations used to be a setting in Labs, off unless you turned it on. They are now on by themselves, except on a machine where some were still on, or had unfinished runs, when the setting was turned off. There, nothing starts after the update: the **Automations** page says which ones would go on, and **Restart** is yours to choose. To keep one of them off, restart, then pause it right after.

@@ -117,7 +117,7 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 
 import { appAtomRegistry } from "../../state/atom-registry";
-import { workflowQuestionCountAtom } from "../../state/code-workflows";
+import { codeWorkflowCountAtom, workflowQuestionCountAtom } from "../../state/code-workflows";
 import { InboxItemScreen } from "./InboxItemScreen";
 import { InboxScreen } from "./InboxScreen";
 
@@ -269,6 +269,35 @@ it("asks for a reason first, and keeps what was typed when another answer came b
   await lists(over);
   expect(screen.text()).toContain("This question no longer waits for you.");
   expect(screen.text()).toContain("Too soon");
+});
+
+it.each([
+  { how: "the connection dropped", cause: Cause.interrupt() },
+  { how: "the reply was lost", cause: Cause.fail(new Error("SocketCloseError")) },
+])("does not say that the answer was not taken when $how", async ({ cause }) => {
+  using screen = open();
+  server.does = () => AsyncResult.failure(cause);
+  await screen.tap("Publish");
+  expect(server.alert).toHaveBeenCalledExactlyOnceWith(
+    "No answer came",
+    "The connection dropped before this finished. Look at where the run is before you try again.",
+  );
+  expect(screen.button("Publish")?.disabled).toBe(false);
+});
+
+it("counts the workflows of the connected machines once they are told", async () => {
+  using _screen = open();
+  const count = () => appAtomRegistry.get(codeWorkflowCountAtom);
+  await lists(asking({ workflows: [{ name: "review", version: 1, triggers: [] }] }));
+  // The one that asks counts too, though no file defines it any more: the list shows both.
+  expect(count()).toBe(2);
+  await is(true, "offline");
+  expect(count()).toBe(0);
+  await is(false);
+  expect(count()).toBe(0);
+  await is(true);
+  await act(async () => appAtomRegistry.set(liveAtom, AsyncResult.initial(true)));
+  expect(count()).toBeNull();
 });
 
 it("holds the answers while nothing tells whether the question still waits", async () => {

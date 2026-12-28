@@ -14,6 +14,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { codeWorkflowCountAtom } from "./code-workflows";
 import { environmentIdsAtom, environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 
@@ -105,14 +106,18 @@ export const useAutomations = (): ReadonlyArray<EnvironmentAutomations> =>
 export const useEnvironmentAutomations = (environmentId: EnvironmentId) =>
   useAtomValue(environmentAutomationsAtom(environmentId));
 
-/** Automations that are on, over every connected machine; null until each has answered. */
+/**
+ * What is active over every connected machine, automations that are on and workflows written in
+ * code, as the list says it; null until each has answered.
+ */
 const activeAutomationCountAtom = Atom.make((get) => {
   const machines = get(automationsAtom);
-  if (machines.some((each) => each.kind === "loading")) return null;
+  const workflows = get(codeWorkflowCountAtom);
+  if (workflows === null || machines.some((each) => each.kind === "loading")) return null;
   const listed = machines.flatMap((each) =>
     each.kind === "listed" && !each.isAway ? each.list.automations : [],
   );
-  return listed.filter((automation) => automation.enabled).length;
+  return listed.filter((automation) => automation.enabled).length + workflows;
 }).pipe(Atom.withLabel("mobile-automations-active-count"));
 
 export const useActiveAutomationCount = () => useAtomValue(activeAutomationCountAtom);

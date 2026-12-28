@@ -1,5 +1,9 @@
-import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  isWorkflowRefusal,
   isWorkflowRequestError,
   readWorkflowQuestion,
   workflowAnswerNotTakenText,
@@ -16,6 +20,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Card, plain, reportFailure } from "./WorkflowStepCard";
@@ -78,6 +83,12 @@ export function WorkflowQuestionCard(props: {
     const isAnswered = isWorkflowRequestError(failure) && failure.isAnswered === true;
     if (isAnswered || (isWorkflowRequestError(failure) && failure.isClosed === true)) {
       Dialog.alert(title, workflowAnswerNotTakenText({ title: view.title, isAnswered }, m));
+    } else if (isAtomCommandInterrupted(result) || !isWorkflowRefusal(failure)) {
+      // Sent and never answered, it may have been taken: another one is then refused.
+      Dialog.alert(
+        gt`No answer came`,
+        `${m(ENVIRONMENT_REQUEST_INTERRUPTED)} ${gt`Look at where the run is before you try again.`}`,
+      );
     } else reportFailure(title, result);
   };
   const thread = question.thread;

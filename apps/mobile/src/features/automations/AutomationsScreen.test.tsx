@@ -1319,6 +1319,26 @@ describe("the workflows written in code", () => {
     expect(screen.page.textContent).toContain("No automation matches.");
   });
 
+  it("leave open whether something runs until they are read", async () => {
+    const code = allowed(snapshot());
+    if (code.kind !== "allowed") throw new Error("They are allowed.");
+    const untold = (state: "loading" | "unread") =>
+      ({ kind: "allowed", from: { ...code.from, workflows: [], state } }) as const;
+    server.code = untold("loading");
+    {
+      using screen = list();
+      expect(screen.page.textContent).not.toMatch(/Nothing runs yet|No automation matches/);
+      await tap(screen.button("Tab Paused"));
+      expect(screen.page.textContent).toContain("No automation matches.");
+    }
+    server.code = untold("unread");
+    using screen = list();
+    expect(screen.page.textContent).toContain("could not be read");
+    expect(screen.page.textContent).not.toContain("Nothing runs yet");
+    await tap(screen.button("Tab Active"));
+    expect(screen.page.textContent).toContain("No automation matches.");
+  });
+
   it("lead to the run that asks, which can be one below", async () => {
     server.code = allowed(
       snapshot({
