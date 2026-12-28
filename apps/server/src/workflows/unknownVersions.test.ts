@@ -153,6 +153,7 @@ const makeHome = Effect.gen(function* () {
         ),
       ),
       Effect.scoped,
+      Effect.orDie,
       ticking,
     ),
   };
@@ -769,10 +770,10 @@ it.effect.each(["is gone", "does not load"])(
             yield* Effect.sleep("20 minutes");
             assert.strictEqual((yield* get(flaky.runId)).run.status, "completed");
             assert.strictEqual((yield* get(runId)).run.status, "waiting");
-            // Said once, and by its id alone.
+            // Said once, by its id and the kind of error alone.
             assert.deepStrictEqual(
               lines.map((line) => /\{.*\}/.exec(line)?.[0]),
-              [JSON.stringify({ id: runId })],
+              [JSON.stringify({ id: runId, work: "reconcile", error: "its version was unknown" })],
             );
             assert.isTrue(yield* workflows.cancel(runId, "enough"));
           }),
@@ -822,26 +823,32 @@ it.effect("a run whose record cannot be read leaves those after it to be put rig
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+/** A run paused at a step that failed, whose sleep beside it ended with no one to hear it. */
+const failedAsleep = Effect.fnUntraced(function* (home: Home) {
+  counts.unknownVersions.failsLeft = 1;
+  const source = fails("ship", [], `yunoo.sleep("nap", "2 minutes")`);
+  yield* home.fileSystem.writeFileString(home.at("ship.ts"), source);
+  const runId = yield* home.boot(
+    Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const started = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
+      yield* workflows.waitFor(started.runId, (run) => run.status === "paused");
+      yield* Effect.sleep("5 seconds");
+      return started.runId;
+    }),
+  );
+  yield* ticking(Effect.sleep("2 minutes"));
+  // Its first start hears the sleep end, and its next one ends what that sent to the run.
+  yield* home.bootBefore;
+  yield* home.bootBefore;
+  assert.deepStrictEqual(yield* cutOff(home), ["deferred"]);
+  return runId;
+});
+
 it.effect("a run that failed, and whose sleep ended unheard, goes on when first resumed", () =>
   Effect.gen(function* () {
     const home = yield* makeHome;
-    counts.unknownVersions.failsLeft = 1;
-    const source = fails("ship", [], `yunoo.sleep("nap", "2 minutes")`);
-    yield* home.fileSystem.writeFileString(home.at("ship.ts"), source);
-    const runId = yield* home.boot(
-      Effect.gen(function* () {
-        const workflows = yield* Workflows.Workflows;
-        const started = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
-        yield* workflows.waitFor(started.runId, (run) => run.status === "paused");
-        yield* Effect.sleep("5 seconds");
-        return started.runId;
-      }),
-    );
-    yield* ticking(Effect.sleep("2 minutes"));
-    // Its first start hears the sleep end, and its next one ends what that sent to the run.
-    yield* home.bootBefore;
-    yield* home.bootBefore;
-    assert.deepStrictEqual(yield* cutOff(home), ["deferred"]);
+    const runId = yield* failedAsleep(home);
     yield* home.boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
@@ -850,4 +857,55 @@ it.effect("a run that failed, and whose sleep ended unheard, goes on when first 
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run that failed, and whose sleep ended unheard, goes on for two who resume it", () =>
+  Effect.gen(function* () {
+    const home = yield* makeHome;
+    const runId = yield* failedAsleep(home);
+    yield* home.boot(
+      Effect.gen(function* () {
+        const { resume } = yield* Workflows.Workflows;
+        // As a bot does, without saying which pause it saw.
+        const both = Effect.all([resume(runId), resume(runId)], { concurrency: "unbounded" });
+        assert.deepStrictEqual((yield* both).toSorted(), [false, true]);
+        assert.strictEqual((yield* ends(runId)).status, "completed");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "what cannot be done for a run is said once until it can be again, without its text",
+  () =>
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      yield* home.fileSystem.writeFileString(home.at("ship.ts"), ASKS);
+      const { lines, layer } = logged("could not be looked after");
+      yield* home
+        .boot(
+          Effect.gen(function* () {
+            const workflows = yield* Workflows.Workflows;
+            const { runId } = yield* workflows.start("ship", {}, { idempotencyKey: "a" });
+            yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+            yield* Effect.sleep("1 minute");
+            const [kept] = yield* home.sql<{ id: string; payload: string }>`
+            SELECT CAST(r.id AS TEXT) AS id, r.payload FROM cluster_replies r
+            JOIN cluster_messages m ON m.id = r.request_id WHERE m.tag = 'run'
+          `;
+            const store = (payload: string) =>
+              home.sql`UPDATE cluster_replies SET payload = ${payload} WHERE id = CAST(${kept!.id} AS INTEGER)`;
+            for (const times of [1, 2]) {
+              yield* store("{ a secret");
+              yield* Effect.sleep("5 minutes");
+              assert.strictEqual(lines.length, times);
+              yield* store(kept!.payload);
+              yield* Effect.sleep("1 minute");
+            }
+            assert.match(lines[1]!, /"work":"reconcile","error":"[A-Za-z]+"/);
+            assert.notInclude(lines.join(), "secret");
+          }),
+        )
+        .pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -12,6 +12,7 @@ import type * as Sharding from "effect/cluster/Sharding";
 import * as Snowflake from "effect/cluster/Snowflake";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { isOutageCause } from "./storageWait.ts";
 import type * as WorkflowStore from "./WorkflowStore.ts";
 
 /**
@@ -20,6 +21,10 @@ import type * as WorkflowStore from "./WorkflowStore.ts";
  * say that it goes on. Every version with a run is known now, so no other run is cut off.
  */
 const defectFor = (entityType: string) => `Entity type '${entityType}' not registered`;
+/** Whether an error is that defect, of whatever type. */
+export const isUnregistered = (error: unknown) =>
+  error instanceof Error && /^Entity type 'Workflow\/.*' not registered$/s.test(error.message);
+
 const isDefect = Schema.is(
   Schema.Struct({
     _tag: Schema.tag("Failure"),
@@ -134,7 +139,8 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
   /**
    * Puts right the runs cut off before, once their version is known: those that only ask go on
    * asking, and the others are paused, for a person to resume or stop. Done again, it finds none.
-   * One that cannot be read is left as it is, and those after it are still put right.
+   * One that cannot be read is left as it is, and those after it are still put right. An outage ends
+   * it, to be done again.
    */
   const recover = Effect.fn("cutOffRuns.recover")(function* (
     isKnown: (engineTag: string) => boolean,
@@ -177,7 +183,7 @@ export const make = Effect.fn("cutOffRuns.make")(function* (
           )
           .pipe(
             Effect.catchCauseIf(
-              (cause) => !Cause.hasInterruptsOnly(cause),
+              (cause) => !Cause.hasInterruptsOnly(cause) && !isOutageCause(cause),
               () => Effect.succeed("unread" as const),
             ),
           );
