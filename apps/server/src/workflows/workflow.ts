@@ -43,6 +43,7 @@ import {
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
 import { atWork, cutOnceIdle, LiveWaits } from "./liveWaits.ts";
+import { inOrder } from "./replay.ts";
 import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -1596,6 +1597,14 @@ export const runnerOf = (definition: WorkflowDefinition) => {
       });
       return outcome;
     }).pipe(
+      (run) =>
+        Effect.gen(function* () {
+          const store = yield* WorkflowStore.WorkflowStore;
+          const done = yield* store.actionsDone(engineTag(definition), runId);
+          return yield* Effect.updateService(run, WorkflowEngine.WorkflowEngine, (engine) =>
+            inOrder(engine, done),
+          );
+        }),
       // A failing step marked the run paused itself. What reaches here otherwise is the body
       // breaking outside a step: a duplicate name, a payload that no longer decodes.
       Effect.tapCause((cause) =>
