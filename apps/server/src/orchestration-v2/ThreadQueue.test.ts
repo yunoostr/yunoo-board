@@ -532,8 +532,11 @@ it.effect.each(
       ),
     );
     assert.deepEqual(yield* promptsOf(world, "cut"), []);
-    yield* Effect.andThen(boot, answered("cut")).pipe(Effect.provide(layerServer(world)));
-    assert.deepEqual(yield* promptsOf(world, "cut"), ["Do cut"]);
+    yield* Effect.gen(function* () {
+      yield* boot;
+      assert.deepEqual(yield* promptsOf(world, "cut"), ["Do cut"]);
+      yield* answered("cut");
+    }).pipe(Effect.provide(layerServer(world)));
     yield* Effect.gen(function* () {
       yield* boot;
       assert.deepEqual(yield* runsOf("cut"), ["completed"]);
