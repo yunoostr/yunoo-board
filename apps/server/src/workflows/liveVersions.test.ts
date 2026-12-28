@@ -345,7 +345,7 @@ const inPool = Effect.fn("inPool")(function* (
 });
 const inProd = (body: Body) => within("prod", { limit: 1 }, body);
 /** Long enough for the other run to begin meanwhile, if it could. */
-const deploys = (log: Array<string>, ends: Effect.Effect<void, Error> = Effect.void) =>
+const deploys = (log: Array<string>, ends: Effect.Effect<void> = Effect.void) =>
   step(
     "deploy",
     { returns: Schema.Void },
@@ -382,7 +382,7 @@ it.effect.each(["ends", "pauses"] as const)(
     inTest(
       Effect.gen(function* () {
         const log: Array<string> = [];
-        const fails = how === "pauses" ? Effect.fail(new Error("It broke.")) : Effect.void;
+        const fails = how === "pauses" ? Effect.die(new Error("It broke.")) : Effect.void;
         const { first, second, workflows } = yield* inPool(log, inProd, (slow) =>
           Effect.andThen(slow, deploys(log, fails)),
         );
