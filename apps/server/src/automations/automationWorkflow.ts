@@ -83,6 +83,7 @@ import {
   jsonOf,
   jsonOfDetail,
   lookup,
+  payloadOf,
   type PullRequestStep,
   resolve,
   textOf,
@@ -197,8 +198,6 @@ const whyOf = (
     said?.find((entry) => entry.name.trim().toLowerCase() === label)?.why;
   return named(`${name} (${use.kind})`) ?? named(name) ?? "";
 };
-
-const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 const isRunInput = Schema.is(AutomationRunInput);
 
@@ -1196,11 +1195,12 @@ export const automationDefinition = (input: {
             ),
           ).pipe(Effect.as({ result: null }));
         }
-        const text = resolve(each.payload, results);
-        // Text that reads as JSON is given as such, so a workflow gets the object it expects.
-        const payload = Option.getOrElse(parsed(text), () => (text === "" ? {} : text));
         // Its own payload schema checks what it is given, as for any start.
-        return invoke(each.id, definition as WorkflowDefinition<Schema.Json>, payload).pipe(
+        return invoke(
+          each.id,
+          definition as WorkflowDefinition<Schema.Json>,
+          payloadOf(each.payload, results),
+        ).pipe(
           Effect.map((ended) => ({
             result:
               ended.outcome === "completed"

@@ -14,6 +14,8 @@ A workflow written in code cannot be paused alone. To stop all those of a machin
 
 **Add a step**, then **Run a workflow** starts a [workflow written in code](./workflows.md) of the same machine and waits for its end. Choose it in the list, and write what it needs under **What it gives the workflow**: text written as JSON is given as such. The next steps can use what it returned.
 
+In JSON, an info of an earlier step keeps its own shape. Put it between quotes to give it as text, as in `{"name": "<Title>"}`, or without quotes to give the value as it is, as in `{"count": <Number>}`. An info that stands alone is given as it is too. It cannot be the name of a field: what you wrote is then given as plain text.
+
 The step is offered on the web and on desktop, when the machine runs at least one workflow and your connection can use the terminal.
 
 If the workflow is renamed or deleted later, or the workflow files are stopped, the automation stays on, and its next run pauses at this step and says that the workflow was not found. Bring the workflow back, or allow the files again, then choose **Resume at this step**. To start another workflow instead, choose it in the step and apply the change: the runs that start from then on use it.

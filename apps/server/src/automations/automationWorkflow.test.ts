@@ -5697,6 +5697,89 @@ const runsWorkflow = (name: string): AutomationGraph => ({
     { from: "ship", to: "say" },
   ],
 });
+
+it.effect("a workflow gets the values of earlier steps in their own shape", () =>
+  Effect.gen(function* () {
+    const got: Array<Schema.Json> = [];
+    const report = workflow("report", { version: 1, payload: Schema.Json }, (payload) =>
+      Effect.sync(() => {
+        got.push(payload);
+        return { of: ["Monday"] };
+      }),
+    );
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, [report]);
+    const starts = (id: string, payload: AutomationValue) =>
+      ({ id, title: "", type: "workflow", workflow: "report", payload }) as const;
+    const first = { ref: { step: "first", path: ["value"] } };
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [
+        starts("first", text('{"n":3}')),
+        starts("next", [{ text: '{"as":' }, first, { text: ',"in":"' }, first, { text: '"}' }]),
+      ],
+      links: [
+        { from: "trigger", to: "first" },
+        { from: "first", to: "next" },
+      ],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      }),
+    );
+    assert.deepStrictEqual(got, [{ n: 3 }, { as: { of: ["Monday"] }, in: '{"of":["Monday"]}' }]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step waits for a workflow that is gone, and starts it once when it is back", () =>
+  Effect.gen(function* () {
+    let started = 0;
+    const ship = workflow("ship", { version: 1, payload: Schema.Json }, () =>
+      step(
+        "send",
+        { returns: Schema.Number },
+        Effect.sync(() => ++started),
+      ),
+    );
+    // Read at each start of the server, as the files are.
+    const files: Array<WorkflowDefinition<Schema.Json>> = [];
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, files);
+    const id = yield* automationWith(runsWorkflow("ship")).pipe(Effect.provide(storage));
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const run = yield* launch({ id });
+        yield* workflows.waitFor(run.runId, ({ status }) => status === "paused");
+        const { steps } = yield* workflows.get(run.runId);
+        assert.deepInclude(steps.find((each) => each.name === "ship")?.failure, {
+          code: "missingWorkflow",
+          name: "ship",
+        });
+        // Still gone: resumed, it stops there again and starts nothing.
+        yield* workflows.resume(run.runId);
+        yield* workflows.waitFor(
+          run.runId,
+          ({ pauses, status }) => status === "paused" && pauses === 2,
+        );
+        return run.runId;
+      }),
+    );
+    assert.strictEqual(started, 0);
+    files.push(ship);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, ({ status }) => status === "completed");
+        assert.deepStrictEqual(messages(yield* inboxWhen(() => true)), ["Ended: completed"]);
+      }),
+    );
+    assert.strictEqual(started, 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 const pausesTold = (list: AutomationInboxList) =>
   list.items.flatMap((item) =>
     item.kind === "message" && item.pausedWorkflow !== undefined ? [item] : [],
