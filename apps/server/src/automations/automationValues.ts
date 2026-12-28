@@ -63,16 +63,25 @@ const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 /**
  * What a step gives the workflow it starts: JSON when the owner wrote some, text otherwise, and an
- * empty object for nothing. The JSON is read as the owner wrote it, before any info is in it: an
- * info then stands there as one value of its own type, or as text inside a text, so what an
- * earlier step produced never changes the shape. An info in the name of a field leaves it all text.
+ * empty object for a field left empty or an info alone with no value. The JSON is read as the owner
+ * wrote it, before any info is in it: an info then stands there as one value of its own type, or as
+ * text inside a text, so what an earlier step produced never changes the shape. An info in the name
+ * of a field leaves it all text.
  */
 export const payloadOf = (
   value: AutomationValue | undefined,
   results: ReadonlyMap<string, Schema.Json>,
 ): Schema.Json => {
+  const written = (value ?? []).filter(
+    (part) => !(isAutomationTextPart(part) && part.text.trim() === ""),
+  );
+  const [only] = written;
+  if (only === undefined) return {};
+  if (written.length === 1 && isAutomationReferencePart(only)) {
+    // Alone, it is given as it is, an empty list or an empty text too.
+    return lookup(results.get(only.ref.step), only.ref.path) ?? {};
+  }
   const text = resolve(value, results);
-  if (text.trim() === "") return {};
   // The same JSON twice: with a stand-in for each info, to tell whether it is any, and with them.
   let shape = "";
   let filled = "";

@@ -52,9 +52,23 @@ describe("what a step gives a workflow", () => {
     expect(given('"o: <>"', { a: "b" })).toBe('o: {"a":"b"}');
   });
 
-  it("gives nothing for an info that has nothing", () => {
+  it.each([{ shown: [] }, { shown: [""] }, { shown: "" }, { shown: " " }, { shown: {} }])(
+    "gives $shown as it is when it stands alone, empty or not",
+    ({ shown }) => {
+      expect(given("<>", shown)).toStrictEqual(shown);
+      expect(given(" <>\n", shown)).toStrictEqual(shown);
+    },
+  );
+
+  it("gives an empty object for a field left empty, or for an info alone with no value", () => {
+    expect(payloadOf(undefined, new Map())).toStrictEqual({});
+    expect(payloadOf([], new Map())).toStrictEqual({});
+    expect(given(" \n")).toStrictEqual({});
     expect(given("<>")).toStrictEqual({});
-    expect(given("<>", "")).toStrictEqual({});
+    expect(given(" <>\n")).toStrictEqual({});
+    expect(given("<>", null)).toStrictEqual({});
+    // With anything else beside it, it is not alone.
+    expect(given("<><>", "")).toBe("");
     expect(given('{"a":<>,"b":"<>"}')).toStrictEqual({ a: null, b: "" });
   });
 
@@ -74,6 +88,5 @@ describe("what a step gives a workflow", () => {
     expect(given('{"n": 3}')).toStrictEqual({ n: 3 });
     expect(given("3")).toBe(3);
     expect(given("Monday")).toBe("Monday");
-    expect(payloadOf(undefined, new Map())).toStrictEqual({});
   });
 });
