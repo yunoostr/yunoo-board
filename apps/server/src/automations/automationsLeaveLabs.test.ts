@@ -71,7 +71,7 @@ const automation = (id: string, on: { enabled: number; version: number | null })
       )
     `,
   );
-const run = (id: string, workflow: string, endedAt: string | null) =>
+const run = (id: string, workflow: string, endedAt: string | null, status = "waiting") =>
   Effect.flatMap(
     SqlClient.SqlClient,
     (sql) => sql`
@@ -79,7 +79,7 @@ const run = (id: string, workflow: string, endedAt: string | null) =>
         run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at,
         updated_at, ended_at
       ) VALUES (
-        ${id}, ${workflow}, 1, ${`${workflow}@1`}, ${id}, ${id}, 'waiting', ${NOW}, ${NOW},
+        ${id}, ${workflow}, 1, ${`${workflow}@1`}, ${id}, ${id}, ${status}, ${NOW}, ${NOW},
         ${endedAt}
       )
     `,
@@ -111,7 +111,12 @@ it.effect("turns automations on where that starts nothing, and they stay on", ()
       );
       const { isOn, held } = yield* home.boot();
       assert.isTrue(isOn);
-      assert.deepStrictEqual(held, { active: [], unfinishedRuns: 0, waitingStarts: 0 });
+      assert.deepStrictEqual(held, {
+        active: [],
+        unfinishedRuns: 0,
+        pausedRuns: 0,
+        waitingStarts: 0,
+      });
       yield* home.write(automation("mine", { enabled: 1, version: 1 }));
       assert.isTrue((yield* home.boot()).isOn);
     }),
@@ -138,6 +143,7 @@ it.effect("leaves them off, start after start, while one is on, and says which",
         held: {
           active: [{ id: AutomationId.make("mine"), name: "Named mine" }],
           unfinishedRuns: 0,
+          pausedRuns: 0,
           waitingStarts: 1,
         },
       };
@@ -160,6 +166,18 @@ it.effect("leaves them off while a run of a paused one is unfinished", () =>
       const { isOn, held } = yield* home.boot();
       assert.isFalse(isOn);
       assert.strictEqual(held.unfinishedRuns, 1);
+    }),
+  ),
+);
+
+it.effect("leaves them off while a run that stopped before the end can be resumed", () =>
+  scenario(
+    Effect.gen(function* () {
+      const home = yield* makeHome;
+      yield* home.write(run("failed", "automation:gone", null, "paused"));
+      const { isOn, held } = yield* home.boot();
+      assert.isFalse(isOn);
+      assert.deepEqual([held.unfinishedRuns, held.pausedRuns], [0, 1]);
     }),
   ),
 );

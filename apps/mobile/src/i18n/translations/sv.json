@@ -14705,5 +14705,21 @@
   "d07e0c35775f1e89": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
   "7575262873ed33c2": "Läser vad som skulle fortsätta…",
   "4636ca0a57554abc": "De som är på startar igen, och oavslutade körningar fortsätter.",
-  "9f7e11e10f43ec0f": "Starta om"
+  "9f7e11e10f43ec0f": "Starta om",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
+        ],
+        "other": [
+          ["count"],
+          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
+        ]
+      }
+    ]
+  ]
 }

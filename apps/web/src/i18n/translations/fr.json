@@ -25229,5 +25229,25 @@
   ],
   "5329bcb8048ef2bf": "Vous pouvez les arrêter à tout moment sur cette page.",
   "6059fdf879fbf31e": "Les workflows n’ont pas été arrêtés",
-  "95e5f5627f8b48e5": "Yunoo est plus ancien sur cette machine : mettez-le à jour pour les autoriser à nouveau."
+  "95e5f5627f8b48e5": "Yunoo est plus ancien sur cette machine : mettez-le à jour pour les autoriser à nouveau.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution s’est arrêtée avant la fin : elle continue quand vous la reprenez, ou à son prochain essai."
+        ],
+        "many": [
+          ["count"],
+          " exécutions se sont arrêtées avant la fin : chacune continue quand vous la reprenez, ou à son prochain essai."
+        ],
+        "other": [
+          ["count"],
+          " exécutions se sont arrêtées avant la fin : chacune continue quand vous la reprenez, ou à son prochain essai."
+        ]
+      }
+    ]
+  ]
 }

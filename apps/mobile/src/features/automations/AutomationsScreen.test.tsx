@@ -420,6 +420,7 @@ describe("the list", () => {
     server.held = {
       active: [{ id: "a1", name: "Monday report" }],
       unfinishedRuns: 2,
+      pausedRuns: 0,
       waitingStarts: 0,
     };
     using screen = list();

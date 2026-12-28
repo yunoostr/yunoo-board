@@ -25107,5 +25107,25 @@
   ],
   "5329bcb8048ef2bf": "Puedes detenerlos en cualquier momento en esta página.",
   "6059fdf879fbf31e": "No se detuvieron los flujos de trabajo",
-  "95e5f5627f8b48e5": "Esta máquina tiene un Yunoo más antiguo: actualízalo para volver a permitirlos."
+  "95e5f5627f8b48e5": "Esta máquina tiene un Yunoo más antiguo: actualízalo para volver a permitirlos.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ejecución se detuvo antes del final: sigue cuando la reanudes o en su próximo intento."
+        ],
+        "many": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ],
+        "other": [
+          ["count"],
+          " ejecuciones se detuvieron antes del final: cada una sigue cuando la reanudes o en su próximo intento."
+        ]
+      }
+    ]
+  ]
 }

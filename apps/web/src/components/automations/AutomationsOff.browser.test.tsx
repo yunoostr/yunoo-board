@@ -31,6 +31,7 @@ const held: AutomationsHeld = {
     { id: "a2" as never, name: "Night watch" },
   ],
   unfinishedRuns: 1,
+  pausedRuns: 2,
   waitingStarts: 0,
 };
 

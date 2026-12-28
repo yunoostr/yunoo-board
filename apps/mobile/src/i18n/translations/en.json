@@ -14605,5 +14605,21 @@
   "d07e0c35775f1e89": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
   "7575262873ed33c2": "Reading what would go on…",
   "4636ca0a57554abc": "Those that are on start again, and unfinished runs go on.",
-  "9f7e11e10f43ec0f": "Restart"
+  "9f7e11e10f43ec0f": "Restart",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " run has stopped before the end: it goes on once you resume it, or at its next try."
+        ],
+        "other": [
+          ["count"],
+          " runs have stopped before the end: each goes on once you resume it, or at its next try."
+        ]
+      }
+    ]
+  ]
 }

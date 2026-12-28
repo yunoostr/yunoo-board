@@ -18,8 +18,8 @@ export const automationsLeaveLabs = Effect.gen(function* () {
   if (Option.isSome(yield* ServerSettings.readServerSettingsFileFailure)) return;
   if ((yield* settings.getSettings).automationsEnabled) return;
   if (isManagedSettingPath(settings.managedPolicy, "automationsEnabled")) return;
-  const { active, unfinishedRuns } = yield* automations.held;
-  if (active.length > 0 || unfinishedRuns > 0) return;
+  const { active, pausedRuns, unfinishedRuns } = yield* automations.held;
+  if (active.length > 0 || unfinishedRuns > 0 || pausedRuns > 0) return;
   yield* settings.updateSettings({ automationsEnabled: true });
 }).pipe(
   Effect.catch((cause) =>

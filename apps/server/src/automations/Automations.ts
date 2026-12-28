@@ -325,7 +325,7 @@ const decodeHeldActive = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String, waiting: Schema.Number })),
 );
 const decodeHeldRuns = Schema.decodeUnknownEffect(
-  Schema.Array(Schema.Struct({ count: Schema.Number })),
+  Schema.Array(Schema.Struct({ paused: Schema.Number, count: Schema.Number })),
 );
 
 export const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
@@ -799,17 +799,20 @@ const make = Effect.gen(function* () {
           )
         ORDER BY a.name, a.automation_id
       `.pipe(Effect.flatMap(decodeHeldActive));
-      const [runs] = yield* sql`
-        SELECT COUNT(*) AS "count" FROM workflow_runs r
+      const runs = yield* sql`
+        SELECT r.status = 'paused' AS "paused", COUNT(*) AS "count" FROM workflow_runs r
         WHERE r.ended_at IS NULL
           AND substr(r.workflow, 1, ${AUTOMATION_PREFIX.length}) = ${AUTOMATION_PREFIX}
           AND NOT EXISTS (
             SELECT 1 FROM automation_tasks t WHERE r.workflow = ${AUTOMATION_PREFIX} || t.automation_id
           )
+        GROUP BY r.status = 'paused'
       `.pipe(Effect.flatMap(decodeHeldRuns));
+      const runsOf = (paused: number) => runs.find((each) => each.paused === paused)?.count ?? 0;
       return {
         active: active.map(({ id, name }) => ({ id, name })),
-        unfinishedRuns: runs?.count ?? 0,
+        unfinishedRuns: runsOf(0),
+        pausedRuns: runsOf(1),
         waitingStarts: active.reduce((sum, { waiting }) => sum + waiting, 0),
       };
     }).pipe(Effect.mapError(readFailed), Effect.withSpan("Automations.held")),

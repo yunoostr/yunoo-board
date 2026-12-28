@@ -14880,5 +14880,25 @@
   "d07e0c35775f1e89": "Rien ne démarre tant que vous ne les relancez pas. Ce qui devait partir entre-temps n’est pas rattrapé.",
   "7575262873ed33c2": "Lecture de ce qui reprendrait…",
   "4636ca0a57554abc": "Celles qui sont actives redémarrent, et les exécutions inachevées reprennent.",
-  "9f7e11e10f43ec0f": "Relancer"
+  "9f7e11e10f43ec0f": "Relancer",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " exécution s’est arrêtée avant la fin : elle continue quand vous la reprenez, ou à son prochain essai."
+        ],
+        "many": [
+          ["count"],
+          " exécutions se sont arrêtées avant la fin : chacune continue quand vous la reprenez, ou à son prochain essai."
+        ],
+        "other": [
+          ["count"],
+          " exécutions se sont arrêtées avant la fin : chacune continue quand vous la reprenez, ou à son prochain essai."
+        ]
+      }
+    ]
+  ]
 }

@@ -26844,5 +26844,29 @@
   ],
   "5329bcb8048ef2bf": "Możesz je zatrzymać w każdej chwili na tej stronie.",
   "6059fdf879fbf31e": "Workflowy nie zostały zatrzymane",
-  "95e5f5627f8b48e5": "Na tym komputerze jest starsze Yunoo: zaktualizuj je, aby ponownie na nie zezwolić."
+  "95e5f5627f8b48e5": "Na tym komputerze jest starsze Yunoo: zaktualizuj je, aby ponownie na nie zezwolić.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " uruchomienie zatrzymało się przed końcem: ruszy dalej, gdy je wznowisz, albo przy następnej próbie."
+        ],
+        "few": [
+          ["count"],
+          " uruchomienia zatrzymały się przed końcem: każde ruszy dalej, gdy je wznowisz, albo przy następnej próbie."
+        ],
+        "many": [
+          ["count"],
+          " uruchomień zatrzymało się przed końcem: każde ruszy dalej, gdy je wznowisz, albo przy następnej próbie."
+        ],
+        "other": [
+          ["count"],
+          " uruchomienia zatrzymało się przed końcem: każde ruszy dalej, gdy je wznowisz, albo przy następnej próbie."
+        ]
+      }
+    ]
+  ]
 }

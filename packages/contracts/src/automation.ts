@@ -1381,8 +1381,10 @@ export const AutomationsHeldInput = Schema.Struct({});
 export const AutomationsHeld = Schema.Struct({
   /** The automations that are on, by name. */
   active: Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String })),
-  /** The runs that were not over. */
+  /** The runs under way that go on by themselves. */
   unfinishedRuns: NonNegativeInt,
+  /** Those that stopped before the end: resumed by a person, or tried again when that is due. */
+  pausedRuns: NonNegativeInt,
   /** What had already come in and waited its turn. */
   waitingStarts: NonNegativeInt,
 });

@@ -25099,5 +25099,25 @@
   ],
   "5329bcb8048ef2bf": "Você pode pará-los a qualquer momento nesta página.",
   "6059fdf879fbf31e": "Os workflows não foram parados",
-  "95e5f5627f8b48e5": "Esta máquina tem um Yunoo mais antigo: atualize-o para permiti-los de novo."
+  "95e5f5627f8b48e5": "Esta máquina tem um Yunoo mais antigo: atualize-o para permiti-los de novo.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução parou antes do fim: ela continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "many": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "other": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ]
+      }
+    ]
+  ]
 }

@@ -14900,5 +14900,21 @@
   "d07e0c35775f1e89": "Nichts startet, bis du sie neu startest. Was in der Zwischenzeit fällig war, wird nicht nachgeholt.",
   "7575262873ed33c2": "Es wird gelesen, was weitergehen würde…",
   "4636ca0a57554abc": "Die aktiven starten wieder, und nicht abgeschlossene Durchläufe gehen weiter.",
-  "9f7e11e10f43ec0f": "Neu starten"
+  "9f7e11e10f43ec0f": "Neu starten",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Durchlauf hat vor dem Ende angehalten: Er geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ],
+        "other": [
+          ["count"],
+          " Durchläufe haben vor dem Ende angehalten: Jeder geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ]
+      }
+    ]
+  ]
 }

@@ -25222,5 +25222,21 @@
   ],
   "5329bcb8048ef2bf": "Du kannst sie jederzeit auf dieser Seite anhalten.",
   "6059fdf879fbf31e": "Die Workflows wurden nicht angehalten",
-  "95e5f5627f8b48e5": "Auf diesem Rechner läuft ein älteres Yunoo: Aktualisiere es, um sie wieder zu erlauben."
+  "95e5f5627f8b48e5": "Auf diesem Rechner läuft ein älteres Yunoo: Aktualisiere es, um sie wieder zu erlauben.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Durchlauf hat vor dem Ende angehalten: Er geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ],
+        "other": [
+          ["count"],
+          " Durchläufe haben vor dem Ende angehalten: Jeder geht weiter, sobald du ihn fortsetzt, oder beim nächsten Versuch."
+        ]
+      }
+    ]
+  ]
 }

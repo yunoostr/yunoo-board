@@ -24900,5 +24900,21 @@
   ],
   "5329bcb8048ef2bf": "Du kan stoppa dem när som helst på den här sidan.",
   "6059fdf879fbf31e": "Arbetsflödena stoppades inte",
-  "95e5f5627f8b48e5": "Den här datorn har en äldre Yunoo: uppdatera den för att tillåta dem igen."
+  "95e5f5627f8b48e5": "Den här datorn har en äldre Yunoo: uppdatera den för att tillåta dem igen.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
+        ],
+        "other": [
+          ["count"],
+          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
+        ]
+      }
+    ]
+  ]
 }

@@ -30,7 +30,7 @@ const NAMES_SHOWN = 8;
 
 /** What goes on by itself once the automations of a server run again, a sentence each. */
 export function automationsHeldText(
-  { active, unfinishedRuns, waitingStarts }: AutomationsHeld,
+  { active, pausedRuns, unfinishedRuns, waitingStarts }: AutomationsHeld,
   resolve: M = mFallback,
 ): ReadonlyArray<string> {
   const names = active.slice(0, NAMES_SHOWN).map(({ name }) => name);
@@ -58,6 +58,19 @@ export function automationsHeldText(
               {
                 one: part`${{ count: unfinishedRuns }} unfinished run goes on where it stopped.`,
                 other: part`${{ count: unfinishedRuns }} unfinished runs go on where they stopped.`,
+              },
+            )}`,
+          ),
+        ]),
+    ...(pausedRuns === 0
+      ? []
+      : [
+          resolve(
+            msg`${plural(
+              { count: pausedRuns },
+              {
+                one: part`${{ count: pausedRuns }} run has stopped before the end: it goes on once you resume it, or at its next try.`,
+                other: part`${{ count: pausedRuns }} runs have stopped before the end: each goes on once you resume it, or at its next try.`,
               },
             )}`,
           ),

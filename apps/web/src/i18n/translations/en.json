@@ -24727,5 +24727,21 @@
   ],
   "5329bcb8048ef2bf": "You can stop them at any time on this page.",
   "6059fdf879fbf31e": "The workflows were not stopped",
-  "95e5f5627f8b48e5": "This machine has an older Yunoo: update it to allow them again."
+  "95e5f5627f8b48e5": "This machine has an older Yunoo: update it to allow them again.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " run has stopped before the end: it goes on once you resume it, or at its next try."
+        ],
+        "other": [
+          ["count"],
+          " runs have stopped before the end: each goes on once you resume it, or at its next try."
+        ]
+      }
+    ]
+  ]
 }

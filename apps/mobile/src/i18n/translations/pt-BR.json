@@ -14832,5 +14832,25 @@
   "d07e0c35775f1e89": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
   "7575262873ed33c2": "Lendo o que continuaria…",
   "4636ca0a57554abc": "As que estão ativas voltam a funcionar, e as execuções inacabadas continuam.",
-  "9f7e11e10f43ec0f": "Religar"
+  "9f7e11e10f43ec0f": "Religar",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução parou antes do fim: ela continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "many": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "other": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ]
+      }
+    ]
+  ]
 }
