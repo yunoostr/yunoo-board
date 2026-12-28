@@ -103,6 +103,13 @@ type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
 export const promptIn = (graph: AutomationGraph) =>
   graph.steps.find((step): step is PromptStep => step.type === "prompt");
 
+/** Whether a task made `after` leaves the thread it goes on in: one belongs to its project. */
+export const leavesThread = (
+  before: Pick<TaskSettings, "project_id"> | null,
+  after: Pick<TaskSettings, "project_id" | "thread_mode">,
+) =>
+  after.thread_mode === "new_thread" || (before !== null && before.project_id !== after.project_id);
+
 /** The task's title: its automation's name, or all of the title that name is the start of. */
 const titleOf = (name: string, threadTitle: string | undefined) =>
   threadTitle !== undefined && nameOf(threadTitle) === name ? threadTitle : name;
@@ -338,8 +345,8 @@ export const makeTaskStore = (input: {
   });
 
   /**
-   * After its automation was turned on or off, or published: its next time, then its copy. A time
-   * it missed is past, as after an edit in the settings.
+   * After its automation was turned on or off, or published: its thread, its next time, then its
+   * copy. A time it missed is past, as after an edit in the settings.
    */
   const settled = Effect.fnUntraced(function* (
     id: AutomationId,
@@ -353,6 +360,9 @@ export const makeTaskStore = (input: {
         graph === undefined ? yield* graphAt(id, loaded.version) : Option.some(graph.published);
       const task = Option.isNone(published) ? null : storedAs(loaded, published.value);
       const before = graph?.before ? settingsOf(loaded.name, graph.before) : null;
+      if (graph !== undefined && task !== null && leavesThread(before, task.row)) {
+        yield* sql`UPDATE automation_tasks SET thread_id = NULL WHERE automation_id = ${id}`;
+      }
       // Only another time restarts the clock: changing the prompt neither delays a run nor repeats it.
       if (before === null || before.schedule_json !== task?.row.schedule_json) {
         const decoded = task === null ? null : yield* Effect.option(decodeRow(task.row));

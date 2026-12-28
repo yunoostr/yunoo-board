@@ -66,6 +66,7 @@ export function Choice<V extends string>(props: {
   readonly name?: string;
   readonly value: string | undefined;
   readonly options: ReadonlyArray<readonly [V, string]>;
+  readonly disabled?: boolean;
   readonly onChange: (value: V) => void;
 }) {
   const gt = useGT();
@@ -73,6 +74,7 @@ export function Choice<V extends string>(props: {
   const select = (
     <Select
       value={props.value ?? ""}
+      disabled={props.disabled === true}
       onValueChange={(value) => {
         const known = props.options.find(([option]) => option === value);
         if (known !== undefined) props.onChange(known[0]);

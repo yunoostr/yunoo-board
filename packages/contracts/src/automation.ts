@@ -630,8 +630,9 @@ export const AutomationProblem = Schema.Struct({
   step: Schema.String,
   /**
    * The setting, for `required`; the step referred to, for the reference problems. For
-   * `taskRefused`, why a scheduled task cannot be turned on: `past` when its time is over, `access`
-   * when the organization does not allow the access it has.
+   * `taskRefused`, why a scheduled task cannot be turned on or published: `past` when its time is
+   * over, `access` when the organization does not allow the access it has, `address` when calls
+   * start it and it has no address or no key, `tooOften` when it would start more than once a minute.
    */
   detail: Schema.optionalKey(Schema.String),
   message: Schema.String,
@@ -1299,6 +1300,8 @@ export const AutomationSummary = Schema.Struct({
   ),
   /** A person paused it, not itself: said while starts it kept wait. */
   pausedByPerson: Schema.optionalKey(Schema.Boolean),
+  /** Calls its scheduled task accepted and has not sent yet: another start drops them. */
+  waitingCalls: Schema.optionalKey(NonNegativeInt),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 

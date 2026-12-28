@@ -196,7 +196,10 @@ export function ThreadAutomationsPanel(props: {
               <span
                 className={cn(
                   "absolute -right-1 -top-1 size-1.5 rounded-full",
-                  STATUS_DOT_CLASS[task.lastRunStatus],
+                  // As in the settings: a time Yunoo was off is not a run that failed.
+                  task.missedWhileOff === true
+                    ? "bg-warning"
+                    : STATUS_DOT_CLASS[task.lastRunStatus],
                 )}
                 aria-hidden
               />
