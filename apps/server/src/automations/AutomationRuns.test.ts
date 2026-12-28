@@ -8112,7 +8112,11 @@ describe("a start that keeps failing", () => {
             SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
           `;
           return yield* Effect.forEach(tables, ({ name }) =>
-            Effect.map(sql`SELECT * FROM ${sql(name)}`, (rows) => [name, rows] as const),
+            // But for when the sweep last ran, which it notes under no run.
+            Effect.map(
+              sql`SELECT * FROM ${sql(name)}`,
+              (rows) => [name, rows.filter((row) => row.run_id !== "")] as const,
+            ),
           );
         });
         const writes = Effect.map(
