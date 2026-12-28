@@ -4011,6 +4011,20 @@ it.each([
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
 });
 
+it.each([
+  { key: "Undo", press: () => pressUndo() },
+  { key: "Redo", press: () => pressRedo() },
+])("$key, with nothing to go back to, takes away what a failed read said", async ({ press }) => {
+  heldTask({ prompt: { workspaceStrategy: RELEASE } });
+  server.branches = null;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await expect.element(screen.getByRole("alert")).toBeVisible();
+  await press();
+  await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+});
+
 it("in its thread, a task runs as that thread does, until it leaves it", async () => {
   heldTask({ threadId: "thread-1", prompt: { runtimeMode: "approval-required" } });
   server.taskThread = {
