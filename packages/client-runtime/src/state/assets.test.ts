@@ -460,6 +460,7 @@ describe("createBotPhotoUrlAtomFamily", () => {
       connect: () => registry.set(connection, Option.some({ httpBaseUrl: "https://remote.test" })),
       answers: () => registry.set(server, answer(revision)),
       changePhoto: () => (revision = "b"),
+      drawCharacter: () => cache.forgetBotPhoto({ environmentId, botId }),
       mount: (updatedAt: string) => {
         const seen: Array<string | null> = [];
         const release = registry.subscribe(
@@ -484,6 +485,29 @@ describe("createBotPhotoUrlAtomFamily", () => {
       expect(seen.at(-1)).toBe(old);
       expect(loads).toEqual([]);
     }),
+  );
+
+  it.effect(
+    "never shows the old photo again after a drawn character, even if the new one fails",
+    () =>
+      Effect.gen(function* () {
+        let fail = (_: Error) => {};
+        const { answers, changePhoto, connect, drawCharacter, loads, mount } = setupPhoto(
+          () => new Promise((_, reject) => (fail = reject)),
+        );
+        connect();
+        answers();
+        const before = mount("1");
+        yield* shows(before.seen, old);
+        before.release();
+        drawCharacter();
+        changePhoto();
+        const { seen } = mount("3");
+        yield* Effect.promise(() => vi.waitFor(() => expect(loads).toHaveLength(1)));
+        fail(new Error("no network"));
+        yield* Effect.promise(() => vi.waitFor(() => expect(seen.at(-1)).toContain("https://")));
+        expect(seen).not.toContain(old);
+      }),
   );
 
   it.effect("keeps the old photo until the new one is there, then swaps it everywhere", () =>

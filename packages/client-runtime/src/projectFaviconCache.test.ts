@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 
 import {
-  BOT_PHOTO_THUMBNAIL_SIZE,
+  BOT_PHOTO_FIT,
   createProjectFaviconCache,
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_CACHE_MAX_BYTES,
@@ -45,11 +45,7 @@ describe("bot photos in the icon cache", () => {
   it("loads a photo once per revision, across launches, and keeps no signed URL", async () => {
     const { cache, load, records, storage } = fixture();
     expect(await cache.resolve(bot, photoUrl("token-a", "a"), signal())).toBe(image);
-    expect(load).toHaveBeenCalledWith(
-      photoUrl("token-a", "a"),
-      expect.anything(),
-      BOT_PHOTO_THUMBNAIL_SIZE,
-    );
+    expect(load).toHaveBeenCalledWith(photoUrl("token-a", "a"), expect.anything(), BOT_PHOTO_FIT);
     await cache.flush();
     expect(JSON.stringify([...records])).not.toContain("token-a");
 
@@ -75,6 +71,37 @@ describe("bot photos in the icon cache", () => {
     expect(load).toHaveBeenCalledTimes(1);
     await cache.resolve({ ...bot, updatedAt: "2" }, url, signal());
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("never brings a forgotten photo back, from memory, from storage or from a late load", async () => {
+    const { cache, load, records, storage } = fixture();
+    await cache.resolve(bot, photoUrl("token", "a"), signal());
+    cache.forgetBotPhoto(bot);
+    expect(cache.peek(bot)).toBeNull();
+    await cache.flush();
+    expect(records.size).toBe(0);
+
+    let arrive = (_: string) => {};
+    load.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    const late = cache.resolve(bot, photoUrl("token", "a"), signal());
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    cache.forgetBotPhoto(bot);
+    arrive(image);
+    expect(await late).toBeNull();
+
+    // A new launch hears of the drawn character before it has read its storage.
+    await cache.resolve(bot, photoUrl("token", "a"), signal());
+    await cache.flush();
+    expect(records.size).toBe(1);
+    const reopened = createProjectFaviconCache({ storage, load });
+    reopened.forgetBotPhoto(bot);
+    await reopened.hydrate();
+    expect(reopened.peek(bot)).toBeNull();
+    await reopened.flush();
+    expect(records.size).toBe(0);
+    // The next photo is kept as usual.
+    await reopened.resolve(bot, photoUrl("token", "b"), signal());
+    expect(reopened.peek(bot)).toBe(image);
   });
 
   it("shows a bot of one environment nowhere else, and forgets it with that environment", async () => {

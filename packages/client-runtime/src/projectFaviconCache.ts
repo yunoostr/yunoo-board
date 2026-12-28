@@ -10,8 +10,17 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 export const PROJECT_FAVICON_THUMBNAIL_SIZE = 96;
-/** Sharp on a double-density screen up to 96 px, the largest a bot's picture is drawn. */
-export const BOT_PHOTO_THUMBNAIL_SIZE = 192;
+/** How small a kept image is made: `size` pixels on its long side, or on its short one. */
+export interface ThumbnailFit {
+  readonly size: number;
+  readonly side: "long" | "short";
+}
+const PROJECT_FAVICON_FIT: ThumbnailFit = { size: PROJECT_FAVICON_THUMBNAIL_SIZE, side: "long" };
+/**
+ * Sharp on a double-density screen up to 96 px, the largest a bot's picture is drawn. A round frame
+ * is filled by the short side.
+ */
+export const BOT_PHOTO_FIT: ThumbnailFit = { size: 192, side: "short" };
 export const PROJECT_FAVICON_MAX_DATA_URL_LENGTH = 32 * 1024;
 const PROJECT_FAVICON_MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 export const PROJECT_FAVICON_CACHE_MAX_BYTES = 1024 * 1024;
@@ -124,14 +133,14 @@ export function createProjectFaviconImageLoader(input: {
       readonly bytes: Uint8Array<ArrayBuffer>;
     },
     signal: AbortSignal,
-    maxEdge: number,
+    fit: ThumbnailFit,
   ) => Promise<string>;
 }) {
   const fetchImpl = input.fetch ?? globalThis.fetch;
   return async (
     url: string,
     signal: AbortSignal,
-    maxEdge: number = PROJECT_FAVICON_THUMBNAIL_SIZE,
+    fit: ThumbnailFit = PROJECT_FAVICON_FIT,
   ): Promise<string | null> => {
     const response = await fetchImpl(url, { signal });
     if (!response.ok) throw new Error(`Project icon request failed with ${response.status}.`);
@@ -148,16 +157,18 @@ export function createProjectFaviconImageLoader(input: {
     const dataUrl = `data:${mimeType};base64,${Base64.encode(bytes)}`;
     if (isImageDataUrl(dataUrl)) return dataUrl;
     if (mimeType === "image/svg+xml") return null;
-    return input.downscale({ url, mimeType, bytes }, signal, maxEdge);
+    return input.downscale({ url, mimeType, bytes }, signal, fit);
   };
 }
 
 export function createProjectFaviconCache(input: {
   readonly storage: ProjectFaviconStorage;
-  readonly load: (url: string, signal: AbortSignal, maxEdge?: number) => Promise<string | null>;
+  readonly load: (url: string, signal: AbortSignal, fit?: ThumbnailFit) => Promise<string | null>;
 }) {
   const entries = new Map<string, ProjectFaviconEntry>();
   const environmentRevisions = new Map<EnvironmentId, number>();
+  /** How often each bot photo was forgotten. */
+  const forgotten = new Map<string, number>();
   let generation = 0;
   let hydration: Promise<void> | undefined;
   let clearing: Promise<void> | undefined;
@@ -197,7 +208,10 @@ export function createProjectFaviconCache(input: {
       const loaded = [...entries];
       for (const record of records) {
         const entry = decodeEntry(record);
-        if (Option.isSome(entry)) entries.set(keyFor(entry.value), entry.value);
+        if (Option.isNone(entry)) continue;
+        const key = keyFor(entry.value);
+        if (!forgotten.has(key)) entries.set(key, entry.value);
+        else if (!entries.has(key)) persist(() => input.storage.remove(key, entry.value));
       }
       // Icons loaded while storage was failing are newer than their saved copies.
       for (const [key] of loaded) entries.delete(key);
@@ -207,6 +221,14 @@ export function createProjectFaviconCache(input: {
 
   const peek = (target: ImageTarget) => entries.get(keyFor(target))?.dataUrl ?? null;
 
+  /** The bot shows no photo any more: its last one must not come back when it gets another. */
+  const forgetBotPhoto = (target: Pick<BotPhotoTarget, "environmentId" | "botId">) => {
+    const key = keyFor(target);
+    // Also read by a load under way, and by the first read of the storage.
+    forgotten.set(key, (forgotten.get(key) ?? 0) + 1);
+    remove(key);
+  };
+
   const resolve = async (
     target: ImageTarget,
     url: string | null,
@@ -215,9 +237,10 @@ export function createProjectFaviconCache(input: {
     await clearing;
     const startGeneration = generation;
     const startRevision = environmentRevisions.get(target.environmentId) ?? 0;
+    const key = keyFor(target);
+    const startForgotten = forgotten.get(key);
     await hydrate();
     if (signal.aborted || url === null) return peek(target);
-    const key = keyFor(target);
     if (isProjectFaviconFallbackUrl(url)) {
       remove(key);
       return null;
@@ -231,11 +254,12 @@ export function createProjectFaviconCache(input: {
     }
     try {
       const dataUrl = await ("botId" in target
-        ? input.load(url, signal, BOT_PHOTO_THUMBNAIL_SIZE)
+        ? input.load(url, signal, BOT_PHOTO_FIT)
         : input.load(url, signal));
       if (
         signal.aborted ||
         startGeneration !== generation ||
+        startForgotten !== forgotten.get(key) ||
         startRevision !== (environmentRevisions.get(target.environmentId) ?? 0)
       ) {
         return peek(target);
@@ -289,6 +313,7 @@ export function createProjectFaviconCache(input: {
     hydrate,
     peek,
     resolve,
+    forgetBotPhoto,
     clearEnvironment: (environmentId: EnvironmentId) => clear(environmentId),
     clearAll: () => clear(),
     flush,

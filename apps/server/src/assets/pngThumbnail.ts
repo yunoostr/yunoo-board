@@ -10,8 +10,15 @@ const deflate = NodeUtil.promisify<NodeZlib.InputType, Buffer>(NodeZlib.deflate)
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_PIXELS = 2048 * 2048;
+const MAX_SIDE = 4096;
+/** A longer picture is sent as it is: its thumbnail would be mostly out of a round frame. */
+const MAX_RATIO = 4;
+/** Colour profiles are a few kilobytes at most. */
+const MAX_COLOR_BYTES = 16 * 1024;
 /** The server answers others after this many samples: a few milliseconds of work. */
 const SAMPLES_PER_TURN = 256 * 1024;
+/** What a row costs besides its samples. */
+const ROW_SAMPLES = 1024;
 /** What says how to read the colours; the thumbnail keeps it. */
 const COLOR_CHUNKS = new Set(["iCCP", "sRGB", "gAMA", "cHRM", "cICP"]);
 
@@ -34,8 +41,8 @@ const paeth = (left: number, up: number, corner: number) => {
 /** Lets the server answer others between two parts of a long job. */
 function makeTurns() {
   let samples = 0;
-  return async (done: number) => {
-    samples += done;
+  return async (rowSamples: number) => {
+    samples += rowSamples + ROW_SAMPLES;
     if (samples < SAMPLES_PER_TURN) return;
     samples = 0;
     await NodeTimersPromises.setImmediate();
@@ -76,6 +83,23 @@ async function unfilter(
   return true;
 }
 
+/** Whether an eXIf chunk asks to turn or flip the picture. One that cannot be read counts as such. */
+function isTurned(exif: Buffer): boolean {
+  const little = exif.toString("latin1", 0, 2) === "II";
+  const u16 = (at: number) => (little ? exif.readUInt16LE(at) : exif.readUInt16BE(at));
+  try {
+    const directory = little ? exif.readUInt32LE(4) : exif.readUInt32BE(4);
+    const count = u16(directory);
+    for (let entry = 0; entry < count; entry += 1) {
+      const at = directory + 2 + entry * 12;
+      if (u16(at) === 0x0112) return u16(at + 8) !== 1;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** The source pixels each target pixel covers, and how much of each. */
 function coverage(source: number, target: number) {
   const scale = source / target;
@@ -91,9 +115,9 @@ function coverage(source: number, target: number) {
 }
 
 /**
- * A smaller PNG of a PNG, `edge` pixels on its longest side. Null when the picture already fits, or
- * is of a kind this does not read (16 bits, a palette, greys, interlaced, damaged): the caller then
- * serves the original.
+ * A smaller PNG of a PNG, `edge` pixels on its shortest side: the one that fills a round frame. Null
+ * when the picture already fits, or is of a kind this does not read (16 bits, a palette, greys,
+ * interlaced, turned, very long, damaged): the caller then serves the original.
  */
 export async function pngThumbnail(png: Buffer, edge: number): Promise<Buffer | null> {
   if (!png.subarray(0, 8).equals(SIGNATURE)) return null;
@@ -108,16 +132,19 @@ export async function pngThumbnail(png: Buffer, edge: number): Promise<Buffer | 
     const body = png.subarray(at + 8, at + 8 + length);
     if (type === "IHDR") header = body;
     else if (type === "IDAT") data.push(body);
-    else if (type === "tRNS") return null;
+    else if (type === "tRNS" || (type === "eXIf" && isTurned(body))) return null;
     else if (COLOR_CHUNKS.has(type)) colors.push(png.subarray(at, end));
     at = end;
   }
   if (header?.length !== 13) return null;
+  if (colors.reduce((total, color) => total + color.length, 0) > MAX_COLOR_BYTES) return null;
   const width = header.readUInt32BE(0);
   const height = header.readUInt32BE(4);
   const channels = header[9] === 2 ? 3 : header[9] === 6 ? 4 : 0;
   if (header[8] !== 8 || channels === 0 || header[12] !== 0) return null;
-  if (Math.max(width, height) <= edge || width * height > MAX_PIXELS) return null;
+  const [short, long] = [Math.min(width, height), Math.max(width, height)];
+  if (short < 1 || long > MAX_SIDE || long > short * MAX_RATIO) return null;
+  if (short <= edge || width * height > MAX_PIXELS) return null;
 
   const stride = width * channels;
   const size = (stride + 1) * height;
@@ -127,9 +154,8 @@ export async function pngThumbnail(png: Buffer, edge: number): Promise<Buffer | 
   const turns = makeTurns();
   if (!(await unfilter(rows, height, stride, channels, turns))) return null;
 
-  const scale = edge / Math.max(width, height);
-  const outWidth = Math.max(1, Math.round(width * scale));
-  const outHeight = Math.max(1, Math.round(height * scale));
+  const outWidth = Math.round((width * edge) / short);
+  const outHeight = Math.round((height * edge) / short);
   const columns = coverage(width, outWidth);
   const lines = coverage(height, outHeight);
   const outStride = outWidth * channels;

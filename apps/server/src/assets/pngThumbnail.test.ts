@@ -1,8 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off - builds the pictures the reader takes.
+import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeZlib from "node:zlib";
 
 import { readImageDimensions } from "@yunoo/shared/imageDimensions";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("node:zlib", { spy: true });
+vi.mock("node:timers/promises", { spy: true });
 
 import { pngThumbnail } from "./pngThumbnail.ts";
 
@@ -102,7 +106,7 @@ describe("pngThumbnail", () => {
       Array.from({ length: 8 }, (_, x) => [x * 6 + 1.5, y * 6 + 1.5, x * 2 + y * 2 + 1]).flat(),
     );
     for (const filter of [0, 1, 2, 3, 4]) {
-      const small = await pngThumbnail(png({ width: 16, height: 8, filter, at: gradient }), 8);
+      const small = await pngThumbnail(png({ width: 16, height: 8, filter, at: gradient }), 4);
       expect(readImageDimensions(small!)).toEqual({ width: 8, height: 4 });
       const seen = pixelsOf(small!, 3).flat();
       expected.flat().forEach((value, index) => {
@@ -117,10 +121,46 @@ describe("pngThumbnail", () => {
     expect(pixelsOf(small!, 4)[0]!.slice(0, 4)).toEqual([250, 10, 10, 128]);
   });
 
-  it("keeps the colour profile", async () => {
+  it("counts the edge on the short side, the one that fills a round frame", async () => {
+    const sizeOf = async (width: number, height: number) =>
+      readImageDimensions((await pngThumbnail(png({ width, height }), 8))!);
+    expect(await sizeOf(24, 16)).toEqual({ width: 12, height: 8 });
+    expect(await sizeOf(16, 24)).toEqual({ width: 8, height: 12 });
+  });
+
+  it("shrinks a picture whose camera held it upright, and leaves a turned one alone", async () => {
+    const exif = (orientation: number, little: boolean) => {
+      const out = Buffer.alloc(26);
+      out.write(little ? "II" : "MM", "latin1");
+      const u16 = (value: number, at: number) =>
+        little ? out.writeUInt16LE(value, at) : out.writeUInt16BE(value, at);
+      const u32 = (value: number, at: number) =>
+        little ? out.writeUInt32LE(value, at) : out.writeUInt32BE(value, at);
+      u16(42, 2);
+      u32(8, 4);
+      u16(1, 8);
+      u16(0x0112, 10);
+      u16(3, 12);
+      u32(1, 14);
+      u16(orientation, 18);
+      return out;
+    };
+    const small = (data: Buffer) =>
+      pngThumbnail(png({ width: 16, height: 16, before: [chunk("eXIf", data)] }), 8);
+    for (const little of [true, false]) {
+      expect(await small(exif(1, little))).not.toBeNull();
+      expect(await small(exif(6, little))).toBeNull();
+    }
+    expect(await small(exif(1, true).subarray(0, 12))).toBeNull();
+  });
+
+  it("keeps the colour profile, unless it is out of proportion", async () => {
     const profile = chunk("sRGB", Buffer.from([0]));
     const small = await pngThumbnail(png({ width: 16, height: 16, before: [profile] }), 8);
     expect(small!.includes(profile)).toBe(true);
+    const large = chunk("iCCP", Buffer.alloc(10 * 1024));
+    const twice = png({ width: 16, height: 16, before: [large, large] });
+    expect(await pngThumbnail(twice, 8)).toBeNull();
   });
 
   it("gives up, without failing, on what it cannot read exactly", async () => {
@@ -158,6 +198,60 @@ describe("pngThumbnail", () => {
     }
     for (let length = 0; length < good.length - 12; length += 1) {
       expect(await pngThumbnail(good.subarray(0, length), 8), `cut at ${length}`).toBeNull();
+    }
+  });
+
+  it("bounds each side of the picture", async () => {
+    const LONG = 4_000_000;
+    const sides = [
+      [0, LONG],
+      [LONG, 0],
+      [0, 0],
+      [0, 16],
+      [16, 0],
+      [1, LONG],
+      [LONG, 1],
+      [16, 4097],
+      [4097, 16],
+      [40, 400],
+      [400, 40],
+    ] as const;
+    vi.mocked(NodeZlib.inflate).mockClear();
+    for (const [width, height] of sides) {
+      const picture = png({
+        width: 16,
+        height: 16,
+        data: NodeZlib.deflateSync(Buffer.alloc((width * 3 + 1) * height)),
+      });
+      picture.writeUInt32BE(width, 16);
+      picture.writeUInt32BE(height, 20);
+      expect(await pngThumbnail(picture, 8), `${width} x ${height}`).toBeNull();
+    }
+    // Each is refused from its header alone.
+    expect(NodeZlib.inflate).not.toHaveBeenCalled();
+  });
+
+  it("lets the server answer others while it shrinks a picture", async () => {
+    for (const [width, height] of [
+      [400, 1600],
+      [1600, 400],
+    ] as const) {
+      const picture = png({
+        width: 16,
+        height: 16,
+        data: NodeZlib.deflateSync(Buffer.alloc((width * 3 + 1) * height)),
+      });
+      picture.writeUInt32BE(width, 16);
+      picture.writeUInt32BE(height, 20);
+      vi.mocked(NodeTimersPromises.setImmediate).mockClear();
+      const small = await pngThumbnail(picture, 192);
+      expect(readImageDimensions(small!)).toEqual({
+        width: (width * 192) / 400,
+        height: (height * 192) / 400,
+      });
+      const turns = vi.mocked(NodeTimersPromises.setImmediate).mock.calls.length;
+      // Two passes over the samples, 256 K at most between two turns.
+      expect(turns).toBeGreaterThanOrEqual(Math.floor((2 * width * height * 3) / (256 * 1024)));
     }
   });
 
