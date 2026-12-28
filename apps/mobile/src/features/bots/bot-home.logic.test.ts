@@ -181,21 +181,3 @@ describe("settleSyncHandoff", () => {
     expect(settleSyncHandoff(atSync.state, true, found)).toEqual({ state: "settled", chat: null });
   });
 });
-
-describe("botHomeContent, past a page of threads", () => {
-  it("says there are more threads than the sheet lists", () => {
-    const many = Array.from({ length: 51 }, (_, index) =>
-      opened(`thread-${index}`, "2026-12-19T09:00:00.000Z"),
-    );
-    const content = botHomeContent({
-      shells: [chat, ...many],
-      inbox: [],
-      environmentId: atelier,
-      botId: arthur,
-      threadId: "chat",
-      mainThreadId,
-    });
-    expect(content.tasks).toHaveLength(50);
-    expect(content.moreTasks).toBe(true);
-  });
-});

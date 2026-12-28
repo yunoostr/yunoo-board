@@ -21,6 +21,7 @@ import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import { ThreadListV2Row } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
+import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
@@ -111,6 +112,8 @@ export function ThreadGestureRow(props: {
   readonly showEnvironment: boolean;
   /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
   readonly hideNewThreadOnBranch?: boolean;
+  /** Set by a list that shows thread groups: the menu then moves the thread between them. */
+  readonly groupActions?: ThreadGroupActions | null;
   /** The thread open next to the list (a wide screen), whose row is highlighted. */
   readonly selected?: boolean;
   /** Opens the thread; the list's own when absent. */
@@ -218,6 +221,7 @@ export function ThreadGestureRow(props: {
       accessibilityLabel={props.accessibilityLabel?.(info)}
       dotLabel={props.dotLabel}
       hideNewThreadOnBranch={props.hideNewThreadOnBranch}
+      groupActions={props.groupActions}
       renderBody={(input) => props.renderBody(input, info)}
     />
   );

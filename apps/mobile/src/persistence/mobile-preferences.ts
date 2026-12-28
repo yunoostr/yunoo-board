@@ -184,6 +184,8 @@ export interface Preferences {
   readonly threadListCollapsedProjectFolders?: readonly string[];
   /** The Bots tab's collapsed groups, as `<environment id>:<group id>`. */
   readonly botGroupsCollapsed?: readonly string[];
+  /** Whether the user left a bot's thread group open, by `botThreadGroupKey`; one with no entry is open until it is finished. */
+  readonly botThreadGroupsOpen?: Readonly<Record<string, boolean>>;
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
@@ -283,6 +285,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
     botGroupsCollapsed?: readonly string[];
+    botThreadGroupsOpen?: Readonly<Record<string, boolean>>;
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
@@ -477,6 +480,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
         ),
       ),
     ];
+  }
+  if (typeof parsed.botThreadGroupsOpen === "object" && parsed.botThreadGroupsOpen !== null) {
+    preferences.botThreadGroupsOpen = Object.fromEntries(
+      Object.entries(parsed.botThreadGroupsOpen).filter(
+        (entry): entry is [string, boolean] => typeof entry[1] === "boolean",
+      ),
+    );
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;

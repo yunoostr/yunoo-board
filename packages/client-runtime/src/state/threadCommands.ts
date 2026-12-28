@@ -438,11 +438,17 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    // Outside the thread's queue: behind a command that waits for the network, a change would go
+    // out once it is back instead of failing. A new thread's group comes with its creation.
     setGroup: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-group",
       execute: setThreadGroup,
       scheduler,
-      concurrency,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) =>
+          `group:${JSON.stringify([environmentId, input.threadId])}`,
+      },
     }),
     setBot: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-bot",

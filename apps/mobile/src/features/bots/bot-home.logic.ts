@@ -6,7 +6,7 @@ import {
 import type { EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
 import type { BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 
-import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botPageTasks } from "./bot-page.logic";
 
 const NO_ISSUES: ReadonlyArray<never> = [];
 
@@ -43,9 +43,9 @@ export function botChatDestination(
 }
 
 /**
- * What the bot's sheet and work row show: the threads of its page (a page of them), the inbox
- * items of the bot and its threads, the issues linked to its threads, and whether `threadId` is
- * its main chat (`bot.mainThreadId`).
+ * What the bot's sheet and work row show: the threads of its page, the inbox items of the
+ * bot and its threads, the issues linked to its threads, and whether `threadId` is its main chat
+ * (`bot.mainThreadId`).
  */
 export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly shells: ReadonlyArray<BotThread>;
@@ -68,8 +68,7 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   return {
     inbox,
     linkedIssues,
-    tasks: tasks.slice(0, TASK_PAGE_SIZE),
-    moreTasks: tasks.length > TASK_PAGE_SIZE,
+    tasks,
     isHome: input.threadId !== null && input.threadId === input.mainThreadId,
     atWork: running + needsDecision,
     waiting: inbox.length,

@@ -3,7 +3,12 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { threadGroups } from "@yunoo/client-runtime/state/thread-groups";
-import { filterVisibleThreadListThreads } from "@yunoo/client-runtime/state/thread-list";
+import {
+  filterVisibleThreadListThreads,
+  joinableThreadGroups,
+  listedThreadGroups,
+  threadGroupNamed,
+} from "@yunoo/client-runtime/state/thread-list";
 import type { ThreadGroup } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { ListTreeIcon } from "lucide-react";
@@ -64,10 +69,7 @@ export function ungrouped(threads: readonly Thread[]): GroupChange[] {
 export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null {
   if (!threads.every((thread) => readEnvironmentThreadGroupsEnabled(thread.environmentId)))
     return null;
-  return [...threadGroups(filterVisibleThreadListThreads(readThreadShells())).values()]
-    .map((members) => members[0]!.group!)
-    .filter((group) => threads.some((thread) => thread.group?.id !== group.id))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return joinableThreadGroups(threads, listedThreadGroups(readThreadShells()));
 }
 
 /**
@@ -111,11 +113,8 @@ function ThreadGroupDialog({ request }: { request: Request }) {
   const [busy, setBusy] = useState(false);
   const setGroups = useSetThreadGroups();
   const removing = request.kind === "dissolve";
-  // Typing an existing name joins that group. Two groups with one name are hard to tell apart.
-  const namedGroup =
-    request.kind === "add"
-      ? groups.find((g) => g.name.toLowerCase() === name.trim().toLowerCase())
-      : undefined;
+  // Typing an existing name joins that group.
+  const namedGroup = request.kind === "add" ? threadGroupNamed(groups, name) : undefined;
 
   const apply = async (target: ThreadGroup | null) => {
     setBusy(true);

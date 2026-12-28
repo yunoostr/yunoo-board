@@ -1,9 +1,10 @@
 import {
   type BotTask,
+  type BotTaskGroup,
   type BotThread,
   botTasks,
   botThreads,
-  taskDotThread,
+  groupBotTasks,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { resolveThreadDot, type ThreadDot } from "@yunoo/client-runtime/state/thread-dot";
@@ -45,8 +46,12 @@ export function botPageTasks(
     .filter((thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage))
     .map((thread) => {
       const task = tasks.get(thread.id) ?? { thread, children: [], dimmed: false, orphan: null };
-      const { dot } = resolveThreadDot(taskDotThread(task));
-      return { task, isMoving: dot === "input" || dot === "working" };
+      // Any of its threads counts: a failed subagent takes the dot of a thread still at work.
+      const isMoving = [task.thread, ...task.children].some((member) => {
+        const { dot } = resolveThreadDot(member);
+        return dot === "input" || dot === "working";
+      });
+      return { task, isMoving };
     })
     .sort(
       (left, right) =>
@@ -67,8 +72,51 @@ export function botTaskTitle(thread: Pick<BotThread, "title" | "issues">): strin
 export const botTaskMessage = (thread: Pick<BotThread, "source">): string =>
   thread.source.latestVisibleMessage?.text.trim().replace(/\s+/g, " ") ?? "";
 
-/** Rows shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
+/** Rows in no group shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
 export const TASK_PAGE_SIZE = 50;
+
+/** A group with threads of two bots lists under each, and folds under each on its own. */
+export const botThreadGroupKey = (environmentId: EnvironmentId, botId: BotId, groupId: string) =>
+  `${environmentId}:${botId}:${groupId}`;
+
+export interface ShownBotTaskGroup extends BotTaskGroup {
+  readonly key: string;
+  readonly open: boolean;
+}
+
+/** What a bot's page and its sheet list: the threads in no group, then the thread groups. */
+export interface BotTaskList {
+  readonly ungrouped: ReadonlyArray<BotTask>;
+  /** More threads in no group than `limit` lets through. */
+  readonly hasMore: boolean;
+  readonly groups: ReadonlyArray<ShownBotTaskGroup>;
+}
+
+/** `limit` counts the threads in no group: a group counts and shows all of its own. */
+export function botTaskList(input: {
+  readonly tasks: ReadonlyArray<BotTask>;
+  readonly waitsOnBot: (task: BotTask) => boolean;
+  readonly keyOf: (groupId: string) => string;
+  /** What the user chose, by key; a group with no choice is open until it is finished. */
+  readonly openGroups: Readonly<Record<string, boolean>>;
+  readonly limit: number;
+}): BotTaskList {
+  const { ungrouped, groups } = groupBotTasks(input.tasks, input.waitsOnBot);
+  return {
+    ungrouped: ungrouped.slice(0, input.limit),
+    hasMore: ungrouped.length > input.limit,
+    groups: groups.map((tasks) => {
+      const key = input.keyOf(tasks.group.id);
+      return { ...tasks, key, open: input.openGroups[key] ?? !tasks.finished };
+    }),
+  };
+}
+
+/** The threads whose rows are on screen: a folded group shows none. */
+export const shownBotThreads = (list: BotTaskList): ReadonlyArray<BotThread> =>
+  [...list.ungrouped, ...list.groups.flatMap((group) => (group.open ? group.tasks : []))].map(
+    ({ thread }) => thread,
+  );
 
 type LaunchProject = Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt" | "isScratch">;
 

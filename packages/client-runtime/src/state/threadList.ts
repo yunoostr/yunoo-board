@@ -1,4 +1,4 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@yunoo/contracts";
+import { ProjectId, type EnvironmentId, type ThreadGroup, type ThreadId } from "@yunoo/contracts";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@yunoo/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
@@ -15,7 +15,7 @@ import {
   threadSearchSubject,
   type ThreadSearchShell,
 } from "./threadSearch.ts";
-import { adjacentGroupMembers, placePinnedGroups } from "./threadGroups.ts";
+import { adjacentGroupMembers, placePinnedGroups, threadGroups } from "./threadGroups.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
 import {
@@ -129,6 +129,30 @@ export function filterVisibleThreadListThreads<T extends VisibleThreadListThread
       ),
   );
 }
+
+/** The groups of the threads a list shows, by name. */
+export function listedThreadGroups(
+  threads: readonly (VisibleThreadListThread & Pick<EnvironmentThreadShell, "group">)[],
+): ThreadGroup[] {
+  return Array.from(
+    threadGroups(filterVisibleThreadListThreads(threads)).values(),
+    (members) => members[0]!.group!,
+  ).sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/** The groups a menu offers for `threads`: each group that does not hold all of them. */
+export const joinableThreadGroups = (
+  threads: readonly Pick<EnvironmentThreadShell, "group">[],
+  groups: readonly ThreadGroup[],
+): ThreadGroup[] =>
+  groups.filter((group) => threads.some((thread) => thread.group?.id !== group.id));
+
+/** The group a typed name already names: two groups with one name are hard to tell apart. */
+export const threadGroupNamed = (
+  groups: readonly ThreadGroup[],
+  name: string,
+): ThreadGroup | undefined =>
+  groups.find((group) => group.name.toLowerCase() === name.trim().toLowerCase());
 
 export function resolveThreadListSection(input: {
   readonly snoozed: boolean;
