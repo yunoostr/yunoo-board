@@ -80,6 +80,18 @@ describe("SidebarHostPressureWarning", () => {
     expect(screen.container.textContent).toBe("cups is low on memory");
   });
 
+  it("says first that a machine cannot save, and what to do", async () => {
+    setup({ cups: { saving: "severe", disk: "severe", heaviestAgents: [] } });
+    await using screen = await render(<SidebarHostPressureWarning />);
+    expect(screen.container.textContent).toBe("cups cannot save");
+    await act(() =>
+      screen.container.querySelector<HTMLButtonElement>("[data-host-pressure]")!.click(),
+    );
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Free up disk space on the machine."),
+    );
+  });
+
   it("stays hidden until the problem clears, then shows its return", async () => {
     using _dismissals = { [Symbol.dispose]: () => localStorage.clear() };
     setup({ cups: { cpu: "severe", severeSince: { cpu: 1_000 } } });

@@ -10633,6 +10633,42 @@
   "969e6adce536dcf0": "Sus automatizaciones",
   "38d4ef9e9f09163c": "Lo que se inicia solo, con o sin sus bots.",
   "d26ab2b34291d5e5": "Por revisar",
+  "dcd6ea8492b51eed": ["No se pudieron pausar las automatizaciones de ", ["machine"]],
+  "27516101033228bb": ["¿Pausar todas las automatizaciones en ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "¿Pausar todas las automatizaciones?",
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "No se pudieron volver a activar las automatizaciones",
+  "3ed7c4953374a3f2": "Algunas siguen en pausa",
+  "e9dceac97b0d0567": [
+    "No pueden ejecutarse tal como están: ",
+    ["names"],
+    ". Ábrelas para ver por qué."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización se pausó con «Pausar todas»"],
+        "many": [["count"], " automatizaciones se pausaron con «Pausar todas»"],
+        "other": [["count"], " automatizaciones se pausaron con «Pausar todas»"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización se pausó con «Pausar todas» en ", ["machine"]],
+        "many": [["count"], " automatizaciones se pausaron con «Pausar todas» en ", ["machine"]],
+        "other": [["count"], " automatizaciones se pausaron con «Pausar todas» en ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pausar todas",
+  "9ef358d2c7fe5e72": "Las que ya estaban en pausa siguen en pausa. Lo que tocaba mientras tanto no se recupera.",
+  "94a355dc1f572c1a": "Volver a activarlas",
   "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
   "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "bcc97e9d06af2733": [
@@ -25157,6 +25193,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Ninguna está activa: volver a ponerlas en marcha no inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatización está activa, tareas programadas incluidas. No inicia nada más hasta que la vuelvas a activar."
+        ],
+        "many": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ],
+        "other": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No hay ninguna ejecución en curso.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución está en curso: llega hasta el final."],
+        "many": [["count"], " ejecuciones están en curso: llegan hasta el final."],
+        "other": [["count"], " ejecuciones están en curso: llegan hasta el final."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio que espera su turno se descarta."],
+        "many": [["count"], " inicios que esperan su turno se descartan."],
+        "other": [["count"], " inicios que esperan su turno se descartan."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Los archivos de flujos de trabajo no se pausan: se detienen desde su propia página.",
   "19868a96e1b02400": "Abrir automatizaciones",
   "3bfcca6adbe44e9f": "Abrir archivos de flujos de trabajo",
   "201d23b39a70d0df": "Reanudar",
@@ -25251,5 +25331,9 @@
   "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
   "87a6032405b3794d": "Es posible que el bot de este paso se esté iniciando allí ahora mismo, así que el paso no se cerró. Vuelve a intentarlo dentro de un minuto.",
   "0862364f2b7a1c60": "Déjalo vacío si el flujo de trabajo no necesita nada. Un texto escrito en JSON se pasa como JSON.",
-  "fb7f4b31e9699a56": "Ningún flujo de trabajo escrito en código se ejecuta en esta máquina."
+  "fb7f4b31e9699a56": "Ningún flujo de trabajo escrito en código se ejecuta en esta máquina.",
+  "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
+  "02a2c168c5ae3305": [["name"], " no puede guardar"],
+  "4a2d1efa2d073d73": "Yunoo no puede guardar",
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas."
 }

@@ -67,6 +67,8 @@ export const makeStorageHealth = () => {
   let ids = 0;
   let outages: ReadonlyArray<Outage> = [];
   return {
+    /** Since when nothing can be stored, in epoch milliseconds; undefined while it can. */
+    since: () => since,
     /** The last outage, for who has only to hear of later ones. */
     last: () => ids,
     after: (id: number) => outages.filter((outage) => outage.id > id),

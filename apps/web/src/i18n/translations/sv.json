@@ -10576,6 +10576,40 @@
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "d26ab2b34291d5e5": "Att granska",
+  "dcd6ea8492b51eed": ["Automatiseringarna på ", ["machine"], " kunde inte pausas"],
+  "27516101033228bb": ["Pausa alla automatiseringar på ", ["machines"], "?"],
+  "3fa37f3ea0acee45": "Pausa alla automatiseringar?",
+  "26ba30007ee1bc28": "Pausa alla",
+  "d1d3ec6097e271ae": "Automatiseringarna kunde inte slås på igen",
+  "3ed7c4953374a3f2": "Några förblir pausade",
+  "e9dceac97b0d0567": [
+    "De kan inte köras som de är: ",
+    ["names"],
+    ". Öppna dem för att se varför."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering pausades med ”Pausa alla”"],
+        "other": [["count"], " automatiseringar pausades med ”Pausa alla”"]
+      }
+    ]
+  ],
+  "4c650199c2eb239e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering pausades med ”Pausa alla” på ", ["machine"]],
+        "other": [["count"], " automatiseringar pausades med ”Pausa alla” på ", ["machine"]]
+      }
+    ]
+  ],
+  "6685da33b1d3bb25": "Pausa alla",
+  "9ef358d2c7fe5e72": "De som redan var pausade förblir pausade. Det som skulle ha körts under tiden tas inte igen.",
+  "94a355dc1f572c1a": "Slå på dem igen",
   "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
   "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "bcc97e9d06af2733": [
@@ -24951,6 +24985,44 @@
     ]
   ],
   "7d8de0e6389c117d": "Ingen är på: att starta om dem sätter inte igång något.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatisering är på, schemalagda uppgifter inräknade. Den startar inget mer förrän du slår på den igen."
+        ],
+        "other": [
+          ["count"],
+          " automatiseringar är på, schemalagda uppgifter inräknade. De startar inget mer förrän du slår på dem igen."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Ingen körning pågår.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning pågår: den går till slutet."],
+        "other": [["count"], " körningar pågår: de går till slutet."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start som väntar på sin tur tas bort."],
+        "other": [["count"], " starter som väntar på sin tur tas bort."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Arbetsflödesfiler pausas inte: de stoppas från sin egen sida.",
   "19868a96e1b02400": "Öppna automatiseringar",
   "3bfcca6adbe44e9f": "Öppna arbetsflödesfiler",
   "201d23b39a70d0df": "Återuppta",
@@ -25044,5 +25116,9 @@
   "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
   "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut.",
   "0862364f2b7a1c60": "Lämna det tomt om arbetsflödet inte behöver något. Text skriven som JSON skickas som JSON.",
-  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn."
+  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn.",
+  "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
+  "02a2c168c5ae3305": [["name"], " kan inte spara"],
+  "4a2d1efa2d073d73": "Yunoo kan inte spara",
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva."
 }

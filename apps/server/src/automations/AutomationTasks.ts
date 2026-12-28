@@ -27,7 +27,7 @@ import type { StepFailure } from "../workflows/workflow.ts";
 import { AutomationInbox } from "./AutomationInbox.ts";
 import { Automations } from "./Automations.ts";
 import { stepFailure } from "./stepFailures.ts";
-import type { StoredTask } from "./taskStore.ts";
+import { type StoredTask, TASK_KEY } from "./taskStore.ts";
 
 export type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
 
@@ -56,8 +56,6 @@ export class AutomationTasks extends Context.Service<
 
 const isBotGone = Schema.is(taskLaunch.ScheduledTaskBotGoneError);
 const isThreadMoved = Schema.is(OrchestratorThreadMovedError);
-/** The keys the task's own scheduler starts runs under; the send of each keeps it. */
-export const TASK_KEY = "scheduled-task:";
 
 const decodeRows = Schema.decodeUnknownEffect(
   Schema.Array(

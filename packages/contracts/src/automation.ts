@@ -1427,6 +1427,8 @@ export const AutomationSummary = Schema.Struct({
   ),
   /** A person paused it, not itself: said while starts it kept wait. */
   pausedByPerson: Schema.optionalKey(Schema.Boolean),
+  /** Paused with all the others: `automations.resumeAll` turns it on again. */
+  pausedTogether: Schema.optionalKey(Schema.Boolean),
   /** Calls its scheduled task accepted and has not sent yet: another start drops them. */
   waitingCalls: Schema.optionalKey(NonNegativeInt),
 });
@@ -1517,8 +1519,32 @@ export const AutomationsHeld = Schema.Struct({
   pausedRuns: NonNegativeInt,
   /** What had already come in and waited its turn. */
   waitingStarts: NonNegativeInt,
+  /** What pausing all of them now does, scheduled tasks included. Absent from older servers. */
+  pausing: Schema.optionalKey(
+    Schema.Struct({
+      /** How many are on. */
+      active: NonNegativeInt,
+      /** The runs under way: they go to their end. */
+      underWay: NonNegativeInt,
+      /** What waits its turn, runs and calls: it never starts. */
+      waiting: NonNegativeInt,
+    }),
+  ),
 });
 export type AutomationsHeld = typeof AutomationsHeld.Type;
+
+export const AutomationsPauseAllInput = Schema.Struct({});
+/** How many were on and are paused now: none when they all were already. */
+export const AutomationsPaused = Schema.Struct({ paused: NonNegativeInt });
+export type AutomationsPaused = typeof AutomationsPaused.Type;
+
+export const AutomationsResumeAllInput = Schema.Struct({});
+export const AutomationsResumed = Schema.Struct({
+  resumed: NonNegativeInt,
+  /** Those that cannot be on any more, such as a one-time task whose date is over: still paused. */
+  refused: Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String })),
+});
+export type AutomationsResumed = typeof AutomationsResumed.Type;
 
 export const AutomationUpdateDraftInput = Schema.Struct({
   id: AutomationId,

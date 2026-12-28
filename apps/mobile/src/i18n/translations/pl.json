@@ -11969,6 +11969,32 @@
   "96b2a252dde3ec7f": "Tylko tym razem. Na przyszłość zmień automatyzację na komputerze.",
   "3873edb6a2c785bc": "To nie jest już to, co wcześniej zatwierdzono w tym uruchomieniu. Po wznowieniu poprawiony krok zostanie wykonany bez ponownej prośby o zatwierdzenie.",
   "d8bf52041e4d5dde": ["być może: ", ["line"]],
+  "8e4277cf7192b12d": "Coś poszło nie tak.",
+  "09d8a44770921cd7": "Nie udało się wstrzymać automatyzacji",
+  "3fa37f3ea0acee45": "Wstrzymać wszystkie automatyzacje?",
+  "27516101033228bb": ["Wstrzymać wszystkie automatyzacje na ", ["machines"], "?"],
+  "26ba30007ee1bc28": "Wstrzymaj wszystkie",
+  "d1d3ec6097e271ae": "Nie udało się ponownie włączyć automatyzacji",
+  "3ed7c4953374a3f2": "Niektóre pozostają wstrzymane",
+  "e9dceac97b0d0567": [
+    "W obecnej postaci nie mogą działać: ",
+    ["names"],
+    ". Otwórz je, aby zobaczyć dlaczego."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatyzacja została wstrzymana przez „Wstrzymaj wszystkie”"],
+        "few": [["count"], " automatyzacje zostały wstrzymane przez „Wstrzymaj wszystkie”"],
+        "many": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"],
+        "other": [["count"], " automatyzacji zostało wstrzymanych przez „Wstrzymaj wszystkie”"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Te, które były wstrzymane wcześniej, pozostają wstrzymane. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
+  "ce87715e8adeb654": "Włącz je ponownie",
   "71d7be15521c37d8": "Nie może się uruchomić",
   "0f5b427987aa98b9": "Szkic",
   "bdd70951eef90656": "Aktywna",
@@ -16111,6 +16137,56 @@
     ]
   ],
   "7d8de0e6389c117d": "Żadna nie jest włączona: ponowne uruchomienie niczego nie zacznie.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatyzacja jest włączona, wliczając zaplanowane zadania. Nie uruchomi nic więcej, dopóki nie włączysz jej ponownie."
+        ],
+        "few": [
+          ["count"],
+          " automatyzacje są włączone, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "many": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ],
+        "other": [
+          ["count"],
+          " automatyzacji jest włączonych, wliczając zaplanowane zadania. Nie uruchomią nic więcej, dopóki nie włączysz ich ponownie."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Żadne uruchomienie nie jest w toku.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie jest w toku: dobiegnie do końca."],
+        "few": [["count"], " uruchomienia są w toku: dobiegną do końca."],
+        "many": [["count"], " uruchomień jest w toku: dobiegną do końca."],
+        "other": [["count"], " uruchomienia jest w toku: dobiegną do końca."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start czekający na swoją kolej zostanie porzucony."],
+        "few": [["count"], " starty czekające na swoją kolej zostaną porzucone."],
+        "many": [["count"], " startów czekających na swoją kolej zostanie porzuconych."],
+        "other": [["count"], " startu czekającego na swoją kolej zostanie porzucone."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Pliki workflowów nie są wstrzymywane: zatrzymuje się je na ich własnej stronie.",
   "695f89bf972df339": "Automatyzacje są zatrzymane",
   "d07e0c35775f1e89": "Nic nie ruszy, dopóki nie uruchomisz ich ponownie. To, co przypadało w międzyczasie, nie zostanie nadrobione.",
   "7575262873ed33c2": "Odczytywanie, co ruszyłoby dalej…",
@@ -16210,5 +16286,18 @@
   "3db4dbfbb67b3ff2": "Ten krok był już zamknięty. Oto obecny stan uruchomienia.",
   "592bd9a142a6e2be": "Bot się zatrzymał, zamknij krok",
   "adcac8eb5d307925": "Krok jest zamknięty: bot się zatrzymał lub tak zaznaczono.",
-  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."]
+  "6fed4b9c37c93e09": ["Uruchomienie czekało na komputer ", ["machine"], ", który był wyłączony."],
+  "708b1dde6171c5ee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Na ", ["count"], " maszynie nie można zapisywać"],
+        "other": ["Na ", ["count"], " maszynach nie można zapisywać"]
+      }
+    ]
+  ],
+  "02a2c168c5ae3305": ["Na ", ["name"], " nie można zapisywać"],
+  "4a2d1efa2d073d73": "Yunoo nie może zapisywać",
+  "b2e6af4d65881c73": "Yunoo nie może zapisać niczego nowego, więc uruchomienia czekają. Zwolnij miejsce na dysku maszyny. Jeśli jest go dość, sprawdź, czy Yunoo może zapisywać w swoim folderze danych. Potem uruchomienia będą kontynuowane same."
 }

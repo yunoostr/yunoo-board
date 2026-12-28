@@ -57,12 +57,14 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Automations from "../automations/Automations.ts";
-import { TASK_KEY } from "../automations/AutomationTasks.ts";
 import * as TaskRuns from "../automations/TaskRuns.ts";
 import {
+  callFireKey,
   leavesThread,
   promptIn,
   type StoredTask,
+  TASK_KEY,
+  TASK_PAUSED,
   TRIGGER_CHANGED,
   waitingCalls,
 } from "../automations/taskStore.ts";
@@ -121,8 +123,6 @@ export const scheduledTaskIdForCommand = (commandId: CommandId) =>
   ScheduledTaskId.make(`scheduled-task:${commandId}`);
 const directRunFireKey = (taskId: ScheduledTaskId, startedAt: DateTime.DateTime, trigger: string) =>
   `${taskId}:${DateTime.toEpochMillis(startedAt)}:${trigger}`;
-const webhookFireKey = (taskId: ScheduledTaskId, deliveryId: string) =>
-  `${taskId}:webhook:${deliveryId}`;
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
 const isCannotStart = Schema.is(TaskRuns.TaskCannotStartError);
 const isNotSent = Schema.is(TaskRuns.TaskNotSentError);
@@ -996,7 +996,10 @@ export const layer = Layer.effect(
     /** Writes down how a run went: the thread its prompt was sent to, or why it was not. */
     const recordRun = Effect.fn("ScheduledTaskService.recordRun")(function* (
       { task, startedAtIso, fireKey, deliveryId }: StartedRun,
-      result: Exit.Exit<ThreadId | null, TaskRuns.TaskNotSentError | TaskRuns.TaskCannotStartError>,
+      result: Exit.Exit<
+        ThreadId | null,
+        TaskRuns.TaskNotSentError | TaskRuns.TaskCannotStartError | TaskRuns.TaskPausedError
+      >,
       isScheduled = false,
     ) {
       const failure = result._tag === "Failure" ? Cause.squash(result.cause) : undefined;
@@ -1199,7 +1202,7 @@ export const layer = Layer.effect(
           webhook === undefined
             ? undefined
             : yield* runs.find(stored.automationId, [
-                `${TASK_KEY}${webhookFireKey(active.id, webhook.deliveryId)}`,
+                `${TASK_KEY}${callFireKey(active.id, webhook.deliveryId)}`,
               ]);
         // Reject queued deliveries after pause, same-id recreation or trigger changes.
         if (webhook !== undefined && begun === undefined) {
@@ -1211,7 +1214,7 @@ export const layer = Layer.effect(
                 : webhookPolicyBlock !== undefined
                   ? webhookPolicyBlock
                   : !active.enabled
-                    ? "The task was paused before this delivery ran."
+                    ? TASK_PAUSED
                     : null;
           // Those that waited went with the change: this one was in hand then, and a server cut
           // before anything took it.
@@ -1237,9 +1240,15 @@ export const layer = Layer.effect(
                 // Recovery must distinguish this delivery from other windows waiting on the same task.
                 const taken =
                   yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'running' WHERE delivery_id = ${webhook.deliveryId} RETURNING delivery_id`;
-                // Deleted since it was read, by a version its owner published: it was counted out.
+                // Deleted since it was read, by a new version or a pause: the log says which.
                 if (taken.length === 0 && begun === undefined) {
-                  return yield* new WebhookDeliverySkipped({ reason: TRIGGER_CHANGED });
+                  const [logged] = yield* sql<{ readonly error: string | null }>`
+                    SELECT error FROM scheduled_task_webhook_deliveries
+                    WHERE delivery_id = ${webhook.deliveryId}
+                  `;
+                  return yield* new WebhookDeliverySkipped({
+                    reason: logged?.error ?? TRIGGER_CHANGED,
+                  });
                 }
               }),
             )
@@ -1259,12 +1268,14 @@ export const layer = Layer.effect(
           fireKey:
             webhook === undefined
               ? directRunFireKey(active.id, startedAt, trigger)
-              : webhookFireKey(active.id, webhook.deliveryId),
+              : callFireKey(active.id, webhook.deliveryId),
           ...(webhook === undefined ? {} : { deliveryId: webhook.deliveryId }),
         };
         const start = runs.start({
           automationId: stored.automationId,
           key: `${TASK_KEY}${run.fireKey}`,
+          // It was on when this began: what comes before its run is stored can take a while.
+          unlessPaused: trigger !== "manual",
           trigger:
             webhook === undefined
               ? trigger === "scheduled"
@@ -1491,7 +1502,7 @@ export const layer = Layer.effect(
               : ["scheduled", "manual"].map((trigger) =>
                   directRunFireKey(task.id, startedAt.value, trigger),
                 )),
-            ...(deliveryId === null ? [] : [webhookFireKey(task.id, deliveryId)]),
+            ...(deliveryId === null ? [] : [callFireKey(task.id, deliveryId)]),
           ];
           // Its run goes on by itself, or has ended: what it did is written down as it would have
           // been. A call that waits in line is started again under its key, which does the same.
@@ -2664,11 +2675,10 @@ export const layer = Layer.effect(
             yield* observe("rate_limited");
             return { _tag: "rate_limited", outcome: "rate_limited" } as const;
           }
-          if (!task.enabled) {
-            yield* log("disabled");
-            yield* observe("disabled");
-            return { _tag: "disabled" as const };
-          }
+          const disabled = Effect.andThen(log("disabled"), observe("disabled")).pipe(
+            Effect.as({ _tag: "disabled" as const }),
+          );
+          if (!task.enabled) return yield* disabled;
           if (signature !== null && !isSigned) {
             yield* log("rejected_signature");
             yield* observe("rejected_signature");
@@ -2735,8 +2745,8 @@ export const layer = Layer.effect(
           }).pipe(
             Effect.mapError((cause) => (cause === "queue_full" ? cause : dedupeError(cause))),
           );
-          // Its run would find no task: the sender hears so instead of "accepted".
-          const notDeleted = Effect.gen(function* () {
+          // Its run would find no task, or one that is paused: the sender hears so instead of "accepted".
+          const stillTaken = Effect.gen(function* () {
             const kept = yield* tasks.get(task.id);
             // Nor does it start one whose address was deleted since, even if it has another by now.
             if (
@@ -2744,21 +2754,26 @@ export const layer = Layer.effect(
               kept.row.webhook_token !== row.webhook_token
             )
               return yield* Effect.fail("not_found" as const);
+            // Paused since it was read: its calls were dropped then, and this one comes after.
+            if (kept.row.enabled === 0) return yield* Effect.fail("disabled" as const);
           });
           const admit = <A, E>(effect: Effect.Effect<A, E>) =>
-            sql.withTransaction(Effect.andThen(notDeleted, effect)).pipe(
+            sql.withTransaction(Effect.andThen(stillTaken, effect)).pipe(
               Effect.catch((cause) =>
                 cause === "first_rejected" ||
                 cause === "rejected" ||
                 cause === "queue_full" ||
-                cause === "not_found"
+                cause === "not_found" ||
+                cause === "disabled"
                   ? Effect.succeed({
                       outcome:
                         cause === "queue_full"
                           ? ("queue_full" as const)
                           : cause === "not_found"
                             ? ("not_found" as const)
-                            : ("rate_limited" as const),
+                            : cause === "disabled"
+                              ? ("disabled" as const)
+                              : ("rate_limited" as const),
                       log: cause === "first_rejected",
                     })
                   : Effect.fail(isScheduledTaskError(cause) ? cause : dedupeError(cause)),
@@ -2806,6 +2821,7 @@ export const layer = Layer.effect(
           if (typeof deduped !== "string") {
             yield* refundRejectionSlot;
             if (deduped.outcome === "not_found") return yield* notFound;
+            if (deduped.outcome === "disabled") return yield* disabled;
             if (deduped.log) yield* log("rate_limited");
             yield* observe(deduped.outcome);
             return { _tag: "rate_limited", outcome: deduped.outcome } as const;
@@ -2880,6 +2896,7 @@ export const layer = Layer.effect(
           );
           if (typeof admitted !== "string") {
             if (admitted.outcome === "not_found") return yield* notFound;
+            if (admitted.outcome === "disabled") return yield* disabled;
             if (admitted.log) yield* log("rate_limited");
             yield* observe(admitted.outcome);
             return {
@@ -2962,7 +2979,8 @@ export const layer = Layer.effect(
         } else {
           if (taskJson !== null)
             yield* sql`UPDATE scheduled_task_webhook_pending SET task_json = ${taskJson} WHERE delivery_id = ${entry.delivery_id}`;
-          yield* sql`UPDATE scheduled_task_webhook_deliveries SET outcome = 'accepted', error = NULL, rendered_prompt = ${loggedWebhookPrompt(yield* secrets, rendered.prompt)}, missing_fields_json = ${encodeMissingFieldsJson(rendered.missing)} WHERE delivery_id = ${entry.delivery_id}`;
+          yield* sql`UPDATE scheduled_task_webhook_deliveries SET outcome = 'accepted', error = NULL, rendered_prompt = ${loggedWebhookPrompt(yield* secrets, rendered.prompt)}, missing_fields_json = ${encodeMissingFieldsJson(rendered.missing)} WHERE delivery_id = ${entry.delivery_id}
+            AND delivery_id IN (SELECT delivery_id FROM scheduled_task_webhook_pending)`;
           if (!(yield* runWebhookDelivery(task, entry.delivery_id, rendered.prompt))) return;
         }
         yield* remove;

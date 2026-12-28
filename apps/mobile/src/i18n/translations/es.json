@@ -10981,6 +10981,31 @@
   "96b2a252dde3ec7f": "Solo por esta vez. Para las próximas, cambia la automatización en un ordenador.",
   "3873edb6a2c785bc": "Esto ya no es lo que se aprobó antes en esta ejecución. Si la reanuda, el paso corregido se hará sin volver a pedir aprobación.",
   "d8bf52041e4d5dde": ["quizás: ", ["line"]],
+  "8e4277cf7192b12d": "Algo salió mal.",
+  "09d8a44770921cd7": "No se pudieron pausar las automatizaciones",
+  "3fa37f3ea0acee45": "¿Pausar todas las automatizaciones?",
+  "27516101033228bb": ["¿Pausar todas las automatizaciones en ", ["machines"], "?"],
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "No se pudieron volver a activar las automatizaciones",
+  "3ed7c4953374a3f2": "Algunas siguen en pausa",
+  "e9dceac97b0d0567": [
+    "No pueden ejecutarse tal como están: ",
+    ["names"],
+    ". Ábrelas para ver por qué."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatización se pausó con «Pausar todas»"],
+        "many": [["count"], " automatizaciones se pausaron con «Pausar todas»"],
+        "other": [["count"], " automatizaciones se pausaron con «Pausar todas»"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Las que ya estaban en pausa siguen en pausa. Lo que tocaba mientras tanto no se recupera.",
+  "ce87715e8adeb654": "Volver a activarlas",
   "71d7be15521c37d8": "No puede iniciarse",
   "0f5b427987aa98b9": "Borrador",
   "bdd70951eef90656": "Activa",
@@ -14881,6 +14906,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Ninguna está activa: volver a ponerlas en marcha no inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatización está activa, tareas programadas incluidas. No inicia nada más hasta que la vuelvas a activar."
+        ],
+        "many": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ],
+        "other": [
+          ["count"],
+          " automatizaciones están activas, tareas programadas incluidas. No inician nada más hasta que las vuelvas a activar."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No hay ninguna ejecución en curso.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución está en curso: llega hasta el final."],
+        "many": [["count"], " ejecuciones están en curso: llegan hasta el final."],
+        "other": [["count"], " ejecuciones están en curso: llegan hasta el final."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio que espera su turno se descarta."],
+        "many": [["count"], " inicios que esperan su turno se descartan."],
+        "other": [["count"], " inicios que esperan su turno se descartan."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Los archivos de flujos de trabajo no se pausan: se detienen desde su propia página.",
   "695f89bf972df339": "Las automatizaciones están detenidas",
   "d07e0c35775f1e89": "Nada empieza hasta que vuelvas a ponerlas en marcha. Lo que tocaba mientras tanto no se recupera.",
   "7575262873ed33c2": "Leyendo lo que seguiría…",
@@ -14976,5 +15045,9 @@
   "3db4dbfbb67b3ff2": "Este paso ya estaba cerrado. Este es el estado actual de la ejecución.",
   "592bd9a142a6e2be": "El bot se ha detenido, cerrar el paso",
   "adcac8eb5d307925": "El paso está cerrado: el bot se ha detenido, o indicaste que lo hizo.",
-  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."]
+  "6fed4b9c37c93e09": ["Una ejecución esperaba a ", ["machine"], ", que estaba apagado."],
+  "708b1dde6171c5ee": [["count"], " máquinas no pueden guardar"],
+  "02a2c168c5ae3305": [["name"], " no puede guardar"],
+  "4a2d1efa2d073d73": "Yunoo no puede guardar",
+  "b2e6af4d65881c73": "Yunoo no puede guardar nada nuevo, así que las ejecuciones esperan. Libera espacio en el disco de la máquina. Si hay suficiente, comprueba que Yunoo pueda escribir en su carpeta de datos. Después, las ejecuciones continúan solas."
 }

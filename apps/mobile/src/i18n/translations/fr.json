@@ -10998,6 +10998,37 @@
   "96b2a252dde3ec7f": "Pour cette fois seulement. Pour les prochaines, modifiez l'automatisation sur un ordinateur.",
   "3873edb6a2c785bc": "Ce n'est plus ce qui a été approuvé plus tôt dans cette exécution. Si vous reprenez, l'étape corrigée se fait sans redemander d'accord.",
   "d8bf52041e4d5dde": ["peut-être : ", ["line"]],
+  "8e4277cf7192b12d": "Une erreur s’est produite.",
+  "09d8a44770921cd7": "Impossible de mettre les automatisations en pause",
+  "3fa37f3ea0acee45": "Mettre en pause toutes les automatisations ?",
+  "27516101033228bb": ["Mettre en pause toutes les automatisations sur ", ["machines"], " ?"],
+  "26ba30007ee1bc28": "Tout mettre en pause",
+  "d1d3ec6097e271ae": "Impossible de réactiver les automatisations",
+  "3ed7c4953374a3f2": "Certaines restent en pause",
+  "e9dceac97b0d0567": [
+    "Elles ne peuvent pas s’exécuter telles quelles : ",
+    ["names"],
+    ". Ouvrez-les pour voir pourquoi."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisation a été mise en pause avec « Tout mettre en pause »"],
+        "many": [
+          ["count"],
+          " automatisations ont été mises en pause avec « Tout mettre en pause »"
+        ],
+        "other": [
+          ["count"],
+          " automatisations ont été mises en pause avec « Tout mettre en pause »"
+        ]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "Celles qui étaient déjà en pause le restent. Ce qui devait partir entre-temps n’est pas rattrapé.",
+  "ce87715e8adeb654": "Les réactiver",
   "71d7be15521c37d8": "Ne peut pas démarrer",
   "0f5b427987aa98b9": "Brouillon",
   "bdd70951eef90656": "Active",
@@ -14924,6 +14955,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Aucune n’est active : les relancer ne démarre rien.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatisation est active, tâches planifiées comprises. Elle ne démarre plus rien jusqu’à ce que vous la réactiviez."
+        ],
+        "many": [
+          ["count"],
+          " automatisations sont actives, tâches planifiées comprises. Elles ne démarrent plus rien jusqu’à ce que vous les réactiviez."
+        ],
+        "other": [
+          ["count"],
+          " automatisations sont actives, tâches planifiées comprises. Elles ne démarrent plus rien jusqu’à ce que vous les réactiviez."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Aucune exécution n’est en cours.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution est en cours : elle va jusqu’au bout."],
+        "many": [["count"], " exécutions sont en cours : elles vont jusqu’au bout."],
+        "other": [["count"], " exécutions sont en cours : elles vont jusqu’au bout."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ qui attend son tour est abandonné."],
+        "many": [["count"], " départs qui attendent leur tour sont abandonnés."],
+        "other": [["count"], " départs qui attendent leur tour sont abandonnés."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Les fichiers de workflow ne sont pas mis en pause : ils s’arrêtent depuis leur propre page.",
   "695f89bf972df339": "Les automatisations sont arrêtées",
   "d07e0c35775f1e89": "Rien ne démarre tant que vous ne les relancez pas. Ce qui devait partir entre-temps n’est pas rattrapé.",
   "7575262873ed33c2": "Lecture de ce qui reprendrait…",
@@ -15014,5 +15089,9 @@
   "3db4dbfbb67b3ff2": "Cette étape était déjà fermée. Voici où en est l'exécution.",
   "592bd9a142a6e2be": "Le bot s’est arrêté, fermer l’étape",
   "adcac8eb5d307925": "L’étape est fermée : le bot s’est arrêté, ou vous avez dit qu’il l’était.",
-  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."]
+  "6fed4b9c37c93e09": ["Une exécution attendait la machine ", ["machine"], ", qui était éteinte."],
+  "708b1dde6171c5ee": [["count"], " machines ne peuvent plus enregistrer"],
+  "02a2c168c5ae3305": [["name"], " ne peut plus enregistrer"],
+  "4a2d1efa2d073d73": "Yunoo ne peut plus enregistrer",
+  "b2e6af4d65881c73": "Yunoo ne peut plus rien enregistrer : les exécutions attendent. Libérez de l’espace disque sur la machine. S’il en reste assez, vérifiez que Yunoo peut écrire dans son dossier de données. Les exécutions reprendront ensuite toutes seules."
 }

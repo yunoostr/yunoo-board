@@ -10951,6 +10951,31 @@
   "96b2a252dde3ec7f": "Só desta vez. Para as próximas, altere a automação em um computador.",
   "3873edb6a2c785bc": "Isto não é mais o que foi aprovado antes nesta execução. Se você retomar, a etapa corrigida será feita sem pedir aprovação de novo.",
   "d8bf52041e4d5dde": ["talvez: ", ["line"]],
+  "8e4277cf7192b12d": "Algo deu errado.",
+  "09d8a44770921cd7": "Não foi possível pausar as automações",
+  "3fa37f3ea0acee45": "Pausar todas as automações?",
+  "27516101033228bb": ["Pausar todas as automações em ", ["machines"], "?"],
+  "26ba30007ee1bc28": "Pausar todas",
+  "d1d3ec6097e271ae": "Não foi possível reativar as automações",
+  "3ed7c4953374a3f2": "Algumas continuam pausadas",
+  "e9dceac97b0d0567": [
+    "Elas não podem ser executadas como estão: ",
+    ["names"],
+    ". Abra-as para ver por quê."
+  ],
+  "918ee5287c1cc26f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação foi pausada com “Pausar todas”"],
+        "many": [["count"], " automações foram pausadas com “Pausar todas”"],
+        "other": [["count"], " automações foram pausadas com “Pausar todas”"]
+      }
+    ]
+  ],
+  "e1c5ed6908b1cd40": "As que já estavam pausadas continuam pausadas. O que estava previsto nesse meio-tempo não é recuperado.",
+  "ce87715e8adeb654": "Reativá-las",
   "71d7be15521c37d8": "Não pode iniciar",
   "0f5b427987aa98b9": "Rascunho",
   "bdd70951eef90656": "Ativa",
@@ -14876,6 +14901,50 @@
     ]
   ],
   "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automação está ativa, incluindo tarefas agendadas. Ela não inicia mais nada até você reativá-la."
+        ],
+        "many": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ],
+        "other": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Nenhuma execução está em andamento.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução está em andamento: ela vai até o fim."],
+        "many": [["count"], " execuções estão em andamento: elas vão até o fim."],
+        "other": [["count"], " execuções estão em andamento: elas vão até o fim."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que espera a vez é descartado."],
+        "many": [["count"], " inícios que esperam a vez são descartados."],
+        "other": [["count"], " inícios que esperam a vez são descartados."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Os arquivos de workflow não são pausados: eles são parados na própria página.",
   "695f89bf972df339": "As automações estão paradas",
   "d07e0c35775f1e89": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
   "7575262873ed33c2": "Lendo o que continuaria…",
@@ -14970,5 +15039,9 @@
     "Uma execução esperava pela máquina ",
     ["machine"],
     ", que estava desligada."
-  ]
+  ],
+  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
+  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
+  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas."
 }
