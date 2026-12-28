@@ -2355,8 +2355,7 @@ it.effect("a step that takes failure as an answer has one when its machine is ne
     const end = yield* Fiber.join(settling);
     assert.deepInclude("result" in end ? end.result : {}, {
       ending: "stopped",
-      detail:
-        "Mac could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions",
+      detail: "Mac could not be reached for more than 7 days in all",
     });
   }),
 );
