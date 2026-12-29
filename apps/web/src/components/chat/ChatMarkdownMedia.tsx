@@ -22,7 +22,13 @@ import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { markdownImageGallery, markdownImageItems } from "./markdownImageGallery";
 
-const CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME = "max-w-[min(100%,30rem)]";
+/** A reply in the conversation widens this to its lane; every other surface keeps 30rem. */
+const CHAT_MARKDOWN_MEDIA_MAX_WIDTH = "var(--chat-media-max-width, 30rem)";
+const CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME =
+  "max-w-[min(100%,var(--chat-media-max-width,30rem))]";
+/** Without a known size the box is 16:9, so its width also keeps it under the 30rem height cap. */
+const CHAT_MARKDOWN_MEDIA_FRAME_MAX_WIDTH_CLASS_NAME =
+  "max-w-[min(100%,var(--chat-media-max-width,30rem),53.333rem)]";
 const CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME = cn(
   "max-h-[30rem]",
   CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
@@ -76,10 +82,11 @@ export function authoredImageSizeStyle(
       width: parsedWidth,
       height: "auto",
       aspectRatio: `${parsedWidth} / ${parsedHeight}`,
-      maxWidth: `min(100%, 30rem, ${(maxHeightRem * parsedWidth) / parsedHeight}rem)`,
+      maxWidth: `min(100%, ${CHAT_MARKDOWN_MEDIA_MAX_WIDTH}, ${(maxHeightRem * parsedWidth) / parsedHeight}rem)`,
     };
   }
-  if (hasWidth) return { maxWidth: `min(100%, 30rem, ${parsedWidth}px)` };
+  if (hasWidth)
+    return { maxWidth: `min(100%, ${CHAT_MARKDOWN_MEDIA_MAX_WIDTH}, ${parsedWidth}px)` };
   if (hasHeight) return { maxHeight: `min(30rem, ${parsedHeight}px)` };
   return undefined;
 }
@@ -91,7 +98,7 @@ export function authoredImageSizeStyle(
  */
 function unsizedImageFrameStyle(maxHeightRem: number): CSSProperties | undefined {
   if (maxHeightRem === 30) return undefined;
-  return { maxWidth: `min(100%, 30rem, ${(maxHeightRem * 16) / 9}rem)` };
+  return { maxWidth: `min(100%, ${CHAT_MARKDOWN_MEDIA_MAX_WIDTH}, ${(maxHeightRem * 16) / 9}rem)` };
 }
 
 const CHAT_MARKDOWN_WORKSPACE_IMAGE_CLASS_NAME = cn(
@@ -176,7 +183,7 @@ export function ChatMarkdownImageFallback(props: {
 
 const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
   "aspect-video w-full overflow-hidden bg-muted/60",
-  CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
+  CHAT_MARKDOWN_MEDIA_FRAME_MAX_WIDTH_CLASS_NAME,
   CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME,
 );
 
@@ -241,6 +248,7 @@ export function ChatMarkdownImage(props: {
           src={src}
           alt={props.alt}
           data-markdown-copy={props.copyMarkdown}
+          data-standalone-media={props.standalone ? "" : undefined}
           decoding="async"
           loading="lazy"
           className={cn(
@@ -278,6 +286,7 @@ export function ChatMarkdownImage(props: {
       <span
         id={props.imageProps?.id}
         data-markdown-copy={props.copyMarkdown}
+        data-standalone-media=""
         className={cn(
           CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME,
           CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME,
@@ -333,7 +342,7 @@ export function ChatMarkdownVideo(props: {
       copyMarkdown={props.copyMarkdown}
       className={cn(
         CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME,
-        CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
+        CHAT_MARKDOWN_MEDIA_FRAME_MAX_WIDTH_CLASS_NAME,
         "w-full",
       )}
       videoClassName={cn(

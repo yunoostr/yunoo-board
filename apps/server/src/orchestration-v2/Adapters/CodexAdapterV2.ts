@@ -163,6 +163,7 @@ import {
 } from "@yunoo/shared/mcpApp";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import * as BotAccount from "../../protect/BotAccount.ts";
+import { botsEnvironment, botsSettings, withBotsSessions } from "../../protect/botsProvider.ts";
 import { BOT_INPUT_FD } from "../../protect/scripts.ts";
 import {
   ProviderAdapterDriverCreateError,
@@ -2163,7 +2164,10 @@ export const layerAppServerClientFactory: Layer.Layer<
           ...codexAppServerEnvironment(input.environment),
           ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
         };
-        const binaryPath = input.settings.binaryPath || "codex";
+        const isProtectedBot = Option.isSome(botAccount) && botAccount.value.bound(input.threadId);
+        const binaryPath = isProtectedBot
+          ? BotAccount.botsProgram(CODEX_PROVIDER)
+          : input.settings.binaryPath || "codex";
         const args = yield* resolveCodexAppServerArgs({
           binaryPath,
           launchArgs: resolveCodexLaunchArgs(input.settings.launchArgs, input.environment),
@@ -2177,7 +2181,7 @@ export const layerAppServerClientFactory: Layer.Layer<
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
         // A bot under protection never runs Codex as the owner.
-        if (!bot && Option.isSome(botAccount) && botAccount.value.bound(input.threadId)) {
+        if (!bot && isProtectedBot) {
           return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
             driver: CODEX_PROVIDER,
             providerSessionId: input.providerSessionId,
@@ -2232,6 +2236,8 @@ export type CodexAdapterV2DriverEnv =
   | PortScanner.PortDiscovery
   | ServerConfig;
 
+const decodeCodexSettings = Schema.decodeSync(CodexSettings);
+
 export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapterV2")(function* (
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
@@ -2270,14 +2276,8 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   } satisfies CodexSettings;
 
   const mergedEnvironment = yield* mergeProviderInstanceEnvironment(environment, hostEnvironment);
-  return yield* makeCodexAdapterV2({
+  const shared = {
     instanceId,
-    settings,
-    // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
-    environment:
-      config.setupMode === "managed"
-        ? mergedEnvironment
-        : yield* withVendorCliInstallPath(mergedEnvironment),
     clientFactory,
     digest,
     fileSystem,
@@ -2285,8 +2285,26 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     serverConfig,
     continuationRequests,
     watchCommandStops: portDiscovery.watchAgentCommandStops,
+  };
+  const owners = yield* makeCodexAdapterV2({
+    ...shared,
+    settings,
+    // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
+    environment:
+      config.setupMode === "managed"
+        ? mergedEnvironment
+        : yield* withVendorCliInstallPath(mergedEnvironment),
     ...hooks,
   });
+  // Not the hooks that follow the owner's sign-in: its usage, and the setup Yunoo signed in.
+  const bots = yield* makeCodexAdapterV2({
+    ...shared,
+    settings: botsSettings(CODEX_PROVIDER, decodeCodexSettings({}), { ...config, enabled }),
+    environment: botsEnvironment(hostEnvironment),
+    ...(hooks.compatibility === undefined ? {} : { compatibility: hooks.compatibility }),
+    ...(hooks.models === undefined ? {} : { models: hooks.models }),
+  });
+  return withBotsSessions(owners, bots);
 });
 
 export interface CodexAdapterV2Options {

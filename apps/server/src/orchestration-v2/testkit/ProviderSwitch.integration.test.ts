@@ -6125,16 +6125,18 @@ describe("orchestration v2 provider switching", () => {
       const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const protection = { on: change === "model" };
       const otherModel: ModelSelection = { ...CLAUDE_MODEL_SELECTION, model: "claude-opus-4-6" };
+      const adapter = makeTestAdapter({
+        instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+        driver: CLAUDE_DRIVER,
+        capabilities: ClaudeProviderCapabilitiesV2,
+        modelSelection: CLAUDE_MODEL_SELECTION,
+        responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
+        capturedTurns,
+      });
       const registry = ProviderAdapterRegistry.layerFromAdapters([
         {
-          ...makeTestAdapter({
-            instanceId: CLAUDE_MODEL_SELECTION.instanceId,
-            driver: CLAUDE_DRIVER,
-            capabilities: ClaudeProviderCapabilitiesV2,
-            modelSelection: CLAUDE_MODEL_SELECTION,
-            responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
-            capturedTurns,
-          }),
+          ...adapter,
+          openBotsSession: adapter.openSession,
           planSelectionTransition: () => Effect.succeed({ type: "restart_session" as const }),
         },
       ]);
@@ -6193,6 +6195,7 @@ describe("orchestration v2 provider switching", () => {
         );
         const third = yield* send("And the red one?");
         const turns = yield* Ref.get(capturedTurns);
+        assert.lengthOf(turns, 3);
         if (change === "account") {
           // One notice, at the move, and the next turn carries on where the summary left.
           assert.lengthOf(accountNotice(second), 1);

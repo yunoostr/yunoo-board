@@ -257,6 +257,66 @@ it("a sleeping bouille does not blink at any size while the mouse is still", () 
   expect(blinks(node, w.advance, 12_000)).toBe(0);
 });
 
+describe("with a body that bends", () => {
+  const BENDS: BouilleRules = { outline: true };
+
+  it("goes from one pose to the next without a jump, even when interrupted, then rests", () => {
+    const { advance, node, engine, world } = setup(36, "idle", BENDS);
+    advance(100);
+    expect(node.pose!.outline).toBeNull();
+    const shares = () => node.pose!.outline!;
+    engine.update(node, { size: 36, state: "waiting" });
+    expect(shares()).toEqual([1, 0, 0, 0, 0]);
+    advance(64);
+    const before = shares();
+    engine.update(node, { size: 36, state: "error" });
+    expect(shares()).toEqual(before);
+    advance(64);
+    expect(shares().reduce((sum, share) => sum + share, 0)).toBeCloseTo(1);
+    advance(3000);
+    expect(node.pose!.outline).toBeNull();
+    const { frameCount } = world;
+    advance(1000);
+    expect(world.frameCount).toBe(frameCount);
+  });
+
+  it("changes a small, hidden or motionless body at once", () => {
+    const small = setup(20, "idle", BENDS);
+    small.advance(100);
+    small.engine.update(small.node, { size: 20, state: "error" });
+    small.advance(16);
+    expect(small.node.pose!.outline).toBeNull();
+    const gone = setup(80, "idle", BENDS);
+    gone.advance(100);
+    gone.world.visibility.get(gone.node.root)?.(false);
+    gone.engine.update(gone.node, { size: 80, state: "error" });
+    gone.world.visibility.get(gone.node.root)?.(true);
+    gone.advance(16);
+    expect(gone.node.pose!.outline).toBeNull();
+    const calm = setup(80, "idle", BENDS);
+    calm.world.reduced = true;
+    calm.world.changes.forEach((l) => l());
+    calm.engine.update(calm.node, { size: 80, state: "error" });
+    calm.advance(1000);
+    expect(calm.node.pose).toBeNull();
+  });
+
+  it("asks for no frame from sixty working or idle bodies of the sidebar at rest", () => {
+    const w = makeWorld();
+    const engine = createBouilleEngine(w.env, BENDS);
+    for (let i = 0; i < 60; i++) {
+      const { node } = makeNode(0, i * 60, 36);
+      engine.track(node);
+      engine.update(node, { size: 36, state: i % 3 === 0 ? "working" : "done" });
+      w.world.visibility.get(node.root)?.(true);
+    }
+    w.advance(1500);
+    const { frameCount } = w.world;
+    w.advance(400);
+    expect(w.world.frameCount).toBe(frameCount);
+  });
+});
+
 describe("on a phone", () => {
   const PHONE: BouilleRules = {
     restBlink: { minSize: 64, minMs: 8000, spanMs: 8000 },
