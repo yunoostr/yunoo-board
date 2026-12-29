@@ -622,6 +622,11 @@ export const RunExecutionServiceV2Error = Schema.Union([
 ]);
 export type RunExecutionServiceV2Error = typeof RunExecutionServiceV2Error.Type;
 
+type SendCheckError =
+  | ProjectionStoreV2Error
+  | EventSink.EventSinkV2Error
+  | IdAllocator.IdAllocatorV2AllocationError;
+
 export interface RunExecutionServiceV2StartRootRunInput {
   readonly commandId: CommandId;
   readonly appThread: OrchestrationV2AppThread;
@@ -645,6 +650,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly relatedThreadIds?: ReadonlyArray<ThreadId>;
   readonly relatedProviderThreadIds?: ReadonlyArray<ProviderThreadId>;
   readonly shouldStartProviderTurn?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  /** Replaces the last `shouldStartProviderTurn` check for a prompt whose sending is recorded. */
+  readonly recordSendStarted?: () => Effect.Effect<boolean, SendCheckError>;
   readonly shouldFinalizeRun?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
   readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
   readonly loadRunInterruptReason?: () => Effect.Effect<string | undefined, never>;
@@ -2260,10 +2267,10 @@ export const layer: Layer.Layer<
         };
         // Check after the context read: ingestion can settle the run while
         // it awaits. A failed ownership read fails the start below.
+        const mayStart: (() => Effect.Effect<boolean, SendCheckError>) | undefined =
+          input.recordSendStarted ?? input.shouldStartProviderTurn;
         const shouldStart =
-          input.shouldStartProviderTurn === undefined
-            ? Exit.succeed(true)
-            : yield* Effect.exit(input.shouldStartProviderTurn());
+          mayStart === undefined ? Exit.succeed(true) : yield* Effect.exit(mayStart());
         if (Exit.isSuccess(shouldStart) && !shouldStart.value) {
           yield* Fiber.interrupt(providerEventFiber);
           return;

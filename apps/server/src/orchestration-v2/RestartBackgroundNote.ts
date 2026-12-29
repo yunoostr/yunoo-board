@@ -1,4 +1,5 @@
 import {
+  botMailIdFromThreadMessage,
   isDeliveredProviderTurn,
   type NodeId,
   type OrchestrationV2ConversationMessage,
@@ -135,6 +136,35 @@ export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTa
     ...(task.awaited === true ? { awaited: true as const } : {}),
   };
 }
+
+/**
+ * Nobody reviews a prompt from an agent, a schedule or a bot's mail, so a restart that cut its start
+ * sends it again. The server's other prompts are left out: their sender repeats them itself, or they
+ * tell of something that may have changed since.
+ */
+export function isResentAfterRestart(
+  message: Pick<
+    OrchestrationV2ConversationMessage,
+    | "id"
+    | "createdBy"
+    | "creationSource"
+    | "scheduledTaskId"
+    | "notification"
+    | "delegatedCompletion"
+  >,
+): boolean {
+  return (
+    message.notification === undefined &&
+    message.delegatedCompletion === undefined &&
+    (message.scheduledTaskId !== undefined ||
+      (message.createdBy !== "user" &&
+        (message.creationSource === "mcp" || botMailIdFromThreadMessage(message.id) !== null)))
+  );
+}
+
+/** Follows a prompt sent again when nothing tells whether the provider got it the first time. */
+export const RESENT_PROMPT_NOTE =
+  "[yunoo: the server stopped while it was sending you this prompt, so you may already have started on it. First check what is already done, then do only what is left.]";
 
 const MAX_NOTE_ENTRIES = 10;
 
