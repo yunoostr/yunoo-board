@@ -4,7 +4,7 @@ import { outlinePath } from "./handMotion";
 import { CARET, FINGERS_ON_PEN, type Hand, HAND_SCALE, HANDS } from "./hands";
 
 /** Set colors, not the theme's: a hand is drawn over a person's design, the same on every theme. */
-const INK = "#121318";
+export const INK = "#121318";
 const WHITE = "#fff";
 const PEN_COLOR = "#23252d";
 const PEN_RING = "#f4c64a";

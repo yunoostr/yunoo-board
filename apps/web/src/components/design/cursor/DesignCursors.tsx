@@ -5,7 +5,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { BotCursor } from "./BotCursor";
 import { measureElement, spotOf } from "./cursorSpots";
 import { type DesignBot, useDesignBots } from "./DesignBots";
-import { HandDrawing } from "./HandDrawing";
+import { HandDrawing, INK } from "./HandDrawing";
 
 /**
  * The hands of the bots at work on the page. It sits in the canvas's layer of screen pixels, whose
@@ -78,7 +78,7 @@ function DesignCursor({ bot, isStill }: { readonly bot: DesignBot; readonly isSt
         <span
           data-hand-label
           className="absolute top-0 left-0 block h-5 max-w-40 truncate rounded-full px-2 font-semibold text-xs leading-5 shadow-xs"
-          style={{ background: bot.color, color: "#121318" }}
+          style={{ background: bot.color, color: INK }}
         >
           {bot.name}
         </span>
