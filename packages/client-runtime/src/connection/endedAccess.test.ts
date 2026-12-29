@@ -283,7 +283,8 @@ const launch = (
       const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
       yield* registry.start;
       return yield* use(registry);
-    }).pipe(Effect.provide(layer), Effect.scoped);
+      // Its own services, even when another tab is already open.
+    }).pipe(Effect.provide(layer, { local: true }), Effect.scoped);
   return { run, requests, drafts, cache };
 };
 
@@ -642,15 +643,13 @@ describe("access ended by the server", () => {
         const pairings = [pairing("old-token"), pairing("lost-token", LAN)];
         const disk = makeDisk(...(order === "revoked first" ? pairings : pairings.toReversed()));
         withoutTokens(disk, "lost-token");
-        let clears = 0;
-        const app = launch(disk, accepting(), { beforeClear: Effect.sync(() => void clears++) });
-        yield* app.run((registry) =>
+        yield* launch(disk, accepting()).run((registry) =>
           Effect.gen(function* () {
             yield* until(registry, "blocked");
             yield* settle;
             expect(disk.shells.has(LAPTOP)).toBe(false);
             expect(tokens(disk)).toEqual([""]);
-            // Blocked again: there is nothing left to forget, so nothing is written.
+            // Blocked again: the emptied token is not written once more.
             const forgotten = disk.document;
             const retrying = yield* Effect.forkChild(until(registry, "connecting"));
             yield* settle;
@@ -658,11 +657,80 @@ describe("access ended by the server", () => {
             yield* Fiber.join(retrying);
             yield* until(registry, "blocked");
             yield* settle;
-            expect(clears).toBe(1);
             expect(disk.document).toBe(forgotten);
           }),
         );
       }),
+  );
+
+  it.effect("forgets what a second tab saved after the first one had emptied the token", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("old-token"));
+      const answer = Promise.withResolvers<Response>();
+      const asked = yield* Deferred.make<void>();
+      const second = launch(disk, {
+        ticket: () => {
+          Deferred.doneUnsafe(asked, Effect.void);
+          return answer.promise;
+        },
+      });
+      yield* second.run((registry) =>
+        Effect.gen(function* () {
+          yield* Deferred.await(asked);
+          yield* launch(disk, accepting()).run((first) =>
+            until(first, "blocked").pipe(Effect.andThen(settle)),
+          );
+          expect(disk.shells.has(LAPTOP)).toBe(false);
+          expect(tokens(disk)).toEqual([""]);
+          // Each tab has its own gate, and this one has not heard of the refusal yet.
+          setEnvironmentAccessEnded(LAPTOP, false);
+          yield* second.cache.saveShell(LAPTOP, SNAPSHOT);
+          expect(disk.shells.has(LAPTOP)).toBe(true);
+          answer.resolve(ended("session_revoked"));
+          yield* until(registry, "blocked");
+          yield* settle;
+        }),
+      );
+      expect([...disk.shells.keys()]).toEqual([DESK]);
+    }),
+  );
+
+  it.effect("forgets data left beside an emptied token at the next launch, offline", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("old-token"));
+      const blocked = (registry: EnvironmentRegistry.EnvironmentRegistry["Service"]) =>
+        until(registry, "blocked").pipe(Effect.andThen(settle));
+      yield* launch(disk, accepting()).run(blocked);
+      expect(tokens(disk)).toEqual([""]);
+      setEnvironmentAccessEnded(LAPTOP, false);
+      disk.shells.set(LAPTOP, SNAPSHOT);
+      yield* launch(disk, accepting(), { offline: true }).run(() => settle);
+      expect([...disk.shells.keys()]).toEqual([DESK]);
+    }),
+  );
+
+  it.effect("forgets the machine again once the address that replaced the ended one is gone", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("old-token"));
+      const app = launch(disk, accepting("new-token"));
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          yield* until(registry, "blocked");
+          yield* settle;
+          expect(tokens(disk)).toEqual([""]);
+          const lan = pairing("new-token", LAN);
+          yield* registry.register(lan);
+          yield* until(registry, "connected");
+          yield* settle;
+          yield* app.cache.saveShell(LAPTOP, SNAPSHOT);
+          expect(disk.shells.has(LAPTOP)).toBe(true);
+          yield* registry.removeRoute(LAPTOP, lan.target.connectionId);
+          yield* until(registry, "blocked");
+          yield* settle;
+        }),
+      );
+      expect([...disk.shells.keys()]).toEqual([DESK]);
+    }),
   );
 
   it.effect("forgets a machine whose SSH access had ended and cannot pair again", () =>

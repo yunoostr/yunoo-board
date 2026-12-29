@@ -480,12 +480,10 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
         const ended = entry === undefined ? null : yield* endedCredentials(entry);
         if (ended === null) return;
         setEnvironmentAccessEnded(environmentId, true);
-        // The tokens go last, so without one the rest is already gone.
-        const withToken = ended.filter(([, credential]) => credential.token !== "");
-        if (withToken.length === 0) return;
+        // Even with the tokens gone: another tab, or an access removed since, can have saved more.
         yield* cache.clear(environmentId);
         yield* Effect.forEach(
-          withToken,
+          ended.filter(([, credential]) => credential.token !== ""),
           ([connectionId, credential]) =>
             credentials.replace(
               connectionId,
