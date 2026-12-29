@@ -108,10 +108,11 @@ again() { rm -rf /home/trialsudo/.yunoo /home/trialsudo/.local; }
 unprotected() { ! id yunoo-bots >/dev/null 2>&1 && ! getent group yunoo-work >/dev/null && [ ! -e /etc/sudoers.d/yunoo-protect ] && [ ! -e "/home/$1/.yunoo/userdata/protect.json" ]; }
 works() { as "$1" "/home/$1/.local/bin/yunoo" --version >/dev/null 2>&1; }
 yunoo() { as "$1" "/home/$1/.local/bin/yunoo" protect status 2>&1; }
-# Agents already there, so that nothing is downloaded, for $1. Claude Code's says who runs it.
+# Agents already there, so that nothing is downloaded, for $1. Codex's says it isn't signed in,
+# Claude Code's who runs it.
 stand_ins() {
   mkdir -p $agents/claude/99.0.0 $agents/codex/99.0.0/bin
-  printf '#!/bin/sh\nexit 0\n' >$agents/codex/99.0.0/bin/codex
+  printf '#!/bin/sh\n[ "$1" = login ] && exit 1\nexit 0\n' >$agents/codex/99.0.0/bin/codex
   printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\necho "account=$(id -un)"\n' >$agents/claude/99.0.0/claude
   ln -sfn 99.0.0 $agents/claude/current && ln -sfn 99.0.0 $agents/codex/current
   chmod 755 $agents/claude/99.0.0/claude $agents/codex/99.0.0/bin/codex && chown -hR "$1:$1" $agents/claude $agents/codex
