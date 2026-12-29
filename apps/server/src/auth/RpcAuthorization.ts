@@ -23,6 +23,7 @@ import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
   ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationMessageContext,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
   AuthTerminalReadScope,
@@ -391,6 +392,22 @@ const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean =
   }
 };
 
+const quotesMessage = (context: OrchestrationMessageContext | undefined): boolean =>
+  context?.records.some((record) => record.kind === "response") === true;
+
+/** A quote shows a message's opening and tells the agent how to read the rest of it. */
+const quotesThreadMessage = (method: string, payload: unknown): boolean => {
+  if (method === ORCHESTRATION_V2_WS_METHODS.launchThread) {
+    return quotesMessage((payload as OrchestrationV2ThreadLaunchInput).initialMessage?.context);
+  }
+  if (method !== ORCHESTRATION_V2_WS_METHODS.dispatchCommand) return false;
+  const command = payload as OrchestrationV2Command;
+  return (
+    (command.type === "message.dispatch" || command.type === "queued-run.edit") &&
+    quotesMessage(command.context)
+  );
+};
+
 const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
@@ -434,9 +451,12 @@ const requiredScopesForRpcCall = (
   }
   const guarded = clientRpcRequiredScopes(method, payload);
   const scopes = guarded.length > 0 ? guarded : [requiredScopeForRpcMethod(method)];
-  return sendsProviderSignOutPrompt(method, payload)
-    ? [...scopes, AuthProvidersManageScope]
-    : scopes;
+  return [
+    ...scopes,
+    ...(sendsProviderSignOutPrompt(method, payload) ? [AuthProvidersManageScope] : []),
+    // Only someone who can read threads can quote a message of one.
+    ...(quotesThreadMessage(method, payload) ? [AuthOrchestrationReadScope] : []),
+  ];
 };
 
 /**

@@ -5952,6 +5952,130 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
+  // Run 2 carries the note about a reaction. What becomes of run 2 decides if run 3 repeats it.
+  it.effect.each([
+    { fate: "failed with its prompt kept", repeated: false },
+    { fate: "dropped by the provider", repeated: true },
+    { fate: "stopped and dropped, then continued", repeated: true },
+    { fate: "stopped, and not kept by the provider", repeated: true },
+    { fate: "erased by a rewind", repeated: true },
+  ] as const)("tells of a reaction again only if its turn is lost ($fate)", ({ fate, repeated }) =>
+    Effect.gen(function* () {
+      const cwd = yield* checkpointWorkspace("reaction-note-fate");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const dropped = fate.includes("dropped");
+      const stopped = fate.startsWith("stopped");
+      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+        makeTestAdapter({
+          instanceId: CODEX_MODEL_SELECTION.instanceId,
+          driver: CODEX_DRIVER,
+          capabilities: CodexProviderCapabilitiesV2,
+          modelSelection: CODEX_MODEL_SELECTION,
+          responseByRunOrdinal: {},
+          capturedTurns,
+          rollback: "truncates",
+          ...(stopped ? { interruptedRunOrdinals: new Set([2]) } : {}),
+          ...(!stopped && (dropped || !repeated) ? { failedRunOrdinals: new Set([2]) } : {}),
+          ...(dropped ? { promptDroppedRunOrdinals: new Set([2]) } : {}),
+          ...(stopped && !dropped
+            ? { nativeTurnKept: (nativeTurnId: string) => !nativeTurnId.endsWith(":2") }
+            : {}),
+        }),
+      ]);
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("create"),
+          threadId,
+          projectId,
+          title: "Reaction note",
+          modelSelection: CODEX_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+        });
+        /** Sends a prompt and returns what the provider got for it. */
+        const send = (text: string, manualContinuationOfRunId?: RunId) =>
+          Effect.gen(function* () {
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make(`send:${text}`),
+              threadId,
+              messageId: MessageId.make(`message:${text}`),
+              text,
+              attachments: [],
+              modelSelection: CODEX_MODEL_SELECTION,
+              dispatchMode: { type: "start_immediately" },
+              ...(manualContinuationOfRunId === undefined ? {} : { manualContinuationOfRunId }),
+            });
+            yield* worker.drain();
+            yield* waitForIdle(threadId);
+            yield* worker.drain();
+            return (yield* Ref.get(capturedTurns)).at(-1)!.text;
+          });
+        const note = '- 👍 on a message sent to you: "First"';
+
+        yield* send("First");
+        yield* orchestrator.dispatch({
+          type: "message.reaction.set",
+          commandId: CommandId.make("react"),
+          threadId,
+          messageId: MessageId.make("message:First"),
+          kind: "thumbs_up",
+          reacted: true,
+        });
+        assert.include(yield* send("Second"), note);
+
+        const { runs, checkpoints } = yield* orchestrator.getThreadProjection(threadId);
+        if (fate === "erased by a rewind") {
+          const checkpoint = checkpoints.find((record) => record.id === runs[0]!.checkpointId)!;
+          yield* orchestrator.dispatch({
+            type: "checkpoint.rollback",
+            threadId,
+            commandId: CommandId.make("rewind"),
+            checkpointId: checkpoint.id,
+            scopeId: checkpoint.scopeId,
+            restoreFiles: false,
+          });
+          yield* worker.drain();
+          assert.deepEqual(
+            (yield* orchestrator.getThreadProjection(threadId)).runs.map((run) => run.status),
+            ["completed", "rolled_back"],
+          );
+        }
+        const third = yield* send("Third", fate.endsWith("continued") ? runs[1]!.id : undefined);
+        assert.equal(third.split(note).length - 1, repeated ? 1 : 0);
+        // The turn that kept it is the last to hear of it.
+        assert.notInclude(yield* send("Fourth"), note);
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            {
+              name: "reaction-note-fate",
+              runtimePolicyOverride: {
+                cwd,
+                approvalPolicy: "never",
+                sandboxPolicy: {
+                  type: "readOnly",
+                  access: { type: "fullAccess" },
+                  networkAccess: false,
+                },
+              },
+            },
+            layerRegistry,
+          ),
+        ),
+      );
+    }),
+  );
+
   it.live("gives an idle thread to another bot in a new session that starts from a summary", () =>
     Effect.gen(function* () {
       const name = "bot-switch";

@@ -244,8 +244,8 @@ export const EnvironmentContextRecord = Schema.Struct({
 export type EnvironmentContextRecord = typeof EnvironmentContextRecord.Type;
 
 /**
- * An earlier assistant response the user is replying to. Only its identity and opening travel:
- * the agent rereads the rest by item id, so a reply costs the same however long the response is.
+ * An earlier message the user is replying to, most often a response. Only its identity and opening
+ * travel: the agent rereads the rest by item id, so a reply costs the same however long it is.
  */
 export const ResponseContextRecord = Schema.Struct({
   ...recordBase,
@@ -253,6 +253,8 @@ export const ResponseContextRecord = Schema.Struct({
   /** Where the response is and how it starts, as the reader saw it. */
   citation: AssistantCitation,
   itemId: TurnItemId,
+  /** Set when it is a message sent to the agent. Absent, it is the agent's own. */
+  role: Schema.optional(Schema.Literal("user")),
   /** The subagents whose results that response reported on. */
   subagents: Schema.optional(
     Schema.Array(

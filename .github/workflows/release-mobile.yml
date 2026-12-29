@@ -1,11 +1,13 @@
 name: Release mobile
 
-# Builds the production app on EAS and submits it to TestFlight and the Play internal track when the
-# owner publishes a release (docs/operations/03_release.md#mobile). Release creates the draft with
+# Sends the mobile app to testers when the owner publishes a release: a build submitted to TestFlight
+# and the Play internal track when the native app changed, an update phones download by themselves when
+# only JavaScript changed, nothing otherwise (docs/operations/03_release.md#mobile). Release creates the draft with
 # GITHUB_TOKEN, which starts no workflow; publishing it is the owner's own event, on its v* tag,
 # which only an administrator can create. So this never runs a branch's code, a release whose
 # tests failed has no draft to publish, and a rehearsal (publish=false) is never published.
-# Dispatch it from the tag v<version> to retry the mobile release of that version alone.
+# Dispatch it from the tag v<version> to retry the mobile release of that version alone, to ask for a
+# build or an update, or to take that version's update back.
 # main-alert.yml does not watch this workflow.
 on:
   release:
@@ -13,13 +15,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to submit, without the v (dispatch from its tag v<version>)"
+        description: "Version to send, without the v (dispatch from its tag v<version>)"
         required: true
         type: string
+      action:
+        description: "auto chooses; build always builds; update never builds; rollback takes this version's update back"
+        required: true
+        default: auto
+        type: choice
+        options: [auto, build, update, rollback]
 
-# Both triggers run on the tag v<version>, so each version has one group.
+# One at a time across versions: each run reads what the one before it sent.
 concurrency:
-  group: release-mobile-${{ github.ref_name }}
+  group: release-mobile
   cancel-in-progress: false
 
 permissions:
@@ -32,14 +40,8 @@ jobs:
     if: github.repository == 'yunoostr/yunoo-board'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Reads earlier mobile runs' markers.
-    permissions:
-      actions: read
-      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      markers: ${{ steps.reuse.outputs.markers }}
-      reuse: ${{ steps.reuse.outputs.reuse }}
     steps:
       - name: Check the release tag
         id: version
@@ -64,37 +66,21 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The script hashes the commit's tree, which a sparse checkout still fetches.
-      - name: Checkout release workflow
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            /.github/workflows/release-mobile.yml
-            /.github/scripts/release-build-reuse.sh
-          sparse-checkout-cone-mode: false
-
-      # A platform an earlier run already submitted from the same inputs is not built again
-      # (docs/operations/03_release.md#reusing-builds).
-      - name: Find builds already submitted
-        id: reuse
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          WORKFLOW: .github/workflows/release-mobile.yml
-        run: .github/scripts/release-build-reuse.sh
-
   mobile:
     name: Mobile ${{ matrix.key }}
     needs: [version]
     environment: release
     runs-on: ubuntu-24.04
+    # Reads the markers of earlier mobile runs.
+    permissions:
+      actions: read
+      contents: read
     # --wait covers EAS's queue as well as the build.
     timeout-minutes: 240
     env:
-      REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('mobile-{0}', matrix.key)] }}
-      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('mobile-{0}', matrix.key)] }}
       PLATFORM: ${{ matrix.key }}
+      VERSION: ${{ needs.version.outputs.version }}
+      REQUEST: ${{ inputs.action || 'auto' }}
       APP_VARIANT: production
     strategy:
       fail-fast: false
@@ -105,18 +91,12 @@ jobs:
           - key: android
             store: the Play internal track
     steps:
-      - name: Skip a build already submitted
-        if: env.REUSE_RUN
-        run: |
-          echo "**Mobile $PLATFORM**: already submitted to ${{ matrix.store }} by [run $REUSE_RUN]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN)." >> "$GITHUB_STEP_SUMMARY"
-
       # Without EXPO_TOKEN the mobile build is skipped and the job passes. Android is skipped the
       # same way without GOOGLE_SERVICE_ACCOUNT_JSON (Google Play is not set up yet). With them,
       # every other credential this platform needs must be set, or the job fails before anything
       # is built.
       - name: Check EAS credentials
         id: credentials
-        if: ${{ !env.REUSE_RUN }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           YUNOO_EAS_PROJECT_ID: ${{ secrets.YUNOO_EAS_PROJECT_ID }}
@@ -165,17 +145,33 @@ jobs:
           install-args: --filter=@yunoo/mobile... --filter=@yunoo/scripts...
           save-pnpm-store: false
 
-      # Writes the store version, without the prerelease suffix, into apps/mobile/package.json.
-      # EAS uploads the working tree, so the build carries it uncommitted.
-      - name: Align package versions to release version
+      # Before anything reads an Expo key. It runs in this job, not in one of its own, so a rerun of
+      # a failed job never follows an old plan. In doubt it fails instead of spending a build.
+      - name: Choose what to send
+        id: plan
         if: steps.credentials.outputs.ready == 'true'
-        run: node scripts/update-release-package-versions.ts "${{ needs.version.outputs.version }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-mobile-plan.ts plan "$PLATFORM" --request "$REQUEST" --release "$VERSION" --out "$RUNNER_TEMP/plan.json"
+
+      # Writes the store version, without the prerelease suffix, into apps/mobile/package.json.
+      # EAS uploads the working tree, so the build carries it uncommitted. The runtime version goes
+      # the same way into the testflight profile, which EAS's own machine reads too.
+      - name: Align package versions to release version
+        if: steps.plan.outputs.action == 'build' || steps.plan.outputs.action == 'update'
+        env:
+          RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+        run: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$VERSION"
+          jq --arg v "$RUNTIME_VERSION" '.build.testflight.env.YUNOO_MOBILE_RUNTIME_VERSION = $v' apps/mobile/eas.json > "$RUNNER_TEMP/eas.json"
+          mv "$RUNNER_TEMP/eas.json" apps/mobile/eas.json
 
       # A variable missing from EAS otherwise shows only once the build has run. The list masks the
       # value of a secret variable but still names it.
       - name: Check the EAS production environment
         id: eas-env
-        if: steps.credentials.outputs.ready == 'true'
+        if: steps.plan.outputs.action == 'build' || steps.plan.outputs.action == 'update'
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -198,6 +194,11 @@ jobs:
             echo "::error::Mobile $PLATFORM was not built: the EAS production environment lacks ${missing[*]}. Add each one on expo.dev or with eas env:create --environment production."
             exit 1
           fi
+          # A build would read them, but an update is bundled here, without EAS's variables.
+          if grep -q '^EXPO_PUBLIC_' <<< "$variables"; then
+            echo "::error::Mobile $PLATFORM was not sent: the EAS production environment holds an EXPO_PUBLIC_ variable, which an update would not carry. Put it in the testflight profile of eas.json and in the Bundle the update step instead."
+            exit 1
+          fi
           [[ $PLATFORM == ios ]] || exit 0
           asc_app_id="$(sed -n 's/^YUNOO_ASC_APP_ID=//p' <<< "$variables")"
           if [[ ! $asc_app_id =~ ^[0-9]+$ ]]; then
@@ -209,7 +210,7 @@ jobs:
 
       - name: Build on EAS
         id: build
-        if: steps.credentials.outputs.ready == 'true'
+        if: steps.plan.outputs.action == 'build'
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -217,6 +218,10 @@ jobs:
           # eas build loads app.config.ts once with only this env and the profile's, before the EAS
           # variables, and the signed iOS check there needs the Team ID.
           YUNOO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+          REQUESTED: ${{ env.REQUEST == 'build' }}
+          # A rerun finds the build of this commit again. A build asked for is a new one each time.
+          BUILD_MARKER: mobile-${{ matrix.key }}-${{ steps.plan.outputs.runtime-version }}-${{ github.sha }}${{ env.REQUEST == 'build' && format('-{0}', github.run_id) || '' }}
         run: |
           id="$(../../.github/scripts/release-mobile-build.sh)"
           echo "id=$id" >> "$GITHUB_OUTPUT"
@@ -224,7 +229,7 @@ jobs:
       # eas.json holds neither the App Store Connect app id nor the keys. They go into this
       # checkout's copy only; @expo/eas-json expands the $VAR paths from the step's environment.
       - name: Write submit credentials
-        if: steps.credentials.outputs.ready == 'true'
+        if: steps.plan.outputs.action == 'build'
         working-directory: apps/mobile
         env:
           ASC_APP_ID: ${{ steps.eas-env.outputs.asc-app-id }}
@@ -249,7 +254,8 @@ jobs:
           mv "$RUNNER_TEMP/eas.json" eas.json
 
       - name: Submit to ${{ matrix.store }}
-        if: steps.credentials.outputs.ready == 'true'
+        id: submit
+        if: steps.plan.outputs.action == 'build'
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -258,27 +264,102 @@ jobs:
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           BUILD_ID: ${{ steps.build.outputs.id }}
         run: |
+          echo "attempted=true" >> "$GITHUB_OUTPUT"
           vp exec eas submit --profile testflight --platform "$PLATFORM" --id "$BUILD_ID" --non-interactive --wait
-          echo "**Mobile $PLATFORM**: EAS build \`$BUILD_ID\` submitted to ${{ matrix.store }}." >> "$GITHUB_STEP_SUMMARY"
+
+      # No key here: this step runs the bundler and every package it loads.
+      - name: Bundle the update
+        if: steps.plan.outputs.action == 'update'
+        working-directory: apps/mobile
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: vp exec expo export --platform "$PLATFORM" --output-dir dist --dump-assetmap
+
+      - name: Send or take back the update
+        id: update
+        if: steps.plan.outputs.action == 'update' || steps.plan.outputs.action == 'rollback'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          YUNOO_EAS_PROJECT_ID: ${{ secrets.YUNOO_EAS_PROJECT_ID }}
+          ACTION: ${{ steps.plan.outputs.action }}
+          RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+          YUNOO_MOBILE_RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+          ON_NEWEST_BUILD_ONLY: ${{ steps.plan.outputs.on-newest-build-only }}
+          ROLLBACK_GROUP: ${{ steps.plan.outputs.rollback-group }}
+          MESSAGE: ${{ steps.plan.outputs.action == 'rollback' && format('Take back v{0}', needs.version.outputs.version) || format('v{0} {1}', needs.version.outputs.version, github.sha) }}
+        run: |
+          set -euo pipefail
+          ids="$(../../.github/scripts/release-mobile-update.sh)"
+          echo "group=${ids% *}" >> "$GITHUB_OUTPUT"
+          echo "id=${ids#* }" >> "$GITHUB_OUTPUT"
+
+      # After the send, so a run that failed or was cancelled leaves the marker of what phones really have.
+      - name: Write what was sent
+        if: steps.plan.outputs.action
+        env:
+          ACTION: ${{ steps.plan.outputs.action }}
+          REASON: ${{ steps.plan.outputs.reason }}
+          RUNTIME_VERSION: ${{ steps.plan.outputs.runtime-version }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          UPDATE_GROUP: ${{ steps.update.outputs.group }}
+          UPDATE_ID: ${{ steps.update.outputs.id }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/sent"
+          node scripts/release-mobile-plan.ts record --plan "$RUNNER_TEMP/plan.json" --update-group "$UPDATE_GROUP" --out "$RUNNER_TEMP/sent/sent.json"
+          case $ACTION in
+            build) sent="build \`$BUILD_ID\` submitted to ${{ matrix.store }}" ;;
+            update) sent="update \`$UPDATE_ID\` (group \`$UPDATE_GROUP\`) published, applied once the app is closed and opened again" ;;
+            rollback) sent="update taken back, by update \`$UPDATE_ID\` (group \`$UPDATE_GROUP\`)" ;;
+            none) sent="nothing sent" ;;
+          esac
+          {
+            echo "**Mobile $PLATFORM v$VERSION**: $sent."
+            echo
+            echo "- Why: $REASON"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Runtime version: \`$RUNTIME_VERSION\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record what was sent
+        if: steps.plan.outputs.action
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-sent-${{ matrix.key }}
+          path: ${{ runner.temp }}/sent/sent.json
+          if-no-files-found: error
+          retention-days: 90
+          # A rerun replaces what its first attempt recorded.
+          overwrite: true
 
       # A failure here opens no main alert: GitHub emails whoever published the release, and
       # this line says what to do (docs/operations/03_release.md#when-the-mobile-release-fails).
       - name: Report mobile failure
         if: failure()
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          SUBMITTED: ${{ steps.submit.outcome == 'success' && steps.build.outputs.id || '' }}
+          UPDATE_ID: ${{ steps.update.outputs.id }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          SUBMIT_ATTEMPTED: ${{ steps.submit.outputs.attempted }}
+          UPDATE_ATTEMPTED: ${{ steps.update.outputs.attempted }}
         run: |
+          if [[ -n $UPDATE_ID ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: update $UPDATE_ID was published but not recorded. Rerun this job: it publishes the same content again and records it."
+            exit 0
+          fi
+          if [[ -n $SUBMITTED ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: build $SUBMITTED was submitted but not recorded. Do not rerun this job, the store refuses the same build twice. Record it by sending an update: gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=update"
+            exit 0
+          fi
+          # eas can fail after Expo or the store took what it sent.
+          if [[ -n $UPDATE_ATTEMPTED ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: sending failed, but phones may already get the update or its rollback. Rerun this job: it sends the same content again and records it."
+            exit 0
+          fi
+          if [[ -n $SUBMIT_ATTEMPTED ]]; then
+            echo "::error::Mobile $PLATFORM for v$VERSION: submitting build $BUILD_ID failed, but ${{ matrix.store }} may have it. Look there first. If it is missing, rerun this job. If it is there, record it by sending an update: gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=update"
+            exit 0
+          fi
           echo "::error::Mobile $PLATFORM for v$VERSION failed: nothing new reached ${{ matrix.store }}."
-          echo "❌ **Mobile $PLATFORM failed for v$VERSION**: nothing new reached ${{ matrix.store }}. The cause is in the failed step of this job. Retry this platform only with \`gh run rerun $GITHUB_RUN_ID --failed\`, or later with \`gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION\`." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Write build marker
-        if: env.REUSE_RUN || steps.credentials.outputs.ready == 'true'
-        run: echo "$BUILD_MARKER" > "$RUNNER_TEMP/build-marker"
-
-      - name: Record build for reuse
-        if: env.REUSE_RUN || steps.credentials.outputs.ready == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ env.BUILD_MARKER }}
-          path: ${{ runner.temp }}/build-marker
-          if-no-files-found: error
+          echo "❌ **Mobile $PLATFORM failed for v$VERSION**: nothing new reached ${{ matrix.store }}. The cause is in the failed step of this job. Retry this platform only with \`gh run rerun $GITHUB_RUN_ID --failed\`, or later with \`gh workflow run release-mobile.yml --ref v$VERSION -f version=$VERSION -f action=$REQUEST\`." >> "$GITHUB_STEP_SUMMARY"

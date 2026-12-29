@@ -25,7 +25,8 @@ export const SERVER_RECOVERY_SIGNAL = "server-recovery";
 
 const MAX_LABEL_LENGTH = 160;
 
-function compactLabel(value: unknown, maxLength = MAX_LABEL_LENGTH): string | undefined {
+/** One bounded line of a text an agent is shown the start of. */
+export function compactLabel(value: unknown, maxLength = MAX_LABEL_LENGTH): string | undefined {
   if (typeof value !== "string") return undefined;
   const text = value.replaceAll(/\s+/g, " ").trim();
   if (text.length === 0) return undefined;

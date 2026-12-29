@@ -12,6 +12,7 @@ import {
   WS_METHODS,
   type ChatAttachment,
   MessageId,
+  type MessageReactionKind,
   type ModelSelection,
   type NodeId,
   type OrchestrationV2Command,
@@ -313,6 +314,13 @@ export interface ResumeThreadQueueInput extends ThreadCommandInput {
 export interface PromoteQueuedRunInput extends ThreadCommandInput {
   readonly queuedRunId: RunId;
   readonly targetRunId: RunId;
+}
+
+export interface SetMessageReactionInput extends ThreadCommandInput {
+  readonly messageId: MessageId;
+  readonly kind: MessageReactionKind;
+  /** Whether the message should show it, so a repeat never flips it back. */
+  readonly reacted: boolean;
 }
 
 export interface CancelQueuedRunInput extends ThreadCommandInput {
@@ -1296,6 +1304,19 @@ export const promoteQueuedRun = Effect.fn("EnvironmentCommands.promoteQueuedRun"
       targetRunId: input.targetRunId,
     }),
   );
+});
+
+export const setMessageReaction = Effect.fn("EnvironmentCommands.setMessageReaction")(function* (
+  input: SetMessageReactionInput,
+) {
+  return yield* dispatch({
+    type: "message.reaction.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    messageId: input.messageId,
+    kind: input.kind,
+    reacted: input.reacted,
+  });
 });
 
 export const cancelQueuedRun = Effect.fn("EnvironmentCommands.cancelQueuedRun")(function* (
