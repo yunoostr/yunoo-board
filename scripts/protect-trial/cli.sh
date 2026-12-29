@@ -294,7 +294,7 @@ port=$(cat /tmp/github-port)
 chmod 644 $hub/cert.pem
 runuser -u yunoo-bots -- sh -c "echo $port >~/github-port && printf '[http \"https://github.com/\"]\n\tproxy = http://127.0.0.1:$port\n\tsslCAInfo = $hub/cert.pem\n' >~/.gitconfig"
 as_shell "git -C $repo2 remote add origin git@github.com:trial/repo.git && printf 'OWNERS-KEY' >/home/trialowner/.git-credentials && git config --global user.email owners@example.invalid"
-owners() { (cd /home/trialowner && find . -path ./.yunoo -prune -o -type f -exec sha256sum {} + | sort) | sha256sum; }
+owners() { (cd /home/trialowner && find . -path ./.yunoo -prune -o -type f -exec sha256sum {} + | sort -k 2); }
 turn() {
   printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\nexec 2>&1\n%s\n' "$1" >$agents/claude/99.0.0/claude
   server task "$repo2"
@@ -317,7 +317,7 @@ login_github() {
   wait $login
   out=$(cat /tmp/github.out)
 }
-before=$(owners)
+owners >/tmp/owners-before
 out=$(turn 'git push origin HEAD:none')
 check "a bot without a sign-in to GitHub starts, can't push, and says why" "printf '%s' \"\$out\" | grep -q '^ok ' && printf '%s' \"\$out\" | grep -q 'yunoo protect login github'"
 login_github
@@ -346,7 +346,10 @@ check "signing out ends the key at GitHub, and an open thread's next push" "[ $w
 token=github_pat_FAKEKEYFAKEKEYFAKEKEYFAKEKEYFAKEKEY
 out=$(printf '%s\n' "$token" | as_owner login github --with-token)
 check "a token for chosen repositories signs them in too" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to GitHub' && ! printf '%s' \"\$out\" | grep -q FAKEKEY && turn 'gh api user' | grep -qx trial-bots"
-check "no key shows in the process list, the logs or the owner's files, which haven't changed" "[ -s /tmp/github-ps ] && ! grep -q FAKEKEY /tmp/github-ps /tmp/github.out /tmp/open.out && ! grep -rqs FAKEKEY /home/trialowner && [ \"\$(owners)\" = \"\$before\" ]"
+out=$(grep -l FAKEKEY /tmp/github-ps /tmp/github.out /tmp/open.out; grep -rls FAKEKEY /home/trialowner)
+check "no key shows in the process list, the logs or the owner's files" "[ -s /tmp/github-ps ] && [ -z \"\$out\" ]"
+out=$(owners | diff /tmp/owners-before -)
+check "and the owner's own files haven't changed" "[ -s /tmp/owners-before ] && [ -z \"\$out\" ]"
 out=$(through_hub yunoo --off --user trialowner)
 check "off ends the bots' key at GitHub, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'GitHub no longer takes their key' && ! takes $token"
 on >/dev/null
@@ -409,4 +412,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 73 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 73 checks passed"; exit 1; fi
+if [ "$passed" -eq 74 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 74 checks passed"; exit 1; fi
