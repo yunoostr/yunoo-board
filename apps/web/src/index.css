@@ -2447,6 +2447,173 @@ code {
   --app-scrollbar-thumb-hover: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
 }
 
+/* An agent's reply in the conversation: larger text, shorter lines and more air before a heading.
+   Tables, diagrams, images and code keep the full lane. Every other ChatMarkdown surface keeps the
+   compact rules above. Each block sets its distance to the one before it, so a block that streams
+   in never moves the ones above. */
+.chat-markdown.chat-reply {
+  --chat-reply-line: 39rem;
+  --chat-reply-section: 1.75rem;
+  --chat-media-max-width: 100%;
+  color: var(--contrast-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+
+  & > * {
+    margin-block: 0;
+  }
+
+  & > * + * {
+    margin-top: 0.8em;
+  }
+
+  & > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6),
+  & > [data-markdown-alert] {
+    max-width: var(--chat-reply-line);
+  }
+
+  /* A paragraph that is only an image is not a line of text. */
+  & > p:has([data-standalone-media]) {
+    max-width: none;
+  }
+
+  & [data-standalone-media] {
+    border-radius: 0.75rem;
+  }
+
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1em;
+    line-height: 1.35;
+    letter-spacing: -0.006em;
+  }
+
+  & h1 {
+    font-size: 1.4em;
+  }
+
+  & h2 {
+    font-size: 1.25em;
+  }
+
+  & h3 {
+    font-size: 1.125em;
+  }
+
+  & > * + hr,
+  & > hr + *,
+  & > * + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: var(--chat-reply-section);
+  }
+
+  & > :is(h1, h2, h3, h4, h5, h6) + * {
+    margin-top: 0.45em;
+  }
+
+  /* [data-language] is a code block or a diagram. */
+  & > * + :is([data-language], .chat-markdown-table-container, p:has([data-standalone-media])),
+  & > :is([data-language], .chat-markdown-table-container, p:has([data-standalone-media])) + * {
+    margin-top: 1.15em;
+  }
+
+  &
+    > :is([data-language], .chat-markdown-table-container, p:has([data-standalone-media]))
+    + :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: var(--chat-reply-section);
+  }
+
+  /* The table's copy button sits in the gap below it. */
+  & > .chat-markdown-table-container:not(:last-child) {
+    margin-bottom: -1.15em;
+  }
+
+  & ul {
+    --list-gutter: 1.3em;
+    padding-inline-start: 1.3em;
+  }
+
+  & ol {
+    --list-gutter: max(1.3em, var(--list-marker-sans, 0px));
+  }
+
+  & li::marker {
+    color: var(--contrast-muted-foreground);
+  }
+
+  & > :is(ul, ol) > li + li {
+    margin-top: 0.4em;
+  }
+
+  & li > :is(ul, ol) {
+    margin-block: 0.4em;
+  }
+
+  & li:first-child > p:first-child {
+    margin-top: 0;
+  }
+
+  & li:last-child > p:last-child {
+    margin-bottom: 0;
+  }
+
+  & strong {
+    font-weight: 600;
+  }
+
+  & :not(pre) > code {
+    font-size: 0.86em;
+  }
+
+  & table {
+    font-size: 0.9333em;
+    line-height: 1.45;
+  }
+
+  & :is(th, td) {
+    padding-inline: 0 0.9rem;
+  }
+
+  & :is(th, td)[style*="right"] {
+    padding-inline-end: 2.2rem;
+    font-variant-numeric: tabular-nums;
+
+    @variant max-sm {
+      padding-inline-end: 1.2rem;
+    }
+  }
+
+  & :is(th, td):is(:last-child, [style]:last-child) {
+    padding-inline-end: 0;
+  }
+
+  & thead th {
+    border-bottom: none;
+    padding-block: 0.4rem 0.5rem;
+    color: var(--contrast-muted-foreground);
+    font-weight: 500;
+  }
+
+  & tbody td {
+    border-top: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+    border-bottom: none;
+    padding-block: 0.62rem;
+  }
+
+  & tbody td:first-child {
+    font-weight: 500;
+  }
+
+  /* Diagram boxes look like the app's cards. */
+  & .pele {
+    --pele-surface: var(--card);
+    --pele-border: var(--contrast-border);
+  }
+}
+
+/* A wider chat was chosen for wider messages, so the text follows the lane. */
+:root:is([data-chat-width="wide"], [data-chat-width="full"]) .chat-markdown.chat-reply {
+  --chat-reply-line: none;
+}
+
 :root {
   --diff-addition: var(--success);
   --diff-deletion: var(--destructive);
