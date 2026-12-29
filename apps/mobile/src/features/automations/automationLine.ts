@@ -1,10 +1,18 @@
+import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import {
+  type AutomationHold,
+  botThatWaits,
+  findBot,
+  type FoundBot,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import type { AutomationInboxItem, AutomationSummary } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 
 import { isPausedAutomation } from "../../state/automations";
+import { useKnownBots } from "../../state/bot-directory";
 import { askedIn } from "../inbox/questionBlocks";
 import { serviceName } from "./AutomationIcon";
-import { useOpening } from "./automationRunText";
+import { useFailureText, useOpening } from "./automationRunText";
 import { useQueueFullText, useReleasingText, useWhen, useWithheldText } from "./automationText";
 
 /** A line about an automation; `warning` when its owner has something to act on. */
@@ -135,6 +143,41 @@ export function useAutomationLine() {
           ? plain(opening(gt`in a state this version of Yunoo does not know`))
           : next(automation);
     }
+  };
+}
+
+/** A bot's name; one not known here is just a bot, and its machine says the rest. */
+export function useBotName() {
+  const gt = useGT();
+  return (found: FoundBot) =>
+    found.state === "known"
+      ? found.bot.name
+      : found.state === "deleted"
+        ? gt`Deleted bot`
+        : gt`A bot`;
+}
+
+/** The line of an automation one of whose runs waits for its owner, but for an approval. */
+export function useHoldLine() {
+  const gt = useGT();
+  const known = useKnownBots();
+  const failure = useFailureText();
+  return (
+    entry: EnvironmentAutomation,
+    hold: Exclude<AutomationHold, { readonly by: "approval" }>,
+  ): AutomationLine => {
+    const waits = botThatWaits(entry);
+    const found = waits === null ? null : findBot(known, waits);
+    const name = found === null ? null : found.state === "known" ? found.bot.name : gt`A bot`;
+    if (hold.by === "thread") {
+      return plain(
+        name === null ? gt`Waiting for your answer` : gt`${{ name }} is waiting for your answer`,
+      );
+    }
+    if (hold.item?.onTrigger === true) {
+      return warning(failure.unreadTrigger(hold.item.about?.name ?? null));
+    }
+    return warning(name === null ? gt`A step could not finish` : gt`${{ name }} could not finish`);
   };
 }
 

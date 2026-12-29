@@ -53,3 +53,18 @@ it.effect("keeps which thread groups the user opened or folded between two launc
     expect(yield* read.pipe(Effect.provide(launch(damaged)))).toEqual({ a: true });
   }),
 );
+
+it.effect("keeps the folded sections of the automations between two launches", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ automationSectionsCollapsed: ["atelier\nnone"] });
+    }).pipe(Effect.provide(launch(disk)));
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).automationSectionsCollapsed;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(["atelier\nnone"]);
+  }),
+);

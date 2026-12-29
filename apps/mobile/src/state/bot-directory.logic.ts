@@ -9,6 +9,7 @@ import {
   withoutBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
 import { completeBotLayout } from "@yunoo/client-runtime/state/bots";
+import type { KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 import {
@@ -37,6 +38,22 @@ export interface DirectoryEnvironment {
   /** The bots come from the cache of an earlier run: the server has not sent its list yet. */
   readonly fromCache: boolean;
 }
+
+/** The bots of every machine in the owner's order, with the machines whose list says which were deleted. */
+export const knownBots = (environments: ReadonlyArray<DirectoryEnvironment>): KnownBots => ({
+  entries: environments.flatMap(({ environmentId, bots, layout }) => {
+    if (bots === null) return [];
+    const byId = new Map(bots.map((bot) => [bot.id, bot]));
+    const { groups, ungrouped } = completeBotLayout(bots, layout ?? NO_LAYOUT);
+    return [...ungrouped, ...groups.flatMap(({ botIds }) => botIds)].flatMap((id) => {
+      const bot = byId.get(id);
+      return bot === undefined ? [] : [{ environmentId, bot }];
+    });
+  }),
+  read: environments.flatMap(({ bots, environmentId, fromCache }) =>
+    bots === null || fromCache ? [] : [environmentId],
+  ),
+});
 
 export interface DirectoryBot {
   readonly environmentId: EnvironmentId;

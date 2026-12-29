@@ -10908,6 +10908,26 @@
   "96b2a252dde3ec7f": "Bara den här gången. För kommande gånger, ändra automatiseringen på en dator.",
   "3873edb6a2c785bc": "Det här är inte längre det som godkändes tidigare i körningen. Om du återupptar görs det rättade steget utan ny fråga om godkännande.",
   "d8bf52041e4d5dde": ["kanske: ", ["line"]],
+  "00bdc3753b28a62e": "Dess dator är inte länkad",
+  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
+  "3dbab5a4b894c88b": "Dess dator är avstängd",
+  "95cbe32b1799e0f1": [["machine"], " är avstängd"],
+  "66bd5898a3ad733d": "På en annan dator",
+  "41472813772e2baa": ["på ", ["machine"]],
+  "78da83a29696629a": "Borttagen bot",
+  "31489f1ab89318be": "Utan bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering"],
+        "other": [["count"], " automatiseringar"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["med ", ["bots"]],
+  "bc8499522e77eb2f": "Andra automatiseringar",
   "8e4277cf7192b12d": "Något gick fel.",
   "09d8a44770921cd7": "Automatiseringarna kunde inte pausas",
   "3fa37f3ea0acee45": "Pausa alla automatiseringar?",
@@ -11441,6 +11461,10 @@
   "76fe679c98d24810": "Be om mitt godkännande",
   "f6f79278fdb55128": "Två vägar",
   "8392ba1f230c98b2": "En bot",
+  "ef5edd2b47698b04": "Väntar på ditt svar",
+  "188c4e93d9e671a7": [["name"], " väntar på ditt svar"],
+  "b5152cef75404bae": "Ett steg kunde inte bli klart",
+  "a1a71c00e5f3236f": [["name"], " kunde inte bli klar"],
   "3456a8c9209b6e0d": "Skicka en prompt",
   "2d23e3cbe98f810b": ["Vänta ", ["duration"]],
   "a3589cb1706f3f89": "Starta ett workflow",
@@ -12123,6 +12147,7 @@
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Öppna arbetsflödets körning",
   "72e7c6715f434c10": "Visa automatiseringen",
+  "86e7d5254a4ccf15": ["Visa automatiseringen ", ["automation"]],
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "fad6916d0976b676": "and",

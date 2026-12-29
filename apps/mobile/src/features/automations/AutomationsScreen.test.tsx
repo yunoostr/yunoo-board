@@ -5,21 +5,28 @@ import {
   AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  type AutomationInboxItem,
   AutomationLossError,
   AutomationNotFoundError,
   AutomationStorageError,
   type AutomationSummary,
+  BotId,
   EnvironmentId,
   type WorkflowFilesReview,
   type WorkflowHistoryResult,
   type WorkflowRun,
   type WorkflowRunsSnapshot,
 } from "@yunoo/contracts";
+import {
+  type AutomationWaits,
+  heldAutomationRuns,
+  type KnownBots,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import { codeWorkflows } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -37,6 +44,14 @@ const { Children, server } = vi.hoisted(() => ({
     offBy: null as string | null,
     areFilesAllowed: true,
     machines: [] as ReadonlyArray<EnvironmentAutomations>,
+    known: { entries: [], read: [] } as KnownBots,
+    waits: { inbox: [], runs: new Map() } as AutomationWaits,
+    /** What this phone keeps folded. */
+    folded: new Set<string>(),
+    link: { name: null, trouble: null } as {
+      name: string | null;
+      trouble: "unlinked" | "off" | null;
+    },
     /** The workflows written in code, and what is in the folder of those that are stopped. */
     code: null as MachineCodeWorkflows | null,
     files: null as WorkflowFilesReview | null,
@@ -90,6 +105,26 @@ vi.mock("@tabler/icons-react-native", () => ({
   IconTicket: () => null,
 }));
 vi.mock("@tabler/icons-react-native/IconCode", () => ({ default: () => null }));
+vi.mock("@tabler/icons-react-native/IconBolt", () => ({ default: () => null }));
+vi.mock("@tabler/icons-react-native/IconRobot", () => ({ default: () => null }));
+vi.mock("@tabler/icons-react-native/IconRobotOff", () => ({ default: () => null }));
+vi.mock("../bots/ThreadGestureRow", () => ({
+  useTitleLine: () => ({ height: 23, dotSize: 18, largeText: false }),
+}));
+vi.mock("../../components/ThreadDot", () => ({
+  ThreadDot: (props: { state: { dot: string } }) => <i>{props.state.dot}</i>,
+}));
+vi.mock("../../state/peerLinks", () => ({ useLinkedMachine: () => server.link }));
+vi.mock("../../state/collapsed-keys", () => ({
+  useCollapsedKeys: () => {
+    const [, render] = useState(0);
+    const toggle = (key: string) => {
+      if (!server.folded.delete(key)) server.folded.add(key);
+      render((count) => count + 1);
+    };
+    return { collapsed: server.folded, toggle };
+  },
+}));
 vi.mock("../../components/BotFace", () => ({ BotFace: () => null }));
 vi.mock("../../components/ui/Sheet", () => import("./testing/nativeStubs"));
 vi.mock("./AutomationIcon", () => ({
@@ -173,7 +208,10 @@ vi.mock("../../components/ui/SegmentedControl", () => ({
       <button key={value} onClick={() => props.onSelect(value)}>{`Tab ${label}`}</button>
     )),
 }));
-vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
+vi.mock("../../state/bot-directory", () => ({
+  botEnvironmentsAtom: "bots",
+  useKnownBots: () => server.known,
+}));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [{ environmentId: "mac", id: "shop", title: "Shop" }],
   useEnvironmentServerConfig: () => ({
@@ -240,6 +278,7 @@ vi.mock("../../state/automations", () => ({
   automationDetail: () => "detail",
   isPausedAutomation: (each: AutomationSummary) => !each.enabled && each.publishedVersion !== null,
   useAutomations: () => server.machines,
+  useAutomationWaits: () => server.waits,
   useEnvironmentAutomations: () => server.machines[0] ?? null,
 }));
 vi.mock("../../state/query", () => ({
@@ -357,6 +396,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   Object.assign(server, {
     machines: [],
+    known: { entries: [], read: [] },
+    waits: { inbox: [], runs: new Map() },
+    folded: new Set(),
+    link: { name: null, trouble: null },
     canSayHeld: false,
     canPauseAll: false,
     offBy: null,
@@ -1397,6 +1440,241 @@ const allowed = (from: WorkflowRunsSnapshot, hasFileProblem = false): MachineCod
     hasLatestRuns: true,
     hasFilesReview: true,
   },
+});
+
+const VPS = EnvironmentId.make("vps");
+const bot = (name: string) => ({
+  id: BotId.make(name.toLowerCase()),
+  name,
+  role: "",
+  picture: { kind: "yunoo" as const, color: "#e9e4da" as const, accessory: "beret" as const },
+  projects: [],
+  updatedAt: at(1, 9),
+});
+
+describe("grouped by bot", () => {
+  const COLETTE = { stepBots: [{ bot: "colette" }], steps: ["bot" as const] };
+  const own = (id: string, name: string, over: Partial<AutomationSummary> = {}) =>
+    automation({ id: AutomationId.make(id), name, ...over });
+  const headings = (page: HTMLElement) =>
+    [...page.querySelectorAll("button")]
+      .map((each) => each.getAttribute("aria-label") ?? "")
+      .filter((label) => /\d automations?$/u.test(label));
+  const rows = (page: HTMLElement) =>
+    [...page.querySelectorAll("button")]
+      .map((each) => each.getAttribute("aria-label") ?? "")
+      .filter((label) => label !== "" && !/\d automations?$/u.test(label));
+  const heading = (page: HTMLElement, name: string) =>
+    page.querySelector<HTMLElement>(`[aria-label^="${name},"]`)!;
+
+  beforeEach(() => {
+    server.known = {
+      entries: [
+        { environmentId: MAC, bot: bot("Marin") },
+        { environmentId: MAC, bot: bot("Colette") },
+        { environmentId: VPS, bot: bot("Odile") },
+      ],
+      read: [MAC, VPS],
+    };
+  });
+
+  it("follows the owner's order, with the deleted bots and those without a bot last", () => {
+    server.machines = [
+      listed([
+        own("a-1", "Backup", { stepBots: [] }),
+        own("a-2", "Old report", { stepBots: [{ bot: "gone" }] }),
+        own("a-3", "Colette: weekly report", COLETTE),
+        own("a-4", "Sort issues", { stepBots: [{ bot: "marin" }, { bot: "colette" }] }),
+      ]),
+    ];
+    using screen = list();
+    expect(headings(screen.page)).toEqual([
+      "Marin, 1 automation",
+      "Colette, 1 automation",
+      "Deleted bot, 1 automation",
+      "No bot, 1 automation",
+    ]);
+    // Without the name of the bot, which a screen reader still says with the automation.
+    expect(screen.page.textContent).toContain("Weekly report");
+    expect(screen.page.textContent).not.toContain("Colette: weekly report");
+    expect(rows(screen.page)[1]).toMatch(/^Colette: weekly report, Active, /u);
+    expect(screen.page.textContent).toContain(" · with Colette");
+    expect(rows(screen.page)[0]).toMatch(/with Colette$/u);
+  });
+
+  it("is a plain list while no server says which bots an automation has", () => {
+    server.machines = [listed([own("a-1", "Colette: weekly report", { steps: ["bot"] })])];
+    using screen = list();
+    expect(headings(screen.page)).toEqual([]);
+    expect(screen.page.textContent).toContain("Colette: weekly report");
+    expect(screen.page.textContent).not.toContain("Other automations");
+  });
+
+  it("folds a bot under one machine, still when the screen opens again or shows less", async () => {
+    server.machines = [
+      listed([own("a-1", "Sort issues", COLETTE)]),
+      {
+        ...listed([
+          own("a-2", "Read the mail", { stepBots: [{ bot: "colette", environment: MAC }] }),
+        ]),
+        environmentId: VPS,
+      },
+    ];
+    {
+      using screen = list();
+      await tap(heading(screen.page, "Colette"));
+      expect(screen.page.textContent).not.toContain("Sort issues");
+      expect(screen.page.textContent).toContain("Read the mail");
+    }
+    using screen = list();
+    expect(screen.page.textContent).not.toContain("Sort issues");
+    await tap(screen.button("Tab Active"));
+    expect(screen.page.textContent).not.toContain("Sort issues");
+    await tap(heading(screen.page, "Colette"));
+    expect(screen.page.textContent).toContain("Sort issues");
+  });
+
+  it("says where a bot of another machine lives, and what keeps it from there", () => {
+    server.machines = [
+      listed([own("a-1", "Read the mail", { stepBots: [{ bot: "odile", environment: VPS }] })]),
+    ];
+    const said = (link: typeof server.link) => {
+      server.link = link;
+      using screen = list();
+      return headings(screen.page)[0];
+    };
+    expect(said({ name: "Studio", trouble: null })).toBe("Odile, on Studio, 1 automation");
+    expect(said({ name: null, trouble: null })).toBe("Odile, On another machine, 1 automation");
+    expect(said({ name: "Studio", trouble: "off" })).toBe("Odile, Studio is off, 1 automation");
+    expect(said({ name: null, trouble: "unlinked" })).toBe(
+      "Odile, Its machine is not linked, 1 automation",
+    );
+  });
+
+  it("puts the workflows written in code with those without a bot, and says what they wait for", () => {
+    server.machines = [listed([own("a-1", "Sort issues", COLETTE)])];
+    server.code = allowed(snapshot());
+    {
+      using screen = list();
+      expect(headings(screen.page)).toEqual(["Colette, 1 automation", "No bot, 1 automation"]);
+    }
+    server.folded.add("mac\nnone");
+    server.code = allowed(snapshot({ runs: [waiting], questions: [asks("r1")] }));
+    using screen = list();
+    expect(screen.page.textContent).not.toContain("written in code");
+    expect(headings(screen.page)[1]).toBe("No bot, Waiting for your answer, 1 automation");
+  });
+
+  /** A run of the automation `a-1`, by the hour it started at. */
+  const runOf = (runId: string, hour: number, over: Partial<WorkflowRun>) =>
+    ran({ runId, workflow: "automation:a-1", startedAt: at(26, hour), endedAt: null, ...over });
+  const waitsFor = (
+    runs: ReadonlyArray<WorkflowRun>,
+    items: ReadonlyArray<AutomationInboxItem> = [],
+  ): AutomationWaits => ({
+    inbox: items.map((item) => ({ environmentId: MAC, item })),
+    runs: new Map([[MAC, heldAutomationRuns(runs)]]),
+  });
+  const item = {
+    id: "i-1",
+    automationId: AutomationId.make("a-1"),
+    automationName: "Sort issues",
+    runId: "old",
+    step: "close",
+    createdAt: at(26, 8),
+  };
+  const approval: AutomationInboxItem = {
+    ...item,
+    kind: "approval",
+    question: "Close it?",
+    approveLabel: "Yes",
+    refuseLabel: "No",
+    deadline: null,
+    outcome: null,
+    doneAt: null,
+  };
+  const older: ReadonlyArray<
+    [string, WorkflowRun, ReadonlyArray<AutomationInboxItem>, string, string]
+  > = [
+    [
+      "asks in its thread",
+      runOf("old", 8, { status: "waiting", detail: "asks study" }),
+      [],
+      "Colette is waiting for your answer",
+      "Waiting for your answer",
+    ],
+    [
+      "waits for an approval",
+      runOf("old", 8, { status: "waiting", detail: "ok" }),
+      [approval],
+      "Waits for your approval, in a bot's words: Close it?",
+      "Waiting for your answer",
+    ],
+    [
+      "is blocked on a step",
+      runOf("old", 8, { status: "paused" }),
+      [],
+      "Colette could not finish",
+      "Failed",
+    ],
+  ];
+  const newer: ReadonlyArray<[string, Partial<WorkflowRun>]> = [
+    ["queued", { status: "waiting", detail: "queue automation:a-1" }],
+    ["at work", { status: "running" }],
+    ["over", { status: "completed", endedAt: at(26, 9, 5) }],
+  ];
+  it.each(
+    older.flatMap(([name, ...left]) =>
+      newer.map(([newerName, over]) => [name, newerName, over, ...left] as const),
+    ),
+  )(
+    "says that a run %s, and a tap opens it though a newer one is %s",
+    async (_case, _newer, over, run, items, line, call) => {
+      const last = runOf("new", 9, over);
+      server.waits = waitsFor([last, run], items);
+      if (items.length > 0) {
+        server.approvals = {
+          "a-1": [{ ...item, asked: { title: "Close it?", titleFrom: "bot", body: [] } }],
+        };
+      }
+      server.machines = [listed([own("a-1", "Sort issues", { ...COLETTE, lastRun: last })])];
+      using screen = list();
+      expect(headings(screen.page)).toEqual(["Colette, 1 automation"]);
+      await tap(screen.page.querySelector<HTMLElement>(`[aria-label*="${line}"]`)!);
+      expect(server.navigate).toHaveBeenLastCalledWith("AutomationRun", {
+        environmentId: "mac",
+        automationId: "a-1",
+        runId: "old",
+      });
+      // The row leads to the run, so the automation has a button.
+      await tap(screen.button("See the automation"));
+      expect(server.navigate).toHaveBeenLastCalledWith("Automation", {
+        environmentId: "mac",
+        automationId: "a-1",
+      });
+      await tap(heading(screen.page, "Colette"));
+      expect(headings(screen.page)).toEqual([`Colette, ${call}, 1 automation`]);
+    },
+  );
+
+  it("keeps what mends an automation while a run of it waits, with a button to that run", async () => {
+    server.waits = waitsFor([runOf("old", 8, { status: "waiting", detail: "asks study" })]);
+    server.machines = [listed([own("a-1", "Sort issues", { ...COLETTE, cannotStart: "publish" })])];
+    using screen = list();
+    expect(screen.page.textContent).toContain("Publish it again");
+    expect(screen.page.textContent).not.toContain("is waiting for your answer");
+    await tap(screen.button("See the run"));
+    expect(server.navigate).toHaveBeenLastCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: "a-1",
+      runId: "old",
+    });
+    await tap(screen.page.querySelector<HTMLElement>("[aria-label^='Sort issues,']")!);
+    expect(server.navigate).toHaveBeenLastCalledWith("Automation", {
+      environmentId: "mac",
+      automationId: "a-1",
+    });
+  });
 });
 
 describe("the workflows written in code", () => {
