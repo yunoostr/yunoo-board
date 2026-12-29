@@ -726,6 +726,9 @@ export const layerAssetRoute = HttpRouter.add(
       const headers = {
         "cache-control": "private, max-age=3600",
         "x-content-type-options": "nosniff",
+        ...(XML_DOCUMENT_MIME_TYPE_PATTERN.test(asset.mimeType)
+          ? { "content-security-policy": SVG_CONTENT_SECURITY_POLICY }
+          : {}),
         etag,
       };
       if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {

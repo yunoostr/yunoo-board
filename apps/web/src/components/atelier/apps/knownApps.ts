@@ -1,0 +1,155 @@
+import type { AppCategory } from "@yunoo/contracts";
+import { useGT } from "gt-react";
+
+/** An app the Atelier names and describes itself, in the person's language. */
+export interface KnownApp {
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly categories: ReadonlyArray<AppCategory>;
+}
+
+/** The services Yunoo connects itself, without Composio: every bot has them. */
+export const YUNOO_APPS = ["linear", "github", "jira"] as const;
+export type YunooApp = (typeof YUNOO_APPS)[number];
+
+/** Shown first among the popular apps, before Composio's own ranking and without it. */
+export const POPULAR_APPS: ReadonlyArray<string> = [
+  "googlecalendar",
+  "notion",
+  "outlook",
+  "googlesheets",
+  "supabase",
+  "googledocs",
+  "airtable",
+  "asana",
+  "microsoft_teams",
+  "salesforce",
+  "figma",
+  "twitter",
+  "gmail",
+  "slack",
+  "googledrive",
+  "hubspot",
+];
+
+export function useKnownApps(): ReadonlyMap<string, KnownApp> {
+  const gt = useGT();
+  const apps: ReadonlyArray<KnownApp> = [
+    {
+      slug: "linear",
+      name: "Linear",
+      description: gt`Your tickets: read, create, comment`,
+      categories: ["projects"],
+    },
+    {
+      slug: "github",
+      name: "GitHub",
+      description: gt`Your repositories, pull requests and issues`,
+      categories: ["code", "projects"],
+    },
+    {
+      slug: "jira",
+      name: "Jira",
+      description: gt`Your teams’ tickets`,
+      categories: ["projects"],
+    },
+    {
+      slug: "gmail",
+      name: "Gmail",
+      description: gt`Read, sort and write your email`,
+      categories: ["messages"],
+    },
+    {
+      slug: "slack",
+      name: "Slack",
+      description: gt`Read and write in your channels`,
+      categories: ["messages"],
+    },
+    {
+      slug: "hubspot",
+      name: "HubSpot",
+      description: gt`Your contacts, companies and deals`,
+      categories: ["sales", "marketing"],
+    },
+    {
+      slug: "googledrive",
+      name: "Google Drive",
+      description: gt`Search, read and organize your files`,
+      categories: ["docs"],
+    },
+    {
+      slug: "googlecalendar",
+      name: gt`Google Calendar`,
+      description: gt`See when you are free, schedule meetings`,
+      categories: ["calendar"],
+    },
+    {
+      slug: "notion",
+      name: "Notion",
+      description: gt`Search, read and write pages`,
+      categories: ["docs", "projects"],
+    },
+    {
+      slug: "outlook",
+      name: "Outlook",
+      description: gt`Read, sort and write your email`,
+      categories: ["messages", "calendar"],
+    },
+    {
+      slug: "googlesheets",
+      name: "Google Sheets",
+      description: gt`Read and update spreadsheets`,
+      categories: ["docs", "data"],
+    },
+    {
+      slug: "supabase",
+      name: "Supabase",
+      description: gt`Tables, queries and migrations`,
+      categories: ["code", "data"],
+    },
+    {
+      slug: "googledocs",
+      name: "Google Docs",
+      description: gt`Write, comment on and summarize documents`,
+      categories: ["docs"],
+    },
+    {
+      slug: "airtable",
+      name: "Airtable",
+      description: gt`Bases, tables and records`,
+      categories: ["data", "projects"],
+    },
+    {
+      slug: "asana",
+      name: "Asana",
+      description: gt`Projects, tasks and due dates`,
+      categories: ["projects"],
+    },
+    {
+      slug: "microsoft_teams",
+      name: "Microsoft Teams",
+      description: gt`Read and write in your Teams channels`,
+      categories: ["messages"],
+    },
+    {
+      slug: "salesforce",
+      name: "Salesforce",
+      description: gt`Accounts, contacts and opportunities`,
+      categories: ["sales"],
+    },
+    {
+      slug: "figma",
+      name: "Figma",
+      description: gt`Read your files, components and styles`,
+      categories: ["design"],
+    },
+    {
+      slug: "twitter",
+      name: "X",
+      description: gt`Read and publish posts`,
+      categories: ["marketing"],
+    },
+  ];
+  return new Map(apps.map((app) => [app.slug, app]));
+}

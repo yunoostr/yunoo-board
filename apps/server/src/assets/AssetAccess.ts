@@ -56,6 +56,7 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
+import * as AppLogos from "../composio/AppLogos.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
@@ -82,6 +83,7 @@ export const ASSET_ROUTE_PREFIX = "/api/assets";
 const ASSET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const PROJECT_FAVICON_TOKEN_BUCKET_MS = 30 * 60 * 1000;
 const HTML_ATTACHMENT_TOKEN_BUCKET_MS = 30 * 60 * 1000;
+const APP_LOGOS_TOKEN_BUCKET_MS = 60 * 60 * 1000;
 const PROJECT_FAVICON_VERSION_PREFIX = "v";
 const PROJECT_FAVICON_ICNS_MIN_SIZE = 96;
 const INLINE_VIDEO_MIME_TYPE_PATTERN = /^video\/[\w!#$&^.+-]+$/i;
@@ -197,6 +199,11 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("bot-avatar"),
     botId: BotId,
     thumbnail: Schema.optionalKey(Schema.Literal(true)),
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("app-logos"),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -1002,6 +1009,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       }
       break;
     }
+    case "app-logos": {
+      // Stable for a while, so a page opened again finds its logos in the browser's cache.
+      expiresAt = Math.ceil(expiresAt / APP_LOGOS_TOKEN_BUCKET_MS) * APP_LOGOS_TOKEN_BUCKET_MS;
+      claims = { version: 1, kind: "app-logos", expiresAt };
+      fileName = "logo";
+      break;
+    }
     case "environment-theme-background": {
       // Published themes go to every client, so any client may read their backgrounds.
       claims = {
@@ -1218,6 +1232,10 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
 
   const decodedPath = decodeRelativePath(relativePath);
   if (decodedPath === null) return null;
+  if (claims.kind === "app-logos") {
+    const logo = yield* (yield* AppLogos.AppLogos).read(decodedPath);
+    return logo === null ? null : ({ kind: "bytes", ...logo } satisfies ResolvedAsset);
+  }
   const path = yield* Path.Path;
   if (claims.kind === "media-file-exact") {
     if (decodedPath !== path.basename(claims.filePath)) return null;
