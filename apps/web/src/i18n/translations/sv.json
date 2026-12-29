@@ -25729,5 +25729,10 @@
     ". Den saknas eller har gått ut, så den här boten kan inte arbeta. Kör ",
     ["command"],
     " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
-  ]
+  ],
+  "62df10b10ae136dd": "Kolv",
+  "b6bb8608005a77a2": "Etikett",
+  "b7a369bd90dbb793": "Penna",
+  "e9c653d39be29470": "Mössa",
+  "b45ee32b0cbdc39e": "Ingen"
 }

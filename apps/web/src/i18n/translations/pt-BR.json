@@ -25952,5 +25952,10 @@
     ". Ele está ausente ou expirou, por isso este bot não pode trabalhar. Execute ",
     ["command"],
     " na máquina em que o Yunoo roda e envie sua mensagem novamente."
-  ]
+  ],
+  "62df10b10ae136dd": "Frasco",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápis",
+  "e9c653d39be29470": "Quepe",
+  "b45ee32b0cbdc39e": "Nenhum"
 }

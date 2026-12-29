@@ -26089,5 +26089,10 @@
     ". Sie fehlt oder ist abgelaufen, deshalb kann dieser Bot nicht arbeiten. Führe ",
     ["command"],
     " auf dem Rechner aus, auf dem Yunoo läuft, und sende deine Nachricht dann erneut."
-  ]
+  ],
+  "62df10b10ae136dd": "Kolben",
+  "b6bb8608005a77a2": "Etikett",
+  "b7a369bd90dbb793": "Bleistift",
+  "e9c653d39be29470": "Mütze",
+  "b45ee32b0cbdc39e": "Keines"
 }

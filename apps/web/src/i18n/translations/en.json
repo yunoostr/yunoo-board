@@ -25528,5 +25528,10 @@
     ". It is missing or has expired, so this bot can't work. Run ",
     ["command"],
     " on the machine Yunoo runs on, then send your message again."
-  ]
+  ],
+  "62df10b10ae136dd": "Flask",
+  "b6bb8608005a77a2": "Tag",
+  "b7a369bd90dbb793": "Pencil",
+  "e9c653d39be29470": "Cap",
+  "b45ee32b0cbdc39e": "None"
 }

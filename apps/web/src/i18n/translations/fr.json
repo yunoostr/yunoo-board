@@ -26114,5 +26114,10 @@
     ". Elle manque ou a expiré : ce bot ne peut donc pas travailler. Lancez ",
     ["command"],
     " sur la machine où tourne Yunoo, puis renvoyez votre message."
-  ]
+  ],
+  "62df10b10ae136dd": "Fiole",
+  "b6bb8608005a77a2": "Étiquette",
+  "b7a369bd90dbb793": "Crayon",
+  "e9c653d39be29470": "Casquette",
+  "b45ee32b0cbdc39e": "Aucun"
 }

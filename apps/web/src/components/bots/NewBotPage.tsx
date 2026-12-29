@@ -2,11 +2,13 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
+  BOT_ACCESSORIES,
   BotSkillName,
   type EnvironmentId,
   YUNOO_COLORS,
   type YunooAccessory,
 } from "@yunoo/contracts";
+import { botPictureOf, RANDOM_BOT_ACCESSORIES } from "@yunoo/shared/botLook";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
@@ -27,11 +29,11 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { hasBotProviderReady } from "./botAddress.logic";
+import { useAccessoryNames } from "./accessoryNames";
 import { Bouille } from "./Bouille";
 import { TEAM_LEAD_TEMPLATE } from "./teamLeadTemplate";
 
 const decodeSkillName = Schema.decodeSync(BotSkillName);
-const ACCESSORIES = ["headphones", "glasses", "hardhat", "beret"] as const;
 
 export function NewBotPage(props: {
   role: string;
@@ -51,7 +53,9 @@ export function NewBotPage(props: {
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
   const template = props.template === undefined ? null : TEAM_LEAD_TEMPLATE;
   // Drawn once, when the page opens, so the preview shows the accessory the bot is created with.
-  const [drawn] = useState(() => ACCESSORIES[Math.floor(Math.random() * ACCESSORIES.length)]!);
+  const [drawn] = useState(
+    () => RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,
+  );
   const accessory = props.accessory ?? template?.accessory ?? drawn;
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
@@ -85,13 +89,7 @@ export function NewBotPage(props: {
 
   const name = draft.name.trim();
   const disabled = environmentId === null;
-  const names = {
-    headphones: gt`Headphones`,
-    glasses: gt`Glasses`,
-    hardhat: gt`Hard hat`,
-    beret: gt`Beret`,
-    magnifier: gt`Magnifier`,
-  } as const;
+  const names = useAccessoryNames();
 
   const submit = async () => {
     if (environmentId === null || running.current) return;
@@ -101,7 +99,7 @@ export function NewBotPage(props: {
       input: {
         name: name === "" ? gt`New bot` : name,
         role: draft.role.trim(),
-        picture: { kind: "yunoo", color: draft.color, accessory: draft.accessory },
+        picture: botPictureOf({ color: draft.color, accessory: draft.accessory }),
         ...(template === null ? {} : { instructions: template.instructions }),
       },
     });
@@ -284,7 +282,7 @@ export function NewBotPage(props: {
                     aria-labelledby="new-bot-accessory"
                     className="flex flex-wrap gap-1.5"
                   >
-                    {ACCESSORIES.map((value) => (
+                    {BOT_ACCESSORIES.map((value) => (
                       <Button
                         key={value}
                         type="button"

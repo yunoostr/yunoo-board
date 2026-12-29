@@ -1,3 +1,4 @@
+import { restingBody } from "@yunoo/client-runtime/bouille/figure";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -26,24 +27,22 @@ it("draws every accessory in every state at 20, 24 and 80 px", async () => {
       )}
     </div>,
   );
-  expect(screen.container.querySelectorAll("svg")).toHaveLength(3 * 5 * 5);
+  expect(screen.container.querySelectorAll("svg")).toHaveLength(
+    3 * BOUILLE_ACCESSORIES.length * BOUILLE_STATES.length,
+  );
   expect(screen.container.querySelector("animate, animateTransform")).toBeNull();
 });
 
-it("exposes the eyes by id, has no brows and drops the badge symbol when small", async () => {
+it("drops the badge symbol and the fine shapes of an accessory when small", async () => {
   await using small = await render(
     <Bouille color="#38a8f5" accessory="beret" state="working" size={16} />,
   );
   await using large = await render(
     <Bouille color="#38a8f5" accessory="beret" state="working" size={80} />,
   );
-  for (const part of ["eye"]) {
-    for (const side of ["l", "r"]) {
-      expect(large.container.querySelector(`[id$="-${part}-${side}"]`)).not.toBeNull();
-    }
-  }
-  expect(large.container.querySelector('[id$="-eyes"]')).not.toBeNull();
-  expect(large.container.querySelector('[id*="brow"], linearGradient, radialGradient')).toBeNull();
+  const shapes = (c: HTMLElement) => c.querySelectorAll('[data-part="accessory"] path').length;
+  expect(shapes(small.container)).toBeGreaterThan(0);
+  expect(shapes(large.container)).toBeGreaterThan(shapes(small.container));
   const badge = (c: HTMLElement) => c.querySelector("[data-testid=bouille-badge]")!;
   expect(badge(small.container).children).toHaveLength(1);
   expect(badge(large.container).children.length).toBeGreaterThan(1);
@@ -91,7 +90,7 @@ it("keeps the accessory at the small sizes of the sidebar and lists", async () =
     await using screen = await render(
       <Bouille still color="#38a8f5" accessory="hardhat" state="idle" size={size} />,
     );
-    expect(screen.container.querySelector('path[fill="#f5c542"]')).not.toBeNull();
+    expect(screen.container.querySelector('path[fill="#f6c445"]')).not.toBeNull();
   }
 });
 
@@ -110,14 +109,34 @@ it("keeps animating after a switch from done to working and back", async () => {
     <Bouille color="#38a8f5" accessory="beret" state={state} size={80} />
   );
   await using screen = await render(bouille("done"));
-  expect(screen.container.querySelector('[data-part="joy"]')).toBeNull();
-  await screen.rerender(bouille("working"));
   const svg = screen.container.querySelector("svg")!;
+  const part = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`)!;
+  expect(part("open").getAttribute("opacity")).toBe("0");
+  expect(part("joy").hasAttribute("opacity")).toBe(false);
+  await screen.rerender(bouille("working"));
+  expect(part("open").hasAttribute("opacity")).toBe(false);
   await vi.waitFor(() => expect(svg.style.transform).not.toBe(""));
   svg.dispatchEvent(new MouseEvent("click"));
   await vi.waitFor(() =>
     expect(svg.querySelector<SVGElement>('[data-part="joy"]')!.style.opacity).toBe("1"),
   );
+});
+
+it("bends the body from one state to the next and ends on the pose of the new one", async () => {
+  const bouille = (state: "idle" | "error") => (
+    <Bouille color="#38a8f5" accessory="cap" state={state} size={80} />
+  );
+  await using screen = await render(bouille("idle"));
+  const svg = screen.container.querySelector("svg")!;
+  const outline = () => svg.querySelector('[data-part="shadow"]')!.getAttribute("d");
+  const hat = () => svg.querySelector<SVGElement>('[data-part="accessory"]')!.style.transform;
+  await vi.waitFor(() => expect(svg.style.transform).not.toBe(""));
+  await screen.rerender(bouille("error"));
+  // The hat is still near its old place: the drawing of the new state has not jumped there.
+  expect(outline()).not.toBe(restingBody("round", "error").shadow);
+  expect(hat()).not.toBe("");
+  await vi.waitFor(() => expect(outline()).toBe(restingBody("round", "error").shadow));
+  expect(hat()).toBe("");
 });
 
 it("cuts the face around the badge and shows a waiting bot's count instead of its ?", async () => {

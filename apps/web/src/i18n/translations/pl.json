@@ -27830,5 +27830,10 @@
     ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
     ["command"],
     " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
-  ]
+  ],
+  "62df10b10ae136dd": "Kolba",
+  "b6bb8608005a77a2": "Metka",
+  "b7a369bd90dbb793": "Ołówek",
+  "e9c653d39be29470": "Czapka",
+  "b45ee32b0cbdc39e": "Brak"
 }

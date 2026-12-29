@@ -1,6 +1,6 @@
-import { YUNOO_ACCESSORIES } from "@yunoo/contracts";
+import { BOT_ACCESSORIES } from "@yunoo/contracts";
 
-export const BOUILLE_ACCESSORIES = YUNOO_ACCESSORIES;
+export const BOUILLE_ACCESSORIES = BOT_ACCESSORIES;
 export type BouilleAccessory = (typeof BOUILLE_ACCESSORIES)[number];
 
 export const BOUILLE_STATES = ["idle", "working", "waiting", "done", "error"] as const;
@@ -9,19 +9,7 @@ export type BouilleState = (typeof BOUILLE_STATES)[number];
 /** Under this size the badge keeps its colour but loses its symbol. */
 export const SYMBOL_MIN_SIZE = 20;
 
-const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-
-export const desaturate = (hex: string, amount: number) => {
-  const c = channels(hex);
-  const grey = c[0]! * 0.3 + c[1]! * 0.59 + c[2]! * 0.11;
-  return `#${c
-    .map((v) =>
-      Math.round(v + (grey - v) * amount)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-};
+export { desaturate } from "./color.ts";
 
 export const BODY =
   "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z";
@@ -164,6 +152,13 @@ export const ACCESSORY_SHAPES = {
       },
     },
   ],
+  // Only drawn on the sculpted figure (figure.ts). The phone, which does not use it yet, shows the
+  // nearest accessory above.
+  flask: [],
+  tag: [],
+  pencil: [],
+  cap: [],
+  none: [],
 } as const satisfies Record<BouilleAccessory, ReadonlyArray<BouilleShape>>;
 
 export const shapeKey = (shape: BouilleShape) => `${shape.tag}:${JSON.stringify(shape.props)}`;

@@ -1,7 +1,7 @@
 import type { BotYunooPicture } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botLookOf, keepBotLook } from "./botLook.ts";
+import { botLookOf, botPictureOf, keepBotLook } from "./botLook.ts";
 
 const lila = {
   kind: "yunoo",
@@ -27,6 +27,13 @@ describe("botLookOf", () => {
       accessory: "glasses",
     });
   });
+});
+
+it("writes a newer accessory beside the nearest one every version knows", () => {
+  const picture = botPictureOf({ color: "#38a8f5", accessory: "cap" });
+  expect(picture).toMatchObject({ accessory: "hardhat", look: { accessory: "cap" } });
+  expect(botLookOf(picture).accessory).toBe("cap");
+  expect(botPictureOf({ color: "#38a8f5", accessory: "beret" })).not.toHaveProperty("look");
 });
 
 describe("keepBotLook", () => {
