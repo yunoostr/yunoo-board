@@ -52,7 +52,7 @@ export function DesignHistoryButton({ history }: { readonly history: History | n
           aria-label={gt({ context: "versions of a design" })`History`}
           aria-pressed={isOpen}
           data-pressed={isOpen ? "" : undefined}
-          disabled={history === null || !history.isReady}
+          disabled={history === null || !history.isReady || history.work !== null}
           onClick={() => history?.toggle(!isOpen)}
         />
       }
@@ -116,6 +116,7 @@ export function DesignHistoryPanel({
           size="icon-sm"
           variant="ghost-muted"
           aria-label={gt`Close the history`}
+          disabled={work !== null}
           onClick={() => history.toggle(false)}
         >
           <XIcon />
@@ -162,6 +163,7 @@ export function DesignHistoryPanel({
                         environmentId={environmentId}
                         isNow={isNow}
                         isShown={isShown}
+                        disabled={work !== null}
                         isLoading={isShown && !isNow && !history.isPast && !history.readFailed}
                         onShow={() => history.lookAt(isNow ? null : version)}
                       />
@@ -252,6 +254,7 @@ function VersionRow({
   isNow,
   isShown,
   isLoading,
+  disabled,
   onShow,
 }: {
   readonly version: DesignVersion;
@@ -259,6 +262,7 @@ function VersionRow({
   readonly isNow: boolean;
   readonly isShown: boolean;
   readonly isLoading: boolean;
+  readonly disabled: boolean;
   readonly onShow: () => void;
 }) {
   const gt = useGT();
@@ -284,6 +288,7 @@ function VersionRow({
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-current={isShown ? "true" : undefined}
       className={cn(
         "flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-start outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",

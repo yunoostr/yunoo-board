@@ -1,0 +1,312 @@
+import {
+  AuthOrchestrationOperateScope,
+  type Bot,
+  type DesignElement,
+  DesignElementId,
+  DesignError,
+  type DesignVersion,
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { useSyncExternalStore } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { act, render } from "../../../test/render";
+import { DesignPanel } from "./DesignPanel";
+
+interface File {
+  readonly format: number;
+  readonly revision: number;
+  readonly elements: ReadonlyMap<string, DesignElement>;
+}
+const server = vi.hoisted(() => ({
+  file: null as unknown,
+  versions: [] as ReadonlyArray<unknown>,
+  past: new Map<string, unknown>(),
+  readOnly: false,
+  hasVersions: true,
+  sent: [] as Array<{ readonly name: string; readonly input: unknown }>,
+  answer: (_name: string, _input: unknown): unknown => null,
+  told: new Set<() => void>(),
+}));
+
+vi.mock("~/state/design", () => ({
+  designEnvironment: {
+    file: () => "file",
+    versions: () => "versions",
+    version: ({ input }: { input: { versionId: string } }) => `version:${input.versionId}`,
+    apply: "apply",
+    restoreVersion: "restore",
+    copyVersion: "copy",
+  },
+}));
+vi.mock("~/state/query", async (original) => ({
+  ...(await original<object>()),
+  useEnvironmentQuery: (asked: string | null) => {
+    const data = useSyncExternalStore(
+      (told) => {
+        server.told.add(told);
+        return () => server.told.delete(told);
+      },
+      () =>
+        asked === "file"
+          ? server.file
+          : asked === "versions"
+            ? server.versions
+            : (server.past.get(asked?.slice("version:".length) ?? "") ?? null),
+    );
+    return {
+      data: asked === "versions" ? { format: 1, revision: 1, versions: data } : data,
+      error: null,
+      failure: null,
+      refresh: () => {},
+    };
+  },
+}));
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand:
+    (name: string) =>
+    async ({ input }: { input: unknown }) => {
+      server.sent.push({ name, input });
+      return server.answer(name, input);
+    },
+}));
+vi.mock("~/state/session", async (original) => ({
+  ...(await original<object>()),
+  useEnvironmentScopeDenied: (_: EnvironmentId, scope: string) =>
+    scope === AuthOrchestrationOperateScope && server.readOnly,
+}));
+vi.mock("~/state/entities", async (original) => ({
+  ...(await original<object>()),
+  useServerConfigs: () => ({
+    get: () => ({ environment: { capabilities: { designVersions: server.hasVersions } } }),
+  }),
+}));
+vi.mock("~/state/bots", async (original) => ({
+  ...(await original<object>()),
+  useBotsOf: () => ({ bots: [{ id: "sora", name: "Sora" } as Bot], loaded: true }),
+}));
+vi.mock("~/components/bots/BotFace", () => ({ BotFace: () => <span data-bot-face /> }));
+
+const element = (name: string, type: string, parent: string | null): DesignElement => ({
+  id: DesignElementId.make(name),
+  parentId: parent === null ? null : DesignElementId.make(parent),
+  order: "a0",
+  type,
+  version: 1,
+  props: { name, x: 0, y: 0, width: 200, height: 200 },
+});
+const fileOf = (revision: number, ...frames: ReadonlyArray<string>): File => ({
+  format: 1,
+  revision,
+  elements: new Map(
+    [element("home", "page", null), ...frames.map((name) => element(name, "frame", "home"))].map(
+      (each) => [each.id as string, each],
+    ),
+  ),
+});
+const at = (minutes: number) => new Date(Date.UTC(2026, 11, 29, 10, minutes)).toISOString();
+const version = (id: string, revision: number, more: Partial<DesignVersion>): DesignVersion => ({
+  id,
+  revision,
+  kind: "drawn",
+  by: { type: "owner" },
+  title: null,
+  sourceAt: null,
+  changes: 3,
+  startedAt: at(revision),
+  endedAt: at(revision),
+  ...more,
+});
+const REQUEST = version("request", 5, {
+  by: { type: "bot", botId: "sora" as Bot["id"] },
+  title: "Draw the home screen",
+});
+
+const tell = (change: () => void) =>
+  act(() => {
+    change();
+    for (const told of server.told) told();
+  });
+
+/** A server that has drawn the present file, and an older version that a bot made. */
+const reset = () => {
+  server.file = fileOf(9, "new");
+  server.versions = [version("hand", 9, {}), REQUEST];
+  server.past = new Map([["request", fileOf(5, "old")]]);
+  server.readOnly = false;
+  server.hasVersions = true;
+  server.sent = [];
+  server.answer = () => AsyncResult.success({ revision: 10, versions: {} });
+};
+
+let files = 0;
+const open = async (width = 1150, given: () => void = () => {}) => {
+  reset();
+  given();
+  await page.viewport(1280, 720);
+  files += 1;
+  return render(
+    <div style={{ display: "flex", width, height: 600 }}>
+      <DesignPanel
+        environmentId={EnvironmentId.make(`history-${files}`)}
+        state="on"
+        threadId={ThreadId.make("thread")}
+        projectId={ProjectId.make("project")}
+        threadStarted
+        maximized
+        onToggleMaximized={() => {}}
+      />
+    </div>,
+  );
+};
+const button = (name: string | RegExp) => page.getByRole("button", { name });
+const frames = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-design-frame]")].map(
+    ({ dataset }) => dataset.designFrame,
+  );
+const lookAtRequest = async () => {
+  await button("History").click();
+  await button(/Draw the home screen/).click();
+  await expect.poll(frames).toEqual(["old"]);
+};
+
+describe("the history of a design", () => {
+  it("shows a version without sending anything, and comes back", async () => {
+    await using screen = await open();
+    await lookAtRequest();
+    await expect.element(page.getByRole("status")).toHaveTextContent(/^Version from .+ Nothing is/);
+    await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+    // Someone draws meanwhile: the version stays.
+    await tell(() => {
+      server.file = fileOf(10, "new", "newer");
+    });
+    expect(frames()).toEqual(["old"]);
+    await button(/^You Now/).click();
+    await expect.poll(frames).toEqual(["new", "newer"]);
+    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+    await button(/Draw the home screen/).click();
+    await button("Close the history").click();
+    await expect.poll(frames).toEqual(["new", "newer"]);
+    expect(server.sent).toEqual([]);
+    await screen.unmount();
+  });
+
+  it("restores what was seen, and stays on it until the drawing is back", async () => {
+    await using _ = await open();
+    await lookAtRequest();
+    // Drawn after the person left the present drawing: the server must hear of what they saw.
+    await tell(() => {
+      server.file = fileOf(12, "new", "newer");
+    });
+    server.answer = () => AsyncResult.success({ revision: 13, versions: {} });
+    await button("Restore this version").click();
+    await expect.poll(() => server.sent.length).toBe(1);
+    expect(server.sent[0]).toEqual({
+      name: "restore",
+      input: {
+        target: { type: "project", projectId: "project" },
+        versionId: "request",
+        revision: 5,
+        seenRevision: 9,
+        batchId: expect.any(String),
+      },
+    });
+    expect(frames()).toEqual(["old"]);
+    await tell(() => {
+      server.file = fileOf(13, "old");
+    });
+    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+    expect(frames()).toEqual(["old"]);
+  });
+
+  it("says that the design changed, and restores nothing", async () => {
+    await using _ = await open();
+    server.answer = () =>
+      AsyncResult.failure(
+        Cause.fail(new DesignError({ reason: "conflict", message: "It changed." })),
+      );
+    await lookAtRequest();
+    await button("Restore this version").click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent(/Nothing was restored/);
+    expect(server.sent).toHaveLength(1);
+    await button("See the design as it is now").click();
+    await expect.poll(frames).toEqual(["new"]);
+  });
+
+  it("copies the page it shows, and opens the copy", async () => {
+    await using _ = await open();
+    server.answer = () => AsyncResult.success({ revision: 10, versions: { copy: 1 } });
+    await lookAtRequest();
+    await button("Make a copy of it").click();
+    await expect.poll(() => server.sent.length).toBe(1);
+    expect(server.sent[0]).toEqual({
+      name: "copy",
+      input: {
+        target: { type: "project", projectId: "project" },
+        versionId: "request",
+        revision: 5,
+        pageId: "home",
+        name: expect.stringMatching(/^home, copy from /),
+        batchId: expect.any(String),
+      },
+    });
+    const copied = fileOf(10, "new");
+    await tell(() => {
+      server.file = {
+        ...copied,
+        elements: new Map(copied.elements)
+          .set("copy", { ...element("copy", "page", null), order: "a1" })
+          .set("copied", element("copied", "frame", "copy")),
+      };
+    });
+    await expect.poll(frames).toEqual(["copied"]);
+  });
+
+  it.each([
+    ["this device only looks", () => (server.readOnly = true), /can look at designs/],
+    [
+      "a newer Yunoo made the file",
+      () => (server.file = { ...fileOf(9, "new"), format: 99 }),
+      /newer version of Yunoo/,
+    ],
+  ] as const)("offers only to look when %s", async (_why, given, said) => {
+    await using _ = await open(1150, given);
+    await lookAtRequest();
+    await expect
+      .element(page.getByRole("complementary", { name: "History" }))
+      .toHaveTextContent(said);
+    await expect.element(button("Restore this version")).not.toBeInTheDocument();
+    await expect.element(button("Make a copy of it")).not.toBeInTheDocument();
+  });
+
+  it("keeps its presses from the canvas and leaves it room in a narrow panel", async () => {
+    await using _ = await open(380);
+    const camera = () => document.querySelector("[data-design-frame]")!.getBoundingClientRect();
+    await lookAtRequest();
+    const before = camera().toJSON();
+    await page.getByRole("status").click();
+    await page.getByRole("heading", { name: "History" }).click();
+    expect(camera().toJSON()).toEqual(before);
+    const canvas = page.getByRole("application").element().getBoundingClientRect();
+    const panel = page
+      .getByRole("complementary", { name: "History" })
+      .element()
+      .getBoundingClientRect();
+    expect(canvas.height).toBeGreaterThan(200);
+    expect(panel.top).toBeGreaterThanOrEqual(canvas.bottom);
+    expect(panel.width).toBe(380);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("is not offered by a server that keeps no versions", async () => {
+    await using _ = await open(1150, () => (server.hasVersions = false));
+    await expect.poll(frames).toEqual(["new"]);
+    await expect.element(button("History")).not.toBeInTheDocument();
+  });
+});
