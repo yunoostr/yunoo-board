@@ -10,7 +10,10 @@ import {
   formatSubagentDisplayTitle,
   summarizeSubagentStatuses,
 } from "@yunoo/client-runtime/state/subagent-display";
-import { isActiveSubagentStatus } from "@yunoo/client-runtime/state/subagentRuntime";
+import {
+  isActiveSubagentStatus,
+  waitingOnSubagentsLabel,
+} from "@yunoo/client-runtime/state/subagentRuntime";
 import { notificationChildThreadId } from "@yunoo/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
@@ -20,6 +23,13 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
 } from "@yunoo/client-runtime/user-message";
+import {
+  type ArrangedFeedEntry,
+  LIVE_WORK_KEY,
+  type LiveStatusFeedRow,
+  type ThreadWorkFold,
+} from "@yunoo/client-runtime/work-log/arrange-thread-feed";
+import { liveStepLabel } from "@yunoo/client-runtime/work-log/live-status";
 import {
   isJsonToolText,
   threadReadTarget,
@@ -40,6 +50,7 @@ import {
   resolveWorkEntryToolPresentation,
   type ToolGroupSummaryKind,
   toolGroupAction,
+  toolGroupSummaryKind,
 } from "@yunoo/client-runtime/work-log/presentation";
 import {
   type AssistantCitation,
@@ -138,13 +149,15 @@ function useActions(): TimelineActions {
 
 /** One feed entry as a list cell, with the screen state that changes how it draws. */
 export interface TimelineRow {
-  readonly entry: ThreadFeedEntry;
+  readonly entry: ArrangedFeedEntry;
   /** Expanded work rows among this entry's activities, joined, so a toggle redraws the cell. */
   readonly expandedRowIds: ReadonlyArray<string>;
   readonly showAssistantMeta: boolean;
   readonly compactionActive: boolean;
   readonly foldLoadFailed?: boolean;
-  readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
+  readonly worktreeSetupChip?: WorktreeSetupCardProps | null;
+  /** What the agent waits for from the person; only the live line says it. */
+  readonly awaitingUser?: "approval" | "input" | null;
   /** The cached entry can be out of date while the thread checks in. */
   readonly dimmed?: boolean;
 }
@@ -277,6 +290,23 @@ const USER_META_LAYOUT = {
   marginRight: 2,
 } as const;
 const ASSISTANT_META_LAYOUT = { flexDirection: "row", alignItems: "center", gap: 4 } as const;
+const REPLY_WORK_LAYOUT = { flexShrink: 1, minHeight: 30, justifyContent: "center" } as const;
+const LIVE_STATUS_ROW = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 10,
+  minHeight: 48,
+  paddingLeft: 16,
+  paddingRight: 16,
+} as const;
+const LIVE_STATUS_LINE = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 10,
+  flexGrow: 1,
+  flexShrink: 1,
+  minHeight: 44,
+} as const;
 const ASSISTANT_OUTER_META = {
   paddingLeft: 16,
   paddingRight: 16,
@@ -578,8 +608,9 @@ const UserMessage = memo(function UserMessage(props: {
 const noStreamingText = Atom.make<string | null>(null);
 
 const AssistantMessage = memo(function AssistantMessage(props: {
-  readonly entry: Extract<ThreadFeedEntry, { type: "message" }>;
+  readonly entry: Extract<ArrangedFeedEntry, { type: "message" }>;
   readonly showMeta: boolean;
+  readonly foldLoadFailed: boolean | undefined;
 }) {
   const theme = useTheme();
   const { threadRef, canQuote, onQuote } = useActions();
@@ -596,10 +627,20 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
   if (!hasText && attachments.length === 0) return null;
+  const { workFold } = props.entry;
   return (
-    <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
+    <View
+      layout={
+        props.showMeta || workFold !== undefined ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT
+      }
+    >
       {hasText ? (
-        <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
+        <MessageMarkdown
+          threadRef={threadRef}
+          text={text}
+          streaming={message.streaming}
+          variant="reply"
+        />
       ) : null}
       {attachments.map((attachment) =>
         isImageAttachment(attachment) ? (
@@ -647,11 +688,55 @@ const AssistantMessage = memo(function AssistantMessage(props: {
           <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
             {formatMessageTime(message.updatedAt)}
           </Text>
+          {workFold ? (
+            <ReplyWorkToggle separated fold={workFold} loadFailed={props.foldLoadFailed} />
+          ) : null}
+        </View>
+      ) : workFold ? (
+        // A reply without actions, such as a failed run's, still leads to its work.
+        <View layout={ASSISTANT_META_LAYOUT}>
+          <ReplyWorkToggle fold={workFold} loadFailed={props.foldLoadFailed} />
         </View>
       ) : null}
     </View>
   );
 });
+
+/** Ends a reply's line of actions with the work that led to it. */
+function ReplyWorkToggle(props: {
+  /** Other actions come before it on the line. */
+  readonly separated?: boolean;
+  readonly fold: ThreadWorkFold;
+  readonly loadFailed: boolean | undefined;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const { toggleFold } = useActions();
+  const { fold } = props;
+  const action =
+    props.loadFailed === true
+      ? m(msg("Couldn't load work. Tap to retry."))
+      : fold.expanded
+        ? m(msg("Hide the work"))
+        : m(msg("See the work"));
+  const label = fold.stopped === true || fold.expanded ? `${fold.label} · ${action}` : action;
+  return (
+    <Pressable
+      onPress={() => toggleFold(fold.runId, fold.deferredWorkItemIds)}
+      layout={REPLY_WORK_LAYOUT}
+    >
+      <Text
+        fontSize={12}
+        fontWeight="medium"
+        color={theme.secondary}
+        numberOfLines={1}
+        layout={FLEX_SHRINK}
+      >
+        {props.separated ? `· ${label}` : label}
+      </Text>
+    </Pressable>
+  );
+}
 
 function Chevron(props: {
   readonly expanded: boolean;
@@ -677,36 +762,24 @@ function Chevron(props: {
 const RunFold = memo(function RunFold(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   readonly foldLoadFailed?: boolean;
-  readonly worktreeSetupFold?: WorktreeSetupCardProps | null;
 }) {
   const theme = useTheme();
   const styles = getTimelineThemeStyles(theme);
   const m = useMessages();
   const { toggleFold } = useActions();
   const { entry } = props;
-  const workingSince = entry.workingSince;
-  const working = workingSince !== undefined;
-  const nowMs = useSecondClock(working);
   const hasDeferredWork = (entry.deferredWorkItemIds?.length ?? 0) > 0;
   const error =
-    !working && hasDeferredWork && props.foldLoadFailed === true
+    hasDeferredWork && props.foldLoadFailed === true
       ? m(msg("Couldn't load work. Tap to retry."))
       : null;
-  const loading = !working && entry.expanded && hasDeferredWork && error === null;
-  const label = working
-    ? m(
-        msg`Working for ${{ duration: formatDuration(Math.max(0, nowMs - Date.parse(workingSince)), m) }}`,
-      )
-    : error === null
-      ? entry.label
-      : `${entry.label} · ${error}`;
+  const loading = entry.expanded && hasDeferredWork && error === null;
+  const label = error === null ? entry.label : `${entry.label} · ${error}`;
   return (
     <View layout={RUN_FOLD_OUTER}>
       <View layout={RUN_FOLD_ROW}>
         <Pressable
-          onPress={() => {
-            if (!working) toggleFold(entry.runId, entry.deferredWorkItemIds);
-          }}
+          onPress={() => toggleFold(entry.runId, entry.deferredWorkItemIds)}
           layout={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}
         >
           <Text
@@ -719,9 +792,8 @@ const RunFold = memo(function RunFold(props: {
           >
             {label}
           </Text>
-          {working ? null : <Chevron expanded={entry.expanded} collapsed="right" size={13} />}
+          <Chevron expanded={entry.expanded} collapsed="right" size={13} />
         </Pressable>
-        {props.worktreeSetupFold ? <WorktreeSetupFoldChip {...props.worktreeSetupFold} /> : null}
       </View>
       {loading ? (
         <View layout={RUN_FOLD_SKELETON_OUTER}>
@@ -738,28 +810,79 @@ const RunFold = memo(function RunFold(props: {
   );
 });
 
-function ThinkingRow(props: { readonly entry: Extract<ThreadFeedEntry, { type: "thinking" }> }) {
+/** The conversation's last line: what the agent does now, and the work behind it. */
+const LiveStatus = memo(function LiveStatus(props: {
+  readonly entry: LiveStatusFeedRow;
+  readonly awaitingUser: "approval" | "input" | null;
+  readonly worktreeSetupChip?: WorktreeSetupCardProps | null;
+}) {
   const theme = useTheme();
   const m = useMessages();
-  const label = props.entry.providerStartingLabel ?? props.entry.label ?? m(msg("Thinking"));
-  return (
-    <View
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        minHeight: 32,
-        paddingLeft: 22,
-        paddingRight: 16,
-      }}
-    >
-      <Icon name="brain" size={14} color={theme.iconSubtle} />
-      <Text fontSize={14} color={theme.working} numberOfLines={1} iosRenderer="label">
+  const { toggleFold } = useActions();
+  const { activity, startedAt, workExpanded, ...entry } = props.entry;
+  const nowMs = useSecondClock(startedAt !== null);
+  if (activity === null) return null;
+  const waitingLabel =
+    props.awaitingUser === "approval"
+      ? m(msg("Waiting for your approval"))
+      : props.awaitingUser === "input"
+        ? m(msg("Waiting for your answer"))
+        : null;
+  const label =
+    entry.compactionId !== null
+      ? m(msg("Compacting…"))
+      : (waitingLabel ??
+        entry.providerStartingLabel ??
+        activity.label ??
+        activity.thought ??
+        (activity.step
+          ? liveStepLabel(activity.step, m)
+          : activity.replying
+            ? m(msg({ context: "the agent is writing its reply" })`Writing`)
+            : activity.ended
+              ? activity.waitingOn
+                ? waitingOnSubagentsLabel(activity.waitingOn, m)
+                : m(msg("Working..."))
+              : m(msg("Thinking"))));
+  const seconds =
+    startedAt === null ? null : Math.max(0, Math.floor((nowMs - Date.parse(startedAt)) / 1_000));
+  const line = (
+    <>
+      <Icon
+        name={activity.step ? summarySymbol(toolGroupSummaryKind([activity.step])) : "brain"}
+        size={14}
+        color={theme.iconSubtle}
+      />
+      <Text
+        fontSize={14}
+        color={theme.working}
+        numberOfLines={1}
+        iosRenderer="label"
+        layout={FLEX_ONE}
+      >
         {label}
       </Text>
+      {seconds === null ? null : (
+        <Text fontSize={12} color={theme.muted} numberOfLines={1}>
+          {seconds < 60 ? m(msg`${{ seconds }}s`) : formatDuration(seconds * 1_000, m)}
+        </Text>
+      )}
+    </>
+  );
+  return (
+    <View layout={LIVE_STATUS_ROW}>
+      {workExpanded === null ? (
+        <View layout={LIVE_STATUS_LINE}>{line}</View>
+      ) : (
+        <Pressable onPress={() => toggleFold(LIVE_WORK_KEY)} layout={LIVE_STATUS_LINE}>
+          {line}
+          <Chevron expanded={workExpanded} collapsed="right" size={13} />
+        </Pressable>
+      )}
+      {props.worktreeSetupChip ? <WorktreeSetupFoldChip {...props.worktreeSetupChip} /> : null}
     </View>
   );
-}
+});
 
 const WorkToggle = memo(function WorkToggle(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "work-toggle" }>;
@@ -1525,18 +1648,25 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
       return entry.message.role === "user" ? (
         <UserMessage entry={entry} />
       ) : (
-        <AssistantMessage entry={entry} showMeta={props.row.showAssistantMeta} />
-      );
-    case "run-fold":
-      return (
-        <RunFold
+        <AssistantMessage
           entry={entry}
+          showMeta={props.row.showAssistantMeta}
           foldLoadFailed={props.row.foldLoadFailed}
-          worktreeSetupFold={props.row.worktreeSetupFold}
         />
       );
+    case "run-fold":
+      return <RunFold entry={entry} foldLoadFailed={props.row.foldLoadFailed} />;
+    case "live-status":
+      return (
+        <LiveStatus
+          entry={entry}
+          awaitingUser={props.row.awaitingUser ?? null}
+          worktreeSetupChip={props.row.worktreeSetupChip}
+        />
+      );
+    // The live line speaks for it.
     case "thinking":
-      return <ThinkingRow entry={entry} />;
+      return null;
     case "work-toggle":
       return <WorkToggle entry={entry} />;
     case "activity-group":
@@ -1556,7 +1686,7 @@ function SentMessageEntry(props: { readonly text: string }) {
   const { threadRef } = useActions();
   return (
     <View layout={SENT_MESSAGE_OUTER}>
-      <MessageMarkdown threadRef={threadRef} text={props.text} />
+      <MessageMarkdown threadRef={threadRef} text={props.text} variant="reply" />
     </View>
   );
 }

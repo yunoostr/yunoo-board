@@ -1,10 +1,15 @@
 import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import type { BotId } from "@yunoo/contracts";
+import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
-  handoffRunsSignature,
+  timelineRunFailure,
+  timelineRunsSignature,
+  type TimelineRun,
+  type TimelineRunAttemptSource,
+  type TimelineRunSource,
   type MessagesTimelineRowsInput,
   sameRowsInput,
   deriveMessagesTimelineRowsWithState,
@@ -12,17 +17,20 @@ import {
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
 import { arrangeTimelineRows } from "./arrangeTimelineRows";
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
+const EMPTY_TIMELINE_RUNS: ReadonlyArray<TimelineRun> = [];
 
 function createHandoffRunsProjector() {
-  let source: ReadonlyArray<HandoffTimelineRun> | null = null;
+  let source: ReadonlyArray<TimelineRunSource> | null = null;
+  let sourceAttempts: ReadonlyArray<TimelineRunAttemptSource> | undefined;
   let signature = "";
-  let value: ReadonlyArray<HandoffTimelineRun> = EMPTY_TIMELINE_RUNS;
-  return (runs: ReadonlyArray<HandoffTimelineRun>): ReadonlyArray<HandoffTimelineRun> => {
-    if (source === runs) return value;
-    const nextSignature = handoffRunsSignature(runs);
+  let value: ReadonlyArray<TimelineRun> = EMPTY_TIMELINE_RUNS;
+  return (
+    runs: ReadonlyArray<TimelineRunSource>,
+    attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
+  ): ReadonlyArray<TimelineRun> => {
+    if (source === runs && sourceAttempts === attempts) return value;
+    const nextSignature = timelineRunsSignature(runs, attempts);
     if (nextSignature !== signature) {
       signature = nextSignature;
       value = runs.map((run) => ({
@@ -30,27 +38,36 @@ function createHandoffRunsProjector() {
         ordinal: run.ordinal,
         providerInstanceId: run.providerInstanceId,
         modelSelection: run.modelSelection,
+        failure: timelineRunFailure(run, runs, attempts),
       }));
     }
     source = runs;
+    sourceAttempts = attempts;
     return value;
   };
 }
 
 export function useStableHandoffRuns(
-  runs: ReadonlyArray<HandoffTimelineRun>,
-): ReadonlyArray<HandoffTimelineRun> {
+  runs: ReadonlyArray<TimelineRunSource>,
+  attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
+): ReadonlyArray<TimelineRun> {
   const [project] = useState(createHandoffRunsProjector);
-  return project(runs);
+  return project(runs, attempts);
 }
 
-type TimelineRowsInput = MessagesTimelineRowsInput & { readonly botId: BotId | null };
+type TimelineRowsInput = MessagesTimelineRowsInput & {
+  readonly botId: BotId | null;
+  readonly botMail: ThreadBotMail | null;
+  readonly foundMessageId: string | null;
+};
 
 interface TimelineRowsEntry {
   readonly identity: string;
   readonly locale: string;
   readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
   readonly botId: BotId | null;
+  readonly botMail: ThreadBotMail | null;
+  readonly foundMessageId: string | null;
   readonly arranged: MessagesTimelineRow[];
 }
 
@@ -64,7 +81,7 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    { botId, ...input }: TimelineRowsInput,
+    { botId, botMail, foundMessageId, ...input }: TimelineRowsInput,
     resolve: MessageResolver,
   ) => {
     if (current?.identity !== identity) {
@@ -76,12 +93,24 @@ function createRowsProjector() {
     const previous =
       current?.identity === identity && current.locale === locale ? current.projection : null;
     const unchanged = previous !== null && sameRowsInput(previous.input, input);
-    if (unchanged && current?.botId === botId) return current.arranged;
+    if (
+      unchanged &&
+      current?.botId === botId &&
+      current.botMail === botMail &&
+      current.foundMessageId === foundMessageId
+    ) {
+      return current.arranged;
+    }
     const projection = unchanged
       ? previous
       : deriveMessagesTimelineRowsWithState(input, previous, resolve);
-    const arranged = arrangeTimelineRows(projection.rows, { ...input, botId });
-    current = { identity, locale, projection, botId, arranged };
+    const arranged = arrangeTimelineRows(projection.rows, {
+      ...input,
+      botId,
+      botMail,
+      foundMessageId,
+    });
+    current = { identity, locale, projection, botId, botMail, foundMessageId, arranged };
     return arranged;
   };
 }

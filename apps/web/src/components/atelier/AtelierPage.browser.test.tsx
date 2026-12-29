@@ -154,7 +154,7 @@ vi.mock(import("~/state/sourceControl"), async (original) => ({
 function Page() {
   return <AtelierPage search={useLocation({ select: (at) => at.search }) as AtelierSearch} />;
 }
-const open = (changes: Partial<typeof state>) => {
+const open = (changes: Partial<typeof state>, at = "/atelier") => {
   Object.assign(
     state,
     {
@@ -169,7 +169,7 @@ const open = (changes: Partial<typeof state>) => {
     },
     changes,
   );
-  return render(<Page />, { router: "/atelier" });
+  return render(<Page />, { router: at });
 };
 
 it.each([
@@ -279,4 +279,47 @@ it("shows where Composio stands without the button to a device that may not chan
   await expect
     .element(screen.getByRole("button", { name: "Change the key" }))
     .not.toBeInTheDocument();
+});
+
+it("shows for one bot the apps it has, then those it can be given", async () => {
+  const account = (id: string, app: string, bots: AppAccounts["accounts"][number]["bots"]) => ({
+    id,
+    app,
+    status: "connected" as const,
+    label: null,
+    connectedAt: "2026-12-04T09:00:00.000Z",
+    bots,
+  });
+  await using screen = await open(
+    {
+      accounts: {
+        accounts: [
+          account("a1", "gmail", [{ id: lea, access: "read" }]),
+          account("a2", "slack", []),
+        ],
+      },
+    },
+    "/atelier?bot=lea&tab=apps",
+  );
+  const block = (title: string) =>
+    screen.getByRole("heading", { name: title }).element().closest("section")?.textContent;
+  await expect.element(screen.getByRole("heading", { name: "The other apps" })).toBeVisible();
+  expect(block("Their apps")).toContain("Gmail");
+  expect(block("The other apps")).toContain("Slack");
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+});
+
+it.each(["q=notion", "reconnect=true"])(
+  "says that no app matches for one bot with %s, rather than an empty page",
+  async (narrowing) => {
+    await using screen = await open({}, `/atelier?bot=lea&tab=apps&${narrowing}`);
+    await expect.element(screen.getByText("No app matches.")).toBeVisible();
+    await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+  },
+);
+
+it("shows what to connect for one bot when no other app is connected", async () => {
+  await using screen = await open({}, "/atelier?bot=lea&tab=apps");
+  await expect.element(screen.getByText("Popular apps")).toBeVisible();
+  await expect.element(screen.getByText("The other apps")).not.toBeInTheDocument();
 });

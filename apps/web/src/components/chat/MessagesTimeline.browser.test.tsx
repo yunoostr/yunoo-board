@@ -2393,7 +2393,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
       isWorking={false}
     />,
   );
-  await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  await expect.element(screen.getByText("An error happened during the work.")).toBeVisible();
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
 
   await click(screen.button(/^Worked/));

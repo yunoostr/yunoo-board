@@ -523,6 +523,8 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
       stopObserving = env.observeVisible(node.root, (visible) => {
         inst.visible = visible;
         if (visible) pointerDirty = true;
+        // It may still show, behind a sheet that covers half of the page: it stands at rest.
+        else clear(inst);
         wake();
       });
       node.root.addEventListener("pointerenter", enter);

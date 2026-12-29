@@ -53,6 +53,18 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsSetAccess)).toBe(AuthSettingsWriteScope);
   });
 
+  it("keeps an app's accounts to whoever manages providers, their list included", () => {
+    for (const method of [
+      WS_METHODS.appsSignIns,
+      WS_METHODS.appsSignIn,
+      WS_METHODS.appsCancelSignIn,
+      WS_METHODS.appsDisconnect,
+      WS_METHODS.appsOwnApp,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
+    }
+  });
+
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
     for (const method of [
       WS_METHODS.scheduledTasksListWebhookDeliveries,
@@ -77,6 +89,11 @@ describe("RPC authorization scopes", () => {
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }
+  });
+
+  it("lets who may only read watch a design, not change it", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.designSubscribe)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.designApply)).toBe(AuthOrchestrationOperateScope);
   });
 
   it("separates passive terminal observation from operations that can change a shell", () => {

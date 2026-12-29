@@ -1,5 +1,11 @@
-import { InboxQuestionItem, type EnvironmentId } from "@yunoo/contracts";
-import { Schema } from "effect";
+import {
+  CommandId,
+  InboxQuestionItem,
+  OrchestrationV2DispatchCommandError,
+  QUESTION_ALREADY_ANSWERED_MESSAGE,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import { Cause, Schema } from "effect";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -12,6 +18,8 @@ vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
   useOrchestrationCommand: () => respond,
 }));
 
+import { withClosedQuestionText } from "@yunoo/client-runtime/errors";
+import { toastManager } from "../ui/toast";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 
 const item = Schema.decodeSync(InboxQuestionItem)({
@@ -78,6 +86,26 @@ it("turns the main button into Send answer once an option is picked, and sends t
   await userEvent.click(send);
   // The pick for the first question, the recommended option for the untouched second.
   expect(sentAnswers()).toEqual({ q1: "In SQLite", q2: "LRU" });
+});
+
+it("says plainly that another window answered first, without calling it a failure", async () => {
+  const refused = withClosedQuestionText(
+    new OrchestrationV2DispatchCommandError({
+      commandId: CommandId.make("respond"),
+      commandType: "runtime-request.respond",
+      message: QUESTION_ALREADY_ANSWERED_MESSAGE,
+    }),
+  );
+  respond.mockReset().mockResolvedValue({ _tag: "Failure", cause: Cause.fail(refused) });
+  const toast = vi.spyOn(toastManager, "add");
+  await using screen = await renderQuestion();
+  await userEvent.click(screen.getByRole("button", { name: "In memory" }).last());
+  await vi.waitFor(() =>
+    expect(toast.mock.calls).toEqual([
+      [{ type: "info", title: QUESTION_ALREADY_ANSWERED_MESSAGE }],
+    ]),
+  );
+  toast.mockRestore();
 });
 
 it("asks each question in large type and hides a header that is only a label", async () => {

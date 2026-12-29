@@ -27,8 +27,8 @@ function setupWentWrong(snapshot: WorktreeSetupSnapshot): boolean {
 }
 
 /**
- * Before handoff the full card shows. After it, running setup is a chip on the live Working
- * fold, so the card stays only while no fold carries that chip; setup that went wrong shows a summary.
+ * Before handoff the full card shows. After it, running setup is a chip on the live line,
+ * so the card stays only while no line carries that chip; setup that went wrong shows a summary.
  */
 export function worktreeSetupCardMode(
   snapshot: WorktreeSetupSnapshot,
@@ -59,7 +59,9 @@ export function resolveWorktreeSetupAnchorIndex(
         userEntries.map((entry) => entry.sentAt),
       )
     : -1;
+  // The live line stays last, below the card.
+  const end = feed.at(-1)?.type === "live-status" ? feed.length - 1 : feed.length;
   return lateTurn > 0
-    ? (userEntries[lateTurn + 1]?.index ?? feed.length) - 1
+    ? (userEntries[lateTurn + 1]?.index ?? end) - 1
     : (userEntries[0]?.index ?? -1);
 }

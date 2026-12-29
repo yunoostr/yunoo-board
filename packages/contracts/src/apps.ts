@@ -42,6 +42,8 @@ export const CatalogApp = Schema.Struct({
   categories: Schema.Array(Schema.String),
   /** Connecting it asks the person to register their own app with its provider first. */
   ownApp: Schema.optionalKey(Schema.Literal(true)),
+  /** Yunoo cannot connect it: it takes an API key, or needs no account. */
+  noSignIn: Schema.optionalKey(Schema.Literal(true)),
   /** Its logo is black only: it needs a light tile in the dark theme. */
   darkLogo: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -141,8 +143,10 @@ export const AppActionsInput = Schema.Struct({
 });
 export type AppActionsInput = typeof AppActionsInput.Type;
 
+const AppAccountId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
+
 export const AppSetAccessInput = Schema.Struct({
-  accountId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  accountId: AppAccountId,
   botId: BotId,
   access: Schema.Literals(["read", "write", "none"]),
 });
@@ -167,6 +171,135 @@ export class AppAccessError extends Schema.TaggedError<AppAccessError>()("AppAcc
         return "This account is no longer connected here.";
       case "unknown-bot":
         return "This bot no longer exists, or its file cannot be read.";
+      case "unavailable":
+        return "Composio could not be reached.";
+      case "storage":
+        return "The server could not read or save what bots may use.";
+    }
+  }
+}
+
+/** Where Composio's sign-in pages live: nothing else is opened, in https only. */
+export const APP_SIGN_IN_HOSTS: ReadonlySet<string> = new Set(["connect.composio.dev"]);
+
+/** An account being connected in someone's browser, as every device sees it. */
+export const AppSignIn = Schema.Struct({
+  /** The id of the account, once it is connected. */
+  id: Schema.String,
+  /** The app's slug. */
+  app: Schema.String,
+  /** The account it signs in again: that one's bots move to the new one. */
+  replaces: Schema.optionalKey(Schema.String),
+  /**
+   * `waiting` has a link to finish in a browser. `unanswered`: the link is over, and Composio has
+   * not said yet whether the account was connected. The others are over, and leave the list later.
+   */
+  state: Schema.Literals(["waiting", "unanswered", "connected", "unfinished", "failed"]),
+  /** Opened on the person's own device, only on `APP_SIGN_IN_HOSTS`. While `waiting`. */
+  url: Schema.optionalKey(Schema.String),
+});
+export type AppSignIn = typeof AppSignIn.Type;
+
+export const AppSignInInput = Schema.Struct({
+  app: AppActionsInput.fields.app,
+  /** The account to sign in again; without it, a new account is added. */
+  replaces: Schema.optionalKey(AppAccountId),
+  /**
+   * The codes of the person's own app at the provider, by `AppOwnAppField` name. Without them, the
+   * ones given before are used.
+   */
+  codes: Schema.optionalKey(Schema.Record(Schema.String, Schema.RedactedFromValue(Schema.String))),
+});
+export type AppSignInInput = typeof AppSignInInput.Type;
+
+/** One code of the person's own app, as its provider calls it, in English. */
+export const AppOwnAppField = Schema.Struct({
+  name: Schema.String,
+  label: Schema.String,
+});
+export type AppOwnAppField = typeof AppOwnAppField.Type;
+
+/** What connecting an app through the person's own app at its provider takes. */
+export const AppOwnApp = Schema.Struct({
+  fields: Schema.Array(AppOwnAppField),
+  /** The return address to register with the provider. */
+  callbackUrl: Schema.String,
+  /** The codes were given before, and Composio still has them. They are never sent back. */
+  ready: Schema.Boolean,
+  /** The app's only account, when disconnecting it deletes the codes from Composio. */
+  codesGoWith: Schema.optionalKey(Schema.String),
+});
+export type AppOwnApp = typeof AppOwnApp.Type;
+
+export const AppCancelSignInInput = Schema.Struct({ id: AppAccountId });
+export type AppCancelSignInInput = typeof AppCancelSignInInput.Type;
+
+/**
+ * `connected`: the sign-in was already over, and the account stays. `unconfirmed`: Composio did not
+ * answer, so a sign-in finished anyway still connects the account.
+ */
+export const AppCancelSignInResult = Schema.Literals(["canceled", "connected", "unconfirmed"]);
+export type AppCancelSignInResult = typeof AppCancelSignInResult.Type;
+
+export const AppDisconnectInput = Schema.Struct({
+  accountId: AppAccountId,
+  /** The bots the person was told lose this account. */
+  confirmedBots: Schema.Array(BotId),
+  /** The person was told that the codes of their own app go too: without it, they stay. */
+  confirmedCodes: Schema.optionalKey(Schema.Boolean),
+});
+export type AppDisconnectInput = typeof AppDisconnectInput.Type;
+
+export const AppDisconnectResult = Schema.Union([
+  Schema.TaggedStruct("disconnected", {}),
+  /** Nothing changed: the person was not told of one of these bots, or that the codes go too. */
+  Schema.TaggedStruct("confirm", {
+    bots: Schema.Array(AppAccountBot),
+    codesGo: Schema.optionalKey(Schema.Boolean),
+  }),
+]);
+export type AppDisconnectResult = typeof AppDisconnectResult.Type;
+
+/** Carries a reason and nothing else of Composio's answer. */
+export class AppConnectionError extends Schema.TaggedError<AppConnectionError>()(
+  "AppConnectionError",
+  {
+    reason: Schema.Literals([
+      /** The server's apps setting is off. */
+      "off",
+      /** It takes an API key, or no account. */
+      "not-connectable",
+      /** It takes the codes of the person's own app, and none were given. */
+      "codes-needed",
+      /** Composio did not take the codes: one is missing or malformed. */
+      "refused-codes",
+      "unknown-account",
+      ...AppsProblem.literals,
+      /** The server could not read or save its own data. */
+      "storage",
+    ]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "off":
+        return "Apps are turned off on this server.";
+      case "not-connectable":
+        return "Yunoo cannot connect this app.";
+      case "codes-needed":
+        return "This app takes the codes of your own app.";
+      case "refused-codes":
+        return "Composio did not take the codes.";
+      case "unknown-account":
+        return "This account is no longer connected here.";
+      case "no-key":
+        return "No Composio key is set.";
+      case "rejected-key":
+        return "Composio does not accept the key.";
+      case "missing-permission":
+        return "The Composio key lacks a permission this needs.";
+      case "limit":
+        return "Composio's limit is reached.";
       case "unavailable":
         return "Composio could not be reached.";
       case "storage":
