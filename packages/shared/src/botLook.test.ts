@@ -1,7 +1,7 @@
 import type { BotYunooPicture } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botLookOf, botPictureOf, keepBotLook } from "./botLook.ts";
+import { type BotLook, botLookOf, botPictureOf, keepBotLook } from "./botLook.ts";
 
 const lila = {
   kind: "yunoo",
@@ -34,6 +34,13 @@ it("writes a newer accessory beside the nearest one every version knows", () => 
   expect(picture).toMatchObject({ accessory: "hardhat", look: { accessory: "cap" } });
   expect(botLookOf(picture).accessory).toBe("cap");
   expect(botPictureOf({ color: "#38a8f5", accessory: "beret" })).not.toHaveProperty("look");
+});
+
+it("writes a look every version can read, and reads the same one back", () => {
+  const look: BotLook = { shape: "pigtails", color: "#f3cb3e", accessory: "none" };
+  const picture = botPictureOf(look);
+  expect(picture).toMatchObject({ color: "#f08a3c", accessory: "glasses", look });
+  expect(botLookOf(picture)).toEqual(look);
 });
 
 describe("keepBotLook", () => {
