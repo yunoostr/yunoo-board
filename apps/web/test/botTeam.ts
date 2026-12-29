@@ -78,6 +78,10 @@ const bots = serveStream(WS_METHODS.botsSubscribe, () => [teamSnapshot()]);
 let mailHeld = false;
 const messages = serveStream(WS_METHODS.botMailSubscribe, () => (mailHeld ? [] : [mailSnapshot()]));
 
+const pushMail = (event: BotMailEvent) => {
+  if (!mailHeld) messages.push(event);
+};
+
 /** Keeps the mail from an app not open yet, as after a reload, until the function it gives. */
 export function holdMail(): () => void {
   mailHeld = true;
@@ -110,7 +114,7 @@ export function serveBotTeam(options: { readonly history?: number } = {}) {
   const call = (botId: string) => TurnItemId.make(`call-${served}-${botId}`);
   mail = [];
   bots.push(teamSnapshot());
-  messages.push(mailSnapshot());
+  pushMail(mailSnapshot());
   let asker: FakeThread = {
     ...threadWithHistory("poster", options.history ?? 1),
     title: "The poster",
@@ -120,7 +124,7 @@ export function serveBotTeam(options: { readonly history?: number } = {}) {
   const publish = () => updateThreads([asker, ...tasks]);
   const put = (message: BotMessage) => {
     mail = [...mail.filter((known) => known.id !== message.id), message];
-    messages.push({ type: "upserted", message });
+    pushMail({ type: "upserted", message });
   };
   const append = (item: Partial<OrchestrationV2TurnItem> & Pick<OrchestrationV2TurnItem, "id">) => {
     const at = DateTime.makeUnsafe(Date.now());

@@ -41,6 +41,11 @@ const threadBotMailAtom = Atom.family((key: string) =>
   ),
 );
 
+/** Whether the server's mail came: neither while it loads, nor when it never did. */
+export function useBotMailArrived(threadRef: ScopedThreadRef): boolean {
+  return useAtomValue(mailAtom(threadRef.environmentId), (messages) => messages !== null);
+}
+
 const NO_BOT_MAIL_ATOM = Atom.make<ThreadBotMail | null>(null);
 
 const NO_MAIL_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false));

@@ -17,7 +17,12 @@ import {
 } from "../../botWaitPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useBotsOf } from "../../state/bots";
-import { type OpenBotRequest, useBotMailLoading, useBotRequests } from "../../state/botRequests";
+import {
+  type OpenBotRequest,
+  useBotMailArrived,
+  useBotMailLoading,
+  useBotRequests,
+} from "../../state/botRequests";
 import { useQuietThreadShell, useThreadShell } from "../../state/entities";
 import { BotFace } from "../bots/BotFace";
 import type { BouilleState } from "../bots/Bouille";
@@ -103,6 +108,7 @@ export function BotMailWaiting(props: {
   readonly onFocusLost: () => void;
 }) {
   const { threadRef, yieldsTo, detached = false } = props;
+  const arrived = useBotMailArrived(threadRef);
   const requests = useWait(threadRef);
   const loading = useBotMailLoading(threadRef);
   const remembered = useRememberedWaits(threadRef);
@@ -110,8 +116,8 @@ export function BotMailWaiting(props: {
   const waits = requests.length;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with the server's mail, for the next reload
   useEffect(() => {
-    if (!loading) rememberWaits(threadRef, waits);
-  }, [loading, threadRef, waits]);
+    if (arrived) rememberWaits(threadRef, waits);
+  }, [arrived, threadRef, waits]);
   if (waits > 0) return <WaitPanel {...props} requests={requests} detached={detached} />;
   return loading && remembered > 0 ? (
     <WaitPlace waits={remembered} open={yieldsTo === null && !collapsed} detached={detached} />

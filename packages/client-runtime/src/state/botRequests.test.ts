@@ -104,6 +104,9 @@ describe("threadBotMail", () => {
     const mail = threadBotMail([answer("a", 1)], asker);
     expect([...mail.requestIds]).toEqual(["a"]);
     expect([...mail.requestByReply]).toEqual([["a-answer", "a"]]);
+    // It is older than those still there.
+    const both = threadBotMail([answer("a", 1), ask("b", 2)], asker);
+    expect([...both.requestIds]).toEqual(["a", "b"]);
   });
 
   it("keeps a second reply as a message of its own", () => {

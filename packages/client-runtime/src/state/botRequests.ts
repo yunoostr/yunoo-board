@@ -85,7 +85,7 @@ export function botRequestsFrom(
 
 /** How a thread's requests and the replies to them find each other in the conversation. */
 export interface ThreadBotMail {
-  /** The requests the mail still knows, or that a reply names. */
+  /** The requests the mail still knows, or that a reply names: oldest first. */
   readonly requestIds: ReadonlySet<string>;
   /** The request of each reply its line shows. Any other reply stays a message of its own. */
   readonly requestByReply: ReadonlyMap<string, string>;
@@ -95,10 +95,8 @@ export function threadBotMail(
   messages: ReadonlyArray<BotMessage>,
   threadId: ThreadId,
 ): ThreadBotMail {
-  const requestIds = new Set<string>(
-    messages.flatMap((message) =>
-      message.type !== "reply" && message.fromThreadId === threadId ? [message.id] : [],
-    ),
+  const inMail = messages.flatMap((message) =>
+    message.type !== "reply" && message.fromThreadId === threadId ? [message.id] : [],
   );
   const requestByReply = new Map<string, string>();
   for (const [requestId, replies] of repliesByRequest(messages)) {
@@ -106,11 +104,13 @@ export function threadBotMail(
     // to show must not appear as a message meanwhile.
     for (const reply of [shownReply(replies), preferredReply(replies)]) {
       if (reply === null || reply.toThreadId !== threadId) continue;
-      // An answered request leaves the mail in time, while the replies to it stay.
-      requestIds.add(requestId);
       requestByReply.set(reply.id, requestId);
     }
   }
+  // An answered request leaves the mail in time, while the replies to it stay.
+  const known = new Set<string>(inMail);
+  const left = [...requestByReply.values()].filter((id) => !known.has(id));
+  const requestIds = new Set<string>([...left, ...inMail]);
   return { requestIds, requestByReply };
 }
 

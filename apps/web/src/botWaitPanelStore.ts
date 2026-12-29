@@ -4,13 +4,16 @@ import type { ScopedThreadRef } from "@yunoo/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { resolveStorage } from "./lib/storage";
+import { resolveStorage, type StateStorage } from "./lib/storage";
 
 /** Threads whose panel stays collapsed; past this many, the ones collapsed first open again. */
 const MAX_COLLAPSED = 200;
 
 /** Threads whose last known mail is kept: those read last. */
 const MAX_REMEMBERED = 60;
+
+/** Requests remembered per thread, the latest: drafts share the browser's storage. */
+const MAX_REMEMBERED_REQUESTS = 200;
 
 /** What a thread showed of its mail, to lay it out the same after a reload while the mail loads. */
 interface RememberedBotMail {
@@ -29,6 +32,22 @@ interface BotWaitPanelStore {
    */
   readonly collapsed: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly setCollapsed: (key: string, seen: ReadonlyArray<string> | null) => void;
+}
+
+/** The browser's storage, where a write that fails, as when it is full, is only a memory lost. */
+function optionalStorage(): StateStorage {
+  const storage = resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
+  return {
+    getItem: (name) => storage.getItem(name),
+    setItem: (name, value) => {
+      try {
+        storage.setItem(name, value);
+      } catch {
+        // The panel works without it: at worst the text moves once on the next reload.
+      }
+    },
+    removeItem: (name) => storage.removeItem(name),
+  };
 }
 
 const useBotWaitPanelStore = create<BotWaitPanelStore>()(
@@ -61,9 +80,7 @@ const useBotWaitPanelStore = create<BotWaitPanelStore>()(
     }),
     {
       name: "yunoo:bot-wait-panel:v1",
-      storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
-      ),
+      storage: createJSONStorage(optionalStorage),
     },
   ),
 );
@@ -98,9 +115,11 @@ export function rememberBotMail(threadRef: ScopedThreadRef, mail: ThreadBotMail)
   const { remembered, remember } = useBotWaitPanelStore.getState();
   const key = scopedThreadKey(threadRef);
   if (mail.requestIds.size === 0 && remembered[key] === undefined) return;
+  const requestIds = [...mail.requestIds].slice(-MAX_REMEMBERED_REQUESTS);
+  const kept = new Set(requestIds);
   remember(key, {
-    requestIds: [...mail.requestIds],
-    requestByReply: [...mail.requestByReply],
+    requestIds,
+    requestByReply: [...mail.requestByReply].filter(([, requestId]) => kept.has(requestId)),
   });
 }
 
