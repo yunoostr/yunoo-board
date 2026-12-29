@@ -267,24 +267,25 @@ const servePassingOn = Effect.fnUntraced(function* (
   calls: boolean,
 ) {
   const answers: Array<number> = [];
-  const authorizations: Array<string | undefined> = [];
+  /** All it was sent, where a token can be in a header or in the body. */
+  const received: Array<string> = [];
   const realPort = Number(new URL(real.url).port);
   const server = yield* Effect.acquireRelease(
     Effect.promise(
       () =>
         new Promise<NodeHttp.Server>((resolve) => {
-          const made = NodeHttp.createServer((received, response) => {
+          const made = NodeHttp.createServer((incoming, response) => {
             const parts: Array<Buffer> = [];
-            received.on("data", (part: Buffer) => parts.push(part));
-            received.on("end", () => {
-              const path = received.url ?? "/";
+            incoming.on("data", (part: Buffer) => parts.push(part));
+            incoming.on("end", () => {
+              const path = incoming.url ?? "/";
               const forKey = path === PEER_LINK_IDENTITY_ROUTE;
-              authorizations.push(received.headers.authorization);
-              const { "content-length": _, ...headers } = received.headers;
+              const { "content-length": _, ...headers } = incoming.headers;
               const body = Buffer.concat(parts);
+              received.push(`${path} ${JSON.stringify(incoming.headers)} ${body.toString()}`);
               void request(
                 forKey || (calls && path === "/mcp") ? to.port : realPort,
-                received.method ?? "GET",
+                incoming.method ?? "GET",
                 path,
                 { ...headers, "accept-encoding": "identity", "content-length": body.length },
                 body,
@@ -316,8 +317,18 @@ const servePassingOn = Effect.fnUntraced(function* (
   );
   const address = server.address();
   if (address === null || typeof address === "string") return yield* Effect.die("no TCP address");
-  return { url: `http://${OTHER}:${address.port}`, answers, authorizations };
+  return { url: `http://${OTHER}:${address.port}`, answers, received };
 });
+
+/** The tokens `peer` was called with so far. */
+const tokensTo = (peer: ServedPeer) =>
+  Ref.get(peer.bearers).pipe(
+    Effect.map((bearers) => {
+      const tokens = [...new Set(bearers.map((bearer) => bearer.replace(/^Bearer /, "")))];
+      expect(tokens).not.toEqual([]);
+      return tokens;
+    }),
+  );
 
 /** Every Tailscale name in these tests is served on this machine. */
 const layerNames = Layer.succeed(PeerNameLookup.Resolver, {
@@ -358,8 +369,7 @@ describe("a machine that passes a proof on gains nothing by it", () => {
         const links = Context.get(context, PeerLinks.PeerLinks);
         yield* link(links, served.peer, `http://${BOX}:${served.port}`);
         const [own] = yield* served.peer.linkedSessions;
-        const held = yield* Ref.get(served.peer.bearers);
-        expect(held).not.toEqual([]);
+        const held = yield* tokensTo(served.peer);
         const proven = yield* served.peer.requesters.of(own!.sessionId);
         // Its real link proves its key, or the rest would show nothing.
         expect(proven.provenSessions).toEqual([own!.sessionId]);
@@ -378,7 +388,10 @@ describe("a machine that passes a proof on gains nothing by it", () => {
         expect(after.provenSessions).toEqual([]);
         expect(after.requesterId).not.toBe(proven.requesterId);
         // Nor does it ever get the token of the link before it.
-        expect(passing.authorizations.filter((sent) => held.includes(sent ?? ""))).toEqual([]);
+        yield* links.closeReplaced;
+        expect(
+          passing.received.filter((sent) => held.some((token) => sent.includes(token))),
+        ).toEqual([]);
       }),
     ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
   );
@@ -393,7 +406,7 @@ describe("a machine that passes a proof on gains nothing by it", () => {
         const links = Context.get(context, PeerLinks.PeerLinks);
         yield* link(links, served.peer, `http://${BOX}:${served.port}`);
         const [own] = yield* served.peer.linkedSessions;
-        const held = yield* Ref.get(served.peer.bearers);
+        const held = yield* tokensTo(served.peer);
         const before = yield* links.resolve(box.environmentId);
 
         const session = yield* linkSession(served.peer);
@@ -409,7 +422,10 @@ describe("a machine that passes a proof on gains nothing by it", () => {
         expect(live).toContain(own!.sessionId);
         expect(passing.answers).toEqual([]);
         expect((yield* served.peer.requesters.of(session.sessionId)).provenSessions).toEqual([]);
-        expect(passing.authorizations.filter((sent) => held.includes(sent ?? ""))).toEqual([]);
+        yield* links.closeReplaced;
+        expect(
+          passing.received.filter((sent) => held.some((token) => sent.includes(token))),
+        ).toEqual([]);
       }),
     ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
   );
