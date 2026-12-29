@@ -48,7 +48,10 @@ export function SignInWait(props: { readonly signIn: AppSignIn }) {
 }
 
 /** How the last sign-in ended, when the page does not already show it. */
-export function SignInNote(props: { readonly app: AtelierApp; readonly replaces?: string }) {
+export function SignInNote(props: {
+  readonly app: Pick<AtelierApp, "slug" | "name" | "needsOwnApp">;
+  readonly replaces?: string;
+}) {
   const { app, replaces } = props;
   const { connections } = useAppEntryPoints();
   const signIn = useSignInOf(app.slug, replaces);

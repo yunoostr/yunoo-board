@@ -9,6 +9,7 @@ import {
   type AppsProblem,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -51,10 +52,14 @@ export const problemOf = (error: ComposioClient.ComposioError): AppsProblem => {
     case "missing-permission":
     case "limit":
       return error.reason;
+    case "used-up":
+      return "limit";
     default:
       return "unavailable";
   }
 };
+
+export const iso = (millis: number) => DateTime.formatIso(DateTime.makeUnsafe(millis));
 
 /** On one line, cut between two words. */
 const shortDescription = (text: string) => {
@@ -74,12 +79,12 @@ export const botsOf = (rights: ReadonlyArray<BotAppAccess.AppRight>, accountId: 
       ...(right.waiting ? { waiting: true as const } : {}),
     }));
 
-const STATUS = {
+/** As the Atelier shows an account; null when it is not connected yet, or never was. */
+export const STATUS = {
   connected: "connected",
   expired: "expired",
   revoked: "stopped",
   disabled: "stopped",
-  // Not connected yet, or never was.
   connecting: null,
   failed: null,
 } as const satisfies Record<ComposioClient.ComposioAccountStatus, string | null>;
@@ -128,20 +133,37 @@ const make = Effect.gen(function* () {
       problem: stale ? ("unavailable" as const) : undefined,
     })),
     Effect.catchTags({
-      ComposioError: (error) => Effect.succeed({ list: [], problem: problemOf(error) }),
+      ComposioError: (error) =>
+        // With a key Composio no longer accepts, what it had stays there to see, all paused.
+        (error.reason === "rejected-key" ? composio.lastKnown : Effect.fail(error)).pipe(
+          Effect.map((last) => last.accounts),
+          Effect.orElseSucceed((): ReadonlyArray<ComposioClient.ComposioAccount> => []),
+          Effect.map((list) => ({ list, problem: problemOf(error) })),
+        ),
     }),
     Effect.flatMap(({ list, problem }) =>
       Effect.gen(function* () {
         const shown = list.flatMap((account) => {
           const status = STATUS[account.status];
           if (status === null) return [];
-          const { id, app, label, createdAt } = account;
-          return [{ id, app, status, label, connectedAt: createdAt }];
+          const { id, app, label, createdAt, lostAt } = account;
+          return [
+            {
+              id,
+              app,
+              status,
+              label,
+              connectedAt: createdAt,
+              ...(lostAt === undefined ? {} : { lostAt: iso(lostAt) }),
+            },
+          ];
         });
         const all = shown.length === 0 ? [] : yield* rights;
+        const pause = yield* composio.pause;
         return {
           accounts: shown.map((account) => ({ ...account, bots: botsOf(all, account.id) })),
           ...(problem === undefined ? {} : { problem }),
+          ...(pause === null ? {} : { pausedAt: iso(pause.at) }),
         } satisfies AppAccounts;
       }),
     ),

@@ -45,6 +45,8 @@ export class FakeComposio {
   key: string | null = KEY;
   /** Answer every call with this HTTP status and Composio code. */
   failure: { readonly status: number; readonly code: number } | null = null;
+  /** What running a tool answers in place of its usual answer. */
+  executes: { readonly status: number; readonly body: object } | null = null;
   /** Calls that never answer: all of them, or those whose route starts with this. */
   hang: boolean | string = false;
   /** A name Composio would send for the first app. */
@@ -185,6 +187,7 @@ export class FakeComposio {
         return reply(201, json({ session_id: "trs_fake" }));
       }
       if (route === "POST /tool_router/session/trs_fake/execute") {
+        if (this.executes) return reply(this.executes.status, json(this.executes.body));
         // Reconstructed from Composio's documentation: no recording of a successful call yet.
         return reply(200, json({ data: { labels: ["INBOX"] }, successful: true, error: null }));
       }

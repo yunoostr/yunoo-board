@@ -65,13 +65,15 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("lets a device that may only read see that the apps are cut, and nothing else of them", () => {
+  it("lets a device that may only read see that apps are cut or stopped, and change nothing", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsStatus)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsTroubles)).toBe(AuthOrchestrationReadScope);
     for (const method of [
       WS_METHODS.appsHistory,
       WS_METHODS.appsClearHistory,
       WS_METHODS.appsCut,
       WS_METHODS.appsRestore,
+      WS_METHODS.appsDismissPause,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }

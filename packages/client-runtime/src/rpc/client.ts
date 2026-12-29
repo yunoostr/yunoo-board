@@ -80,6 +80,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.botProtectionSubscribe
   | typeof WS_METHODS.composioStatus
   | typeof WS_METHODS.appsStatus
+  | typeof WS_METHODS.appsTroubles
   | typeof WS_METHODS.inboxSubscribe
   | typeof WS_METHODS.automationsInboxSubscribe
   | typeof WS_METHODS.automationsInternetSubscribe
