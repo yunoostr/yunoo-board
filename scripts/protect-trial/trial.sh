@@ -312,7 +312,7 @@ home=/var/lib/yunoo-bots
 su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo claude-sign-in >$home/.claude/.credentials.json && echo codex-sign-in >$home/.codex/auth.json && echo t >$home/.git-credentials && ln -s /etc/shadow $home/.claude.json"
 # A link the account made must not lead the deletion to another file.
 mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
-su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
+su yunoo-bots -s /bin/sh -c "rm -rf $home/.config && ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner >/tmp/off.out
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
 check "off names the sign-in it could not remove" "grep -qx 'kept=$home/.config/gh/hosts.yml' /tmp/off.out && [ \"\$(grep -c '^kept=' /tmp/off.out)\" -eq 1 ]"
