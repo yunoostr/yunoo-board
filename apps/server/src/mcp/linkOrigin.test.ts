@@ -756,6 +756,44 @@ it.layer(Layer.provideMerge(layerTools, orchestrationOf(adapter)))("work a link 
     }),
   );
 
+  it.effect("lets an agent stop what its link started before it was made again, and no more", () =>
+    Effect.gen(function* () {
+      const over = (sessionId: string, access: McpInvocationContext.McpClientCaller["access"]) => {
+        const scope = clientScope(sessionId, true, access);
+        return {
+          ...scope,
+          requestNamespace: laptop.requestNamespace,
+          client: { ...scope.client!, provenSessions: ["laptop", sessionId] },
+        };
+      };
+      const relinked = over("laptop-again", "auto");
+      const threadId = yield* launch(laptop, "Asked once", { clientRequestId: "fwd:kept" });
+      // Sent again over the new link, as when its reply was lost.
+      const again = yield* launch(relinked, "Asked once", { clientRequestId: "fwd:kept" });
+      assert.equal(again, threadId);
+
+      const stop = (scope: McpInvocationContext.McpInvocationScope) =>
+        call(scope, "yunoo_thread_interrupt", { threadId, stop: true });
+      const stopped = yield* stop(relinked);
+      assert.equal(stopped.isError, false, JSON.stringify(stopped.content));
+      // Less access stops no more than it could start, unless the thread there gave the task.
+      const lowered = over("laptop-lowered", "approval-required");
+      assert.equal(failureCode(yield* stop(lowered)), "runtime_mode_escalation_denied");
+      // A link that proved no key, or another machine's, is somebody else.
+      for (const scope of [clientScope("laptop-again", true, "auto"), desk]) {
+        assert.equal(failureCode(yield* stop(scope)), "capability_denied");
+      }
+      for (const [name, args] of [
+        ["yunoo_thread_send", { message: "Go on.", mode: "queue" }],
+        ["yunoo_thread_update", { action: "rename", title: "Renamed" }],
+        ["yunoo_thread_organize", { action: "archive" }],
+      ] as const) {
+        const refused = yield* call(relinked, name, { threadId, ...args });
+        assert.equal(failureCode(refused), "capability_denied", name);
+      }
+    }),
+  );
+
   it.effect("keeps on a message that a workflow over there sent it", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

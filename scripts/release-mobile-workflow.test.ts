@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs release-mobile.yml's tag check against a fake gh.
+// @effect-diagnostics nodeBuiltinImport:off - Runs release-mobile.yml's checks against a fake gh and a fake eas.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -80,4 +80,81 @@ it("stops a run from a branch, another tag or a commit main does not hold", () =
   );
   expect(checkTag("refs/tags/v0.9.0", "0.9.0", "").status).toBe(1);
   expect(checkTag("refs/tags/vlatest", "latest").stdout).toContain("Invalid version");
+});
+
+// `vp exec eas env:list production` prints FAKE_VARIABLES, as eas-cli does with --format short.
+const fakeVp = `#!/usr/bin/env bash
+[[ "$*" == "exec eas env:list production --include-sensitive --format short" ]] || exit 2
+printf 'Environment: production\\n%s\\n' "$FAKE_VARIABLES"
+`;
+
+const checkEasEnvironment = (platform: string, variables: ReadonlyArray<string>) => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-mobile-"));
+  try {
+    NodeFS.writeFileSync(NodePath.join(root, "vp"), fakeVp, { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(root, "output"), "");
+    const result = NodeChildProcess.spawnSync(
+      "bash",
+      ["-e", "-c", stepScript("Check the EAS production environment")],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: `${root}${NodePath.delimiter}${process.env.PATH ?? ""}`,
+          GITHUB_OUTPUT: NodePath.join(root, "output"),
+          PLATFORM: platform,
+          // The runner's own value must not hide one missing from EAS.
+          YUNOO_EAS_PROJECT_ID: "from-the-runner",
+          FAKE_VARIABLES: variables.join("\n"),
+        },
+      },
+    );
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      output: NodeFS.readFileSync(NodePath.join(root, "output"), "utf8"),
+    };
+  } finally {
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const secretValue =
+  "***** (This is a secret env variable that can only be accessed on EAS builder.)";
+
+it("hands the App Store Connect app id to the submit once EAS production holds every variable", () => {
+  const ios = checkEasEnvironment("ios", [
+    "YUNOO_APPLE_TEAM_ID=ABCDE12345",
+    "YUNOO_ASC_APP_ID=1234567890",
+    "YUNOO_EAS_PROJECT_ID=project",
+  ]);
+  expect(ios).toMatchObject({ status: 0, output: "asc-app-id=1234567890\n" });
+  expect(ios.stdout).toBe("::add-mask::1234567890\n");
+  const android = ["YUNOO_EAS_PROJECT_ID=project", `GOOGLE_SERVICES_JSON=${secretValue}`];
+  expect(checkEasEnvironment("android", android)).toMatchObject({ status: 0, output: "" });
+});
+
+it("names what EAS production lacks before anything is built", () => {
+  const ios = checkEasEnvironment("ios", ["YUNOO_APPLE_TEAM_ID=ABCDE12345"]);
+  expect(ios).toMatchObject({ status: 1, output: "" });
+  expect(ios.stdout).toContain(
+    "the EAS production environment lacks YUNOO_EAS_PROJECT_ID YUNOO_ASC_APP_ID.",
+  );
+  const android = checkEasEnvironment("android", ["YUNOO_EAS_PROJECT_ID=project"]);
+  expect(android.status).toBe(1);
+  expect(android.stdout).toContain("lacks GOOGLE_SERVICES_JSON.");
+  const steps = ["Check the EAS production environment", "Build on EAS"];
+  const positions = steps.map((name) => workflow.indexOf(`- name: ${name}\n`));
+  expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+});
+
+it("refuses an App Store Connect app id the runner cannot read or that is not digits", () => {
+  for (const value of [secretValue, "dev.yunoo.app"]) {
+    const { status, stdout, output } = checkEasEnvironment("ios", [
+      "YUNOO_APPLE_TEAM_ID=ABCDE12345",
+      "YUNOO_EAS_PROJECT_ID=project",
+      `YUNOO_ASC_APP_ID=${value}`,
+    ]);
+    expect({ status, output }).toEqual({ status: 1, output: "" });
+    expect(stdout).toContain("YUNOO_ASC_APP_ID in the EAS production environment must be");
+  }
 });

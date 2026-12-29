@@ -42,6 +42,11 @@ committed, not that provider, checkpoint, or follow-up work finished. Never put 
 command decisions or the database transaction. Effects tied to a lost provider process are retired
 on recovery rather than replayed.
 
+A restart sends again a prompt that no person is there to send again: one from an agent, a schedule or
+a bot's mail whose provider turn was never recorded. The attempt's `sendStartedAt`, committed just
+before the provider can get the prompt, marks the ones it may already have. Those are sent with a note
+to check what is already done, since neither dropping nor silently repeating them is safe.
+
 The event log retains only a bounded replay window, so projections cannot be rebuilt from scratch
 from the log. Retained events must remain decodable across upgrades: schema changes affect stored
 history at startup, not just live RPC traffic.
