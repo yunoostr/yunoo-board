@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { makeQueuedRunEditStore, makeQueuedRunsAtom } from "@yunoo/client-runtime/queued-run-edit";
-import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
+import {
+  nextResumeStep,
+  type ResumeClaim,
+  resumeThread,
+} from "@yunoo/client-runtime/state/resume-thread";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@yunoo/client-runtime/state/shell";
 import {
@@ -43,7 +47,7 @@ export interface ThreadRunControls {
   readonly canResume: boolean;
   /** The run Resume goes on from; null when it only releases the held queue. */
   readonly resumableRunId: RunId | null;
-  /** Its continuation left and no other run took over yet. */
+  /** A Resume is on its way. */
   readonly resuming: boolean;
   readonly queuedCount: number;
 }
@@ -58,12 +62,7 @@ const IDLE: ThreadRunControls = {
   queuedCount: 0,
 };
 
-type ResumeClaim = RunId | "queue";
-
-/**
- * What each thread's last Resume went on from. It stays claimed until another run takes over, so a
- * second tap, or the same offer elsewhere on the screen, does not send the message twice.
- */
+/** Each thread's last Resume, so a second tap or the same offer elsewhere does not send twice. */
 const resumeClaimsAtom = Atom.make<Readonly<Record<string, ResumeClaim>>>({}).pipe(Atom.keepAlive);
 
 /** Whether the server can send again a message the agent never received. */
@@ -78,7 +77,7 @@ export function useThreadRunControls(ref: ThreadRef): ThreadRunControls {
     serverEnvironment.configValueAtom(ref.environmentId),
     retriesUnsentRuns,
   );
-  const claim = useAtomValue(resumeClaimsAtom)[threadKey(ref)];
+  const claim = useAtomValue(resumeClaimsAtom)[threadKey(ref)] ?? null;
   if (thread === null) return { ...IDLE, queuedCount };
   const { projection } = thread;
   const runtime = deriveThreadRuntime(projection);
@@ -93,7 +92,7 @@ export function useThreadRunControls(ref: ThreadRef): ThreadRunControls {
     canSteer: workflow?.canPromoteToSteer === true && !runStopRequested(projection, activeRunId),
     canResume: canResumeThread(projection, resumableRunId, workflow?.isHeld === true),
     resumableRunId,
-    resuming: claim !== undefined && claim === (resumableRunId ?? "queue"),
+    resuming: nextResumeStep(projection, resumableRunId, claim).type === "wait",
     queuedCount,
   };
 }
@@ -120,8 +119,14 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
     retriesUnsentRuns(appAtomRegistry.get(serverEnvironment.configValueAtom(ref.environmentId))),
   );
   const key = threadKey(ref);
-  const claim: ResumeClaim = resumableRunId ?? "queue";
-  if (appAtomRegistry.get(resumeClaimsAtom)[key] === claim) return null;
+  const step = nextResumeStep(
+    projection,
+    resumableRunId,
+    appAtomRegistry.get(resumeClaimsAtom)[key] ?? null,
+  );
+  if (step.type === "wait") return null;
+  const messageId = MessageId.make(randomUUID());
+  const claim = { runId: step.type === "continue" ? step.runId : null, messageId };
   appAtomRegistry.set(resumeClaimsAtom, { ...appAtomRegistry.get(resumeClaimsAtom), [key]: claim });
   const workflow = appAtomRegistry.get(environmentThreadDetails.queueWorkflowAtom(ref));
   const command =
@@ -135,21 +140,22 @@ export async function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelec
       runtimeMode: projection.thread.runtimeMode,
       interactionMode: projection.thread.interactionMode,
     },
-    resumableRunId,
+    step,
     queueHeld: workflow?.isHeld === true,
     runtimeMode: projection.thread.runtimeMode,
     interactionMode: projection.thread.interactionMode,
     modelSelection,
-    messageId: MessageId.make(randomUUID()),
+    messageId,
     createdAt: new Date().toISOString(),
     setRuntimeMode: command(threadEnvironment.setRuntimeMode),
     setInteractionMode: command(threadEnvironment.setInteractionMode),
+    cancelQueuedRun: command(threadEnvironment.cancelQueuedRun),
     startTurn: command(threadEnvironment.startTurn),
     resumeQueue: command(threadEnvironment.resumeThreadQueue),
   });
   const { [key]: held, ...rest } = appAtomRegistry.get(resumeClaimsAtom);
-  // A held queue has no run of its own to wait for.
-  if (held === claim && (result._tag === "Failure" || claim === "queue")) {
+  // A queue release has no run of its own to wait for.
+  if (held === claim && (result._tag === "Failure" || claim.runId === null)) {
     appAtomRegistry.set(resumeClaimsAtom, rest);
   }
   return result;

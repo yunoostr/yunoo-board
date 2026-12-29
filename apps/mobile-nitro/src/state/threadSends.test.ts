@@ -8,13 +8,20 @@ const mocks = vi.hoisted(() => ({
   runAtomCommand: vi.fn(),
   resumeThread: vi.fn(),
   resumableRunId: vi.fn(),
+  uuids: 0,
+  runs: [] as Array<{
+    readonly id: string;
+    readonly userMessageId: string;
+    readonly manualContinuationOfRunId: string;
+    readonly status: string;
+  }>,
   config: null as null | {
     readonly environment: { readonly capabilities: { readonly unsentRunRetry: boolean } };
   },
 }));
 
 vi.mock("../i18n/messages.ts", () => ({ m: String }));
-vi.mock("../platform/native.ts", () => ({ randomUUID: () => "uuid" }));
+vi.mock("../platform/native.ts", () => ({ randomUUID: () => `uuid-${++mocks.uuids}` }));
 vi.mock("../ui/uikit.ts", () => ({ alert: mocks.alert }));
 vi.mock("./server.ts", () => ({
   serverEnvironment: { configValueAtom: () => Atom.make(() => mocks.config) },
@@ -22,11 +29,14 @@ vi.mock("./server.ts", () => ({
 vi.mock("./threads.ts", () => ({
   threadEnvironment: {},
   environmentThreadDetails: {
-    threadAtom: () => Atom.make({ projection: { thread: {}, runs: [], turnItems: [] } }),
+    threadAtom: () => Atom.make({ projection: { thread: {}, runs: mocks.runs, turnItems: [] } }),
     queueWorkflowAtom: () => Atom.make(null),
   },
 }));
-vi.mock("@yunoo/client-runtime/state/resume-thread", () => ({ resumeThread: mocks.resumeThread }));
+vi.mock("@yunoo/client-runtime/state/resume-thread", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@yunoo/client-runtime/state/resume-thread")>()),
+  resumeThread: mocks.resumeThread,
+}));
 vi.mock("@yunoo/client-runtime/state/runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@yunoo/client-runtime/state/runtime")>()),
   runAtomCommand: mocks.runAtomCommand,
@@ -76,6 +86,7 @@ const locked = (request: ThreadPendingUserInput) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.config = null;
+  mocks.runs = [];
 });
 
 describe("a question", () => {
@@ -117,6 +128,27 @@ describe("resuming a run", () => {
     mocks.resumableRunId.mockReturnValue(RunId.make("second"));
     await resumeThreadRun(ref, null);
     expect(mocks.resumeThread).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases a continuation held in the queue, and sends again once it is taken out", async () => {
+    mocks.resumeThread.mockResolvedValue(success);
+    mocks.resumableRunId.mockReturnValue(RunId.make("held"));
+    await resumeThreadRun(ref, null);
+    const continuation = {
+      id: "continuation",
+      userMessageId: `uuid-${mocks.uuids}`,
+      manualContinuationOfRunId: "held",
+    };
+    const steps = () => mocks.resumeThread.mock.calls.map(([input]) => input.step.type);
+
+    mocks.runs = [{ ...continuation, status: "queued" }];
+    await resumeThreadRun(ref, null);
+    await resumeThreadRun(ref, null);
+    expect(steps()).toEqual(["continue", "release", "release"]);
+
+    mocks.runs = [{ ...continuation, status: "cancelled" }];
+    await Promise.all([resumeThreadRun(ref, null), resumeThreadRun(ref, null)]);
+    expect(steps()).toEqual(["continue", "release", "release", "continue"]);
   });
 
   it("offers itself again after a failure", async () => {

@@ -154,7 +154,11 @@ import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { useBotHomeContent } from "../bots/bot-home";
-import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
+import {
+  nextResumeStep,
+  type ResumeClaim,
+  resumeThread,
+} from "@yunoo/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,
@@ -844,6 +848,10 @@ function ThreadRouteContent(
     label: "resume queue",
     reportFailure: false,
   });
+  const cancelQueuedContinuation = useAtomCommand(threadEnvironment.cancelQueuedRun, {
+    label: "replace queued continuation",
+    reportFailure: false,
+  });
   const continueThreadRun = useAtomCommand(threadEnvironment.startTurn, {
     label: "continue thread",
     reportFailure: false,
@@ -1184,39 +1192,51 @@ function ThreadRouteContent(
     });
   });
 
-  // The run whose continuation left. It stays claimed until another run takes over, so neither a
-  // second tap nor the composer's own Resume sends the message twice.
-  const resumeClaimRef = useRef<string | null>(null);
-  const [resumeClaim, setResumeClaim] = useState<string | null>(null);
-  const claimResume = (claim: string | null) => {
+  // The last Resume, so neither a second tap nor the composer's own Resume sends the message twice.
+  type Claim = ResumeClaim & { readonly threadKey: string };
+  const resumeClaimRef = useRef<Claim | null>(null);
+  const [resumeClaim, setResumeClaim] = useState<Claim | null>(null);
+  const claimResume = (claim: Claim | null) => {
     resumeClaimRef.current = claim;
     setResumeClaim(claim);
   };
-  const resumeKey = selectedThread
-    ? JSON.stringify([selectedThread.environmentId, selectedThread.id, composer.resumableRunId])
+  const resumeThreadKey = selectedThread
+    ? scopedThreadKey(selectedThread.environmentId, selectedThread.id)
     : null;
+  const resumeStepAfter = (claim: Claim | null) =>
+    nextResumeStep(
+      selectedThreadDetail,
+      composer.resumableRunId,
+      claim?.threadKey === resumeThreadKey ? claim : null,
+    );
   const handleResumeQueue = async () => {
-    if (!selectedThread || missingWorkspace || resumeClaimRef.current === resumeKey) return;
-    claimResume(resumeKey);
+    if (!selectedThread || resumeThreadKey === null || missingWorkspace) return;
+    const step = resumeStepAfter(resumeClaimRef.current);
+    if (step.type === "wait") return;
+    const messageId = MessageId.make(uuidv4());
+    const claim = {
+      threadKey: resumeThreadKey,
+      runId: step.type === "continue" ? step.runId : null,
+      messageId,
+    };
+    claimResume(claim);
     const result = await resumeThread({
       thread: selectedThread,
-      resumableRunId: composer.resumableRunId,
+      step,
       queueHeld: composer.queueHeld,
       runtimeMode: composer.runtimeMode ?? selectedThread.runtimeMode,
       interactionMode: composer.interactionMode ?? selectedThread.interactionMode,
       modelSelection: composer.modelSelection,
-      messageId: MessageId.make(uuidv4()),
+      messageId,
       createdAt: new Date().toISOString(),
       setRuntimeMode: setThreadRuntimeMode,
       setInteractionMode: setThreadInteractionMode,
+      cancelQueuedRun: cancelQueuedContinuation,
       startTurn: continueThreadRun,
       resumeQueue: resumeThreadQueue,
     });
-    // A held queue has no run of its own to wait for.
-    if (
-      resumeClaimRef.current === resumeKey &&
-      (result._tag === "Failure" || composer.resumableRunId === null)
-    ) {
+    // A queue release has no run of its own to wait for.
+    if (resumeClaimRef.current === claim && (result._tag === "Failure" || claim.runId === null)) {
       claimResume(null);
     }
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -1730,7 +1750,7 @@ function ThreadRouteContent(
         resumableRunId={
           composer.canResume && missingWorkspace === null ? composer.resumableRunId : null
         }
-        resuming={resumeClaim !== null && resumeClaim === resumeKey}
+        resuming={resumeStepAfter(resumeClaim).type === "wait"}
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}

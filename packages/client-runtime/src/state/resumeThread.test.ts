@@ -1,14 +1,26 @@
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@yunoo/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  NodeId,
+  type OrchestrationV2RunStatus,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resumeThread } from "./resumeThread.ts";
+import { v2Projection } from "./orchestrationV2TestFixtures.ts";
+import { nextResumeStep, type ResumeClaim, resumeThread } from "./resumeThread.ts";
 
 const runId = RunId.make("run-limited");
+const continueRun = { type: "continue", runId, replaces: [] } as const;
 const failure = AsyncResult.failure(Cause.fail(new Error("not connected")));
 
-function setup(options: { readonly startTurnFails?: boolean } = {}) {
+function setup(
+  options: { readonly startTurnFails?: boolean; readonly cancelFails?: boolean } = {},
+) {
   const calls: Array<{ readonly command: string; readonly input: unknown }> = [];
   const record =
     (command: string, fails = false) =>
@@ -30,6 +42,7 @@ function setup(options: { readonly startTurnFails?: boolean } = {}) {
     createdAt: "2026-10-30T00:00:00.000Z",
     setRuntimeMode: record("setRuntimeMode"),
     setInteractionMode: record("setInteractionMode"),
+    cancelQueuedRun: record("cancelQueuedRun", options.cancelFails),
     startTurn: record("startTurn", options.startTurnFails),
     resumeQueue: record("resumeQueue"),
   } as const;
@@ -39,7 +52,7 @@ function setup(options: { readonly startTurnFails?: boolean } = {}) {
 describe("resumeThread", () => {
   it("continues the limited run before resuming its held queue", async () => {
     const { calls, base } = setup();
-    const result = await resumeThread({ ...base, resumableRunId: runId, queueHeld: true });
+    const result = await resumeThread({ ...base, step: continueRun, queueHeld: true });
 
     expect(result._tag).toBe("Success");
     expect(calls.map((call) => call.command)).toEqual(["startTurn", "resumeQueue"]);
@@ -51,7 +64,7 @@ describe("resumeThread", () => {
 
   it("does not resume the queue when the continuation fails", async () => {
     const { calls, base } = setup({ startTurnFails: true });
-    const result = await resumeThread({ ...base, resumableRunId: runId, queueHeld: true });
+    const result = await resumeThread({ ...base, step: continueRun, queueHeld: true });
 
     expect(result).toBe(failure);
     expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
@@ -63,7 +76,7 @@ describe("resumeThread", () => {
       ...base,
       runtimeMode: "approval-required",
       interactionMode: "plan",
-      resumableRunId: runId,
+      step: continueRun,
       queueHeld: false,
     });
 
@@ -76,8 +89,120 @@ describe("resumeThread", () => {
 
   it("resumes a held queue directly when no run needs continuing", async () => {
     const { calls, base } = setup();
-    await resumeThread({ ...base, resumableRunId: null, queueHeld: true });
+    await resumeThread({ ...base, step: { type: "release" }, queueHeld: true });
 
     expect(calls.map((call) => call.command)).toEqual(["resumeQueue"]);
+  });
+
+  it("takes a queued continuation out before it sends another one", async () => {
+    const replaces = [RunId.make("queued")];
+    const { calls, base } = setup();
+    await resumeThread({ ...base, step: { ...continueRun, replaces }, queueHeld: false });
+    expect(calls.map((call) => call.command)).toEqual(["cancelQueuedRun", "startTurn"]);
+    expect(calls[0]?.input).toEqual({ threadId: "thread", runId: "queued" });
+
+    const refused = setup({ cancelFails: true });
+    const result = await resumeThread({
+      ...refused.base,
+      step: { ...continueRun, replaces },
+      queueHeld: false,
+    });
+    expect(result).toBe(failure);
+    expect(refused.calls.map((call) => call.command)).toEqual(["cancelQueuedRun"]);
+  });
+});
+
+describe("nextResumeStep", () => {
+  const now = v2Projection.updatedAt;
+  const stopped = RunId.make("stopped");
+  const run = (id: string, status: OrchestrationV2RunStatus, continues?: RunId) => ({
+    id: RunId.make(id),
+    threadId: v2Projection.thread.id,
+    ordinal: 1,
+    providerInstanceId: v2Projection.thread.providerInstanceId,
+    modelSelection: v2Projection.thread.modelSelection,
+    providerThreadId: null,
+    userMessageId: MessageId.make(`message-${id}`),
+    rootNodeId: NodeId.make(`root-${id}`),
+    activeAttemptId: null,
+    status,
+    requestedAt: now,
+    startedAt: null,
+    completedAt: null,
+    checkpointId: null,
+    contextHandoffId: null,
+    ...(continues === undefined ? {} : { manualContinuationOfRunId: continues }),
+  });
+  const claim: ResumeClaim = { runId: stopped, messageId: MessageId.make("message-second") };
+  const step = (runs: ReadonlyArray<ReturnType<typeof run>>, held: ResumeClaim | null) =>
+    nextResumeStep({ runs: [...runs], turnItems: [] }, stopped, held);
+  const goOn = { type: "continue", runId: stopped, replaces: [] };
+
+  it("waits from the first tap until the host shows the continuation", () => {
+    const runs = [run("stopped", "interrupted")];
+    expect(step(runs, null)).toEqual(goOn);
+    expect(step(runs, claim)).toEqual({ type: "wait" });
+  });
+
+  it("only releases the queue while the continuation is held in it", () => {
+    const runs = [
+      run("stopped", "interrupted"),
+      { ...run("second", "queued", stopped), queueHeld: true },
+    ];
+    expect(step(runs, claim)).toEqual({ type: "release" });
+    // The same after the app restarted, or on another device.
+    expect(step(runs, null)).toEqual({ type: "release" });
+  });
+
+  it("goes on again once the continuation left the queue", () => {
+    const runs = [run("stopped", "interrupted"), run("second", "cancelled", stopped)];
+    expect(step(runs, claim)).toEqual(goOn);
+  });
+
+  it("still waits when only an older continuation is cancelled", () => {
+    const runs = [run("stopped", "interrupted"), run("first", "cancelled", stopped)];
+    expect(step(runs, null)).toEqual(goOn);
+    expect(step(runs, claim)).toEqual({ type: "wait" });
+  });
+
+  it("replaces a queued continuation that a usage limit keeps in the queue", () => {
+    const limited = run("stopped", "failed");
+    const error = {
+      id: TurnItemId.make("limit"),
+      threadId: v2Projection.thread.id,
+      runId: limited.id,
+      nodeId: limited.rootNodeId,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      type: "error" as const,
+      status: "failed" as const,
+      title: "Usage limit reached",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+      failure: {
+        class: "usage_limit" as const,
+        message: "Plan limit reached",
+        code: null,
+        retryable: null,
+      },
+    };
+    const runs = [limited, run("second", "queued", stopped)];
+    expect(nextResumeStep({ runs, turnItems: [error] }, stopped, null)).toEqual({
+      ...goOn,
+      replaces: ["second"],
+    });
+  });
+
+  it("waits for a queue release to end, and forgets a claim on another run", () => {
+    const release: ResumeClaim = { runId: null, messageId: MessageId.make("release") };
+    expect(nextResumeStep(null, null, null)).toEqual({ type: "release" });
+    expect(nextResumeStep(null, null, release)).toEqual({ type: "wait" });
+    expect(step([run("stopped", "interrupted")], { ...claim, runId: RunId.make("other") })).toEqual(
+      goOn,
+    );
   });
 });
