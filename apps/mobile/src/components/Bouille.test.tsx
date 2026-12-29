@@ -105,6 +105,17 @@ it("stops in the middle of a change when the app leaves the screen", async () =>
   await close();
 });
 
+it("stands at rest once a sheet opens over it in the middle of a change", async () => {
+  const { change, close } = await show({});
+  await pass(100);
+  await change({ state: "waiting" });
+  await pass(80);
+  expect(outline()).not.toBe(at("waiting"));
+  await change({ state: "waiting", visible: false });
+  expect(outline()).toBe(at("waiting"));
+  await close();
+});
+
 it("draws the next bot of a recycled row in its mood, without a change of pose", async () => {
   const { change, close } = await show({ identity: "forge", state: "working" });
   await pass(3000);

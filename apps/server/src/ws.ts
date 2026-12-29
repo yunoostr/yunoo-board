@@ -179,6 +179,7 @@ import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignFiles from "./design/DesignFiles.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -1218,7 +1219,7 @@ const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 // RpcGroup.toLayer derives each handler's requirements by scanning every RPC in
 // the group, so its type cost grows with handlers × RPCs. Near 200 methods that
 // crosses TypeScript's instantiation limit and the layer's requirements degrade to
-// `any`, so the handlers are registered as two disjoint, smaller groups.
+// `any`, so the handlers are registered as three disjoint, smaller groups.
 type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
 const SPLIT_WS_RPC_PREFIXES = [
   "server",
@@ -1227,21 +1228,35 @@ const SPLIT_WS_RPC_PREFIXES = [
   "issueTrackers",
   "provider",
   "orchestration",
+] as const;
+const BOT_WS_RPC_PREFIXES = [
   "bots",
+  "automations",
   "workflows",
   "apps",
   "composio",
+  "mcpApps",
+  "mcpGateway",
+  "mcpServers",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
+type BotWsRpc = Extract<
+  ServerWsRpc,
+  { readonly _tag: `${(typeof BOT_WS_RPC_PREFIXES)[number]}.${string}` }
+>;
+type OtherWsRpc = Exclude<ServerWsRpc, SplitWsRpc | BotWsRpc>;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+const isBotWsRpc = (rpc: ServerWsRpc): rpc is BotWsRpc =>
+  BOT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is OtherWsRpc =>
+  !isSplitWsRpc(rpc) && !isBotWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const BotWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isBotWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: PairingGrantStore.BootstrapCredentialChange | SessionStore.SessionCredentialChange,
@@ -1994,6 +2009,7 @@ export const layerWsRpc = (
       const publicDoor = yield* PublicDoor.PublicDoor;
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
+      const designFiles = yield* DesignFiles.DesignFiles;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3462,6 +3478,8 @@ export const layerWsRpc = (
         [WS_METHODS.pushRegister]: (input) => pushDevices.register(currentSessionId, input),
         [WS_METHODS.pushUnregister]: (input) => pushDevices.unregister(currentSessionId, input),
         [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
+        [WS_METHODS.designSubscribe]: (input) => designFiles.events(input.target),
+        [WS_METHODS.designApply]: (input) => designFiles.apply(input, { type: "owner" }),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,
@@ -5021,10 +5039,11 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
-      return Context.merge(
+      const botHandlers: Pick<typeof handlers, BotWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
+      return Context.mergeAll(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+        yield* BotWsRpcGroup.toHandlers(botHandlers),
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),

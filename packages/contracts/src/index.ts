@@ -74,6 +74,7 @@ export * from "./composio.ts";
 export * from "./inbox.ts";
 export * from "./push.ts";
 export * from "./issues.ts";
+export * from "./design.ts";
 export * from "./linear.ts";
 export * from "./milestones.ts";
 export * from "./workflow.ts";
