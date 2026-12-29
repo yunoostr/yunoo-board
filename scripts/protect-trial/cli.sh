@@ -174,9 +174,9 @@ runuser -u yunoo-bots -- sh -c "echo bots-own >$chat/own.txt"
 on >/dev/null
 out=$(server chat gojo)
 check "turning protection on again while it is on leaves the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt"
-# An off cut short at the password, then on again: the same activation goes on.
+# An off refused the password, then on again: the same activation goes on.
 out=$(as_owner --off)
-check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && [ ! -e $state ] && id yunoo-bots >/dev/null 2>&1"
+check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ -e $state ] && id yunoo-bots >/dev/null 2>&1"
 on >/dev/null
 out=$(server chat gojo)
 check "and on again after it keeps the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt && [ -z \"\$(runuser -u yunoo-bots -- sh -c 'ls -d $chat.aside-* 2>/dev/null')\" ]"
@@ -310,5 +310,48 @@ stand_ins trialgone && yunoo --user trialgone >/dev/null && userdel -r trialgone
 out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
+# An owner whose sudo asks for a password, typed in a terminal as on most servers.
+password=trial-password
+usermod -aG sudo trialowner && echo "trialowner:$password" | chpasswd
+asked=/home/trialowner/protect.out
+# `yunoo protect $1` in a terminal, where the password $2 is typed each time sudo asks, up to $3 times.
+in_terminal() {
+  as_shell ": >$asked"
+  {
+    for time in $(seq 1 "$3"); do
+      for _ in $(seq 1 600); do
+        [ "$(grep -o 'password for trialowner' $asked | wc -l)" -ge "$time" ] && break
+        sleep 0.1
+      done
+      sleep 0.3
+      printf '%s\r' "$2"
+    done
+    for _ in $(seq 1 1200); do
+      grep -q 'TRIAL-2' $asked && break
+      sleep 0.1
+    done
+  } | as_shell "timeout 300 script -qfec '/usr/local/bin/node apps/server/src/bin.ts protect $1; echo TRIAL-\$((1 + 1))' $asked" >/dev/null 2>&1
+  out=$(cat $asked)
+}
+stand_ins trialowner
+in_terminal '' wrong 3
+check "a refused password turns nothing on" "printf '%s' \"\$out\" | grep -q 'incorrect password' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+in_terminal '' $password 1
+check "the password, asked once in the terminal, turns it on" "printf '%s' \"\$out\" | grep -q 'Protection is on' && [ \"\$(grep -o 'password for trialowner' $asked | wc -l)\" -eq 1 ] && as_owner status | grep -q 'This account can start them'"
+kept=$(cat $state)
+in_terminal --off wrong 3
+check "a refused password leaves it on, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ \"\$(cat $state)\" = \"\$kept\" ] && as_owner status | grep -q 'This account can start them'"
+# Another command that changes protection meanwhile: the off stops after the password.
+flock /run/yunoo-protect.lock sleep 60 &
+lock=$!
+sleep 0.5
+out=$(yunoo --off --user trialowner)
+check "an off that fails later leaves it on too, the owner's state as it was" "printf '%s' \"\$out\" | grep -q 'Protection is changing from another command' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ \"\$(cat $state)\" = \"\$kept\" ] && [ \"\$(stat -c %U $state)\" = trialowner ] && as_owner status | grep -q 'This account can start them'"
+pkill -P $lock
+wait $lock 2>/dev/null
+in_terminal --off $password 1
+check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -q 'Protection is off' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+yunoo --off --delete --yes --user trialowner >/dev/null
+
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 60 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 60 checks passed"; exit 1; fi
+if [ "$passed" -eq 65 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 65 checks passed"; exit 1; fi
