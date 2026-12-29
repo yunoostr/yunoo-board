@@ -563,7 +563,28 @@ describe("PushNotifier", () => {
         botId: BotId.make("gone"),
         ask: { type: "approve" },
       } as const;
-      const kept = [command, plan, merge, missing] as const;
+      const app = {
+        ...question("app"),
+        kind: "approval",
+        botId: BotId.make("ada"),
+        requestKind: "mcp-elicitation",
+        command: "The whole call",
+        reason: null,
+        worktreePath: null,
+        runtimeMode: "approval-required",
+        options: [],
+        projectRules: null,
+        appCall: {
+          bot: { id: BotId.make("plume"), name: "Plume" },
+          askers: [],
+          app: { slug: "gmail", name: "Gmail" },
+          account: { label: "dana@example.com" },
+          tool: { name: "GMAIL_SEND_EMAIL", title: "Send email", kind: "write" as const },
+          arguments: { to: "sophie@example.com" },
+        },
+        ask: { type: "approve" },
+      } as const;
+      const kept = [command, plan, merge, missing, app] as const;
       for (const [index] of kept.entries()) yield* inbox.set(kept.slice(0, index + 1));
 
       assert.deepStrictEqual(
@@ -573,6 +594,7 @@ describe("PushNotifier", () => {
           ["Approve the plan for YB-1?", "Approuver le plan de YB-1 ?"],
           ["Merge PR #7?", "Merger la PR #7 ?"],
           ["Let a bot run this command?", "Laisser un bot lancer cette commande ?"],
+          ["Let Plume use Gmail?", "Laisser Plume utiliser Gmail ?"],
         ],
       );
     }).pipe(Effect.provide(storeLayer)),

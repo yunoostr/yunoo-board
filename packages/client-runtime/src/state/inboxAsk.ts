@@ -3,6 +3,8 @@ import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 
+import { appCallName } from "./appCallText.ts";
+
 const RECOMMENDED_MARK = /\s*\(recommended\)/i;
 
 export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(label);
@@ -160,7 +162,12 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
     }
     case "approve":
       return {
-        question: resolve(msg`Let ${{ bot: bot(item.botId) }} run this command?`),
+        question:
+          item.kind === "approval" && item.appCall !== undefined
+            ? resolve(
+                msg`Let ${{ bot: appCallName(item.appCall.bot.name, resolve) }} use ${{ app: appCallName(item.appCall.app.name, resolve) }}?`,
+              )
+            : resolve(msg`Let ${{ bot: bot(item.botId) }} run this command?`),
         primaryLabel: resolve(msg`Allow`),
       };
     case "approve-plan":
@@ -213,7 +220,10 @@ export function inboxRowText(item: InboxItem, question: string) {
       ? [inboxQuestionContext(item, parts), parts.questions[0]?.context ?? null]
           .filter((text) => text !== null)
           .join("\n\n")
-      : item.summary;
+      : // The card says what an app is sent; its text for older clients is not a sentence to read.
+        item.kind === "approval" && item.appCall !== undefined
+        ? ""
+        : item.summary;
   const body = markdownExcerpt(context);
   return { title, excerpt: body === title ? "" : body };
 }

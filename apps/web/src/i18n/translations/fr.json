@@ -26136,5 +26136,121 @@
   "b6bb8608005a77a2": "Étiquette",
   "b7a369bd90dbb793": "Crayon",
   "e9c653d39be29470": "Casquette",
-  "b45ee32b0cbdc39e": "Aucun"
+  "b45ee32b0cbdc39e": "Aucun",
+  "58ed033cca5d7eb0": "De",
+  "b2f269b1a9b7d4af": "À",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Cci",
+  "f585fd5328ae76b1": "Objet",
+  "718a9a9a65b95543": "objet",
+  "0ddd7a5471dc6676": "pièce jointe",
+  "d41ded17b6e901f1": "Message",
+  "5480604f3866a658": "message",
+  "4f06608410c84593": "Titre",
+  "18001126ce90671c": "titre",
+  "94beedcdbfd2c203": "Début",
+  "f4e7f020c66228a1": "Fin",
+  "833fb176baa58b78": "Lieu",
+  "b808c93e449cce89": "lieu",
+  "5cf1a658924eef6c": "Invités",
+  "1ec95d923d911901": "invités",
+  "ddcfd82d4e70c263": "Canal",
+  "33c0029e6b9c6202": "Contenu",
+  "dfef834c53cbf927": "contenu",
+  "cdac87c737cb21ef": [["bot"], " veut envoyer un e-mail"],
+  "07d4b886035cc07a": [["bot"], " veut écrire un brouillon d’e-mail"],
+  "ed41afae9fddd257": [["bot"], " veut envoyer un brouillon d’e-mail"],
+  "e5e10344227aae4a": [
+    "Yunoo ne peut pas montrer ce que dit ce brouillon, ni à qui il part. Lisez-le dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "08ff0db192c7653f": [["bot"], " veut ajouter un événement au calendrier"],
+  "10903d8cfa377706": [
+    "Yunoo ne peut pas montrer de quel événement il s’agit. Regardez-le dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " veut envoyer un message"],
+  "82b10706e303df02": [
+    "Yunoo ne peut pas montrer de quelle page il s’agit. Regardez-la dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " veut ajouter du contenu à une page"],
+  "b6d52a92a542fdf1": [["bot"], " veut répondre à un e-mail"],
+  "6391534b1c14ddaa": [
+    "Yunoo ne peut pas montrer la conversation concernée, ni toutes les personnes qui y sont. Regardez-la dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "9fe554634675bf95": [["bot"], " veut transférer un e-mail"],
+  "7df26178a34d2050": [
+    "Yunoo ne peut pas montrer l’e-mail transféré. Lisez-le dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "4d505b4f44d9988a": [["bot"], " veut modifier un événement du calendrier"],
+  "e6e3985794fe12c7": [["bot"], " veut remplacer un événement du calendrier"],
+  "692d264ec52d8516": [
+    "Yunoo ne peut pas montrer de quel événement il s’agit, et ce que cette carte ne liste pas peut en être effacé. Regardez-le dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "dd43de4a05f2a904": [["bot"], " veut supprimer un événement du calendrier"],
+  "c4a73b015afcdd73": [["bot"], " veut supprimer un message"],
+  "de0a64b5b79b82c6": [
+    "Yunoo ne peut pas montrer de quel message il s’agit. Regardez-le dans ",
+    ["app"],
+    " avant de répondre."
+  ],
+  "f34145007f5c43ab": [["bot"], " veut créer une page"],
+  "eb379c989e0e6b94": "Titre",
+  "88d606e6d183c2e4": "titre",
+  "28706793daa5ccb3": [["bot"], " veut publier un commentaire"],
+  "b8f916164f59c1a5": "Commentaire",
+  "bebf2755903b912a": "(liste vide)",
+  "26c0809759cb684f": [["app"], ", compte ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", compte ", ["account"], ", numéro ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", depuis ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", compte ", ["account"]],
+  "5a1ba0c7748380e1": [["asker"], " l’a demandé à ", ["bot"], "."],
+  "658488e8518e3a5f": [["asker"], " est à l’origine de cette demande."],
+  "848d19102656c534": [["asker"], " n’a pas le droit d’écrire avec ce compte."],
+  "75a12c77d87272b3": [["asker"], " n’a pas le droit de lire ce compte."],
+  "48809f3d1e36e7f9": "Refuser",
+  "db0f11e47810189c": "Autoriser",
+  "b615f2cdc2b7e239": "Envoyer",
+  "0cf5e40a5215b300": "Pour cet e-mail seulement.",
+  "3d96802a6b2b11a7": "Pour ce message seulement.",
+  "d4008fb9aa5f9e34": "Pour cet appel seulement.",
+  "b67625a776b2c185": ["Envoyé vide : ", ["names"]],
+  "32e1a200153d439d": [["bot"], " veut utiliser « ", ["tool"], " »"],
+  "85067ce1fde1c594": ["Laissé vide : ", ["names"]],
+  "0981421ee7f42042": "caractère invisible",
+  "aaff29fb43963845": "retour à la ligne",
+  "4e6638f85d253173": "tabulation",
+  "f7e7b05e22ab6943": ["Laisser ", ["bot"], " utiliser ", ["app"], " ?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texte coupé : encore ", ["hidden"], " caractère."],
+        "other": ["Texte coupé : encore ", ["hidden"], " caractères."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Réduire ", ["field"]],
+  "0f9d046324b36603": ["Tout afficher : ", ["field"]],
+  "6bc7d41e095831d3": "Tout afficher",
+  "75e87e457829b007": "Une lettre de cette adresse ressemble à une autre : ce n’est peut-être pas la bonne personne. Elle est montrée avec son code.",
+  "737fa84a6424c2e6": "Envoyé aussi à l’app, avec ses propres mots",
+  "8d5d552617fb2d40": [
+    "Yunoo ne sait pas avec certitude lequel de vos comptes ",
+    ["app"],
+    " est utilisé."
+  ],
+  "5e66bd513bb7d3f9": "Envoyé à l’app, avec ses propres mots",
+  "17861e61f88936a8": "Rien n’a été envoyé : ce que la carte affichait n’est plus vrai."
 }

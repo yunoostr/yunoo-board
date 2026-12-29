@@ -77,6 +77,15 @@ export function contextCompactionTokenCounts(
   return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
 }
 
+/** What yunoo's own notice says, in the app's language when the client knows its words. */
+export const systemNoticeText = (
+  item: Extract<OrchestrationV2TurnItem, { readonly type: "system_notice" }>,
+  resolve: M,
+) =>
+  item.appCallChanged
+    ? resolve(msg("Nothing was sent: what the card showed is no longer true."))
+    : item.message;
+
 export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
   if (item.status === "cancelled" || item.status === "interrupted")
