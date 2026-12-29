@@ -17,10 +17,12 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   answer looks the same on a slow socket as on a dead one. So a mobile resume, and an unanswered
   request whose host still answers HTTP, connect a replacement beside the socket, and whichever
   answers first wins. There is one replacement at a time, it closes at the socket's next frame, and
-  after a late answer the next one waits longer. A request under way on a socket that is replaced
-  loses its reply, and is not sent again unless its own operation does so. On mobile, a passed
-  probe also keeps shell and thread subscriptions as they are: a socket that answers it has
-  delivered every earlier update.
+  after a late answer the next one waits longer. A network change, a mobile resume or a retry drops
+  a replacement started for a late answer, since the network it is connecting over may be gone. A
+  cut that gives no such signal leaves it to its own timeout. A request under way on a socket that
+  is replaced loses its reply, and is not sent again unless its own operation does so. On mobile, a
+  passed probe also keeps shell and thread subscriptions as they are: a socket that answers it
+  has delivered every earlier update.
 - A refusal stops the retries, with one exception: when another saved address was only out of reach
   and its own access was not refused (`otherRouteUnreachable`), the connection stays `blocked` and
   shows the refusal, but tries again on the usual backoff without publishing `connecting`. A

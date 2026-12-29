@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -795,7 +796,8 @@ describe("EnvironmentSupervisor", () => {
     readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
     readonly checkHost?: (check: number) => ConnectionDriver.RouteCheck;
     readonly awaitingReply?: (attempt: number) => boolean;
-    readonly replacement?: "fails";
+    readonly replacement?: "fails" | "hangs";
+    readonly connectTakes?: Duration.Input;
   }) =>
     Effect.gen(function* () {
       const hostChecks = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -803,7 +805,13 @@ describe("EnvironmentSupervisor", () => {
         prepare:
           options?.replacement === "fails"
             ? failingReplacement
-            : (_attempt, target) => Effect.succeed(preparedFor(target)),
+            : (attempt, target) =>
+                attempt === 2 && options?.replacement === "hangs"
+                  ? // A dead one takes a second to close.
+                    Effect.never.pipe(Effect.onInterrupt(() => Effect.sleep("1 second")))
+                  : Effect.sleep(attempt === 1 ? 0 : (options?.connectTakes ?? 0)).pipe(
+                      Effect.as(preparedFor(target)),
+                    ),
         initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
         probe: options?.probe ?? ((attempt) => (attempt === 1 ? Effect.never : Effect.void)),
         // The first socket is the silent one, so what was sent on it stays unanswered.
@@ -1062,6 +1070,82 @@ describe("EnvironmentSupervisor", () => {
         (state) => state.phase === "connected" && state.generation === 2,
       );
     }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  const SIGNALS_DURING_A_SPARE = [
+    "network-changed",
+    "offline-then-online",
+    "application-active-probe",
+    "application-active-long",
+    "retry",
+  ] as const;
+  const sendSignal = Effect.fnUntraced(function* (
+    signal: (typeof SIGNALS_DURING_A_SPARE)[number],
+    harness: Effect.Success<ReturnType<typeof makeSilentSocketHarness>>,
+    supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
+  ) {
+    if (signal === "retry") return yield* supervisor.retryNow;
+    if (signal !== "offline-then-online") return yield* harness.wake(signal);
+    yield* harness.setNetworkStatus("offline");
+    yield* TestClock.adjust("100 millis");
+    yield* harness.setNetworkStatus("online");
+  });
+  const connectedAgainAfter = Effect.fnUntraced(function* (
+    supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
+  ) {
+    const startedAt = yield* Clock.currentTimeMillis;
+    for (;;) {
+      const state = yield* SubscriptionRef.get(supervisor.state);
+      const waited = (yield* Clock.currentTimeMillis) - startedAt;
+      if ((state.phase === "connected" && state.generation === 2) || waited > 40_000) return waited;
+      yield* TestClock.adjust("50 millis");
+    }
+  });
+  const signalCases = [
+    { route: "LAN", entry: LAN_ENTRY, withinMs: 600 },
+    { route: "remote", entry: REMOTE_ENTRY, withinMs: 2_600 },
+  ].flatMap((route) => SIGNALS_DURING_A_SPARE.map((signal) => ({ ...route, signal })));
+
+  // The signal can mean that the network the spare was connecting over is gone.
+  it.effect.each(signalCases)(
+    "does not wait for a spare that started before $signal ($route)",
+    ({ entry, signal, withinMs }) =>
+      Effect.gen(function* () {
+        const harness = yield* makeSilentSocketHarness({ replacement: "hangs" });
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        yield* TestClock.adjust("2600 millis");
+        expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+        yield* sendSignal(signal, harness, supervisor);
+        expect(yield* connectedAgainAfter(supervisor)).toBeLessThanOrEqual(withinMs);
+        // Lets the dead spare finish closing.
+        yield* TestClock.adjust("1 second");
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each(signalCases)(
+    "repeated signals do not keep restarting a healthy spare: $signal ($route)",
+    ({ entry, signal }) =>
+      Effect.gen(function* () {
+        const harness = yield* makeSilentSocketHarness({ connectTakes: "1 second" });
+        const supervisor = yield* EnvironmentSupervisor.make(entry, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        // The spare is due at 2.5 seconds, so it is about to connect.
+        yield* TestClock.adjust("3400 millis");
+        for (let sent = 0; sent < 12; sent++) {
+          yield* sendSignal(signal, harness, supervisor);
+          yield* TestClock.adjust("200 millis");
+        }
+        expect(yield* connectedAgainAfter(supervisor)).toBeLessThanOrEqual(1_500);
+        // A retry and a long resume also restart a connection attempt, each time they come.
+        if (signal !== "retry" && signal !== "application-active-long") {
+          expect(yield* Ref.get(harness.prepareCount)).toBeLessThanOrEqual(3);
+        }
+      }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("still replaces a socket that dies right after a late answer", () =>

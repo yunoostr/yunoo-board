@@ -1182,6 +1182,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           // This signal decides by itself how soon a replacement connects.
           if (replacementDue !== undefined) yield* Fiber.interrupt(replacementDue);
           replacementDue = undefined;
+          // One under way can be connecting over the network that this signal says is gone.
+          // A dead one takes a second to close, and its successor need not wait for it.
+          if (replacement !== undefined) {
+            yield* closeReplacement(replacement).pipe(Effect.forkDetach({ uninterruptible: true }));
+            replacement = undefined;
+          }
         }
         if (silentSocket !== undefined) {
           recheck = true;
