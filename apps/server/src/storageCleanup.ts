@@ -12,6 +12,7 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type {
+  GitManagerServiceError,
   OrchestrationV2ThreadShell,
   ProjectId,
   ServerSettings,
@@ -1634,7 +1635,13 @@ const make = Effect.gen(function* () {
       });
       return missing.exitCode === 0 && trimAsciiWhitespace(missing.stdout) === "";
     });
-    const pullRequestHeads = new Map<string, ReadonlyMap<string, ReadonlyArray<number>>>();
+    // A failure is kept for the sweep too, or every worktree would wait for the same silent host.
+    const pullRequestHeads = new Map<
+      string,
+      Exit.Exit<ReadonlyMap<string, ReadonlyArray<number>>, GitManagerServiceError>
+    >();
+    // Pull requests found not merged. One merged since is seen by the next sweep.
+    const notMerged = new Set<string>();
     // Commits a merged pull request was found to hold: it cannot stop holding them.
     const mergedCommits = new Set<string>();
     /**
@@ -1648,11 +1655,12 @@ const make = Effect.gen(function* () {
       landing: { readonly branch: string; readonly ref: string },
     ) {
       if (mergedCommits.has(commit)) return true;
-      let heads = pullRequestHeads.get(repositoryCwd);
-      if (heads === undefined) {
-        heads = yield* gitManager.pullRequestHeads({ cwd });
-        pullRequestHeads.set(repositoryCwd, heads);
+      let listed = pullRequestHeads.get(repositoryCwd);
+      if (listed === undefined) {
+        listed = yield* Effect.exit(gitManager.pullRequestHeads({ cwd }));
+        pullRequestHeads.set(repositoryCwd, listed);
       }
+      const heads = yield* listed;
       const candidates = heads.has(commit) ? [commit] : [];
       const landed = yield* git.execute({
         operation: "StorageCleanup.commitLanded",
@@ -1675,6 +1683,8 @@ const make = Effect.gen(function* () {
       }
       for (const head of candidates) {
         for (const number of heads.get(head) ?? []) {
+          const key = `${repositoryCwd}\0${number}`;
+          if (notMerged.has(key)) continue;
           const pullRequest = yield* gitManager.numberedPullRequest({ cwd, number });
           if (
             storageCleanupPullRequestMerged(pullRequest, {
@@ -1687,6 +1697,7 @@ const make = Effect.gen(function* () {
             mergedCommits.add(commit);
             return true;
           }
+          notMerged.add(key);
         }
       }
       return false;

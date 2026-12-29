@@ -366,6 +366,7 @@ const cleanupFixture = (
     let scheduledThreadIds: string[] = [];
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
     let hostAnswers = true;
+    const hostCalls: string[] = [];
     let fullStatusCalls = 0;
     let statusCommands = 0;
     let gitInspections = 0;
@@ -529,7 +530,10 @@ const cleanupFixture = (
         branchPullRequest: (input: { branch: string }) =>
           Effect.sync(() => branchPullRequests[input.branch] ?? null),
         pullRequestHeads: () =>
-          Effect.suspend(() => (hostAnswers ? Effect.void : Effect.fail(hostFailure))).pipe(
+          Effect.suspend(() => {
+            hostCalls.push("heads");
+            return hostAnswers ? Effect.void : Effect.fail(hostFailure);
+          }).pipe(
             Effect.map(
               () =>
                 new Map(
@@ -541,11 +545,12 @@ const cleanupFixture = (
             ),
           ),
         numberedPullRequest: (input: { number: number }) =>
-          Effect.sync(() =>
-            Object.values(branchPullRequests).find(
+          Effect.sync(() => {
+            hostCalls.push(`#${input.number}`);
+            return Object.values(branchPullRequests).find(
               (pullRequest) => pullRequest.number === input.number,
-            ),
-          ),
+            );
+          }),
       } as unknown as GitManager.GitManager["Service"]),
       Effect.provideService(TerminalManager.TerminalManager, {
         listMetadata: Effect.sync(() => terminals),
@@ -616,6 +621,7 @@ const cleanupFixture = (
       setThreads: (next: typeof threads) => {
         threads = next;
       },
+      hostCalls,
       stopHost: () => {
         hostAnswers = false;
       },
@@ -3484,6 +3490,34 @@ describe("unsent work guard", () => {
           outcome: "kept",
           reason: expect.stringContaining("Could not check that its commits are pushed"),
         });
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["a host that does not answer", ["heads"]],
+    ["a pull request that is not merged", ["heads", "#7"]],
+  ] as const)("asks about %s once for every copy in one cleanup", ([state, calls]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { fs, worktree, command, hostCalls } = fixture;
+        const { second } = yield* squashMerged(fixture);
+        const other = `${worktree}-other`;
+        yield* command(worktree, ["worktree", "add", "-b", "other", other, second]);
+        fixture.setThreads([
+          shell({ branch: "feature", worktreePath: worktree }),
+          { ...shell({ branch: "other", worktreePath: other }), id: ThreadId.make("other") },
+        ]);
+        fixture.setBranchPullRequests({ work: pullRequest(second, { state: "open" }) });
+        if (state.startsWith("a host")) fixture.stopHost();
+        for (const _cleanup of ["first", "second"]) {
+          hostCalls.length = 0;
+          const report = yield* fixture.service.runNow;
+          expect(report.entries.map(({ outcome }) => outcome)).toEqual(["kept", "kept"]);
+          expect(hostCalls).toEqual(calls);
+        }
+        expect(yield* fs.exists(other)).toBe(true);
       }),
     ),
   );
