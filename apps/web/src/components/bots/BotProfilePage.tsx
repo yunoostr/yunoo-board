@@ -50,6 +50,7 @@ import {
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { firstBotProjectId } from "../settings/scheduledTasksSettings.logic";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
+import { BotAppsRow } from "./BotAppsRow";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
@@ -206,6 +207,7 @@ function ProfileTab({
               ))}
         </span>
       </div>
+      <BotAppsRow environmentId={environmentId} bot={bot} />
     </div>
   );
 }
