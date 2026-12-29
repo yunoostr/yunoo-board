@@ -5,6 +5,7 @@ import {
 } from "@yunoo/client-runtime/search-query-history";
 
 import { subscribeLocalStorageKey } from "./hooks/useLocalStorage";
+import { readSignedOutEnvironmentId } from "./signedOut";
 
 const STORAGE_KEY = "yunoo:thread-search-history:v1";
 let lastStoredValue: string | null | undefined;
@@ -25,6 +26,7 @@ function readQueries(fallback: ReadonlyArray<string>): ReadonlyArray<string> {
 }
 
 function persistQueries(queries: ReadonlyArray<string>) {
+  if (readSignedOutEnvironmentId() !== null) return;
   try {
     const raw = JSON.stringify({ state: { queries }, version: 0 });
     window.localStorage.setItem(STORAGE_KEY, raw);

@@ -5,6 +5,8 @@ import {
   type ThumbnailFit,
 } from "@yunoo/client-runtime/project-favicon-cache";
 
+import { readSignedOutEnvironmentId } from "../signedOut";
+
 const DATABASE_NAME = "yunoo:project-favicons";
 const DATABASE_VERSION = 2;
 const STORE_NAME = "images";
@@ -143,7 +145,9 @@ export const openProjectFaviconCache = () =>
     storage: {
       list: async () => (await withStore("readonly", (store) => store.getAll())) ?? [],
       put: async (key, entry) => {
-        await withStore("readwrite", (store) => store.put(entry, key));
+        await withStore("readwrite", (store) => {
+          if (readSignedOutEnvironmentId() !== entry.environmentId) return store.put(entry, key);
+        });
       },
       remove: async (key) => {
         await withStore("readwrite", (store) => store.delete(key));

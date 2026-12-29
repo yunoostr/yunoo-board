@@ -24,6 +24,11 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.
+- The web app has no sign-out button: its own server stops accepting the browser's session, and the
+  next page load finds out. [signOutCleanup.ts](../../apps/web/src/state/signOutCleanup.ts) then
+  clears that environment's caches in every open tab, and `yunoo:signed-out` in localStorage keeps
+  all tabs from saving more until the browser is paired again. Settings and unsent drafts stay.
+  Anything new that keeps the account's data in the browser must check that marker before it writes.
 
 ## HTTP authorization vs. socket lifetime
 
