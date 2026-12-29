@@ -400,7 +400,7 @@ export function BotTaskComposer(props: {
       onReconnectEnvironment={() => onReconnectEnvironment(environmentId)}
       canSwitchThreadProvider={false}
       onRespondToApproval={async () => {}}
-      onSelectUserInputOption={() => {}}
+      onSelectUserInputOption={() => false}
       onChangeUserInputCustomAnswer={() => {}}
       onSubmitUserInput={async () => {}}
       onDismissUserInput={async () => {}}

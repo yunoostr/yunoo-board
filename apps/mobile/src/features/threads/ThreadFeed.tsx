@@ -265,6 +265,7 @@ import {
   feedEntryHistoryEndOrdinal,
   threadFeedCompactionLabels,
   failedFeedRunIds,
+  feedRowOutcome,
   deriveThreadFeedPresentation,
   threadFeedRunIsUnsettled,
   isContextCompactionActivityGroup,
@@ -280,6 +281,7 @@ import {
   terminalReplyIds,
   threadFeedEntryMatchesSource,
 } from "@yunoo/client-runtime/work-log/thread-feed";
+import type { ReplyParts } from "@yunoo/client-runtime/reply-deliverables";
 import {
   arrangeThreadFeed,
   LIVE_STATUS_ROW_ID,
@@ -321,6 +323,8 @@ import {
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { ThreadLiveStatusRow } from "./ThreadLiveStatusRow";
+import { NO_RESUME, ThreadOutcomeRow, type ThreadResume } from "./ThreadOutcomeRow";
+import { answeredQuestion, ThreadQuestionExchange } from "./ThreadQuestionExchange";
 import { ReplyWorkToggle, RunFoldButton } from "./ThreadWorkFold";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
@@ -340,6 +344,7 @@ import {
   workspaceLinkLookupQuery,
 } from "@yunoo/client-runtime/workspace-basename-lookup";
 import {
+  useEnvironmentServerConfig,
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
   useLiveThreadLinkLabels,
@@ -374,7 +379,8 @@ import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
-import { useFileChipShare } from "./useFileChipShare";
+import { replyPartsOf, ThreadReplyDeliverables } from "./ThreadReplyDeliverables";
+import { useFileChipShare, useFileShare } from "./useFileChipShare";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useOpenThreadLink } from "./useOpenThreadLink";
 import {
@@ -469,6 +475,7 @@ export interface ThreadFeedProps {
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
+  readonly resume?: ThreadResume;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
@@ -2013,6 +2020,7 @@ function renderFeedEntry(
     | "threadId"
     | "botId"
     | "awaitingUser"
+    | "resume"
     | "workspaceRoot"
     | "worktreeSetup"
   > & {
@@ -2022,6 +2030,8 @@ function renderFeedEntry(
     readonly onOpenSetupDetails: () => void;
     /** The sent message the live line speaks for. */
     readonly sendingMessageId: string | null;
+    /** The error or stop on the conversation's last line. */
+    readonly closingOutcomeId: string | null;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -2042,6 +2052,9 @@ function renderFeedEntry(
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
+    /** Where replies name files from; null while files stay links, as on an older server. */
+    readonly deliverablesCwd: string | null;
+    readonly onShareFile: ReturnType<typeof useFileShare>;
     readonly renderMarkdownImage: MarkdownImageRenderer;
     readonly renderViewedImage: MarkdownImageRenderer;
     readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
@@ -2127,20 +2140,56 @@ function renderFeedEntry(
     );
   }
 
-  if (entry.type === "sent-message") {
-    return (
-      <View className="mb-1 px-1">
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+  const renderDeliverables = (
+    { deliverables }: ReplyParts,
+    reply: OrchestrationV2ProjectedTurnItem | undefined,
+  ) =>
+    deliverables.length === 0 || props.deliverablesCwd === null ? null : (
+      <ThreadReplyDeliverables
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        cwd={props.deliverablesCwd}
+        deliverables={deliverables}
+        reply={
+          reply === undefined
+            ? null
+            : { sourceThreadId: reply.sourceThreadId, sourceItemId: reply.sourceItemId }
+        }
+        onShareFile={props.onShareFile}
+        onOpenPullRequest={props.markdownLinkHandlers.onLinkPress}
+        renderLink={(markdown) => (
           <AssistantMarkdownContent
-            markdown={entry.text}
+            markdown={markdown}
             environmentId={props.environmentId}
             markdownStyles={markdownStyles.assistant}
             linkHandlers={props.markdownLinkHandlers}
+            {...(reply === undefined ? {} : { reply })}
             onUseArtifactTemplate={props.onUseArtifactTemplate}
             renderImage={props.renderMarkdownImage}
             skills={props.skills}
           />
-        </MarkdownImageAvailableWidthContext>
+        )}
+      />
+    );
+
+  if (entry.type === "sent-message") {
+    const parts = replyPartsOf(entry, entry.text, props.deliverablesCwd);
+    return (
+      <View className="mb-1 px-1">
+        {parts.body === "" ? null : (
+          <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+            <AssistantMarkdownContent
+              markdown={parts.body}
+              environmentId={props.environmentId}
+              markdownStyles={markdownStyles.assistant}
+              linkHandlers={props.markdownLinkHandlers}
+              onUseArtifactTemplate={props.onUseArtifactTemplate}
+              renderImage={props.renderMarkdownImage}
+              skills={props.skills}
+            />
+          </MarkdownImageAvailableWidthContext>
+        )}
+        {renderDeliverables(parts, undefined)}
       </View>
     );
   }
@@ -2696,6 +2745,12 @@ function renderFeedEntry(
       return null;
     }
 
+    // Copying, sharing and reading aloud keep the whole reply.
+    const parts = replyPartsOf(
+      message,
+      renderedText,
+      message.role === "assistant" && !message.streaming ? props.deliverablesCwd : null,
+    );
     const readAloudId = `${props.environmentId}:${props.threadId}:${message.id}`;
     const enterAnimated = isFreshTimestamp(message.createdAt);
     return (
@@ -2704,14 +2759,14 @@ function renderFeedEntry(
           showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
             ? "mb-5 px-1"
             : "mb-1 px-1",
-          hasWideBlock && "w-full",
+          (hasWideBlock || parts.deliverables.length > 0) && "w-full",
         )}
         {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
       >
-        {renderedText.trim().length > 0 ? (
+        {parts.body.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
             <AssistantMarkdownContent
-              markdown={renderedText}
+              markdown={parts.body}
               environmentId={props.environmentId}
               citationSource={{ threadId: props.threadId, messageId: message.id }}
               onCiteAssistantText={props.onCiteAssistantText}
@@ -2726,6 +2781,7 @@ function renderFeedEntry(
             />
           </MarkdownImageAvailableWidthContext>
         ) : null}
+        {renderDeliverables(parts, message.projectedItem)}
         <MessageAttachmentList
           attachments={attachments}
           environmentId={props.environmentId}
@@ -2774,6 +2830,49 @@ function renderFeedEntry(
           <View className="mt-1 flex-row flex-wrap items-center gap-1">{workToggle}</View>
         ) : null}
       </Animated.View>
+    );
+  }
+
+  const outcome = feedRowOutcome(entry);
+  if (outcome !== null) {
+    return (
+      <ThreadOutcomeRow
+        key={outcome.id}
+        environmentId={props.environmentId}
+        activity={outcome}
+        botId={props.botId}
+        closing={props.closingOutcomeId === outcome.id}
+        nothingAbove={entry.nothingAbove === true}
+        resume={props.resume ?? NO_RESUME}
+        copied={props.copiedRowId === outcome.id}
+        expanded={props.expandedWorkRows[outcome.id] ?? false}
+        onToggle={() => props.onToggleToolRow(outcome.id, entry.id)}
+        onCopy={() =>
+          props.onCopyWorkRow({
+            row: outcome,
+            fetchedItem: null,
+            isRead: false,
+            fetchTurnItem: () => Promise.resolve(null),
+          })
+        }
+      />
+    );
+  }
+
+  const question = answeredQuestion(entry.activities[0]);
+  if (question !== null) {
+    return (
+      <ThreadQuestionExchange
+        key={question.activity.id}
+        environmentId={props.environmentId}
+        item={question.item}
+        answer={question.answer}
+        time={props.formatMessageTime(question.activity.createdAt)}
+        bubbleColor={userBubbleColor}
+        bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
+        textStyle={markdownStyles.assistant.nativeTextStyle}
+        onLinkPress={props.markdownLinkHandlers.onLinkPress}
+      />
     );
   }
 
@@ -3360,6 +3459,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     fileShareSourceIdentifier,
     showSavedToPhotos,
   );
+  const onShareFile = useFileShare(props.environmentId, fileShareSourceIdentifier);
+  const serverConfig = useEnvironmentServerConfig(props.environmentId);
+  // Until the server has said what it can do, take it that it can: a reopened conversation would
+  // otherwise show links first and move once the rows replace them.
+  const deliverablesCwd =
+    serverConfig === null || serverConfig.environment.capabilities.workspaceFileDownloads === true
+      ? (props.workspaceRoot ?? null)
+      : null;
   const horizontalPadding = splitLayout ? 20 : 16;
   const contentLeftInset = props.contentSideInsets?.left ?? 0;
   const contentRightInset = props.contentSideInsets?.right ?? 0;
@@ -4022,6 +4129,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const sendingMessageId =
     presentedFeed.findLast((entry) => entry.type === "live-status")?.sendingMessageId ?? null;
+  const lastRow = presentedFeed.at(-1);
+  const closingOutcomeId = lastRow === undefined ? null : (feedRowOutcome(lastRow)?.id ?? null);
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
@@ -4554,7 +4663,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const onToggleToolRow = (rowId: string, anchorKey: string, groupId?: string) => {
-    preserveDisclosurePosition(anchorKey, true);
+    // The conversation's last line opens downwards: the list follows its end, so it shows.
+    if (rowId !== closingOutcomeId) preserveDisclosurePosition(anchorKey, true);
     toggleWorkRow(rowId, groupId);
   };
 
@@ -4631,7 +4741,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         }
         return entry.activities.some(
           (activity) => activity.prominent || expandedWorkRows[activity.id],
-        )
+        ) ||
+          feedRowOutcome(entry) !== null ||
+          answeredQuestion(entry.activities[0]) !== null
           ? undefined
           : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
       default:
@@ -4759,6 +4871,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             setupChipRowId,
             botId: props.botId,
             awaitingUser: props.awaitingUser,
+            resume: props.resume,
+            closingOutcomeId,
             latestRunFailed: props.latestRun?.status === "failed",
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
@@ -4785,6 +4899,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,
+            deliverablesCwd,
+            onShareFile,
             renderMarkdownImage,
             renderViewedImage,
             renderReasoning,
@@ -4873,6 +4989,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             viewabilityConfig={THREAD_MEDIA_VIEWABILITY_CONFIG}
             keyExtractor={(entry) => entry.id}
             getItemType={(entry) => {
+              if (feedRowOutcome(entry) !== null) return "outcome";
+              if (entry.type === "activity-group" && answeredQuestion(entry.activities[0]) !== null)
+                return "question";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
               if (

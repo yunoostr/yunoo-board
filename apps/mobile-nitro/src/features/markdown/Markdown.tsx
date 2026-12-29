@@ -20,7 +20,12 @@ import {
   markdownParts,
   markdownWithMultilineFileLinks,
 } from "./markdownDocument.ts";
-import { fileLinkColor, markdownStyleJson, type MarkdownStyleVariant } from "./markdownStyle.ts";
+import {
+  fileLinkColor,
+  isQuestionVariant,
+  markdownStyleJson,
+  type MarkdownStyleVariant,
+} from "./markdownStyle.ts";
 
 interface NativeMarkdownProps extends SharedViewProps {
   markdown?: string;
@@ -269,7 +274,7 @@ const MarkdownText = memo(function MarkdownText(props: {
       linkMenusJson={props.linkMenusJson ?? ""}
       hugsContent={props.variant === "userBubble"}
       // apps/mobile's `preserveSoftBreaks`: a line break the user typed stays a line break.
-      preserveSoftBreaks={props.variant === "userBubble"}
+      preserveSoftBreaks={props.variant === "userBubble" || isQuestionVariant(props.variant)}
       literalMath={props.variant === "userBubble"}
       blockSlotsJson={props.blockSlotsJson ?? ""}
       markdown={preparedText}
