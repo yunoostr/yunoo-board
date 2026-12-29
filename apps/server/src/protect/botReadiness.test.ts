@@ -25,7 +25,12 @@ const providerInstances = {
       homePath: "/home/owner/FAKE-CONTENT",
       autoCompactWindow: "300000",
       customModels: ["some-model"],
+      idleCompaction: "off",
     },
+  },
+  [ProviderInstanceId.make("compacts")]: {
+    ...instance("claudeAgent"),
+    config: { idleCompaction: "off" },
   },
   [ProviderInstanceId.make("work")]: instance("claudeAgent", [
     variable("ANTHROPIC_BASE_URL", "https://proxy.example.invalid"),
@@ -89,7 +94,13 @@ describe("botReadiness", () => {
 
   it("names the settings a bot that starts goes without, never what they hold", () => {
     const readiness = botReadiness(
-      [bot("on-set", "set"), bot("on-codex", "plain"), bot("on-claude", "claudeAgent")],
+      [
+        bot("on-set", "set"),
+        bot("on-codex", "plain"),
+        bot("on-claude", "claudeAgent"),
+        // The one setting besides the models that a protected bot keeps.
+        bot("on-compacts", "compacts"),
+      ],
       { providerInstances, defaultModelSelection: null },
     );
     assert.deepStrictEqual(
@@ -98,6 +109,7 @@ describe("botReadiness", () => {
         ["on-set", undefined, ["home folder", "launch arguments", "auto-compact"]],
         ["on-codex", undefined, ["variables"]],
         ["on-claude", undefined, []],
+        ["on-compacts", undefined, []],
       ],
     );
   });

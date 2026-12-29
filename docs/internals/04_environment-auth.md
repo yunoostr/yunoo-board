@@ -261,10 +261,12 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   fails the task with its reason otherwise; a bot's thread never falls back to the owner's
   account, in either adapter. The agent starts in a session of its own, without a terminal, and
   with an empty environment plus the variables Yunoo set for it and locale and terminal ones.
-  Of its provider's settings it takes the models named there and nothing else
+  Of its provider's settings it takes the models named there and when Yunoo compacts an idle
+  conversation (`idleCompaction`, which Yunoo acts on itself and reads live), and nothing else
   ([`botsProvider.ts`](../../apps/server/src/protect/botsProvider.ts)): each adapter opens
   protected bots' sessions (`openBotsSession`) from its defaults plus that written list, so a
-  setting added later stays out until it is added there.
+  setting added later stays out until it is added there. When a protected bot reaches a usage
+  limit, the owner's hub isn't asked when it ends.
   No value travels on a command line or through sudo, which writes down both: the values come on
   descriptor 5, and inline `--settings` and `--mcp-config` become files only the bots' account
   reads, deleted with the run; a stop also deletes those any run left without a process.

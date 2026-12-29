@@ -39,15 +39,15 @@ export const blockedInstance = (
 };
 
 // Settings of a provider that a protected bot goes without (see botsProvider.ts), as Settings
-// names them; undefined for the two it takes and for Yunoo's own note of how it set Codex up.
+// names them; undefined for those it takes and for Yunoo's own note of how it set Codex up.
 const CLAUDE_SETTINGS: Readonly<Record<keyof ClaudeSettings, string | undefined>> = {
   enabled: undefined,
   customModels: undefined,
+  idleCompaction: undefined,
   binaryPath: "binary path",
   homePath: "home folder",
   launchArgs: "launch arguments",
   autoCompactWindow: "auto-compact",
-  idleCompaction: "idle compaction",
 };
 const CODEX_SETTINGS: Readonly<Record<keyof CodexSettings, string | undefined>> = {
   enabled: undefined,

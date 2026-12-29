@@ -236,7 +236,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
       leftOut.length === 0
         ? []
         : [
-            "With protection, bots take only the model from Providers. These settings there don't apply to them:",
+            "With protection, bots take only the model and idle compaction from Providers. These settings there don't apply to them:",
             ...leftOut,
           ],
   };

@@ -46,7 +46,7 @@ check "an administrator must name the account" "printf '%s' \"\$out\" | grep -q 
 out=$(unshare -n /usr/local/bin/node apps/server/src/bin.ts protect --user trialowner 2>&1)
 check "without a network, it says so and changes nothing" "printf '%s' \"\$out\" | grep -q 'Nothing changed: try again later' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ] && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect /var/tmp/yunoo-agents-* 2>/dev/null)\" ]"
 # Bots protection stops: one on another agent, one whose provider holds a key, saved as a secret.
-# And one that starts without its provider's launch arguments.
+# And one that starts without its provider's launch arguments, but with its idle compaction.
 as_shell "mkdir -p /home/trialowner/.yunoo/userdata/bot-settings"
 bot_on() {
   as_shell "mkdir -p /home/trialowner/.yunoo/bots/$1 && echo '{\"name\":\"$1\"}' >/home/trialowner/.yunoo/bots/$1/bot.json && echo '{\"model\":{\"instanceId\":\"$2\",\"model\":\"m\"}}' >/home/trialowner/.yunoo/userdata/bot-settings/$1.json"
@@ -55,7 +55,7 @@ bot_on on-claude claudeAgent
 bot_on on-omp omp
 bot_on on-key work
 bot_on on-args args
-as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"\",\"sensitive\":true,\"valueRedacted\":true}]},\"args\":{\"driver\":\"claudeAgent\",\"config\":{\"launchArgs\":\"--settings FAKE-KEY-1\"}}}}' >/home/trialowner/.yunoo/userdata/settings.json"
+as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"\",\"sensitive\":true,\"valueRedacted\":true}]},\"args\":{\"driver\":\"claudeAgent\",\"config\":{\"launchArgs\":\"--settings FAKE-KEY-1\",\"idleCompaction\":\"off\"}}}}' >/home/trialowner/.yunoo/userdata/settings.json"
 # The agents themselves, from their publishers.
 out=$(yunoo --user trialowner)
 check "an administrator turns it on for the owner" "printf '%s' \"\$out\" | grep -q 'Protection is on' && id yunoo-bots >/dev/null 2>&1"

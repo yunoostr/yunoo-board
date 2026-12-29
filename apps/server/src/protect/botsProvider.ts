@@ -1,6 +1,7 @@
 /**
- * What a protected bot's agent takes from its provider in Settings: the models named there. Every
- * other setting, now or later, is the owner's and stays out unless it is added here.
+ * What a protected bot's agent takes from its provider in Settings: the models named there, and
+ * when Yunoo compacts an idle conversation, which Yunoo also reads as it does so. Every other
+ * setting, now or later, is the owner's and stays out unless it is added here.
  */
 import type { ClaudeSettings, CodexSettings } from "@yunoo/contracts";
 import type { ProviderAdapterV2 } from "@yunoo/provider-core/server/ProviderAdapter";
@@ -13,8 +14,18 @@ import { botsProgram } from "./BotAccount.ts";
 export const botsSettings = <Settings extends ClaudeSettings | CodexSettings>(
   driver: string,
   defaults: Settings,
-  { enabled, customModels }: Pick<Settings, "enabled" | "customModels">,
-): Settings => ({ ...defaults, enabled, customModels, binaryPath: botsProgram(driver) });
+  {
+    enabled,
+    customModels,
+    idleCompaction,
+  }: Pick<Settings, "enabled" | "customModels"> & Partial<Pick<ClaudeSettings, "idleCompaction">>,
+): Settings => ({
+  ...defaults,
+  enabled,
+  customModels,
+  ...(idleCompaction === undefined ? {} : { idleCompaction }),
+  binaryPath: botsProgram(driver),
+});
 
 /**
  * The environment to start from for a protected bot's agent: the server's, without the instance's

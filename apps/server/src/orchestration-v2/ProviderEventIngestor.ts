@@ -22,12 +22,14 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@yunoo/shared/AgentScope";
 import { modelSelectionsEqual } from "@yunoo/shared/model";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as EventSink from "./EventSink.ts";
@@ -252,6 +254,9 @@ export const layer: Layer.Layer<
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitResets = yield* UsageLimitResetFallback;
+    const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+    const isProtectedBot = (threadId: ThreadId) =>
+      Option.isSome(botAccount) && botAccount.value.bound(threadId);
     const scope = yield* Effect.scope;
 
     const makeDomainEvent =
@@ -697,8 +702,11 @@ export const layer: Layer.Layer<
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
                 : input.event.failure;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
+              // Not for a protected bot: the hub is the owner's, and the bot doesn't go through it.
               const endpoint =
-                reported.class === "usage_limit" && reported.resetAt == null
+                reported.class === "usage_limit" &&
+                reported.resetAt == null &&
+                !isProtectedBot(input.threadId)
                   ? (yield* Effect.flatMap(
                       instances.getInstance(input.providerInstanceId),
                       (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,

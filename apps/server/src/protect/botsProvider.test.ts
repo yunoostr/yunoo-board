@@ -4,6 +4,7 @@ import { assert, it } from "@effect/vitest";
 import {
   ClaudeSettings,
   CodexSettings,
+  DEFAULT_SERVER_SETTINGS,
   MessageId,
   type ModelSelection,
   NodeId,
@@ -11,8 +12,10 @@ import {
   type OrchestrationV2ProviderThread,
   ProjectId,
   type ResolvedProviderInstanceEnvironment,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
+  resolveIdleCompaction,
   RunAttemptId,
   RunId,
   ThreadId,
@@ -26,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -38,6 +42,9 @@ import * as AgentScopeLive from "../process/agentScope.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as BotAccount from "./BotAccount.ts";
+import { botsSettings } from "./botsProvider.ts";
+
+const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 /** In every setting of the owner's below, so any of them that gets through shows. */
 const OWNERS = "owners-own";
@@ -293,22 +300,42 @@ const codex = (isProtected: boolean) =>
 
 const platform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 
-it.live(
-  "gives a protected bot's Claude Code nothing of its provider's settings but the model",
-  () =>
-    Effect.gen(function* () {
-      const [call, owners] = yield* Effect.all([claude(true), claude(false)], { concurrency: 2 });
-      assert.include(call, BotAccount.botsProgram("claudeAgent"));
-      assert.include(call, "claude-own-model");
-      assert.include(call, "Hello.");
-      assert.notInclude(call, OWNERS);
-      assert.notInclude(call, "333333");
-      // The same settings do reach the owner's own.
-      for (const text of ["ANTHROPIC_API_KEY", `SOME_SECRET=${OWNERS}`, "333333"]) {
-        assert.include(owners, text);
-      }
-    }).pipe(Effect.scoped, Effect.provide(platform)),
+it.live("gives a protected bot's Claude Code none of the owner's settings but the model", () =>
+  Effect.gen(function* () {
+    const [call, owners] = yield* Effect.all([claude(true), claude(false)], { concurrency: 2 });
+    assert.include(call, BotAccount.botsProgram("claudeAgent"));
+    assert.include(call, "claude-own-model");
+    assert.include(call, "Hello.");
+    assert.notInclude(call, OWNERS);
+    assert.notInclude(call, "333333");
+    // The same settings do reach the owner's own.
+    for (const text of ["ANTHROPIC_API_KEY", `SOME_SECRET=${OWNERS}`, "333333"]) {
+      assert.include(owners, text);
+    }
+  }).pipe(Effect.scoped, Effect.provide(platform)),
 );
+
+it("keeps when Yunoo compacts a protected bot's idle conversation, as Yunoo reads it live", () => {
+  const instanceId = ProviderInstanceId.make("work");
+  const config = { idleCompaction: "off" } as const;
+  const defaults = decodeClaudeSettings({});
+  const owners = { ...defaults, ...config, launchArgs: OWNERS };
+  const { idleCompaction, ...others } = botsSettings("claudeAgent", defaults, owners);
+  assert.equal(idleCompaction, "off");
+  assert.equal(
+    idleCompaction,
+    resolveIdleCompaction(
+      {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: {
+          [instanceId]: { driver: ProviderDriverKind.make("claudeAgent"), config },
+        },
+      },
+      instanceId,
+    ),
+  );
+  assert.notInclude(JSON.stringify(others), OWNERS);
+});
 
 it.live("gives a protected bot's Codex none of its provider's settings", () =>
   Effect.gen(function* () {
