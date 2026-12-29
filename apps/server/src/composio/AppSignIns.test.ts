@@ -898,3 +898,98 @@ it.effect(
     }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
   },
 );
+
+const named = Effect.gen(function* () {
+  const read = yield* (yield* ComposioClient.ComposioClient).accounts;
+  return read.accounts
+    .filter((account) => account.status !== "connecting")
+    .map((account) => [account.id, account.label]);
+});
+/** Connects again an account that has a name. */
+const again = Effect.fn(function* (fake: FakeComposio) {
+  fake.accounts.find((account) => account.id === OLD)!.alias = "Bureau";
+  yield* (yield* AppSignIns.AppSignIns).start({ app: "notion", replaces: OLD });
+  status(fake, "ca_new1", "ACTIVE");
+});
+
+it.effect("keeps the name of an account connected again, at Composio too", () => {
+  const fake = expired();
+  return Effect.gen(function* () {
+    yield* again(fake);
+    // The former account is still there: the name shows already, and Composio cannot take it.
+    fake.before = (route) => {
+      fake.failure =
+        route === `DELETE /connected_accounts/${OLD}` ? { status: 503, code: 0 } : null;
+    };
+    yield* pass("2 seconds");
+    assert.deepStrictEqual(yield* named, [["ca_new1", "Bureau"]]);
+    assert.strictEqual(fake.accounts.find(({ id }) => id === "ca_new1")?.alias, undefined);
+    fake.before = () => {};
+    fake.failure = null;
+    yield* pass("62 seconds");
+    assert.deepStrictEqual(fake.deleted, [OLD]);
+    assert.strictEqual(fake.accounts.find(({ id }) => id === "ca_new1")?.alias, "Bureau");
+    assert.deepStrictEqual(yield* named, [["ca_new1", "Bureau"]]);
+    assert.deepStrictEqual(yield* (yield* ComposioClient.ComposioClient).pending, []);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect("gives the name back after a stop between the deletion and the new name", () => {
+  const fake = expired();
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      yield* again(fake);
+      fake.before = (route) => {
+        fake.failure = route.startsWith("PATCH") ? { status: 503, code: 0 } : null;
+      };
+      yield* pass("2 seconds");
+      assert.deepStrictEqual(fake.deleted, [OLD]);
+      assert.deepStrictEqual(yield* named, [["ca_new1", "Bureau"]]);
+    }).pipe(Effect.provide(server()));
+    fake.before = () => {};
+    fake.failure = null;
+    yield* Effect.gen(function* () {
+      yield* pass("1 second");
+      assert.strictEqual(fake.accounts.find(({ id }) => id === "ca_new1")?.alias, "Bureau");
+    }).pipe(Effect.provide(server()));
+  }).pipe(Effect.provide(lasting(fake)));
+});
+
+it.effect("leaves a name another account took, and one the person chose since", () => {
+  const fake = expired();
+  return Effect.gen(function* () {
+    const { pending } = yield* ComposioClient.ComposioClient;
+    yield* again(fake);
+    fake.before = (route) => {
+      if (route !== `DELETE /connected_accounts/${OLD}`) return;
+      fake.accounts.push({
+        id: "ca_other",
+        status: "ACTIVE",
+        user_id: "env-a",
+        toolkit: { slug: "notion" },
+        auth_config: { id: "ac_own", is_disabled: false },
+        alias: "Bureau",
+      });
+    };
+    yield* pass("2 seconds");
+    assert.strictEqual((yield* pending).length, 1);
+    yield* pass("2 hours");
+    assert.deepStrictEqual(yield* pending, []);
+    assert.deepStrictEqual(yield* named, [
+      ["ca_new1", null],
+      ["ca_other", "Bureau"],
+    ]);
+
+    fake.before = (route) => {
+      const chosen = fake.accounts.find(({ id }) => id === "ca_new2");
+      if (route === "DELETE /connected_accounts/ca_other" && chosen) chosen.alias = "Maison";
+    };
+    yield* (yield* AppSignIns.AppSignIns).start({ app: "notion", replaces: "ca_other" });
+    status(fake, "ca_new2", "ACTIVE");
+    yield* pass("2 seconds");
+    assert.deepStrictEqual(yield* named, [
+      ["ca_new1", null],
+      ["ca_new2", "Maison"],
+    ]);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});

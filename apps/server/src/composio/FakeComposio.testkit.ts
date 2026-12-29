@@ -36,6 +36,7 @@ interface RemoteAccount {
   auth_config?: { readonly id: string; readonly is_disabled: boolean };
   /** Left out of a list that does not ask for shared accounts. */
   readonly shared?: true;
+  alias?: string;
 }
 
 /** A Composio that answers from the recorded responses, and records what it was asked. */
@@ -196,10 +197,27 @@ export class FakeComposio {
         this.deleted.push(config);
         return reply(200, json({ success: true }));
       }
-      const match = /^(GET|DELETE) \/connected_accounts\/(.+)$/.exec(route);
+      const match = /^(GET|DELETE|PATCH) \/connected_accounts\/(.+)$/.exec(route);
       const found = match ? this.account(decodeURIComponent(match[2] ?? "")) : undefined;
       if (match && found) {
         if (match[1] === "GET") return reply(200, json(found));
+        if (match[1] === "PATCH") {
+          const raw = "body" in request.body ? request.body.body : undefined;
+          const { alias } = parse(raw instanceof Uint8Array ? new TextDecoder().decode(raw) : "{}");
+          // As documented: one name for one account, per user and app.
+          if (
+            this.accounts.some(
+              (each) =>
+                each.alias === alias &&
+                each.user_id === found.user_id &&
+                each.toolkit.slug === found.toolkit.slug,
+            )
+          ) {
+            return error(409, 0);
+          }
+          this.accounts.find((account) => account.id === found.id)!.alias = alias;
+          return reply(200, json({ success: true, id: found.id }));
+        }
         this.deleted.push(found.id);
         this.accounts = this.accounts.filter((account) => account.id !== found.id);
         return reply(200, json({ success: true }));

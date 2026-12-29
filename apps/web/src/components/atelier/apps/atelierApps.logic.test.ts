@@ -85,6 +85,14 @@ describe("atelierApps", () => {
     expect(slugs(build({}).others)).toContain("googlecalendar");
   });
 
+  it("knows before the catalog is read that X takes an app of one's own, and then believes it", () => {
+    const needs = (catalog: ReadonlyArray<CatalogApp>) =>
+      build({ catalog }).others.find((app) => app.slug === "twitter")?.needsOwnApp;
+    expect(needs([])).toBe(true);
+    expect(needs([{ ...listed("twitter"), ownApp: true }])).toBe(true);
+    expect(needs([listed("twitter")])).toBe(false);
+  });
+
   it("tells the apps of a bot, and those given to none", () => {
     const { own } = build({
       accounts: [account("gmail", "connected", lea), account("slack", "expired")],

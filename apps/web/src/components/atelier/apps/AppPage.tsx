@@ -80,7 +80,8 @@ function OutLink(props: { readonly href: string; readonly children: ReactNode })
 function AppState(props: { readonly app: AtelierApp }) {
   const { connection } = props.app;
   return (
-    <span className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+    // As tall as the button that takes its place once the catalog is read.
+    <span className="flex min-h-9 shrink-0 items-center gap-2 text-sm text-muted-foreground sm:min-h-8">
       <span
         aria-hidden
         className={cn(
@@ -747,6 +748,13 @@ function AppBody(props: {
     setAccountId(latest.id);
   }
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
+  const actions = useEnvironmentQuery(
+    yunoo !== null || withoutKey(view.problem)
+      ? null
+      : appEnvironment.actions({ environmentId, input: { app: app.slug } }),
+  );
+  // What is under the list of actions shows once its height is known, and does not move after.
+  const hasActionsRead = !actions.isPending || actions.data !== null || actions.error !== null;
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {
     const label = Object.entries(categoryLabels).find(([each]) => each === id)?.[1];
@@ -818,7 +826,12 @@ function AppBody(props: {
             <YunooAppSections environmentId={environmentId} app={app} yunoo={yunoo} />
           )}
         </div>
-        <aside className="grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1">
+        <aside
+          className={cn(
+            "grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1",
+            hasActionsRead ? null : "@max-4xl:invisible",
+          )}
+        >
           <Fact label={<T>Connection</T>}>
             {yunoo !== null ? (
               <T>In Yunoo</T>
@@ -878,7 +891,7 @@ function AppBody(props: {
           </Fact>
         </aside>
       </div>
-      {near.length === 0 ? null : (
+      {near.length === 0 || !hasActionsRead ? null : (
         <div className="mt-16 border-t pt-10">
           <CatalogSection title={<T>Related apps</T>}>
             <AppRows

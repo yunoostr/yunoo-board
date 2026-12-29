@@ -29,6 +29,8 @@ const CALL_TIMEOUT = Duration.seconds(20);
 const LINK_LIFETIME = Duration.minutes(10);
 // However a link's date reads, nobody waits on a sign-in longer than this.
 const MAX_WAIT = Duration.minutes(15);
+// How long a name that another account has is tried again.
+const NAME_WAIT = Duration.hours(1);
 const PAGE_SIZE = 500;
 const MAX_PAGES = 20;
 // Where a provider sends the person back, when Composio names no other for the app.
@@ -125,6 +127,8 @@ export const PendingSignIn = Schema.Struct({
   canceled: Schema.optionalKey(Schema.Literal(true)),
   /** Connected; the account it replaces is still to delete at Composio, and no longer shows. */
   done: Schema.optionalKey(Schema.Literal(true)),
+  /** The name the account it replaced had at Composio, still to give to this one. */
+  alias: Schema.optionalKey(Schema.String),
 });
 export type PendingSignIn = typeof PendingSignIn.Type;
 
@@ -230,6 +234,11 @@ export class ComposioClient extends Context.Service<
     readonly replace: (fromId: string, toId: string) => Effect.Effect<void, ComposioError>;
     /** An account, then those that took its place in turn; the last one has its rights. */
     readonly successors: (accountId: string) => Effect.Effect<ReadonlyArray<string>>;
+    /**
+     * Ends a settled sign-in at Composio: the account it replaces is deleted, and its name goes to
+     * the new one. It can be done again after a failure or a stop.
+     */
+    readonly takeOver: (entry: PendingSignIn) => Effect.Effect<void, ComposioError>;
     /** Deletes one of this environment's accounts, read again at Composio first. */
     readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
     /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
@@ -517,11 +526,12 @@ const STATUS: Record<string, ComposioAccountStatus> = {
   REVOKED: "revoked",
   INACTIVE: "disabled",
 };
+const labelOf = (alias: string | null | undefined) => (alias ? plain(alias, 200) : null);
 const toAccount = (remote: typeof RemoteAccount.Type): ComposioAccount => ({
   id: remote.id,
   app: remote.toolkit.slug,
   status: STATUS[remote.status] ?? "failed",
-  label: remote.alias ? plain(remote.alias, 200) : null,
+  label: labelOf(remote.alias),
   createdAt: remote.created_at,
 });
 
@@ -746,10 +756,22 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  /** Without the accounts another one took the place of, still to delete at Composio. */
+  /**
+   * Without the accounts another one took the place of, still to delete at Composio. That one has
+   * their name already.
+   */
   const withoutReplaced = (list: ReadonlyArray<ComposioAccount>) => {
-    const replaced = new Set(saved.pending.flatMap((entry) => (entry.done ? entry.replaces : [])));
-    return list.filter((account) => !replaced.has(account.id));
+    const done = saved.pending.filter((entry) => entry.done === true);
+    const nameOf = (id: string) => {
+      const entry = done.find((each) => each.accountId === id);
+      if (entry?.replaces === undefined) return null;
+      const former = list.find((account) => account.id === entry.replaces);
+      return labelOf(entry.alias) ?? former?.label ?? null;
+    };
+    const replaced = new Set(done.map((entry) => entry.replaces));
+    return list
+      .filter((account) => !replaced.has(account.id))
+      .map((account) => ({ ...account, label: account.label ?? nameOf(account.id) }));
   };
 
   const accounts = Effect.gen(function* () {
@@ -844,6 +866,69 @@ const make = Effect.gen(function* () {
     yield* connecting.withPermits(1)(
       cleanOwnConfigs(app, { spared: saved.ownApps?.[app], besides: accountId }),
     );
+  });
+
+  /** Gives a name to an account that has none; fails only when it is worth trying again. */
+  const rename = Effect.fn("ComposioClient.rename")(
+    function* (entry: PendingSignIn, alias: string) {
+      const { accountId } = entry;
+      if ((yield* ours(accountId)).alias) return;
+      yield* send(
+        HttpClientRequest.patch(
+          `${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`,
+        ).pipe(HttpClientRequest.bodyJsonUnsafe({ alias })),
+      );
+      yield* save((current) => ({
+        ...current,
+        accounts: current.accounts.map((account) =>
+          account.id === accountId ? { ...account, label: labelOf(alias) } : account,
+        ),
+      }));
+    },
+    (effect, entry) =>
+      effect.pipe(
+        Effect.catchTags({
+          ComposioError: Effect.fnUntraced(function* (error) {
+            if (error.reason === "not-found" || error.reason === "not-ours") return;
+            const now = yield* Clock.currentTimeMillis;
+            // The former account may hold its name a little longer; another one may have it for good.
+            const isTaken =
+              error.status === 409 && now - entry.expiresAt > Duration.toMillis(NAME_WAIT);
+            const isRefused = error.status === 400 || error.reason === "missing-permission";
+            if (!isTaken && !isRefused) return yield* error;
+            yield* Effect.logWarning("Could not give an account its former name.", {
+              cause: error,
+            });
+          }),
+        }),
+      ),
+  );
+
+  const takeOver = Effect.fn("ComposioClient.takeOver")(function* (entry: PendingSignIn) {
+    const { accountId, replaces } = entry;
+    if (replaces === undefined) return;
+    const aliasOf = (id: string) => saved.pending.find((each) => each.accountId === id)?.alias;
+    const former = yield* ours(replaces).pipe(
+      Effect.catchIf(
+        (error) => error.reason === "not-found" || error.reason === "not-ours",
+        () => Effect.undefined,
+      ),
+    );
+    if (former !== undefined) {
+      const alias = former.alias || aliasOf(replaces);
+      // Two accounts cannot have one name: it is written down, for a stop, before it is free.
+      if (alias) {
+        yield* write((current) => ({
+          ...current,
+          pending: current.pending.map((each) =>
+            each.accountId === accountId ? { ...each, alias } : each,
+          ),
+        })).pipe(Effect.mapError(unavailable));
+      }
+      yield* disconnect(replaces);
+    }
+    const alias = aliasOf(accountId);
+    if (alias !== undefined) yield* rename(entry, alias);
   });
 
   const look = (accountId: string) =>
@@ -1283,6 +1368,7 @@ const make = Effect.gen(function* () {
     forgetPending,
     replace,
     successors,
+    takeOver,
     disconnect,
     tools,
     execute,
