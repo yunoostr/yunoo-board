@@ -684,6 +684,10 @@
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
     },
+    "./reply-deliverables": {
+      "types": "./src/replyDeliverables.ts",
+      "default": "./src/replyDeliverables.ts"
+    },
     "./change-request-links": {
       "types": "./src/changeRequestLinks.ts",
       "default": "./src/changeRequestLinks.ts"
