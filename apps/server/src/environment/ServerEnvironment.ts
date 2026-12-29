@@ -261,6 +261,8 @@ export const make = Effect.gen(function* () {
       modelCatalogRefresh: true,
       usagePriceOverrides: true,
       usageModelAliases: true,
+      messageReactions: true,
+      userMessageReplies: true,
       threadPinning: true,
       threadPinReorder: true,
       threadActiveReorder: true,
