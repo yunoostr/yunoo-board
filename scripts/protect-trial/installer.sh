@@ -53,14 +53,14 @@ for _ in $(seq 1 100); do
 done
 url="http://127.0.0.1:$(cat "$www/port")"
 
-# `as root` or `as trialsudo`, as that account's own session would run it.
+# `as root` or `as trialsudo`, in that account's home, as its own session would run it.
 as() {
   account="$1"
   shift
   if [ "$account" = root ]; then
-    env -u SUDO_USER HOME=/root NO_COLOR=1 "$@"
+    env -C /root -u SUDO_USER HOME=/root NO_COLOR=1 "$@"
   else
-    setpriv --reuid "$account" --regid "$account" --init-groups env -i HOME="/home/$account" USER="$account" \
+    setpriv --reuid "$account" --regid "$account" --init-groups env -C "/home/$account" -i HOME="/home/$account" USER="$account" \
       SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin NO_COLOR=1 "$@"
   fi
 }
@@ -73,7 +73,8 @@ script_install() {
   out=$(as "$account" env VERSION="$version" "$@" setsid -w timeout 300 sh -c "export YUNOO_CREATE_USER=\${YUNOO_CREATE_USER-}; $line" 2>&1 </dev/null)
 }
 # In a terminal: `person_installs <account> <version> [<question>=<answer>...]`. Each answer is typed
-# once its question shows, for the nth time when it comes n times.
+# once its question shows, for the nth time when it comes n times. The log starts with the command
+# itself, so what marks the end is computed: it can't be read there.
 person_installs() {
   account="$1"
   version="$2"
@@ -89,17 +90,17 @@ person_installs() {
       times=$(printf '%s' "$asked" | grep -cxF -- "$question")
       for _ in $(seq 1 3000); do
         [ "$(grep -oF -- "$question" "$log" | wc -l)" -ge "$times" ] && break
-        grep -q TRIAL-END "$log" && break
+        grep -q TRIAL-2 "$log" && break
         sleep 0.1
       done
       sleep 0.3
       printf '%s\n' "${step#*=}"
     done
     for _ in $(seq 1 3000); do
-      grep -q TRIAL-END "$log" && break
+      grep -q TRIAL-2 "$log" && break
       sleep 0.1
     done
-  } | as "$account" env VERSION="$version" timeout 600 script -qfec "$line; echo TRIAL-END" "$log" >/dev/null 2>&1
+  } | as "$account" env VERSION="$version" timeout 600 script -qfec "$line; echo TRIAL-\$((1 + 1))" "$log" >/dev/null 2>&1
   out=$(tr -d '\r' <"$log")
 }
 again() { rm -rf /home/trialsudo/.yunoo /home/trialsudo/.local; }
@@ -191,7 +192,7 @@ check "yunoo can start the bots, without any other right" "said 'This account ca
 stand_ins yunoo
 bot=/home/yunoo/.yunoo/bots/gojo
 as yunoo sh -c "mkdir -p $bot/chat $bot/memory && echo 'Be kind.' >$bot/SOUL.md && : >$bot/MEMORY.md && echo '{}' >$bot/bot.json"
-out=$(cd /opt/yunoo-trial && as yunoo /usr/local/bin/node apps/server/scripts/protect-trial-server.ts chat /home/yunoo/.yunoo gojo 2>&1)
+out=$(as yunoo /usr/local/bin/node /opt/yunoo-trial/apps/server/scripts/protect-trial-server.ts chat /home/yunoo/.yunoo gojo 2>&1)
 check "a bot then works as yunoo-bots" "said 'account=yunoo-bots'"
 as root /home/yunoo/.local/bin/yunoo protect --off --delete --yes --user yunoo >/dev/null 2>&1
 check "off leaves nothing of it" "unprotected yunoo && [ ! -e /var/lib/yunoo-bots ]"
