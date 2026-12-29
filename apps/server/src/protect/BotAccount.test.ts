@@ -17,6 +17,7 @@ import { BOTS_GIVEN } from "./scripts.ts";
 
 const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
 let sudoWorks = true;
+let answered = "";
 const runner = Layer.succeed(
   ProcessRunner.ProcessRunner,
   ProcessRunner.ProcessRunner.of({
@@ -24,7 +25,7 @@ const runner = Layer.succeed(
       Effect.sync(() => {
         runs.push({ command: input.command, args: input.args });
         return {
-          stdout: "",
+          stdout: answered,
           stderr: sudoWorks ? "" : "sudo: a password is required",
           code: ChildProcessSpawner.ExitCode(sudoWorks ? 0 : 1),
           timedOut: false,
@@ -438,6 +439,31 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         cwd: botsFolder,
       });
       assert.isFalse(account.bound("thread-3"));
+    }).pipe(Effect.provide(layer(true))),
+  );
+
+  it.effect("asks as the bots which commit a name is in their copy", () =>
+    Effect.gen(function* () {
+      const account = yield* BotAccount.BotAccount;
+      const commit = "a".repeat(40);
+      const asked = { folder: botsFolder, ref: "HEAD" };
+      sudoWorks = true;
+      answered = `${commit}\n`;
+      assert.deepStrictEqual(yield* account.commitOf(asked), Option.some(commit));
+      const { command, args } = runs.at(-1)!;
+      assert.deepStrictEqual(
+        [command, args.slice(0, 5), args.slice(-2)],
+        ["sudo", ["-n", "-H", "-u", "yunoo-bots", "--"], [botsFolder, "HEAD"]],
+      );
+      // Nothing, or anything else than a commit, is no commit.
+      for (const other of ["", "main\n"]) {
+        answered = other;
+        assert.deepStrictEqual(yield* account.commitOf(asked), Option.none());
+      }
+      answered = "";
+      sudoWorks = false;
+      assert.include((yield* Effect.flip(account.commitOf(asked))).message, "could not be read");
+      sudoWorks = true;
     }).pipe(Effect.provide(layer(true))),
   );
 

@@ -176,22 +176,14 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     Effect.gen(function* () {
       const scheduler = yield* ScheduledTasks.ScheduledTaskService;
       const { tasks } = yield* scheduler.list().pipe(Effect.mapError(unavailable));
-      const { caller, limits, threads } = yield* readCaller();
+      const { caller } = yield* readCaller();
       const found = tasks.find((task) => task.id === input.taskId);
-      // A protected bot starts its own automations only, none that would run above its thread.
+      // A protected bot starts its own automations only.
       const isProtected = (yield* protectedCaller(caller?.id)) !== undefined;
-      const callerBot = caller?.botId ?? caller?.originBot?.botId;
-      if (found !== undefined && isProtected && found.botId === callerBot) {
-        const bound =
-          found.threadId === null
-            ? null
-            : yield* threads.getThreadShell(found.threadId).pipe(Effect.mapError(unavailable));
-        const modes = [found.runtimeMode, ...(bound === null ? [] : [bound.runtimeMode])];
-        yield* Effect.forEach(modes, (runtimeMode) =>
-          assertTargetWithinLimits(limits, { ...found, id: caller!.id, runtimeMode }),
-        );
-      }
-      if (found === undefined || (isProtected && found.botId !== callerBot))
+      if (
+        found === undefined ||
+        (isProtected && found.botId !== (caller?.botId ?? caller?.originBot?.botId))
+      )
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: "The scheduled task was not found.",

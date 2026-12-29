@@ -29,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -1266,6 +1267,13 @@ it.effect(
         ]),
       );
       const launches = yield* Ref.make<ReadonlyArray<ThreadLaunchService.ThreadLaunchInput>>([]);
+      /** Where protection puts a bot's thread, asked at each run; none while it is off. */
+      let placed: ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"] = () =>
+        Effect.succeedNone;
+      let boundBot: BotId | undefined = BotId.make("arthur");
+      const sent: Array<string> = [];
+      let isProtected = false;
+      const arthurId = BotId.make("arthur");
       const codex: ServerProvider = {
         instanceId: ProviderInstanceId.make("codex"),
         driver: ProviderDriverKind.make("codex"),
@@ -1314,14 +1322,34 @@ it.effect(
               getProviders: Effect.succeed([codex]),
             }),
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-              botsWorkspace: () => Effect.succeedNone,
+              botsWorkspace: (input) => placed(input),
               isNonGitProject: () => Effect.succeed(false),
               launch: (input) =>
                 Ref.update(launches, (all) => [...all, input]).pipe(
                   Effect.as({ threadId: ThreadId.make("thread:arthur"), resumed: false } as never),
                 ),
             }),
-            Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              getThreadShell: (threadId) =>
+                Effect.succeed({
+                  id: threadId,
+                  projectId: ProjectId.make("project:test"),
+                  archivedAt: null,
+                  deletedAt: null,
+                  ...(boundBot === undefined ? {} : { botId: boundBot }),
+                } as never),
+              sendToThread: ({ text }) =>
+                Effect.sync(() => void sent.push(text)).pipe(Effect.as({} as never)),
+              getThreadRecords: () =>
+                Effect.succeed({ runs: [], providerThreads: [], messages: [] } as never),
+            }),
+            Layer.mock(BotAccount.BotAccount)({
+              bound: () => false,
+              runsAsOwner: () => false,
+              launch: () => undefined,
+              release: () => {},
+              isOn: Effect.sync(() => isProtected),
+            }),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
               namedProjectsRoot: "/projects",
@@ -1361,6 +1389,57 @@ it.effect(
         assert.equal(launch?.runtimeMode, "approval-required");
         assert.deepStrictEqual(launch?.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
 
+        // Protection turned on since: the same task now starts where the bots work.
+        isProtected = true;
+        const baseRef = "a".repeat(40);
+        placed = ({ workspaceStrategy }) =>
+          workspaceStrategy?.type === "worktree" && workspaceStrategy.baseRef === "gone"
+            ? Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: no base." }))
+            : Effect.succeedSome({ type: "worktree", baseRef });
+        yield* service.runNow({ id: arthur.id });
+        // A base that is gone since gives way to the project's own branch.
+        const moved = (yield* service.upsert({
+          ...input("task:moved", "arthur"),
+          workspaceStrategy: { type: "worktree", baseRef: "gone" },
+        })).task;
+        yield* service.runNow({ id: moved.id });
+        assert.deepStrictEqual(
+          (yield* Ref.get(launches)).slice(1).map((next) => [next.botId, next.workspaceStrategy]),
+          [
+            [arthurId, { type: "worktree", baseRef }],
+            [arthurId, { type: "worktree", baseRef }],
+          ],
+        );
+        // What the bot scheduled itself stops with its project; what the user scheduled doesn't.
+        const itsOwn = (yield* service.upsert({
+          ...input("task:its-own", "arthur"),
+          createdBy: "agent",
+        })).task;
+        const outside = yield* service.runNow({ id: itsOwn.id });
+        assert.include(outside.task.lastRunError, "no longer works in this project");
+        // A copy that can't be used starts nothing anywhere.
+        placed = () =>
+          Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: no copy." }));
+        const unplaced = yield* service.runNow({ id: arthur.id });
+        assert.include(unplaced.task.lastRunError, "Protection is on: no copy.");
+        assert.lengthOf(yield* Ref.get(launches), 3);
+        // A bound task never writes to a thread that lost its bot, which runs as the owner.
+        const bound = (yield* service.upsert({
+          ...input("task:bound", "arthur"),
+          threadId: ThreadId.make("thread:arthur"),
+          workspaceStrategy: { type: "root" },
+        })).task;
+        yield* service.runNow({ id: bound.id });
+        assert.lengthOf(sent, 1);
+        boundBot = undefined;
+        const lost = yield* service.runNow({ id: bound.id });
+        assert.include(lost.task.lastRunError, "its thread now runs as you");
+        assert.lengthOf(sent, 1);
+        placed = () => Effect.succeedNone;
+        isProtected = false;
+        yield* service.runNow({ id: bound.id });
+        assert.lengthOf(sent, 2);
+
         // A bot whose provider is gone fails this run and tries again at the next one.
         const camille = (yield* service.upsert(input("task:camille", "camille"))).task;
         const refused = yield* service.runNow({ id: camille.id });
@@ -1384,7 +1463,7 @@ it.effect(
         assert.equal(gone.task.lastRunError, "Bot arthur no longer exists on this environment.");
         assert.isFalse(gone.task.enabled);
         assert.isNull(gone.task.nextRunAt);
-        assert.lengthOf(yield* Ref.get(launches), 1);
+        assert.lengthOf(yield* Ref.get(launches), 3);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

@@ -52,6 +52,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
@@ -83,7 +84,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
-import { liveThreadShell } from "./McpToolAccess.testkit.ts";
+import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -121,6 +122,15 @@ const layerThreadQueue = <E>(layerDatabase: Layer.Layer<SqlClient.SqlClient, E>)
     ),
     Layer.provide(EffectOutbox.layer.pipe(Layer.provide(layerDatabase))),
   );
+
+/** Protection on, with every caller's agent running as the bots. */
+const layerBound = Layer.mock(BotAccount.BotAccount)({
+  bound: () => true,
+  runsAsOwner: () => false,
+  launch: () => undefined,
+  release: () => {},
+  isOn: Effect.succeed(true),
+});
 
 describe("OrchestratorMcpService", () => {
   it.effect("retries terminal acknowledgement with a fresh command id", () =>
@@ -2542,6 +2552,118 @@ describe("OrchestratorMcpService provider resolution", () => {
       }),
   );
 
+  it.effect.each(["placed", "refused"] as const)(
+    "a protected bot's worktree child goes on from its parent's worktree (%s)",
+    (outcome) =>
+      Effect.gen(function* () {
+        const worktreePath = "/var/lib/yunoo-bots/work/project-tasks/parent";
+        const workspaceStrategy = { type: "worktree", baseRef: "a".repeat(40) } as const;
+        const asked: Array<unknown> = [];
+        const commands: Array<unknown> = [];
+        const task = {
+          id: taskId,
+          threadId: parentThreadId,
+          origin: "app_owned",
+          childThreadId,
+          providerInstanceId: codexInstanceId,
+          model: "gpt-5.4",
+          status: "running",
+          result: null,
+        };
+        const parent = () => {
+          const projection = parentProjection(commands.length > 0 ? [task] : []);
+          return {
+            ...projection,
+            thread: {
+              ...projection.thread,
+              botId: BotId.make("hugo"),
+              worktreePath,
+              branch: "yunoo/parent",
+            },
+          } as OrchestrationV2ThreadProjection;
+        };
+        const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
+          Layer.provide(BotMailTestkit.layerWithoutChains),
+          // No owner's git here: a call to it would fail the test.
+          Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+          Layer.provide(
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: (input) => {
+                asked.push(input);
+                return outcome === "placed"
+                  ? Effect.succeedSome(workspaceStrategy)
+                  : Effect.fail(
+                      new BotAccount.BotAccountError({ reason: "Protection is on: no commit." }),
+                    );
+              },
+            }),
+          ),
+          Layer.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              NodeCrypto.layer,
+              Layer.mock(ThreadManagementService.ThreadManagementService)({
+                hasReceipt: () => Effect.succeed(false),
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(threadId === parentThreadId ? parent() : childProjection),
+                dispatch: (command) =>
+                  Effect.sync(() => {
+                    commands.push(command);
+                    return {
+                      sequence: 1,
+                      storedEvents: [{ event: { type: "subagent.updated", payload: task } }],
+                    } as never;
+                  }),
+              }),
+              ServerSettings.layerTest(),
+              providerRegistryLayer([
+                providerSnapshot({
+                  instanceId: codexInstanceId,
+                  driver: ProviderDriverKind.make("codex"),
+                  model: "gpt-5.4",
+                }),
+              ]),
+              adapterRegistryLayer([codexInstanceId]),
+              Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+              Layer.mock(SecretRequests.SecretRequests)({}),
+              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+              Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            ),
+          ),
+        );
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const result = yield* service
+            .delegateTask(scope, {
+              task: "Add a line.",
+              isolation: "worktree",
+              mode: "async",
+              clientRequestId: `protected-${outcome}`,
+            })
+            .pipe(Effect.result);
+          assert.deepEqual(asked, [
+            {
+              projectId,
+              workspaceStrategy: { type: "root", branch: "yunoo/parent" },
+              from: worktreePath,
+            },
+          ]);
+          if (outcome === "refused") {
+            assert.include(
+              Result.isFailure(result) ? result.failure.message : "",
+              "Protection is on: no commit. Nothing was started.",
+            );
+            assert.lengthOf(commands, 0);
+          } else
+            assert.deepEqual(
+              (commands[0] as { workspaceStrategy?: unknown }).workspaceStrategy,
+              workspaceStrategy,
+            );
+        }).pipe(Effect.provide(layerService));
+      }),
+  );
+
   // docs/user/multi-repo-projects.md: each repository starts from the thread's base branch
   // where it has one, so the child's launch has to carry the parent's branch, not only its commit.
   it.live(
@@ -3592,6 +3714,10 @@ describe("OrchestratorMcpService provider resolution", () => {
       const inherited: Array<ThreadId> = [];
       const prepared: Array<ThreadLaunchService.ThreadLaunchPreparationInput> = [];
       let baseGone = false;
+      // Where protection puts a bot's thread, once it is on, and the bot's projects.
+      let placed: ReturnType<ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"]> =
+        Effect.succeedNone;
+      let hugosProjects: ReadonlyArray<ProjectId> = [];
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
         {
           instanceId: codexInstanceId,
@@ -3629,7 +3755,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(layerThreadQueue(layerDatabase)),
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-            botsWorkspace: () => Effect.succeedNone,
+            botsWorkspace: () => placed,
             checkWorktreeBase: ({ projectId }) =>
               baseGone
                 ? Effect.fail(
@@ -3669,6 +3795,9 @@ describe("OrchestratorMcpService provider resolution", () => {
                     })
                   : Effect.succeedNone,
               workspaceScanDirectory: Effect.succeed,
+            }),
+            Layer.mock(Bots.Bots)({
+              get: (id) => Effect.succeed({ id, name: "Hugo", projects: hugosProjects } as never),
             }),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -3839,6 +3968,37 @@ describe("OrchestratorMcpService provider resolution", () => {
           .pipe(Effect.flip);
         assert.include(String(forged.cause), "belongs to another project");
 
+        // Under protection a bot's thread starts where the bots work, in its own projects only.
+        const botsCommit = "a".repeat(40);
+        placed = Effect.succeedSome({ type: "worktree", baseRef: botsCommit });
+        const underProtection = (clientRequestId: string) =>
+          service.createThreads(scope, {
+            threads: [{ prompt: "Fix the pricing page.", projectId: siteId }],
+            clientRequestId,
+          });
+        const notIts = yield* Effect.flip(underProtection("hugo-not-its-project"));
+        assert.include(notIts.message, "Thread 1");
+        assert.include(notIts.message, "only in its own projects");
+        hugosProjects = [siteId];
+        const guarded = yield* underProtection("hugo-protected");
+        const child = yield* orchestrator.getThreadProjection(guarded.threads[0]!.threadId);
+        assert.equal(child.thread.botId, hugo);
+        assert.equal(child.thread.runtimeMode, "approval-required");
+        assert.deepInclude(child.runs[0]?.workspacePreparation, {
+          type: "worktree",
+          baseRef: botsCommit,
+        });
+        const cardsBefore = yield* cards(parentThreadId);
+        // Nor does it wait for a thread that runs as the owner.
+        const waits = yield* service
+          .createThreads(scope, {
+            threads: [{ prompt: "Write the note.", after: [plainThreadId] }],
+            clientRequestId: "hugo-after-owner",
+          })
+          .pipe(Effect.provide(layerBound), Effect.flip);
+        assert.include(waits.message, "cannot wait for a thread that runs as the owner");
+        placed = Effect.succeedNone;
+
         // One refused thread starts none of the others.
         for (const [request, why] of [
           [
@@ -3858,7 +4018,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.include(refused.message, "Thread 2");
           assert.include(refused.message, why);
           assert.equal(inherited.length, before);
-          assert.equal(yield* cards(parentThreadId), 2);
+          assert.equal(yield* cards(parentThreadId), cardsBefore);
         }
       }).pipe(Effect.provide(layerTest));
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
@@ -5113,6 +5273,7 @@ describe("OrchestratorMcpService thread list", () => {
     {
       ...shell("thread:a-awake", "project:a", false),
       title: "Re\u0301sume\u0301 parser fix",
+      botId: BotId.make("arthur"),
     },
     shell("thread:b-snoozed", "project:b", true, true, true),
     {
@@ -5142,6 +5303,10 @@ describe("OrchestratorMcpService thread list", () => {
         NodeServices.layer,
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadRecords: (threadId) =>
+            Effect.succeed(
+              idleThreadProjection(shells.find((thread) => thread.id === threadId) ?? shells[0]!),
+            ),
           listProjectThreads: (input) =>
             Effect.succeed(
               shells.filter(
@@ -5243,6 +5408,30 @@ describe("OrchestratorMcpService thread list", () => {
       assert.deepStrictEqual(
         listed.threads.map((thread) => thread.threadId),
         ["thread:a-awaiting-command"],
+      );
+    }).pipe(Effect.provide(service)),
+  );
+
+  it.effect("shows a protected bot the bots' threads only, and counts no other", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const listed = yield* mcp
+        .listThreads(
+          {
+            ...client,
+            client: undefined,
+            thread: {
+              threadId: ThreadId.make("thread:a-awake"),
+              providerSessionId: "session",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            },
+          },
+          { allProjects: true },
+        )
+        .pipe(Effect.provide(layerBound));
+      assert.deepStrictEqual(
+        [listed.threads.map((thread) => thread.threadId), listed.total, listed.nextCursor],
+        [["thread:a-awake"], 1, null],
       );
     }).pipe(Effect.provide(service)),
   );

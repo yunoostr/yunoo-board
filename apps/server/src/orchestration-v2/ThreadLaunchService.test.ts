@@ -10,7 +10,7 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "../config.ts";
 import { createPendingAttachmentId, resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
-import { assert, it, vi } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthSessionId,
@@ -1242,6 +1242,187 @@ it.effect.each([
     }).pipe(Effect.provide(harness.layer));
   },
 );
+
+describe("where a bot's new thread works under protection", () => {
+  const copy = BotAccount.copyPath(projectId);
+  const parentTree = `${BotAccount.tasksFolder(copy)}/parent`;
+  const parentCommit = "a".repeat(40);
+  const botsCommit = "b".repeat(40);
+  const commits = new Map([
+    [`${parentTree} HEAD`, parentCommit],
+    [`${copy} refs/heads/yunoo/earlier`, botsCommit],
+    [`${copy} ${botsCommit}`, botsCommit],
+  ]);
+  const protectedHarness = (isOn: boolean, options: HarnessOptions = {}) =>
+    makeHarness({
+      botAccount: Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(isOn),
+        commitOf: ({ folder, ref }) =>
+          Effect.succeed(Option.fromNullishOr(commits.get(`${folder} ${ref}`))),
+        refreshCopy: () => Effect.succeed({ path: copy, made: false, addressCleaned: false }),
+        addWorktree: () => Effect.void,
+      }),
+      ...options,
+      git: {
+        currentBranch: () => Effect.succeed("release"),
+        listLocalBranchNames: () => Effect.succeed(["main", "release"]),
+        ...options.git,
+      },
+    });
+  type Asked = Parameters<ThreadLaunch.ThreadLaunchService["Service"]["botsWorkspace"]>[0];
+  const placed = (harness: ReturnType<typeof makeHarness>, asked: Omit<Asked, "projectId">) =>
+    ThreadLaunch.ThreadLaunchService.pipe(
+      Effect.flatMap((launches) => launches.botsWorkspace({ projectId, ...asked })),
+      Effect.provide(harness.layer),
+    );
+
+  it.effect.each([
+    { asked: {}, baseRef: "release" },
+    { asked: { workspaceStrategy: { type: "root" } }, baseRef: "release" },
+    { asked: { workspaceStrategy: { type: "worktree", baseRef: "HEAD" } }, baseRef: "release" },
+    { asked: { workspaceStrategy: { type: "worktree", baseRef: "main" } }, baseRef: "main" },
+    {
+      asked: {
+        workspaceStrategy: { type: "worktree", baseRef: "refs/heads/main", startFromOrigin: true },
+      },
+      baseRef: "main",
+    },
+    // What another bot committed is in the copy only.
+    {
+      asked: { workspaceStrategy: { type: "worktree", baseRef: "yunoo/earlier" } },
+      baseRef: botsCommit,
+    },
+    {
+      asked: { workspaceStrategy: { type: "worktree", baseRef: botsCommit } },
+      baseRef: botsCommit,
+    },
+    // A thread that goes on from another starts at its commit, whatever its branch is called.
+    {
+      asked: { workspaceStrategy: { type: "root", branch: "main" }, from: parentTree },
+      baseRef: parentCommit,
+    },
+    // A folder that isn't a task of the copy's gives no commit.
+    { asked: { from: "/repo" }, baseRef: "release" },
+  ] satisfies ReadonlyArray<{ asked: Omit<Asked, "projectId">; baseRef: string }>)(
+    "starts a worktree from $baseRef for $asked",
+    ({ asked, baseRef }) =>
+      Effect.gen(function* () {
+        const found = yield* placed(protectedHarness(true), asked);
+        assert.deepStrictEqual(Option.getOrUndefined(found), { type: "worktree", baseRef });
+      }),
+  );
+
+  it.effect("keeps the branch name asked for, unless the bots have it", () =>
+    Effect.gen(function* () {
+      const named = (branch: string) =>
+        placed(protectedHarness(true), {
+          workspaceStrategy: { type: "worktree", baseRef: "main", branch },
+        });
+      assert.deepStrictEqual(Option.getOrUndefined(yield* named("fix/total")), {
+        type: "worktree",
+        baseRef: "main",
+        branch: "fix/total",
+      });
+      assert.include((yield* Effect.flip(named("yunoo/earlier"))).message, "already have a branch");
+    }),
+  );
+
+  it.effect.each([
+    {
+      name: "a base it can't find",
+      asked: { workspaceStrategy: { type: "worktree", baseRef: "origin/main" } },
+      options: {},
+      why: "pass the local one, such as main",
+    },
+    {
+      name: "a commit the copy lacks",
+      asked: { workspaceStrategy: { type: "worktree", baseRef: "c".repeat(40) } },
+      options: {},
+      why: "nor a branch or commit of the bots' copy",
+    },
+    {
+      name: "an existing worktree",
+      asked: { workspaceStrategy: { type: "existing_worktree", worktreePath: "/repo" } },
+      options: {},
+      why: "never an existing one",
+    },
+    {
+      name: "a parent whose commit can't be read",
+      asked: { from: `${BotAccount.tasksFolder(copy)}/gone` },
+      options: {},
+      why: "could not be read",
+    },
+    {
+      name: "a detached project with no base",
+      asked: {},
+      options: { git: { currentBranch: () => Effect.succeed(null) } },
+      why: "on no branch to start from",
+    },
+    {
+      name: "a folder without Git",
+      asked: {},
+      options: { isGitRepository: () => Effect.succeed(false) },
+      why: "isn't a single Git repository",
+    },
+    {
+      name: "Scratch",
+      asked: {},
+      options: {
+        managedFolders: Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          isScratchProject: () => Effect.succeed(true),
+          folderForThread: () => Effect.succeedNone,
+        }),
+      },
+      why: "Pass the projectId of one of your projects",
+    },
+  ] satisfies ReadonlyArray<{
+    name: string;
+    asked: Omit<Asked, "projectId">;
+    options: HarnessOptions;
+    why: string;
+  }>)("refuses $name, and says why", ({ asked, options, why }) =>
+    Effect.gen(function* () {
+      const { message } = yield* Effect.flip(placed(protectedHarness(true, options), asked));
+      assert.include(message, "Protection is on: ");
+      assert.include(message, why);
+    }),
+  );
+
+  it.effect("leaves the caller's own rules alone while protection is off", () =>
+    Effect.gen(function* () {
+      const asked = {
+        workspaceStrategy: { type: "existing_worktree", worktreePath: "/x" },
+      } as const;
+      assert.isTrue(Option.isNone(yield* placed(protectedHarness(false), asked)));
+      assert.isTrue(Option.isNone(yield* placed(makeHarness(), asked)));
+    }),
+  );
+
+  it.effect("has no model name the branch of what a bot wrote", () => {
+    const harness = protectedHarness(true);
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const launched = yield* launches.launch({
+        ...launchInput({
+          command: "bot-asks-bot",
+          thread: "bot-asks-bot",
+          message: "Fix the parser",
+          workspace: { type: "worktree", baseRef: "main" },
+        }),
+        botId: BotId.make("bot-1"),
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      yield* preparationSettled(launched.threadId);
+      assert.equal(harness.generateBranchName.mock.calls.length, 0);
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
 
 function scheduledTaskInput(id: string, targetProjectId: ProjectId) {
   return {
