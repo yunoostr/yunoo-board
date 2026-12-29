@@ -9,7 +9,7 @@ import { type DesignSize, rectOf } from "./designView";
 type Json = DesignProps[string];
 type Settings = { readonly [key: string]: Json };
 
-export const DESIGN_FONT_SIZE = 16;
+const DESIGN_FONT_SIZE = 16;
 /** Never the interface's font: each person chooses theirs, and the drawing would change with it. */
 const FONTS = '"Inter Variable", system-ui, sans-serif';
 

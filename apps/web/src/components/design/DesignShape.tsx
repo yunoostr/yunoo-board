@@ -14,7 +14,7 @@ type Json = DesignProps[string];
  * it enlarges them, so what is left of a unit goes into a transform. Only a turned element or one
  * between two units has one: each transform costs at every step of a gesture.
  */
-export function placeStyle({ x, y, width, height, rotation }: DesignBox): CSSProperties {
+function placeStyle({ x, y, width, height, rotation }: DesignBox): CSSProperties {
   const [left, top] = [Math.floor(x), Math.floor(y)];
   const isBetween = left !== x || top !== y;
   return {
@@ -102,7 +102,12 @@ export const DesignShape = memo(function DesignShape({
     case "star":
     case "path":
       return (
-        <svg data-design-element={element.id} className="absolute overflow-visible" style={style}>
+        <svg
+          data-design-element={element.id}
+          className="absolute overflow-visible"
+          // A line's box has no height, and a browser draws nothing of an SVG without one.
+          style={type === "line" ? { ...style, height: 1, transformOrigin: "50% 0" } : style}
+        >
           <Outline node={node} />
         </svg>
       );

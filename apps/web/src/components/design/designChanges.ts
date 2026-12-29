@@ -157,7 +157,7 @@ const atLeastOne = (rect: DesignRect): DesignRect => ({
   height: Math.max(1, rect.height),
 });
 /** The box dragged on the page from one point to another, in the space that takes it. */
-export const drawnIn = (
+const drawnIn = (
   space: DesignSpace,
   from: DesignPoint,
   to: DesignPoint | null,

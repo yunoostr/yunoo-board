@@ -8,7 +8,7 @@ import type { DesignHandle, DesignPlace } from "./designGeometry";
 export const zoomed = (length: number) => `calc(var(--design-zoom) * ${length}px)`;
 
 /** A turned box of the page, on that layer. */
-export const placedOnScreen = ({ middle, angle, width, height }: DesignPlace): CSSProperties => ({
+const placedOnScreen = ({ middle, angle, width, height }: DesignPlace): CSSProperties => ({
   left: zoomed(middle.x - width / 2),
   top: zoomed(middle.y - height / 2),
   width: zoomed(width),

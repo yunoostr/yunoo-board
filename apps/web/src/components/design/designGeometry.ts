@@ -40,7 +40,7 @@ export function turned(point: DesignPoint, degrees: number): DesignPoint {
 
 export const intoSpace = (space: DesignSpace, onPage: DesignPoint): DesignPoint =>
   turned(minus(onPage, space), -space.angle);
-export const ontoPage = (space: DesignSpace, inside: DesignPoint): DesignPoint =>
+const ontoPage = (space: DesignSpace, inside: DesignPoint): DesignPoint =>
   plus(turned(inside, space.angle), space);
 
 export const middleOf = (rect: DesignRect): DesignPoint => ({
@@ -70,7 +70,7 @@ const rounded = (value: number, digits: number) => {
   return Math.round(value * scale) / scale + 0;
 };
 /** Between -180, left out, and 180. */
-export const plainAngle = (degrees: number) => {
+const plainAngle = (degrees: number) => {
   const angle = rounded(((degrees % 360) + 360) % 360, 4);
   return angle > 180 ? rounded(angle - 360, 4) : angle;
 };
