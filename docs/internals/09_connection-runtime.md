@@ -21,6 +21,10 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   loses its reply, and is not sent again unless its own operation does so. On mobile, a passed
   probe also keeps shell and thread subscriptions as they are: a socket that answers it has
   delivered every earlier update.
+- A refusal stops the retries, with one exception: when another saved address was only out of reach
+  and its own access was not refused (`otherRouteUnreachable`), the connection stays `blocked` and
+  shows the refusal, but tries again on the usual backoff without publishing `connecting`. A
+  refused SSH access never does: each try could ask for a password again.
 - Android stops JS timers while the app is in the background (iOS runs them only during its short
   background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
   reach a host as the app backgrounds is sent from the AppState event, not behind a timer.

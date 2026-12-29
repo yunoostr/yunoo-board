@@ -391,6 +391,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         ? offlineState(initialIntent, 0, 0, null)
         : connectingState(initialIntent, 0, 1, null),
   );
+  // Apart from the state, which a background retry of a blocked connection leaves as it is.
+  const attemptStage = yield* SubscriptionRef.make<SupervisorConnectionState["stage"]>("preparing");
+  let retriesInBackground = false;
   const session = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(Option.none());
   const openingSession = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(
     Option.none(),
@@ -810,6 +813,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     } else {
       yield* setLease(openingSession, Option.none());
     }
+    yield* SubscriptionRef.set(attemptStage, progress.stage);
+    if (retriesInBackground) return;
     yield* setState(
       connectingState(yield* Ref.get(intent), nextGeneration, attempt, lastFailure, progress.stage),
     );
@@ -1352,6 +1357,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     lastFailure: ConnectionAttemptError | null,
     ignoreOffline: boolean,
   ) {
+    yield* SubscriptionRef.set(attemptStage, "preparing");
     const switchingTo = yield* Ref.get(preferredRouteId);
     const pending = replacement;
     const seamless = replacementReady;
@@ -1400,8 +1406,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // release, so for SSH-only entries the clock stops while preparing.
         const pausesWhilePreparing = routes.every((route) => connectionRouteKind(route) === "ssh");
         const preparing = (expected: boolean) =>
-          SubscriptionRef.changes(state).pipe(
-            Stream.filter((current) => (current.stage === "preparing") === expected),
+          SubscriptionRef.changes(attemptStage).pipe(
+            Stream.filter((stage) => (stage === "preparing") === expected),
             Stream.runHead,
           );
         let spent = 0n;
@@ -1609,11 +1615,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         failureCount = 0;
         backoffFailures = 0;
         latestFailure = null;
+        retriesInBackground = false;
       }
       const currentIntent = yield* Ref.get(intent);
       if (!currentIntent.desired) {
         resetRetryLadder();
         latestFailure = null;
+        retriesInBackground = false;
         yield* clearLease;
         yield* setState(availableState(currentIntent, generation));
         yield* waitForSignal;
@@ -1623,6 +1631,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // so an explicit retry still tries instead of waiting for it to change.
       const ignoreOffline = replacing || retryRequested;
       if (currentIntent.network === "offline" && !ignoreOffline) {
+        retriesInBackground = false;
         yield* clearLease;
         yield* setState(offlineState(currentIntent, generation, failureCount + 1, latestFailure));
         const applicationActivated = yield* waitForSignal;
@@ -1664,6 +1673,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // a socket the OS killed while the app was suspended: its replacement
         // reports no failure until it fails itself.
         latestFailure = null;
+        retriesInBackground = false;
         if (outcome.stable) {
           resetRetryLadder();
         }
@@ -1677,11 +1687,20 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       }
 
       const error: ConnectionAttemptError = outcome.failure.error;
+      retriesInBackground = false;
       if (!outcome.established) {
         latestFailure = error;
       }
       if (error._tag === "ConnectionBlockedError") {
         const blockedIntent = yield* Ref.get(intent);
+        const delayMs = error.otherRouteUnreachable
+          ? retryDelayMs(backoffFailures, yield* Random.next, retryMaxDelayMs)
+          : undefined;
+        if (delayMs !== undefined) {
+          failureCount += 1;
+          backoffFailures += 1;
+          retriesInBackground = true;
+        }
         yield* setState({
           desired: blockedIntent.desired,
           network: blockedIntent.network,
@@ -1690,10 +1709,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           attempt,
           generation,
           lastFailure: error,
-          retryAt: null,
+          retryAt: delayMs === undefined ? null : (yield* Clock.currentTimeMillis) + delayMs,
           refusedRouteIds: NO_REFUSED_ROUTES,
         });
-        const applicationActivated = yield* waitForSignal;
+        const applicationActivated = yield* delayMs === undefined
+          ? waitForSignal
+          : waitForRetrySignal(delayMs);
         if (applicationActivated) {
           resetRetryLadder();
         }

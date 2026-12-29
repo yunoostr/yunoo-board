@@ -663,6 +663,126 @@ describe("access ended by the server", () => {
       }),
   );
 
+  /** A machine that is off, or out of the network, does not answer at all. */
+  const off = () => new Promise<Response>(() => {});
+  /** In steps, so that each answer arrives before the next wait starts. */
+  const pass = (minutes: number) =>
+    Effect.forEach(
+      Array.from({ length: minutes * 12 }),
+      () => TestClock.adjust("5 seconds").pipe(Effect.andThen(settle)),
+      { discard: true },
+    );
+  const unknownToken = () => refusal({ reason: "invalid_credential" });
+  // Left out: another machine behind a silent first address, which backs off instead of blocking.
+  it.effect.each([
+    { other: "no token", order: "good first" },
+    { other: "no token", order: "good last" },
+    { other: "another machine", order: "good last" },
+    { other: "an unknown token", order: "good first" },
+    { other: "an unknown token", order: "good last" },
+    { other: "no token, and a third one ended", order: "good first" },
+    { other: "no token, and a third one ended", order: "good last" },
+  ])("a blocked machine comes back once its good address answers: %o", ({ other, order }) =>
+    Effect.gen(function* () {
+      const third = other.includes("third") ? [pairing("old-token", "third.example.test")] : [];
+      const pairings = [pairing("new-token"), ...third, pairing("lan-token", LAN)];
+      const disk = makeDisk(...(order === "good first" ? pairings : pairings.toReversed()));
+      if (other.startsWith("no token")) withoutTokens(disk, "lan-token");
+      let on = false;
+      let clears = 0;
+      const app = launch(
+        disk,
+        {
+          ticket: (token) =>
+            token === "lan-token" ? unknownToken() : accepting("new-token").ticket(token, ""),
+          descriptor: (host) => {
+            if (host === "laptop.example.test" && !on) {
+              return off();
+            }
+            if (host !== LAN || other !== "another machine") return undefined;
+            return Response.json({
+              environmentId: "someone-else",
+              label: "Other",
+              platform: { os: "linux", arch: "x64" },
+              serverVersion: "0.0.0-test",
+              capabilities: { repositoryIdentity: true },
+            });
+          },
+        },
+        { beforeClear: Effect.sync(() => void clears++) },
+      );
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          const phases: Array<SupervisorConnectionState["phase"]> = [];
+          yield* registry.stateChanges(LAPTOP).pipe(
+            Stream.runForEach((state) => Effect.sync(() => void phases.push(state.phase))),
+            Effect.forkScoped,
+          );
+          yield* pass(1);
+          expect((yield* registry.state(LAPTOP)).phase).toBe("blocked");
+          phases.length = 0;
+          const asked = app.requests.length;
+          yield* pass(10);
+          expect(app.requests.length).toBeGreaterThan(asked);
+          // The screen neither flickers nor names another failure between two retries.
+          expect(new Set(phases)).toEqual(new Set(["blocked"]));
+          phases.length = 0;
+          on = true;
+          yield* pass(6);
+          expect(phases.filter((phase) => phase !== "blocked")).toEqual(["connected"]);
+        }).pipe(Effect.scoped),
+      );
+      expect(clears).toBe(0);
+      expect(disk.shells.has(LAPTOP)).toBe(true);
+      expect(tokens(disk)).toContain("new-token");
+    }),
+  );
+
+  it.effect("shows the retry that the user asks for on a blocked machine", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("new-token"), pairing("lan-token", LAN));
+      withoutTokens(disk, "lan-token");
+      yield* launch(disk, {
+        ...accepting("new-token"),
+        descriptor: (host) => (host === LAN ? undefined : off()),
+      }).run((registry) =>
+        Effect.gen(function* () {
+          yield* pass(1);
+          expect((yield* registry.state(LAPTOP)).phase).toBe("blocked");
+          const connecting = yield* Effect.forkChild(until(registry, "connecting"));
+          yield* settle;
+          yield* registry.retryNow(LAPTOP);
+          yield* Fiber.join(connecting);
+        }),
+      );
+    }),
+  );
+
+  it.effect("stops asking once every address refuses the machine's access", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("new-token"), pairing("lan-token", LAN));
+      let on = false;
+      const app = launch(disk, {
+        ticket: unknownToken,
+        descriptor: (host) => (host === LAN || on ? undefined : off()),
+      });
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          yield* pass(1);
+          const { phase, retryAt } = yield* registry.state(LAPTOP);
+          expect({ phase, retries: retryAt !== null }).toEqual({ phase: "blocked", retries: true });
+          on = true;
+          yield* pass(6);
+          expect(yield* registry.state(LAPTOP)).toMatchObject({ phase: "blocked", retryAt: null });
+          const asked = app.requests.length;
+          yield* pass(20);
+          expect(app.requests).toHaveLength(asked);
+        }),
+      );
+      expect(disk.shells.has(LAPTOP)).toBe(true);
+    }),
+  );
+
   it.effect("forgets what a second tab saved after the first one had emptied the token", () =>
     Effect.gen(function* () {
       const disk = makeDisk(pairing("old-token"));
