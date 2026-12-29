@@ -54,6 +54,8 @@ type Mode =
   | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig }
   | { readonly kind: "import"; readonly name: string; readonly server: AgentMcpServer };
 
+const ADD: Mode = { kind: "add" };
+
 interface McpServerDialogOptions {
   readonly environmentId: EnvironmentId;
   /** The environment's servers. */
@@ -96,6 +98,19 @@ export function useMcpServerDialog(options: McpServerDialogOptions) {
     importServer: (server: AgentMcpServer, name: string) => open({ kind: "import", name, server }),
     dialog,
   };
+}
+
+/** Adding a server by hand, for a page that shows it while it is mounted. */
+export function AddMcpServerDialog(
+  props: McpServerDialogOptions & { readonly onClose: () => void },
+) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+      <DialogPopup className="max-w-xl">
+        <McpServerForm mode={ADD} {...props} />
+      </DialogPopup>
+    </Dialog>
+  );
 }
 
 /** The name a server shows: the one it was given, else its key. */

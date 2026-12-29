@@ -45,8 +45,11 @@ export function serverState(server: AtelierServer, checking: boolean): ServerSta
   return server.status.signIn === "signed-out" ? "sign-in" : "ready";
 }
 
-/** The servers added by hand to an environment: the same ones as in its settings, and no copy. */
-export function useAtelierServers(environmentId: EnvironmentId | null) {
+/**
+ * The servers added by hand to an environment: the same ones as in its settings, and no copy. With
+ * `ask` false, it does not have the environment reach each of them.
+ */
+export function useAtelierServers(environmentId: EnvironmentId | null, ask = true) {
   const settings = useAtomValue(
     serverEnvironment.settingsValueAtom(environmentId ?? NO_ENVIRONMENT),
   );
@@ -54,7 +57,7 @@ export function useAtelierServers(environmentId: EnvironmentId | null) {
   const configs = settings?.mcpServers ?? {};
   const some = known && Object.keys(configs).length > 0;
   const gateway = useEnvironmentQuery(
-    environmentId === null || !some
+    environmentId === null || !some || !ask
       ? null
       : serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
     useMessages(),

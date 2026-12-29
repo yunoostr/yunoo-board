@@ -17,6 +17,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { AtelierPage, type AtelierSearch } from "./AtelierPage";
+import type { AtelierServer } from "./servers/useAtelierServers";
 
 const here = EnvironmentId.make("here");
 const lea = BotId.make("lea");
@@ -29,6 +30,9 @@ const state = vi.hoisted(() => ({
   managesKey: true,
   accounts: { accounts: [] } as unknown,
   catalog: { apps: [] } as unknown,
+  /** The servers added by hand. */
+  byHand: [] as Array<unknown>,
+  canAdd: true,
   server: 0,
   /** What was asked of the server, in order. */
   asked: [] as Array<string>,
@@ -47,7 +51,28 @@ const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
   return (() => atom(state.server)) as never;
 });
 
-const bot = { id: lea, name: "Lea", skills: [], picture: { kind: "face" } } as unknown as Bot;
+const since = "2026-12-04T09:00:00.000Z";
+const byHand = (
+  name: string,
+  { access, ...status }: Partial<AtelierServer["config"] & AtelierServer["status"]> = {},
+) =>
+  ({
+    name: name.toLowerCase().replace(" ", "-"),
+    label: name,
+    config: {
+      enabled: true,
+      transport: { type: "http", url: "https://mcp.example/•••", headers: [] },
+      ...(access === undefined ? {} : { access }),
+    },
+    status: { name, summary: "", signIn: "no-sign-in", ...status },
+  }) as unknown as AtelierServer;
+const bot = {
+  id: lea,
+  name: "Lea",
+  createdAt: since,
+  skills: [],
+  picture: { kind: "face" },
+} as unknown as Bot;
 const skill = {
   name: "write-release",
   description: "Writes the release notes",
@@ -59,6 +84,14 @@ const skill = {
 vi.mock(import("./AtelierEnvironment"), async (original) => ({
   ...(await original()),
   useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
+}));
+vi.mock(import("./servers/useAtelierServers"), async (original) => ({
+  ...(await original()),
+  useAtelierServers: ((environmentId: EnvironmentId | null) => ({
+    servers: environmentId === null ? [] : state.byHand,
+    configs: {},
+    canAdd: environmentId !== null && state.canAdd,
+  })) as never,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -164,6 +197,8 @@ const open = (changes: Partial<typeof state>, at = "/atelier") => {
       managesKey: true,
       accounts: { accounts: [] } satisfies AppAccounts,
       catalog: { apps: [] } satisfies AppsCatalog,
+      byHand: [],
+      canAdd: true,
       server: state.server + 1,
       asked: [],
     },
@@ -322,4 +357,93 @@ it("shows what to connect for one bot when no other app is connected", async () 
   await using screen = await open({}, "/atelier?bot=lea&tab=apps");
   await expect.element(screen.getByText("Popular apps")).toBeVisible();
   await expect.element(screen.getByText("The other apps")).not.toBeInTheDocument();
+});
+
+it("shows the servers added by hand among the apps, and says which one does not answer", async () => {
+  const forLea = { bots: [{ id: lea, since }], withoutBot: false };
+  const forNobody = { bots: [], withoutBot: false };
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base", { access: forLea }),
+        byHand("Old tracker", { signIn: "unreachable" }),
+        byHand("Spare parts", { access: forNobody }),
+      ],
+    },
+    "/atelier?tab=apps",
+  );
+  const row = (name: string) =>
+    screen.getByRole("button", { name, exact: true }).element().closest("li")?.textContent;
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+  expect(row("Customer base")).toContain("Added by hand");
+  await expect.element(screen.getByRole("img", { name: "Bots: Lea" })).toBeVisible();
+  expect(row("Old tracker")).toMatch(/Does not answer.*All bots/);
+  expect(row("Spare parts")).toContain("No bot");
+  const search = screen.getByRole("searchbox");
+  await userEvent.type(search, "cust");
+  await expect.element(screen.getByText("Old tracker")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+});
+
+it.each([
+  ["reconnect=true", ["Old tracker"]],
+  ["show=unused", ["Spare parts"]],
+  ["show=given", ["Customer base", "Old tracker"]],
+])("filters the servers added by hand with %s", async (filter, names) => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        byHand("Old tracker", { signIn: "signed-out" }),
+        byHand("Spare parts", { access: { bots: [], withoutBot: true } }),
+      ],
+    },
+    `/atelier?tab=apps&${filter}`,
+  );
+  await expect.element(screen.getByText(names[0]!)).toBeVisible();
+  const shown = ["Customer base", "Old tracker", "Spare parts"].filter(
+    (name) => screen.getByText(name).elements().length > 0,
+  );
+  expect(shown).toEqual(names);
+});
+
+it("splits the servers added by hand between those a bot has and the others", async () => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        // Lea was deleted and made again since: it is another bot.
+        byHand("Old tracker", {
+          access: { bots: [{ id: lea, since: "2025-01-01T00:00:00.000Z" }], withoutBot: true },
+        }),
+      ],
+    },
+    "/atelier?bot=lea&tab=apps",
+  );
+  const block = (title: string) =>
+    screen.getByRole("heading", { name: title }).element().closest("section")?.textContent;
+  await expect.element(screen.getByRole("heading", { name: "The other apps" })).toBeVisible();
+  expect(block("Their apps")).toContain("Customer base");
+  expect(block("The other apps")).toContain("Old tracker");
+});
+
+it("opens the form from the Add menu, for whoever may add a server", async () => {
+  await using screen = await open({});
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Connect an app" })).toBeVisible();
+  await userEvent.click(page.getByRole("menuitem", { name: "Add a server by hand" }));
+  await expect.element(page.getByRole("dialog", { name: "Add a server by hand" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["this device may not add one", { canAdd: false }, 1],
+  ["the Atelier has no apps", { enabled: false }, 0],
+])("does not offer to add a server when %s", async (_, changes, apps) => {
+  await using screen = await open(changes);
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Import a folder" })).toBeVisible();
+  expect(page.getByRole("menuitem", { name: "Connect an app" }).elements()).toHaveLength(apps);
+  expect(page.getByRole("menuitem", { name: "Add a server by hand" }).elements()).toHaveLength(0);
 });

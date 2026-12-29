@@ -14,6 +14,8 @@ import { T, useGT, Var } from "gt-react";
 import {
   BotIcon,
   FolderInputIcon,
+  LayoutGridIcon,
+  LinkIcon,
   ListFilterIcon,
   LockIcon,
   PencilLineIcon,
@@ -68,6 +70,9 @@ import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
 import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
 import { useAppCategoryLabels } from "./apps/appCategories";
 import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
+import { filterServers, searchServers, serverUsedBy } from "./servers/atelierServers.logic";
+import { useAtelierServers } from "./servers/useAtelierServers";
+import { AddMcpServerDialog } from "../settings/McpServerDialog";
 import { useGiveSkill } from "./useGiveSkill";
 
 export type AtelierView = "used" | "unused" | "popular" | SkillCategory | AppCategory;
@@ -350,6 +355,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const appsShown = useAppsShown(environmentId);
   const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
   const apps = useAtelierApps(tab === "skills" ? null : environmentId);
+  const byHand = useAtelierServers(appsShown ? environmentId : null, tab !== "skills");
   const library = useSkillLibrary(environmentId);
   // A skill added on disk shows when the window comes back, not only on the next visit.
   useLiveRefresh(environmentId === null ? null : library.refresh, { intervalMs: null });
@@ -357,7 +363,13 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const [adding, setAdding] = useState<
-    "import" | "with-bot" | "github" | SkillDraft | { readonly botDraft: BotSkillDraft } | null
+    | "import"
+    | "with-bot"
+    | "github"
+    | "server"
+    | SkillDraft
+    | { readonly botDraft: BotSkillDraft }
+    | null
   >(null);
   const drafts = useSkillDrafts(environmentId);
   const query = props.search.q ?? "";
@@ -435,6 +447,10 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           : sortedByName(skills.filter((skill) => skill.category === view));
 
   const ownApps = filterOwnApps(searchApps(apps.own, query), { ...filter, reconnect });
+  // They come after the apps, once those are all there: none pushes them down later.
+  const servers = apps.ownLoaded
+    ? filterServers(searchServers(byHand.servers, query), botsById, { ...filter, reconnect })
+    : [];
   const appsFiltered = reconnect || filter.given !== filter.unused;
   const skillsNotice =
     tab === "apps" || library.data !== null ? null : library.error !== null ? (
@@ -451,6 +467,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     const has = ownApps.filter((app) => usedBy(app, forBot.id));
     // The bot's sheet opens the Apps tab here to give it one: from an app's page, or once connected.
     const toGive = ownApps.filter((app) => !usedBy(app, forBot.id));
+    const hasServers = servers.filter((server) => serverUsedBy(server, forBot));
+    const serversToGive = servers.filter((server) => !serverUsedBy(server, forBot));
     const narrowed = query.trim() !== "" || appsFiltered;
     const loaded = tab === "apps" && apps.ownLoaded;
     body = (
@@ -462,16 +480,21 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           bots={botsById}
           apps={
             <>
-              <OwnApps {...appContext} title={<T>Their apps</T>} apps={has} />
+              <OwnApps {...appContext} title={<T>Their apps</T>} apps={has} servers={hasServers} />
               {tab === "apps" ? (
-                <OwnApps {...appContext} title={<T>The other apps</T>} apps={toGive} />
+                <OwnApps
+                  {...appContext}
+                  title={<T>The other apps</T>}
+                  apps={toGive}
+                  servers={serversToGive}
+                />
               ) : null}
-              {loaded && narrowed && ownApps.length === 0 ? (
+              {loaded && narrowed && ownApps.length + servers.length === 0 ? (
                 <p className="px-2 text-sm text-muted-foreground">
                   <T>No app matches.</T>
                 </p>
               ) : null}
-              {loaded && !narrowed && toGive.length === 0 ? (
+              {loaded && !narrowed && toGive.length + serversToGive.length === 0 ? (
                 <PopularApps {...appContext} view={apps} onShowAll={() => open("popular")} />
               ) : null}
             </>
@@ -492,6 +515,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
         bots={botsById}
         apps={apps}
         own={ownApps}
+        servers={servers}
         // Nothing to give or to reconnect in an app that is not connected.
         others={appsFiltered ? [] : searchApps(apps.others, query)}
         skills={tab === "apps" ? null : reconnect ? [] : skills}
@@ -699,6 +723,30 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                       onSelect: () => setAdding("github"),
                     },
                   ],
+                  appsShown
+                    ? [
+                        {
+                          id: "connect-app",
+                          label: gt`Connect an app`,
+                          icon: <LayoutGridIcon />,
+                          onSelect: () =>
+                            void navigate({
+                              to: "/atelier",
+                              search: { env: environmentId, tab: "apps", view: "popular" },
+                            }),
+                        },
+                        ...(byHand.canAdd
+                          ? [
+                              {
+                                id: "server",
+                                label: gt`Add a server by hand`,
+                                icon: <LinkIcon />,
+                                onSelect: () => setAdding("server"),
+                              },
+                            ]
+                          : []),
+                      ]
+                    : [],
                 ]}
               />
             )}
@@ -734,6 +782,20 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
               search: { env: environmentId },
             });
           }}
+        />
+      ) : adding === "server" ? (
+        <AddMcpServerDialog
+          environmentId={environmentId}
+          configs={byHand.configs}
+          addedFor="no-one"
+          onClose={() => setAdding(null)}
+          onAdded={(name) =>
+            void navigate({
+              to: "/atelier/servers/$name",
+              params: { name },
+              search: { env: environmentId },
+            })
+          }
         />
       ) : adding === "import" ? (
         <ImportSkillFolder onClose={() => setAdding(null)} onRead={setAdding} />
