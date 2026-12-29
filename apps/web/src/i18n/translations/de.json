@@ -25915,13 +25915,17 @@
   "b85c1b0a99ea6303": "Zustand des Schutzes wird gelesen…",
   "67854ba5fd5ec6e1": "Ihre Bots arbeiten unter einem versteckten Konto dieses Computers.",
   "bb1ab37f39600728": "Ihre Bots arbeiten unter einem versteckten Konto dieses Servers.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "Was der Schutz abdeckt und was nicht:",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "mehr erfahren"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "mehr erfahren"
+      }
     }
   ],
   "6d2013cf89c51729": "Schutz wird deaktiviert",

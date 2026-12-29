@@ -25567,13 +25567,17 @@
   "b85c1b0a99ea6303": "Läser skyddets status…",
   "67854ba5fd5ec6e1": "Dina botar arbetar under ett dolt konto på den här datorn.",
   "bb1ab37f39600728": "Dina botar arbetar under ett dolt konto på den här servern.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "Vad skyddet täcker och inte täcker:",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "läs mer"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "läs mer"
+      }
     }
   ],
   "6d2013cf89c51729": "Skyddet stängs av",

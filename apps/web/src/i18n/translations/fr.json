@@ -25914,13 +25914,17 @@
   "b85c1b0a99ea6303": "Lecture de l’état de la protection…",
   "67854ba5fd5ec6e1": "Vos bots travaillent sous un compte caché de cet ordinateur.",
   "bb1ab37f39600728": "Vos bots travaillent sous un compte caché de ce serveur.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "Ce que la protection couvre, et ce qu’elle ne couvre pas :",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "En savoir plus"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "En savoir plus"
+      }
     }
   ],
   "6d2013cf89c51729": "Désactivation de la protection",

@@ -25372,13 +25372,17 @@
   "b85c1b0a99ea6303": "Reading the state of the protection…",
   "67854ba5fd5ec6e1": "Your bots work under a hidden account of this computer.",
   "bb1ab37f39600728": "Your bots work under a hidden account of this server.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "What protection covers, and what it does not:",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "learn more"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "learn more"
+      }
     }
   ],
   "6d2013cf89c51729": "Turning protection off",

@@ -218,11 +218,8 @@ function Protection(props: {
       <p className="px-3 text-sm text-muted-foreground sm:px-4">
         <T>
           What protection covers, and what it does not:{" "}
-          <InlineButton
-            className="underline underline-offset-4"
-            onClick={() => setOpened({ id: "limits" })}
-          >
-            learn more
+          <InlineButton onClick={() => setOpened({ id: "limits" })}>
+            <span className="underline underline-offset-4">learn more</span>
           </InlineButton>
         </T>
       </p>
@@ -268,13 +265,13 @@ function Protection(props: {
 /** "since December 23", with its year once it is another one. */
 function useSince(since: string | null) {
   const locale = useLocale();
+  const [thisYear] = useState(() => new Date().getFullYear());
   const date = since === null ? Number.NaN : Date.parse(since);
   if (Number.isNaN(date)) return null;
-  const isThisYear = new Date(date).getFullYear() === new Date().getFullYear();
   return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
-    ...(isThisYear ? {} : { year: "numeric" }),
+    ...(new Date(date).getFullYear() === thisYear ? {} : { year: "numeric" }),
   }).format(date);
 }
 

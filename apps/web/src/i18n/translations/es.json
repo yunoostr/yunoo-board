@@ -25751,13 +25751,17 @@
   "b85c1b0a99ea6303": "Leyendo el estado de la protección…",
   "67854ba5fd5ec6e1": "Tus bots trabajan con una cuenta oculta de este ordenador.",
   "bb1ab37f39600728": "Tus bots trabajan con una cuenta oculta de este servidor.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "Qué cubre la protección y qué no:",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "más información"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "más información"
+      }
     }
   ],
   "6d2013cf89c51729": "Desactivando la protección",

@@ -27619,13 +27619,17 @@
   "b85c1b0a99ea6303": "Odczytywanie stanu ochrony…",
   "67854ba5fd5ec6e1": "Boty pracują na ukrytym koncie tego komputera.",
   "bb1ab37f39600728": "Boty pracują na ukrytym koncie tego serwera.",
-  "fe0de67749c181ee": [
+  "63b84a75251eb962": [
     "Co obejmuje ochrona, a czego nie:",
     " ",
     {
       "t": "InlineButton",
       "i": 1,
-      "c": "dowiedz się więcej"
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "dowiedz się więcej"
+      }
     }
   ],
   "6d2013cf89c51729": "Wyłączanie ochrony",

@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
@@ -244,25 +245,20 @@ export function TurnOffDialog(props: {
       }}
     >
       <DialogPopup finalFocus={props.finalFocus}>
-        <DialogHeader className="gap-3 pb-3">
-          <DialogTitle
-            key={view}
-            ref={hasMoved ? focusTitle : undefined}
-            tabIndex={-1}
-            className="pe-8"
-          >
+        <DialogHeader>
+          <DialogTitle key={view} ref={hasMoved ? focusTitle : undefined} tabIndex={-1}>
             {title}
           </DialogTitle>
-          <DialogDescription className="text-base sm:text-sm">{text}</DialogDescription>
-          {more === null ? null : (
-            <div className="flex flex-col items-start gap-3 text-base text-muted-foreground sm:text-sm">
+          <DialogDescription>{text}</DialogDescription>
+        </DialogHeader>
+        {more === null ? null : (
+          <DialogPanel>
+            <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground">
               {more}
             </div>
-          )}
-        </DialogHeader>
-        <DialogFooter variant="bare" className="pt-2 pb-6">
-          {actions}
-        </DialogFooter>
+          </DialogPanel>
+        )}
+        <DialogFooter variant="bare">{actions}</DialogFooter>
       </DialogPopup>
     </Dialog>
   );

@@ -23,18 +23,18 @@ export function LimitsDialog(props: { readonly onClose: () => void }) {
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle className="pe-8">
+          <DialogTitle>
             <T>What protection covers</T>
           </DialogTitle>
-          <DialogDescription className="text-base sm:text-sm">
+          <DialogDescription>
             <T>
               Your bots work under a hidden account of the computer. They can’t open your files or
               Yunoo’s, and use your apps only with what you give them, even in Full access.
             </T>
           </DialogDescription>
         </DialogHeader>
-        <DialogPanel className="text-base sm:text-sm">
-          <section>
+        <DialogPanel>
+          <section className="text-sm">
             <h3 className="font-medium">
               <T>What it does not cover</T>
             </h3>
@@ -61,7 +61,7 @@ export function LimitsDialog(props: { readonly onClose: () => void }) {
             </ul>
           </section>
         </DialogPanel>
-        <DialogFooter variant="bare" className="pb-6">
+        <DialogFooter variant="bare">
           <DialogClose render={<Button variant="outline" />}>
             <T context="button, closes the dialog">Close</T>
           </DialogClose>
