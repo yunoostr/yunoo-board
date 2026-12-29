@@ -80,7 +80,8 @@ export const deactivate = Effect.fn("protect.deactivate")(function* <
   E1 extends Failed,
   E2 extends Failed,
   E3 extends Failed,
-  R,
+  R1,
+  R2,
 >(input: {
   readonly runner: ProcessRunner.ProcessRunner["Service"];
   /** Where protection is noted; none once the owner's account is gone. */
@@ -90,9 +91,9 @@ export const deactivate = Effect.fn("protect.deactivate")(function* <
   readonly write: (file: string, text: string) => Effect.Effect<void, E1>;
   readonly remove: (file: string) => Effect.Effect<void, E2>;
   /** Whether the bots' account has no GitHub key any more. What GitHub answers never stops it. */
-  readonly leaveGitHub: Effect.Effect<boolean, never, R>;
+  readonly leaveGitHub: Effect.Effect<boolean, never, R1>;
   /** The root script. */
-  readonly off: Effect.Effect<string, E3, R>;
+  readonly off: Effect.Effect<string, E3, R2>;
 }) {
   const { before, notes, remove, write } = input;
   if (Option.isSome(notes)) {
