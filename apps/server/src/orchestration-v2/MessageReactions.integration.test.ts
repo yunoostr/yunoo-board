@@ -157,7 +157,10 @@ it.live("tells the agent of a reaction once, at its next prompt, across a restar
         assert.match(told ?? "", /User message:\nGo on$/);
         assert.equal(after, "And then?");
         assert.deepEqual(
-          (yield* reactionsOf(answer)).map(({ kind, told }) => ({ kind, told })),
+          (yield* reactionsOf(answer)).map(({ kind, told }) => ({
+            kind,
+            told: told !== undefined,
+          })),
           [{ kind: "thumbs_up", told: true }],
         );
 

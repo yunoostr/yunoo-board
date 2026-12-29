@@ -1506,10 +1506,14 @@ export const layer: Layer.Layer<
       ]
         .filter((part) => part !== "")
         .join("\n\n");
-      // A resumed turn goes on without a prompt, and a reaction must not give it one. A command
-      // carries no notes. Both leave the reactions for the next turn.
+      // A resumed turn goes on without a prompt, and a reaction must not give it one, unless it
+      // sends again a prompt the provider never kept. A command carries no notes. The reactions
+      // wait for the next turn.
       const reactionNote =
-        manualResume || slashCommand || isProviderCommand(providerMessage) || goalCommand
+        (manualResume && unsentResumeMessage === undefined) ||
+        slashCommand ||
+        isProviderCommand(providerMessage) ||
+        goalCommand
           ? ""
           : messageReactionNote(projection.reactedMessages);
       const tokenCap = yield* handoffTokenCapConfig.pipe(
@@ -2692,7 +2696,11 @@ export const layer: Layer.Layer<
                 occurredAt,
                 payload: {
                   messageId: reacted.id,
-                  change: { type: "told", reactions: untoldReactions(reacted) },
+                  change: {
+                    type: "told",
+                    attemptId: attempt.id,
+                    reactions: untoldReactions(reacted),
+                  },
                 },
               } satisfies OrchestrationV2DomainEvent;
             }),

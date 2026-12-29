@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, MessageId } from "./baseSchemas.ts";
+import { IsoDateTime, MessageId, RunAttemptId } from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 
 /** The five reactions a message can get. The wire carries the name; a client draws the emoji. */
@@ -24,8 +24,11 @@ export const MessageReaction = Schema.Struct({
   kind: MessageReactionKind,
   author: MessageReactionAuthor,
   reactedAt: IsoDateTime,
-  /** The agent was told of it at the start of one of its turns. */
-  told: Schema.optional(Schema.Literal(true)),
+  /**
+   * The run attempt whose prompt told the agent of it. That prompt can still be lost: the provider
+   * drops it, or a rewind erases its turn. The state of the turn says so, not this field.
+   */
+  told: Schema.optional(RunAttemptId),
 });
 export type MessageReaction = typeof MessageReaction.Type;
 
@@ -47,6 +50,7 @@ export const MessageReactionChange = Schema.Struct({
     /** The agent was told of exactly these. One taken off and put back since then is new to it. */
     Schema.Struct({
       type: Schema.Literal("told"),
+      attemptId: RunAttemptId,
       reactions: Schema.Array(MessageReaction),
     }),
   ]),
@@ -80,7 +84,7 @@ export function applyMessageReactionChange(
         change.reactions.some(
           (told) => isSameMessageReaction(told, held) && told.reactedAt === held.reactedAt,
         )
-          ? { ...held, told: true as const }
+          ? { ...held, told: change.attemptId }
           : held,
       );
   }

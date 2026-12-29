@@ -82,8 +82,9 @@ device changes nothing. Its event holds only the change, and is the only thing t
 `message.reactions`: a `message.updated` never does, because its writers hold older copies. It is not
 activity: it moves no timestamp, starts no turn and has no effect to run. The agent reads new
 reactions in a note at the start of its next prompted turn (`messageReactionNote.ts`). They are
-marked `told` once the provider accepted that prompt, so a crash in between repeats the note and
-never loses it.
+marked with the attempt that told them once the provider accepted its prompt, so a crash in between
+repeats the note and never loses it. When the provider drops that prompt, or a rewind erases its
+turn, the state of the turn makes them new again: nothing has to undo the mark.
 
 A reply is a `response` record in the message's context: the id of the quoted message and its
 opening. The agent gets the opening as reference and reads the rest itself. The quoted message can

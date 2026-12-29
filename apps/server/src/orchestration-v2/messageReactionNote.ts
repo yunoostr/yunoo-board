@@ -16,12 +16,12 @@ const EMOJI: Record<MessageReactionKind, string> = {
   thinking: "🤔",
 };
 
-/** The reactions of people that the agent has not been told of. */
+/** The reactions of people that the agent has not been told of, in a message of a turn start. */
 export const untoldReactions = (
   message: Pick<OrchestrationV2ConversationMessage, "reactions">,
 ): ReadonlyArray<MessageReaction> =>
   (message.reactions ?? []).filter(
-    (reaction) => reaction.author.type === "user" && reaction.told !== true,
+    (reaction) => reaction.author.type === "user" && reaction.told === undefined,
   );
 
 /**

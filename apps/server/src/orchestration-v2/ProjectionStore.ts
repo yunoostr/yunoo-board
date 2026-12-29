@@ -1,6 +1,7 @@
 import type { ProjectThreadAwarenessV2Input } from "@yunoo/shared/agentAwareness";
 import {
   BotId,
+  isDeliveredProviderTurn,
   isIntermediateCheckpointBaseline,
   findProviderHandoffAtRewindBoundary,
   applyMessageReactionChange,
@@ -876,7 +877,10 @@ export interface ProjectionStoreV2Shape {
       | "turnItems"
     > & {
       readonly hasConversation: boolean;
-      /** Messages with a reaction of a person that the agent has not been told of. */
+      /**
+       * Messages with a reaction of a person that the agent has not been told of, or was told of in
+       * a prompt that is lost. `told` is set only on the reactions it still knows.
+       */
       readonly reactedMessages: ReadonlyArray<OrchestrationV2ConversationMessage>;
       readonly routableSubagents: ReadonlyArray<ProjectionRoutableSubagent>;
     },
@@ -6835,6 +6839,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 WHERE thread_id = ${threadId} AND ${sql.literal(DEFERRED_COMMAND_MESSAGE_CONDITION)}
               ) ORDER BY created_at ASC, message_id ASC
             `.pipe(Effect.flatMap(decodeRows(decodeMessagePayload, threadId)));
+            // As for a continuation, a provider has an attempt's prompt when it kept a turn of it.
+            const rolledBackRunIds = new Set(
+              runs.filter((source) => source.status === "rolled_back").map((source) => source.id),
+            );
+            const deliveredAttemptIds = new Set(
+              providerTurns.filter(isDeliveredProviderTurn).map((turn) => turn.runAttemptId),
+            );
+            const keptAttemptIds = new Set(
+              attempts
+                .filter(
+                  (attempt) =>
+                    deliveredAttemptIds.has(attempt.id) && !rolledBackRunIds.has(attempt.runId),
+                )
+                .map((attempt) => attempt.id),
+            );
             // The text test comes first: it is cheap, and few messages have reactions to parse.
             const reactedMessages = yield* sql<PayloadRow>`
               SELECT message.payload_json FROM orchestration_v2_projection_messages AS message
@@ -6850,10 +6869,27 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 AND EXISTS (
                   SELECT 1 FROM json_each(message.payload_json, '$.reactions') AS reaction
                   WHERE json_extract(reaction.value, '$.author.type') = 'user'
-                    AND json_extract(reaction.value, '$.told') IS NULL
+                    AND (
+                      json_extract(reaction.value, '$.told') IS NULL
+                      OR json_extract(reaction.value, '$.told') NOT IN (
+                        SELECT value FROM json_each(${encodeIdList([...keptAttemptIds])})
+                      )
+                    )
                 )
               ORDER BY message.created_at ASC, message.message_id ASC
-            `.pipe(Effect.flatMap(decodeRows(decodeMessagePayload, threadId)));
+            `.pipe(
+              Effect.flatMap(decodeRows(decodeMessagePayload, threadId)),
+              Effect.map((reacted) =>
+                reacted.map((message) => ({
+                  ...message,
+                  reactions: (message.reactions ?? []).map(({ told, ...reaction }) =>
+                    told !== undefined && keptAttemptIds.has(told)
+                      ? { ...reaction, told }
+                      : reaction,
+                  ),
+                })),
+              ),
+            );
             const conversation = yield* sql<{ present: number }>`
               SELECT EXISTS(
                 SELECT 1 FROM orchestration_v2_projection_messages
