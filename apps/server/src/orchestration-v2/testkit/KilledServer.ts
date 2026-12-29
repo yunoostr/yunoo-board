@@ -15,8 +15,11 @@ import * as ProviderRuntimeRecoveryService from "../ProviderRuntimeRecoveryServi
 import { type CapturedTurn, makeCapturingCodexAdapter } from "./CapturingCodexAdapter.ts";
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 
-/** Where the server dies: before the provider has the prompt, or before its turn is recorded. */
-export type Cut = "before-send" | "after-send";
+/**
+ * Where the server dies: before the provider has the prompt, or before its turn is recorded. With
+ * "after-resend", the provider had lost its native session and has the prompt in a new one.
+ */
+export type Cut = "before-send" | "after-send" | "after-resend";
 
 /** One run of the server on a database file. `stall` runs each time a send gets to `at`. */
 export const layerServer = (input: {
@@ -33,7 +36,8 @@ export const layerServer = (input: {
     makeCapturingCodexAdapter(input.turns, {
       response: "Done.",
       modelSelection,
-      ...(cut?.at === "after-send" ? { beforeTurnReported: cut.stall } : {}),
+      ...(cut === undefined || cut.at === "before-send" ? {} : { beforeTurnReported: cut.stall }),
+      loseNativeSessions: cut?.at === "after-resend",
     }),
   ]);
   const settings = { continueThreadsAfterServerUpdate: true };

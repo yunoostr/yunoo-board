@@ -2447,7 +2447,8 @@ export const layer: Layer.Layer<
         status: "running",
         startedAt: run.startedAt ?? now,
       };
-      const runningAttempt: OrchestrationV2RunAttempt = {
+      // The attempt as last written: each write replaces it whole.
+      let runningAttempt: OrchestrationV2RunAttempt = {
         ...attempt,
         ...(runningProviderThread.nativeThreadRef?.nativeId == null
           ? {}
@@ -2870,6 +2871,10 @@ export const layer: Layer.Layer<
             contextUsage: freshContext.handoffUsage,
             updatedAt: yield* DateTime.now,
           };
+          const recoveredAttempt: OrchestrationV2RunAttempt = {
+            ...runningAttempt,
+            nativeThreadId: replacement.nativeThreadRef.nativeId,
+          };
           const { handoff, turnItem, events: recoveryEventList } = yield* recoveryRecords();
           const recoveryWrite = yield* eventSink.writeIfRunCurrent({
             threadId: projection.thread.id,
@@ -2884,13 +2889,7 @@ export const layer: Layer.Layer<
                     ? []
                     : [{ type: "turn-item.updated" as const, payload: turnItem }]),
                   { type: "provider-thread.updated" as const, payload: recoveredThread },
-                  {
-                    type: "run-attempt.updated" as const,
-                    payload: {
-                      ...runningAttempt,
-                      nativeThreadId: replacement.nativeThreadRef.nativeId,
-                    },
-                  },
+                  { type: "run-attempt.updated" as const, payload: recoveredAttempt },
                 ],
                 (event) =>
                   Effect.map(
@@ -2910,6 +2909,7 @@ export const layer: Layer.Layer<
             ],
           });
           if (!recoveryWrite.committed) return undefined;
+          runningAttempt = recoveredAttempt;
           resumeFellBack = true;
           effectiveHandoffs = withRecoveryHandoff(handoff);
           deliveryTarget = {
@@ -2940,6 +2940,7 @@ export const layer: Layer.Layer<
       const recordSendStarted = Effect.fn("ProviderTurnStartService.recordSendStarted")(
         function* () {
           const sendStartedAt = yield* DateTime.now;
+          const markedAttempt: OrchestrationV2RunAttempt = { ...runningAttempt, sendStartedAt };
           const { committed } = yield* eventSink.writeIfRunCurrent({
             threadId: run.threadId,
             runId: run.id,
@@ -2954,10 +2955,11 @@ export const layer: Layer.Layer<
                 nodeId: rootNode.id,
                 providerInstanceId: run.providerInstanceId,
                 occurredAt: sendStartedAt,
-                payload: { ...runningAttempt, sendStartedAt },
+                payload: markedAttempt,
               },
             ],
           });
+          if (committed) runningAttempt = markedAttempt;
           return committed;
         },
       );

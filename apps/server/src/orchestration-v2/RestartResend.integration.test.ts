@@ -118,6 +118,13 @@ it.live.each(["agent", "schedule"] as const)(
     }),
 );
 
+it.live("still warns when the prompt was in a session that replaced a lost one", () =>
+  Effect.gen(function* () {
+    const { prompts } = yield* promptsAcross("agent", "Publish the notes", ["after-resend"]);
+    assert.deepEqual(noted(prompts), [0, 1]);
+  }),
+);
+
 it.live("says it once each time the server dies again as the prompt is sent", () =>
   Effect.gen(function* () {
     const { prompts } = yield* promptsAcross("agent", "Publish the notes", [

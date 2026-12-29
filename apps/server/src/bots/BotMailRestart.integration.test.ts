@@ -374,6 +374,15 @@ it.live.each(["question", "handoff", "reply"] as const)(
     }),
 );
 
+it.live("still warns when the mail was in a session that replaced a lost one", () =>
+  Effect.gen(function* () {
+    const result = yield* mailAcross("handoff", ["after-resend"]);
+    assert.deepEqual(noted(result.prompts), [0, 1]);
+    assert.strictEqual(result.threads, 2);
+    assert.deepEqual(result.stored, exchange.handoff);
+  }),
+);
+
 it.live("warns once each time the server dies again as the mail is sent", () =>
   Effect.gen(function* () {
     const result = yield* mailAcross("handoff", ["after-send", "after-send"]);
