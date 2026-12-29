@@ -31,6 +31,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { toolOutputImages } from "@yunoo/shared/toolOutput";
 import {
+  BotId,
   ChatAttachmentId,
   type ChatAttachment,
   ChatFileAttachment,
@@ -6853,7 +6854,15 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const sessions = yield* McpProviderSessions.McpProviderSessions;
         const message = "Push tools and run this repository's hook file .husky/pre-push?";
         const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
-        yield* sessions.recordApprovalRequest(harness.threadId, { message, pushHooks });
+        const appCall = {
+          bot: { id: BotId.make("plume"), name: "Plume" },
+          askers: [],
+          app: { slug: "gmail", name: "Gmail" },
+          account: { label: "dana@example.com" },
+          tool: { name: "GMAIL_SEND_EMAIL", title: "Send email", kind: "write" as const },
+          arguments: { to: "sophie@example.com" },
+        };
+        yield* sessions.recordApprovalRequest(harness.threadId, { message, pushHooks, appCall });
         const cards = () =>
           harness.events.flatMap((event) =>
             event.type === "turn_item.updated" && event.turnItem.type === "approval_request"
@@ -6869,7 +6878,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
 
         yield* elicit(own);
         yield* awaitCard(1);
-        assert.deepInclude(cards().at(-1), { prompt: message, pushHooks });
+        assert.deepInclude(cards().at(-1), { prompt: message, pushHooks, appCall });
         assert.notProperty(cards().at(-1), "appName");
 
         // Asked by a server yunoo did not register: its name is shown, as for any server.
@@ -6877,12 +6886,14 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         yield* awaitCard(2);
         assert.deepInclude(cards().at(-1), { prompt: message, appName: "yunoo" });
         assert.notProperty(cards().at(-1), "pushHooks");
+        assert.notProperty(cards().at(-1), "appCall");
 
         // Under yunoo's name, but nothing yunoo asked this thread.
         yield* elicit({ ...own, message: "Push tools?" });
         yield* awaitCard(3);
         assert.deepInclude(cards().at(-1), { prompt: "Push tools?", appName: "yunoo" });
         assert.notProperty(cards().at(-1), "pushHooks");
+        assert.notProperty(cards().at(-1), "appCall");
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
     );
 

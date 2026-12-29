@@ -25546,5 +25546,121 @@
   "b6bb8608005a77a2": "Tag",
   "b7a369bd90dbb793": "Pencil",
   "e9c653d39be29470": "Cap",
-  "b45ee32b0cbdc39e": "None"
+  "b45ee32b0cbdc39e": "None",
+  "58ed033cca5d7eb0": "From",
+  "b2f269b1a9b7d4af": "To",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Bcc",
+  "f585fd5328ae76b1": "Subject",
+  "718a9a9a65b95543": "subject",
+  "0ddd7a5471dc6676": "attachment",
+  "d41ded17b6e901f1": "Message",
+  "5480604f3866a658": "message",
+  "4f06608410c84593": "Title",
+  "18001126ce90671c": "title",
+  "94beedcdbfd2c203": "Start",
+  "f4e7f020c66228a1": "End",
+  "833fb176baa58b78": "Place",
+  "b808c93e449cce89": "place",
+  "5cf1a658924eef6c": "Guests",
+  "1ec95d923d911901": "guests",
+  "ddcfd82d4e70c263": "Channel",
+  "33c0029e6b9c6202": "Content",
+  "dfef834c53cbf927": "content",
+  "cdac87c737cb21ef": [["bot"], " wants to send an email"],
+  "07d4b886035cc07a": [["bot"], " wants to write an email draft"],
+  "ed41afae9fddd257": [["bot"], " wants to send an email draft"],
+  "e5e10344227aae4a": [
+    "Yunoo cannot show what this draft says, nor who it goes to. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "08ff0db192c7653f": [["bot"], " wants to add a calendar event"],
+  "10903d8cfa377706": [
+    "Yunoo cannot show which event this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " wants to send a message"],
+  "82b10706e303df02": [
+    "Yunoo cannot show which page this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " wants to add to a page"],
+  "b6d52a92a542fdf1": [["bot"], " wants to reply to an email"],
+  "6391534b1c14ddaa": [
+    "Yunoo cannot show the conversation this replies to, nor everyone in it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "9fe554634675bf95": [["bot"], " wants to forward an email"],
+  "7df26178a34d2050": [
+    "Yunoo cannot show the email that is forwarded. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "4d505b4f44d9988a": [["bot"], " wants to change a calendar event"],
+  "e6e3985794fe12c7": [["bot"], " wants to replace a calendar event"],
+  "692d264ec52d8516": [
+    "Yunoo cannot show which event this is, and what this card does not list may be erased from it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "dd43de4a05f2a904": [["bot"], " wants to delete a calendar event"],
+  "c4a73b015afcdd73": [["bot"], " wants to delete a message"],
+  "de0a64b5b79b82c6": [
+    "Yunoo cannot show which message this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "f34145007f5c43ab": [["bot"], " wants to create a page"],
+  "eb379c989e0e6b94": "Title",
+  "88d606e6d183c2e4": "title",
+  "28706793daa5ccb3": [["bot"], " wants to post a comment"],
+  "b8f916164f59c1a5": "Comment",
+  "bebf2755903b912a": "(empty list)",
+  "26c0809759cb684f": [["app"], ", account ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", ", ["account"], " account, number ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", from ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", ", ["account"], " account"],
+  "5a1ba0c7748380e1": [["asker"], " asked ", ["bot"], " for this."],
+  "658488e8518e3a5f": [["asker"], " is behind this request."],
+  "848d19102656c534": [["asker"], " may not write with this account."],
+  "75a12c77d87272b3": [["asker"], " may not read this account."],
+  "48809f3d1e36e7f9": "Refuse",
+  "db0f11e47810189c": "Allow",
+  "b615f2cdc2b7e239": "Send",
+  "0cf5e40a5215b300": "For this email only.",
+  "3d96802a6b2b11a7": "For this message only.",
+  "d4008fb9aa5f9e34": "For this call only.",
+  "b67625a776b2c185": ["Sent empty: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " wants to use “", ["tool"], "”"],
+  "85067ce1fde1c594": ["Left empty: ", ["names"]],
+  "0981421ee7f42042": "invisible character",
+  "aaff29fb43963845": "line break",
+  "4e6638f85d253173": "tab",
+  "f7e7b05e22ab6943": ["Let ", ["bot"], " use ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text cut: ", ["hidden"], " more character."],
+        "other": ["Text cut: ", ["hidden"], " more characters."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Show less of ", ["field"]],
+  "0f9d046324b36603": ["Show all of ", ["field"]],
+  "6bc7d41e095831d3": "Show all",
+  "75e87e457829b007": "A letter in this address looks like another one: it may not be the right person. It is shown with its code.",
+  "737fa84a6424c2e6": "Also sent to the app, in its own words",
+  "8d5d552617fb2d40": [
+    "Yunoo cannot tell for certain which of your ",
+    ["app"],
+    " accounts this uses."
+  ],
+  "5e66bd513bb7d3f9": "Sent to the app, in its own words",
+  "17861e61f88936a8": "Nothing was sent: what the card showed is no longer true."
 }
