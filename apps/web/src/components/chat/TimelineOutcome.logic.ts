@@ -1,6 +1,8 @@
 import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import {
+  BOT_CANNOT_START_ERROR_CODE,
   BOT_OWNERS_FOLDER_ERROR_CODE,
+  BOTS_SIGN_IN_ERROR_CODES,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
@@ -22,6 +24,13 @@ type ErrorItem = Extract<OrchestrationV2TurnItem, { type: "error" }>;
 const ANSWER_UNCONFIRMED_TITLE = "Answer delivery not confirmed";
 const MESSAGE_TOO_LONG_TITLE = "Message is too long";
 const STOPPED_BEFORE_START = "Run interrupted before provider start";
+
+/** Refusals of a protected bot. Their message says what to do, so the card shows it at once. */
+const BOT_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  BOT_CANNOT_START_ERROR_CODE,
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  ...Object.values(BOTS_SIGN_IN_ERROR_CODES),
+]);
 
 export interface ErrorCardText {
   /** What failed. */
@@ -68,12 +77,13 @@ export function errorCardText(
             : null,
     };
   }
+  const refusal =
+    failure.code !== null && BOT_REFUSAL_CODES.has(failure.code)
+      ? providerFailureMessage(failure, resolve)
+      : null;
   if (runFailure === "unsent") {
-    if (failure.code === BOT_OWNERS_FOLDER_ERROR_CODE) {
-      return {
-        title: resolve(msg("The agent could not start.")),
-        note: providerFailureMessage(failure, resolve),
-      };
+    if (refusal !== null) {
+      return { title: resolve(msg("The agent could not start.")), note: refusal };
     }
     return item.title === MESSAGE_TOO_LONG_TITLE
       ? {
@@ -86,16 +96,17 @@ export function errorCardText(
         };
   }
   if (runFailure === "after-start") {
+    const caution = resolve(
+      msg(
+        "What is above is kept. Some actions may already be done: check them before you ask again.",
+      ),
+    );
     return {
       title: resolve(msg("The work stopped because of an error.")),
-      note: resolve(
-        msg(
-          "What is above is kept. Some actions may already be done: check them before you ask again.",
-        ),
-      ),
+      note: refusal === null ? caution : `${refusal} ${caution}`,
     };
   }
-  return { title: resolve(msg("An error happened during the work.")), note: null };
+  return { title: resolve(msg("An error happened during the work.")), note: refusal };
 }
 
 /** Everything the server said about an error, for whoever has to fix it. */

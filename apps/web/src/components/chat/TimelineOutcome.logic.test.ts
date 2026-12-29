@@ -1,5 +1,6 @@
 import {
   BOT_OWNERS_FOLDER_ERROR_CODE,
+  BOTS_SIGN_IN_ERROR_CODES,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
@@ -94,6 +95,14 @@ describe("errorCardText", () => {
     expect(text(item, "unsent").title).toBe(title);
     expect(text(item, "unsent").note).toContain(note);
   });
+});
+
+it("says at once how to sign the bots in, and still warns once the run had started", () => {
+  const refused = error("Provider error", { code: BOTS_SIGN_IN_ERROR_CODES.codex });
+  expect(text(refused, "unsent").note).toContain("yunoo protect login codex");
+  const started = text(refused, "after-start").note;
+  expect(started).toContain("yunoo protect login codex");
+  expect(started).toContain("Some actions may already be done");
 });
 
 it("keeps the whole technical message in the detail", () => {

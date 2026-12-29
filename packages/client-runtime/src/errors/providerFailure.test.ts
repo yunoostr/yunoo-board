@@ -1,4 +1,4 @@
-import { BOT_OWNERS_FOLDER_ERROR_CODE } from "@yunoo/contracts";
+import { BOT_OWNERS_FOLDER_ERROR_CODE, BOTS_SIGN_IN_ERROR_CODES } from "@yunoo/contracts";
 import type { M } from "gt-i18n";
 import { expect, it } from "vite-plus/test";
 
@@ -26,4 +26,12 @@ it("translates the titles the server writes and keeps a provider's own words", (
   expect(providerErrorTitle("Quota exceeded for gpt", french)).toBe("Quota exceeded for gpt");
   expect(notificationSummary("Resumed thread")).toBe("Work resumed");
   expect(notificationSummary("Build finished", french)).toBe("Build finished");
+});
+
+it("names the agent the bots must be signed in to, and how", () => {
+  expect(
+    providerFailureMessage({ code: BOTS_SIGN_IN_ERROR_CODES.codex, message: "from the server" }),
+  ).toBe(
+    "With protection, bots use their own sign-in to Codex. It is missing or has expired, so this bot can't work. Run yunoo protect login codex on the machine Yunoo runs on, then send your message again.",
+  );
 });
