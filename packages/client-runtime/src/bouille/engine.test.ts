@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { BOUILLE_STATES } from "./drawing.ts";
 import {
   type BouilleEnv,
   type BouilleNode,
@@ -255,6 +256,98 @@ it("a sleeping bouille does not blink at any size while the mouse is still", () 
   engine.update(node, { size: 64, state: "idle", sleeps: true });
   w.world.visibility.get(node.root)?.(true);
   expect(blinks(node, w.advance, 12_000)).toBe(0);
+});
+
+describe("with a body that bends", () => {
+  const BENDS: BouilleRules = { outline: true };
+
+  it("goes from one pose to the next without a jump, even when interrupted, then rests", () => {
+    const { advance, node, engine, world } = setup(36, "idle", BENDS);
+    advance(100);
+    expect(node.pose!.outline).toBeNull();
+    const shares = () => node.pose!.outline!;
+    engine.update(node, { size: 36, state: "waiting" });
+    expect(shares()).toEqual([1, 0, 0, 0, 0]);
+    advance(64);
+    const before = shares();
+    engine.update(node, { size: 36, state: "error" });
+    expect(shares()).toEqual(before);
+    advance(64);
+    expect(shares().reduce((sum, share) => sum + share, 0)).toBeCloseTo(1);
+    advance(3000);
+    expect(node.pose!.outline).toBeNull();
+    const { frameCount } = world;
+    advance(1000);
+    expect(world.frameCount).toBe(frameCount);
+  });
+
+  it("changes a small, hidden or motionless body at once", () => {
+    const small = setup(20, "idle", BENDS);
+    small.advance(100);
+    small.engine.update(small.node, { size: 20, state: "error" });
+    small.advance(16);
+    expect(small.node.pose!.outline).toBeNull();
+    const gone = setup(80, "idle", BENDS);
+    gone.advance(100);
+    gone.world.visibility.get(gone.node.root)?.(false);
+    gone.engine.update(gone.node, { size: 80, state: "error" });
+    gone.world.visibility.get(gone.node.root)?.(true);
+    gone.advance(16);
+    expect(gone.node.pose!.outline).toBeNull();
+    const calm = setup(80, "idle", BENDS);
+    calm.world.reduced = true;
+    calm.world.changes.forEach((l) => l());
+    calm.engine.update(calm.node, { size: 80, state: "error" });
+    calm.advance(1000);
+    expect(calm.node.pose).toBeNull();
+  });
+
+  it("runs nothing off-screen, in a hidden window or under reduced motion, whatever the mood", () => {
+    const stops: Record<string, (w: ReturnType<typeof setup>) => void> = {
+      "off-screen": ({ world, node }) => world.visibility.get(node.root)?.(false),
+      hidden: ({ world }) => {
+        world.hidden = true;
+        world.changes.forEach((l) => l());
+      },
+      reduced: ({ world }) => {
+        world.reduced = true;
+        world.changes.forEach((l) => l());
+      },
+    };
+    for (const [why, stop] of Object.entries(stops)) {
+      for (const size of [20, 36, 96]) {
+        for (const from of BOUILLE_STATES) {
+          for (const to of BOUILLE_STATES) {
+            const w = setup(size, from, BENDS);
+            w.advance(500);
+            stop(w);
+            w.advance(32);
+            const { frameCount, timerCount } = w.world;
+            w.engine.update(w.node, { size, state: to });
+            w.move(10, 10);
+            w.advance(10_000);
+            const ran = [w.world.frameCount - frameCount, w.world.timerCount - timerCount];
+            expect(ran, `${why} ${size} ${from} to ${to}`).toEqual([0, 0]);
+          }
+        }
+      }
+    }
+  });
+
+  it("asks for no frame from sixty working or idle bodies of the sidebar at rest", () => {
+    const w = makeWorld();
+    const engine = createBouilleEngine(w.env, BENDS);
+    for (let i = 0; i < 60; i++) {
+      const { node } = makeNode(0, i * 60, 36);
+      engine.track(node);
+      engine.update(node, { size: 36, state: i % 3 === 0 ? "working" : "done" });
+      w.world.visibility.get(node.root)?.(true);
+    }
+    w.advance(1500);
+    const { frameCount } = w.world;
+    w.advance(400);
+    expect(w.world.frameCount).toBe(frameCount);
+  });
 });
 
 describe("on a phone", () => {

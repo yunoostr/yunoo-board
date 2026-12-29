@@ -16,13 +16,14 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import type { ProviderInstanceConfig } from "@yunoo/contracts";
+import { BOT_CANNOT_START_ERROR_CODE, type ProviderInstanceConfig } from "@yunoo/contracts";
 import type { ProviderAdapterV2BotFolders } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
 import { give, givenRoot, givenServerRoot } from "./botFolders.ts";
 import { opensBotsFolder } from "./botsCommand.ts";
 import { blockedInstance, blockedText, isSignInVariable, runsProtected } from "./botReadiness.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { makeSignIns, type SignIns } from "./signIns.ts";
 import {
   agentProgram,
   BOT_FILE_ARG,
@@ -65,9 +66,10 @@ const BOTS_DIR_NOTE = "bots-dir";
 
 /** Agents that switch account; anything else (terminals, the browser) stays the owner's. */
 const isBotsAgent = (name: string): name is BotsAgent => name === "claude" || name === "codex";
+/** The agent of a driver protection runs. */
+export const agentOf = (driver: string): BotsAgent => (driver === "codex" ? "codex" : "claude");
 /** The program a protected bot on `driver` runs: the bots' own copy, never the owner's. */
-export const botsProgram = (driver: string) =>
-  agentProgram(driver === "codex" ? "codex" : "claude");
+export const botsProgram = (driver: string) => agentProgram(agentOf(driver));
 // Set by the server for the bots' account, never passed from the owner's environment.
 const KEPT_FROM_BOTS_ACCOUNT = new Set([
   "HOME",
@@ -88,6 +90,8 @@ export class BotAccountError extends Schema.TaggedError<BotAccountError>()("BotA
   reason: Schema.String,
   /** The bot was asked to work in this folder of the owner's, or in none. */
   ownersFolder: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Set when trying again changes nothing until the owner does something: the turn fails with it. */
+  code: Schema.optional(Schema.String),
 }) {
   override get message(): string {
     return this.reason;
@@ -129,6 +133,12 @@ export class BotAccount extends Context.Service<
       threadId: string,
       folders: ProviderAdapterV2BotFolders,
     ) => Effect.Effect<void, BotAccountError>;
+    /** Starts the name of every run of this server's under the bots' account. */
+    readonly runPrefix: Effect.Effect<string>;
+    /** Whether the bots are signed in to each agent. */
+    readonly signIns: Effect.Effect<SignIns>;
+    /** Fails, saying why, when the bots have no sign-in that works for `driver`'s agent. */
+    readonly checkSignIn: (driver: string) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
     /** Whether the thread's live session runs under the owner's account. */
@@ -682,7 +692,23 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  const signIns = yield* makeSignIns(
+    stateDir,
+    readState.pipe(
+      Effect.map((state) => (Option.isSome(state) ? state.value.account : undefined)),
+      Effect.orElseSucceed(() => undefined),
+    ),
+  );
+  const checkSignIn = Effect.fn("BotAccount.checkSignIn")(function* (driver: string) {
+    const refusal = yield* signIns.refusal(agentOf(driver));
+    if (refusal === undefined) return;
+    return yield* new BotAccountError({ reason: refusal.message, code: refusal.code });
+  });
+
   return BotAccount.of({
+    runPrefix: Effect.succeed(prefix),
+    signIns: Effect.succeed(signIns),
+    checkSignIn,
     ready: Effect.fn("BotAccount.ready")(function* (threadId, folders) {
       yield* giveLocks.withLock(folders.botId, giveAll(threadId, folders));
       const { chat } = folders;
@@ -706,12 +732,14 @@ export const make = Effect.gen(function* () {
         return yield* new BotAccountError({
           reason:
             "Protection is on: bots run under their own account on Claude Code and Codex only, for now.",
+          code: BOT_CANNOT_START_ERROR_CODE,
         });
       }
       const blocked = instance === undefined ? undefined : blockedInstance(instance);
       if (blocked !== undefined) {
         return yield* new BotAccountError({
           reason: `Protection is on and this bot can't start: ${blockedText(blocked)}. Choose another provider for it, or take that setting out of Providers.`,
+          code: BOT_CANNOT_START_ERROR_CODE,
         });
       }
       // The owner's folders are closed to the bots: a bot's thread opened in one, or in none (its
@@ -741,6 +769,7 @@ export const make = Effect.gen(function* () {
         return yield* new BotAccountError({
           reason:
             "Protection is on, but the bots' own Claude Code or Codex is missing, as when an earlier Yunoo turned it on. Run `yunoo protect` again.",
+          code: BOT_CANNOT_START_ERROR_CODE,
         });
       }
       if (Option.isNone(check) || check.value.code !== 0) {
@@ -748,6 +777,7 @@ export const make = Effect.gen(function* () {
           reason: `Protection is on, but this bot's task can't start as ${state.value.account}. Run \`yunoo protect status\`.`,
         });
       }
+      yield* checkSignIn(driver);
       settle(threadId, providerSessionId, state.value);
       // Files a run left without a process (a crash, a killed agent) go now, not at the restart.
       yield* asAccount(state.value, BOT_STOP_SCRIPT, [

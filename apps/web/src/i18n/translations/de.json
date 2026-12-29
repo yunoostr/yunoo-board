@@ -3377,26 +3377,6 @@
   "a73d2c3ed489108b": ["Umgebung ", ["environmentId"], " ist blockiert."],
   "c1600e511e771dce": ["Umgebung ", ["environmentId"], " ist nicht verbunden."],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Subagent gestartet"],
-        "other": [["count"], " Subagenten gestartet"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Subagent ausgeführt"],
-        "other": [["count"], " Subagenten ausgeführt"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " arbeiten"],
   "5cd31e4a180d5252": [["count"], " fertig"],
   "b68af0dcf56ec1c2": [["count"], " fehlgeschlagen"],
@@ -11763,13 +11743,6 @@
   "d50f50f996a58cfc": "Lupe",
   "22bce906cfb793b2": "Neuer Bot",
   "72cf0ab29a45c884": "unbekannter Fehler",
-  "4cd18deed3a01f36": [
-    "Der Bot wurde erstellt, aber der Skill ",
-    ["skill"],
-    " konnte nicht hinzugefügt werden: ",
-    ["reason"],
-    ". Öffne den Bot, um ihn hinzuzufügen."
-  ],
   "86b415033575912d": "Erstellen fehlgeschlagen.",
   "712210c2da0cba5e": "Dein erster Bot",
   "a611745974723093": ["Du kannst auf ", ["environment"], " keine Bots erstellen."],
@@ -11789,11 +11762,53 @@
   "c2c167358f4f235e": "Bot erstellen",
   "12e31d2d0bf2d466": [["name"], " erstellen"],
   "15803be23a4fc975": "Neuer Bot",
-  "714ce74e38454800": "Ein Name und eine Rolle. Yunoo schlägt die Figur vor, du kannst sie ändern.",
-  "882899ce03a4baa3": "Rolle",
+  "5ae89ef9f46cbcc1": "Seine Form",
+  "2ead875d3f75b2fc": "Seine Farbe",
+  "784c52efde7ff425": [["color"], ", trägt schon ", ["bots"]],
+  "bcbe3b62ac5463d6": "Sein Accessoire",
+  "557513842d9ea405": "In Ruhe",
+  "86663e37c3052cb8": "Arbeitet",
+  "2402174e24f9b4b8": "Wartet",
+  "d9a648c13fe02771": "Fertig",
+  "e8c2f5ef6d200f7c": "Fehler",
+  "f70196626c356fc6": "Diese Datei lässt sich nicht als Bild lesen. Wähle ein PNG-, JPEG- oder WebP-Bild.",
+  "e9cb1b4bf87bf05b": "Foto importiert",
+  "5efce82ab3b4bd5c": [["bot"], " wurde ohne Foto erstellt"],
+  "c257733f3f2367e8": [["bot"], " wurde ohne den Skill ", ["skill"], " erstellt"],
+  "8096494f881b8dc7": "Zum Beispiel: SEO-Experte",
+  "b003c7aaa7d9cc40": "Seine Stimmungen ansehen",
+  "eddae624c2e82f98": "Foto importieren",
+  "2eccbe7e23b8cee9": "Gib ihm einen Namen und eine Rolle und wähle dann sein Gesicht.",
+  "d32f7558cb7a7910": "Seine Rolle",
+  "aae266e082dc11df": "Neben deinem Team",
+  "b0ad61f8425cc096": "Zufällig",
+  "11a2eef5a8333f19": "Foto entfernen",
+  "c8b6c7ca81ee7d34": "Rund",
+  "52da9a8983508ef9": "Tropfen",
+  "34d3f1ee989c0285": "Ohren",
+  "120a52be17038172": "Hand",
+  "30082544e4a19e8f": "Zöpfe",
+  "9620291fff8b8049": "Blume",
+  "e1d99526bbf15817": "Kissen",
+  "2bcf7f3b8eaad58e": "Daumen",
+  "6b26a7a234c51d93": "Himmel",
+  "7f05b5a1a24b1a27": "Lagune",
+  "bdd6803c306fc431": "Mandarine",
+  "ab40b171b4116b6f": "Rosa",
+  "999952dc4d91d466": "Violett",
+  "53bcd94d25d18606": "Wiese",
+  "50d7b857e4735089": "Koralle",
+  "c5014b86cce31a6b": "Kreide",
+  "cf766a60fd711ea9": "Zitrone",
+  "369f2a5a5db6d603": "Anis",
+  "f7e84e462521d51e": "Minze",
+  "a09aa39e1b788039": "Flieder",
+  "448fdfcbddee88fa": "Pfirsich",
+  "4c633cc33f458239": "Erde",
+  "d19a0c655fe3a76a": "Indigo",
+  "dfc1bee56ac11a66": "Schiefer",
   "cc5d2f5ce8ee576e": "Umgebung",
   "b0cbc9acb4698e63": "Farbe",
-  "468771be00d576b1": "Accessoire",
   "70a7c9b4643e082b": "Bot suchen",
   "c2ef4a183defd679": ["Bots: ", ["names"]],
   "ecb78de0a1d317b6": "Kein Bot",
@@ -13565,24 +13580,7 @@
     ["scriptName"],
     ". Fortschritt anzeigen."
   ],
-  "ff6edf13509031be": "Worktree wird eingerichtet…",
-  "eb06160a98c4dd18": [
-    "Arbeitet seit ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Arbeitet...",
   "6f4b0e797341e214": "Einrichtung im Hintergrund",
-  "e81927b01b8b505c": [
-    "Komprimiert seit ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Wird komprimiert…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Aufwand",
   "2021121537d174f1": "Denkaufwand",
@@ -26082,5 +26080,36 @@
   "74314e937c421c09": "Nicht gestartet",
   "5e0ee7808bdc1b74": "Der Zustand eines Threads ist der Punkt vor seinem Titel. Ein Thread, der zurückgestellt war und wieder da ist oder dessen Änderung noch synchronisiert werden muss, zeigt das anstelle der Zeit. Ist die Zeit ausgeblendet, steht es am Ende der oberen Zeile.",
   "33db9717f03232b4": "Ungelesen",
-  "8e5fdb898b32945c": "Mit Schutz arbeitet ein Bot nur in seiner eigenen Kopie eines Projekts. Dieser Thread ist in einem deiner Ordner geöffnet, deshalb wurde der Bot nicht gestartet. Um fortzufahren, starte im Projekt einen neuen Thread mit diesem Bot und wähle einen neuen Worktree: Er arbeitet in seiner Kopie, und deine nicht committeten Änderungen bleiben in deinem Ordner."
+  "8e5fdb898b32945c": "Mit Schutz arbeitet ein Bot nur in seiner eigenen Kopie eines Projekts. Dieser Thread ist in einem deiner Ordner geöffnet, deshalb wurde der Bot nicht gestartet. Um fortzufahren, starte im Projekt einen neuen Thread mit diesem Bot und wähle einen neuen Worktree: Er arbeitet in seiner Kopie, und deine nicht committeten Änderungen bleiben in deinem Ordner.",
+  "5a60cd98a5797211": [
+    "Mit Schutz verwenden Bots ihre eigene Anmeldung bei ",
+    ["agent"],
+    ". Sie fehlt oder ist abgelaufen, deshalb kann dieser Bot nicht arbeiten. Führe ",
+    ["command"],
+    " auf dem Rechner aus, auf dem Yunoo läuft, und sende deine Nachricht dann erneut."
+  ],
+  "318d98cab551bdfc": "Arbeit ausblenden",
+  "3a0866c8e4334677": "Arbeit ansehen",
+  "3101d82c3f867428": "Dateien werden gelesen",
+  "e22183d8ec5178aa": "Dateien werden bearbeitet",
+  "7419830bb75f2db1": "Befehle werden ausgeführt",
+  "a0d29b46f02c4aa3": "Projekt wird durchsucht",
+  "8bd69e3b5ba36d68": "Web wird durchsucht",
+  "19617dbc1a2e1273": [["source"], " wird verwendet"],
+  "ffa8fb0b937b12d6": "Wartet auf Ihre Zustimmung",
+  "12b3db91163b92aa": "Schreibt",
+  "ca1fe15753c4c3cd": "Antwort wird geschrieben",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Prüfung erledigt"], "other": [["count"], " Prüfungen erledigt"] }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Arbeitet...",
+  "62df10b10ae136dd": "Kolben",
+  "b6bb8608005a77a2": "Etikett",
+  "b7a369bd90dbb793": "Bleistift",
+  "e9c653d39be29470": "Mütze",
+  "b45ee32b0cbdc39e": "Keines"
 }

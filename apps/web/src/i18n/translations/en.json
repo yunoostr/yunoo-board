@@ -3275,26 +3275,6 @@
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kicked off ", ["count"], " subagent"],
-        "other": ["Kicked off ", ["count"], " subagents"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ran ", ["count"], " subagent"],
-        "other": ["Ran ", ["count"], " subagents"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " working"],
   "5cd31e4a180d5252": [["count"], " done"],
   "b68af0dcf56ec1c2": [["count"], " failed"],
@@ -11449,13 +11429,6 @@
   "d50f50f996a58cfc": "Magnifier",
   "22bce906cfb793b2": "New bot",
   "72cf0ab29a45c884": "unknown error",
-  "4cd18deed3a01f36": [
-    "The bot was created but the skill ",
-    ["skill"],
-    " could not be added: ",
-    ["reason"],
-    ". Open the bot to add it."
-  ],
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
   "a611745974723093": ["You can't create bots on ", ["environment"], "."],
@@ -11471,11 +11444,53 @@
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "15803be23a4fc975": "New bot",
-  "714ce74e38454800": "A name and a role. Yunoo suggests the character, you can change it.",
-  "882899ce03a4baa3": "Role",
+  "5ae89ef9f46cbcc1": "Its shape",
+  "2ead875d3f75b2fc": "Its color",
+  "784c52efde7ff425": [["color"], ", already worn by ", ["bots"]],
+  "bcbe3b62ac5463d6": "Its accessory",
+  "557513842d9ea405": "Idle",
+  "86663e37c3052cb8": "Working",
+  "2402174e24f9b4b8": "Waiting",
+  "d9a648c13fe02771": "Done",
+  "e8c2f5ef6d200f7c": "Error",
+  "f70196626c356fc6": "This file can't be read as a picture. Pick a PNG, JPEG or WebP image.",
+  "e9cb1b4bf87bf05b": "Photo imported",
+  "5efce82ab3b4bd5c": [["bot"], " was created without its photo"],
+  "c257733f3f2367e8": [["bot"], " was created without the skill ", ["skill"]],
+  "8096494f881b8dc7": "For example: SEO expert",
+  "b003c7aaa7d9cc40": "See its moods",
+  "eddae624c2e82f98": "Import a photo",
+  "2eccbe7e23b8cee9": "Give it a name and a role, then pick its face.",
+  "d32f7558cb7a7910": "Its role",
+  "aae266e082dc11df": "Next to your team",
+  "b0ad61f8425cc096": "Surprise me",
+  "11a2eef5a8333f19": "Remove the photo",
+  "c8b6c7ca81ee7d34": "Round",
+  "52da9a8983508ef9": "Drop",
+  "34d3f1ee989c0285": "Ears",
+  "120a52be17038172": "Hand",
+  "30082544e4a19e8f": "Pigtails",
+  "9620291fff8b8049": "Flower",
+  "e1d99526bbf15817": "Cushion",
+  "2bcf7f3b8eaad58e": "Thumb",
+  "6b26a7a234c51d93": "Sky",
+  "7f05b5a1a24b1a27": "Lagoon",
+  "bdd6803c306fc431": "Tangerine",
+  "ab40b171b4116b6f": "Pink",
+  "999952dc4d91d466": "Violet",
+  "53bcd94d25d18606": "Meadow",
+  "50d7b857e4735089": "Coral",
+  "c5014b86cce31a6b": "Chalk",
+  "cf766a60fd711ea9": "Lemon",
+  "369f2a5a5db6d603": "Anise",
+  "f7e84e462521d51e": "Mint",
+  "a09aa39e1b788039": "Lilac",
+  "448fdfcbddee88fa": "Peach",
+  "4c633cc33f458239": "Earth",
+  "d19a0c655fe3a76a": "Indigo",
+  "dfc1bee56ac11a66": "Slate",
   "cc5d2f5ce8ee576e": "Environment",
   "b0cbc9acb4698e63": "Color",
-  "468771be00d576b1": "Accessory",
   "70a7c9b4643e082b": "Search a bot",
   "c2ef4a183defd679": ["Bots: ", ["names"]],
   "ecb78de0a1d317b6": "No bot",
@@ -13184,24 +13199,7 @@
     ["scriptName"],
     ". Show setup progress."
   ],
-  "ff6edf13509031be": "Setting up worktree…",
-  "eb06160a98c4dd18": [
-    "Working for ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Working...",
   "6f4b0e797341e214": "Background setup",
-  "e81927b01b8b505c": [
-    "Compacting for ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Compacting…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Effort",
   "2021121537d174f1": "Reasoning effort",
@@ -25521,5 +25519,32 @@
   "74314e937c421c09": "Not started",
   "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
   "33db9717f03232b4": "Unread",
-  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder."
+  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder.",
+  "5a60cd98a5797211": [
+    "With protection, bots use their own sign-in to ",
+    ["agent"],
+    ". It is missing or has expired, so this bot can't work. Run ",
+    ["command"],
+    " on the machine Yunoo runs on, then send your message again."
+  ],
+  "318d98cab551bdfc": "Hide the work",
+  "3a0866c8e4334677": "See the work",
+  "3101d82c3f867428": "Reading files",
+  "e22183d8ec5178aa": "Editing files",
+  "7419830bb75f2db1": "Running commands",
+  "a0d29b46f02c4aa3": "Searching the project",
+  "8bd69e3b5ba36d68": "Searching the web",
+  "19617dbc1a2e1273": ["Using ", ["source"]],
+  "3df0b29e0cfed1a8": "Working...",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "12b3db91163b92aa": "Writing",
+  "ca1fe15753c4c3cd": "Writing the reply",
+  "d0e5004e53fb1892": [
+    ["count", "plural", { "one": [["count"], " check done"], "other": [["count"], " checks done"] }]
+  ],
+  "62df10b10ae136dd": "Flask",
+  "b6bb8608005a77a2": "Tag",
+  "b7a369bd90dbb793": "Pencil",
+  "e9c653d39be29470": "Cap",
+  "b45ee32b0cbdc39e": "None"
 }

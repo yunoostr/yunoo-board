@@ -8419,30 +8419,6 @@
   "fc5ec44f21b286c8": "Usuwaj automatycznie",
   "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Uruchomiono ", ["count"], " subagenty"],
-        "many": ["Uruchomiono ", ["count"], " subagentów"],
-        "one": ["Uruchomiono ", ["count"], " subagent"],
-        "other": ["Uruchomiono ", ["count"], " subagentów"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Wykonano ", ["count"], " subagenty"],
-        "many": ["Wykonano ", ["count"], " subagentów"],
-        "one": ["Wykonano ", ["count"], " subagent"],
-        "other": ["Wykonano ", ["count"], " subagentów"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " działa"],
   "5cd31e4a180d5252": [["count"], " gotowe"],
   "b68af0dcf56ec1c2": [["count"], " nieudane"],
@@ -16603,5 +16579,12 @@
   "5bf87d7339d9c0b0": "Nie ma innego wątku, na który można czekać.",
   "02709d3597c31452": "Brak pasujących wątków.",
   "2eb296cec14ac2f3": "Połączenie zostało przerwane, zanim nadeszła odpowiedź. Nic nie zostanie wysłane ponownie samo: sprawdź wątek, gdy połączenie wróci.",
-  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze."
+  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze.",
+  "5a60cd98a5797211": [
+    "Przy włączonej ochronie boty używają własnego logowania do ",
+    ["agent"],
+    ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
+    ["command"],
+    " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
+  ]
 }

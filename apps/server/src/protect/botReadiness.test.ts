@@ -106,8 +106,8 @@ describe("botReadiness", () => {
     assert.deepStrictEqual(
       readiness.map(({ name, blocked, leftOut }) => [name, blocked, leftOut]),
       [
-        ["on-set", undefined, ["home folder", "launch arguments", "auto-compact"]],
-        ["on-codex", undefined, ["variables"]],
+        ["on-set", undefined, ["homePath", "launchArgs", "autoCompactWindow"]],
+        ["on-codex", undefined, ["environment"]],
         ["on-claude", undefined, []],
         ["on-compacts", undefined, []],
       ],

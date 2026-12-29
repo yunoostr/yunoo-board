@@ -56,7 +56,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { layerNoTaskFolders, layerRealGit } from "./ProviderTurnStartService.testkit.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import { ProviderBotOwnersFolderError } from "../provider/Errors.ts";
+import { ProviderBotRefusedError } from "../provider/Errors.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
@@ -2786,9 +2786,10 @@ effectIt.effect(
       harness.open.mockImplementation(
         () =>
           Effect.fail(
-            new ProviderBotOwnersFolderError({
+            new ProviderBotRefusedError({
               threadId: "thread",
               reason: "With protection, ...",
+              code: BOT_OWNERS_FOLDER_ERROR_CODE,
             }),
           ) as never,
       );

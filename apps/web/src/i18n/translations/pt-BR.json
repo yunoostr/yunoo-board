@@ -3350,26 +3350,6 @@
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " subagente iniciado"],
-        "other": [["count"], " subagentes iniciados"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " subagente executado"],
-        "other": [["count"], " subagentes executados"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " trabalhando"],
   "5cd31e4a180d5252": [["count"], " concluídos"],
   "b68af0dcf56ec1c2": [["count"], " com falha"],
@@ -11665,13 +11645,6 @@
   "d50f50f996a58cfc": "Lupa",
   "22bce906cfb793b2": "Novo bot",
   "72cf0ab29a45c884": "erro desconhecido",
-  "4cd18deed3a01f36": [
-    "O bot foi criado, mas não foi possível adicionar a skill ",
-    ["skill"],
-    ": ",
-    ["reason"],
-    ". Abra o bot para adicioná-la."
-  ],
   "86b415033575912d": "Não foi possível criar.",
   "712210c2da0cba5e": "Seu primeiro bot",
   "a611745974723093": ["Você não pode criar bots em ", ["environment"], "."],
@@ -11687,11 +11660,53 @@
   "c2c167358f4f235e": "Criar o bot",
   "12e31d2d0bf2d466": ["Criar ", ["name"]],
   "15803be23a4fc975": "Novo bot",
-  "714ce74e38454800": "Um nome e uma função. O Yunoo sugere o personagem, e você pode mudá-lo.",
-  "882899ce03a4baa3": "Função",
+  "5ae89ef9f46cbcc1": "A forma dele",
+  "2ead875d3f75b2fc": "A cor dele",
+  "784c52efde7ff425": [["color"], ", já usada por ", ["bots"]],
+  "bcbe3b62ac5463d6": "O acessório dele",
+  "557513842d9ea405": "Em repouso",
+  "86663e37c3052cb8": "Trabalhando",
+  "2402174e24f9b4b8": "Esperando",
+  "d9a648c13fe02771": "Pronto",
+  "e8c2f5ef6d200f7c": "Erro",
+  "f70196626c356fc6": "Não foi possível ler este arquivo como imagem. Escolha uma imagem PNG, JPEG ou WebP.",
+  "e9cb1b4bf87bf05b": "Foto importada",
+  "5efce82ab3b4bd5c": [["bot"], " foi criado sem a foto"],
+  "c257733f3f2367e8": [["bot"], " foi criado sem a skill ", ["skill"]],
+  "8096494f881b8dc7": "Por exemplo: especialista em SEO",
+  "b003c7aaa7d9cc40": "Ver os humores dele",
+  "eddae624c2e82f98": "Importar uma foto",
+  "2eccbe7e23b8cee9": "Dê um nome e uma função a ele e depois escolha o rosto.",
+  "d32f7558cb7a7910": "A função dele",
+  "aae266e082dc11df": "Ao lado da sua equipe",
+  "b0ad61f8425cc096": "Aleatório",
+  "11a2eef5a8333f19": "Remover a foto",
+  "c8b6c7ca81ee7d34": "Redonda",
+  "52da9a8983508ef9": "Gota",
+  "34d3f1ee989c0285": "Orelhas",
+  "120a52be17038172": "Mão",
+  "30082544e4a19e8f": "Maria-chiquinha",
+  "9620291fff8b8049": "Flor",
+  "e1d99526bbf15817": "Almofada",
+  "2bcf7f3b8eaad58e": "Polegar",
+  "6b26a7a234c51d93": "Céu",
+  "7f05b5a1a24b1a27": "Lagoa",
+  "bdd6803c306fc431": "Tangerina",
+  "ab40b171b4116b6f": "Rosa",
+  "999952dc4d91d466": "Violeta",
+  "53bcd94d25d18606": "Prado",
+  "50d7b857e4735089": "Coral",
+  "c5014b86cce31a6b": "Giz",
+  "cf766a60fd711ea9": "Limão-siciliano",
+  "369f2a5a5db6d603": "Anis",
+  "f7e84e462521d51e": "Menta",
+  "a09aa39e1b788039": "Lilás",
+  "448fdfcbddee88fa": "Pêssego",
+  "4c633cc33f458239": "Terra",
+  "d19a0c655fe3a76a": "Índigo",
+  "dfc1bee56ac11a66": "Ardósia",
   "cc5d2f5ce8ee576e": "Ambiente",
   "b0cbc9acb4698e63": "Cor",
-  "468771be00d576b1": "Acessório",
   "70a7c9b4643e082b": "Buscar um bot",
   "c2ef4a183defd679": ["Bots: ", ["names"]],
   "ecb78de0a1d317b6": "Nenhum bot",
@@ -13418,24 +13433,7 @@
     ["scriptName"],
     ". Mostrar o progresso."
   ],
-  "ff6edf13509031be": "Configurando o worktree…",
-  "eb06160a98c4dd18": [
-    "Trabalhando há ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Trabalhando...",
   "6f4b0e797341e214": "Configuração em segundo plano",
-  "e81927b01b8b505c": [
-    "Compactando há ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Compactando…",
   "a78b9776c0784943": "Agente",
   "4a6f2a7f22f6edd4": "Esforço",
   "2021121537d174f1": "Esforço de raciocínio",
@@ -25945,5 +25943,36 @@
   "74314e937c421c09": "Não iniciado",
   "5e0ee7808bdc1b74": "O estado de um thread é o ponto antes do título. Um thread que voltou de um adiamento, ou com uma alteração ainda por sincronizar, mostra isso no lugar do tempo. Com o tempo oculto, isso fica no fim da linha de cima.",
   "33db9717f03232b4": "Não lido",
-  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta."
+  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta.",
+  "5a60cd98a5797211": [
+    "Com a proteção, os bots usam o próprio login no ",
+    ["agent"],
+    ". Ele está ausente ou expirou, por isso este bot não pode trabalhar. Execute ",
+    ["command"],
+    " na máquina em que o Yunoo roda e envie sua mensagem novamente."
+  ],
+  "318d98cab551bdfc": "Ocultar o trabalho",
+  "3a0866c8e4334677": "Ver o trabalho",
+  "3101d82c3f867428": "Lendo arquivos",
+  "e22183d8ec5178aa": "Editando arquivos",
+  "7419830bb75f2db1": "Executando comandos",
+  "a0d29b46f02c4aa3": "Pesquisando no projeto",
+  "8bd69e3b5ba36d68": "Pesquisando na web",
+  "19617dbc1a2e1273": ["Usando ", ["source"]],
+  "ffa8fb0b937b12d6": "Aguardando sua aprovação",
+  "12b3db91163b92aa": "Escrevendo",
+  "ca1fe15753c4c3cd": "Escrevendo a resposta",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " verificação feita"], "other": [["count"], " verificações feitas"] }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Trabalhando...",
+  "62df10b10ae136dd": "Frasco",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápis",
+  "e9c653d39be29470": "Quepe",
+  "b45ee32b0cbdc39e": "Nenhum"
 }

@@ -59,6 +59,7 @@ import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
 import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
 import { BadgedPicture, Bouille } from "../bots/Bouille";
+import { DraftFace } from "../bots/DraftFace";
 import {
   type BotMood,
   type BotThread,
@@ -79,6 +80,7 @@ import {
   taskDotThread,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarRowsSkeleton, SLOW_ANSWER_MS, UnansweredLines } from "./SidebarRowsSkeleton";
 import { SidebarThreadBotFace } from "./SidebarThreadBot";
@@ -661,8 +663,7 @@ function BotRow(props: {
           <span role="img" aria-label={statusLabel} className="flex shrink-0">
             {props.bot.picture.kind === "yunoo" ? (
               <Bouille
-                color={props.bot.picture.color}
-                accessory={props.bot.picture.accessory}
+                {...botLookOf(props.bot.picture)}
                 state={mood}
                 size={36}
                 count={needsDecision}
@@ -1080,7 +1081,7 @@ export function SidebarBotsSection(props: {
                   data-testid="sidebar-bot-draft"
                   className="flex h-8 list-none items-center gap-2 px-2 text-sm"
                 >
-                  <Bouille color={draft.color} accessory={draft.accessory} state="idle" size={20} />
+                  <DraftFace draft={draft} size={20} />
                   <span className="min-w-0 truncate font-medium">
                     {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
                   </span>

@@ -4013,30 +4013,6 @@
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Uruchomiono ", ["count"], " subagenty"],
-        "many": ["Uruchomiono ", ["count"], " subagentów"],
-        "one": ["Uruchomiono ", ["count"], " subagenta"],
-        "other": ["Uruchomiono ", ["count"], " subagentów"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Wykonano ", ["count"], " subagenty"],
-        "many": ["Wykonano ", ["count"], " subagentów"],
-        "one": ["Wykonano ", ["count"], " subagenta"],
-        "other": ["Wykonano ", ["count"], " subagentów"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " pracuje"],
   "5cd31e4a180d5252": [["count"], " gotowe"],
   "b68af0dcf56ec1c2": [["count"], " nieudanych"],
@@ -12731,13 +12707,6 @@
   "d50f50f996a58cfc": "Lupa",
   "22bce906cfb793b2": "Nowy bot",
   "72cf0ab29a45c884": "nieznany błąd",
-  "4cd18deed3a01f36": [
-    "Bot został utworzony, ale nie udało się dodać umiejętności ",
-    ["skill"],
-    ": ",
-    ["reason"],
-    ". Otwórz bota, aby ją dodać."
-  ],
   "86b415033575912d": "Nie udało się utworzyć.",
   "712210c2da0cba5e": "Twój pierwszy bot",
   "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
@@ -12757,11 +12726,53 @@
   "c2c167358f4f235e": "Utwórz bota",
   "12e31d2d0bf2d466": ["Utwórz ", ["name"]],
   "15803be23a4fc975": "Nowy bot",
-  "714ce74e38454800": "Imię i rola. Yunoo proponuje postać, możesz ją zmienić.",
-  "882899ce03a4baa3": "Rola",
+  "5ae89ef9f46cbcc1": "Jego kształt",
+  "2ead875d3f75b2fc": "Jego kolor",
+  "784c52efde7ff425": [["color"], ", już używany przez: ", ["bots"]],
+  "bcbe3b62ac5463d6": "Jego akcesorium",
+  "557513842d9ea405": "Bezczynny",
+  "86663e37c3052cb8": "Pracuje",
+  "2402174e24f9b4b8": "Czeka",
+  "d9a648c13fe02771": "Gotowe",
+  "e8c2f5ef6d200f7c": "Błąd",
+  "f70196626c356fc6": "Tego pliku nie można odczytać jako obrazu. Wybierz obraz PNG, JPEG lub WebP.",
+  "e9cb1b4bf87bf05b": "Zaimportowano zdjęcie",
+  "5efce82ab3b4bd5c": ["Utworzono bota ", ["bot"], " bez zdjęcia"],
+  "c257733f3f2367e8": ["Utworzono bota ", ["bot"], " bez umiejętności ", ["skill"]],
+  "8096494f881b8dc7": "Na przykład: ekspert SEO",
+  "b003c7aaa7d9cc40": "Zobacz jego nastroje",
+  "eddae624c2e82f98": "Importuj zdjęcie",
+  "2eccbe7e23b8cee9": "Nadaj mu nazwę i rolę, a potem wybierz jego twarz.",
+  "d32f7558cb7a7910": "Jego rola",
+  "aae266e082dc11df": "Obok twojego zespołu",
+  "b0ad61f8425cc096": "Losowo",
+  "11a2eef5a8333f19": "Usuń zdjęcie",
+  "c8b6c7ca81ee7d34": "Okrągły",
+  "52da9a8983508ef9": "Kropla",
+  "34d3f1ee989c0285": "Uszy",
+  "120a52be17038172": "Dłoń",
+  "30082544e4a19e8f": "Kucyki",
+  "9620291fff8b8049": "Kwiat",
+  "e1d99526bbf15817": "Poduszka",
+  "2bcf7f3b8eaad58e": "Kciuk",
+  "6b26a7a234c51d93": "Niebo",
+  "7f05b5a1a24b1a27": "Laguna",
+  "bdd6803c306fc431": "Mandarynka",
+  "ab40b171b4116b6f": "Róż",
+  "999952dc4d91d466": "Fiolet",
+  "53bcd94d25d18606": "Łąka",
+  "50d7b857e4735089": "Koral",
+  "c5014b86cce31a6b": "Kreda",
+  "cf766a60fd711ea9": "Cytryna",
+  "369f2a5a5db6d603": "Anyż",
+  "f7e84e462521d51e": "Mięta",
+  "a09aa39e1b788039": "Liliowy",
+  "448fdfcbddee88fa": "Brzoskwinia",
+  "4c633cc33f458239": "Ziemia",
+  "d19a0c655fe3a76a": "Indygo",
+  "dfc1bee56ac11a66": "Łupek",
   "cc5d2f5ce8ee576e": "Środowisko",
   "b0cbc9acb4698e63": "Kolor",
-  "468771be00d576b1": "Akcesorium",
   "70a7c9b4643e082b": "Szukaj bota",
   "c2ef4a183defd679": ["Boty: ", ["names"]],
   "ecb78de0a1d317b6": "Brak bota",
@@ -14532,24 +14543,7 @@
     ["scriptName"],
     ". Pokaż postęp konfiguracji."
   ],
-  "ff6edf13509031be": "Konfigurowanie worktree…",
-  "eb06160a98c4dd18": [
-    "Działa od ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Działa...",
   "6f4b0e797341e214": "Konfiguracja w tle",
-  "e81927b01b8b505c": [
-    "Kompaktuje od ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Kompaktowanie…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Wysiłek",
   "2021121537d174f1": "Wysiłek rozumowania",
@@ -27823,5 +27817,41 @@
   "74314e937c421c09": "Nie rozpoczęto",
   "5e0ee7808bdc1b74": "Stan wątku pokazuje kropka przed jego tytułem. Wątek, który wrócił z uśpienia lub ma zmianę czekającą na synchronizację, informuje o tym w miejscu czasu. Gdy czas jest ukryty, ta informacja jest na końcu górnej linii.",
   "33db9717f03232b4": "Nieprzeczytane",
-  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze."
+  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze.",
+  "5a60cd98a5797211": [
+    "Przy włączonej ochronie boty używają własnego logowania do ",
+    ["agent"],
+    ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
+    ["command"],
+    " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
+  ],
+  "318d98cab551bdfc": "Ukryj pracę",
+  "3a0866c8e4334677": "Pokaż pracę",
+  "3101d82c3f867428": "Czytanie plików",
+  "e22183d8ec5178aa": "Edytowanie plików",
+  "7419830bb75f2db1": "Wykonywanie poleceń",
+  "a0d29b46f02c4aa3": "Przeszukiwanie projektu",
+  "8bd69e3b5ba36d68": "Przeszukiwanie internetu",
+  "19617dbc1a2e1273": ["Używa: ", ["source"]],
+  "ffa8fb0b937b12d6": "Czeka na Państwa zgodę",
+  "12b3db91163b92aa": "Pisanie",
+  "ca1fe15753c4c3cd": "Pisanie odpowiedzi",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sprawdzenie gotowe"],
+        "few": [["count"], " sprawdzenia gotowe"],
+        "many": [["count"], " sprawdzeń gotowych"],
+        "other": [["count"], " sprawdzenia gotowe"]
+      }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Działa...",
+  "62df10b10ae136dd": "Kolba",
+  "b6bb8608005a77a2": "Metka",
+  "b7a369bd90dbb793": "Ołówek",
+  "e9c653d39be29470": "Czapka",
+  "b45ee32b0cbdc39e": "Brak"
 }
