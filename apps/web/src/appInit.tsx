@@ -58,6 +58,7 @@ import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { environmentShell } from "./state/shell";
+import { startSignOutCleanup } from "./state/signOutCleanup";
 import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
 import { m } from "./i18n/messages";
@@ -257,6 +258,7 @@ export function startAppServices(): AppRouter {
   startHostEnvironmentLookup();
   startBotPhotoCleanup();
   startSidebarBots();
+  startSignOutCleanup();
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);

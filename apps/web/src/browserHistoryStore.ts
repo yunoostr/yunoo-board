@@ -28,6 +28,7 @@ import {
   useProjects,
   useQuietThreadShell,
 } from "~/state/entities";
+import { readSignedOutEnvironmentId } from "~/signedOut";
 import { readPrimaryEnvironmentId, usePrimaryEnvironmentId } from "~/state/environments";
 import { readPreparedConnection } from "~/state/session";
 
@@ -376,12 +377,24 @@ async function transactIndexedHistory(update?: UpdateHistory, retry = true) {
   });
 }
 
+/**
+ * Empties what is saved, for every project; an open tab keeps showing its own copy. `stillWanted`
+ * is asked once the database is open, when another tab may have made the request outdated.
+ */
+export async function forgetBrowserHistory(stillWanted: () => boolean): Promise<void> {
+  await transactIndexedHistory((saved) => (stillWanted() ? EMPTY_PERSISTED_HISTORY : saved)).catch(
+    () => {
+      if (stillWanted()) retireLegacyHistory();
+    },
+  );
+}
+
 export const useBrowserHistoryStore = create<BrowserHistoryStoreState>()((set, get) => {
   const publish = ({ byProjectKey }: PersistedBrowserHistory) => {
     if (byProjectKey !== get().byProjectKey) set({ byProjectKey });
   };
   const updateHistory = (update: UpdateHistory) => {
-    if (typeof window === "undefined") {
+    if (typeof window === "undefined" || readSignedOutEnvironmentId() !== null) {
       publish(update(get()));
       return;
     }

@@ -44,6 +44,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { readSignedOutEnvironmentId } from "../signedOut";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "yunoo:connection-runtime";
@@ -479,6 +480,23 @@ function writeDatabaseValue(
 ) {
   return withDatabase(database, (opened) =>
     writeDatabaseValueOnConnection(opened, storeName, key, value),
+  );
+}
+
+/** Keeps nothing for a server this browser is signed out of, whatever tab learned it. */
+function writeEnvironmentValue(
+  database: DatabaseHandle,
+  storeName: string,
+  environmentId: EnvironmentId,
+  key: IDBValidKey,
+  value: string,
+) {
+  return withDatabase(database, (opened) =>
+    Effect.suspend(() =>
+      readSignedOutEnvironmentId() === environmentId
+        ? Effect.void
+        : writeDatabaseValueOnConnection(opened, storeName, key, value),
+    ),
   );
 }
 
@@ -928,7 +946,13 @@ export const layer = Layer.effectContext(
             snapshot,
             ...(origin === undefined ? {} : { origin }),
           }).pipe(Effect.mapError((cause) => persistenceError("save-shell", cause)));
-          yield* writeDatabaseValue(database, SHELL_STORE_NAME, environmentId, encoded);
+          yield* writeEnvironmentValue(
+            database,
+            SHELL_STORE_NAME,
+            environmentId,
+            environmentId,
+            encoded,
+          );
         },
         Effect.mapError((cause) =>
           cause._tag === "ConnectionPersistenceError"
@@ -967,7 +991,13 @@ export const layer = Layer.effectContext(
             environmentId,
             config,
           }).pipe(Effect.mapError((cause) => persistenceError("save-server-config", cause)));
-          yield* writeDatabaseValue(database, SERVER_CONFIG_STORE_NAME, environmentId, encoded);
+          yield* writeEnvironmentValue(
+            database,
+            SERVER_CONFIG_STORE_NAME,
+            environmentId,
+            environmentId,
+            encoded,
+          );
         },
         Effect.mapError((cause) =>
           cause._tag === "ConnectionPersistenceError"
@@ -1019,7 +1049,8 @@ export const layer = Layer.effectContext(
           // An older copy of a thread now too large to keep would paint stale on reopen.
           yield* Option.match(encoded, {
             onNone: () => removeDatabaseValue(database, THREAD_STORE_NAME, key),
-            onSome: (payload) => writeDatabaseValue(database, THREAD_STORE_NAME, key, payload),
+            onSome: (payload) =>
+              writeEnvironmentValue(database, THREAD_STORE_NAME, environmentId, key, payload),
           });
         },
         Effect.mapError((cause) =>
@@ -1064,9 +1095,10 @@ export const layer = Layer.effectContext(
             cwd,
             refs,
           }).pipe(Effect.mapError((cause) => persistenceError("save-vcs-refs", cause)));
-          yield* writeDatabaseValue(
+          yield* writeEnvironmentValue(
             database,
             VCS_REFS_STORE_NAME,
+            environmentId,
             vcsRefsCacheKey(environmentId, cwd),
             encoded,
           );
@@ -1156,7 +1188,11 @@ export const layer = Layer.effectContext(
         Clock.currentTimeMillis.pipe(
           Effect.flatMap((now) =>
             withDatabase(database, (opened) =>
-              saveQueryOnConnection(opened, environmentId, key, payload, now),
+              Effect.suspend(() =>
+                readSignedOutEnvironmentId() === environmentId
+                  ? Effect.void
+                  : saveQueryOnConnection(opened, environmentId, key, payload, now),
+              ),
             ),
           ),
           Effect.catch(() => Effect.logWarning("Offline query database save failed")),

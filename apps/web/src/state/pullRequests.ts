@@ -60,6 +60,7 @@ import {
 } from "../components/pullRequest/pullRequestDetail.logic";
 import { pullRequestChecksState } from "../components/pullRequest/pullRequestPresentation";
 import { useGuideRunStore } from "../components/pullRequest/guide/guideRunStore";
+import { readSignedOutEnvironmentId } from "../signedOut";
 import { formatEnvironmentQueryError } from "./query";
 import { environmentProjects } from "./projects";
 import { environmentThreadShells } from "./threads";
@@ -299,7 +300,7 @@ function observePullRequestSummary(
 
 // Reading localStorage throws where the browser blocks storage; that must not break the page.
 function snapshotStorage(): Storage | undefined {
-  if (typeof window === "undefined") return undefined;
+  if (typeof window === "undefined" || readSignedOutEnvironmentId() !== null) return undefined;
   try {
     return window.localStorage;
   } catch {
