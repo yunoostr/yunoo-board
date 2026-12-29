@@ -36,6 +36,7 @@ import {
   isOrchestrationV2WorkActive,
   isDelegatedAppThread,
   isProviderNativeSubagentThread,
+  isSameMessageReaction,
   MessageId,
   type NodeId,
   type ModelSelection,
@@ -808,6 +809,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
+    case "message.reaction.set":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -8233,6 +8235,55 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         state: handoff.state,
       });
     }
+  });
+
+  /**
+   * Like a visit, it touches neither the thread's activity nor its queue, and has no effect to run:
+   * the agent reads it when something else starts a turn.
+   */
+  const dispatchMessageReaction = Effect.fn("Orchestrator.dispatchMessageReaction")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.reaction.set" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const refuse = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    const thread = yield* refuseNativeSubagentMessage(command);
+    yield* refuseMovedThread(command, thread.handoff);
+    if (thread.deletedAt !== null) {
+      return yield* refuse(`Thread ${command.threadId} is deleted.`);
+    }
+    const message = (yield* projectionStore
+      .getMessagesById(command.threadId, [command.messageId])
+      .pipe(mapDispatchError(command))).get(command.messageId);
+    if (message === undefined || message.role === "system") {
+      return yield* refuse(
+        `Thread ${command.threadId} has no message ${command.messageId} to react to.`,
+      );
+    }
+    const author = { type: "user" as const };
+    const held = (message.reactions ?? []).some((reaction) =>
+      isSameMessageReaction(reaction, { kind: command.kind, author }),
+    );
+    if (held === command.reacted) return;
+    const occurredAt = yield* DateTime.now;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "message.reaction-updated",
+      threadId: command.threadId,
+      occurredAt,
+      payload: {
+        messageId: command.messageId,
+        change: command.reacted
+          ? { type: "added", kind: command.kind, author, reactedAt: DateTime.formatIso(occurredAt) }
+          : { type: "removed", kind: command.kind, author },
+      },
+    });
   });
 
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
@@ -17627,6 +17678,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.visit":
         yield* dispatchThreadVisit(command, events);
         break;
+      case "message.reaction.set":
+        yield* dispatchMessageReaction(command, events);
+        break;
       case "thread.auto-settle": {
         // Recheck live state; changes and explicit overrides take precedence over the sweep snapshot.
         const thread = yield* projectionStore
@@ -18314,6 +18368,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.background-work.settle" ||
           // A stale visit changes no read state.
           command.type === "thread.visit" ||
+          // The message already shows what was asked, from this device or another.
+          command.type === "message.reaction.set" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
           // A verdict the link already holds, or a pull request the thread does not link.

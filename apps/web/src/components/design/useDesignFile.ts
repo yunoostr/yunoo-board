@@ -156,7 +156,11 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("The design was not changed")),
+          title: messages(
+            outcome.type === "lost"
+              ? msg("The change may not have been saved")
+              : msg("The design was not changed"),
+          ),
           description: messages(
             outcome.type === "lost"
               ? msg("The server did not answer. Check the connection, then try again.")

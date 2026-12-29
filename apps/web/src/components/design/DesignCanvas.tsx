@@ -336,6 +336,9 @@ export function DesignCanvas({
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    // What is being typed belongs to the frame selected until now: sent before that changes.
+    const typing = document.activeElement;
+    if (typing instanceof HTMLElement && typing !== event.currentTarget) typing.blur();
     const view = camera?.get() ?? null;
     if (view === null || event.button > 1) return;
     // The size under an element is a button of its own, and a text being typed a field.

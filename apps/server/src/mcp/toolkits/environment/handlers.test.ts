@@ -270,3 +270,75 @@ it.effect("yunoo_mcp_server_update with projectId switches the environment's ser
     ),
   );
 });
+
+it.effect(
+  "yunoo_mcp_servers_read hides what may hold a key, and a value it hid can be kept",
+  () => {
+    let saved: ServerSettingsPatch | undefined;
+    return Effect.gen(function* () {
+      const toolkit = yield* EnvironmentToolkit;
+      const read = yield* toolkit
+        .handle("yunoo_mcp_servers_read", {})
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect(read.at(-1)?.result).toEqual({
+        servers: {
+          tracker: {
+            enabled: true,
+            url: "https://tracker.example/•••",
+            headers: { "X-Key": { stored: true }, "X-Team": "${TEAM}" },
+          },
+          files: { enabled: true, command: "•••/files-mcp", args: ["•••"], env: {} },
+        },
+      });
+      yield* toolkit
+        .handle("yunoo_mcp_server_update", {
+          name: "tracker",
+          server: { url: "https://tracker.example/•••", headers: { "X-Key": { stored: true } } },
+        })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect(saved?.mcpServers?.tracker?.transport).toMatchObject({
+        headers: [{ name: "X-Key", value: "", valueRedacted: true }],
+      });
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+          Layer.provideMerge(
+            layerEnvironment({
+              getThreadShell: () => Effect.succeed(liveThreadShell(threadId)),
+              settings: {
+                ...DEFAULT_SERVER_SETTINGS,
+                mcpServers: {
+                  tracker: {
+                    enabled: true,
+                    transport: {
+                      type: "http",
+                      url: "https://tracker.example/s/url-key/mcp",
+                      headers: [
+                        { name: "X-Key", value: "header-key", sensitive: false },
+                        { name: "X-Team", value: "${TEAM}", sensitive: false },
+                      ],
+                    },
+                  },
+                  files: {
+                    enabled: true,
+                    transport: {
+                      type: "stdio",
+                      command: "/opt/command-key/files-mcp",
+                      args: ["--token", "args-key"],
+                      env: [],
+                    },
+                  },
+                },
+              },
+              updateSettings: (patch) =>
+                Effect.sync(() => {
+                  saved = patch;
+                  return DEFAULT_SERVER_SETTINGS;
+                }),
+            }),
+          ),
+        ),
+      ),
+    );
+  },
+);

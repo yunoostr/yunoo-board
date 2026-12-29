@@ -20,6 +20,8 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 
+import { useUnsentText } from "./useUnsentText";
+
 export interface DesignPageActions {
   readonly onShow: (page: DesignElement) => void;
   readonly onAdd: () => void;
@@ -132,9 +134,14 @@ function PageRow({
   const gt = useGT();
   const name = pageName(page) ?? gt`Untitled`;
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: page.id });
-  const finish = (next: string) => {
-    onRenaming(false);
+  const rename = (next: string) => {
     if (next.trim() !== "" && next.trim() !== name) onRename(page, next.trim());
+  };
+  const { field, forget } = useUnsentText(rename);
+  const finish = (next: string) => {
+    forget();
+    onRenaming(false);
+    rename(next);
   };
   return (
     <li
@@ -155,6 +162,7 @@ function PageRow({
             aria-label={gt`Name of the page`}
             defaultValue={pageName(page) ?? ""}
             onFocus={(event) => event.target.select()}
+            {...field}
             onBlur={(event) => finish(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
@@ -163,6 +171,7 @@ function PageRow({
               // Leaves the name as it is, and the list of pages open.
               event.stopPropagation();
               event.preventDefault();
+              forget();
               onRenaming(false);
             }}
           />

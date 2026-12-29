@@ -160,6 +160,59 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
     },
   );
 
+  it("changes a message's reactions without activity, and keeps them when it is written again", () => {
+    const later = DateTime.makeUnsafe("2026-06-20T01:00:00.000Z");
+    const message: OrchestrationV2ConversationMessage = {
+      id: MessageId.make("message-reacted"),
+      threadId,
+      runId,
+      nodeId: null,
+      role: "assistant",
+      text: "Do",
+      attachments: [],
+      streaming: true,
+      createdBy: "agent",
+      creationSource: "provider",
+      createdAt: now,
+      updatedAt: now,
+    };
+    const base = { id: EventId.make("reaction"), threadId, occurredAt: later };
+    const reaction = {
+      kind: "party" as const,
+      author: { type: "user" as const },
+      reactedAt: DateTime.formatIso(later),
+    };
+    const added: OrchestrationV2DomainEvent = {
+      ...base,
+      type: "message.reaction-updated",
+      payload: { messageId: message.id, change: { type: "added", ...reaction } },
+    };
+    let projection: OrchestrationV2ThreadProjection | null = {
+      ...emptyProjection,
+      messages: [message],
+    };
+    const apply = (event: OrchestrationV2DomainEvent) => {
+      projection = applyOrchestrationV2ProjectionEvent(projection, event);
+    };
+    apply(added);
+    apply(added);
+    expect(projection.messages[0]?.reactions).toEqual([reaction]);
+    expect(projection.updatedAt).toEqual(now);
+
+    apply({ ...base, type: "message.updated", payload: { ...message, text: "Done" } });
+    expect(projection.messages[0]).toMatchObject({ text: "Done", reactions: [reaction] });
+
+    apply({
+      ...base,
+      type: "message.reaction-updated",
+      payload: {
+        messageId: message.id,
+        change: { type: "removed", kind: "party", author: reaction.author },
+      },
+    });
+    expect(projection.messages[0]?.reactions).toEqual([]);
+  });
+
   it("applies thread lifecycle payloads instead of leaving stale metadata", () => {
     const archivedAt = DateTime.makeUnsafe("2026-06-20T01:00:00.000Z");
     const event = {
