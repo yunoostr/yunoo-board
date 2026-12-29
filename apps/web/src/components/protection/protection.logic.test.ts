@@ -81,7 +81,7 @@ describe("protectView, once protection is on", () => {
 
 describe("turning protection off", () => {
   const seen = { seenFailure: null, starting: false };
-  const idle = { step: null, failure: null, left: null };
+  const idle = { step: null, failure: null, left: null, gitHubKeysLeft: [] };
   const withSetup = (state: BotProtectionState, setup: Partial<BotProtectionState["setup"]>) => ({
     ...state,
     setup: { ...state.setup, ...setup },
@@ -114,5 +114,14 @@ describe("turning protection off", () => {
     ).toBe(false);
     expect(isTurnedOff(protection(), null)).toBe(true);
     expect(isTurnedOff(on, null)).toBe(false);
+  });
+
+  it("stays to say that a GitHub key may still work, but where the command did it", () => {
+    const turnOff = { ...idle, gitHubKeysLeft: ["token" as const] };
+    const byWindow = withSetup(protection(), { turnOff });
+    expect(turnOffView(byWindow, seen)).toBe("off");
+    expect(isTurnedOff(byWindow, null)).toBe(false);
+    expect(turnOffView(withSetup(on, { turnOff }), seen)).toBe("confirm");
+    expect(isTurnedOff(withSetup(protection(), { turnOn: "command", turnOff }), null)).toBe(true);
   });
 });

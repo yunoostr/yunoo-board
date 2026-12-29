@@ -3,6 +3,7 @@ import {
   BOTS_GITHUB_NO_KEY,
   BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
   type EnvironmentId,
+  type GitHubKeyKind,
 } from "@yunoo/contracts";
 import { T } from "gt-react";
 import { useState } from "react";
@@ -19,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { CopyButton } from "./Step";
 
 /** Takes the bots' access to GitHub back, and says so when a key they had may still work. */
@@ -29,8 +31,11 @@ export function DisconnectGitHubDialog(props: {
 }) {
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, { reportFailure: false });
   const [state, setState] = useState<"idle" | "running" | "failed">("idle");
-  /** Why a key may still work, in English. */
-  const [doubt, setDoubt] = useState<string | null>(null);
+  /** The keys that may still work, and why, in English. */
+  const [doubt, setDoubt] = useState<{
+    readonly kinds: ReadonlyArray<GitHubKeyKind>;
+    readonly detail: string;
+  } | null>(null);
   const confirm = async () => {
     setState("running");
     const result = await logout({
@@ -38,10 +43,13 @@ export function DisconnectGitHubDialog(props: {
       input: { instanceId: BOTS_GITHUB_SIGN_IN_INSTANCE_ID },
     });
     if (result._tag !== "Success") return setState("failed");
-    const { message } = result.value;
-    if (message === BOTS_GITHUB_ENDED || message === BOTS_GITHUB_NO_KEY) return props.onClose();
+    const { gitHubKeysLeft, message } = result.value;
+    // A server from before `gitHubKeysLeft` only says it in words.
+    const isEnded = message === BOTS_GITHUB_ENDED || message === BOTS_GITHUB_NO_KEY;
+    const kinds = gitHubKeysLeft ?? (isEnded ? [] : (["account", "token"] as const));
+    if (kinds.length === 0) return props.onClose();
     setState("idle");
-    setDoubt(message ?? "");
+    setDoubt({ kinds, detail: message ?? "" });
   };
   return (
     <AlertDialog
@@ -59,16 +67,12 @@ export function DisconnectGitHubDialog(props: {
             {doubt === null ? (
               <T>Your bots still work, but can’t push their work until you connect it again.</T>
             ) : (
-              <T>
-                Yunoo can’t confirm that every key they had stopped working. To be sure, remove
-                “GitHub CLI” in your GitHub settings, under Applications: it also signs out the ones
-                you use yourself.
-              </T>
+              <GitHubKeysLeft kinds={doubt.kinds} />
             )}
           </AlertDialogDescription>
-          {doubt === null || doubt === "" ? null : (
+          {doubt === null || doubt.detail === "" ? null : (
             <div>
-              <CopyButton size="sm" text={doubt}>
+              <CopyButton size="sm" text={doubt.detail}>
                 <T>Copy the details for support</T>
               </CopyButton>
             </div>

@@ -354,7 +354,9 @@ turn it on. The `yunoo protect` command does the same.
   a desktop session, over SSH, or once `pkexec` found nothing to ask with; `none` on macOS, on
   Windows and for a Yunoo running as root. `botProtection.turnOff` goes the same way, and only one
   of the two runs at a time; a server from before it has no `setup.turnOff`, and gets the command. `setup.turnOff.left`
-  is what the command would have told of files or sign-ins left to look at. These calls take the scope
+  is what the command would have told of files or sign-ins left to look at; `gitHubKeysLeft` says
+  which kinds of GitHub key may still work, read again from `bot-github-keys.json` while protection
+  is off, so also after a restart or the command. These calls take the scope
   of the providers' settings, which no bot and no read-only device has.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
   bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
@@ -422,7 +424,7 @@ turn it on. The `yunoo protect` command does the same.
   given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
   token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
   the key found is another one, or there is none, or no record, Yunoo says that one may still
-  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  work, and which page of GitHub ends it (`gitHubKeysLeft` for a client: `account`, `token`). After a browser sign-in "GitHub CLI" stays in the
   account's authorized applications: it is shared with the owner's own gh, so revoking it there
   signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the

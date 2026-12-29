@@ -63,11 +63,13 @@ const makeWindow = Effect.gen(function* () {
   const ended = yield* Deferred.make<{ code: number; stdout?: string; stderr?: string }>();
   const heard: Array<string> = [];
   let isClosed = false;
+  let hasAskedKey = false;
   const spawner = ChildProcessSpawner.make((given) =>
     Effect.gen(function* () {
       const { command, args } = given as unknown as { command: string; args: Array<string> };
       if (command === "id") return answered(bots.gitHub === undefined ? 1 : 0, "");
       if (command === "sudo" && args.includes("yunoo-bot") && args.includes("key")) {
+        hasAskedKey = true;
         return answered(0, bots.gitHub ?? "");
       }
       if (command !== "pkexec") return yield* Effect.die(`${command} was started.`);
@@ -107,7 +109,16 @@ const makeWindow = Effect.gen(function* () {
       });
     }),
   );
-  return { spawner, bots, opened, allowed, ended, heard, isClosed: () => isClosed };
+  return {
+    spawner,
+    bots,
+    opened,
+    allowed,
+    ended,
+    heard,
+    isClosed: () => isClosed,
+    hasAskedKey: () => hasAskedKey,
+  };
 });
 type Window = Effect.Success<typeof makeWindow>;
 
@@ -118,7 +129,8 @@ interface Machine {
   readonly platform?: NodeJS.Platform;
   readonly uid?: number;
   readonly appsEnabled?: boolean;
-  readonly isOn?: boolean;
+  /** `noted`: as `protect.json` says. */
+  readonly isOn?: boolean | "noted";
   /** Whether the bots' agents are there already. */
   readonly hasAgents?: boolean;
 }
@@ -159,7 +171,10 @@ const onMachine = <A, E>(
             runsAsOwner: () => true,
             release: () => {},
             launch: () => undefined,
-            isOn: Effect.succeed(machine.isOn ?? false),
+            isOn:
+              machine.isOn === "noted"
+                ? fs.exists(path.join(stateDir, "protect.json")).pipe(Effect.orDie)
+                : Effect.succeed(machine.isOn ?? false),
           }),
           ServerSettings.layerTest({ appsEnabled: machine.appsEnabled ?? true }),
           Layer.succeed(ServerConfig.ServerConfig, { baseDir, stateDir } as never),
@@ -430,7 +445,7 @@ it.effect("goes off with one password, as the command does", () =>
       assert.equal((yield* service.setup).turnOff?.step, "applying");
       yield* Deferred.succeed(window.ended, { code: 0 });
       const { turnOff } = yield* until(offIs(null));
-      assert.deepEqual(turnOff, { step: null, failure: null, left: null });
+      assert.deepEqual(turnOff, { step: null, failure: null, left: null, gitHubKeysLeft: [] });
       assert.deepEqual(window.heard, ["go\n"]);
       assert.isNull(yield* read("protect.json"));
       assert.isNull(yield* read("protect.off.json"));
@@ -475,6 +490,53 @@ it.effect.each([
       assert.include(turnOff?.failure?.detail, "Could not remove it.");
       assert.equal(yield* read("protect.json"), noted);
       assert.equal(yield* read("protect.off.json"), noted === null ? STATE : null);
+    }),
+  ),
+);
+
+const TOKEN_NOTED = `{"keys":[{"sha256":"ab","kind":"token"}]}`;
+
+it.effect.each([
+  ["it is off", 0, "out\n", undefined, ["token"]],
+  ["it is off and nobody could ask", 0, "", undefined, ["account", "token"]],
+  ["it is still on", 1, "out\n", "out\n", ["token"]],
+  ["it is off, to finish", 1, "out\n", undefined, ["token"]],
+] as const)(
+  "says which kind of GitHub key may still work once %s",
+  ([, code, gitHub, after, kinds]) =>
+    onMachine({ isOn: "noted" }, ({ service, window, write, until }) =>
+      Effect.gen(function* () {
+        yield* write("protect.json", STATE);
+        yield* write("bot-github-keys.json", TOKEN_NOTED);
+        window.bots.gitHub = gitHub;
+        // While protection is on, it is the key the bots work with.
+        assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, []);
+        yield* service.turnOff;
+        yield* until(offIs("password"));
+        yield* Deferred.succeed(window.allowed, undefined);
+        yield* until(offIs("applying"));
+        yield* until(window.hasAskedKey);
+        // Whether their account is gone once the root script ends.
+        window.bots.gitHub = after;
+        yield* Deferred.succeed(window.ended, { code, stderr: "Could not remove it.\n" });
+        const { turnOff } = yield* until(offIs(null));
+        assert.equal(turnOff?.failure?.reason, code === 0 ? undefined : "failed");
+        assert.isNull(turnOff?.left);
+        assert.deepEqual(turnOff?.gitHubKeysLeft, kinds);
+      }),
+    ),
+);
+
+it.effect("still says so after a restart, or once the command turned it off", () =>
+  onMachine({ isOn: "noted" }, ({ service, read, write }) =>
+    Effect.gen(function* () {
+      yield* write("bot-github-keys.json", TOKEN_NOTED);
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, ["token"]);
+      yield* write("bot-github-keys.json", `{"keys":[]}`);
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, []);
+      yield* write("bot-github-keys.json", "{");
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, ["account", "token"]);
+      assert.equal(yield* read("bot-github-keys.json"), "{");
     }),
   ),
 );

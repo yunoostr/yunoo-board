@@ -9,8 +9,10 @@ import * as NodeCrypto from "node:crypto";
 import {
   type BotsSignIn,
   BOTS_GITHUB_ENDED,
+  BOTS_GITHUB_KEY_PAGES,
   BOTS_GITHUB_NO_KEY,
   BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
+  GitHubKeyKind,
   type ProviderAuthMethod,
   ProviderSetupError,
 } from "@yunoo/contracts";
@@ -122,7 +124,7 @@ export const makeGitHubState = Effect.fn("protect.makeGitHubState")(function* (
 const GivenKey = Schema.Struct({
   sha256: Schema.String,
   /** How it was given: which page of GitHub ends it. */
-  kind: Schema.Literals(["account", "token"]),
+  kind: GitHubKeyKind,
 });
 type GivenKey = typeof GivenKey.Type;
 const KeyRecord = Schema.fromJsonString(Schema.Struct({ keys: Schema.Array(GivenKey) }));
@@ -217,16 +219,28 @@ const isRefused = Effect.fn("protect.isGitHubKeyRefused")(
 
 /** Where the owner ends a key GitHub isn't known to refuse. */
 const byHand = {
-  account:
-    'revoke "GitHub CLI" at https://github.com/settings/applications, which also signs out every GitHub CLI you use with this account',
-  token: "delete the token at https://github.com/settings/personal-access-tokens",
+  account: `revoke "GitHub CLI" at ${BOTS_GITHUB_KEY_PAGES.account}, which also signs out every GitHub CLI you use with this account`,
+  token: `delete the token at ${BOTS_GITHUB_KEY_PAGES.token}`,
 };
-const mayStillWork = (why: string, kinds: ReadonlyArray<GivenKey["kind"]>) =>
-  `The bots no longer have a GitHub key, but one they were given may still work, for whoever kept a copy: ${why}. To be sure, unless you already did, ${[...new Set(kinds)].map((kind) => byHand[kind]).join(", and ")}.`;
+/** What signing out says, and the kinds of the keys that may still work. */
+interface SignedOut {
+  readonly message: string;
+  readonly gitHubKeysLeft: ReadonlyArray<GitHubKeyKind>;
+}
+const nothingLeft = (message: string): SignedOut => ({ message, gitHubKeysLeft: [] });
+export const kindsOf = (keys: ReadonlyArray<GivenKey>) => [
+  ...new Set(keys.map(({ kind }) => kind)),
+];
+const mayStillWork = (why: string, kinds: ReadonlyArray<GitHubKeyKind>): SignedOut => ({
+  message: `The bots no longer have a GitHub key, but one they were given may still work, for whoever kept a copy: ${why}. To be sure, unless you already did, ${kinds.map((kind) => byHand[kind]).join(", and ")}.`,
+  gitHubKeysLeft: kinds,
+});
 
 /** What `--off` says when the bots' account did not sign out by itself. */
-export const GITHUB_NOT_ASKED =
-  "The bots' GitHub key, if they had one, could not be taken back at GitHub, and may still work. Look at https://github.com/settings/applications and https://github.com/settings/personal-access-tokens.";
+export const GITHUB_NOT_ASKED: SignedOut = {
+  message: `The bots' GitHub key, if they had one, could not be taken back at GitHub, and may still work. Look at ${BOTS_GITHUB_KEY_PAGES.account} and ${BOTS_GITHUB_KEY_PAGES.token}.`,
+  gitHubKeysLeft: GitHubKeyKind.literals,
+};
 
 const KEY = /^key (\S+)$/;
 /**
@@ -243,11 +257,8 @@ export const signOutOfGitHub = Effect.fn("protect.signOutOfGitHub")(function* (
   if (said === "out") {
     return Option.some(
       given.length === 0
-        ? BOTS_GITHUB_NO_KEY
-        : mayStillWork(
-            "it was not in their account, so Yunoo could not end it",
-            given.map(({ kind }) => kind),
-          ),
+        ? nothingLeft(BOTS_GITHUB_NO_KEY)
+        : mayStillWork("it was not in their account, so Yunoo could not end it", kindsOf(given)),
     );
   }
   const key = KEY.exec(said)?.[1];
@@ -262,24 +273,18 @@ export const signOutOfGitHub = Effect.fn("protect.signOutOfGitHub")(function* (
   yield* keys.write(isEnded ? others : [...others, found]);
   if (!isEnded) {
     return Option.some(
-      mayStillWork(
-        "GitHub did not confirm that it stopped working",
-        [...others, found].map(({ kind }) => kind),
-      ),
+      mayStillWork("GitHub did not confirm that it stopped working", kindsOf([...others, found])),
     );
   }
   if (others.length > 0) {
     return Option.some(
-      mayStillWork(
-        "it was not in their account, so Yunoo could not end it",
-        others.map(({ kind }) => kind),
-      ),
+      mayStillWork("it was not in their account, so Yunoo could not end it", kindsOf(others)),
     );
   }
   return Option.some(
     given.length === 0
-      ? mayStillWork("Yunoo has no record of which key that was", ["account", "token"])
-      : BOTS_GITHUB_ENDED,
+      ? mayStillWork("Yunoo has no record of which key that was", GitHubKeyKind.literals)
+      : nothingLeft(BOTS_GITHUB_ENDED),
   );
 });
 

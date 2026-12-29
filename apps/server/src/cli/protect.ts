@@ -494,7 +494,9 @@ export const protectCommand = Command.make("protect", {
             },
           ).pipe(
             // Said at once: what follows may fail.
-            Effect.tap(({ said }) => (Option.isSome(said) ? Console.log(said.value) : Effect.void)),
+            Effect.tap(({ said }) =>
+              Option.isSome(said) ? Console.log(said.value.message) : Effect.void,
+            ),
             Effect.map(({ hasLeft }) => hasLeft),
             Effect.provide(FetchHttpClient.layer),
           ),

@@ -17489,7 +17489,6 @@
   "849a58adb5d28a99": "Rozłączyć GitHub?",
   "84b2034bd50f5892": "Twoje boty opuściły GitHub",
   "ee5e328af5b00f7b": "Boty nadal pracują, ale nie wypchną swojej pracy, dopóki nie połączysz go ponownie.",
-  "e2185841c55bf41f": "Yunoo nie może potwierdzić, że wszystkie ich klucze przestały działać. Dla pewności usuń „GitHub CLI” w ustawieniach GitHub, w sekcji Applications: wyloguje to także te, których używasz osobiście.",
   "2dda6b3f9d4c5a49": "Chroń moje aplikacje",
   "61dddc9a40aa3b8f": "Yunoo tworzy na tym komputerze ukryte konto dla Twoich botów. Nigdy nie musisz go otwierać. Boty zachowują Twoje projekty, ale używają tylko aplikacji, które im dasz, nawet z pełnym dostępem.",
   "dbdd4675884b735d": [
@@ -17556,6 +17555,43 @@
   "4075d6c8a65eb0a8": "Nie udało się pobrać Claude i Codex dla botów. Sprawdź połączenie komputera z internetem. Nic się nie zmieniło: boty pracują jak wcześniej.",
   "5406a0237899ac91": "Komputer nie mógł włączyć ochrony. Boty pracują jak wcześniej.",
   "ec84ac117c5dae81": "Zamknij",
+  "9092a1b2355dd4bb": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ": spowoduje to też wylogowanie tych, których używasz samodzielnie."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ", co wyloguje też te, których używasz samodzielnie, i usuń każdy przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
   "531ba76cfadc99b0": "Co obejmuje ochrona",
   "06294a2831b9945b": "Boty pracują na ukrytym koncie komputera. Nie mogą otwierać Twoich plików ani plików Yunoo i używają aplikacji tylko w zakresie, który im dasz, nawet z pełnym dostępem.",
   "1d62317b9d6952af": "Czego nie obejmuje",
@@ -27470,6 +27506,7 @@
       }
     ]
   ],
+  "d2f667881f42c773": "Bot, który już pracuje, przejdzie na ukryte konto w następnej turze albo gdy zatrzymasz jego zadanie i to, co ono uruchomiło.",
   "d72438dfca26e88a": "Wszystkie boty, aby wypychać pracę",
   "a79e08d14eb478b6": "Gotowe",
   "05f08931f61852e4": "Teraz",
@@ -27491,6 +27528,8 @@
   "cb0474415ca9c89f": "Boty znów pracują na Twoim koncie, ale komputer nie mógł usunąć całego ich konta. Aby dokończyć, uruchom to polecenie w jego terminalu.",
   "5bdb6346653cf749": "Twoje aplikacje są nadal chronione",
   "41bc9b51d892c96a": "Ochrona jest wyłączona, ale nie dokończono",
+  "29f23cb5bc42412f": "Ochrona jest wyłączona",
+  "b3530bbb13ff6845": "Twoje boty znów pracują na Twoim koncie.",
   "dbc7eb90dc5355f7": "Wyłączyć ochronę?",
   "d9985b80a571d8d8": "Boty wrócą na Twoje konto na tym komputerze. Te z pełnym dostępem znów będą mogły używać wszystkich aplikacji.",
   "a1cda79c4bb153d8": [

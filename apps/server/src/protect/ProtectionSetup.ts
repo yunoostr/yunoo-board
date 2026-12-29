@@ -37,6 +37,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { activatedState, makeStagingFolder, stageAgents } from "./activation.ts";
 import * as BotAccount from "./BotAccount.ts";
+import { GITHUB_KEYS_FILE, kindsOf, makeGitHubKeys } from "./BotGitHub.ts";
 import { deactivate, leaveGitHub, leavesSomething, offReport } from "./deactivation.ts";
 import { ROOT_SCRIPT } from "./scripts.ts";
 import { protects, releaseTargets } from "./system.ts";
@@ -127,7 +128,12 @@ export const make = Effect.gen(function* () {
       : "command";
   let step: BotProtectionSetup["step"] = null;
   let failure: Failure | null = null;
-  let off: NonNullable<BotProtectionSetup["turnOff"]> = { step: null, failure: null, left: null };
+  let off: NonNullable<BotProtectionSetup["turnOff"]> = {
+    step: null,
+    failure: null,
+    left: null,
+    gitHubKeysLeft: [],
+  };
   let running: { readonly way: "on" | "off"; readonly fiber: Fiber.Fiber<void> } | undefined;
   /** What an earlier try downloaded, and how to delete it. */
   let staged:
@@ -268,6 +274,21 @@ export const make = Effect.gen(function* () {
     on: path.join(stateDir, BotAccount.PROTECT_FILE),
     off: path.join(stateDir, BotAccount.PROTECT_OFF_FILE),
   };
+  /** Where the bots' GitHub keys are noted. */
+  const keyFiles = {
+    read: (file: string) =>
+      fs.readFileString(file).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeed(null),
+        ),
+      ),
+    write: (file: string, text: string) => writeWhole(file, text, 0o600),
+  };
+  const gitHubKeys = makeGitHubKeys({
+    read: keyFiles.read(path.join(stateDir, GITHUB_KEYS_FILE)),
+    write: () => Effect.void,
+  });
   const signInsChanged = Effect.gen(function* () {
     const signIns = yield* account.signIns;
     yield* Effect.forEach(["claude", "codex", "gitHub"] as const, signIns.changed, {
@@ -340,39 +361,29 @@ export const make = Effect.gen(function* () {
     const { goOn } = yield* askAdministrator(TURN_OFF, [ROOT_SCRIPT, username]);
     yield* Effect.gen(function* () {
       yield* moveOff({ step: "applying" });
-      let gitHub = Option.none<string>();
+      let gitHub: ReadonlyArray<string> = [];
       const out = yield* deactivate({
         runner,
         notes: Option.some(notes),
         before: yield* fs.readFileString(notes.on).pipe(Effect.option),
         write: writeWhole,
         remove,
-        leaveGitHub: leaveGitHub(runner, Option.some(stateDir), {
-          read: (file) =>
-            fs.readFileString(file).pipe(
-              Effect.catchIf(
-                (error) => error.reason._tag === "NotFound",
-                () => Effect.succeed(null),
-              ),
-            ),
-          write: (file, text) => writeWhole(file, text, 0o600),
-        }).pipe(
-          Effect.tap(({ said }) => Effect.sync(() => void (gitHub = said))),
+        leaveGitHub: leaveGitHub(runner, Option.some(stateDir), keyFiles).pipe(
+          Effect.tap(({ said }) => {
+            if (Option.isNone(said)) return Effect.void;
+            gitHub = [said.value.message];
+            return moveOff({ gitHubKeysLeft: said.value.gitHubKeysLeft });
+          }),
           Effect.map(({ hasLeft }) => hasLeft),
           Effect.provideContext(context),
         ),
         off: goOn.pipe(Effect.mapError(({ detail }) => ({ message: detail }))),
       }).pipe(
-        // What became of the bots' GitHub key is said here alone.
-        Effect.mapError(({ reason }) =>
-          failed([reason, ...Option.toArray(gitHub)].filter(Boolean).join("\n")),
-        ),
+        Effect.mapError(({ reason }) => failed([reason, ...gitHub].filter(Boolean).join("\n"))),
         Effect.ensuring(signInsChanged),
       );
-      if (leavesSomething(out, gitHub)) {
-        yield* moveOff({
-          left: [offReport(username, out, false), ...Option.toArray(gitHub)].join("\n"),
-        });
+      if (leavesSomething(out)) {
+        yield* moveOff({ left: [offReport(username, out, false), ...gitHub].join("\n") });
       }
     }).pipe(Effect.uninterruptible);
   }).pipe(
@@ -404,19 +415,33 @@ export const make = Effect.gen(function* () {
         if ((yield* account.isOn) === (way === "on")) return;
         if (turnOn !== "window") return yield* new BotProtectionError({ reason: "unavailable" });
         if (way === "on") failure = null;
-        off = { step: null, failure: null, left: null };
+        // A key that may still work does until another try says better.
+        off = {
+          step: null,
+          failure: null,
+          left: null,
+          gitHubKeysLeft: way === "off" ? off.gitHubKeysLeft : [],
+        };
         running = { way, fiber: yield* change.pipe(Effect.forkIn(scope)) };
       }),
     );
 
   return ProtectionSetup.of({
     setup: Effect.gen(function* () {
+      const isOn = yield* account.isOn;
       // An off that stopped halfway keeps that note; the command that finished it since took it away.
-      if (off.failure?.reason === "failed" && !(yield* account.isOn)) {
+      if (off.failure?.reason === "failed" && !isOn) {
         const isUnfinished = yield* fs.exists(notes.off).pipe(Effect.orElseSucceed(() => true));
-        if (!isUnfinished) off = { ...off, failure: null };
+        if (!isUnfinished) off = { ...off, failure: null, gitHubKeysLeft: [] };
       }
-      return { turnOn, command, step, failure, turnOff: off };
+      const gitHubKeysLeft =
+        off.step !== null || (isOn && off.failure === null)
+          ? []
+          : isOn
+            ? off.gitHubKeysLeft
+            : // Off, the bots have no key: any still noted was not seen to end, whoever turned it off.
+              [...new Set([...off.gitHubKeysLeft, ...kindsOf(yield* gitHubKeys.read)])];
+      return { turnOn, command, step, failure, turnOff: { ...off, gitHubKeysLeft } };
     }),
     turnOn: start("on", change),
     turnOff: start("off", changeOff),

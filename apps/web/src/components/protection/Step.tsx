@@ -75,6 +75,14 @@ export function Step(props: {
   );
 }
 
+/** A session opened before protection is only replaced at its next turn. */
+export const atWork = (
+  <T>
+    A bot already at work moves to its hidden account at its next turn, or once you stop its task
+    and what it started.
+  </T>
+);
+
 export function Rows(props: { readonly children: ReactNode }) {
   return <ul className="divide-y border-y text-sm">{props.children}</ul>;
 }

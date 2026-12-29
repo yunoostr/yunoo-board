@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { BotId } from "./bots.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
+import { GitHubKeyKind } from "./providerSetup.ts";
 
 /** The agents bots run while protection is on. */
 export const BotsAgent = Schema.Literals(["claude", "codex"]);
@@ -18,6 +19,12 @@ export const BOTS_SIGN_IN_INSTANCE_IDS: Readonly<Record<BotsAgent, ProviderInsta
 
 /** The same, for the one sign-in to GitHub all the bots share. */
 export const BOTS_GITHUB_SIGN_IN_INSTANCE_ID = ProviderInstanceId.make("yunoo-bots-github");
+
+/** Where the owner ends a key of the bots' at GitHub, by its kind. */
+export const BOTS_GITHUB_KEY_PAGES: Readonly<Record<GitHubKeyKind, string>> = {
+  account: "https://github.com/settings/applications",
+  token: "https://github.com/settings/personal-access-tokens",
+};
 
 /**
  * What signing the bots out of GitHub answers, in `message`, once no key they had can still work.
@@ -65,6 +72,11 @@ const BotProtectionSetup = Schema.Struct({
       failure: Schema.NullOr(SetupFailure),
       /** What the last one left the owner to look at, in English; null when nothing. */
       left: Schema.NullOr(Schema.String),
+      /**
+       * The kinds of the bots' GitHub keys that may still work: after a try that failed, and for
+       * as long as protection is off, whatever turned it off.
+       */
+      gitHubKeysLeft: Schema.Array(GitHubKeyKind),
     }),
   ),
 });

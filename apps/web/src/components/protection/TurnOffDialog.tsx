@@ -16,8 +16,9 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
+import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { turnOffView } from "./protection.logic";
-import { CommandLine, CopyButton, focusTitle } from "./Step";
+import { atWork, CommandLine, CopyButton, focusTitle } from "./Step";
 
 function FailureText(props: { readonly state: BotProtectionState }) {
   const failure = props.state.setup.turnOff?.failure;
@@ -55,7 +56,8 @@ function FailureText(props: { readonly state: BotProtectionState }) {
 
 /**
  * Turns the bots' protection off, once the person knows what that changes. As for turning it on,
- * what it shows comes from the server; the page closes it once protection is off.
+ * what it shows comes from the server; the page closes it once protection is off, unless there is
+ * more to say.
  */
 export function TurnOffDialog(props: {
   readonly environmentId: EnvironmentId;
@@ -99,6 +101,13 @@ export function TurnOffDialog(props: {
 
   const command = `${setup.command} --off`;
   const detail = setup.turnOff?.failure?.detail ?? "";
+  const keysLeft = setup.turnOff?.gitHubKeysLeft ?? [];
+  const gitHub =
+    keysLeft.length === 0 ? null : (
+      <p className="text-warning-foreground">
+        <GitHubKeysLeft kinds={keysLeft} />
+      </p>
+    );
   const cancelButton = (
     <DialogClose render={<Button variant="ghost" />}>
       <T>Cancel</T>
@@ -148,7 +157,12 @@ export function TurnOffDialog(props: {
     text = <FailureText state={state} />;
     more = (
       <>
-        {state.isOn ? null : <CommandLine command={command} />}
+        {!state.isOn ? (
+          <CommandLine command={command} />
+        ) : setup.turnOff?.failure?.reason === "failed" ? (
+          <p>{atWork}</p>
+        ) : null}
+        {gitHub}
         {setup.turnOff?.failure?.reason === "failed" && detail !== "" ? (
           <CopyButton size="sm" text={detail}>
             <T>Copy the details for support</T>
@@ -166,6 +180,11 @@ export function TurnOffDialog(props: {
         ) : null}
       </>
     );
+  } else if (view === "off") {
+    title = <T>Protection is off</T>;
+    text = <T>Your bots work under your account again.</T>;
+    more = gitHub;
+    actions = closeButton;
   } else {
     title = <T>Turn protection off?</T>;
     text =

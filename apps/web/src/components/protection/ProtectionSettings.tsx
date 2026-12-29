@@ -25,10 +25,11 @@ import { usesApps } from "../settings/useAvailableSettingsSearchItems";
 import { Button, InlineButton } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { DisconnectGitHubDialog } from "./DisconnectGitHubDialog";
+import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { LimitsDialog } from "./LimitsDialog";
 import { ProtectDialog, useDistantComputer } from "./ProtectDialog";
 import { isTurnedOff } from "./protection.logic";
-import { ConnectionIcon, CopyButton, useBotNames } from "./Step";
+import { atWork, ConnectionIcon, CopyButton, useBotNames } from "./Step";
 import { TurnOffDialog } from "./TurnOffDialog";
 
 /** The state of the bots' protection on one computer, their connections, and both ways to change it. */
@@ -289,6 +290,7 @@ function StateRow(props: {
   const since = useSince(state.since);
   const isTurningOff = setup.turnOff?.step === "applying";
   const rest = leftover(state);
+  const keysLeft = setup.turnOff?.gitHubKeysLeft ?? [];
   const byCommand = !state.isOn && !isTurningOff && setup.turnOn === "command";
   const title = isTurningOff ? (
     <T>Turning protection off</T>
@@ -368,8 +370,15 @@ function StateRow(props: {
         )
       }
     >
-      {isTurningOff || rest === null ? undefined : (
-        <Leftover {...rest} command={`${setup.command} --off`} />
+      {isTurningOff || (rest === null && keysLeft.length === 0) ? undefined : (
+        <>
+          {rest === null ? null : <Leftover {...rest} command={`${setup.command} --off`} />}
+          {keysLeft.length === 0 ? null : (
+            <p className="pt-1 pb-2 text-xs text-warning-foreground">
+              <GitHubKeysLeft kinds={keysLeft} />
+            </p>
+          )}
+        </>
       )}
     </SettingsRow>
   );
@@ -412,7 +421,9 @@ function Leftover(props: {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 pb-2 text-xs text-warning-foreground">
       <p className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
         {kind === "stillOn" ? (
-          <T>Yunoo tried to turn it off and could not.</T>
+          <>
+            <T>Yunoo tried to turn it off and could not.</T> {atWork}
+          </>
         ) : kind === "left" ? (
           <T>Turning it off left something to look at, such as files of your bots.</T>
         ) : (

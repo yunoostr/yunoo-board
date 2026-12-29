@@ -27,7 +27,7 @@ const server = vi.hoisted(() => {
     sent: [] as Array<{ readonly what: string; readonly input: unknown }>,
     refuses: false,
     /** What it says once GitHub is signed out. */
-    signedOut: "",
+    signedOut: {} as object,
     listeners,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -82,7 +82,7 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
       server.sent.push({ what: label, input });
       return server.refuses
         ? { _tag: "Failure" }
-        : AsyncResult.success(label === "sign-out" ? { message: server.signedOut } : undefined);
+        : AsyncResult.success(label === "sign-out" ? server.signedOut : undefined);
     }) as never,
 }));
 vi.mock(import("~/state/session"), async (original) => {
@@ -119,7 +119,7 @@ vi.mock(import("../settings/SettingsScopeContext"), async (original) => ({
 
 import { ProtectionSettingsPanel } from "./ProtectionSettings";
 
-const IDLE = { step: null, failure: null, left: null };
+const IDLE = { step: null, failure: null, left: null, gitHubKeysLeft: [] };
 type TurnOff = NonNullable<BotProtectionState["setup"]["turnOff"]>;
 /** `state`, on a server that can turn protection off from here. */
 const withOff = (
@@ -144,7 +144,7 @@ const show = (state: BotProtectionState | null, given: Partial<typeof server> = 
     isHere: true,
     sent: [],
     refuses: false,
-    signedOut: BOTS_GITHUB_ENDED,
+    signedOut: { message: BOTS_GITHUB_ENDED, gitHubKeysLeft: [] },
     ...given,
     state,
   });
@@ -159,6 +159,10 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const title = (name: string) => page.getByRole("heading", { name, exact: true });
 const dialog = () => page.getByRole("dialog");
 const status = (hasText: string) => page.getByRole("status").filter({ hasText });
+const APPLICATIONS = "https://github.com/settings/applications";
+const TOKENS = "https://github.com/settings/personal-access-tokens";
+const linksIn = (shown: { readonly element: () => Element }) =>
+  [...shown.element().querySelectorAll("a")].map(({ href }) => href);
 const asked = () => server.sent.map(({ what }) => what);
 const press = (name: string) => userEvent.click(button(name));
 const pressInDialog = (name: string) =>
@@ -243,7 +247,10 @@ it.each([
   await expect.element(title("Your apps are still protected")).toHaveFocus();
   await expect.element(dialog().getByText(text)).toBeVisible();
   await expect.element(page.getByText("exit 1: userdel")).not.toBeInTheDocument();
-  if (copies) await expect.element(button("Copy the details for support")).toBeVisible();
+  if (copies) {
+    await expect.element(button("Copy the details for support")).toBeVisible();
+    await expect.element(dialog().getByText(/^A bot already at work moves/)).toBeVisible();
+  }
   await pressInDialog("Try again");
   expect(asked()).toEqual(["turn-off", "turn-off"]);
 });
@@ -267,6 +274,35 @@ it("says what is left to finish once off, in the window then on the page", async
   await expect.element(page.getByText(/left something to look at/)).toBeVisible();
   await says(withOff(protection()));
   await expect.element(button("Copy the details")).not.toBeInTheDocument();
+});
+
+it("says once off that a GitHub key may still work, in the window then on the page", async () => {
+  await using _screen = await show(on());
+  await press("Turn off");
+  await pressInDialog("Turn off");
+  const gitHubKeysLeft = ["token"] as const;
+  await says(withOff(protection(), { gitHubKeysLeft }));
+  await expect.element(title("Protection is off")).toHaveFocus();
+  expect(linksIn(dialog())).toEqual([TOKENS]);
+  await userEvent.click(dialog().getByRole("button", { name: "Close", exact: true }).first());
+  await expect.element(dialog()).not.toBeInTheDocument();
+  await expect.element(page.getByText(/can’t confirm that every GitHub key/)).toBeVisible();
+  expect(linksIn(page.getByText(/can’t confirm that every GitHub key/))).toEqual([TOKENS]);
+  await says(withOff(protection()));
+  await expect.element(page.getByText(/can’t confirm/)).not.toBeInTheDocument();
+});
+
+it("says so too when protection could not go off", async () => {
+  await using _screen = await show(on());
+  await press("Turn off");
+  await pressInDialog("Turn off");
+  const failure = { reason: "failed", detail: "", at: "2026-12-29T21:00:00.000Z" } as const;
+  await says(on({ failure, gitHubKeysLeft: ["account"] }));
+  await expect.element(title("Your apps are still protected")).toBeVisible();
+  expect(linksIn(dialog())).toEqual([APPLICATIONS]);
+  await userEvent.click(dialog().getByRole("button", { name: "Close", exact: true }).first());
+  await expect.element(page.getByText(/could not\. A bot already at work moves/)).toBeVisible();
+  await expect.element(page.getByText(/can’t confirm that every GitHub key/)).toBeVisible();
 });
 
 it("says that nothing changed when the server doesn't take it", async () => {
@@ -348,11 +384,24 @@ it("disconnects GitHub once confirmed, and says when a key may still work", asyn
   ]);
   await expect.element(confirm).not.toBeInTheDocument();
 
-  server.signedOut = "One key could not be ended.";
-  await press("Disconnect");
-  await userEvent.click(confirm.getByRole("button", { name: "Disconnect" }));
-  await expect.element(confirm.getByText(/can’t confirm that every key/)).toBeVisible();
-  await userEvent.click(confirm.getByRole("button", { name: "Close", exact: true }));
+  const message = "One key could not be ended.";
+  for (const [gitHubKeysLeft, pages] of [
+    [["account"], [APPLICATIONS]],
+    [["token"], [TOKENS]],
+    [
+      ["account", "token"],
+      [APPLICATIONS, TOKENS],
+    ],
+    // A server that only says it in words.
+    [undefined, [APPLICATIONS, TOKENS]],
+  ] as const) {
+    server.signedOut = { message, ...(gitHubKeysLeft === undefined ? {} : { gitHubKeysLeft }) };
+    await press("Disconnect");
+    await userEvent.click(confirm.getByRole("button", { name: "Disconnect" }));
+    await expect.element(confirm.getByText(/can’t confirm that every GitHub key/)).toBeVisible();
+    expect(linksIn(confirm)).toEqual(pages);
+    await userEvent.click(confirm.getByRole("button", { name: "Close", exact: true }));
+  }
 
   server.refuses = true;
   await press("Disconnect");

@@ -16396,7 +16396,6 @@
   "849a58adb5d28a99": "GitHub trennen?",
   "84b2034bd50f5892": "Ihre Bots sind von GitHub abgemeldet",
   "ee5e328af5b00f7b": "Ihre Bots arbeiten weiter, können ihre Arbeit aber erst wieder pushen, wenn Sie es erneut verbinden.",
-  "e2185841c55bf41f": "Yunoo kann nicht bestätigen, dass alle ihre Schlüssel ungültig sind. Um sicherzugehen, entfernen Sie „GitHub CLI“ in Ihren GitHub-Einstellungen unter Applications: Das meldet auch die ab, die Sie selbst nutzen.",
   "2dda6b3f9d4c5a49": "Meine Apps schützen",
   "61dddc9a40aa3b8f": "Yunoo legt auf diesem Computer ein verstecktes Konto für Ihre Bots an. Sie müssen es nie öffnen. Die Bots behalten Ihre Projekte, nutzen aber nur die Apps, die Sie ihnen geben, auch mit vollem Zugriff.",
   "dbdd4675884b735d": [
@@ -16467,6 +16466,43 @@
   "4075d6c8a65eb0a8": "Claude und Codex konnten nicht für Ihre Bots heruntergeladen werden. Prüfen Sie die Internetverbindung des Computers. Nichts wurde geändert: Ihre Bots arbeiten wie zuvor.",
   "5406a0237899ac91": "Der Computer konnte den Schutz nicht einrichten. Ihre Bots arbeiten wie zuvor.",
   "ec84ac117c5dae81": "Schließen",
+  "9092a1b2355dd4bb": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, entfernen Sie „GitHub CLI“ aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Anwendungen"
+    },
+    ": Das meldet auch die ab, die Sie selbst nutzen."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, löschen Sie das Token, das Sie ihnen gegeben haben, aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Token"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo kann nicht bestätigen, dass alle GitHub-Schlüssel Ihrer Bots ungültig sind. Falls noch nicht geschehen, entfernen Sie „GitHub CLI“ aus",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Ihren GitHub-Anwendungen"
+    },
+    ", was auch die abmeldet, die Sie selbst nutzen, und löschen Sie jedes Token, das Sie ihnen gegeben haben, aus",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Ihren GitHub-Token"
+    },
+    "."
+  ],
   "531ba76cfadc99b0": "Was der Schutz abdeckt",
   "06294a2831b9945b": "Ihre Bots arbeiten unter einem versteckten Konto des Computers. Sie können weder Ihre Dateien noch die von Yunoo öffnen und nutzen Ihre Apps nur mit dem, was Sie ihnen geben, auch mit Vollzugriff.",
   "1d62317b9d6952af": "Was er nicht abdeckt",
@@ -25772,6 +25808,7 @@
       { "one": [["count"], " anderer Bot"], "other": [["count"], " andere Bots"] }
     ]
   ],
+  "d2f667881f42c773": "Ein Bot, der gerade arbeitet, wechselt bei seinem nächsten Zug zum versteckten Konto, oder sobald Sie seine Aufgabe und alles, was sie gestartet hat, stoppen.",
   "d72438dfca26e88a": "Alle Ihre Bots, um ihre Arbeit zu pushen",
   "a79e08d14eb478b6": "Erledigt",
   "05f08931f61852e4": "Jetzt",
@@ -25793,6 +25830,8 @@
   "cb0474415ca9c89f": "Ihre Bots arbeiten wieder unter Ihrem Konto, aber der Computer konnte ihres nicht vollständig entfernen. Führen Sie zum Abschluss diesen Befehl in seinem Terminal aus.",
   "5bdb6346653cf749": "Ihre Apps sind weiterhin geschützt",
   "41bc9b51d892c96a": "Der Schutz ist deaktiviert, aber nicht abgeschlossen",
+  "29f23cb5bc42412f": "Der Schutz ist aus",
+  "b3530bbb13ff6845": "Ihre Bots arbeiten wieder unter Ihrem Konto.",
   "dbc7eb90dc5355f7": "Schutz deaktivieren?",
   "d9985b80a571d8d8": "Ihre Bots wechseln auf diesem Computer zurück zu Ihrem Konto. Die mit Vollzugriff können wieder alle Ihre Apps nutzen.",
   "a1cda79c4bb153d8": [

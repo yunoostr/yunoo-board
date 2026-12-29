@@ -16293,7 +16293,6 @@
   "849a58adb5d28a99": "Déconnecter GitHub ?",
   "84b2034bd50f5892": "Vos bots ont quitté GitHub",
   "ee5e328af5b00f7b": "Vos bots travaillent toujours, mais ne peuvent plus pousser leur travail tant que vous ne le reconnectez pas.",
-  "e2185841c55bf41f": "Yunoo ne peut pas confirmer que toutes leurs clés ont cessé de marcher. Pour en être sûr, retirez « GitHub CLI » dans vos réglages GitHub, à la page Applications : cela déconnecte aussi ceux dont vous vous servez vous-même.",
   "2dda6b3f9d4c5a49": "Protéger mes apps",
   "61dddc9a40aa3b8f": "Yunoo crée sur cet ordinateur un compte caché pour vos bots. Vous n’aurez jamais à l’ouvrir. Ils gardent vos projets, mais ne se servent que des apps que vous leur donnez, même en Accès complet.",
   "dbdd4675884b735d": [
@@ -16360,6 +16359,43 @@
   "4075d6c8a65eb0a8": "Claude et Codex n’ont pas pu être téléchargés pour vos bots. Vérifiez la connexion internet de l’ordinateur. Rien n’a changé : vos bots travaillent comme avant.",
   "5406a0237899ac91": "L’ordinateur n’a pas pu mettre la protection en place. Vos bots travaillent comme avant.",
   "ec84ac117c5dae81": "Fermer",
+  "9092a1b2355dd4bb": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos applications GitHub"
+    },
+    " : cela déconnecte aussi ceux que vous utilisez vous-même."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, supprimez le jeton que vous leur avez donné de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos jetons GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos applications GitHub"
+    },
+    ", ce qui déconnecte aussi ceux que vous utilisez vous-même, et supprimez tout jeton que vous leur avez donné de",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "vos jetons GitHub"
+    },
+    "."
+  ],
   "531ba76cfadc99b0": "Ce que la protection couvre",
   "06294a2831b9945b": "Vos bots travaillent sous un compte caché de l’ordinateur. Ils ne peuvent pas ouvrir vos fichiers ni ceux de Yunoo, et ne se servent de vos apps qu’avec ce que vous leur donnez, même en Accès complet.",
   "1d62317b9d6952af": "Ce qu’elle ne couvre pas",
@@ -25771,6 +25807,7 @@
   "42067a5021767cc8": [
     ["count", "plural", { "one": [["count"], " autre bot"], "other": [["count"], " autres bots"] }]
   ],
+  "d2f667881f42c773": "Un bot déjà au travail passe sous le compte caché à son prochain tour, ou dès que vous arrêtez sa tâche et ce qu’elle a lancé.",
   "d72438dfca26e88a": "Tous vos bots, pour pousser leur travail",
   "a79e08d14eb478b6": "Fait",
   "05f08931f61852e4": "Maintenant",
@@ -25792,6 +25829,8 @@
   "cb0474415ca9c89f": "Vos bots travaillent de nouveau sous votre compte, mais l’ordinateur n’a pas pu retirer tout le leur. Pour finir, lancez cette commande dans son terminal.",
   "5bdb6346653cf749": "Vos apps sont toujours protégées",
   "41bc9b51d892c96a": "La protection est désactivée, mais il reste à finir",
+  "29f23cb5bc42412f": "La protection est désactivée",
+  "b3530bbb13ff6845": "Vos bots travaillent de nouveau sous votre compte.",
   "dbc7eb90dc5355f7": "Désactiver la protection ?",
   "d9985b80a571d8d8": "Vos bots reprendront votre compte sur cet ordinateur. Ceux en Accès complet pourront de nouveau se servir de toutes vos apps.",
   "a1cda79c4bb153d8": [

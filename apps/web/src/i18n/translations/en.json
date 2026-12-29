@@ -15915,7 +15915,6 @@
   "849a58adb5d28a99": "Disconnect GitHub?",
   "84b2034bd50f5892": "Your bots left GitHub",
   "ee5e328af5b00f7b": "Your bots still work, but can’t push their work until you connect it again.",
-  "e2185841c55bf41f": "Yunoo can’t confirm that every key they had stopped working. To be sure, remove “GitHub CLI” in your GitHub settings, under Applications: it also signs out the ones you use yourself.",
   "2dda6b3f9d4c5a49": "Protect my apps",
   "61dddc9a40aa3b8f": "Yunoo creates a hidden account for your bots on this computer. You never have to open it. They keep your projects, but only use the apps you give them, even in Full access.",
   "dbdd4675884b735d": [
@@ -15983,6 +15982,43 @@
   "4075d6c8a65eb0a8": "Claude and Codex could not be downloaded for your bots. Check the computer’s internet connection. Nothing changed: your bots work as before.",
   "5406a0237899ac91": "The computer could not set protection up. Your bots work as before.",
   "ec84ac117c5dae81": "Close",
+  "9092a1b2355dd4bb": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub applications"
+    },
+    ": it also signs out the ones you use yourself."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, delete the token you gave them from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub tokens"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub applications"
+    },
+    ", which also signs out the ones you use yourself, and delete any token you gave them from",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "your GitHub tokens"
+    },
+    "."
+  ],
   "531ba76cfadc99b0": "What protection covers",
   "06294a2831b9945b": "Your bots work under a hidden account of the computer. They can’t open your files or Yunoo’s, and use your apps only with what you give them, even in Full access.",
   "1d62317b9d6952af": "What it does not cover",
@@ -25229,6 +25265,7 @@
   "42067a5021767cc8": [
     ["count", "plural", { "one": [["count"], " other bot"], "other": [["count"], " other bots"] }]
   ],
+  "d2f667881f42c773": "A bot already at work moves to its hidden account at its next turn, or once you stop its task and what it started.",
   "d72438dfca26e88a": "All your bots, to push their work",
   "a79e08d14eb478b6": "Done",
   "05f08931f61852e4": "Now",
@@ -25250,6 +25287,8 @@
   "cb0474415ca9c89f": "Your bots work under your account again, but the computer could not remove all of theirs. To finish, run this command in its terminal.",
   "5bdb6346653cf749": "Your apps are still protected",
   "41bc9b51d892c96a": "Protection is off, but not finished",
+  "29f23cb5bc42412f": "Protection is off",
+  "b3530bbb13ff6845": "Your bots work under your account again.",
   "dbc7eb90dc5355f7": "Turn protection off?",
   "d9985b80a571d8d8": "Your bots go back to your account on this computer. Those in Full access can use all your apps again.",
   "a1cda79c4bb153d8": [

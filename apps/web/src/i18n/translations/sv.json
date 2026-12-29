@@ -16064,7 +16064,6 @@
   "849a58adb5d28a99": "Koppla från GitHub?",
   "84b2034bd50f5892": "Dina botar har lämnat GitHub",
   "ee5e328af5b00f7b": "Dina botar arbetar fortfarande, men kan inte pusha sitt arbete förrän du ansluter det igen.",
-  "e2185841c55bf41f": "Yunoo kan inte bekräfta att alla deras nycklar har slutat fungera. För att vara säker, ta bort ”GitHub CLI” i dina GitHub-inställningar under Applications: det loggar även ut dem du själv använder.",
   "2dda6b3f9d4c5a49": "Skydda mina appar",
   "61dddc9a40aa3b8f": "Yunoo skapar ett dolt konto för dina botar på den här datorn. Du behöver aldrig öppna det. De behåller dina projekt men använder bara de appar du ger dem, även med full åtkomst.",
   "dbdd4675884b735d": [
@@ -16135,6 +16134,43 @@
   "4075d6c8a65eb0a8": "Claude och Codex kunde inte laddas ner till dina botar. Kontrollera datorns internetanslutning. Inget har ändrats: dina botar arbetar som förut.",
   "5406a0237899ac91": "Datorn kunde inte sätta upp skyddet. Dina botar arbetar som förut.",
   "ec84ac117c5dae81": "Stäng",
+  "9092a1b2355dd4bb": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort ”GitHub CLI” från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-appar"
+    },
+    ": det loggar även ut dem du själv använder."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort den token du gav dem från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-token"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort ”GitHub CLI” från",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "dina GitHub-appar"
+    },
+    ", vilket även loggar ut dem du själv använder, och ta bort varje token du gav dem från",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "dina GitHub-token"
+    },
+    "."
+  ],
   "531ba76cfadc99b0": "Vad skyddet täcker",
   "06294a2831b9945b": "Dina botar arbetar under ett dolt konto på datorn. De kan inte öppna dina eller Yunoos filer och använder dina appar bara med det du ger dem, även med full åtkomst.",
   "1d62317b9d6952af": "Vad det inte täcker",
@@ -25424,6 +25460,7 @@
   "42067a5021767cc8": [
     ["count", "plural", { "one": [["count"], " annan bot"], "other": [["count"], " andra botar"] }]
   ],
+  "d2f667881f42c773": "En bot som redan arbetar går över till det dolda kontot vid sin nästa tur, eller när du stoppar dess uppgift och det den har startat.",
   "d72438dfca26e88a": "Alla dina botar, för att pusha sitt arbete",
   "a79e08d14eb478b6": "Klart",
   "05f08931f61852e4": "Nu",
@@ -25445,6 +25482,8 @@
   "cb0474415ca9c89f": "Dina botar arbetar under ditt konto igen, men datorn kunde inte ta bort hela deras. Kör det här kommandot i dess terminal för att bli klar.",
   "5bdb6346653cf749": "Dina appar är fortfarande skyddade",
   "41bc9b51d892c96a": "Skyddet är av, men inte färdigt",
+  "29f23cb5bc42412f": "Skyddet är av",
+  "b3530bbb13ff6845": "Dina botar arbetar under ditt konto igen.",
   "dbc7eb90dc5355f7": "Stänga av skyddet?",
   "d9985b80a571d8d8": "Dina botar går tillbaka till ditt konto på den här datorn. De med full åtkomst kan använda alla dina appar igen.",
   "a1cda79c4bb153d8": [

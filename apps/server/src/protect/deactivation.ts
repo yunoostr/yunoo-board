@@ -1,5 +1,4 @@
 /** What turning protection off does around its administrator step, from the command and the app. */
-import { BOTS_GITHUB_ENDED, BOTS_GITHUB_NO_KEY } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -42,8 +41,8 @@ interface Failed {
 }
 
 /**
- * Takes the bots' GitHub key back before their account goes. Gives what to tell the owner; none
- * when their account didn't sign out by itself, or there is no such account.
+ * Takes the bots' GitHub key back before their account goes. Gives what to tell the owner, none
+ * when there is no such account, and whether that account has no key any more.
  */
 export const leaveGitHub = Effect.fn("protect.leaveGitHub")(function* <E1, E2>(
   runner: ProcessRunner.ProcessRunner["Service"],
@@ -55,7 +54,9 @@ export const leaveGitHub = Effect.fn("protect.leaveGitHub")(function* <E1, E2>(
     readonly write: (file: string, text: string) => Effect.Effect<void, E2>;
   },
 ) {
-  if (!(yield* botsAccountExists(runner))) return { hasLeft: false, said: Option.none<string>() };
+  if (!(yield* botsAccountExists(runner))) {
+    return { hasLeft: false, said: Option.none() };
+  }
   const path = yield* Path.Path;
   const file = Effect.fromOption(
     Option.map(stateDir, (folder) => path.join(folder, GITHUB_KEYS_FILE)),
@@ -191,8 +192,7 @@ export const offReport = (
   ].join("\n");
 };
 
-/** Whether the owner has something to look at after `out`, or after what GitHub's sign-out said. */
-export const leavesSomething = (out: string, gitHub: Option.Option<string>) =>
+/** Whether the owner has something to look at on their machine after `out`. */
+export const leavesSomething = (out: string) =>
   (["kept", "unreturned", "apart"] as const).some((name) => listed(out, name).length > 0) ||
-  chatsKept(out).length > 0 ||
-  Option.exists(gitHub, (said) => said !== BOTS_GITHUB_ENDED && said !== BOTS_GITHUB_NO_KEY);
+  chatsKept(out).length > 0;
