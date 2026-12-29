@@ -16218,6 +16218,7 @@
   "dcb771f00ca00aa1": "O Yunoo ainda não consegue proteger seus apps neste computador.",
   "49fe75854bf10e34": "Seus apps estão protegidos",
   "2dda6b3f9d4c5a49": "Proteger meus apps",
+  "d2f667881f42c773": "Um bot que já está trabalhando passa para a conta oculta no próximo turno, ou assim que você parar a tarefa dele e o que ela iniciou.",
   "61dddc9a40aa3b8f": "O Yunoo cria neste computador uma conta oculta para seus bots. Você nunca precisará abri-la. Eles mantêm seus projetos, mas só usam os apps que você der, mesmo com acesso total.",
   "dbdd4675884b735d": [
     "O Yunoo cria em ",
@@ -16285,8 +16286,15 @@
   "5406a0237899ac91": "O computador não conseguiu ativar a proteção. Seus bots trabalham como antes.",
   "ec84ac117c5dae81": "Fechar",
   "ba0cfbf6e9e4c85d": "Copiar os detalhes para o suporte",
-  "ba12b0c61b0d5ea7": "Seus bots trabalham na conta oculta deles. Usam seus apps com o que você dá, nada mais.",
+  "7f58b188f8550827": "A partir do próximo turno, seus bots usam seus apps com o que você dá, nada mais.",
   "2b459474aae08e6f": "Concluir",
+  "77cd103dfe460887": [
+    "Faltam ",
+    { "i": 1, "v": "v" },
+    ". Até serem conectados, estes bots não podem trabalhar: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
   "21903319f1af5a20": [
     "Falta ",
     { "i": 1, "v": "v" },

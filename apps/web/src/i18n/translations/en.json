@@ -15913,6 +15913,7 @@
   "dcb771f00ca00aa1": "Yunoo can’t protect your apps on this computer yet.",
   "49fe75854bf10e34": "Your apps are protected",
   "2dda6b3f9d4c5a49": "Protect my apps",
+  "d2f667881f42c773": "A bot already at work moves to its hidden account at its next turn, or once you stop its task and what it started.",
   "61dddc9a40aa3b8f": "Yunoo creates a hidden account for your bots on this computer. You never have to open it. They keep your projects, but only use the apps you give them, even in Full access.",
   "dbdd4675884b735d": [
     "Yunoo creates a hidden account for your bots on ",
@@ -15981,8 +15982,14 @@
   "5406a0237899ac91": "The computer could not set protection up. Your bots work as before.",
   "ec84ac117c5dae81": "Close",
   "ba0cfbf6e9e4c85d": "Copy the details for support",
-  "ba12b0c61b0d5ea7": "Your bots work under their hidden account. They use your apps with what you give them, nothing more.",
+  "7f58b188f8550827": "From their next turn, your bots use your apps with what you give them, nothing more.",
   "2b459474aae08e6f": "Done",
+  "77cd103dfe460887": [
+    { "i": 1, "v": "v" },
+    " are missing. Until they are connected, these bots can’t work: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
   "21903319f1af5a20": [
     { "i": 1, "v": "v" },
     " is missing. Until it is connected, these bots can’t work: ",

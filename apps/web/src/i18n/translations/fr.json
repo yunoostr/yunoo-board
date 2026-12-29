@@ -16291,6 +16291,7 @@
   "dcb771f00ca00aa1": "Yunoo ne sait pas encore protéger vos apps sur cet ordinateur.",
   "49fe75854bf10e34": "Vos apps sont protégées",
   "2dda6b3f9d4c5a49": "Protéger mes apps",
+  "d2f667881f42c773": "Un bot déjà au travail passe sous le compte caché à son prochain tour, ou dès que vous arrêtez sa tâche et ce qu’elle a lancé.",
   "61dddc9a40aa3b8f": "Yunoo crée sur cet ordinateur un compte caché pour vos bots. Vous n’aurez jamais à l’ouvrir. Ils gardent vos projets, mais ne se servent que des apps que vous leur donnez, même en Accès complet.",
   "dbdd4675884b735d": [
     "Yunoo crée sur ",
@@ -16358,8 +16359,15 @@
   "5406a0237899ac91": "L’ordinateur n’a pas pu mettre la protection en place. Vos bots travaillent comme avant.",
   "ec84ac117c5dae81": "Fermer",
   "ba0cfbf6e9e4c85d": "Copier le détail pour l’aide",
-  "ba12b0c61b0d5ea7": "Vos bots travaillent sous leur compte caché. Ils se servent de vos apps avec ce que vous leur donnez, rien de plus.",
+  "7f58b188f8550827": "Dès leur prochain tour, vos bots se servent de vos apps avec ce que vous leur donnez, rien de plus.",
   "2b459474aae08e6f": "Terminé",
+  "77cd103dfe460887": [
+    "Il manque ",
+    { "i": 1, "v": "v" },
+    ". Tant que vous ne les avez pas connectés, ces bots ne peuvent pas travailler : ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
   "21903319f1af5a20": [
     "Il manque ",
     { "i": 1, "v": "v" },

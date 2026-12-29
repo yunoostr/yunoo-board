@@ -6,6 +6,7 @@ import { T, useGT, Var } from "gt-react";
 import {
   CheckIcon,
   DownloadIcon,
+  HourglassIcon,
   KeyRoundIcon,
   MessagesSquareIcon,
   ShieldCheckIcon,
@@ -53,6 +54,14 @@ function CloseButton(props: { readonly children: ReactNode }) {
     </DialogClose>
   );
 }
+
+/** A session opened before protection is only replaced at its next turn. */
+const atWork = (
+  <T>
+    A bot already at work moves to its hidden account at its next turn, or once you stop its task
+    and what it started.
+  </T>
+);
 
 /** What protection changes, told before anything does. */
 function Intro(props: {
@@ -208,6 +217,7 @@ function Intro(props: {
         <Row icon={<MessagesSquareIcon />}>
           <T>They share one account, so a bot can read the threads of the others.</T>
         </Row>
+        <Row icon={<HourglassIcon />}>{atWork}</Row>
       </Rows>
       {props.couldNotStart ? (
         <p role="alert" className="mt-4 text-center text-sm text-warning-foreground">
@@ -356,7 +366,12 @@ function Protected(props: {
   const { missing } = props;
   const agents = missing.filter(({ bots }) => bots !== null);
   const next = missing[0];
-  const rows = <ConnectionRows connections={botsConnections(props.state)} />;
+  const rows = (
+    <>
+      <ConnectionRows connections={botsConnections(props.state)} />
+      <p className="mt-4 text-center text-xs text-balance text-muted-foreground">{atWork}</p>
+    </>
+  );
   if (next === undefined) {
     return (
       <Step
@@ -366,8 +381,7 @@ function Protected(props: {
         title={<T>Your apps are protected</T>}
         text={
           <T>
-            Your bots work under their hidden account. They use your apps with what you give them,
-            nothing more.
+            From their next turn, your bots use your apps with what you give them, nothing more.
           </T>
         }
         actions={
@@ -389,7 +403,12 @@ function Protected(props: {
       icon={<ShieldCheckIcon />}
       title={<T>Your apps are protected</T>}
       text={
-        agents.length > 0 ? (
+        agents.length > 1 ? (
+          <T>
+            <Var>{names(agents.map(({ name }) => name))}</Var> are missing. Until they are
+            connected, these bots can’t work: <Var>{names(stuck)}</Var>.
+          </T>
+        ) : agents.length === 1 ? (
           <T>
             <Var>{names(agents.map(({ name }) => name))}</Var> is missing. Until it is connected,
             these bots can’t work: <Var>{names(stuck)}</Var>.
@@ -476,7 +495,7 @@ export function ProtectDialog(props: {
     >
       <DialogPopup
         // One height for every step, so that nothing moves from one to the next.
-        className="h-[min(46rem,calc(100dvh-2rem))] sm:h-[min(39rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
+        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
         aria-label={gt`Protect my apps`}
         finalFocus={props.finalFocus}
       >

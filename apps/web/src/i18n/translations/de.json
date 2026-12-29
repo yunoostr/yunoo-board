@@ -16394,6 +16394,7 @@
   "dcb771f00ca00aa1": "Yunoo kann Ihre Apps auf diesem Computer noch nicht schützen.",
   "49fe75854bf10e34": "Ihre Apps sind geschützt",
   "2dda6b3f9d4c5a49": "Meine Apps schützen",
+  "d2f667881f42c773": "Ein Bot, der gerade arbeitet, wechselt bei seinem nächsten Zug zum versteckten Konto, oder sobald Sie seine Aufgabe und alles, was sie gestartet hat, stoppen.",
   "61dddc9a40aa3b8f": "Yunoo legt auf diesem Computer ein verstecktes Konto für Ihre Bots an. Sie müssen es nie öffnen. Die Bots behalten Ihre Projekte, nutzen aber nur die Apps, die Sie ihnen geben, auch mit vollem Zugriff.",
   "dbdd4675884b735d": [
     "Yunoo legt auf ",
@@ -16465,8 +16466,14 @@
   "5406a0237899ac91": "Der Computer konnte den Schutz nicht einrichten. Ihre Bots arbeiten wie zuvor.",
   "ec84ac117c5dae81": "Schließen",
   "ba0cfbf6e9e4c85d": "Details für den Support kopieren",
-  "ba12b0c61b0d5ea7": "Ihre Bots arbeiten unter ihrem versteckten Konto. Sie nutzen Ihre Apps mit dem, was Sie ihnen geben, nicht mehr.",
+  "7f58b188f8550827": "Ab ihrem nächsten Zug nutzen Ihre Bots Ihre Apps mit dem, was Sie ihnen geben, nicht mehr.",
   "2b459474aae08e6f": "Fertig",
+  "77cd103dfe460887": [
+    { "i": 1, "v": "v" },
+    " fehlen. Bis zur Verbindung können diese Bots nicht arbeiten: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
   "21903319f1af5a20": [
     { "i": 1, "v": "v" },
     " fehlt. Bis zur Verbindung können diese Bots nicht arbeiten: ",

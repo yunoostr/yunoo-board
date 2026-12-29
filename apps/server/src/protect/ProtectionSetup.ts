@@ -11,7 +11,6 @@ import {
   type ServerSettingsError,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { isCommandAvailable } from "@yunoo/shared/shell";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -50,6 +49,8 @@ const ALLOWED = "yunoo-allowed";
 const PASSWORD_TIME = "10 minutes";
 /** Downloaded agents wait this long for another try. */
 const STAGED_FOR = "30 minutes";
+/** Where systems keep polkit's pkexec, the second on NixOS. */
+const PKEXEC = ["/usr/bin/pkexec", "/run/wrappers/bin/pkexec"];
 /** pkexec's exit code when the window was closed. */
 const DISMISSED = 126;
 
@@ -68,18 +69,21 @@ export class ProtectionSetup extends Context.Service<
   }
 >()("yunoo/protect/ProtectionSetup") {}
 
-/** Whether a window of this machine's can ask for the password: a desktop session, and polkit. */
-const opensWindow = Effect.gen(function* () {
+/** The system's pkexec, when a window of this machine's can ask for the password through it. */
+const windowOpener = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const fs = yield* FileSystem.FileSystem;
   // A display forwarded over SSH is another machine's.
-  if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return false;
+  if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return undefined;
   const kernel = yield* fs
     .readFileString("/proc/sys/kernel/osrelease")
     .pipe(Effect.orElseSucceed(() => ""));
   // WSL shows windows, but has nothing that asks for a password.
-  if (kernel.toLowerCase().includes("microsoft")) return false;
-  return yield* isCommandAvailable("pkexec");
+  if (kernel.toLowerCase().includes("microsoft")) return undefined;
+  for (const pkexec of PKEXEC) {
+    if (yield* fs.exists(pkexec).pipe(Effect.orElseSucceed(() => false))) return pkexec;
+  }
+  return undefined;
 });
 
 export const make = Effect.gen(function* () {
@@ -102,11 +106,12 @@ export const make = Effect.gen(function* () {
     // The command wants the account Yunoo runs under, and none was tried as root.
     (yield* HostProcess.UserId) !== 0;
 
+  const pkexec = supported ? yield* windowOpener : undefined;
   let turnOn: BotProtectionSetup["turnOn"] = !supported
     ? "none"
-    : (yield* opensWindow)
-      ? "window"
-      : "command";
+    : pkexec === undefined
+      ? "command"
+      : "window";
   let step: BotProtectionSetup["step"] = null;
   let failure: Failure | null = null;
   let running: Fiber.Fiber<void> | undefined;
@@ -153,11 +158,12 @@ export const make = Effect.gen(function* () {
    * there, and the machine is as it was.
    */
   const askAdministrator = Effect.fn("ProtectionSetup.askAdministrator")(function* (
+    pkexec: string,
     folder: string,
   ) {
     const root = yield* spawner.spawn(
       ChildProcess.make(
-        "pkexec",
+        pkexec,
         [
           // Never a question on the terminal the server may have been started from.
           "--disable-internal-agent",
@@ -241,29 +247,30 @@ export const make = Effect.gen(function* () {
     yield* fs.remove(offFile, { force: true }).pipe(Effect.ignore);
   });
 
-  const change = Effect.gen(function* () {
-    yield* moveTo("preparing");
-    const agents = yield* stage;
-    yield* moveTo("password");
-    const { goOn } = yield* askAdministrator(agents.isNew ? agents.folder : "");
-    // Root changes the machine from here: never given up halfway.
-    yield* Effect.gen(function* () {
-      yield* moveTo("applying");
-      const { code, stdout, stderr } = yield* goOn;
-      if (code !== 0) {
-        return yield* new SetupFailure({
-          reason: "failed",
-          detail: excerpt(stderr) || `The administrator step ended with code ${code}.`,
+  const change = Effect.fn("ProtectionSetup.turnOn")(
+    function* (pkexec: string) {
+      yield* moveTo("preparing");
+      const agents = yield* stage;
+      yield* moveTo("password");
+      const { goOn } = yield* askAdministrator(pkexec, agents.isNew ? agents.folder : "");
+      // Root changes the machine from here: never given up halfway.
+      yield* Effect.gen(function* () {
+        yield* moveTo("applying");
+        const { code, stdout, stderr } = yield* goOn;
+        if (code !== 0) {
+          return yield* new SetupFailure({
+            reason: "failed",
+            detail: excerpt(stderr) || `The administrator step ended with code ${code}.`,
+          });
+        }
+        yield* noteOn(stdout);
+        yield* unstage;
+        const signIns = yield* account.signIns;
+        yield* Effect.forEach(["claude", "codex", "gitHub"] as const, signIns.changed, {
+          discard: true,
         });
-      }
-      yield* noteOn(stdout);
-      yield* unstage;
-      const signIns = yield* account.signIns;
-      yield* Effect.forEach(["claude", "codex", "gitHub"] as const, signIns.changed, {
-        discard: true,
-      });
-    }).pipe(Effect.uninterruptible);
-  }).pipe(
+      }).pipe(Effect.uninterruptible);
+    },
     Effect.scoped,
     Effect.mapError((error) =>
       isSetupFailure(error)
@@ -296,7 +303,6 @@ export const make = Effect.gen(function* () {
         Effect.forkIn(scope),
       ),
     ),
-    Effect.withSpan("ProtectionSetup.turnOn"),
   );
 
   return ProtectionSetup.of({
@@ -307,10 +313,12 @@ export const make = Effect.gen(function* () {
           return yield* new BotProtectionError({ reason: "off" });
         }
         if (running !== undefined || (yield* account.isOn)) return;
-        if (turnOn !== "window") return yield* new BotProtectionError({ reason: "unavailable" });
+        if (turnOn !== "window" || pkexec === undefined) {
+          return yield* new BotProtectionError({ reason: "unavailable" });
+        }
         failure = null;
         // The server's own: closing the page that asked, or its connection, doesn't end it.
-        running = yield* change.pipe(Effect.forkIn(scope));
+        running = yield* change(pkexec).pipe(Effect.forkIn(scope));
       }),
     ),
     cancel: one.withPermit(

@@ -470,7 +470,7 @@ yunoo --off --delete --yes --user trialowner >/dev/null
 
 # From the app: the machine's own window asks for the password, through polkit. No such window can
 # show here, so a rule of this throwaway machine answers $1 for it.
-command -v pkexec >/dev/null || { apt-get update && apt-get install -y pkexec; } >/dev/null 2>&1
+[ -x /usr/bin/pkexec ] || { apt-get update && apt-get install -y pkexec; } >/dev/null 2>&1
 polkit_says() {
   echo "polkit.addRule(function (action, subject) {
     if (action.id === 'org.freedesktop.policykit.exec' && subject.user === 'trialowner') return polkit.Result.$1;

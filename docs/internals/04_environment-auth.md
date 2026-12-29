@@ -347,7 +347,7 @@ until the screens ship.
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
 - **From the app** ([`ProtectionSetup.ts`](../../apps/server/src/protect/ProtectionSetup.ts)):
   `botProtection.turnOn` does the same where the machine can ask for the password in a window of its
-  own, through polkit's `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
+  own, through the system's own `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
   download), so there is one window. The root shell then waits for a word from the server before it
   changes anything: given up, or the server gone before that, the machine stays as it was; after it,
   nothing stops it halfway. `setup.turnOn` says what a client may offer: `window`; `command` without
