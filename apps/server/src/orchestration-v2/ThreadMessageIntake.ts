@@ -33,6 +33,7 @@ function dispatchWasNotAccepted(
     case "OrchestratorThreadMovedError":
     case "OrchestratorThreadAboveModeLimitError":
     case "OrchestratorProviderSelectionBusyError":
+    case "OrchestratorBotResultKeptBackError":
     case "OrchestratorRuntimeModeAboveCeilingError":
     case "ThreadManagementProviderInstanceDisabledError":
     case "ThreadManagementWorktreeRestoreError":
