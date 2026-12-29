@@ -4,8 +4,11 @@ import {
   type BouillePose,
   createBouilleEngine,
 } from "@yunoo/client-runtime/bouille/engine";
+import { blendedAnchors, blendedBody, restingBody } from "@yunoo/client-runtime/bouille/figure";
+import type { BouilleForm } from "@yunoo/client-runtime/bouille/forms";
 
 type Styled = { style: { transform: string; opacity: string } };
+type Pathed = { setAttribute(name: "d", value: string): void };
 
 /** The drawing's `data-part` elements, as `bouilleParts` finds them. */
 export type BouilleParts = {
@@ -19,16 +22,44 @@ export type BouilleParts = {
   /** The open-eye drawing and the happy arc that replaces it on a click. */
   open: ReadonlyArray<Styled>;
   joy: ReadonlyArray<Styled>;
+  /** The parts that bend with the mood; the brand mark has none. */
+  figure?: {
+    form: BouilleForm;
+    shadow: Pathed;
+    light: Pathed;
+    /** Absent from a small body. */
+    gleam: Pathed | null;
+    face: Styled;
+    accessory: Styled;
+    /** What the accessory stays on. */
+    accessoryAnchor: "eyes" | "head";
+  };
 };
 
 export const domNode = (parts: BouilleParts): BouilleNode => {
-  const { root, body, eyes, eyeL, eyeR, cheeks, open, joy } = parts;
+  const { root, body, eyes, eyeL, eyeR, cheeks, open, joy, figure } = parts;
   const painted = new Map<Styled, string>();
   let joyShown = false;
   const put = (part: Styled, value: string) => {
     if (painted.get(part) === value) return;
     painted.set(part, value);
     part.style.transform = value;
+  };
+  let bent = false;
+  const bend = (state: BouillePose["state"], outline: BouillePose["outline"]) => {
+    // React draws the pose of each state: at rest there is nothing to do but undo a bend.
+    if (!figure || (outline === null && !bent)) return;
+    bent = outline !== null;
+    const paths =
+      outline === null ? restingBody(figure.form, state) : blendedBody(figure.form, outline);
+    figure.shadow.setAttribute("d", paths.shadow);
+    figure.light.setAttribute("d", paths.light);
+    figure.gleam?.setAttribute("d", paths.gleam);
+    const anchors = outline === null ? null : blendedAnchors(figure.form, outline, state);
+    const shift = (offset: { x: number; y: number } | undefined) =>
+      offset ? `translate(${offset.x}px, ${offset.y}px)` : "";
+    figure.face.style.transform = shift(anchors?.eyes);
+    figure.accessory.style.transform = shift(anchors?.[figure.accessoryAnchor]);
   };
   return {
     root,
@@ -43,9 +74,12 @@ export const domNode = (parts: BouilleParts): BouilleNode => {
         for (const part of joy) part.style.opacity = pose.joy ? "1" : "";
         joyShown = pose.joy;
       }
-      put(root, `translateY(${pose.lift}%) scale(${pose.scaleX}, ${pose.scaleY})`);
+      const tilt = pose.tilt === 0 ? "" : ` rotate(${pose.tilt}deg)`;
+      put(root, `translateY(${pose.lift}%)${tilt} scale(${pose.scaleX}, ${pose.scaleY})`);
+      bend(pose.state, pose.outline);
     },
-    clear: () => {
+    clear: (state) => {
+      bend(state, null);
       for (const part of [root, body, eyes, eyeL, eyeR]) part.style.transform = "";
       for (const part of [...cheeks, ...open, ...joy]) {
         part.style.transform = "";
@@ -100,4 +134,4 @@ const browserEnv: BouilleEnv = {
   },
 };
 
-export const bouilleEngine = createBouilleEngine(browserEnv);
+export const bouilleEngine = createBouilleEngine(browserEnv, { outline: true });

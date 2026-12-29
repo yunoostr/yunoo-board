@@ -79,6 +79,7 @@ import {
   taskDotThread,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarRowsSkeleton, SLOW_ANSWER_MS, UnansweredLines } from "./SidebarRowsSkeleton";
 import { SidebarThreadBotFace } from "./SidebarThreadBot";
@@ -661,8 +662,7 @@ function BotRow(props: {
           <span role="img" aria-label={statusLabel} className="flex shrink-0">
             {props.bot.picture.kind === "yunoo" ? (
               <Bouille
-                color={props.bot.picture.color}
-                accessory={props.bot.picture.accessory}
+                {...botLookOf(props.bot.picture)}
                 state={mood}
                 size={36}
                 count={needsDecision}

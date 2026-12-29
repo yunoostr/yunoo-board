@@ -15,12 +15,13 @@ export class ProviderInstanceNotFoundError extends Schema.TaggedError<ProviderIn
 
 export { ProviderDriverError } from "@yunoo/provider-core/server/errors";
 
-/** A protected bot's thread open in a folder of the owner's; the message is for logs and old clients. */
-export class ProviderBotOwnersFolderError extends Schema.TaggedError<ProviderBotOwnersFolderError>()(
-  "ProviderBotOwnersFolderError",
+/** A protected bot that won't start until its owner does something: `code` says which to clients. */
+export class ProviderBotRefusedError extends Schema.TaggedError<ProviderBotRefusedError>()(
+  "ProviderBotRefusedError",
   {
     threadId: Schema.String,
     reason: Schema.String,
+    code: Schema.String,
   },
 ) {
   override get message(): string {

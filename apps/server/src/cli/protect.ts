@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the invoking account comes from the OS.
 import * as NodeOS from "node:os";
 
-import { Bot, BotId, ServerSettings } from "@yunoo/contracts";
+import { Bot, BotId, type BotsSignIn, ServerSettings } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { fromLenientJson } from "@yunoo/shared/schemaJson";
 import { compareSemverVersions } from "@yunoo/shared/semver";
@@ -31,10 +31,12 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
-import { blockedText, botReadiness } from "../protect/botReadiness.ts";
+import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
+import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { loginCommand } from "./protectLogin.ts";
 
 const userError = (userMessage: string) =>
   new CliError.UserError({ cause: userMessage, userMessage });
@@ -221,7 +223,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
     bot.blocked === undefined ? [] : [`- ${bot.name}: ${blockedText(bot.blocked)}`],
   );
   const leftOut = readiness.flatMap((bot) =>
-    bot.leftOut.length === 0 ? [] : [`- ${bot.name}: ${bot.leftOut.join(", ")}`],
+    bot.leftOut.length === 0 ? [] : [`- ${bot.name}: ${bot.leftOut.map(settingText).join(", ")}`],
   );
   return {
     blocked: [
@@ -342,6 +344,13 @@ const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   ]);
 });
 
+const SIGN_IN_TEXT: Readonly<Record<BotsSignIn, string>> = {
+  connected: "connected",
+  notConnected: "not connected",
+  expired: "expired",
+  unknown: "did not answer",
+};
+
 const statusCommand = Command.make("status", projectLocationFlags).pipe(
   Command.withDescription("Show whether bots run under their own account."),
   Command.withHandler(
@@ -385,9 +394,16 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
             )
         : [];
       const agents: Array<string> = [];
+      const signedIn: Array<string> = [];
+      const signIns = yield* makeSignIns(config.stateDir, Effect.succeed(state.value.account)).pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, runner),
+      );
       for (const agent of BOTS_AGENT_LIST) {
         const version = yield* installedVersion(agent);
         agents.push(`${BOTS_AGENT_NAMES[agent]} ${Option.getOrElse(version, () => "missing")}`);
+        if (works && Option.isSome(version)) {
+          signedIn.push(`${BOTS_AGENT_NAMES[agent]} ${SIGN_IN_TEXT[yield* signIns.state(agent)]}`);
+        }
       }
       yield* Console.log(
         [
@@ -399,6 +415,7 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
           `The bots' own agents: ${agents.join(", ")}.`,
+          ...(signedIn.length === 0 ? [] : [`The bots' own sign-in: ${signedIn.join(", ")}.`]),
           ...(asides.length === 0
             ? []
             : [
@@ -631,10 +648,11 @@ export const protectCommand = Command.make("protect", {
             : [
                 `These sign-ins kept from the last time could not be put back: ${unrestored.join(", ")}. The bots will have to sign in again.`,
               ]),
+          "The bots use their own sign-in to Claude Code and Codex: `yunoo protect status` shows it, and `yunoo protect login claude` or `yunoo protect login codex` gives it.",
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
         ].join("\n"),
       );
     }),
   ),
-  Command.withSubcommands([statusCommand]),
+  Command.withSubcommands([statusCommand, loginCommand]),
 );

@@ -38,17 +38,17 @@ it("draws the accessory once, shows it, and creates the bot with it whatever the
   create.mockReset().mockResolvedValue(AsyncResult.success({ id: "camille" }));
   using random = vi.spyOn(Math, "random").mockReturnValue(0.6);
   await using screen = await render(page());
-  const drawn = screen.getByRole("radio", { name: "Hard hat" });
+  const drawn = screen.getByRole("radio", { name: "Flask" });
   await expect.element(drawn).toBeChecked();
   random.mockReturnValue(0);
   await screen.getByRole("textbox", { name: "Role" }).fill("Designer");
   await expect.element(drawn).toBeChecked();
-  expect(useBotDraftStore.getState().draft?.accessory).toBe("hardhat");
+  expect(useBotDraftStore.getState().draft?.accessory).toBe("flask");
 
   await screen.getByRole("button", { name: "Create the bot" }).click();
   expect(create.mock.calls[0]?.[0].input).toMatchObject({
     role: "Designer",
-    picture: { kind: "yunoo", color: "#38a8f5", accessory: "hardhat" },
+    picture: { color: "#38a8f5", accessory: "magnifier", look: { accessory: "flask" } },
   });
 });
 

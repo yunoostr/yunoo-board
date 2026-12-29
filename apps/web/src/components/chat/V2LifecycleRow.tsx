@@ -14,6 +14,9 @@ import { scopeThreadRef, scopeProjectRef } from "@yunoo/client-runtime/environme
 import { environmentThreadDetails } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useBotsOf } from "../../state/bots";
+import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
+import type { ThreadDotState } from "@yunoo/client-runtime/state/thread-dot";
+import { ThreadDot } from "../ThreadDot";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow } from "./WorkLog";
@@ -47,7 +50,6 @@ import {
 import type { TimestampFormat } from "@yunoo/contracts/settings";
 import {
   BotIcon,
-  ChevronRightIcon,
   CircleStopIcon,
   ArrowRightLeftIcon,
   ArrowRightIcon,
@@ -254,20 +256,41 @@ function subagentStatusVisual(status: OrchestrationV2TurnItem["status"]) {
   return STATUS_VISUALS[status];
 }
 
+function subagentDot(status: OrchestrationV2TurnItem["status"] | null): ThreadDotState["dot"] {
+  switch (status) {
+    case "pending":
+    case "running":
+    case "waiting":
+      return "working";
+    case "completed":
+      return "done";
+    case "failed":
+      return "failed";
+    case "cancelled":
+    case "interrupted":
+      return "stopped";
+    // Idle, or an outcome that says neither success nor failure.
+    case "idle":
+    case null:
+      return "replied";
+  }
+}
+
+const MAX_FOUND_SOURCE = 2_000;
+
+/** What a subagent found, or does now, as its first sentence. */
+function subagentLineDetail(detail: string | undefined): string | null {
+  const source = subagentCardDetail(detail?.slice(0, MAX_FOUND_SOURCE));
+  if (source === null) return null;
+  return liveThoughtLine(detail!.slice(0, MAX_FOUND_SOURCE)) || source;
+}
+
 const SETTLED_SUBAGENT_STATUSES = new Set<OrchestrationV2TurnItem["status"]>([
   "completed",
   "failed",
   "cancelled",
   "interrupted",
 ]);
-
-function isoOrNull(value: DateTime.Utc | null | undefined): string | null {
-  return value ? DateTime.formatIso(value) : null;
-}
-
-export function SubagentElapsed({ agent }: { agent: Parameters<typeof AgentElapsed>[0]["agent"] }) {
-  return <AgentElapsed agent={agent} />;
-}
 
 function SubagentAvatar({
   driver,
@@ -515,68 +538,59 @@ function SubagentTimelineLink(props: {
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
   const rawDetail = settled ? result || progress : progress || result;
-  const detail = subagentCardDetail(rawDetail);
+  const detail = subagentLineDetail(rawDetail);
   const failed = status === "failed";
-  const timing = {
-    status: liveStatus,
-    startedAt: isoOrNull(agent?.startedAt ?? props.startedAt),
-    completedAt: isoOrNull(agent?.completedAt ?? props.completedAt),
-  };
+  // The dot already says that it runs or that it is done.
+  const showsStatus =
+    detail === null ||
+    props.event !== undefined ||
+    (status !== "completed" && status !== "running");
   const content = (
     <>
-      <EnvironmentSubagentAvatar
-        environmentId={props.parentRef.environmentId}
-        providerInstanceId={props.providerInstanceId}
-        driver={props.driver}
-        remote={remote}
-        status={status ?? undefined}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className="min-w-0 truncate text-xs font-medium text-foreground">
-            {props.title}
-          </span>
-          {remote !== undefined ? (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {gt`on ${{ environment: remote.label }}`}
-            </span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "block text-2xs leading-relaxed",
-            failed ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {detail === null ? (
-            statusLabel
-          ) : detail.includes("/") && !detail.includes(" ") ? (
-            <MiddleTruncate value={detail} showTitle={false} className="flex" />
-          ) : (
-            <span className="block truncate">{detail}</span>
-          )}
-        </span>
+      <span className="flex h-[1lh] shrink-0 items-center">
+        <ThreadDot
+          state={{ dot: subagentDot(status), detail: null, connection: null }}
+          label={statusLabel}
+        />
       </span>
-      {detail !== null && (props.event !== undefined || status !== "completed") ? (
+      <span className="max-w-[60%] shrink-0 truncate text-muted-foreground">{props.title}</span>
+      {remote !== undefined ? (
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {gt`on ${{ environment: remote.label }}`}
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          "min-w-0 flex-1",
+          failed
+            ? "text-destructive"
+            : settled
+              ? "text-foreground"
+              : "text-muted-foreground opacity-80",
+        )}
+      >
+        {detail === null ? null : detail.includes("/") && !detail.includes(" ") ? (
+          <MiddleTruncate value={detail} showTitle={false} className="flex" />
+        ) : (
+          <span className="block truncate">{detail}</span>
+        )}
+      </span>
+      {showsStatus ? (
         <span
           className={cn("shrink-0 text-xs", failed ? "text-destructive" : "text-muted-foreground")}
         >
           {statusLabel}
         </span>
       ) : null}
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {props.event ? props.event.timestamp : <SubagentElapsed agent={timing} />}
-      </span>
-      {open !== null ? (
-        <ChevronRightIcon
-          aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/subagent:text-foreground"
-        />
+      {props.event ? (
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {props.event.timestamp}
+        </span>
       ) : null}
     </>
   );
   const className =
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+    "group/subagent flex min-h-7 w-full min-w-0 items-center gap-2.5 rounded-md px-1 text-left text-sm leading-relaxed";
   return (
     <Tooltip>
       <TooltipTrigger

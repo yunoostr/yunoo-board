@@ -3360,26 +3360,6 @@
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se inició ", ["count"], " subagente"],
-        "other": ["Se iniciaron ", ["count"], " subagentes"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se ejecutó ", ["count"], " subagente"],
-        "other": ["Se ejecutaron ", ["count"], " subagentes"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " trabajando"],
   "5cd31e4a180d5252": [["count"], " terminados"],
   "b68af0dcf56ec1c2": [["count"], " fallidos"],
@@ -13378,24 +13358,7 @@
     ["scriptName"],
     ". Mostrar el progreso."
   ],
-  "ff6edf13509031be": "Configurando el worktree…",
-  "eb06160a98c4dd18": [
-    "Trabajando durante ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Trabajando...",
   "6f4b0e797341e214": "Configuración en segundo plano",
-  "e81927b01b8b505c": [
-    "Compactando durante ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Compactando…",
   "a78b9776c0784943": "Agente",
   "4a6f2a7f22f6edd4": "Esfuerzo",
   "2021121537d174f1": "Esfuerzo de razonamiento",
@@ -26050,5 +26013,36 @@
   "74314e937c421c09": "Sin empezar",
   "5e0ee7808bdc1b74": "El estado de un hilo es el punto que va antes de su título. Un hilo pospuesto que ha vuelto, o con un cambio aún por sincronizar, lo indica en lugar de su hora. Si ocultas la hora, queda al final de la línea superior.",
   "33db9717f03232b4": "Sin leer",
-  "8e5fdb898b32945c": "Con la protección, un bot trabaja solo en su propia copia de un proyecto. Este hilo está abierto en una de tus carpetas, por eso el bot no se inició. Para continuar, abre un hilo nuevo con este bot en el proyecto y elige un nuevo worktree: trabaja en su copia y tus cambios sin confirmar se quedan en tu carpeta."
+  "8e5fdb898b32945c": "Con la protección, un bot trabaja solo en su propia copia de un proyecto. Este hilo está abierto en una de tus carpetas, por eso el bot no se inició. Para continuar, abre un hilo nuevo con este bot en el proyecto y elige un nuevo worktree: trabaja en su copia y tus cambios sin confirmar se quedan en tu carpeta.",
+  "5a60cd98a5797211": [
+    "Con la protección, los bots usan su propio inicio de sesión en ",
+    ["agent"],
+    ". Falta o ha caducado, por eso este bot no puede trabajar. Ejecuta ",
+    ["command"],
+    " en la máquina donde funciona Yunoo y vuelve a enviar tu mensaje."
+  ],
+  "318d98cab551bdfc": "Ocultar el trabajo",
+  "3a0866c8e4334677": "Ver el trabajo",
+  "3101d82c3f867428": "Leyendo archivos",
+  "e22183d8ec5178aa": "Editando archivos",
+  "7419830bb75f2db1": "Ejecutando comandos",
+  "a0d29b46f02c4aa3": "Buscando en el proyecto",
+  "8bd69e3b5ba36d68": "Buscando en la web",
+  "19617dbc1a2e1273": ["Usando ", ["source"]],
+  "ffa8fb0b937b12d6": "Esperando su aprobación",
+  "12b3db91163b92aa": "Escribiendo",
+  "ca1fe15753c4c3cd": "Escribiendo la respuesta",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " comprobación hecha"], "other": [["count"], " comprobaciones hechas"] }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Trabajando...",
+  "62df10b10ae136dd": "Matraz",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápiz",
+  "e9c653d39be29470": "Gorra",
+  "b45ee32b0cbdc39e": "Ninguno"
 }

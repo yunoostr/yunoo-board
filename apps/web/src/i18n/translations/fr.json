@@ -3365,26 +3365,6 @@
   "a73d2c3ed489108b": ["L’environnement ", ["environmentId"], " est bloqué."],
   "c1600e511e771dce": ["L’environnement ", ["environmentId"], " n’est pas connecté."],
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent lancé"],
-        "other": [["count"], " sous-agents lancés"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent exécuté"],
-        "other": [["count"], " sous-agents exécutés"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " en cours"],
   "5cd31e4a180d5252": [["count"], " terminé(s)"],
   "b68af0dcf56ec1c2": [["count"], " en échec"],
@@ -13479,24 +13459,7 @@
     ["scriptName"],
     ". Afficher la progression."
   ],
-  "ff6edf13509031be": "Configuration du worktree…",
-  "eb06160a98c4dd18": [
-    "Travaille depuis ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Travail en cours...",
   "6f4b0e797341e214": "Configuration en arrière-plan",
-  "e81927b01b8b505c": [
-    "Compactage depuis ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Compactage…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Effort",
   "2021121537d174f1": "Effort de raisonnement",
@@ -26212,5 +26175,36 @@
   "74314e937c421c09": "Pas commencé",
   "5e0ee7808bdc1b74": "L’état d’un fil est la pastille devant son titre. Un fil reporté qui revient, ou dont une modification reste à synchroniser, le dit à la place de son heure. Si l’heure est masquée, cela reste à la fin de la ligne du haut.",
   "33db9717f03232b4": "Non lu",
-  "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier."
+  "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier.",
+  "5a60cd98a5797211": [
+    "Avec la protection, les bots utilisent leur propre connexion à ",
+    ["agent"],
+    ". Elle manque ou a expiré : ce bot ne peut donc pas travailler. Lancez ",
+    ["command"],
+    " sur la machine où tourne Yunoo, puis renvoyez votre message."
+  ],
+  "318d98cab551bdfc": "Masquer le travail",
+  "3a0866c8e4334677": "Voir le travail",
+  "3101d82c3f867428": "Lecture de fichiers",
+  "e22183d8ec5178aa": "Modification de fichiers",
+  "7419830bb75f2db1": "Exécution de commandes",
+  "a0d29b46f02c4aa3": "Recherche dans le projet",
+  "8bd69e3b5ba36d68": "Recherche sur le web",
+  "19617dbc1a2e1273": ["Utilise ", ["source"]],
+  "ffa8fb0b937b12d6": "Attend votre accord",
+  "12b3db91163b92aa": "Rédaction",
+  "ca1fe15753c4c3cd": "Rédaction de la réponse",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " vérification faite"], "other": [["count"], " vérifications faites"] }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Travail en cours...",
+  "62df10b10ae136dd": "Fiole",
+  "b6bb8608005a77a2": "Étiquette",
+  "b7a369bd90dbb793": "Crayon",
+  "e9c653d39be29470": "Casquette",
+  "b45ee32b0cbdc39e": "Aucun"
 }

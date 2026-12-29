@@ -1,4 +1,5 @@
 import {
+  BOT_ACCESSORIES,
   type Bot,
   BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
@@ -10,6 +11,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@yunoo/contracts";
+import { botLookOf } from "@yunoo/shared/botLook";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
@@ -404,13 +406,16 @@ it.layer(NodeServices.layer)("Bots", (it) => {
   it.effect("draws the accessory at creation, whatever the role, and never again", () =>
     Effect.gen(function* () {
       const bots = yield* Bots.Bots;
-      const created = yield* Effect.forEach(Array.from({ length: 12 }), () =>
+      const created = yield* Effect.forEach(Array.from({ length: 40 }), () =>
         bots.create({ name: "Camille", role: "Designer" }),
       );
       const accessories = created.map(
-        ({ picture }) => picture.kind === "yunoo" && picture.accessory,
+        ({ picture }) => picture.kind === "yunoo" && botLookOf(picture).accessory,
       );
-      assert.isAbove(new Set(accessories).size, 1);
+      assert.sameMembers(
+        [...new Set(accessories)],
+        BOT_ACCESSORIES.filter((accessory) => accessory !== "none"),
+      );
       const [{ id, picture }] = created as [Bot];
       assert.deepStrictEqual((yield* bots.get(id)).picture, picture);
       yield* bots.update({ id, name: "Lou" });

@@ -1,4 +1,5 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { MessageSquareIcon } from "lucide-react";
 
 import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
@@ -27,8 +28,7 @@ export function InboxItemAvatar(props: {
     </span>
   ) : props.bot.picture.kind === "yunoo" ? (
     <Bouille
-      color={props.bot.picture.color}
-      accessory={props.bot.picture.accessory}
+      {...botLookOf(props.bot.picture)}
       state={props.state}
       size={props.size}
       className="shrink-0"

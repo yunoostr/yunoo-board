@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  BOTS_SIGN_IN_INSTANCE_IDS,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
@@ -19,6 +20,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import * as BotSignIn from "../protect/BotSignIn.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import { AcpProviderCapabilitiesV2 } from "@yunoo/provider-acp/server/adapter";
@@ -414,6 +416,42 @@ describe("ProviderAuthService", () => {
         assert.deepStrictEqual([...sessions.keys()], [ThreadId.make("unrelated")]);
         assert.isBelow(actions.indexOf("stop:shared"), actions.indexOf("invalidate-shared"));
         assert.isBelow(actions.indexOf("invalidate-shared"), actions.indexOf("native-logout"));
+      }),
+  );
+  it.effect.each([{ signsIn: "owner" }, { signsIn: "bots" }] as const)(
+    "stops only the sessions that use the sign-in of the $signsIn",
+    ({ signsIn }) =>
+      Effect.gen(function* () {
+        const claude = ProviderDriverKind.make("claudeAgent");
+        const botsId = BOTS_SIGN_IN_INSTANCE_IDS.claude;
+        const owners = makeSession("owners");
+        // A protected bot's, on the same instance of the owner's and on another.
+        const bots = {
+          ...makeSession("one:account:bots"),
+          driver: claude,
+        };
+        const botsElsewhere = {
+          ...makeSession("two:account:bots", "ready", otherInstanceId),
+          driver: claude,
+        };
+        const botsCodex = {
+          ...makeSession("three:account:bots"),
+          driver: ProviderDriverKind.make("codex"),
+        };
+        let controller: ProviderAuthService.ProviderAuthController | undefined;
+        const { service, auth, released } = yield* makeHarness(
+          sessionThreads([owners, bots, botsElsewhere, botsCodex]),
+        ).pipe(
+          Effect.provideService(BotSignIn.BotSignIn, {
+            controller: (id) => (id === botsId ? controller : undefined),
+          }),
+        );
+        controller = auth;
+        yield* service.logout({ instanceId: signsIn === "bots" ? botsId : instanceId });
+        assert.deepStrictEqual(
+          released,
+          signsIn === "bots" ? [bots.id, botsElsewhere.id] : [owners.id],
+        );
       }),
   );
   it.effect("rejects overlapping changes to a shared sign-in", () =>

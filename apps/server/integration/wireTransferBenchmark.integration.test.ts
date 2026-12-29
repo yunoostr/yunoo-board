@@ -118,6 +118,7 @@ import * as LinearWorkspaces from "../src/issue/LinearWorkspaces.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as BotMail from "../src/bots/BotMail.ts";
 import * as Bots from "../src/bots/Bots.ts";
+import * as BotAccountTestkit from "../src/protect/BotAccount.testkit.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as PushDevices from "../src/push/PushDevices.ts";
 import * as Automations from "../src/automations/Automations.ts";
@@ -1091,6 +1092,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerConfigAndAuth = Layer.mergeAll(
         Keybindings.layer,
         Bots.layer,
+        BotAccountTestkit.layerOff,
         Layer.mock(Inbox.Inbox)({}),
         Layer.mock(PushDevices.PushDevices)({}),
         Layer.mock(Automations.Automations)({ tasks: {} as never }),
