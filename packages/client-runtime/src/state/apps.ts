@@ -67,5 +67,33 @@ export function createAppEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
     }),
+    /** Every call still kept, a page at a time; with the `appHistory` capability, as what follows. */
+    history: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:history",
+      tag: WS_METHODS.appsHistory,
+      staleTimeMs: 0,
+    }),
+    /** The page after another one, read once: the first page alone is read again. */
+    olderHistory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:older-history",
+      tag: WS_METHODS.appsHistory,
+    }),
+    clearHistory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:clear-history",
+      tag: WS_METHODS.appsClearHistory,
+    }),
+    /** Whether every app is cut, the same on every device. */
+    status: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:apps:status",
+      tag: WS_METHODS.appsStatus,
+    }),
+    cut: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:cut",
+      tag: WS_METHODS.appsCut,
+    }),
+    restore: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:restore",
+      tag: WS_METHODS.appsRestore,
+    }),
   };
 }

@@ -14,6 +14,7 @@ import { T, useGT, Var } from "gt-react";
 import {
   BotIcon,
   FolderInputIcon,
+  HistoryIcon,
   ListFilterIcon,
   LockIcon,
   PencilLineIcon,
@@ -68,6 +69,7 @@ import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
 import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
 import { useAppCategoryLabels } from "./apps/appCategories";
 import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
+import { useKeepsAppHistory } from "./apps/useAppsCut";
 import { useGiveSkill } from "./useGiveSkill";
 
 export type AtelierView = "used" | "unused" | "popular" | SkillCategory | AppCategory;
@@ -348,6 +350,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const appCategoryLabels = useAppCategoryLabels();
   const { environmentId, connected } = useAtelierEnvironment(props.search.env);
   const appsShown = useAppsShown(environmentId);
+  const keepsHistory = useKeepsAppHistory(environmentId);
   const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
   const apps = useAtelierApps(tab === "skills" ? null : environmentId);
   const library = useSkillLibrary(environmentId);
@@ -645,6 +648,17 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                 })
               }
             />
+            {tab !== "skills" && keepsHistory && environmentId !== null ? (
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                aria-label={gt`Apps history`}
+                title={gt`Apps history`}
+                render={<Link to="/atelier/history" search={{ env: environmentId }} />}
+              >
+                <HistoryIcon />
+              </Button>
+            ) : null}
             {environmentId === null ? null : (
               <CatalogAddMenu
                 label={gt`Add`}

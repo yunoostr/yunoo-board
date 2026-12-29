@@ -9,6 +9,7 @@ import { Button } from "../../ui/button";
 import { AppLogo, BundledLogo } from "./AppLogo";
 import { type AtelierApp, roundedCount } from "./atelierApps.logic";
 import { useAppEntryPoints } from "./appEntryPoints";
+import { AppsCutNotice } from "./AppsCutDialogs";
 import type { AtelierAppsView } from "./useAtelierApps";
 
 const HOME_POPULAR = 12;
@@ -229,8 +230,19 @@ function ConnectComposio(props: { readonly problem: AppsProblem }) {
   );
 }
 
-/** What keeps the apps from being complete, when something does. */
+/** What bots cannot use, and what keeps the apps from being complete, when something does. */
 export function AppsNotice(props: { readonly view: AtelierAppsView }) {
+  const { cut } = props.view;
+  if (cut === null) return <AppsProblemNotice view={props.view} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <AppsCutNotice cut={cut} />
+      <AppsProblemNotice view={props.view} />
+    </div>
+  );
+}
+
+function AppsProblemNotice(props: { readonly view: AtelierAppsView }) {
   const { error, problem, refresh, ownLoaded } = props.view;
   if (problem === "no-key" || problem === "rejected-key" || problem === "missing-permission") {
     return <ConnectComposio problem={problem} />;
