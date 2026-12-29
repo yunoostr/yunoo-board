@@ -23,11 +23,13 @@ import {
   type ThreadPullRequestLink,
 } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -35,6 +37,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import { TestClock } from "effect/testing";
 
+import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -72,6 +75,8 @@ interface World {
   linked: PullRequestState | "unreachable";
   busyTerminals: Array<ThreadId>;
   waitingScripts: Array<ThreadId>;
+  /** How far the wall clock jumped ahead of the monotonic one, in milliseconds. */
+  jumpedMs: number;
   /** Runs while the pass asks about the working copy, before it takes the thread's lock. */
   whileChecking: Effect.Effect<void>;
 }
@@ -82,6 +87,7 @@ const makeWorld = (): World => ({
   linked: "merged",
   busyTerminals: [],
   waitingScripts: [],
+  jumpedMs: 0,
   whileChecking: Effect.void,
 });
 
@@ -90,6 +96,24 @@ const unreachable = new GitManagerError({
   cwd: "/repo",
   detail: "The host does not answer.",
 });
+
+/** The shared test layer never says that a setting changed. */
+const layerSettings = (settings: Partial<Settings>) =>
+  Layer.effect(
+    ServerSettings.ServerSettingsService,
+    Effect.gen(function* () {
+      const service = yield* ServerSettings.ServerSettingsService;
+      const changes = yield* PubSub.unbounded<Settings>();
+      return {
+        ...service,
+        updateSettings: (change) =>
+          service
+            .updateSettings(change)
+            .pipe(Effect.tap((changed) => PubSub.publish(changes, changed))),
+        subscribeChanges: PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription)),
+      } satisfies ServerSettings.ServerSettingsService["Service"];
+    }),
+  ).pipe(Layer.provide(ServerSettings.layerTest(settings)));
 
 const layerWorld = (world: World, settings: Partial<Settings>) => {
   const layerDatabase = SqlitePersistence.layerMemory;
@@ -100,9 +124,10 @@ const layerWorld = (world: World, settings: Partial<Settings>) => {
     }),
   ]);
   return SettledThreadDeletion.layer.pipe(
+    // Kept in reach, so that a test can start the service again.
     Layer.provideMerge(ThreadManagementService.layer),
     Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-    Layer.provide(
+    Layer.provideMerge(
       Layer.mergeAll(
         Layer.mock(StorageCleanup.StorageCleanup)({
           unsentWorkInspector: Effect.succeed(() =>
@@ -176,7 +201,7 @@ const layerWorld = (world: World, settings: Partial<Settings>) => {
         }),
       ),
     ),
-    Layer.provideMerge(ServerSettings.layerTest(settings)),
+    Layer.provideMerge(layerSettings(settings)),
     Layer.provideMerge(
       Layer.mergeAll(
         layerDatabase,
@@ -190,7 +215,10 @@ const layerWorld = (world: World, settings: Partial<Settings>) => {
         }),
       ),
     ),
-    Layer.provide(SecureRandom.layerWebCrypto),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
+    Layer.provideMerge(
+      ServerConfig.ServerConfig.layerTest("/repo", { prefix: "yunoo-settled-deletion-" }),
+    ),
     Layer.provideMerge(NodeServices.layer),
   );
 };
@@ -258,7 +286,28 @@ const patch = (name: string, change: Partial<OrchestrationV2AppThread>) =>
   }).pipe(Effect.orDie);
 
 const days = (count: number) => TestClock.adjust(Duration.days(count));
-const sweep = SettledThreadDeletion.SettledThreadDeletion.use((service) => service.sweep);
+const pass = SettledThreadDeletion.SettledThreadDeletion.use((service) => service.sweep);
+const hour = TestClock.adjust("1 hour");
+/** The first pass has no earlier one to compare the clock with, and the second finds what is due. */
+const beforeDeleting = pass.pipe(Effect.andThen(hour), Effect.andThen(pass), Effect.andThen(hour));
+const sweep = beforeDeleting.pipe(Effect.andThen(pass));
+/** A pass of a server that just started: only the disk remembers the passes before. */
+const passAfterRestart = pass.pipe(
+  Effect.provide(Layer.fresh(SettledThreadDeletion.layer)),
+  Effect.scoped,
+);
+const chooseDelay = (settledThreadDeleteAfterDays: number | null) =>
+  ServerSettings.ServerSettingsService.use((settings) =>
+    settings.updateSettings({ settledThreadDeleteAfterDays }),
+  ).pipe(Effect.orDie);
+/** Moves the wall clock alone, as a correction or a wrong time source does. */
+const jump = (state: World, count: number) =>
+  Effect.gen(function* () {
+    const ms = Duration.toMillis(Duration.days(Math.abs(count))) * Math.sign(count);
+    // The test clock moves its monotonic time forward only.
+    state.jumpedMs += Math.max(0, ms);
+    yield* TestClock.setTime((yield* Clock.currentTimeMillis) + ms);
+  });
 const countFor = (afterDays: number, projectId: ProjectId | null = null) =>
   SettledThreadDeletion.SettledThreadDeletion.use((service) =>
     service.count({ projectId, afterDays }),
@@ -278,10 +327,19 @@ const world = <A, E>(
   ) => Effect.Effect<A, E, Layer.Success<ReturnType<typeof layerWorld>> | Scope.Scope>,
 ) => {
   const state = makeWorld();
-  return TestClock.setTime(START_MS).pipe(
-    Effect.andThen(test(state)),
-    Effect.provide(layerWorld(state, settings)),
-  );
+  return Effect.gen(function* () {
+    const clock = yield* Clock.Clock;
+    const monotonic = () => clock.monotonicTimeNanosUnsafe() - BigInt(state.jumpedMs) * 1_000_000n;
+    yield* TestClock.setTime(START_MS);
+    return yield* test(state).pipe(
+      Effect.provide(layerWorld(state, settings)),
+      Effect.provideService(Clock.Clock, {
+        ...clock,
+        monotonicTimeNanosUnsafe: monotonic,
+        monotonicTimeNanos: Effect.sync(monotonic),
+      }),
+    );
+  });
 };
 const afterThreeDays = { settledThreadDeleteAfterDays: 3 };
 
@@ -884,9 +942,7 @@ const meanwhile: ReadonlyArray<{ readonly what: string; readonly happens: Case }
   },
   {
     what: "loses its delay",
-    happens: ServerSettings.ServerSettingsService.use((settings) =>
-      settings.updateSettings({ settledThreadDeleteAfterDays: null }),
-    ).pipe(Effect.orDie),
+    happens: chooseDelay(null),
   },
   {
     what: "gets an automation",
@@ -911,6 +967,7 @@ it.effect.each(meanwhile)("keeps a thread that $what during the pass", ({ happen
       yield* createSettled("raced", checkout);
       yield* days(4);
       assert.strictEqual(yield* countFor(3), 1);
+      yield* beforeDeleting;
       const services = yield* Effect.context<Layer.Success<ReturnType<typeof layerWorld>>>();
       let happened = false;
       state.whileChecking = Effect.suspend(() => {
@@ -918,7 +975,7 @@ it.effect.each(meanwhile)("keeps a thread that $what during the pass", ({ happen
         happened = true;
         return happens.pipe(Effect.scoped, Effect.provide(services), Effect.asVoid);
       });
-      yield* sweep;
+      yield* pass;
       assert.isTrue(happened);
       assert.include(yield* left, "raced");
     }),
@@ -963,19 +1020,20 @@ it.effect("rests between batches", () =>
       const names = Array.from({ length: 12 }, (_, index) => `t${String(index).padStart(2, "0")}`);
       yield* Effect.forEach(names, (name) => createSettled(name), { discard: true });
       yield* days(4);
+      yield* beforeDeleting;
       const deletions = yield* (yield* Orchestrator.OrchestratorV2).streamDomainEvents.pipe(
         Stream.filter((event) => event.type === "thread.deleted"),
         Stream.take(10),
         Stream.runDrain,
         Effect.forkScoped({ startImmediately: true }),
       );
-      const pass = yield* Effect.forkScoped(sweep, { startImmediately: true });
+      const running = yield* Effect.forkScoped(pass, { startImmediately: true });
       yield* Fiber.join(deletions);
       // Lets the pass go on as far as it can without the clock.
       yield* Effect.yieldNow.pipe(Effect.repeat({ times: 5_000 }));
       assert.strictEqual((yield* left).length, 2);
       yield* TestClock.adjust("5 seconds");
-      yield* Fiber.join(pass);
+      yield* Fiber.join(running);
       assert.deepStrictEqual(yield* left, []);
     }),
   ),
@@ -987,16 +1045,165 @@ it.effect("starts a pass by itself when a delay is chosen", () =>
       yield* createSettled("old");
       yield* days(4);
       yield* (yield* SettledThreadDeletion.SettledThreadDeletion).start();
+      yield* pass;
       const deleted = yield* (yield* Orchestrator.OrchestratorV2).streamDomainEvents.pipe(
         Stream.filter((event) => event.type === "thread.deleted"),
         Stream.runHead,
         Effect.forkScoped({ startImmediately: true }),
       );
-      yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
-        settledThreadDeleteAfterDays: 3,
-      });
+      yield* chooseDelay(3);
       yield* Fiber.join(deleted);
       assert.deepStrictEqual(yield* left, []);
+    }),
+  ),
+);
+
+it.effect("deletes a thread only once two passes an hour apart find it due", () =>
+  world(afterThreeDays, () =>
+    Effect.gen(function* () {
+      yield* createSettled("old");
+      yield* days(4);
+      yield* pass;
+      yield* hour;
+      yield* pass;
+      // As when a setting changes in between.
+      yield* TestClock.adjust("10 minutes");
+      yield* pass;
+      assert.deepStrictEqual(yield* left, ["old"]);
+      yield* TestClock.adjust("50 minutes");
+      yield* pass;
+      assert.deepStrictEqual(yield* left, []);
+    }),
+  ),
+);
+
+it.effect("starts over when a pass in between keeps the thread", () =>
+  world(afterThreeDays, (state) =>
+    Effect.gen(function* () {
+      yield* createSettled("old", checkout);
+      yield* days(4);
+      yield* beforeDeleting;
+      state.branches = { feature: "open" };
+      yield* pass;
+      state.branches = {};
+      yield* hour;
+      yield* pass;
+      assert.deepStrictEqual(yield* left, ["old"]);
+      yield* hour;
+      yield* pass;
+      assert.deepStrictEqual(yield* left, []);
+    }),
+  ),
+);
+
+it.effect("deletes at once only what a new delay is about", () =>
+  world(
+    {
+      settledThreadDeleteAfterDays: 3,
+      projectSettingsOverrides: { [project]: { settledThreadDeleteAfterDays: null } },
+    },
+    () =>
+      Effect.gen(function* () {
+        yield* createSettled("one");
+        yield* createSettled("two", { projectId: otherProject });
+        yield* days(4);
+        yield* pass;
+        yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+          projectSettingsOverrides: { [project]: { settledThreadDeleteAfterDays: 7 } },
+        });
+        yield* pass;
+        assert.deepStrictEqual(yield* left, ["one", "two"]);
+        yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+          projectSettingsOverrides: { [project]: { settledThreadDeleteAfterDays: 3 } },
+        });
+        yield* pass;
+        assert.deepStrictEqual(yield* left, ["two"]);
+      }),
+  ),
+);
+
+// The clock is wrong for a while, then right again.
+it.effect.each([
+  { passes: 1, chosen: "before" },
+  { passes: 2, chosen: "before" },
+  { passes: 1, chosen: "meanwhile" },
+])(
+  "keeps a thread settled an hour ago when the clock runs 30 days ahead for $passes passes, with a delay chosen $chosen",
+  ({ passes, chosen }) =>
+    world(chosen === "before" ? afterThreeDays : {}, (state) =>
+      Effect.gen(function* () {
+        yield* createSettled("recent");
+        yield* beforeDeleting;
+        yield* jump(state, 30);
+        if (chosen === "meanwhile") yield* chooseDelay(3);
+        yield* pass.pipe(Effect.andThen(hour), Effect.repeat({ times: passes - 1 }));
+        yield* jump(state, -30);
+        yield* sweep;
+        assert.deepStrictEqual(yield* left, ["recent"]);
+      }),
+    ),
+);
+
+it.effect("goes by the time a pass started when the clock jumps during it", () =>
+  world({}, (state) =>
+    Effect.gen(function* () {
+      yield* createSettled("old", checkout);
+      yield* days(4);
+      yield* createSettled("recent");
+      yield* hour;
+      yield* pass;
+      yield* chooseDelay(3);
+      state.whileChecking = TestClock.setTime(START_MS + Duration.toMillis(Duration.days(60)));
+      yield* pass;
+      assert.deepStrictEqual(yield* left, ["recent"]);
+    }),
+  ),
+);
+
+it.effect("keeps a thread settled while the clock was 4 days behind", () =>
+  world(afterThreeDays, (state) =>
+    Effect.gen(function* () {
+      yield* days(10);
+      yield* create("late");
+      yield* jump(state, -4);
+      yield* pass;
+      yield* settle("late");
+      yield* TestClock.adjust("1 minute");
+      yield* jump(state, 4);
+      yield* sweep;
+      assert.deepStrictEqual(yield* left, ["late"]);
+      yield* days(3);
+      yield* sweep;
+      assert.deepStrictEqual(yield* left, []);
+    }),
+  ),
+);
+
+it.effect("goes on after a restart", () =>
+  world(afterThreeDays, () =>
+    Effect.gen(function* () {
+      yield* createSettled("old");
+      yield* days(4);
+      yield* beforeDeleting;
+      yield* passAfterRestart;
+      assert.deepStrictEqual(yield* left, []);
+    }),
+  ),
+);
+
+it.effect.each([
+  { days: 30, clock: "ahead" },
+  { days: -1, clock: "behind" },
+])("deletes nothing after a restart that finds the clock $clock", ({ days: count }) =>
+  world(afterThreeDays, (state) =>
+    Effect.gen(function* () {
+      yield* createSettled("old");
+      yield* days(10);
+      yield* createSettled("recent");
+      yield* beforeDeleting;
+      yield* jump(state, count);
+      yield* passAfterRestart;
+      assert.deepStrictEqual(yield* left, ["old", "recent"]);
     }),
   ),
 );
