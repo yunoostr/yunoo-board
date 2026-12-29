@@ -1,5 +1,6 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@yunoo/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
+import { notificationSummary, providerErrorTitle } from "@yunoo/client-runtime/errors";
 import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/models";
 import {
   type AssetResource,
@@ -322,7 +323,7 @@ function providerErrorPresentation(
       label:
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
-          : item.title?.trim() || resolve(msg("Provider error")),
+          : providerErrorTitle(item.title, resolve),
       detail: item.failure.message,
     };
   }
@@ -634,7 +635,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: notificationSummary(item.summary, input.resolve ?? m),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

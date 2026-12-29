@@ -62,6 +62,7 @@ import {
   type OrchestrationV2IdleCompaction,
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2Run,
   type RunAttemptId,
   type RuntimeRequestId,
   RunId,
@@ -3270,11 +3271,27 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
   }
 }
 
-export function handoffRunsSignature(runs: ReadonlyArray<HandoffTimelineRun>): string {
+/** How a failed run ended: before the agent could get the message, or once it had started. */
+export type TimelineRunFailure = "unsent" | "after-start";
+
+export type TimelineRunSource = HandoffTimelineRun &
+  Partial<Pick<OrchestrationV2Run, "status" | "startedAt">>;
+
+export type TimelineRun = HandoffTimelineRun & {
+  readonly failure?: TimelineRunFailure | undefined;
+};
+
+/** A run gets its `startedAt` before the provider can see the prompt. */
+export function timelineRunFailure(run: TimelineRunSource): TimelineRunFailure | undefined {
+  if (run.status !== "failed") return undefined;
+  return run.startedAt === null ? "unsent" : "after-start";
+}
+
+export function timelineRunsSignature(runs: ReadonlyArray<TimelineRunSource>): string {
   return runs
     .map(
       (run) =>
-        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}`,
+        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}\0${timelineRunFailure(run) ?? ""}`,
     )
     .join("\n");
 }

@@ -1,0 +1,152 @@
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
+import {
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  RUN_STOPPED_BY_PROVIDER_REASON,
+  RUN_STOPPED_BY_USER_REASON,
+  type OrchestrationV2ProviderFailure,
+  type OrchestrationV2TurnItem,
+} from "@yunoo/contracts";
+import {
+  CHATGPT_USAGE_LIMIT_CODE,
+  CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
+} from "@yunoo/shared/usageLimits";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
+import type { MessagesTimelineRow, TimelineRunFailure } from "./MessagesTimeline.logic";
+
+type ErrorItem = Extract<OrchestrationV2TurnItem, { type: "error" }>;
+
+/** The titles the server gives the errors that call for words of their own. */
+const ANSWER_UNCONFIRMED_TITLE = "Answer delivery not confirmed";
+const MESSAGE_TOO_LONG_TITLE = "Message is too long";
+const STOPPED_BEFORE_START = "Run interrupted before provider start";
+
+export interface ErrorCardText {
+  /** What failed. */
+  readonly title: string;
+  /** What is not lost, or what to check. Null when Yunoo knows neither. */
+  readonly note: string | null;
+}
+
+/**
+ * What an error card says. It only promises what Yunoo knows: that the agent received nothing when
+ * the run ended before it started, and otherwise that some actions may be done already.
+ */
+export function errorCardText(
+  item: ErrorItem,
+  runFailure: TimelineRunFailure | undefined,
+  usageLimitLabel: string,
+  resolve: MessageResolver,
+): ErrorCardText {
+  const { failure } = item;
+  if (failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE) {
+    return {
+      title: resolve(msg("The workspace could not be prepared.")),
+      note: resolve(msg("The agent did not receive the message.")),
+    };
+  }
+  if (item.title === ANSWER_UNCONFIRMED_TITLE) {
+    return {
+      title: resolve(msg("Yunoo could not confirm your answer.")),
+      note: resolve(
+        msg(
+          "It may not have reached the agent. If the work stays stuck, stop it and give your answer in a message.",
+        ),
+      ),
+    };
+  }
+  if (failure.class === "usage_limit") {
+    return {
+      title: usageLimitLabel,
+      note:
+        runFailure === "unsent"
+          ? resolve(msg("The agent did not receive the message."))
+          : runFailure === "after-start"
+            ? resolve(msg("What is above is kept."))
+            : null,
+    };
+  }
+  if (runFailure === "unsent") {
+    if (failure.code === BOT_OWNERS_FOLDER_ERROR_CODE) {
+      return {
+        title: resolve(msg("The agent could not start.")),
+        note: providerFailureMessage(failure, resolve),
+      };
+    }
+    return item.title === MESSAGE_TOO_LONG_TITLE
+      ? {
+          title: resolve(msg("The message is too long.")),
+          note: resolve(msg("The agent did not receive it. Shorten it and send it again.")),
+        }
+      : {
+          title: resolve(msg("The agent could not start.")),
+          note: resolve(msg("The agent did not receive the message.")),
+        };
+  }
+  if (runFailure === "after-start") {
+    return {
+      title: resolve(msg("The work stopped because of an error.")),
+      note: resolve(
+        msg(
+          "What is above is kept. Some actions may already be done: check them before you ask again.",
+        ),
+      ),
+    };
+  }
+  return { title: resolve(msg("An error happened during the work.")), note: null };
+}
+
+/** Everything the server said about an error, for whoever has to fix it. */
+export function errorCardDetail(item: ErrorItem, label: string): string {
+  return [label, item.failure.message, item.failure.code].filter(Boolean).join("\n");
+}
+
+/** Why a run stopped. A stop someone asked for never reads like an error. */
+export function stopLineText(
+  reason: string,
+  resolve: MessageResolver,
+): { readonly label: string; readonly detail: string | null } {
+  switch (reason.trim()) {
+    case RUN_STOPPED_BY_USER_REASON:
+      return { label: resolve(msg("Work stopped at your request")), detail: null };
+    case RUN_STOPPED_BY_PROVIDER_REASON:
+      return { label: resolve(msg("Work stopped by the provider")), detail: null };
+    case STOPPED_BEFORE_START:
+      return { label: resolve(msg("Work stopped before it started")), detail: null };
+    // An agent stopped it, and says why in its own words.
+    default:
+      return { label: resolve(msg("Work stopped")), detail: reason.trim() || null };
+  }
+}
+
+/** The error or stop a row shows, null for any other row. */
+export function outcomeItemId(row: MessagesTimelineRow | undefined): string | null {
+  if (row?.kind === "event") {
+    const { item } = row.projectedItem;
+    return item.type === "run_interrupt_result" ? item.id : null;
+  }
+  if (row?.kind !== "work" || row.groupedEntries.length !== 1) return null;
+  const item = row.groupedEntries[0]?.projectedItem?.item;
+  return item?.type === "error" && item.status === "failed" ? item.id : null;
+}
+
+/**
+ * Whether the timeline shows a thread's error on its own card, so the banner above does not repeat
+ * its technical message. ChatGPT's limits keep their banner, which holds what to do about them.
+ */
+export function errorHasTimelineCard(
+  runtime: {
+    readonly status: string;
+    readonly lastErrorClass?: OrchestrationV2ProviderFailure["class"] | null | undefined;
+    readonly lastErrorCode?: string | null | undefined;
+  } | null,
+): boolean {
+  return (
+    runtime?.status === "failed" &&
+    runtime.lastErrorClass != null &&
+    runtime.lastErrorCode !== CHATGPT_USAGE_LIMIT_CODE &&
+    runtime.lastErrorCode !== CHATGPT_WORKSPACE_USAGE_LIMIT_CODE
+  );
+}

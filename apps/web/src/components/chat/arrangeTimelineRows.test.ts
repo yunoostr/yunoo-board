@@ -230,6 +230,30 @@ describe("a turn under way", () => {
     expect(kinds(rows)).toEqual(["message", "message", "work", "live-status"]);
   });
 
+  it("lets the error that ends the conversation carry the bot's face, unless a message follows", () => {
+    const broken = work("broken", 5, "run-1", {
+      tone: "error",
+      itemType: "error",
+      toolLifecycleStatus: "failed",
+      projectedItem: {
+        position: 5,
+        visibility: "local",
+        sourceThreadId: ThreadId.make("thread"),
+        sourceItemId: TurnItemId.make("broken"),
+        item: { id: "broken", type: "error", status: "failed", ordinal: 5 },
+      } as never,
+    });
+    const rows = arrange([...entries, broken], { botId: BOT });
+    expect(rows.at(-1)?.id).toBe("broken");
+    // The reply above keeps its actions, and the work opens under it.
+    expect(rows.at(-2)).toMatchObject({ kind: "message", showAssistantMeta: true });
+    expect(
+      kinds(arrange([...entries, broken, message("again", "user", 6, "run-2")], { botId: BOT })).at(
+        -1,
+      ),
+    ).toBe("live-status");
+  });
+
   it("never hides an approval request that waits", () => {
     const requestId = RuntimeRequestId.make("request-1");
     const approval = work("approval", 5, "run-1", {

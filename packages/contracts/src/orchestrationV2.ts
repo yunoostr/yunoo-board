@@ -823,6 +823,13 @@ export const IDLE_COMPACTION_TEXT = "/compact";
 export const RUN_STOPPED_BY_USER_REASON = "Stopped by user";
 export const RUN_STOPPED_BY_PROVIDER_REASON = "Stopped by the provider";
 
+/**
+ * Why a question refuses an answer, sent as the command's error message. Clients match these texts
+ * to show them translated, so a new wording needs a new match.
+ */
+export const QUESTION_ALREADY_ANSWERED_MESSAGE = "This question has already been answered.";
+export const QUESTION_NO_LONGER_OPEN_MESSAGE = "This question is no longer waiting for an answer.";
+
 interface CompactionMessageFields {
   readonly role: string;
   readonly text: string;

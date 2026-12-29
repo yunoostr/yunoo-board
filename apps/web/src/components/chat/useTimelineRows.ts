@@ -4,7 +4,10 @@ import type { BotId } from "@yunoo/contracts";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
-  handoffRunsSignature,
+  timelineRunFailure,
+  timelineRunsSignature,
+  type TimelineRun,
+  type TimelineRunSource,
   type MessagesTimelineRowsInput,
   sameRowsInput,
   deriveMessagesTimelineRowsWithState,
@@ -12,17 +15,16 @@ import {
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
 import { arrangeTimelineRows } from "./arrangeTimelineRows";
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
+const EMPTY_TIMELINE_RUNS: ReadonlyArray<TimelineRun> = [];
 
 function createHandoffRunsProjector() {
-  let source: ReadonlyArray<HandoffTimelineRun> | null = null;
+  let source: ReadonlyArray<TimelineRunSource> | null = null;
   let signature = "";
-  let value: ReadonlyArray<HandoffTimelineRun> = EMPTY_TIMELINE_RUNS;
-  return (runs: ReadonlyArray<HandoffTimelineRun>): ReadonlyArray<HandoffTimelineRun> => {
+  let value: ReadonlyArray<TimelineRun> = EMPTY_TIMELINE_RUNS;
+  return (runs: ReadonlyArray<TimelineRunSource>): ReadonlyArray<TimelineRun> => {
     if (source === runs) return value;
-    const nextSignature = handoffRunsSignature(runs);
+    const nextSignature = timelineRunsSignature(runs);
     if (nextSignature !== signature) {
       signature = nextSignature;
       value = runs.map((run) => ({
@@ -30,6 +32,7 @@ function createHandoffRunsProjector() {
         ordinal: run.ordinal,
         providerInstanceId: run.providerInstanceId,
         modelSelection: run.modelSelection,
+        failure: timelineRunFailure(run),
       }));
     }
     source = runs;
@@ -38,8 +41,8 @@ function createHandoffRunsProjector() {
 }
 
 export function useStableHandoffRuns(
-  runs: ReadonlyArray<HandoffTimelineRun>,
-): ReadonlyArray<HandoffTimelineRun> {
+  runs: ReadonlyArray<TimelineRunSource>,
+): ReadonlyArray<TimelineRun> {
   const [project] = useState(createHandoffRunsProjector);
   return project(runs);
 }

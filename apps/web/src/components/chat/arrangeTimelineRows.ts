@@ -13,6 +13,7 @@ import {
   type MessagesTimelineRowsInput,
   type TimelineWorkFold,
 } from "./MessagesTimeline.logic";
+import { outcomeItemId } from "./TimelineOutcome.logic";
 
 /**
  * Marks the live turn's work as shown in `expandedRunIds`. One key for every turn, so a reader who
@@ -211,7 +212,7 @@ function arrangeLiveTurn(
 /** A reply's actions sit on a row of their own only while work follows it. */
 function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
   const merged: MessagesTimelineRow[] = [];
-  for (const row of rows) {
+  for (const row of liftReplyFooters(rows)) {
     const previous = merged.at(-1);
     if (
       row.kind === "assistant-meta" &&
@@ -230,6 +231,25 @@ function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTi
     }
   }
   return merged;
+}
+
+/** Puts a reply's actions right under it, above the error or the stop that ended its turn. */
+function liftReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
+  const lifted: MessagesTimelineRow[] = [];
+  for (const row of rows) {
+    const above = lifted.findLastIndex((candidate) => outcomeItemId(candidate) === null);
+    const reply = lifted[above];
+    if (
+      row.kind === "assistant-meta" &&
+      reply?.kind === "message" &&
+      reply.message.id === row.message.id
+    ) {
+      lifted.splice(above + 1, 0, row);
+    } else {
+      lifted.push(row);
+    }
+  }
+  return lifted;
 }
 
 /**
@@ -263,7 +283,7 @@ function attachFoldsToReplies(rows: ReadonlyArray<MessagesTimelineRow>): Message
         : String(row.message.runId) === run);
     const segment = rows.slice(index, end);
     const work = segment.filter((row) => row.foldRunId === fold.runId);
-    const kept = segment.filter((row) => row.foldRunId !== fold.runId);
+    const kept = liftReplyFooters(segment.filter((row) => row.foldRunId !== fold.runId));
     const replyIndex = kept.findLastIndex(isReply);
     const reply = kept[replyIndex];
     if (!isReplyFooter(reply)) {
@@ -316,7 +336,8 @@ export function arrangeTimelineRows(
   }
   markLatestReply(arranged);
   joinWorkLog(arranged);
-  if (input.botId !== null) {
+  // An error or a stop on the last line carries the bot's face itself.
+  if (input.botId !== null && outcomeItemId(arranged.at(-1)) === null) {
     arranged.push({
       kind: "live-status",
       id: LIVE_STATUS_ROW_ID,
