@@ -231,9 +231,17 @@ type FigureInput = {
 
 const eye = (side: "l" | "r", state: BouilleState, x: number, y: number, scale: number) => {
   const mood = EYE_MOODS[state];
+  /** Where the open eye goes: its centre, which a blink closes on, and its scale. */
+  const place = {
+    x,
+    y: y + mood.lift,
+    scaleX: scale,
+    scaleY: Math.round(scale * mood.scaleY * 100) / 100,
+  };
   return {
     side,
-    open: `translate(${x} ${y + mood.lift}) scale(${scale} ${Math.round(scale * mood.scaleY * 100) / 100})`,
+    place,
+    open: `translate(${place.x} ${place.y}) scale(${place.scaleX} ${place.scaleY})`,
     shut: `M${x - 6} ${y + 2.5}Q${x} ${y - 6.5} ${x + 6} ${y + 2.5}`,
   };
 };

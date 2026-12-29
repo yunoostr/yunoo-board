@@ -12,7 +12,7 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
-- **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it. The phone app does not draw every shape, color and accessory yet: it shows the closest ones it knows.
+- **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it. The phone app draws every face too, but there you create a bot with only a color, one of eight, and an accessory: it is round.
 
 The preview shows the bot as you compose it, in each of its [moods](#the-bouille), and small, next to the other bots of the environment it will live on. The moods are only there to look at. **Surprise me** changes the shape, the color and the accessory, never the name or the role. **Import a photo** uses your own image instead (PNG, JPEG or WebP, up to 2 MB); picking a shape, a color or an accessory goes back to the drawn face.
 
@@ -46,7 +46,7 @@ Under a bot, each task lists the subagents it started, indented under it. They s
 
 ## The bouille
 
-The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes and its badge show what the bot is doing, and on web and desktop so does its whole body:
+The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes, its badge and its whole body show what the bot is doing. It looks the same on the web, the desktop and the phone:
 
 | Mood    | What it means                                                    |
 | ------- | ---------------------------------------------------------------- |
