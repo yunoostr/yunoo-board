@@ -391,6 +391,7 @@ const fixture = Effect.fn("fixture")(function* (
         start: Effect.void,
         ready: Effect.void,
         getSettings: Ref.get(settings),
+        pickedTextGenerationModel: Effect.succeed(null),
         updateSettings: (patch) =>
           Ref.updateAndGet(settings, (current) => ({
             ...current,

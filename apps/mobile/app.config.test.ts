@@ -110,13 +110,13 @@ it("flags every device iOS profile in eas.json as a signed build", () => {
   });
 });
 
-it("builds the preview app for the stores under the testflight profile", async () => {
+it("builds the production app for the stores under the testflight profile", async () => {
   const { testflight } = easJson.build;
-  expect(testflight).toMatchObject({ distribution: "store", environment: "preview" });
+  expect(testflight).toMatchObject({ distribution: "store", environment: "production" });
   const config = await loadConfig(testflight.env.APP_VARIANT);
-  expect(config.name).toBe("Yunoo Preview");
-  expect(config.ios?.bundleIdentifier).toBe("dev.yunoo.app.preview");
-  expect(config.android?.package).toBe("dev.yunoo.app.preview");
+  expect(config.name).toBe("Yunoo");
+  expect(config.ios?.bundleIdentifier).toBe("dev.yunoo.app");
+  expect(config.android?.package).toBe("dev.yunoo.app");
 });
 
 // eas build loads the config on the release runner before it fetches the EAS variables, with
