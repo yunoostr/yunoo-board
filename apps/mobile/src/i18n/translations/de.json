@@ -15488,10 +15488,8 @@
   "cbc55aacff972361": "Bot bearbeiten",
   "ab04c2496736c1b6": "Sein Foto bleibt, bis du ein gezeichnetes Gesicht wählst.",
   "35a3189f6bb59d09": "Beim Speichern ersetzt dieses Gesicht sein Foto.",
-  "1236e188defb6dd6": "Er wurde vielleicht schon erstellt: Sieh bei deinen Bots nach.",
   "39c500c7fedbedd5": "In keiner verbundenen Umgebung darfst du einen Bot erstellen.",
   "b6c3ec2b594eef16": "Der Bot konnte nicht erstellt werden. Es wurde nichts erstellt.",
-  "6307e3d6921c5796": "Keine Bestätigung: Der Bot existiert vielleicht schon. Sieh bei deinen Bots nach, bevor du es erneut versuchst.",
   "c2c167358f4f235e": "Bot erstellen",
   "12e31d2d0bf2d466": [["name"], " erstellen"],
   "c8b6c7ca81ee7d34": "Rund",
@@ -15517,5 +15515,21 @@
   "448fdfcbddee88fa": "Pfirsich",
   "4c633cc33f458239": "Erde",
   "d19a0c655fe3a76a": "Indigo",
-  "dfc1bee56ac11a66": "Schiefer"
+  "dfc1bee56ac11a66": "Schiefer",
+  "4390e384a5ddec2e": "Speichern diesmal fehlgeschlagen. Ein früherer Versuch hat den Bot vielleicht geändert: Sieh ihn dir an, bevor du es erneut versuchst.",
+  "844b8582d4699547": [
+    "Er wurde vielleicht schon auf ",
+    ["machine"],
+    " erstellt: Sieh bei deinen Bots nach."
+  ],
+  "f3b419b24160ce81": [
+    "Der Bot konnte diesmal nicht erstellt werden. Vielleicht existiert er schon auf ",
+    ["machine"],
+    ", denn ein früherer Versuch wurde nicht bestätigt: Sieh bei deinen Bots nach."
+  ],
+  "94eff7c00e081858": [
+    "Keine Bestätigung von ",
+    ["machine"],
+    ": Der Bot existiert dort vielleicht schon. Sieh bei deinen Bots nach, bevor du es erneut versuchst."
+  ]
 }

@@ -16,7 +16,7 @@ import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { type BotEditDraft, botLookPartsOf, editedBot } from "../../state/bot-look.logic";
 import { botEnvironment } from "../../state/bots";
 import { useSaveBotEdit } from "../../state/edit-bot";
-import type { BotEditOutcome } from "../../state/edit-bot.logic";
+import { afterEditTry, NO_EDIT_TRIES } from "../../state/edit-bot.logic";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { BotComposer, COMPOSED_FACE_SIZE } from "./BotComposer";
 import { useDiscardGuard } from "./useDiscardGuard";
@@ -38,9 +38,7 @@ function EditBot({ entry }: { readonly entry: DirectoryBot }) {
   const team = useEnvironmentBots(environmentId).filter((other) => other.id !== bot.id);
   const [draft, setDraft] = useState<BotEditDraft>({ look: null });
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<Extract<BotEditOutcome, { status: "failed" }> | null>(
-    null,
-  );
+  const [tries, setTries] = useState(NO_EDIT_TRIES);
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
   const { name, role, look, keepsPhoto, edit } = editedBot(bot, draft, parts);
@@ -48,21 +46,20 @@ function EditBot({ entry }: { readonly entry: DirectoryBot }) {
     dirty: edit !== null,
     busy: saving,
     title: gt`Discard changes?`,
-    message:
-      failure === null || failure.refused
-        ? gt`What you have not saved is lost.`
-        : gt`Your last changes may already be saved.`,
+    message: tries.unanswered
+      ? gt`Your last changes may already be saved.`
+      : gt`What you have not saved is lost.`,
   });
 
   const change = (part: Partial<BotEditDraft>) => {
-    setFailure(null);
+    setTries((before) => ({ ...before, notice: null }));
     setDraft((before) => ({ ...before, ...part }));
   };
   const submit = async () => {
     if (edit === null || running.current) return;
     running.current = true;
     setSaving(true);
-    setFailure(null);
+    setTries((before) => ({ ...before, notice: null }));
     // A call that throws tells nothing of what the server did.
     const outcome = await save(edit).catch(
       () => ({ status: "failed", refused: false, profileSaved: false }) as const,
@@ -70,21 +67,21 @@ function EditBot({ entry }: { readonly entry: DirectoryBot }) {
     running.current = false;
     setSaving(false);
     if (outcome.status === "saved") leave();
-    else setFailure(outcome);
+    else setTries((before) => afterEditTry(before, edit, outcome));
   };
 
   const error =
-    failure === null
+    tries.notice === null
       ? entry.offline
         ? gt`${{ machine: entry.environmentLabel }} is not answering.`
         : null
-      : failure.profileSaved
-        ? failure.refused
-          ? gt`The name and the role are saved, but not the face.`
-          : gt`The name and the role are saved. The face may not be: check the bot before you try again.`
-        : failure.refused
-          ? gt`Could not save. Nothing changed.`
-          : gt`No confirmation: your changes may not be saved. Check the bot before you try again.`;
+      : {
+          refused: gt`Could not save. Nothing changed.`,
+          "refused-after-change": gt`Could not save this time. An earlier try may have changed the bot: check it before you try again.`,
+          unanswered: gt`No confirmation: your changes may not be saved. Check the bot before you try again.`,
+          "face-refused": gt`The name and the role are saved, but not the face.`,
+          "face-unanswered": gt`The name and the role are saved. The face may not be: check the bot before you try again.`,
+        }[tries.notice];
 
   return (
     <BotComposer

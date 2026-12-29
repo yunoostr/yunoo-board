@@ -16702,10 +16702,8 @@
   "cbc55aacff972361": "Edytuj bota",
   "ab04c2496736c1b6": "Zdjęcie zostaje, dopóki nie wybierzesz narysowanej twarzy.",
   "35a3189f6bb59d09": "Zapisanie zastąpi zdjęcie tą twarzą.",
-  "1236e188defb6dd6": "Mógł już zostać utworzony: sprawdź swoje boty.",
   "39c500c7fedbedd5": "Żadne połączone środowisko nie pozwala utworzyć bota.",
   "b6c3ec2b594eef16": "Nie udało się utworzyć bota. Nic nie zostało utworzone.",
-  "6307e3d6921c5796": "Brak potwierdzenia: bot może już istnieć. Sprawdź swoje boty, zanim spróbujesz ponownie.",
   "c2c167358f4f235e": "Utwórz bota",
   "12e31d2d0bf2d466": ["Utwórz ", ["name"]],
   "c8b6c7ca81ee7d34": "Okrągły",
@@ -16731,5 +16729,17 @@
   "448fdfcbddee88fa": "Brzoskwinia",
   "4c633cc33f458239": "Ziemia",
   "d19a0c655fe3a76a": "Indygo",
-  "dfc1bee56ac11a66": "Łupek"
+  "dfc1bee56ac11a66": "Łupek",
+  "4390e384a5ddec2e": "Tym razem nie udało się zapisać. Wcześniejsza próba mogła zmienić bota: sprawdź go, zanim spróbujesz ponownie.",
+  "844b8582d4699547": ["Mógł już zostać utworzony (", ["machine"], "): sprawdź swoje boty."],
+  "f3b419b24160ce81": [
+    "Tym razem nie udało się utworzyć bota. Może już istnieć (",
+    ["machine"],
+    "), bo wcześniejsza próba nie została potwierdzona: sprawdź swoje boty."
+  ],
+  "94eff7c00e081858": [
+    "Brak potwierdzenia (",
+    ["machine"],
+    "): bot może już tam istnieć. Sprawdź swoje boty, zanim spróbujesz ponownie."
+  ]
 }

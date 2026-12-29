@@ -15413,10 +15413,8 @@
   "cbc55aacff972361": "Editar o bot",
   "ab04c2496736c1b6": "A foto dele fica até você escolher um rosto desenhado.",
   "35a3189f6bb59d09": "Ao salvar, este rosto substitui a foto dele.",
-  "1236e188defb6dd6": "Talvez ele já tenha sido criado: confira seus bots.",
   "39c500c7fedbedd5": "Nenhum ambiente conectado permite que você crie um bot.",
   "b6c3ec2b594eef16": "Não foi possível criar o bot. Nada foi criado.",
-  "6307e3d6921c5796": "Sem confirmação: o bot talvez já exista. Confira seus bots antes de tentar de novo.",
   "c2c167358f4f235e": "Criar o bot",
   "12e31d2d0bf2d466": ["Criar ", ["name"]],
   "c8b6c7ca81ee7d34": "Redonda",
@@ -15442,5 +15440,17 @@
   "448fdfcbddee88fa": "Pêssego",
   "4c633cc33f458239": "Terra",
   "d19a0c655fe3a76a": "Índigo",
-  "dfc1bee56ac11a66": "Ardósia"
+  "dfc1bee56ac11a66": "Ardósia",
+  "4390e384a5ddec2e": "Não foi possível salvar desta vez. Uma tentativa anterior talvez tenha alterado o bot: confira-o antes de tentar de novo.",
+  "844b8582d4699547": ["Talvez ele já tenha sido criado em ", ["machine"], ": confira seus bots."],
+  "f3b419b24160ce81": [
+    "Não foi possível criar o bot desta vez. Talvez ele já exista em ",
+    ["machine"],
+    ", pois uma tentativa anterior ficou sem confirmação: confira seus bots."
+  ],
+  "94eff7c00e081858": [
+    "Sem confirmação de ",
+    ["machine"],
+    ": o bot talvez já exista lá. Confira seus bots antes de tentar de novo."
+  ]
 }

@@ -15419,10 +15419,8 @@
   "cbc55aacff972361": "Editar el bot",
   "ab04c2496736c1b6": "Su foto se queda hasta que elijas una cara dibujada.",
   "35a3189f6bb59d09": "Al guardar, esta cara sustituye a su foto.",
-  "1236e188defb6dd6": "Puede que ya se haya creado: mira tus bots.",
   "39c500c7fedbedd5": "Ningún entorno conectado te permite crear un bot.",
   "b6c3ec2b594eef16": "No se pudo crear el bot. No se ha creado nada.",
-  "6307e3d6921c5796": "Sin confirmación: puede que el bot ya exista. Mira tus bots antes de volver a intentarlo.",
   "c2c167358f4f235e": "Crear el bot",
   "12e31d2d0bf2d466": ["Crear ", ["name"]],
   "c8b6c7ca81ee7d34": "Redonda",
@@ -15448,5 +15446,17 @@
   "448fdfcbddee88fa": "Melocotón",
   "4c633cc33f458239": "Tierra",
   "d19a0c655fe3a76a": "Índigo",
-  "dfc1bee56ac11a66": "Pizarra"
+  "dfc1bee56ac11a66": "Pizarra",
+  "4390e384a5ddec2e": "No se pudo guardar esta vez. Puede que un intento anterior haya cambiado el bot: míralo antes de volver a intentarlo.",
+  "844b8582d4699547": ["Puede que ya se haya creado en ", ["machine"], ": mira tus bots."],
+  "f3b419b24160ce81": [
+    "No se pudo crear el bot esta vez. Puede que ya exista en ",
+    ["machine"],
+    ", porque un intento anterior quedó sin confirmar: mira tus bots."
+  ],
+  "94eff7c00e081858": [
+    "Sin confirmación de ",
+    ["machine"],
+    ": puede que el bot ya exista allí. Mira tus bots antes de volver a intentarlo."
+  ]
 }

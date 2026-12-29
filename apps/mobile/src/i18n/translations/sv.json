@@ -15275,10 +15275,8 @@
   "cbc55aacff972361": "Redigera boten",
   "ab04c2496736c1b6": "Dess foto är kvar tills du väljer ett tecknat ansikte.",
   "35a3189f6bb59d09": "När du sparar ersätter det här ansiktet fotot.",
-  "1236e188defb6dd6": "Den kan redan ha skapats: titta bland dina botar.",
   "39c500c7fedbedd5": "Ingen ansluten miljö låter dig skapa en bot.",
   "b6c3ec2b594eef16": "Det gick inte att skapa boten. Inget har skapats.",
-  "6307e3d6921c5796": "Ingen bekräftelse: boten kanske redan finns. Titta bland dina botar innan du försöker igen.",
   "c2c167358f4f235e": "Skapa boten",
   "12e31d2d0bf2d466": ["Skapa ", ["name"]],
   "c8b6c7ca81ee7d34": "Rund",
@@ -15304,5 +15302,17 @@
   "448fdfcbddee88fa": "Persika",
   "4c633cc33f458239": "Jord",
   "d19a0c655fe3a76a": "Indigo",
-  "dfc1bee56ac11a66": "Skiffer"
+  "dfc1bee56ac11a66": "Skiffer",
+  "4390e384a5ddec2e": "Det gick inte att spara den här gången. Ett tidigare försök kan ha ändrat boten: titta på den innan du försöker igen.",
+  "844b8582d4699547": ["Den kan redan ha skapats på ", ["machine"], ": titta bland dina botar."],
+  "f3b419b24160ce81": [
+    "Det gick inte att skapa boten den här gången. Den kanske redan finns på ",
+    ["machine"],
+    ", eftersom ett tidigare försök inte bekräftades: titta bland dina botar."
+  ],
+  "94eff7c00e081858": [
+    "Ingen bekräftelse från ",
+    ["machine"],
+    ": boten kanske redan finns där. Titta bland dina botar innan du försöker igen."
+  ]
 }

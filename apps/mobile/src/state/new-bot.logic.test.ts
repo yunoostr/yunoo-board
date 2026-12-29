@@ -2,12 +2,16 @@ import { type BotLayout, BotGroupId, BotId, EnvironmentId } from "@yunoo/contrac
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  afterCreationTry,
+  afterEnvironmentChoice,
   type BotCreationDeps,
   createAndPlaceBot,
+  creationNotice,
   type EnvironmentBotsSnapshot,
   layoutWithNewBot,
   newBotCreationMemory,
   type NewBotRequest,
+  NO_CREATION_TRIES,
   resolveCreationEnvironmentId,
 } from "./new-bot.logic";
 
@@ -256,5 +260,46 @@ describe("createAndPlaceBot", () => {
       await createAndPlaceBot(deps, memory, { ...request, name: "Camille" });
       expect(create).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("what the screen says after a create without an answer", () => {
+  const [a, b] = [env("a"), env("b")];
+  const refused = { status: "failed", refused: true } as const;
+  const lost = afterCreationTry(NO_CREATION_TRIES, a, { status: "failed", refused: false });
+
+  it("stays on that environment until the person picks another", () => {
+    expect(lost.pinnedId).toBe("a");
+    expect(afterEnvironmentChoice(lost).pinnedId).toBeNull();
+    expect(creationNotice(lost)).toEqual({ kind: "unanswered", labels: ["a"] });
+  });
+
+  it("still doubts it once another environment is picked, for Cancel as for a refusal", () => {
+    const moved = afterEnvironmentChoice(lost);
+    expect(moved.unanswered).toEqual([a]);
+    expect(creationNotice(moved)).toEqual({ kind: "unanswered", labels: ["a"] });
+    expect(creationNotice(afterCreationTry(moved, b, refused))).toEqual({
+      kind: "refused-after-unanswered",
+      labels: ["a"],
+    });
+  });
+
+  it("still doubts it when the person comes back to it and is refused", () => {
+    const elsewhere = afterCreationTry(afterEnvironmentChoice(lost), b, refused);
+    const back = afterCreationTry(afterEnvironmentChoice(elsewhere), a, refused);
+    expect(back.unanswered).toEqual([a]);
+    expect(creationNotice(back)).toEqual({ kind: "refused-after-unanswered", labels: ["a"] });
+  });
+
+  it("names each environment once", () => {
+    const failed = { status: "failed", refused: false } as const;
+    const both = afterCreationTry(afterCreationTry(lost, a, failed), b, failed);
+    expect(creationNotice(both)).toEqual({ kind: "unanswered", labels: ["a", "b"] });
+  });
+
+  it("says that nothing was created when every try was refused", () => {
+    const tries = afterCreationTry(NO_CREATION_TRIES, a, refused);
+    expect(creationNotice(tries)).toEqual({ kind: "refused" });
+    expect(creationNotice(afterEnvironmentChoice(tries))).toBeNull();
   });
 });

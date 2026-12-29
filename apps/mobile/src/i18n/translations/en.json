@@ -15137,10 +15137,8 @@
   "cbc55aacff972361": "Edit the bot",
   "ab04c2496736c1b6": "Its photo stays until you pick a drawn face.",
   "35a3189f6bb59d09": "Saving replaces its photo with this face.",
-  "1236e188defb6dd6": "It may already have been created: check your bots.",
   "39c500c7fedbedd5": "No connected environment lets you create a bot.",
   "b6c3ec2b594eef16": "Could not create the bot. Nothing was created.",
-  "6307e3d6921c5796": "No confirmation: the bot may already exist. Check your bots before you try again.",
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "c8b6c7ca81ee7d34": "Round",
@@ -15166,5 +15164,17 @@
   "448fdfcbddee88fa": "Peach",
   "4c633cc33f458239": "Earth",
   "d19a0c655fe3a76a": "Indigo",
-  "dfc1bee56ac11a66": "Slate"
+  "dfc1bee56ac11a66": "Slate",
+  "4390e384a5ddec2e": "Could not save this time. An earlier try may have changed the bot: check it before you try again.",
+  "844b8582d4699547": ["It may already have been created on ", ["machine"], ": check your bots."],
+  "f3b419b24160ce81": [
+    "Could not create the bot this time. It may already exist on ",
+    ["machine"],
+    ", which did not confirm an earlier try: check your bots."
+  ],
+  "94eff7c00e081858": [
+    "No confirmation from ",
+    ["machine"],
+    ": the bot may already exist there. Check your bots before you try again."
+  ]
 }

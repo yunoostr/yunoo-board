@@ -77,6 +77,61 @@ export type NewBotOutcome =
   /** `refused` by the server: no bot was created. Otherwise nobody knows. */
   | { readonly status: "failed"; readonly refused: boolean };
 
+/** What is known of the tries to create, until the screen closes. */
+interface BotCreationTries {
+  /** Of the last try; null once the person picks another environment. */
+  readonly last: Exclude<NewBotOutcome, { status: "created" }> | null;
+  /** Where a try got no answer: the bot may be there, whatever becomes of the next ones. */
+  readonly unanswered: ReadonlyArray<Pick<BotCreationOption, "environmentId" | "label">>;
+  /** The last of those, which no other replaces on its own, only the person. */
+  readonly pinnedId: EnvironmentId | null;
+}
+
+export const NO_CREATION_TRIES: BotCreationTries = { last: null, unanswered: [], pinnedId: null };
+
+export function afterCreationTry(
+  before: BotCreationTries,
+  environment: BotCreationTries["unanswered"][number],
+  outcome: Exclude<NewBotOutcome, { status: "created" }>,
+): BotCreationTries {
+  if (outcome.status === "unplaced" || outcome.refused) return { ...before, last: outcome };
+  const { environmentId } = environment;
+  return {
+    last: outcome,
+    unanswered: before.unanswered.some((entry) => entry.environmentId === environmentId)
+      ? before.unanswered
+      : [...before.unanswered, environment],
+    pinnedId: environmentId,
+  };
+}
+
+/** Another environment can be picked, but the bot may still be where a try got no answer. */
+export const afterEnvironmentChoice = (before: BotCreationTries): BotCreationTries => ({
+  ...before,
+  last: null,
+  pinnedId: null,
+});
+
+type BotCreationNotice =
+  | { readonly kind: "unplaced"; readonly groupName: string }
+  /** Every try was refused: no bot was created. */
+  | { readonly kind: "refused" }
+  /** `labels`: the environments the bot may be on. */
+  | {
+      readonly kind: "unanswered" | "refused-after-unanswered";
+      readonly labels: ReadonlyArray<string>;
+    };
+
+export function creationNotice({ last, unanswered }: BotCreationTries): BotCreationNotice | null {
+  if (last?.status === "unplaced") return { kind: "unplaced", groupName: last.groupName };
+  const refused = last?.refused === true;
+  if (unanswered.length === 0) return refused ? { kind: "refused" } : null;
+  return {
+    kind: refused ? "refused-after-unanswered" : "unanswered",
+    labels: unanswered.map((entry) => entry.label),
+  };
+}
+
 /** What an environment holds right now; null while the server has not sent it. */
 export interface EnvironmentBotsSnapshot {
   readonly bots: ReadonlyArray<Pick<Bot, "id" | "name">> | null;

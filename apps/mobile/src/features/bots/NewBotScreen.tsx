@@ -11,7 +11,14 @@ import { useEnvironmentBots } from "../../state/bot-directory";
 import { botLookPartsOf, lookWithin } from "../../state/bot-look.logic";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useBotCreationOptions, useBotGroups, useCreateBot } from "../../state/new-bot";
-import { type NewBotOutcome, resolveCreationEnvironmentId } from "../../state/new-bot.logic";
+import {
+  afterCreationTry,
+  afterEnvironmentChoice,
+  creationNotice,
+  NO_CREATION_TRIES,
+  resolveCreationEnvironmentId,
+} from "../../state/new-bot.logic";
+import { useConjunction } from "../automations/automationText";
 import { BotComposer, COMPOSED_FACE_SIZE } from "./BotComposer";
 import { SheetPickerRow } from "./SheetPickerRow";
 import { useDiscardGuard } from "./useDiscardGuard";
@@ -32,6 +39,7 @@ const firstLook = (): BotLook => ({
 
 export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefined>) {
   const gt = useGT();
+  const conjunction = useConjunction();
   const navigation = useNavigation();
   const createBot = useCreateBot();
   const options = useBotCreationOptions();
@@ -40,18 +48,14 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const [opened] = useState(firstLook);
   const [picked, setPicked] = useState<Partial<BotLook> | null>(null);
   const [chosenEnvironmentId, setChosenEnvironmentId] = useState<EnvironmentId | null>(null);
-  // Where a create got no answer. The bot may be there: another machine never takes its place.
-  const [unansweredId, setUnansweredId] = useState<EnvironmentId | null>(null);
+  const [tries, setTries] = useState(NO_CREATION_TRIES);
   const [groupId, setGroupId] = useState<BotGroupId | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<Exclude<NewBotOutcome, { status: "created" }> | null>(
-    null,
-  );
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
 
   const environmentId =
-    unansweredId ??
+    tries.pinnedId ??
     resolveCreationEnvironmentId(options, chosenEnvironmentId, route.params?.environmentId ?? null);
   const environment = options.find((option) => option.environmentId === environmentId);
   const config = useEnvironmentServerConfig(environmentId);
@@ -62,25 +66,28 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const group = groups.find((entry) => entry.id === groupId) ?? null;
   const trimmedName = name.trim();
   // The bot exists, without its group: another touch must not create a copy.
-  const created = failure?.status === "unplaced";
+  const created = tries.last?.status === "unplaced";
+  const unansweredBy = conjunction(tries.unanswered.map((entry) => entry.label));
   const leave = useDiscardGuard({
-    dirty: !created && (trimmedName !== "" || role.trim() !== "" || picked !== null),
+    dirty:
+      !created &&
+      (trimmedName !== "" || role.trim() !== "" || picked !== null || tries.unanswered.length > 0),
     busy,
     title: gt`Discard this bot?`,
     message:
-      unansweredId === null
+      tries.unanswered.length === 0
         ? gt`Nothing has been created yet.`
-        : gt`It may already have been created: check your bots.`,
+        : gt`It may already have been created on ${{ machine: unansweredBy }}: check your bots.`,
   });
 
   const submit = async () => {
-    if (running.current || environmentId === null || created) return;
+    if (running.current || environment === undefined || created) return;
     running.current = true;
     setBusy(true);
-    setFailure(null);
+    setTries((before) => ({ ...before, last: null }));
     // A call that throws tells nothing of what the server did.
     const outcome = await createBot({
-      environmentId,
+      environmentId: environment.environmentId,
       name: trimmedName === "" ? gt`New bot` : trimmedName,
       role: role.trim(),
       picture: botPictureOf(look),
@@ -92,21 +99,22 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
       leave();
       return;
     }
-    setFailure(outcome);
-    if (outcome.status === "failed" && !outcome.refused) setUnansweredId(environmentId);
+    setTries((before) => afterCreationTry(before, environment, outcome));
   };
 
+  const notice = creationNotice(tries);
   const error =
-    failure === null
+    notice === null
       ? environmentId === null
         ? gt`No connected environment lets you create a bot.`
         : null
-      : failure.status === "unplaced"
-        ? gt`The bot is created, but couldn't be placed in ${{ group: failure.groupName }}.`
-        : // An earlier try without an answer keeps the doubt, whatever became of this one.
-          failure.refused && unansweredId === null
+      : notice.kind === "unplaced"
+        ? gt`The bot is created, but couldn't be placed in ${{ group: notice.groupName }}.`
+        : notice.kind === "refused"
           ? gt`Could not create the bot. Nothing was created.`
-          : gt`No confirmation: the bot may already exist. Check your bots before you try again.`;
+          : notice.kind === "refused-after-unanswered"
+            ? gt`Could not create the bot this time. It may already exist on ${{ machine: unansweredBy }}, which did not confirm an earlier try: check your bots.`
+            : gt`No confirmation from ${{ machine: unansweredBy }}: the bot may already exist there. Check your bots before you try again.`;
 
   return (
     <BotComposer
@@ -150,8 +158,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             const next = options.find((option) => option.environmentId === id);
             if (next === undefined || next.environmentId === environmentId) return;
             setChosenEnvironmentId(next.environmentId);
-            setUnansweredId(null);
-            setFailure(null);
+            setTries(afterEnvironmentChoice);
             setGroupId(null);
           }}
         />

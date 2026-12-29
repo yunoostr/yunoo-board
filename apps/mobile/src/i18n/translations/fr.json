@@ -15475,10 +15475,8 @@
   "cbc55aacff972361": "Modifier le bot",
   "ab04c2496736c1b6": "Sa photo reste tant que vous ne choisissez pas une tête dessinée.",
   "35a3189f6bb59d09": "Enregistrer remplace sa photo par cette tête.",
-  "1236e188defb6dd6": "Il a peut-être déjà été créé : regardez vos bots.",
   "39c500c7fedbedd5": "Aucun environnement connecté ne vous permet de créer un bot.",
   "b6c3ec2b594eef16": "Impossible de créer le bot. Rien n’a été créé.",
-  "6307e3d6921c5796": "Pas de confirmation : le bot existe peut-être déjà. Regardez vos bots avant de réessayer.",
   "c2c167358f4f235e": "Créer le bot",
   "12e31d2d0bf2d466": ["Créer ", ["name"]],
   "c8b6c7ca81ee7d34": "Ronde",
@@ -15504,5 +15502,17 @@
   "448fdfcbddee88fa": "Pêche",
   "4c633cc33f458239": "Terre",
   "d19a0c655fe3a76a": "Indigo",
-  "dfc1bee56ac11a66": "Ardoise"
+  "dfc1bee56ac11a66": "Ardoise",
+  "4390e384a5ddec2e": "Impossible d’enregistrer cette fois. Un essai précédent a peut-être changé le bot : regardez-le avant de réessayer.",
+  "844b8582d4699547": ["Il a peut-être déjà été créé sur ", ["machine"], " : regardez vos bots."],
+  "f3b419b24160ce81": [
+    "Impossible de créer le bot cette fois. Il existe peut-être déjà sur ",
+    ["machine"],
+    " : un essai précédent est resté sans confirmation. Regardez vos bots."
+  ],
+  "94eff7c00e081858": [
+    "Pas de confirmation (",
+    ["machine"],
+    ") : le bot y existe peut-être déjà. Regardez vos bots avant de réessayer."
+  ]
 }
