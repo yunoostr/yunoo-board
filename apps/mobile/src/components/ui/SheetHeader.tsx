@@ -79,7 +79,11 @@ function NativeSheetHeader(props: SheetHeaderProps) {
           />
         )}
       </Toolbar>
-      {confirmation || props.trailing || props.actions?.length || props.menus?.length ? (
+      {confirmation ||
+      props.textAction ||
+      props.trailing ||
+      props.actions?.length ||
+      props.menus?.length ? (
         <Toolbar placement="right">
           {props.actions?.map((action) => (
             <Toolbar.Button
@@ -92,6 +96,14 @@ function NativeSheetHeader(props: SheetHeaderProps) {
             />
           ))}
           {props.menus?.map(createNativeHeaderMenu)}
+          {props.textAction ? (
+            <Toolbar.Button
+              label={props.textAction.label}
+              accessibilityLabel={props.textAction.label}
+              disabled={props.textAction.disabled}
+              onPress={props.textAction.onPress}
+            />
+          ) : null}
           {props.trailing ? (
             <Toolbar.Custom>
               <View>{props.trailing}</View>
@@ -180,7 +192,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
     );
   const confirm = props.confirm ? <InlineConfirmation confirmation={props.confirm} /> : null;
   const trailing =
-    props.trailing || confirm || props.actions?.length ? (
+    props.trailing || props.textAction || confirm || props.actions?.length ? (
       <View className="flex-row items-center gap-2">
         {props.actions?.map((action) => (
           <IconButton
@@ -191,6 +203,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
             onPress={action.onPress}
           />
         ))}
+        {props.textAction ? <Button tone="text" {...props.textAction} /> : null}
         {props.trailing}
         {confirm}
       </View>

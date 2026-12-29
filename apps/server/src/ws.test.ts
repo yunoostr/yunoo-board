@@ -245,6 +245,7 @@ import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
+import * as DesignFiles from "./design/DesignFiles.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";
@@ -1731,6 +1732,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AutomationHooks.AutomationHooks)({}),
   Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
   Layer.mock(BotMail.BotMail)({}),
+  Layer.mock(DesignFiles.DesignFiles)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),

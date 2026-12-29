@@ -23,8 +23,9 @@ export function SheetCloseButton(props: SheetCloseButtonProps) {
 export function SheetHeader(props: SheetHeaderProps) {
   const confirmation = props.confirm;
   const trailing =
-    props.trailing || confirmation ? (
+    props.trailing || props.textAction || confirmation ? (
       <View className="flex-row items-center gap-2">
+        {props.textAction ? <Button tone="text" {...props.textAction} /> : null}
         {props.trailing}
         {confirmation ? (
           <Button
