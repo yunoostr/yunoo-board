@@ -539,6 +539,55 @@ it.effect("tells why a step failed, and not what it was going to write", () =>
   ),
 );
 
+it.effect("a run a bot may not read says how it went and why, and nothing it was about", () =>
+  Effect.gen(function* () {
+    const why = "It comes from an app.";
+    const { layer } = yield* setUp(undefined, undefined, {
+      withheld: () => Effect.succeed(new Map([["hidden", why]])),
+      storeWithheld: Effect.succeed(why),
+    });
+    yield* Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const sql = yield* SqlClient.SqlClient;
+      const id = yield* owned;
+      const at = "2026-12-26T08:00:00.000Z";
+      const failure = { code: "missingState", name: "private name", said: "private words" };
+      const input = {
+        trigger: { key: "7", title: "private title", url: "https://tracker.test/private/7" },
+      };
+      for (const run of ["hidden", "shown"]) {
+        yield* sql`
+          INSERT INTO workflow_runs (run_id, workflow, version, engine_tag, idempotency_key, title,
+            status, detail, input_json, started_at, updated_at)
+          VALUES (${run}, ${Automations.workflowName(id)}, 1, 'tag', ${run}, 'private title',
+            'paused', 'private detail', ${JSON.stringify(input)}, ${at}, ${at})
+        `;
+        yield* sql`
+          INSERT INTO workflow_steps (run_id, name, kind, status, started_at, failure_json)
+          VALUES (${run}, 'tell', 'step', 'completed', ${at}, NULL),
+            (${run}, 'ask', 'step', 'failed', ${at}, ${JSON.stringify(failure)})
+        `;
+      }
+      const { entries } = yield* proposals.history(HUGO, id);
+      const line = (runId: string) =>
+        entries.find((entry) => entry.kind === "run" && entry.runId === runId);
+      assert.deepStrictEqual(line("hidden"), {
+        kind: "run",
+        runId: "hidden",
+        version: 1,
+        status: "paused",
+        startedAt: at,
+        endedAt: null,
+        resumesAt: null,
+        did: [{ step: "tell", type: "notify", count: 1 }],
+        failed: { step: "ask", tries: 1, failure: { code: "missingState" } },
+        detail: why,
+      });
+      assert.include(JSON.stringify(line("shown")), "private detail");
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a bot has an hour's worth of tries and changes, and others have their own", () =>
   withServer(() =>
     Effect.gen(function* () {
