@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import type { ThreadStructure } from "@yunoo/client-runtime/state/shell";
 import {
@@ -19,6 +19,7 @@ import {
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
+  type AtomCommandResult,
 } from "@yunoo/client-runtime/state/runtime";
 import { useRef, useState, type RefObject, type SetStateAction } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -276,6 +277,21 @@ function makePendingCustomAnswerSetter(input: {
   };
 }
 
+/** The host took this answer, or refused it because another one came first. */
+function questionIsClosed<A, E>(result: AtomCommandResult<A, E>): boolean {
+  return (
+    result._tag === "Success" ||
+    (!isAtomCommandInterrupted(result) && isClosedQuestionError(squashAtomCommandFailure(result)))
+  );
+}
+
+/** Says that a question closed before this answer. Nothing failed, so it is not an error. */
+function toastClosedQuestion(error: ReturnType<typeof squashAtomCommandFailure>): boolean {
+  if (!isClosedQuestionError(error)) return false;
+  toastManager.add({ type: "info", title: thrownErrorMessage(error, m) });
+  return true;
+}
+
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
@@ -495,17 +511,28 @@ export function usePendingThreadRequests(input: {
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThreadId,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
-        );
+        if (!toastClosedQuestion(error)) {
+          setThreadError(
+            activeThreadId,
+            thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
+          );
+        }
       }
       return result;
     };
-    return prepareAndRespond().finally(() => {
-      userInputResponsesInFlight.current.delete(responseKey);
-      setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
-    });
+    let closed = false;
+    return prepareAndRespond()
+      .then((result) => {
+        closed = result !== undefined && questionIsClosed(result);
+        return result;
+      })
+      .finally(() => {
+        // A closed question stays locked: its card can outlive the answer by a moment, and a
+        // second click would answer it again.
+        if (closed) return;
+        userInputResponsesInFlight.current.delete(responseKey);
+        setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+      });
   };
 
   const onDismissUserInput = async (requestId: RuntimeRequestId) => {
@@ -520,12 +547,16 @@ export function usePendingThreadRequests(input: {
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      setThreadError(
-        activeThreadId,
-        thrownErrorMessage(error, m) ?? m(msg("Failed to dismiss the question.")),
-      );
+      if (!toastClosedQuestion(error)) {
+        setThreadError(
+          activeThreadId,
+          thrownErrorMessage(error, m) ?? m(msg("Failed to dismiss the question.")),
+        );
+      }
     }
-    setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+    if (!questionIsClosed(result)) {
+      setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+    }
     return result;
   };
   const onDismissUserInputStable = useStableCallback(onDismissUserInput);
