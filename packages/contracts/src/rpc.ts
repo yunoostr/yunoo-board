@@ -2,6 +2,7 @@ import {
   DesignApplyInput,
   DesignApplyResult,
   DesignCopyVersionInput,
+  DesignBotsEvent,
   DesignError,
   DesignEvent,
   DesignReadVersionInput,
@@ -1028,6 +1029,7 @@ export const WS_METHODS = {
   designReadVersion: "design.readVersion",
   designRestoreVersion: "design.restoreVersion",
   designCopyVersion: "design.copyVersion",
+  designBots: "design.bots",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3851,6 +3853,13 @@ const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
   error: DesignRpcError,
 });
 
+const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
+  payload: Schema.Struct({}),
+  success: DesignBotsEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -4128,6 +4137,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignReadVersionRpc,
   WsDesignRestoreVersionRpc,
   WsDesignCopyVersionRpc,
+  WsDesignBotsRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

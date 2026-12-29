@@ -20,6 +20,7 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 
+import { DesignBotMarks } from "./cursor/DesignBots";
 import { useUnsentText } from "./useUnsentText";
 
 export interface DesignPageActions {
@@ -190,6 +191,7 @@ function PageRow({
           >
             <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{name}</span>
+            <DesignBotMarks elementId={page.id} />
           </button>
           {disabled ? null : (
             <span className="me-1 flex opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">

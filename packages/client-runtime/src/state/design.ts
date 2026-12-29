@@ -1,4 +1,5 @@
 import {
+  type DesignBotAtWork,
   type DesignElement,
   type DesignEvent,
   type DesignOperation,
@@ -9,12 +10,15 @@ import {
 import { patchDesignProps } from "@yunoo/shared/designElement";
 import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { runStream } from "../rpc/client.ts";
+import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
@@ -135,6 +139,24 @@ export function createDesignEnvironmentAtoms<R, E>(
   });
   return {
     file,
+    /** The bots at work in the server's designs. None once the connection is lost. */
+    bots: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:design:bots",
+      tag: WS_METHODS.designBots,
+      retryFailureOnNewSession: true,
+      transform: (events) =>
+        Stream.unwrap(
+          Effect.map(EnvironmentSupervisor, ({ session }) =>
+            Stream.merge(
+              Stream.map(events, ({ bots }) => bots),
+              SubscriptionRef.changes(session).pipe(
+                Stream.filter(Option.isNone),
+                Stream.map((): ReadonlyArray<DesignBotAtWork> => []),
+              ),
+            ),
+          ),
+        ),
+    }),
     apply: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:design:apply",
       tag: WS_METHODS.designApply,

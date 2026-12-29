@@ -3,9 +3,9 @@ import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as DesignFiles from "../../../design/DesignFiles.ts";
+import * as DesignGestures from "../../../design/DesignGestures.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as DesignGestures from "./DesignGestures.ts";
 
 /** In one call. Each is saved and shown on its own, so a stopped bot stops between two. */
 const MAX_CREATED = 20;

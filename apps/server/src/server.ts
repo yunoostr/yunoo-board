@@ -170,6 +170,7 @@ import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
+import * as DesignGestures from "./design/DesignGestures.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -788,7 +789,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provide(BotChildReports.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(
     DesignFiles.DesignFiles.pipe(Effect.flatMap((design) => design.start())),
-  ).pipe(Layer.provideMerge(DesignFiles.layer)),
+  ).pipe(Layer.provideMerge(DesignFiles.layer), Layer.provideMerge(DesignGestures.layer)),
   Layer.effectDiscard(ThreadQueue.ThreadQueue.pipe(Effect.flatMap((queue) => queue.start()))),
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),

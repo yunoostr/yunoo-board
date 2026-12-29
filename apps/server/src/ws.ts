@@ -182,6 +182,7 @@ import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
+import * as DesignGestures from "./design/DesignGestures.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -2012,6 +2013,7 @@ export const layerWsRpc = (
       const automationHistory = yield* AutomationHistory.AutomationHistory;
       const automationFix = yield* AutomationFix.AutomationFix;
       const designFiles = yield* DesignFiles.DesignFiles;
+      const designGestures = yield* DesignGestures.DesignGestures;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3495,6 +3497,7 @@ export const layerWsRpc = (
         [WS_METHODS.designReadVersion]: (input) => designFiles.readVersion(input),
         [WS_METHODS.designRestoreVersion]: (input) => designFiles.restoreVersion(input),
         [WS_METHODS.designCopyVersion]: (input) => designFiles.copyVersion(input),
+        [WS_METHODS.designBots]: () => designGestures.atWork.pipe(Stream.map((bots) => ({ bots }))),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,

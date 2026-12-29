@@ -17,6 +17,7 @@ import {
 } from "~/components/ui/empty";
 import { useEnvironmentScopeDenied } from "~/state/session";
 
+import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
@@ -117,30 +118,37 @@ function OpenDesign({
     );
   }
   return (
-    <DesignEditor
-      {...props}
-      design={history.shown}
-      readOnly={readOnly}
-      history={
-        hasVersions
-          ? {
-              button: <DesignHistoryButton history={history} />,
-              banner:
-                history.isPast && history.looking !== null ? (
-                  <DesignHistoryBanner version={history.looking} />
+    <DesignBotsProvider
+      environmentId={environmentId}
+      fileKey={fileKey}
+      // A bot draws in the present, not in the version that is shown.
+      elements={history.isPast ? null : design.elements}
+    >
+      <DesignEditor
+        {...props}
+        design={history.shown}
+        readOnly={readOnly}
+        history={
+          hasVersions
+            ? {
+                button: <DesignHistoryButton history={history} />,
+                banner:
+                  history.isPast && history.looking !== null ? (
+                    <DesignHistoryBanner version={history.looking} />
+                  ) : undefined,
+                panel: history.isOpen ? (
+                  <DesignHistoryPanel
+                    history={history}
+                    environmentId={environmentId}
+                    readOnly={readOnly}
+                    isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
+                  />
                 ) : undefined,
-              panel: history.isOpen ? (
-                <DesignHistoryPanel
-                  history={history}
-                  environmentId={environmentId}
-                  readOnly={readOnly}
-                  isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
-                />
-              ) : undefined,
-            }
-          : undefined
-      }
-    />
+              }
+            : undefined
+        }
+      />
+    </DesignBotsProvider>
   );
 }
 
