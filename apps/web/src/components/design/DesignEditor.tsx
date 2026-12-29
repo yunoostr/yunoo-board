@@ -17,7 +17,14 @@ import {
   MessageSquareTextIcon,
   MousePointer2Icon,
 } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import { Kbd } from "~/components/ui/kbd";
@@ -35,7 +42,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { isEditableFocused } from "~/lib/editableFocus";
-import { randomUUID } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 
 import { DESIGN_SIZE_CLASS, DesignCanvas, type DesignTool } from "./DesignCanvas";
 import {
@@ -71,6 +78,10 @@ export interface DesignEditorProps {
   readonly maximized: boolean;
   /** Absent where the panel already covers the conversation, as on a phone. */
   readonly onToggleMaximized: (() => void) | undefined;
+  /** Absent for a server that keeps no versions. With a banner, `design` is one of them. */
+  readonly history?:
+    | { readonly button: ReactNode; readonly banner?: ReactNode; readonly panel?: ReactNode }
+    | undefined;
 }
 
 const MIDDLE = { x: 0, y: 0 };
@@ -101,6 +112,7 @@ export function DesignEditor({
   readOnly,
   maximized,
   onToggleMaximized,
+  history,
 }: DesignEditorProps) {
   const gt = useGT();
   const canvas = useRef<HTMLDivElement>(null);
@@ -117,7 +129,8 @@ export function DesignEditor({
   const frames = onPage.filter(({ type }) => type === "frame");
   const selected = frames.find(({ id }) => id === selectedId) ?? null;
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
-  const canEdit = design !== null && file !== null && !readOnly && !isNewer;
+  const isPast = history?.banner !== undefined;
+  const canEdit = design !== null && file !== null && !readOnly && !isNewer && !isPast;
   // Before the file is there, the page it was last open on says where it was looked at.
   const cameraPageId = page?.id ?? shownPageId;
   const camera = cameraPageId === null ? null : designCamera(`${environmentId}:${cameraPageId}`);
@@ -281,6 +294,7 @@ export function DesignEditor({
           onShowSelected={showSelected}
           focusAfter={canvas}
         />
+        {history?.button}
         {onToggleMaximized === undefined ? null : (
           <Button
             size="sm"
@@ -297,18 +311,24 @@ export function DesignEditor({
           </Button>
         )}
       </header>
-      <div className="flex min-h-0 flex-1">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1",
+          history?.panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
+        )}
+      >
         <aside className="@min-[60rem]/design:block hidden w-58 shrink-0 overflow-y-auto border-border border-e">
           <DesignPages {...pagesProps} />
         </aside>
-        <div className="relative min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">
+        <div className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50">
+          {history?.banner}
           <DesignCanvas
             key={page?.id ?? "loading"}
             ref={canvas}
             camera={page === null ? null : camera}
             frames={frames}
             selected={selected}
-            tool={tool}
+            tool={isPast ? "hand" : tool}
             size={size}
             onResize={setSize}
             onSelect={setSelectedId}
@@ -341,7 +361,7 @@ export function DesignEditor({
             </p>
           ) : null}
           <div className="pointer-events-none absolute inset-x-2 bottom-4 flex justify-center">
-            {readOnly || isNewer ? (
+            {isPast ? null : readOnly || isNewer ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">
                 {isNewer
                   ? gt`A newer version of Yunoo made this design. Update this server to change it.`
@@ -381,19 +401,21 @@ export function DesignEditor({
             )}
           </div>
         </div>
-        <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
-          {selected === null ? (
-            <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
-          ) : (
-            <section aria-label={gt`Frame`} className="flex flex-col gap-3 p-4">
-              <h2 className="flex items-center gap-2 font-medium text-sm">
-                <FrameIcon className="size-4 text-muted-foreground" />
-                <T>Frame</T>
-              </h2>
-              <FrameFields frame={selected} disabled={!canEdit} onChange={changeFrame} />
-            </section>
-          )}
-        </aside>
+        {history?.panel ?? (
+          <aside className="@min-[60rem]/design:block hidden w-65 shrink-0 overflow-y-auto border-border border-s">
+            {selected === null ? (
+              <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
+            ) : (
+              <section aria-label={gt`Frame`} className="flex flex-col gap-3 p-4">
+                <h2 className="flex items-center gap-2 font-medium text-sm">
+                  <FrameIcon className="size-4 text-muted-foreground" />
+                  <T>Frame</T>
+                </h2>
+                <FrameFields frame={selected} disabled={!canEdit} onChange={changeFrame} />
+              </section>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

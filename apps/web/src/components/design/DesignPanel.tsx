@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  DESIGN_FORMAT,
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
@@ -18,7 +19,9 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 
 import type { DesignAvailability } from "./designAvailability";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
+import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
 import { useDesignFile } from "./useDesignFile";
+import { useDesignHistory, useDesignVersionsKnown } from "./useDesignHistory";
 
 export interface DesignPanelProps extends Pick<
   DesignEditorProps,
@@ -77,6 +80,7 @@ export function DesignPanel({
         fileKey={fileKey}
         design={null}
         readOnly={false}
+        history={{ button: <DesignHistoryButton history={null} /> }}
       />
     );
   }
@@ -99,6 +103,9 @@ function OpenDesign({
 }) {
   const gt = useGT();
   const design = useDesignFile(props.environmentId, target);
+  const { environmentId, fileKey } = props;
+  const history = useDesignHistory({ environmentId, target, fileKey, design });
+  const hasVersions = useDesignVersionsKnown(environmentId);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
   if (design.error !== null) {
     return (
@@ -109,7 +116,32 @@ function OpenDesign({
       />
     );
   }
-  return <DesignEditor {...props} design={design} readOnly={readOnly} />;
+  return (
+    <DesignEditor
+      {...props}
+      design={history.shown}
+      readOnly={readOnly}
+      history={
+        hasVersions
+          ? {
+              button: <DesignHistoryButton history={history} />,
+              banner:
+                history.isPast && history.looking !== null ? (
+                  <DesignHistoryBanner version={history.looking} />
+                ) : undefined,
+              panel: history.isOpen ? (
+                <DesignHistoryPanel
+                  history={history}
+                  environmentId={environmentId}
+                  readOnly={readOnly}
+                  isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
+                />
+              ) : undefined,
+            }
+          : undefined
+      }
+    />
+  );
 }
 
 function DesignNotice({
