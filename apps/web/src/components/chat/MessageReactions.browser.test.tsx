@@ -9,16 +9,15 @@ import {
   type ResponseContextRecord,
 } from "@yunoo/contracts";
 import type { LegendListRef } from "@legendapp/list/react";
-import { Atom, AsyncResult } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
 import { createRef, type ComponentProps } from "react";
-import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { render } from "../../../test/render";
-import { environmentThreadDetails } from "../../state/threads";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 type TimelineProps = ComponentProps<typeof MessagesTimeline>;
@@ -35,6 +34,22 @@ vi.mock(import("@yunoo/client-runtime/state/runtime"), async (original) => ({
     return sent.answer();
   }) as never,
 }));
+type ReactionsByMessage = ReadonlyMap<MessageId, ReadonlyArray<MessageReaction>>;
+const { messageReactionsAtom } = await vi.hoisted(async () => {
+  const { Atom } = await import("effect/reactivity");
+  const noReactions: ReactionsByMessage = new Map();
+  return { messageReactionsAtom: Atom.keepAlive(Atom.make(noReactions)) };
+});
+vi.mock(import("../../state/threads"), async (original) => {
+  const threads = await original();
+  return {
+    ...threads,
+    environmentThreadDetails: {
+      ...threads.environmentThreadDetails,
+      messageReactionsAtom: () => messageReactionsAtom,
+    },
+  };
+});
 const quoted = vi.hoisted(() => ({
   held: true as boolean | null,
   threads: {} as Record<string, object>,
@@ -96,17 +111,13 @@ function setup() {
   sent.answer = () => new Promise(() => {});
   quoted.held = true;
   quoted.threads = {};
-  const reactions = Atom.make(
-    new Map<MessageId, ReadonlyArray<MessageReaction>>() as ReadonlyMap<
-      MessageId,
-      ReadonlyArray<MessageReaction>
-    >,
-  ).pipe(Atom.keepAlive);
-  const spy = vi.spyOn(environmentThreadDetails, "messageReactionsAtom").mockReturnValue(reactions);
-  onTestFinished(() => spy.mockRestore());
+  appAtomRegistry.set(messageReactionsAtom, new Map());
   return {
     receive: (messageId: string, ...kinds: ReadonlyArray<MessageReactionKind>) =>
-      appAtomRegistry.set(reactions, new Map([[MessageId.make(messageId), kinds.map(reaction)]])),
+      appAtomRegistry.set(
+        messageReactionsAtom,
+        new Map([[MessageId.make(messageId), kinds.map(reaction)]]),
+      ),
   };
 }
 
