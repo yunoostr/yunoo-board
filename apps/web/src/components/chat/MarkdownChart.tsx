@@ -29,14 +29,22 @@ const VALUE_TEXT = "fill-foreground text-sm font-medium tabular-nums";
 const LABEL_TEXT = "fill-muted-foreground text-xs tabular-nums";
 const PLOT_HEIGHT = 132;
 const BAR_GAP = 2;
+/** In rem: with less than this, bars or a line say nothing next to their values. */
+const MIN_DRAWING_WIDTH = 4;
 
 type FormatNumber = (number: ChartNumber) => string;
 
-/** The room a text needs, estimated on the wide side so that labels never touch. */
+const NARROW_CHARACTER = /[ \u00a0\u202f.,:;'|!()ijlrtf]/;
+const WIDE_CHARACTER = /[mwMW@%\u2010-\u2e7f]/;
+
+/** The room a text needs, estimated on the wide side so that texts are neither cut nor touching. */
 function textWidth(text: string, fontSize: number): number {
   let width = 0;
   for (const character of text) {
-    width += character > "\u10ff" ? 1.05 : /[A-Z@%]/.test(character) ? 0.82 : 0.66;
+    if (NARROW_CHARACTER.test(character)) width += 0.42;
+    else if (WIDE_CHARACTER.test(character)) width += 1;
+    else if (character > "\u10ff") width += 1.05;
+    else width += /[A-Z]/.test(character) ? 0.78 : 0.66;
   }
   return width * fontSize;
 }
@@ -92,17 +100,51 @@ function barScale(plot: ChartPlot) {
   return { min, span: max - min || 1 };
 }
 
-/** Upright bars when every value and label has room; lying ones otherwise. */
-function Bars(props: DrawingProps) {
-  const { plot, width, rem, format } = props;
+type BarPlan =
+  | { readonly kind: "columns"; readonly slot: number; readonly barWidth: number }
+  | {
+      readonly kind: "rows";
+      readonly labels: "beside" | "above";
+      readonly values: "tip" | "above";
+      /** The bars' span. */
+      readonly left: number;
+      readonly right: number;
+    };
+
+/** What the values written past the bars' tips on one side need. */
+const valueRoom = (texts: readonly string[], rem: number) =>
+  texts.length > 0 ? widest(texts, 0.875 * rem) + 8 : 0;
+
+/** The first arrangement where every value and label shows whole, or null when none does. */
+function planBars({ plot, width, rem, format }: DrawingProps): BarPlan | null {
   const slot = width / plot.labels.length;
   const count = plot.series.length;
   const barWidth = Math.min(3.5 * rem, (slot - 8 - (count - 1) * BAR_GAP) / count);
-  const values = plot.series.flatMap((series) => series.values.map(format));
-  const valueRoom = count === 1 ? slot - 6 : barWidth + BAR_GAP - 4;
-  const upright =
-    widest(values, 0.875 * rem) <= valueRoom && widest(plot.labels, 0.75 * rem) <= slot - 8;
-  return upright ? <Columns {...props} slot={slot} barWidth={barWidth} /> : <Rows {...props} />;
+  const numbers = plot.series.flatMap((series) => series.values);
+  const valueWidth = widest(numbers.map(format), 0.875 * rem);
+  const labelWidth = widest(plot.labels, 0.75 * rem);
+  if (valueWidth <= (count === 1 ? slot - 6 : barWidth - 2) && labelWidth <= slot - 8) {
+    return { kind: "columns", slot, barWidth };
+  }
+  const start = valueRoom(numbers.filter((number) => number.value < 0).map(format), rem);
+  const end = valueRoom(numbers.filter((number) => number.value >= 0).map(format), rem);
+  const room = width - start - end - MIN_DRAWING_WIDTH * rem;
+  const beside = labelWidth + 12;
+  if (beside <= width * 0.35 && beside <= room) {
+    return {
+      kind: "rows",
+      labels: "beside",
+      values: "tip",
+      left: beside + start,
+      right: width - end,
+    };
+  }
+  if (labelWidth > width) return null;
+  if (room >= 0) {
+    return { kind: "rows", labels: "above", values: "tip", left: start, right: width - end };
+  }
+  if (valueWidth > width) return null;
+  return { kind: "rows", labels: "above", values: "above", left: 0, right: width };
 }
 
 function Columns({
@@ -110,9 +152,8 @@ function Columns({
   width,
   rem,
   format,
-  slot,
-  barWidth,
-}: DrawingProps & { readonly slot: number; readonly barWidth: number }) {
+  plan: { slot, barWidth },
+}: DrawingProps & { readonly plan: Extract<BarPlan, { kind: "columns" }> }) {
   const { min, span } = barScale(plot);
   const top = 1.5 * rem;
   const bottom = top + PLOT_HEIGHT + (min < 0 ? 1.5 * rem : 0);
@@ -161,25 +202,22 @@ function Columns({
   );
 }
 
-/** What the values written past the bars' tips on one side need. */
-const valueRoom = (texts: readonly string[], rem: number) =>
-  texts.length > 0 ? widest(texts, 0.875 * rem) + 8 : 0;
-
-function Rows({ plot, width, rem, format }: DrawingProps) {
+function Rows({
+  plot,
+  width,
+  rem,
+  format,
+  plan,
+}: DrawingProps & { readonly plan: Extract<BarPlan, { kind: "rows" }> }) {
   const { min, span } = barScale(plot);
   const count = plot.series.length;
-  const numbers = plot.series.flatMap((series) => series.values);
-  const negativeRoom = valueRoom(numbers.filter((number) => number.value < 0).map(format), rem);
-  const positiveRoom = valueRoom(numbers.filter((number) => number.value >= 0).map(format), rem);
-  const labelWidth = widest(plot.labels, 0.75 * rem) + 12;
-  // Long labels go on their own line above the bar instead of being cut.
-  const beside = labelWidth <= width * 0.35;
-  const left = (beside ? labelWidth : 0) + negativeRoom;
-  const right = Math.max(left + 24, width - positiveRoom);
+  const { left, right } = plan;
+  const beside = plan.labels === "beside";
   const x = (value: number) => left + ((value - min) / span) * (right - left);
   const thickness = (count === 1 ? 1 : 0.875) * rem;
   const labelHeight = beside ? 0 : 1.25 * rem;
-  const bars = count * thickness + (count - 1) * BAR_GAP;
+  const valueHeight = plan.values === "above" ? 1.25 * rem : 0;
+  const bars = count * (valueHeight + thickness) + (count - 1) * BAR_GAP;
   const gap = 0.625 * rem;
   const pitch = labelHeight + bars + gap;
   const height = pitch * plot.labels.length;
@@ -197,17 +235,20 @@ function Rows({ plot, width, rem, format }: DrawingProps) {
             >
               {label}
             </text>
-            {/* Beside the bars only: a line through every row would cross the labels above them. */}
-            <line
-              x1={x(0)}
-              x2={x(0)}
-              y1={top + labelHeight}
-              y2={top + labelHeight + bars + (beside && index < plot.labels.length - 1 ? gap : 0)}
-              className="stroke-border"
-            />
+            {/* Beside the bars only, so that it crosses no text above them. */}
+            {valueHeight > 0 ? null : (
+              <line
+                x1={x(0)}
+                x2={x(0)}
+                y1={top + labelHeight}
+                y2={top + labelHeight + bars + (beside && index < plot.labels.length - 1 ? gap : 0)}
+                className="stroke-border"
+              />
+            )}
             {plot.series.map((series, seriesIndex) => {
               const number = series.values[index]!;
-              const start = top + labelHeight + seriesIndex * (thickness + BAR_GAP);
+              const start =
+                top + labelHeight + valueHeight + seriesIndex * (valueHeight + thickness + BAR_GAP);
               const tip = x(number.value);
               const negative = number.value < 0;
               return (
@@ -219,10 +260,23 @@ function Rows({ plot, width, rem, format }: DrawingProps) {
                     transform="matrix(0 1 1 0 0 0)"
                     className={SERIES[seriesIndex]?.fill}
                   />
+                  {valueHeight > 0 ? (
+                    <line
+                      x1={x(0)}
+                      x2={x(0)}
+                      y1={start}
+                      y2={start + thickness}
+                      className="stroke-border"
+                    />
+                  ) : null}
                   <text
-                    x={negative ? tip - 6 : tip + 6}
-                    y={start + thickness / 2 + 0.31 * rem}
-                    textAnchor={negative ? "end" : "start"}
+                    {...(valueHeight > 0
+                      ? { x: 0, y: start - 0.3 * rem }
+                      : {
+                          x: negative ? tip - 6 : tip + 6,
+                          y: start + thickness / 2 + 0.31 * rem,
+                          textAnchor: negative ? "end" : "start",
+                        })}
                     className={VALUE_TEXT}
                   >
                     {format(number)}
@@ -237,22 +291,46 @@ function Rows({ plot, width, rem, format }: DrawingProps) {
   );
 }
 
-function Lines({ plot, width, rem, format }: DrawingProps) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const last = plot.labels.length - 1;
-  const ticks = chartTicks(
-    plot.series.flatMap((series) => series.values.map((number) => number.value)),
-  );
+/** The room for a line and its texts, or null when they do not all show whole. */
+function planLine({ plot, width, rem, format }: DrawingProps) {
+  const numbers = plot.series.flatMap((series) => series.values);
+  const ticks = chartTicks(numbers.map((number) => number.value));
   const tickTexts = ticks.map(format);
-  const low = ticks[0]!.value;
-  const high = ticks.at(-1)!.value;
   const axis = widest(tickTexts, 0.75 * rem) + 8;
-  const single = plot.series.length === 1 ? plot.series[0]!.values : null;
-  const room = single ? widest(single.map(format), 0.875 * rem) + 8 : 0;
-  const labelled = single !== null && room <= (width - axis - room) / last;
+  const labelRoom = widest(plot.labels, 0.75 * rem);
+  const room = valueRoom(numbers.map(format), rem);
+  if (
+    width - axis - 16 < MIN_DRAWING_WIDTH * rem ||
+    labelRoom > width ||
+    // The legend writes a value after its color.
+    room + 1.25 * rem > width
+  ) {
+    return null;
+  }
+  const last = plot.labels.length - 1;
+  const labelled = plot.series.length === 1 && room <= (width - axis - room) / last;
   // Room for half of the first and last values, so that none covers the axis.
   const inset = labelled ? room / 2 : 8;
-  const slot = Math.max(1, (width - axis - 2 * inset) / last);
+  const slot = (width - axis - 2 * inset) / last;
+  return { kind: "line", ticks, tickTexts, axis, labelRoom, labelled, inset, slot } as const;
+}
+
+type LinePlan = NonNullable<ReturnType<typeof planLine>>;
+
+function Lines({
+  plot,
+  width,
+  rem,
+  format,
+  plan,
+}: DrawingProps & {
+  readonly plan: LinePlan;
+}) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const { ticks, tickTexts, axis, labelRoom, labelled, inset, slot } = plan;
+  const last = plot.labels.length - 1;
+  const low = ticks[0]!.value;
+  const high = ticks.at(-1)!.value;
   const x = (index: number) => axis + inset + slot * index;
   // Keeps a centered text inside the drawing.
   const centered = (index: number, textRoom: number) =>
@@ -262,7 +340,6 @@ function Lines({ plot, width, rem, format }: DrawingProps) {
   const y = (value: number) => top + ((high - value) / (high - low)) * PLOT_HEIGHT;
   // Too many values to write them all: the line above the drawing gives those of one point.
   const shown = Math.min(picked ?? last, last);
-  const labelRoom = widest(plot.labels, 0.75 * rem);
   const labelStep = Math.max(1, Math.ceil((labelRoom * 1.5 + 12) / slot));
   const pick = (event: PointerEvent<SVGSVGElement>) => {
     const offset = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -350,7 +427,7 @@ function Lines({ plot, width, rem, format }: DrawingProps) {
           </g>
         ))}
         {labelled
-          ? single.map((number, index) => {
+          ? plot.series[0]!.values.map((number, index) => {
               const text = format(number);
               return (
                 <text
@@ -407,7 +484,7 @@ function Legend({
             <span className={cn("size-2 shrink-0 rounded-xs", SERIES[index]?.swatch)} />
             {series.name}
             {children ? (
-              <span className="font-medium text-foreground tabular-nums">
+              <span className="font-medium whitespace-nowrap text-foreground tabular-nums">
                 {children(series.values)}
               </span>
             ) : null}
@@ -418,7 +495,20 @@ function Legend({
   );
 }
 
-function PlotFigure({ plot }: { plot: ChartPlot }) {
+function PlotDrawing(props: DrawingProps & { readonly plan: BarPlan | LinePlan }) {
+  const { plan, ...drawing } = props;
+  switch (plan.kind) {
+    case "line":
+      return <Lines {...drawing} plan={plan} />;
+    case "columns":
+      return <Columns {...drawing} plan={plan} />;
+    case "rows":
+      return <Rows {...drawing} plan={plan} />;
+  }
+}
+
+/** The drawing, or `table` where there is no room for one that shows every amount whole. */
+function PlotFigure({ plot, table }: { plot: ChartPlot; table: ReactNode }) {
   const locale = useFormattingLocale();
   const [box, setBox] = useState<{ width: number; rem: number } | null>(null);
   const measure = (element: HTMLDivElement | null) => {
@@ -439,15 +529,29 @@ function PlotFigure({ plot }: { plot: ChartPlot }) {
       maximumFractionDigits: decimals,
     });
   const drawing = box && box.width > 0 ? { plot, ...box, format } : null;
+  const plan = drawing && (plot.type === "bar" ? planBars(drawing) : planLine(drawing));
   return (
-    // The hidden table says the same to screen readers and to a copy.
     // The width counts only where the text sets the width, as in a person's message bubble, so that
-    // a short title does not squeeze the drawing. Elsewhere the drawing fills its container.
-    <div aria-hidden dir="ltr" className="w-[min(18rem,60vw)] max-w-full min-w-full select-none">
-      {plot.type === "bar" && plot.series.length > 1 ? <Legend plot={plot} /> : null}
-      <div ref={measure}>
-        {drawing ? plot.type === "bar" ? <Bars {...drawing} /> : <Lines {...drawing} /> : null}
-      </div>
+    // a short title does not squeeze the drawing. Elsewhere this fills its container. Its content
+    // has no say in the width, or a table and a drawing could take turns.
+    <div ref={measure} className="w-[min(18rem,60vw)] max-w-full min-w-full contain-inline-size">
+      {drawing && !plan ? (
+        <MarkdownTable>{table}</MarkdownTable>
+      ) : (
+        <>
+          {drawing && plan ? (
+            // The hidden table says the same to screen readers and to a copy.
+            <div aria-hidden dir="ltr" className="select-none">
+              {plot.type === "bar" && plot.series.length > 1 ? <Legend plot={plot} /> : null}
+              <PlotDrawing {...drawing} plan={plan} />
+            </div>
+          ) : null}
+          {/* Not sr-only: a copy leaves that class out, and this is where it finds the figures. */}
+          <div className="absolute top-0 size-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]">
+            <table>{table}</table>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -507,15 +611,7 @@ export function MarkdownChart({ code, children }: { code: string; children: Reac
           </figcaption>
         )}
         {chart.plot ? (
-          <>
-            <PlotFigure plot={chart.plot} />
-            {/* Not sr-only: a copy leaves that class out, and this is where it finds the figures. */}
-            <div className="absolute top-0 size-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]">
-              <table>
-                <ChartTableContent chart={chart} />
-              </table>
-            </div>
-          </>
+          <PlotFigure plot={chart.plot} table={<ChartTableContent chart={chart} />} />
         ) : (
           <MarkdownTable>
             <ChartTableContent chart={chart} />

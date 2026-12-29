@@ -770,6 +770,49 @@ describe("ChatMarkdown copy", () => {
     window.getSelection()!.removeAllRanges();
   });
 
+  // The widths a person's message bubble gives a chart at 320, 390 and 820 px.
+  it.each([192, 234, 288])("never cuts a chart's amounts at %i px", async (width) => {
+    const amounts = ["1250000", "999999999", "25000000000", "999999999999999"];
+    const text = ["bar", "line"]
+      .flatMap((type) =>
+        amounts.flatMap((amount) => [
+          `title: One\ntype: ${type}\nMonth | Balance\nRevenue | ${amount}\nExpenses | -${amount}`,
+          `title: Two\ntype: ${type}\nMonth | In | Out\nNov. | ${amount} | -${amount}\nDec. | 1 | -1`,
+        ]),
+      )
+      .map((chart) => `\`\`\`chart\n${chart}\n\`\`\``)
+      .join("\n\n");
+    await using screen = await render(
+      <div style={{ width }}>
+        <ChatMarkdown cwd={undefined} text={text} />
+      </div>,
+    );
+    await vi.waitFor(() => expect(screen.container.querySelector("figure svg")).not.toBeNull());
+    const figures = [...screen.container.querySelectorAll("figure")];
+    expect(figures).toHaveLength(16);
+    for (const figure of figures) {
+      const bounds = figure.getBoundingClientRect();
+      const boxes = [...figure.querySelectorAll("svg text")].map((node) => ({
+        text: node.textContent,
+        box: node.getBoundingClientRect(),
+      }));
+      // Without a drawing, the figures show as a table, which scrolls.
+      if (boxes.length === 0) expect(figure.querySelector("table")).toBeVisible();
+      for (const [index, { text: shown, box }] of boxes.entries()) {
+        expect(box.left, shown).toBeGreaterThanOrEqual(bounds.left - 1);
+        expect(box.right, shown).toBeLessThanOrEqual(bounds.right + 1);
+        for (const other of boxes.slice(index + 1)) {
+          const apart =
+            box.right <= other.box.left + 1 ||
+            other.box.right <= box.left + 1 ||
+            // Line boxes are taller than their digits.
+            Math.abs(box.top - other.box.top) >= 11;
+          expect(apart, `${shown} and ${other.text}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it("copies part of inline code without prose escapes", async () => {
     setup();
     await using screen = await renderText("Read `items[0]*_x` and a*b*c.");
