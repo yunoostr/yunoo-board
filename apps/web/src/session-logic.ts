@@ -1,3 +1,4 @@
+import { appCallCard } from "@yunoo/client-runtime/state/app-call-approval";
 import type { ThreadStructure, ThreadStructureRuntime } from "@yunoo/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/models";
@@ -31,6 +32,7 @@ import {
 } from "@yunoo/shared/toolOutput";
 import {
   contextCompactionLabel,
+  systemNoticeText,
   workEntryIndicatesToolFailure,
 } from "@yunoo/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@yunoo/client-runtime/state/thread-checkpoints";
@@ -484,7 +486,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeText(item, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {
@@ -540,7 +542,10 @@ function projectedWorkEntry(
       return {
         ...common,
         label: title ?? resolve(msg("Approval requested")),
-        detail: item.prompt ?? item.requestKind,
+        // The prompt of a bot's call to an app is the text older clients show, in English.
+        detail: item.appCall
+          ? appCallCard(item.appCall, resolve).title
+          : (item.prompt ?? item.requestKind),
         toolData: item,
       };
     case "user_input_request":

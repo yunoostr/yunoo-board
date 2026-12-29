@@ -196,6 +196,7 @@ function buildThreadInboxItems(
         worktreePath: thread.worktreePath,
         runtimeMode: thread.runtimeMode,
         options: approval?.options ?? [],
+        ...(approval?.appCall === undefined ? {} : { appCall: approval.appCall }),
         projectRules: approval?.projectRules ?? null,
       });
     }

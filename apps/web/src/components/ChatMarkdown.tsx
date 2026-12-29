@@ -176,11 +176,7 @@ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { projectEnvironment } from "../state/projects";
 import { filesystemEnvironment } from "../state/filesystem";
 import {
-  findAgentDirectoryMatch,
-  needsWorkspaceBasenameLookup,
-  pickProjectLinkMatch,
-  pickWorkspaceLinkMatch,
-  WORKSPACE_BASENAME_LOOKUP_LIMIT,
+  findWorkspaceLinkMatch,
   workspaceLinkLookupQuery,
 } from "@yunoo/client-runtime/workspace-basename-lookup";
 import { resolvePullRequestPreviewTarget } from "@yunoo/client-runtime/change-request-links";
@@ -223,6 +219,8 @@ import { matchInlineSkills } from "@yunoo/shared/inlineSkills";
 import { collectComposerModelMentions } from "@yunoo/client-runtime/composer-model-mentions";
 import { collectComposerBotMentions } from "../composer-bot-mentions";
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
+import { MarkdownChart } from "./chat/MarkdownChart";
+import { CHART_FENCE_LANGUAGE } from "./chat/MarkdownChart.logic";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
 import { MarkdownTable } from "./chat/MarkdownTable";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
@@ -919,67 +917,29 @@ function useChatMarkdownState(
     ) {
       return null;
     }
-    const query = workspaceLinkLookupQuery(workspaceRelativePath, cwd);
-    if (query === null) return null;
-    const basenameLookup = needsWorkspaceBasenameLookup(workspaceRelativePath);
-    // Search can be truncated or still scanning, so it cannot rule out the literal
-    // path. A path with a folder opens as written whenever it exists.
-    if (!basenameLookup) {
-      const metadata = await getFilesystemMetadata({
-        environmentId,
-        input: { paths: [resolveWorkspaceFilePath(workspaceRelativePath, cwd)] },
-      });
-      if (metadata._tag !== "Success" || metadata.value.entries[0] !== null) return null;
-    }
-    const searchRoot = async (root: string) => {
-      const rootQuery = workspaceLinkLookupQuery(workspaceRelativePath, root);
-      if (rootQuery === null) return { root, entries: [] };
-      const result = await searchProjectEntries({
-        environmentId,
-        input: {
-          cwd: root,
-          query: rootQuery,
-          limit: WORKSPACE_BASENAME_LOOKUP_LIMIT,
-          kind: "file",
-        },
-      });
-      return { root, entries: result._tag === "Success" ? result.value.entries : [] };
-    };
-    const own = await searchRoot(cwd);
-    const ownMatch = pickWorkspaceLinkMatch(workspaceRelativePath, cwd, own.entries);
-    if (ownMatch !== null) return ownMatch;
     const threadProjectId = threadRef ? readThreadShell(threadRef)?.projectId : undefined;
-    const otherRoots = projects.flatMap((project) =>
-      project.environmentId === environmentId &&
-      project.id !== threadProjectId &&
-      project.workspaceRoot !== cwd
-        ? [project.workspaceRoot]
-        : [],
-    );
-    const agentRoots = (agentDirectories?.() ?? []).filter((root) => root !== cwd);
-    if (otherRoots.length === 0 && agentRoots.length === 0) return null;
-    // Another project's file never replaces a thread-local file the search missed.
-    if (basenameLookup) {
-      const metadata = await getFilesystemMetadata({
-        environmentId,
-        input: { paths: [resolveWorkspaceFilePath(workspaceRelativePath, cwd)] },
-      });
-      if (metadata._tag !== "Success" || metadata.value.entries[0] !== null) return null;
-    }
-    const projectSearches = await Promise.all(otherRoots.map(searchRoot));
-    const projectMatch = pickProjectLinkMatch(workspaceRelativePath, [own, ...projectSearches]);
-    if (projectMatch !== null || agentRoots.length === 0) return projectMatch;
-    // An unresolved project lookup falls back to the agent's working directories.
-    const agentPaths = agentRoots.map((root) =>
-      resolveWorkspaceFilePath(workspaceRelativePath, root),
-    );
-    const metadata = await getFilesystemMetadata({ environmentId, input: { paths: agentPaths } });
-    if (metadata._tag !== "Success") return null;
-    const literal = agentPaths.find((_, index) => metadata.value.entries[index]?.kind === "file");
-    if (literal !== undefined || !basenameLookup) {
-      return literal ?? null;
-    }
-    return findAgentDirectoryMatch(workspaceRelativePath, agentRoots, searchRoot);
+    return findWorkspaceLinkMatch({
+      relativePath: workspaceRelativePath,
+      cwd,
+      otherProjectRoots: projects.flatMap((project) =>
+        project.environmentId === environmentId &&
+        project.id !== threadProjectId &&
+        project.workspaceRoot !== cwd
+          ? [project.workspaceRoot]
+          : [],
+      ),
+      agentDirectories: () => agentDirectories?.() ?? [],
+      readKinds: async (paths) => {
+        const metadata = await getFilesystemMetadata({ environmentId, input: { paths } });
+        return metadata._tag === "Success"
+          ? metadata.value.entries.map((entry) => entry?.kind ?? null)
+          : null;
+      },
+      searchEntries: async (input) => {
+        const result = await searchProjectEntries({ environmentId, input });
+        return result._tag === "Success" ? result.value.entries : [];
+      },
+    });
   };
   const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
     if (!threadRef) return;
@@ -2000,7 +1960,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </PreviewableMarkdownFence>
       );
     }
-    return (
+    const plainBlock = (
       <MarkdownCodeBlock
         code={codeBlock.code}
         language={language}
@@ -2016,6 +1976,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
         {highlightedCode}
       </MarkdownCodeBlock>
     );
+    // An unclosed fence, still being written or cut short, could end in half a number.
+    if (language === CHART_FENCE_LANGUAGE && isClosedCodeFence(node, text, codeBlock.code)) {
+      return <MarkdownChart code={codeBlock.code}>{plainBlock}</MarkdownChart>;
+    }
+    return plainBlock;
   },
 } satisfies MarkdownComponents;
 

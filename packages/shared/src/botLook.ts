@@ -55,3 +55,18 @@ export const keepBotLook = (current: BotPicture, next: BotYunooPicture): BotYuno
     },
   };
 };
+
+/**
+ * What to save when a person changes parts of the look of `current`. Only those are named: the
+ * others, one this version cannot draw included, stay as they are.
+ */
+export const changeBotLook = (
+  current: BotYunooPicture,
+  change: Partial<BotLook>,
+): BotYunooPicture => ({
+  ...botPictureOf({
+    color: change.color ?? current.color,
+    accessory: change.accessory ?? current.accessory,
+  }),
+  look: change,
+});

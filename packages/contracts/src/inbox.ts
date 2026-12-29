@@ -12,6 +12,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { AppCallApproval } from "./apps.ts";
 import { BotId, BotMessage, BotMessageId } from "./bots.ts";
 import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
 import {
@@ -131,6 +132,8 @@ export const InboxApprovalItem = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   runtimeMode: RuntimeMode,
   options: Schema.Array(ProviderApprovalOption),
+  /** Set when a bot asks to use an app; `command` is the same in one text. */
+  appCall: Schema.optionalKey(AppCallApproval),
   /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */
   projectRules: Schema.NullOr(ProviderApprovalProjectRules).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
