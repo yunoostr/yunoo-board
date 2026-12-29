@@ -194,7 +194,7 @@ export const FIGURE_GLEAM_STROKE = {
   strokeLinecap: "round",
 } as const;
 
-/** The status badge of a figure or a photo: smaller on a large one, still against the bottom right corner. */
+/** The status badge of a figure or a photo: smaller on a large one, still in the bottom right corner. */
 export const figureBadge = (size: number) => {
   const scale = size >= LARGE_SIZE ? 0.72 : 1;
   const gap = size >= LARGE_SIZE ? 4.5 : 6;

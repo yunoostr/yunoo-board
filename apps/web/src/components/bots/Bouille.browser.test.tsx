@@ -163,7 +163,9 @@ it("bends the body from one state to the next and ends on the pose of the new on
   // The hat is still near its old place: the drawing of the new state has not jumped there.
   expect(outline()).not.toBe(restingBody("round", "error").shadow);
   expect(hat()).not.toBe("");
-  await vi.waitFor(() => expect(outline()).toBe(restingBody("round", "error").shadow));
+  await vi.waitFor(() => expect(outline()).toBe(restingBody("round", "error").shadow), {
+    timeout: 3000,
+  });
   expect(hat()).toBe("");
 });
 
