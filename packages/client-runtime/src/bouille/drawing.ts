@@ -1,16 +1,6 @@
-/** Every accessory a client can draw; a bot's own is one of `YUNOO_ACCESSORIES`. */
-export const BOUILLE_ACCESSORIES = [
-  "glasses",
-  "headphones",
-  "hardhat",
-  "magnifier",
-  "beret",
-  "flask",
-  "tag",
-  "pencil",
-  "cap",
-  "none",
-] as const;
+import { BOT_ACCESSORIES } from "@yunoo/contracts";
+
+export const BOUILLE_ACCESSORIES = BOT_ACCESSORIES;
 export type BouilleAccessory = (typeof BOUILLE_ACCESSORIES)[number];
 
 export const BOUILLE_STATES = ["idle", "working", "waiting", "done", "error"] as const;
@@ -162,7 +152,8 @@ export const ACCESSORY_SHAPES = {
       },
     },
   ],
-  // Only drawn on the sculpted figure (figure.ts), which the phone does not use yet.
+  // Only drawn on the sculpted figure (figure.ts). The phone, which does not use it yet, shows the
+  // nearest accessory above.
   flask: [],
   tag: [],
   pencil: [],

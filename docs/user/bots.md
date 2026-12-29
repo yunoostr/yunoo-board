@@ -13,7 +13,7 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
 - **Color**: one of eight.
-- **Accessory**: headphones, glasses, hard hat or beret. One is drawn at random when the page opens, and you can pick another. A bot keeps its accessory until you change it.
+- **Accessory**: glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none. One is drawn at random when the page opens, and you can pick another. A bot keeps its accessory until you change it.
 
 The preview on the right updates as you type. **Create** opens the bot's page.
 

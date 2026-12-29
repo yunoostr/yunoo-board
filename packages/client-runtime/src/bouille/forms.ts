@@ -1,3 +1,5 @@
+import type { BOT_SHAPES } from "@yunoo/contracts";
+
 import type { BouilleState } from "./drawing.ts";
 
 /** Where a form wears a hat: its position, the hat's scale, and its tilt in degrees. */
@@ -71,3 +73,9 @@ export const FORM_POSES = {
 } as const satisfies Record<string, Record<BouilleState, FormPose>>;
 
 export type BouilleForm = keyof typeof FORM_POSES;
+
+const isForm = (shape: string): shape is BouilleForm => shape in FORM_POSES;
+
+/** The form that draws a bot's shape: round when it has no data here yet. */
+export const formOf = (shape: (typeof BOT_SHAPES)[number]): BouilleForm =>
+  isForm(shape) ? shape : "round";

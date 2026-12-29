@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import { botLookOf } from "@yunoo/shared/botLook";
 
 import { cn } from "~/lib/utils";
 import { botPhotoUrlAtom } from "~/state/assets";
@@ -56,8 +57,7 @@ export function StillBotAvatar(props: {
   return picture.kind === "yunoo" ? (
     <Bouille
       still
-      color={picture.color}
-      accessory={picture.accessory}
+      {...botLookOf(picture)}
       state={props.state ?? "idle"}
       size={props.size}
       className="shrink-0"

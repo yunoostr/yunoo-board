@@ -2,6 +2,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "~/lib/utils";
 
+import type { BOT_SHAPES } from "@yunoo/contracts";
 import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
 
 import { bouilleEngine, type BouilleParts, domNode } from "./bouilleEngine";
@@ -31,7 +32,7 @@ import {
   figureBadge,
   restingBody,
 } from "@yunoo/client-runtime/bouille/figure";
-import type { BouilleForm } from "@yunoo/client-runtime/bouille/forms";
+import { type BouilleForm, formOf } from "@yunoo/client-runtime/bouille/forms";
 
 export { BOUILLE_ACCESSORIES, BOUILLE_STATES, type BouilleAccessory, type BouilleState };
 
@@ -176,8 +177,8 @@ export function BadgedPicture(props: {
 type BouilleProps = {
   color: string;
   accessory: BouilleAccessory;
-  /** The body; every bot is round for now. */
-  form?: BouilleForm;
+  /** Round when left out. */
+  shape?: (typeof BOT_SHAPES)[number];
   state: BouilleState;
   size: number;
   /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
@@ -228,7 +229,8 @@ const accessoryOf = (figure: Figure) => {
  */
 export function Bouille(props: BouilleProps) {
   const pop = useBadgePop(props.state);
-  const { state, size, form = "round", accessory } = props;
+  const { state, size, shape = "round", accessory } = props;
+  const form = formOf(shape);
   const figure = drawFigure({ form, color: props.color, accessory, state, size });
   const anchor = figure.accessory?.anchor ?? "eyes";
   return (

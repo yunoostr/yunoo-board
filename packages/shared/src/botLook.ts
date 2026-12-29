@@ -3,8 +3,20 @@ import {
   BOT_COLORS,
   BOT_SHAPES,
   type BotPicture,
-  type BotYunooPicture,
+  BotYunooPicture,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
+
+/** What a new bot may be given at random; going without one is a choice. */
+export const RANDOM_BOT_ACCESSORIES = BOT_ACCESSORIES.filter((accessory) => accessory !== "none");
+
+const decodePicture = Schema.decodeSync(BotYunooPicture);
+
+/** The picture of a look: what every version knows, and beside it the real value when it is newer. */
+export const botPictureOf = (look: {
+  color: (typeof BOT_COLORS)[number];
+  accessory: (typeof BOT_ACCESSORIES)[number];
+}) => decodePicture({ kind: "yunoo", ...look });
 
 /** The bot's real shape, color and accessory; a value this version does not know falls back. */
 export const botLookOf = ({ color, accessory, look }: BotYunooPicture) => ({
