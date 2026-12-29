@@ -943,6 +943,152 @@ describe("EnvironmentSupervisor", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  // One socket whose every answer is late, while the host's HTTP answers at once. A
+  // new connection needs two late answers: its upgrade and its first configuration.
+  const makeSlowSocketHarness = (delayMs: number) =>
+    Effect.gen(function* () {
+      const frames = yield* Ref.make(0);
+      const pending = yield* Ref.make(0);
+      const answerLate = Effect.sleep(delayMs).pipe(
+        Effect.andThen(Ref.update(frames, (count) => count + 1)),
+      );
+      const harness = yield* makeHarness({
+        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
+        ready: (attempt) => (attempt === 1 ? Effect.void : Effect.sleep(2 * delayMs)),
+        probe: () => answerLate,
+        inboundFrames: Ref.get(frames),
+        awaitingReply: () => Ref.get(pending).pipe(Effect.map((count) => count > 0)),
+        checkHost: () => Effect.succeed("answered"),
+      });
+      const request = Ref.update(pending, (count) => count + 1).pipe(
+        Effect.andThen(answerLate),
+        Effect.andThen(Ref.update(pending, (count) => count - 1)),
+        Effect.forkScoped,
+      );
+      return { ...harness, request };
+    });
+
+  it.effect.each([
+    ...[1_500, 2_000, 2_500, 3_000].map((delayMs) => ({ route: "LAN", delayMs })),
+    ...[2_000, 3_000, 4_000, 5_000].map((delayMs) => ({ route: "remote", delayMs })),
+  ])("keeps a slow socket while its host answers HTTP at once: %o", ({ route, delayMs }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeSlowSocketHarness(delayMs);
+      const supervisor = yield* EnvironmentSupervisor.make(
+        route === "LAN" ? LAN_ENTRY : REMOTE_ENTRY,
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const first = yield* SubscriptionRef.get(supervisor.session);
+      // Not a multiple of the check's own rhythm, so requests fall anywhere in it.
+      let mostOpen = 0;
+      for (let turn = 0; turn < 20; turn += 1) {
+        yield* harness.request;
+        for (let step = 0; step < 41; step += 1) {
+          yield* TestClock.adjust("100 millis");
+          const open =
+            (yield* Ref.get(harness.sessionCount)) - (yield* Ref.get(harness.releaseCount));
+          mostOpen = Math.max(mostOpen, open);
+        }
+      }
+
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* SubscriptionRef.get(supervisor.session)).toBe(first);
+      expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+      // Never more than one spare beside the socket, and none left behind.
+      expect(mostOpen).toBeLessThanOrEqual(2);
+      const spares = (yield* Ref.get(harness.sessionCount)) - 1;
+      expect(yield* Ref.get(harness.releaseCount)).toBe(spares);
+      // A host that is always this slow does not get one more connection per request.
+      expect(spares).toBeLessThanOrEqual(delayMs <= 2_500 ? 2 : 12);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  // From the request that gets no answer to a working connection. Before a spare connected
+  // beside the socket, a LAN took the same 2.5 seconds and a remote host 4.5.
+  it.effect.each([
+    { route: "LAN", host: "answered", withinMs: 2_500 },
+    { route: "remote", host: "answered", withinMs: 2_500 },
+    { route: "LAN", host: "silent", withinMs: 17_000 },
+    { route: "remote", host: "silent", withinMs: 17_000 },
+  ] as const)("sees a socket that died as early as before: %o", ({ route, host, withinMs }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeSilentSocketHarness({ checkHost: () => host });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        route === "LAN" ? LAN_ENTRY : REMOTE_ENTRY,
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* TestClock.adjust(withinMs);
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("connects another spare when the first one fails", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeSilentSocketHarness({ replacement: "fails" });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* TestClock.adjust("6 seconds");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("a mobile resume does not wait for a slow socket's next spare", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeSilentSocketHarness();
+      const supervisor = yield* EnvironmentSupervisor.make(REMOTE_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      // The unanswered request is seen at 2 seconds, and its spare is due at 2.5.
+      yield* TestClock.adjust("2100 millis");
+      yield* harness.wake("application-active-probe");
+      yield* TestClock.adjust("149 millis");
+      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+      yield* TestClock.adjust("1 millis");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("still replaces a socket that dies right after a late answer", () =>
+    Effect.gen(function* () {
+      const frames = yield* Ref.make(0);
+      const harness = yield* makeHarness({
+        initialConfig: () => Effect.succeed(PROBE_CAPABLE_CONFIG),
+        probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
+        inboundFrames: Ref.get(frames),
+        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        awaitingReply: (attempt) => Effect.succeed(attempt === 1),
+        checkHost: () => Effect.succeed("answered"),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* TestClock.adjust("2200 millis");
+      yield* Ref.set(frames, 1);
+      yield* TestClock.adjust("1 second");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("replaces a silent socket even while the network reports offline", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness();
