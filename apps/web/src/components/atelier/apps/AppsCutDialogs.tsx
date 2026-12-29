@@ -58,7 +58,7 @@ export function CutAppsDialog(props: {
       <p className="text-sm text-muted-foreground">
         <T>
           What has already been sent cannot be called back: the app may still do it. Linear, GitHub
-          and Jira are not cut, as Yunoo connects them itself.
+          and Jira, which Yunoo connects itself, are not cut, nor are the servers added by hand.
         </T>
       </p>
     </AppsConfirmDialog>

@@ -58,7 +58,7 @@ function CutSince(props: { readonly cut: AppsCut }) {
   const time = useCutTime(props.cut.at);
   return (
     <p role="status" className="text-base text-warning-foreground">
-      {gt`Your apps have been cut since ${{ time }}. No bot can use them.`}
+      {gt`Your apps connected through Composio have been cut since ${{ time }}. No bot can use them.`}
     </p>
   );
 }
@@ -213,7 +213,10 @@ function HistoryBody(props: {
             </T>
           </p>
           <p className="max-w-[75ch]">
-            <T>Linear, GitHub and Jira are not listed here, as Yunoo connects them itself.</T>
+            <T>
+              Linear, GitHub and Jira, which Yunoo connects itself, are not listed here, nor are the
+              servers added by hand.
+            </T>
           </p>
           {lines.calls.length === 0 && !filtered ? null : (
             <Button

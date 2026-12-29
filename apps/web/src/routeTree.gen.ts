@@ -68,6 +68,7 @@ import { Route as ChatSettingsBotsBotIdRouteImport } from './routes/_chat.settin
 import { Route as ChatAutomationsEnvironmentIdCodeRouteImport } from './routes/_chat.automations_.$environmentId.code'
 import { Route as ChatAutomationsEnvironmentIdAutomationIdRouteImport } from './routes/_chat.automations_.$environmentId.$automationId'
 import { Route as ChatAtelierSkillsNameRouteImport } from './routes/_chat.atelier.skills.$name'
+import { Route as ChatAtelierServersNameRouteImport } from './routes/_chat.atelier.servers.$name'
 import { Route as ChatAtelierAppsSlugRouteImport } from './routes/_chat.atelier.apps.$slug'
 import { Route as ChatBotsEnvironmentIdBotIdIndexRouteImport } from './routes/_chat.bots.$environmentId.$botId.index'
 import { Route as ChatSettingsBotsEnvironmentIdBotIdRouteImport } from './routes/_chat.settings.bots.$environmentId.$botId'
@@ -379,6 +380,11 @@ const ChatAtelierSkillsNameRoute = ChatAtelierSkillsNameRouteImport.update({
   path: '/atelier/skills/$name',
   getParentRoute: () => ChatRoute,
 } as any)
+const ChatAtelierServersNameRoute = ChatAtelierServersNameRouteImport.update({
+  id: '/atelier/servers/$name',
+  path: '/atelier/servers/$name',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatAtelierAppsSlugRoute = ChatAtelierAppsSlugRouteImport.update({
   id: '/atelier/apps/$slug',
   path: '/atelier/apps/$slug',
@@ -477,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/bots/': typeof ChatBotsIndexRoute
   '/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
   '/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
+  '/atelier/servers/$name': typeof ChatAtelierServersNameRoute
   '/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/automations/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/automations/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -544,6 +551,7 @@ export interface FileRoutesByTo {
   '/bots': typeof ChatBotsIndexRoute
   '/yunoo-issues': typeof ChatYunooIssuesIndexRoute
   '/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
+  '/atelier/servers/$name': typeof ChatAtelierServersNameRoute
   '/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/automations/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/automations/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -613,6 +621,7 @@ export interface FileRoutesById {
   '/_chat/bots/': typeof ChatBotsIndexRoute
   '/_chat/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
   '/_chat/atelier/apps/$slug': typeof ChatAtelierAppsSlugRoute
+  '/_chat/atelier/servers/$name': typeof ChatAtelierServersNameRoute
   '/_chat/atelier/skills/$name': typeof ChatAtelierSkillsNameRoute
   '/_chat/automations_/$environmentId/$automationId': typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   '/_chat/automations_/$environmentId/code': typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -682,6 +691,7 @@ export interface FileRouteTypes {
     | '/bots/'
     | '/yunoo-issues/'
     | '/atelier/apps/$slug'
+    | '/atelier/servers/$name'
     | '/atelier/skills/$name'
     | '/automations/$environmentId/$automationId'
     | '/automations/$environmentId/code'
@@ -749,6 +759,7 @@ export interface FileRouteTypes {
     | '/bots'
     | '/yunoo-issues'
     | '/atelier/apps/$slug'
+    | '/atelier/servers/$name'
     | '/atelier/skills/$name'
     | '/automations/$environmentId/$automationId'
     | '/automations/$environmentId/code'
@@ -817,6 +828,7 @@ export interface FileRouteTypes {
     | '/_chat/bots/'
     | '/_chat/yunoo-issues/'
     | '/_chat/atelier/apps/$slug'
+    | '/_chat/atelier/servers/$name'
     | '/_chat/atelier/skills/$name'
     | '/_chat/automations_/$environmentId/$automationId'
     | '/_chat/automations_/$environmentId/code'
@@ -1255,6 +1267,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatAtelierSkillsNameRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/atelier/servers/$name': {
+      id: '/_chat/atelier/servers/$name'
+      path: '/atelier/servers/$name'
+      fullPath: '/atelier/servers/$name'
+      preLoaderRoute: typeof ChatAtelierServersNameRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/atelier/apps/$slug': {
       id: '/_chat/atelier/apps/$slug'
       path: '/atelier/apps/$slug'
@@ -1402,6 +1421,7 @@ interface ChatRouteChildren {
   ChatBotsIndexRoute: typeof ChatBotsIndexRoute
   ChatYunooIssuesIndexRoute: typeof ChatYunooIssuesIndexRoute
   ChatAtelierAppsSlugRoute: typeof ChatAtelierAppsSlugRoute
+  ChatAtelierServersNameRoute: typeof ChatAtelierServersNameRoute
   ChatAtelierSkillsNameRoute: typeof ChatAtelierSkillsNameRoute
   ChatAutomationsEnvironmentIdAutomationIdRoute: typeof ChatAutomationsEnvironmentIdAutomationIdRoute
   ChatAutomationsEnvironmentIdCodeRoute: typeof ChatAutomationsEnvironmentIdCodeRoute
@@ -1433,6 +1453,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatBotsIndexRoute: ChatBotsIndexRoute,
   ChatYunooIssuesIndexRoute: ChatYunooIssuesIndexRoute,
   ChatAtelierAppsSlugRoute: ChatAtelierAppsSlugRoute,
+  ChatAtelierServersNameRoute: ChatAtelierServersNameRoute,
   ChatAtelierSkillsNameRoute: ChatAtelierSkillsNameRoute,
   ChatAutomationsEnvironmentIdAutomationIdRoute:
     ChatAutomationsEnvironmentIdAutomationIdRoute,

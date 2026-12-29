@@ -5,8 +5,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
   EnvironmentId,
   EventId,
+  type McpServerAccess,
   type OrchestrationV2DomainEvent,
   ProviderInstanceId,
   ProviderThreadId,
@@ -23,6 +25,7 @@ import * as Layer from "effect/Layer";
 import { HttpRouter } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as McpSignInNotices from "./McpSignInNotices.ts";
@@ -236,11 +239,21 @@ const registry = Layer.succeed(
   }),
 );
 
+/** The bot of thread A, when a test gives it one; thread B has none. */
+let botOfThreadA: BotId | undefined;
+const bots = Layer.mock(Bots.Bots)({
+  get: (id) => Effect.succeed({ id, createdAt: "2026-12-01T00:00:00.000Z" } as never),
+});
+
 const projections = Layer.mock(ProjectionStore.ProjectionStoreV2)({
   getThreadShell: (threadId) =>
     Effect.succeed(
       threadId === threadA || threadId === threadB
-        ? ({ projectId: null, toolOverrides: undefined } as never)
+        ? ({
+            projectId: null,
+            toolOverrides: undefined,
+            ...(threadId === threadA && botOfThreadA !== undefined ? { botId: botOfThreadA } : {}),
+          } as never)
         : null,
     ),
   getThreadRecords: () =>
@@ -284,7 +297,11 @@ const shared = McpGateway.layer.pipe(
 /** The relay as settings currently configure it: these servers, and the Labs switch. */
 const handlerFor = (
   services: Context.Context<McpGateway.McpGateway | McpClientOAuth.McpClientOAuth>,
-  options: { readonly enabled: boolean; readonly servers: ReadonlyArray<ResolvedMcpServer> },
+  options: {
+    readonly enabled: boolean;
+    readonly servers: ReadonlyArray<ResolvedMcpServer>;
+    readonly access?: McpServerAccess;
+  },
 ) =>
   Effect.acquireRelease(
     Effect.sync(() =>
@@ -293,6 +310,7 @@ const handlerFor = (
           Layer.provide(Layer.succeedContext(services)),
           Layer.provide(registry),
           Layer.provide(projections),
+          Layer.provide(bots),
           Layer.provide(
             McpSignInNotices.layer.pipe(Layer.provide(Layer.mergeAll(projections, eventSink, ids))),
           ),
@@ -302,7 +320,11 @@ const handlerFor = (
               mcpServers: Object.fromEntries(
                 options.servers.map((server) => [
                   server.name,
-                  { enabled: true, transport: server.transport },
+                  {
+                    enabled: true,
+                    transport: server.transport,
+                    ...(options.access === undefined ? {} : { access: options.access }),
+                  },
                 ]),
               ),
             }),
@@ -746,5 +768,34 @@ it.live("asks for a sign-in when a routed grant is lost, and recovers without a 
     const recovered = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
     assert.strictEqual(recovered.status, 200);
     assert.isFalse(yield* gateway.signInRequired(threadA, "logs"));
+  }).pipe(Effect.scoped),
+);
+
+it.live("relays a server only to the bots the owner gave it to, at each call", () =>
+  Effect.gen(function* () {
+    const { route, services, servers } = yield* setup;
+    yield* route();
+    const itadori = BotId.make("itadori");
+    yield* Effect.addFinalizer(() => Effect.sync(() => (botOfThreadA = undefined)));
+    const status = (access: McpServerAccess) =>
+      Effect.gen(function* () {
+        const { handler } = yield* handlerFor(services, { enabled: true, servers, access });
+        return (yield* call(handler, "/mcp/up/logs", { bearer: "session-a" })).status;
+      });
+    const given = { bots: [{ id: itadori, since: "2026-12-01T00:00:00.000Z" }], withoutBot: false };
+
+    // The session was routed while everyone had it; the thread has no bot, then this one.
+    const withoutBot = yield* status(given);
+    assert.notStrictEqual(withoutBot, 200);
+    botOfThreadA = itadori;
+    assert.strictEqual(yield* status(given), 200);
+    // Made again under the same id since: another bot.
+    assert.strictEqual(
+      yield* status({
+        bots: [{ id: itadori, since: "2026-11-01T00:00:00.000Z" }],
+        withoutBot: true,
+      }),
+      withoutBot,
+    );
   }).pipe(Effect.scoped),
 );

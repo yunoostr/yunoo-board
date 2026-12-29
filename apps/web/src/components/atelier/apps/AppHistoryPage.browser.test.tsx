@@ -265,6 +265,9 @@ it("cuts every app after naming them, then gives them back", async () => {
   const dialog = page.getByRole("alertdialog");
   await expect.element(dialog.getByText(/lose access at once to Gmail and Slack,/)).toBeVisible();
   await expect.element(dialog.getByText(/cannot be called back/)).toBeVisible();
+  await expect
+    .element(dialog.getByText(/not cut, nor are the servers added by hand/))
+    .toBeVisible();
   expect(state.asked).toEqual([]);
   await userEvent.click(dialog.getByRole("button", { name: "Cut" }));
   await expect.element(dialog).not.toBeInTheDocument();
