@@ -47,7 +47,7 @@ export interface ShownMessageReactions {
   readonly own: ReadonlySet<MessageReactionKind>;
 }
 
-export function shownMessageReactions(
+function shownMessageReactions(
   reactions: ReadonlyArray<MessageReaction>,
   pending: PendingReactions,
 ): ShownMessageReactions {
