@@ -152,6 +152,7 @@ export const RPC_REQUIRED_SCOPES = {
   // What the owner connected and which bots may use it.
   [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
   [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
+  [WS_METHODS.appsActions]: AuthSettingsWriteScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
@@ -389,6 +390,8 @@ const requiredScopesForRpcCall = (
   }
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);
+    // The logos come with the catalog, which only the owner reads.
+    if (resource._tag === "app-logos") return [AuthSettingsWriteScope];
     return [
       resource._tag === "workspace-file" ||
       resource._tag === "media-file" ||

@@ -1,5 +1,6 @@
 import {
-  BotId,
+  type AppAccess,
+  type BotId,
   type OrchestrationV2ThreadShell,
   OrchestratorMcpFailure,
   type ThreadId,
@@ -20,16 +21,12 @@ import { unavailable } from "../../threadAccess.ts";
 import { approvalText } from "./approvalText.ts";
 import { AppsToolkit } from "./tools.ts";
 
-type Rights = ReadonlyMap<string, BotAppAccess.AppAccess>;
-type Kind = BotAppAccess.AppAccess;
+type Rights = ReadonlyMap<string, AppAccess>;
 
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 const failed = (message: string) =>
   new OrchestratorMcpFailure({ code: "orchestration_error", message });
-
-const allows = (access: Kind | undefined, kind: Kind) =>
-  access === "write" || (access === "read" && kind === "read");
 
 interface Chain {
   readonly botId: BotId | undefined;
@@ -142,11 +139,11 @@ const handlers = {
             Effect.mapError((error) => failed(error.message)),
             Effect.map((list) => {
               // A tool shows when at least one account of the app allows its kind.
-              const writes = mine.some(
-                ({ account, access }) => account.app === app && access === "write",
-              );
+              const levels = mine.filter(({ account }) => account.app === app);
               return list
-                .filter((tool) => tool.kind === "read" || writes)
+                .filter((tool) =>
+                  levels.some(({ access }) => BotAppAccess.allows(access, tool.kind)),
+                )
                 .map((tool) => ({ app, ...tool }));
             }),
           ),
@@ -195,7 +192,7 @@ const handlers = {
           label: labelOf(input.tool, input.arguments),
         } satisfies BotAppAccess.AppCall;
         const blockers = chain.upstream.filter(
-          ({ rights }) => !allows(rights.get(entry.account.id), call.kind),
+          ({ rights }) => !BotAppAccess.allows(rights.get(entry.account.id), call.kind),
         );
         return { entry, tool, call, blockers, chain };
       });
@@ -211,7 +208,7 @@ const handlers = {
         yield* trace("refused");
         return yield* refused(`${entry.account.app} has no tool ${input.tool} for you.`);
       }
-      if (!allows(entry.access, tool.kind)) {
+      if (!BotAppAccess.allows(entry.access, tool.kind)) {
         yield* trace("refused");
         return yield* refused(`You may only read ${entry.account.app} on this account.`);
       }
@@ -255,7 +252,7 @@ const handlers = {
         }
         // The answer may come minutes later: the right, the account or the tool may be gone.
         const now = yield* check;
-        if (now.tool?.kind !== tool.kind || !allows(now.entry.access, tool.kind)) {
+        if (now.tool?.kind !== tool.kind || !BotAppAccess.allows(now.entry.access, tool.kind)) {
           yield* trace("refused");
           return yield* refused("This call is no longer allowed.");
         }

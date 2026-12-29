@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  type AppAccess,
   BotId,
   EnvironmentId,
   type OrchestrationV2ThreadShell,
@@ -156,7 +157,7 @@ const setup = Effect.gen(function* () {
   /** The refusal's code, or the tag of anything else that failed. */
   const refusal = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.flip(effect).pipe(Effect.map((error) => ("code" in error ? error.code : error._tag)));
-  const grant = (bot: string, accountId: string, level: BotAppAccess.AppAccess) =>
+  const grant = (bot: string, accountId: string, level: AppAccess) =>
     access.set(BotId.make(bot), accountId, level);
   const traced = Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -216,6 +217,31 @@ describe("apps toolkit", () => {
       assert.deepStrictEqual((yield* traced).map((row) => [row.tool, row.result]).sort(), [
         ["COMPOSIO_REMOTE_BASH_TOOL", "refused"],
         ["GMAIL_SEND_EMAIL", "refused"],
+      ]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("cuts a session already open as soon as a right is lowered or taken away", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo");
+      yield* call("thread-hugo", "apps_call", send);
+      yield* grant("hugo", "ca_gmail_1", "read");
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
+      );
+      yield* call("thread-hugo", "apps_call", fetch);
+      yield* access.set(BotId.make("hugo"), "ca_gmail_1", "none");
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", fetch)),
+        "capability_denied",
+      );
+      assert.deepStrictEqual((yield* call("thread-hugo", "apps_tools", {})).tools, []);
+      assert.deepStrictEqual(executed, [
+        { tool: "GMAIL_SEND_EMAIL", access: "write" },
+        { tool: "GMAIL_FETCH_EMAILS", access: "read" },
       ]);
     }).pipe(Effect.provide(services)),
   );

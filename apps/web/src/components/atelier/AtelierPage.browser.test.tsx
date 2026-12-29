@@ -188,8 +188,22 @@ it("shows what is connected and searches a catalog of thousands", async () => {
   await using screen = await open({
     accounts: {
       accounts: [
-        { id: "a1", app: "gmail", status: "connected", botIds: [lea] },
-        { id: "a2", app: "hubspot", status: "expired", botIds: [] },
+        {
+          id: "a1",
+          app: "gmail",
+          status: "connected",
+          label: null,
+          connectedAt: "2026-12-04T09:00:00.000Z",
+          bots: [{ id: lea, access: "read" }],
+        },
+        {
+          id: "a2",
+          app: "hubspot",
+          status: "expired",
+          label: null,
+          connectedAt: "2026-12-04T09:00:00.000Z",
+          bots: [],
+        },
       ],
     } satisfies AppAccounts,
     catalog: {

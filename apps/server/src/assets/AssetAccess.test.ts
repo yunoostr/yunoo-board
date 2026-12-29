@@ -183,7 +183,14 @@ const layerTest = Layer.mergeAll(
   Layer.mock(AppLogos.AppLogos)({
     read: (slug) =>
       Effect.succeed(
-        slug === "notion" ? { bytes: Uint8Array.of(1, 2, 3), mimeType: "image/png" } : null,
+        slug === "notion"
+          ? { bytes: Uint8Array.of(1, 2, 3), mimeType: "image/png" }
+          : slug === "gmail"
+            ? {
+                bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+                mimeType: "image/svg+xml",
+              }
+            : null,
       ),
   }),
   AssetSigner.layer.pipe(
@@ -2022,6 +2029,42 @@ describe("AssetAccess", () => {
           expect(freshSecond[index]!.expiresAt).toBe(freshFirst[index]!.expiresAt + 5_000);
         }
       }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("serves an app's SVG logo so that it can run nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const clock = yield* Clock.Clock;
+        const shared = yield* Layer.build(
+          Layer.mergeAll(
+            layerTest,
+            Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
+            Layer.succeed(Clock.Clock, clock),
+          ),
+        );
+        const { relativeUrl } = yield* issueAssetUrl({ resource: { _tag: "app-logos" } }).pipe(
+          Effect.provide(shared),
+        );
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        const url = new URL("gmail", `http://localhost${relativeUrl}`).href;
+        const first = yield* Effect.promise(() => handler(new Request(url)));
+        expect(first.status).toBe(200);
+        expect(first.headers.get("content-type")).toBe("image/svg+xml");
+        const unchanged = yield* Effect.promise(() =>
+          handler(new Request(url, { headers: { "if-none-match": first.headers.get("etag")! } })),
+        );
+        expect(unchanged.status).toBe(304);
+        for (const { headers } of [first, unchanged]) {
+          expect(headers.get("x-content-type-options")).toBe("nosniff");
+          expect(headers.get("content-security-policy")).toContain("sandbox");
+          expect(headers.get("content-security-policy")).toContain("default-src 'none'");
+        }
+      }),
+    ),
   );
 
   it.effect("serves byte-backed assets with weak ETag, HEAD metadata, and 304 Not Modified", () =>

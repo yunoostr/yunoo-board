@@ -192,6 +192,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsSkillDrafts]: "bots",
   [WS_METHODS.appsCatalog]: "apps",
   [WS_METHODS.appsAccounts]: "apps",
+  [WS_METHODS.appsActions]: "apps",
+  [WS_METHODS.appsSetAccess]: "apps",
   [WS_METHODS.botsStartSkillDraft]: "bots",
   [WS_METHODS.composioStatus]: "composio",
   [WS_METHODS.composioSetKey]: "composio",

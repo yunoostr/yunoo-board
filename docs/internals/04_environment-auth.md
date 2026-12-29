@@ -198,6 +198,17 @@ fetches the logos ([`AppLogos.ts`](../../apps/server/src/composio/AppLogos.ts)),
 only from Composio's hosts, keeps them 30 days in `userdata/app-logos` and serves them under a signed
 address. The Atelier shows all this only when the `appsEnabled` setting is on; it is off by default.
 
+A bot's right on an account is read, or read and write. `apps.setAccess` gives, changes or removes it
+and needs the right to change settings, as do `apps.actions` and the address of the logos. No tool
+does it: a bot's credentials are accepted on `/mcp` only, so a bot changes neither its own rights nor
+another's. The app tools read the rights at each call, so a change holds in a session already open; a
+call Composio has already received is not recalled. Giving a right checks that the account belongs to
+this environment and that `appsEnabled` is on; removing one never waits for Composio, and a grant
+that comes back late never undoes it. What each level allows is decided in one place, `allows` in
+[`BotAppAccess.ts`](../../apps/server/src/composio/BotAppAccess.ts): it checks every call and makes the
+lists of the app's page. The right of a bot whose file cannot be read waits for it, shown and
+removable.
+
 The key goes in and never comes out
 ([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
 right to manage providers sends it in a redacted field; the server refuses a Composio Connect key

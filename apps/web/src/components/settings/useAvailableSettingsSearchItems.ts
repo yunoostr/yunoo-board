@@ -28,6 +28,17 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
+/** Whether the Secrets page has nothing to show; as `hidesComposio`, not before that is known. */
+export const hidesSecrets = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every(
+    (environment) =>
+      environment.serverConfig !== null &&
+      !hasFeatureFlag(environment.serverConfig, "secretProviders"),
+  );
+
 /** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
 export function useHasMcpGatewayEnvironment() {
   const { environments } = useEnvironments();
