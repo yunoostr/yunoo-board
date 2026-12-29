@@ -320,6 +320,10 @@
       "types": "./src/state/inboxAsk.ts",
       "default": "./src/state/inboxAsk.ts"
     },
+    "./state/appTroubles": {
+      "types": "./src/state/appTroubles.ts",
+      "default": "./src/state/appTroubles.ts"
+    },
     "./state/codeWorkflows": {
       "types": "./src/state/codeWorkflows.ts",
       "default": "./src/state/codeWorkflows.ts"

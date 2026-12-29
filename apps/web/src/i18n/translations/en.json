@@ -18866,6 +18866,100 @@
     "."
   ],
   "c543e53f7fef2e1e": "Disconnect Composio?",
+  "66a51be3780f5d1c": "Your Composio plan has no calls left",
+  "aa5e71bf20f79910": ["Paused for all your bots: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "One of your connections to ",
+    ["name"],
+    " has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }]
+  ],
+  "34b1be04beb93da8": [
+    "The connection to ",
+    ["name"],
+    " has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }]
+  ],
+  "3edbd2a160e9a371": "This device can only read. Reconnect from a device that can manage your connections.",
+  "e41d4e748075541f": ["See ", ["name"], " in the Atelier"],
+  "f39a84c8b61c1985": "What Yunoo connects itself goes on: Linear, GitHub and Jira do not use Composio.",
+  "547786c0d7f32f82": "Your apps start again once your plan has calls: at its next renewal, or if you change it. Composio does not give the date.",
+  "b4ded5a71bee2ffa": "They keep their access for when it is connected again.",
+  "b6f11f0648091a88": ["Seen on ", ["date"], "."],
+  "9bcc89f38250d9a2": "This is settled: there is nothing left to do.",
+  "f17e281f4b3b1f37": "Paused",
+  "ec506d1d8c1bd26b": [["names"], " and ", ["count"], " other bots"],
+  "d011e408bb77e535": [["names"], " and ", ["count"], " other apps"],
+  "a45dfb0cc13af038": "No bot uses it.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot can no longer use it."],
+        "other": [["count"], " bots can no longer use it."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " can no longer use it."],
+        "other": [["names"], " can no longer use it."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Sign in with the same account: your bots keep their access.",
+  "f4facb3e0bee5f18": [
+    "The connection has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "The connection of ",
+    ["account"],
+    " has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "The connection has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }],
+    ", seen on ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "The connection of ",
+    ["account"],
+    " has ",
+    ["status", "select", { "expired": "expired", "other": "stopped" }],
+    ", seen on ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Your Composio plan has no calls left: no bot can use ",
+    ["name"],
+    " until it has some again."
+  ],
+  "0fb71d7ccff07972": ["Reconnect ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "See my plan",
+  "0c98d6c806016be6": [
+    "Your Composio plan has no calls left. Paused until it has some again:",
+    " ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio no longer accepts your key. Paused until it is put back:",
+    " ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Put the key back",
   "b4bd6f26f8ec8ed0": "Your accounts stay at Composio: Yunoo does not delete them. With a key for the same account, each bot gets its rights back.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

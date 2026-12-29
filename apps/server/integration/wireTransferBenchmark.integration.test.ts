@@ -134,6 +134,7 @@ import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as SkillDrafts from "../src/bots/SkillDrafts.ts";
 import * as AppCalls from "../src/composio/AppCalls.ts";
 import * as AppSignIns from "../src/composio/AppSignIns.ts";
+import * as AppTroubles from "../src/composio/AppTroubles.ts";
 import * as AtelierApps from "../src/composio/AtelierApps.ts";
 import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
 import * as SkillGithub from "../src/bots/SkillGithub.ts";
@@ -1114,6 +1115,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AtelierApps.AtelierApps)({}),
         Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
         Layer.mock(AppSignIns.AppSignIns)({}),
+        Layer.mock(AppTroubles.AppTroubles)({}),
         Layer.mock(SkillGithub.SkillGithub)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,

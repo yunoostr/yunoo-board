@@ -17501,6 +17501,74 @@
     "。"
   ],
   "c543e53f7fef2e1e": "断开 Composio？",
+  "66a51be3780f5d1c": "你的 Composio 套餐已没有调用次数",
+  "aa5e71bf20f79910": ["已对你的所有机器人暂停：", ["apps"], "。"],
+  "722e3d6916a24478": [
+    "你与 ",
+    ["name"],
+    " 的其中一个连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }]
+  ],
+  "34b1be04beb93da8": [
+    "与 ",
+    ["name"],
+    " 的连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }]
+  ],
+  "3edbd2a160e9a371": "此设备只能查看。请在可以管理连接的设备上重新连接。",
+  "e41d4e748075541f": ["在 Atelier 中查看 ", ["name"]],
+  "f39a84c8b61c1985": "由 Yunoo 自行连接的应用继续可用：Linear、GitHub 和 Jira 不使用 Composio。",
+  "547786c0d7f32f82": "套餐恢复调用次数后，你的应用会继续运行：在下次续期时，或在你更换套餐后。Composio 没有提供日期。",
+  "b4ded5a71bee2ffa": "它们会保留访问权限，重新连接后即可使用。",
+  "b6f11f0648091a88": ["发现于 ", ["date"], "。"],
+  "9bcc89f38250d9a2": "已解决：无需再做任何操作。",
+  "f17e281f4b3b1f37": "已暂停",
+  "ec506d1d8c1bd26b": [["names"], " 和另外 ", ["count"], " 个机器人"],
+  "d011e408bb77e535": [["names"], " 和另外 ", ["count"], " 个应用"],
+  "a45dfb0cc13af038": "没有机器人使用它。",
+  "009bdf32d8180438": [["count", "plural", { "other": [["count"], " 个机器人已无法使用它。"] }]],
+  "38b27e8996779ccc": [["count", "plural", { "other": [["names"], " 已无法使用它。"] }]],
+  "acefeebf44bd9b54": "请使用同一账户登录：你的机器人会保留访问权限。",
+  "f4facb3e0bee5f18": [
+    "连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }],
+    "。"
+  ],
+  "2ee0d10c3bf78d0f": [
+    ["account"],
+    " 的连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }],
+    "。"
+  ],
+  "e5182b7be38b299d": [
+    "连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }],
+    "，发现于 ",
+    ["date"],
+    "。"
+  ],
+  "655eed477c5f8434": [
+    ["account"],
+    " 的连接",
+    ["status", "select", { "expired": "已过期", "other": "已停止" }],
+    "，发现于 ",
+    ["date"],
+    "。"
+  ],
+  "01c5c33cc5d2ea62": [
+    "你的 Composio 套餐已没有调用次数：在恢复之前，没有机器人可以使用 ",
+    ["name"],
+    "。"
+  ],
+  "0fb71d7ccff07972": ["重新连接 ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "查看我的套餐",
+  "0c98d6c806016be6": [
+    "你的 Composio 套餐已没有调用次数。恢复之前暂停：",
+    { "i": 1, "v": "v" },
+    "。"
+  ],
+  "aa41fe26b76ada3e": ["Composio 不再接受你的密钥。重新填写之前暂停：", { "i": 1, "v": "v" }, "。"],
+  "00375fb7283feb3f": "重新填写密钥",
   "b4bd6f26f8ec8ed0": "你的账户仍保留在 Composio：Yunoo 不会删除它们。使用同一账户的密钥，每个机器人都会恢复其权限。",
   "b792783fce6eeb0d": [{ "i": 1, "v": "v" }, " 没有确认。重试前，请在此页面查看状态。"],
   "dcf0f35b04ad3cab": "此密钥以 ck_ 开头：这是 Composio Connect 密钥。请使用以 ak_ 开头的项目密钥。在 Composio 中打开 Settings，然后进入你项目的 API Keys。",

@@ -25,7 +25,12 @@ export interface AppConnection {
   readonly bots: ReadonlyArray<BotId> | "all";
   /** Its accounts that ask for a new sign-in, or that stopped. */
   readonly lost: ReadonlyArray<string>;
+  /** No bot can use it for now, whatever its accounts. */
+  readonly paused?: AppsPaused;
 }
+
+/** Why nothing goes through Composio: its plan has no calls left, or it refuses the key. */
+export type AppsPaused = "plan" | "key";
 
 export interface AtelierApp {
   readonly slug: string;
@@ -54,7 +59,11 @@ const folded = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-const accountsConnection = (accounts: ReadonlyArray<AppAccount>): AppConnection => ({
+const accountsConnection = (
+  accounts: ReadonlyArray<AppAccount>,
+  paused: AppsPaused | null,
+): AppConnection => ({
+  ...(paused === null ? {} : { paused }),
   state: accounts.some((account) => account.status === "expired")
     ? "expired"
     : accounts.some((account) => account.status === "connected")
@@ -104,6 +113,7 @@ export function atelierApps(input: {
   readonly accounts: ReadonlyArray<AppAccount>;
   readonly yunoo: ReadonlyMap<YunooApp, AppConnection>;
   readonly known: ReadonlyMap<string, KnownApp>;
+  readonly paused?: AppsPaused | null;
 }): { readonly own: ReadonlyArray<AtelierApp>; readonly others: ReadonlyArray<AtelierApp> } {
   const inCatalog = new Map(input.catalog.map((app) => [app.slug, app]));
   const accounts = new Map<string, Array<AppAccount>>();
@@ -135,7 +145,7 @@ export function atelierApps(input: {
           ? (input.yunoo.get(yunoo) ?? null)
           : connected === undefined
             ? null
-            : accountsConnection(connected),
+            : accountsConnection(connected, input.paused ?? null),
       searchName: folded(name),
       // An app the Atelier describes in another language is still found by Composio's words.
       searchText: folded(
@@ -183,6 +193,12 @@ export const relatedApps = (apps: ReadonlyArray<AtelierApp>, app: AtelierApp) =>
       each.slug !== app.slug &&
       app.categories[0] !== undefined &&
       each.categories.includes(app.categories[0]),
+  );
+
+/** The connected apps nothing goes through for now; the lost ones ask for more than waiting. */
+export const pausedApps = (apps: ReadonlyArray<AtelierApp>) =>
+  apps.filter(
+    (app) => app.connection?.paused !== undefined && app.connection.state === "connected",
   );
 
 const toReconnect = (app: AtelierApp) =>

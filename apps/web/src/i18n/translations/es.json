@@ -19128,6 +19128,100 @@
     "."
   ],
   "c543e53f7fef2e1e": "¿Desconectar Composio?",
+  "66a51be3780f5d1c": "Tu plan de Composio se ha quedado sin llamadas",
+  "aa5e71bf20f79910": ["En pausa para todos tus bots: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Una de tus conexiones con ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }]
+  ],
+  "34b1be04beb93da8": [
+    "La conexión con ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }]
+  ],
+  "3edbd2a160e9a371": "Este dispositivo solo puede leer. Vuelve a conectar desde un dispositivo que pueda gestionar tus conexiones.",
+  "e41d4e748075541f": ["Ver ", ["name"], " en el Atelier"],
+  "f39a84c8b61c1985": "Lo que Yunoo conecta por sí mismo sigue funcionando: Linear, GitHub y Jira no usan Composio.",
+  "547786c0d7f32f82": "Tus apps vuelven a funcionar cuando tu plan tenga llamadas: en su próxima renovación o si lo cambias. Composio no indica la fecha.",
+  "b4ded5a71bee2ffa": "Conservan su acceso para cuando se vuelva a conectar.",
+  "b6f11f0648091a88": ["Detectado el ", ["date"], "."],
+  "9bcc89f38250d9a2": "Está resuelto: no queda nada por hacer.",
+  "f17e281f4b3b1f37": "En pausa",
+  "ec506d1d8c1bd26b": [["names"], " y otros ", ["count"], " bots"],
+  "d011e408bb77e535": [["names"], " y otras ", ["count"], " apps"],
+  "a45dfb0cc13af038": "Ningún bot la usa.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot ya no puede usarla."],
+        "many": [["count"], " bots ya no pueden usarla."],
+        "other": [["count"], " bots ya no pueden usarla."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ya no puede usarla."],
+        "many": [["names"], " ya no pueden usarla."],
+        "other": [["names"], " ya no pueden usarla."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Inicia sesión con la misma cuenta: tus bots conservan su acceso.",
+  "f4facb3e0bee5f18": [
+    "La conexión ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "La conexión de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "La conexión ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }],
+    ", detectado el ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "La conexión de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ha caducado", "other": "se ha detenido" }],
+    ", detectado el ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Tu plan de Composio se ha quedado sin llamadas: ningún bot puede usar ",
+    ["name"],
+    " hasta que vuelva a tener."
+  ],
+  "0fb71d7ccff07972": ["Volver a conectar ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Ver mi plan",
+  "0c98d6c806016be6": [
+    "Tu plan de Composio se ha quedado sin llamadas. En pausa hasta que vuelva a tener: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio ya no acepta tu clave. En pausa hasta que la vuelvas a poner: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Volver a poner la clave",
   "b4bd6f26f8ec8ed0": "Sus cuentas siguen en Composio: Yunoo no las elimina. Con una clave de la misma cuenta, cada bot recupera sus permisos.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

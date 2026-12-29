@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import {
+  type AppAccount,
   type AppAccounts,
   type AppsCatalog,
   AuthProvidersManageScope,
@@ -241,6 +242,59 @@ it("shows what is connected and searches a catalog of thousands", async () => {
   // Typing never asks the server again.
   expect(state.asked.filter((each) => each === "catalog")).toHaveLength(1);
 });
+
+const connected = (id: string, app: string): AppAccount => ({
+  id,
+  app,
+  status: "connected",
+  label: null,
+  connectedAt: "2026-12-04T09:00:00.000Z",
+  bots: [{ id: lea, access: "read" }],
+});
+
+it.each([
+  [
+    "its plan is used up",
+    { pausedAt: "2026-12-21T09:00:00.000Z" },
+    /plan has no calls left.*: Gmail and Slack\./,
+    { role: "link", name: "See my plan" },
+  ],
+  [
+    "its key is refused",
+    { problem: "rejected-key" },
+    /no longer accepts your key.*: Gmail and Slack\./,
+    { role: "button", name: "Put the key back" },
+  ],
+] as const)(
+  "says once which apps are paused when %s, narrow and wide",
+  async (_, why, text, way) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.viewport(width, height);
+      await using screen = await open({
+        accounts: {
+          accounts: [
+            connected("a1", "gmail"),
+            connected("a2", "slack"),
+            { ...connected("a3", "hubspot"), status: "expired" },
+          ],
+          ...why,
+        } satisfies AppAccounts,
+      });
+      await expect.element(screen.getByText(text)).toBeVisible();
+      await expect.element(screen.getByRole(way.role, { name: way.name })).toBeVisible();
+      expect(screen.getByText("Paused", { exact: true }).elements()).toHaveLength(2);
+      // Signing in again is still to do; Linear does not go through Composio.
+      await expect.element(screen.getByText("Connection expired")).toBeVisible();
+      await expect.element(screen.getByText("All bots")).toBeVisible();
+      await expect
+        .element(screen.getByText("Composio does not accept your key"))
+        .not.toBeInTheDocument();
+    }
+  },
+);
 
 it("offers to connect Composio in one line, without asking for its catalog", async () => {
   await using screen = await open({

@@ -19240,6 +19240,100 @@
     "."
   ],
   "c543e53f7fef2e1e": "Déconnecter Composio ?",
+  "66a51be3780f5d1c": "Votre forfait Composio n’a plus d’appels",
+  "aa5e71bf20f79910": ["En pause pour tous vos bots : ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "L’une de vos connexions à ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }]
+  ],
+  "34b1be04beb93da8": [
+    "La connexion à ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }]
+  ],
+  "3edbd2a160e9a371": "Cet appareil peut seulement consulter. Reconnectez depuis un appareil qui peut gérer vos connexions.",
+  "e41d4e748075541f": ["Voir ", ["name"], " dans l’Atelier"],
+  "f39a84c8b61c1985": "Ce que Yunoo connecte lui-même continue : Linear, GitHub et Jira n’utilisent pas Composio.",
+  "547786c0d7f32f82": "Vos apps reprennent dès que votre forfait a de nouveau des appels : à son prochain renouvellement, ou si vous en changez. Composio ne donne pas la date.",
+  "b4ded5a71bee2ffa": "Ils gardent leur accès pour quand elle sera reconnectée.",
+  "b6f11f0648091a88": ["Constaté le ", ["date"], "."],
+  "9bcc89f38250d9a2": "C’est réglé : il n’y a plus rien à faire.",
+  "f17e281f4b3b1f37": "En pause",
+  "ec506d1d8c1bd26b": [["names"], " et ", ["count"], " autres bots"],
+  "d011e408bb77e535": [["names"], " et ", ["count"], " autres apps"],
+  "a45dfb0cc13af038": "Aucun bot ne l’utilise.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot ne peut plus l’utiliser."],
+        "many": [["count"], " bots ne peuvent plus l’utiliser."],
+        "other": [["count"], " bots ne peuvent plus l’utiliser."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne peut plus l’utiliser."],
+        "many": [["names"], " ne peuvent plus l’utiliser."],
+        "other": [["names"], " ne peuvent plus l’utiliser."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Connectez-vous avec le même compte : vos bots gardent leur accès.",
+  "f4facb3e0bee5f18": [
+    "La connexion ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "La connexion de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "La connexion ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }],
+    ", constaté le ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "La connexion de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "a expiré", "other": "s’est arrêtée" }],
+    ", constaté le ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Votre forfait Composio n’a plus d’appels : aucun bot ne peut utiliser ",
+    ["name"],
+    " tant qu’il n’en a pas de nouveau."
+  ],
+  "0fb71d7ccff07972": ["Reconnecter ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Voir mon forfait",
+  "0c98d6c806016be6": [
+    "Votre forfait Composio n’a plus d’appels. En pause tant qu’il n’en a pas de nouveau : ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio n’accepte plus votre clé. En pause tant qu’elle n’est pas remise : ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Remettre la clé",
   "b4bd6f26f8ec8ed0": "Vos comptes restent chez Composio : Yunoo ne les supprime pas. Avec une clé du même compte, chaque bot retrouve ses droits.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

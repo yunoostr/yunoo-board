@@ -44,6 +44,33 @@ const told = ({ reason, message }: NotSent) =>
 const ONLY_BOTS = "Only a bot's task uses apps.";
 const CUT =
   "The user cut every app for every bot. Nothing was sent. Do not try again: go on without apps, and say in your answer what you could not do.";
+const PAUSED =
+  "The user's Composio plan has no calls left, so this app is paused for every bot. Nothing was sent. Do not try again: go on without it, and say in your answer what you could not do and why. When it starts again is not known: give no date. Linear, GitHub and Jira do not go through Composio and still work.";
+const BUSY =
+  "Composio gets too many calls right now. Nothing was sent. This passes: wait a minute, then try once more. If it is refused again, go on without it and say so in your answer.";
+const signedOut = (app: string) =>
+  `The connection to ${app} has ended, and only the user can sign in again, from the app's page in the Atelier. Your right on it stays. Do not try again: go on without it, and say in your answer that ${app} must be connected again.`;
+const KEY =
+  "Yunoo has no key that Composio accepts, so every app that goes through it is paused. Nothing was sent. Do not try again: go on without it, and say in your answer that the Composio key must be checked in the Atelier.";
+
+/** What the bot is told of an answer from Composio that is not the app's. */
+const fromComposio = (error: ComposioClient.ComposioError, app: string) => {
+  switch (error.reason) {
+    case "used-up":
+      return notSent("paused", PAUSED);
+    case "limit":
+      return notSent("busy", BUSY);
+    case "signed-out":
+      return notSent("not-connected", signedOut(app));
+    case "no-key":
+    case "rejected-key":
+      return notSent("not-connected", KEY);
+    case "refused":
+      return notSent("app-refused", error.message);
+    default:
+      return failed(error.message);
+  }
+};
 
 interface Chain {
   readonly botId: BotId | undefined;
@@ -127,17 +154,20 @@ const needsPerson = (chain: Chain, accountId: string, kind: AppAccess) =>
   (kind === "write" && chain.runtimeMode !== "full-access") ||
   chain.upstream.some(({ rights }) => !BotAppAccess.allows(rights.get(accountId), kind));
 
-/** This environment's connected accounts the bot may use itself. */
-const usable = Effect.fn("apps.usable")(function* (rights: Rights) {
+/** This environment's accounts the bot has a right on: those that work, and those to sign in again. */
+const accountsOf = Effect.fn("apps.accountsOf")(function* (rights: Rights) {
   const composio = yield* ComposioClient.ComposioClient;
-  if (rights.size === 0) return [];
+  if (rights.size === 0) return { usable: [], lost: [] };
   const { accounts } = yield* composio.accounts.pipe(
-    Effect.mapError((error) => failed(error.message)),
+    Effect.mapError((error) => fromComposio(error, "this app")),
   );
-  return accounts.flatMap((account) => {
-    const access = rights.get(account.id);
-    return account.status === "connected" && access !== undefined ? [{ account, access }] : [];
-  });
+  return {
+    usable: accounts.flatMap((account) => {
+      const access = rights.get(account.id);
+      return account.status === "connected" && access !== undefined ? [{ account, access }] : [];
+    }),
+    lost: accounts.filter((account) => rights.has(account.id) && ComposioClient.isLost(account)),
+  };
 });
 
 /** All the person is shown, as one text: a yes holds for it and for no other. */
@@ -151,14 +181,19 @@ const handlers = {
       const composio = yield* ComposioClient.ComposioClient;
       const { threadId } = yield* callingBot("apps_tools");
       const chain = yield* chainNow(threadId);
-      const mine = (yield* usable(chain.own)).filter(
-        ({ account }) => input.app === undefined || account.app === input.app,
-      );
+      const own = yield* accountsOf(chain.own);
+      const isAsked = ({ app }: ComposioClient.ComposioAccount) =>
+        input.app === undefined || app === input.app;
+      const mine = own.usable.filter(({ account }) => isAsked(account));
+      const notes = [
+        ...(mine.length > 0 && (yield* composio.isPaused) ? [PAUSED] : []),
+        ...new Set(own.lost.filter(isAsked).map(({ app }) => signedOut(app))),
+      ];
       const tools = yield* Effect.forEach(
         [...new Set(mine.map(({ account }) => account.app))],
         (app) =>
           composio.tools(app).pipe(
-            Effect.mapError((error) => failed(error.message)),
+            Effect.mapError((error) => fromComposio(error, app)),
             Effect.map((list) => {
               // A tool shows when at least one account of the app allows its kind.
               const levels = mine.filter(({ account }) => account.app === app);
@@ -178,6 +213,7 @@ const handlers = {
           access,
         })),
         tools: tools.flat(),
+        ...(notes.length === 0 ? {} : { note: notes.join("\n") }),
       };
     }).pipe(Effect.catchTags({ NotSent: (error) => Effect.fail(told(error)) })),
   ),
@@ -209,15 +245,20 @@ const handlers = {
         if (!chain.own.has(input.account)) {
           return yield* notSent("no-access", "You have no access to this account.");
         }
-        const entry = (yield* usable(chain.own)).find(
-          ({ account }) => account.id === input.account,
-        );
+        const own = yield* accountsOf(chain.own);
+        const entry = own.usable.find(({ account }) => account.id === input.account);
         if (entry === undefined) {
-          return yield* notSent("not-connected", "This account is no longer connected.");
+          const lost = own.lost.find(({ id }) => id === input.account);
+          return yield* notSent(
+            "not-connected",
+            lost === undefined ? "This account is no longer connected." : signedOut(lost.app),
+          );
         }
+        // Before a person is asked: they would allow a call that cannot leave.
+        if (yield* composio.isPaused) return yield* notSent("paused", PAUSED);
         const tool = (yield* composio
           .tools(entry.account.app)
-          .pipe(Effect.mapError((error) => failed(error.message)))).find(
+          .pipe(Effect.mapError((error) => fromComposio(error, entry.account.app)))).find(
           (candidate) => candidate.name === input.tool,
         );
         return { entry, tool, chain };
@@ -358,13 +399,11 @@ const handlers = {
         })
         .pipe(
           Effect.mapError((error) =>
-            error._tag === "NotSent"
-              ? error
-              : notSent(error.reason === "refused" ? "app-refused" : "unavailable", error.message),
+            error._tag === "NotSent" ? error : fromComposio(error, account.app),
           ),
           // Once it has left, an outage says nothing of what the app received.
           Effect.tapError(({ reason }) =>
-            left && reason !== "app-refused"
+            left && reason === "unavailable"
               ? calls.finish(callId, "failed")
               : calls.finish(callId, "refused", reason),
           ),

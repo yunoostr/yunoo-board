@@ -244,6 +244,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   composioKey: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.history`, `apps.clearHistory`, `apps.status`, `apps.cut` and `apps.restore`. */
   appHistory: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.troubles` and `apps.dismissPause`. */
+  appTroubles: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
