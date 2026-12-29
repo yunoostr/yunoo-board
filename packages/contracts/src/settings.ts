@@ -21,6 +21,7 @@ import {
   ForwardCompatibleOptional,
   IsoDateTime,
   OmittedWhenNull,
+  NonNegativeInt,
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
@@ -119,6 +120,32 @@ export const SidebarAutoSettleAfterDays = Schema.Number.check(
 );
 export type SidebarAutoSettleAfterDays = typeof SidebarAutoSettleAfterDays.Type;
 const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 7;
+
+/** The delays offered. The setting takes any whole number of days, so a later choice still reads. */
+export const SETTLED_THREAD_DELETE_DAY_CHOICES = [1, 2, 3, 7, 30] as const;
+/** Whole days after a thread was settled. A person chooses it: it deletes threads for good. */
+export const SettledThreadDeleteAfterDays = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 365 }),
+);
+export type SettledThreadDeleteAfterDays = typeof SettledThreadDeleteAfterDays.Type;
+
+/** Asks how many threads this delay would delete at once. */
+export const SettledThreadCountInput = Schema.Struct({
+  /** Null: every project without a delay of its own. */
+  projectId: Schema.NullOr(ProjectId),
+  afterDays: SettledThreadDeleteAfterDays,
+});
+export type SettledThreadCountInput = typeof SettledThreadCountInput.Type;
+export const SettledThreadCount = Schema.Struct({ count: NonNegativeInt });
+export type SettledThreadCount = typeof SettledThreadCount.Type;
+export class SettledThreadCountError extends Schema.TaggedError<SettledThreadCountError>()(
+  "SettledThreadCountError",
+  {},
+) {
+  override get message(): string {
+    return "The settled threads could not be counted.";
+  }
+}
 
 export const MAX_SNOOZE_PRESET_MINUTES = 30 * 24 * 60;
 export const MAX_SNOOZE_PRESETS = 8;
@@ -1273,6 +1300,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "sidebarAutoSettleOnMerge",
   "sidebarAutoSettleAfterDays",
   "sidebarAutoSettleKeepPullRequests",
+  "settledThreadDeleteAfterDays",
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
   "speechProjectCustomWords",
@@ -1313,6 +1341,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
+  settledThreadDeleteAfterDays: Schema.optionalKey(Schema.NullOr(SettledThreadDeleteAfterDays)),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
@@ -1349,6 +1378,7 @@ const NULLABLE_PROJECT_SETTINGS_OVERRIDES: ReadonlySet<ProjectScopedServerSettin
   "reviewGuideModelSelection",
   "pullRequestMergeMethod",
   "sidebarAutoSettleAfterDays",
+  "settledThreadDeleteAfterDays",
 ]);
 
 /** Reclaimable bytes from which the offline `yunoo doctor` repair is worth suggesting. */
@@ -1669,6 +1699,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   sidebarAutoSettleOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Null never deletes. Only a person's choice sets it: no update or default may turn it on. */
+  settledThreadDeleteAfterDays: Schema.NullOr(SettledThreadDeleteAfterDays).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   backgroundActivity: BackgroundActivitySettings,
 
   automaticGitFetchInterval: Schema.DurationFromMillis.pipe(
@@ -2339,6 +2373,7 @@ export const ServerSettingsPatch = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
+  settledThreadDeleteAfterDays: Schema.optionalKey(Schema.NullOr(SettledThreadDeleteAfterDays)),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),

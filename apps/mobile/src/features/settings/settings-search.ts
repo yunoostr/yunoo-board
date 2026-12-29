@@ -115,6 +115,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`browser access`,
     msg({ context: "settings search keyword" })`auto-settle`,
     msg({ context: "settings search keyword" })`settle`,
+    msg({ context: "settings search keyword" })`delete settled threads`,
     msg({ context: "settings search keyword" })`snooze`,
     msg({ context: "settings search keyword" })`usage limits`,
     msg({ context: "settings search keyword" })`auto-resume`,

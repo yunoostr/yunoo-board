@@ -18764,6 +18764,8 @@
   ],
   "dab088bd658b337e": [["environment"], " could not save the key. Try again in a moment."],
   "77716ff0f99dc7b0": "Composio key",
+  "8541d93f8ab7c7fa": "The new key is saved",
+  "ee416b0c4d278551": "It was saved just before you stopped. To change it again, open Settings, then Composio.",
   "c2de6095ad341024": [
     [
       "count",
@@ -18792,6 +18794,7 @@
   ],
   "c9b77ffc7186c53a": "Paste your key",
   "455a77ab1f521d53": "In Composio, open Settings, then your project's API Keys, and create a key.",
+  "8aba8292cc8d169a": "You stopped the check. Nothing has changed.",
   "ab7bc7f495bf34d0": ["It stays on ", { "i": 1, "v": "v" }, " and is never given to a bot."],
   "dd00e63bf44b60a3": "Check",
   "a0c5f54cc093aa81": "Open Composio again",
@@ -21609,6 +21612,36 @@
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "b30df6c651944a20": "Auto-settle merged threads",
+  "027ca1f14774361b": "Delete settled threads automatically?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete settled threads after ", ["count"], " day?"],
+        "other": ["Delete settled threads after ", ["count"], " days?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "No thread will be deleted right away.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread will be deleted right away."],
+        "other": [["count"], " threads will be deleted right away."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "After that, each thread is deleted once it has been settled for that long. Deleted threads can't be recovered.",
+  "fc5ec44f21b286c8": "Delete automatically",
+  "2720cb865209d41a": "Could not count the threads this would delete. Try again.",
+  "536cc3fdf4d76317": "Delete settled threads after",
+  "9a555f034f09785f": "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
+  "8d2eaeb622bbf1d6": "Reset delete settled threads to default",
+  "b7aab3ed65ec3a78": "Counting threads…",
+  "7491cc58f654e0eb": "remove closed done old threads automatically days cleanup permanent",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "f969738f6417c716": "Snooze until limits reset",
   "d5110e041bd41b25": "Snooze options",

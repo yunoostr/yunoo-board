@@ -2,6 +2,7 @@ import type {
   EnvironmentConnectionPhase,
   EnvironmentServerConfig,
 } from "@yunoo/client-runtime/connection";
+import type { SettledThreadDeletionTarget } from "@yunoo/client-runtime/state/settled-thread-deletion";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 import {
   isManagedSettingPath,
@@ -118,6 +119,26 @@ export function resolveMobileSettingsTargets<E extends ScopedSettingsEnvironment
   });
 }
 
+/**
+ * The same targets with the settings of now. A project's settings are written whole, so a plan made
+ * from those on screen before a question would undo what changed while it was open.
+ */
+export function withCurrentSettings<E extends ScopedSettingsEnvironment>(
+  targets: readonly ScopedMobileSettingsTarget<E>[],
+  read: (environmentId: EnvironmentId) => ServerSettings | null,
+): readonly ScopedMobileSettingsTarget<E>[] {
+  return targets.map((target) => {
+    const settings = read(target.environment.environmentId);
+    if (settings === null) return target;
+    const { environment, projectId } = target;
+    return {
+      environment: { ...environment, serverConfig: { ...environment.serverConfig, settings } },
+      projectId,
+      ...resolveProjectSettings(settings, projectId),
+    };
+  });
+}
+
 export function planMobileScopedSettingsPatch(
   targets: readonly ScopedMobileSettingsTarget[],
   projectSelected: boolean,
@@ -181,6 +202,23 @@ export function planServerSettingsWrites(
       ? planMobileScopedSettingsPatch(others, projectSelected, othersPatch)
       : []),
   ];
+}
+
+/** The machine delays that projects with a delay of their own fall back to when it is cleared. */
+export function deletionsAfterClear(
+  targets: readonly ScopedMobileSettingsTarget[],
+): readonly SettledThreadDeletionTarget[] {
+  return targets.flatMap(({ environment, projectId, sources }) =>
+    sources.settledThreadDeleteAfterDays === "project"
+      ? [
+          {
+            environmentId: environment.environmentId,
+            projectId,
+            afterDays: environment.serverConfig.settings.settledThreadDeleteAfterDays,
+          },
+        ]
+      : [],
+  );
 }
 
 export function planMobileScopedSettingsClear(

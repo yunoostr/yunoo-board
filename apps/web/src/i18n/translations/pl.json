@@ -20555,6 +20555,8 @@
     ": nie udało się zapisać klucza. Spróbuj ponownie za chwilę."
   ],
   "77716ff0f99dc7b0": "Klucz Composio",
+  "8541d93f8ab7c7fa": "Nowy klucz jest zapisany",
+  "ee416b0c4d278551": "Został zapisany tuż przed anulowaniem. Aby zmienić go ponownie, otwórz stronę Composio w Ustawieniach.",
   "c2de6095ad341024": [
     [
       "count",
@@ -20590,6 +20592,7 @@
   ],
   "c9b77ffc7186c53a": "Wklej swój klucz",
   "455a77ab1f521d53": "W Composio otwórz Settings, potem API Keys w swoim projekcie i utwórz klucz.",
+  "8aba8292cc8d169a": "Sprawdzanie zostało zatrzymane. Nic się nie zmieniło.",
   "ab7bc7f495bf34d0": [
     "Pozostaje na ",
     { "i": 1, "v": "v" },
@@ -23549,6 +23552,40 @@
   "2cbe9321e5d8acd4": "Automatyczne dokańczanie nieaktywnych wątków",
   "388f38e8ab00ab3f": "Zostawiaj wątki z pull requestem",
   "b30df6c651944a20": "Automatyczne dokańczanie scalonych wątków",
+  "027ca1f14774361b": "Usuwać automatycznie dokończone wątki?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "many": ["Usuwać dokończone wątki po ", ["count"], " dniach?"],
+        "one": ["Usuwać dokończone wątki po ", ["count"], " dniu?"],
+        "other": ["Usuwać dokończone wątki po ", ["count"], " dnia?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Żaden wątek nie zostanie usunięty od razu.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wątki zostaną usunięte od razu."],
+        "many": [["count"], " wątków zostanie usuniętych od razu."],
+        "one": [["count"], " wątek zostanie usunięty od razu."],
+        "other": [["count"], " wątku zostanie usunięte od razu."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Potem każdy wątek jest usuwany, gdy tyle czasu pozostaje dokończony. Usuniętych wątków nie można odzyskać.",
+  "fc5ec44f21b286c8": "Usuwaj automatycznie",
+  "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
+  "536cc3fdf4d76317": "Usuwaj dokończone wątki po",
+  "9a555f034f09785f": "Wątki są usuwane na zawsze, nawet gdy aplikacje są zamknięte. Czas liczy się, gdy komputer jest włączony. Zachowywane są wątki przypięte, nadal używane oraz te z otwartym pull requestem lub niewysłaną pracą.",
+  "8d2eaeb622bbf1d6": "Zresetuj usuwanie dokończonych wątków do domyślnego",
+  "b7aab3ed65ec3a78": "Liczenie wątków…",
+  "7491cc58f654e0eb": "usuń zamknięte dokończone stare wątki automatycznie dni czyszczenie trwale",
   "0b9bf3c26e587da8": "Wznawianie po limitach użycia",
   "f969738f6417c716": "Uśpij do resetu limitów",
   "d5110e041bd41b25": "Opcje uśpienia",

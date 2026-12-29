@@ -16,9 +16,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import type { Tool } from "effect/ai";
+import { McpSchema, type Tool } from "effect/ai";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as BotMail from "../../../bots/BotMail.ts";
@@ -32,6 +33,7 @@ import * as ThreadQueue from "../../../orchestration-v2/ThreadQueue.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
@@ -70,6 +72,9 @@ const thread = (
 
 const executed: Array<{ readonly tool: string; readonly access: string }> = [];
 
+/** What happens while Composio is asked for an app's tools. */
+let whileListing: Effect.Effect<unknown> = Effect.void;
+
 // The real bots, rights and bot mail on a database in memory; Composio and threads are fakes.
 const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
   Layer.provideMerge(Bots.layer),
@@ -100,7 +105,8 @@ const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
         stale: false,
       }),
       tools: (app) =>
-        Effect.succeed(
+        Effect.as(
+          whileListing,
           app === "gmail"
             ? [tool("GMAIL_FETCH_EMAILS", "read"), tool("GMAIL_SEND_EMAIL", "write")]
             : [tool("NOTION_SEARCH_NOTION_PAGE", "read")],
@@ -112,14 +118,36 @@ const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
         }),
     }),
   ),
+  Layer.provideMerge(ServerSettings.layerTest({ appsEnabled: true })),
   Layer.provideMerge(
     Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, SecureRandom.layerWebCrypto),
   ),
 );
 
+const takesForms = Schema.decodeSync(McpSchema.ClientCapabilities)({ elicitation: {} });
+/** A client whose person says yes to every request, after what happens meanwhile. */
+const approving = (meanwhile: Effect.Effect<unknown>) => {
+  const client = {
+    clientId: 1,
+    protocolVersion: "2025-11-25" as const,
+    clientCapabilities: takesForms,
+  };
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.provideService(McpSchema.McpRequestContext, client),
+      Effect.provideService(McpSchema.McpServerClient, {
+        ...client,
+        getClient: Effect.succeed({
+          elicit: () => Effect.as(meanwhile, { action: "accept" }),
+        }),
+      } as never),
+    );
+};
+
 const setup = Effect.gen(function* () {
   threads.clear();
   executed.length = 0;
+  whileListing = Effect.void;
   const bots = yield* Bots.Bots;
   const access = yield* BotAppAccess.BotAppAccess;
   for (const name of ["Hugo", "Juno", "Plume"]) yield* bots.create({ name });
@@ -243,6 +271,45 @@ describe("apps toolkit", () => {
         { tool: "GMAIL_SEND_EMAIL", access: "write" },
         { tool: "GMAIL_FETCH_EMAILS", access: "read" },
       ]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("stops a call whose right is taken away or lowered while Composio answers", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access, traced } = yield* setup;
+      const hugo = BotId.make("hugo");
+      thread("thread-hugo", "hugo");
+      for (const [level, request] of [
+        ["none", fetch],
+        ["read", send],
+      ] as const) {
+        yield* grant("hugo", "ca_gmail_1", "write");
+        whileListing = Effect.orDie(access.set(hugo, "ca_gmail_1", level));
+        assert.strictEqual(
+          yield* refusal(call("thread-hugo", "apps_call", request)),
+          "capability_denied",
+        );
+      }
+      // Lowered during a read: the read goes on, as a reader's.
+      yield* grant("hugo", "ca_gmail_1", "write");
+      yield* call("thread-hugo", "apps_call", fetch);
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "read" }]);
+      assert.deepStrictEqual((yield* traced).map((row) => row.result).sort(), [
+        "ok",
+        "refused",
+        "refused",
+      ]);
+
+      // Its mode went from full access to supervised: the write now waits for a person.
+      whileListing = Effect.sync(() =>
+        thread("thread-hugo", "hugo", { runtimeMode: "approval-required" }),
+      );
+      yield* grant("hugo", "ca_gmail_1", "write");
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
+      );
+      assert.strictEqual(executed.length, 1);
     }).pipe(Effect.provide(services)),
   );
 
@@ -390,6 +457,25 @@ describe("apps toolkit", () => {
       assert.deepStrictEqual(executed, []);
       yield* call("thread-hugo", "apps_call", fetch);
       assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("makes no approved call once apps were turned off while the person decided", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, traced } = yield* setup;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      yield* call("thread-hugo", "apps_call", send).pipe(approving(Effect.void));
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_SEND_EMAIL", access: "write" }]);
+
+      const turnOff = Effect.orDie(settings.updateSettings({ appsEnabled: false }));
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(turnOff))),
+        "capability_denied",
+      );
+      assert.strictEqual(executed.length, 1);
+      assert.deepStrictEqual((yield* traced).map((row) => row.result).sort(), ["ok", "refused"]);
     }).pipe(Effect.provide(services)),
   );
 

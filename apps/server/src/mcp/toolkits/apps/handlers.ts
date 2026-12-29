@@ -14,6 +14,7 @@ import { threadChain } from "../../../bots/threadChain.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -73,8 +74,13 @@ const chainOf = Effect.fn("apps.chainOf")(function* (threadId: ThreadId) {
   } satisfies Chain;
 });
 
-/** The calling bot's thread and its chain, or a refusal for anything else. */
+/** The calling bot's thread and its chain, or a refusal for anything else, or while apps are off. */
 const botThread = Effect.fn("apps.botThread")(function* (operation: string) {
+  const { appsEnabled } = yield* ServerSettings.ServerSettingsService.pipe(
+    Effect.flatMap((settings) => settings.getSettings),
+    Effect.mapError(unavailable),
+  );
+  if (!appsEnabled) return yield* refused("Apps are turned off on this server.");
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const thread = yield* McpInvocationContext.requireThreadScope(scope, operation);
   const chain = yield* chainOf(thread.thread.threadId);
@@ -83,6 +89,11 @@ const botThread = Effect.fn("apps.botThread")(function* (operation: string) {
     return yield* refused("This thread's origin cannot be traced, so it uses no app.");
   return { threadId: thread.thread.threadId, botId: chain.botId, chain };
 });
+
+/** Whether a person decides on a call: a bot up the chain lacks its right, or a supervised write. */
+const needsPerson = (chain: Chain, accountId: string, kind: AppAccess) =>
+  (kind === "write" && chain.runtimeMode !== "full-access") ||
+  chain.upstream.some(({ rights }) => !BotAppAccess.allows(rights.get(accountId), kind));
 
 /** This environment's connected accounts the bot may use itself. */
 const usable = Effect.fn("apps.usable")(function* (rights: Rights) {
@@ -215,8 +226,8 @@ const handlers = {
 
       // A bot up the chain without this right, or a write by a bot not in full access: a person
       // decides, for this call and these arguments only.
-      const supervisedWrite = tool.kind === "write" && chain.runtimeMode !== "full-access";
-      if (blockers.length > 0 || supervisedWrite) {
+      const asks = needsPerson(chain, entry.account.id, tool.kind);
+      if (asks) {
         const digest = yield* Digest.Digest;
         const args = yield* encodeArguments(input.arguments).pipe(Effect.orDie);
         const hash = yield* digest
@@ -250,12 +261,28 @@ const handlers = {
               : "The person did not allow this call.",
           );
         }
-        // The answer may come minutes later: the right, the account or the tool may be gone.
-        const now = yield* check;
+        // The answer may come minutes later: apps may be off, or the right, the account or the
+        // tool gone.
+        const now = yield* check.pipe(Effect.tapError(() => trace("refused")));
         if (now.tool?.kind !== tool.kind || !BotAppAccess.allows(now.entry.access, tool.kind)) {
           yield* trace("refused");
           return yield* refused("This call is no longer allowed.");
         }
+      }
+
+      // Composio may have taken seconds to answer: the rights are read once more, and a right
+      // taken away or lowered meanwhile stops the call.
+      const { chain: last } = yield* botThread("apps_call").pipe(
+        Effect.tapError(() => trace("refused")),
+      );
+      const level = last.own.get(entry.account.id);
+      if (
+        level === undefined ||
+        !BotAppAccess.allows(level, tool.kind) ||
+        (!asks && needsPerson(last, entry.account.id, tool.kind))
+      ) {
+        yield* trace("refused");
+        return yield* refused("This call is no longer allowed.");
       }
 
       const callId = yield* access
@@ -267,7 +294,7 @@ const handlers = {
           app: entry.account.app,
           tool: tool.name,
           arguments: input.arguments,
-          access: entry.access,
+          access: level,
         })
         .pipe(
           Effect.tapError((error) =>

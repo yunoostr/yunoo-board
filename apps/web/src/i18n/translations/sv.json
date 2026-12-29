@@ -18889,6 +18889,8 @@
   ],
   "dab088bd658b337e": [["environment"], " kunde inte spara nyckeln. Försök igen om en stund."],
   "77716ff0f99dc7b0": "Composio-nyckel",
+  "8541d93f8ab7c7fa": "Den nya nyckeln är sparad",
+  "ee416b0c4d278551": "Den sparades precis innan du avbröt. Om du vill byta den igen öppnar du sidan Composio i Inställningar.",
   "c2de6095ad341024": [
     ["count", "plural", { "one": "Din app är här", "other": ["Dina ", ["count"], " appar är här"] }]
   ],
@@ -18913,6 +18915,7 @@
   ],
   "c9b77ffc7186c53a": "Klistra in din nyckel",
   "455a77ab1f521d53": "Öppna Settings i Composio, sedan API Keys i ditt projekt, och skapa en nyckel.",
+  "8aba8292cc8d169a": "Du avbröt kontrollen. Ingenting har ändrats.",
   "ab7bc7f495bf34d0": ["Den stannar på ", { "i": 1, "v": "v" }, " och ges aldrig till en bot."],
   "dd00e63bf44b60a3": "Kontrollera",
   "a0c5f54cc093aa81": "Öppna Composio igen",
@@ -21747,6 +21750,36 @@
   "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",
   "388f38e8ab00ab3f": "Behåll trådar med en PR",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
+  "027ca1f14774361b": "Ta bort klara trådar automatiskt?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort klara trådar efter ", ["count"], " dag?"],
+        "other": ["Ta bort klara trådar efter ", ["count"], " dagar?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Ingen tråd tas bort direkt.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd tas bort direkt."],
+        "other": [["count"], " trådar tas bort direkt."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Därefter tas varje tråd bort när den har varit klar så länge. Borttagna trådar kan inte återställas.",
+  "fc5ec44f21b286c8": "Ta bort automatiskt",
+  "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
+  "536cc3fdf4d76317": "Ta bort klara trådar efter",
+  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
+  "8d2eaeb622bbf1d6": "Återställ borttagning av klara trådar till standard",
+  "b7aab3ed65ec3a78": "Räknar trådar…",
+  "7491cc58f654e0eb": "ta bort stängda klara gamla trådar automatiskt dagar rensning permanent",
   "0b9bf3c26e587da8": "Återuppta efter användningsgränser",
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "d5110e041bd41b25": "Snooze-alternativ",

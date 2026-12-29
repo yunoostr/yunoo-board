@@ -46,7 +46,7 @@ export class ComposioConnection extends Context.Service<
     readonly status: Stream.Stream<ComposioStatus>;
     /**
      * Asks Composio about the key, then saves it. A key that takes apps from bots is saved only
-     * once `confirmedLosing` names every account they lose.
+     * once `confirmedLosing` names every account each of them loses.
      */
     readonly setKey: (
       input: ComposioSetKeyInput,
@@ -78,6 +78,8 @@ const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   // A new key and a removal never cross, nor two new keys.
   const changing = yield* Semaphore.make(1);
+  // Held while a key is written or removed: whoever asks for the state then waits for the outcome.
+  const writing = yield* Semaphore.make(1);
   const changes = yield* SubscriptionRef.make(0);
   const changed = SubscriptionRef.update(changes, (count) => count + 1);
 
@@ -103,14 +105,17 @@ const make = Effect.gen(function* () {
       expired: accounts.filter((account) => account.status === "expired").length,
     };
   };
-  const linked = (accounts: ReadonlyArray<ComposioClient.ComposioAccount>) =>
+  /** The catalog that names these accounts' apps; null when there is none to name, or no answer. */
+  const namesFor = (
+    accounts: ReadonlyArray<ComposioClient.ComposioAccount>,
+    catalog: ComposioClient.ComposioClient["Service"]["apps"],
+  ) =>
     accounts.some((account) => account.status === "connected")
-      ? composio.apps.pipe(
+      ? catalog.pipe(
           Effect.timeout(NAMES_TIMEOUT),
-          Effect.orElseSucceed((): ReadonlyArray<ComposioClient.ComposioApp> => []),
-          Effect.map((catalog) => linkedOf(accounts, catalog)),
+          Effect.orElseSucceed(() => null),
         )
-      : Effect.succeed(linkedOf(accounts, []));
+      : Effect.succeed(null);
 
   const callsThisMonth = Clock.currentTimeMillis.pipe(
     Effect.map((millis) =>
@@ -165,12 +170,13 @@ const make = Effect.gen(function* () {
       ),
     );
     if (typeof answer === "string") return { ...known, state: answer };
-    return { ...known, state: "connected" as const, linked: yield* linked(answer) };
+    const names = yield* namesFor(answer, composio.apps);
+    return { ...known, state: "connected" as const, linked: linkedOf(answer, names ?? []) };
   }).pipe(Effect.catchTags({ ComposioError: withoutKey }));
 
   const statusNow: Stream.Stream<ComposioStatus> = Stream.unwrap(
     Effect.gen(function* () {
-      const checking: ComposioStatus = yield* remembered;
+      const checking: ComposioStatus = yield* writing.withPermits(1)(remembered);
       const answers = Stream.fromEffect(asked).pipe(
         Stream.repeat(Schedule.spaced(STALE_RETRY)),
         Stream.takeUntil((status) => status.state !== "stale"),
@@ -191,23 +197,23 @@ const make = Effect.gen(function* () {
     })),
   );
 
-  /** Every bot with a right on an app account, under this key or an earlier one. */
+  /**
+   * Every bot with a right on an app account, under this key or an earlier one. One whose file or
+   * settings cannot be read keeps its rights, so it counts too.
+   */
   const rights = Effect.gen(function* () {
-    const { bots: list } = yield* bots.list;
-    const all = yield* Effect.forEach(list, (bot) =>
-      Effect.map(access.of(bot.id), (accounts) => ({
-        id: bot.id,
-        name: bot.name,
-        accountIds: [...accounts.keys()],
-      })),
-    );
-    return all.filter((bot) => bot.accountIds.length > 0);
+    const names = new Map((yield* bots.list).bots.map((bot) => [bot.id, bot.name]));
+    const held = new Map<BotId, Array<string>>();
+    for (const { botId, accountId } of yield* access.all) {
+      held.set(botId, [...(held.get(botId) ?? []), accountId]);
+    }
+    return [...held].map(([id, accountIds]) => ({ id, name: names.get(id) ?? id, accountIds }));
   }).pipe(
     // Without the rights, nobody can say who loses what: nothing is saved.
     Effect.mapError(storage),
   );
 
-  /** The bots the key's accounts leave without an app they may use, and those accounts. */
+  /** The bots the key's accounts leave without an app they may use, each with those accounts. */
   const losses = Effect.fn("ComposioConnection.losses")(function* (
     held: ReadonlyArray<{
       readonly id: BotId;
@@ -228,11 +234,9 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
     const isLost = (id: string) => !kept.has(id) && (existing === null || existing.has(id));
-    const losing = held.filter((bot) => bot.accountIds.some(isLost));
-    return {
-      bots: losing.map(({ id, name }) => ({ id, name })),
-      accountIds: [...new Set(losing.flatMap((bot) => bot.accountIds.filter(isLost)))],
-    };
+    return held
+      .map((bot) => ({ ...bot, accountIds: bot.accountIds.filter(isLost) }))
+      .filter((bot) => bot.accountIds.length > 0);
   });
 
   const setKey = Effect.fn("ComposioConnection.setKey")(function* (input: ComposioSetKeyInput) {
@@ -253,21 +257,30 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+    // Everything that waits on Composio comes before the save: until then, a cancellation
+    // changes nothing, and after it there is nothing left to wait for.
+    const apps = yield* namesFor(accounts, composio.checkApps(key));
     const held = yield* rights;
     const lost = yield* losses(held, accounts);
-    const confirmed = new Set(input.confirmedLosing);
-    if (lost.accountIds.some((id) => !confirmed.has(id))) {
-      return { _tag: "confirm" as const, ...lost };
+    const isConfirmed = (botId: BotId, accountId: string) =>
+      input.confirmedLosing.some((each) => each.botId === botId && each.accountId === accountId);
+    if (lost.some((bot) => bot.accountIds.some((id) => !isConfirmed(bot.id, id)))) {
+      return { _tag: "confirm" as const, bots: lost };
     }
     yield* composio
-      .adopt(key, accounts)
-      .pipe(Effect.mapError(fromStore), Effect.andThen(changed), Effect.uninterruptible);
+      .adopt(key, { accounts, apps })
+      .pipe(
+        Effect.mapError(fromStore),
+        Effect.andThen(changed),
+        writing.withPermits(1),
+        Effect.uninterruptible,
+      );
     const usable = new Set(
       accounts.filter((account) => account.status === "connected").map((account) => account.id),
     );
     return {
       _tag: "saved" as const,
-      linked: yield* linked(accounts),
+      linked: linkedOf(accounts, apps ?? []),
       botsHaveAccess: held.some((bot) => bot.accountIds.some((id) => usable.has(id))),
     };
   }, changing.withPermits(1));
@@ -275,6 +288,7 @@ const make = Effect.gen(function* () {
   const disconnect = composio.forget.pipe(
     Effect.mapError(fromStore),
     Effect.andThen(changed),
+    writing.withPermits(1),
     Effect.uninterruptible,
     changing.withPermits(1),
   );

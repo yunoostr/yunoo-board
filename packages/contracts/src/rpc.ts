@@ -442,6 +442,9 @@ import {
   WorktreeUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
+  SettledThreadCount,
+  SettledThreadCountError,
+  SettledThreadCountInput,
   ServerSettings,
   ServerSettingsError,
   ServerSettingsUpdateResult,
@@ -794,6 +797,7 @@ export const WS_METHODS = {
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverSubscribeWorktreeUsage: "server.subscribeWorktreeUsage",
   serverMeasureWorktrees: "server.measureWorktrees",
+  serverCountSettledThreads: "server.countSettledThreads",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
@@ -1274,6 +1278,12 @@ const WsServerMeasureWorktreesRpc = Rpc.make(WS_METHODS.serverMeasureWorktrees, 
   payload: Schema.Struct({}),
   success: Schema.Void,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerCountSettledThreadsRpc = Rpc.make(WS_METHODS.serverCountSettledThreads, {
+  payload: SettledThreadCountInput,
+  success: SettledThreadCount,
+  error: Schema.Union([SettledThreadCountError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStorage, {
@@ -3731,6 +3741,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetStorageCleanupReportRpc,
   WsServerSubscribeWorktreeUsageRpc,
   WsServerMeasureWorktreesRpc,
+  WsServerCountSettledThreadsRpc,
   WsServerGetDatabaseStorageRpc,
   WsServerGetSettingsRpc,
   WsServerReclaimDatabaseSpaceRpc,

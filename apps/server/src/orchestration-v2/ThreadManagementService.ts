@@ -533,6 +533,10 @@ export interface ThreadManagementServiceShape {
     { readonly matched: ReadonlyArray<string>; readonly unmatched: ReadonlyArray<string> },
     ThreadManagementBackgroundWaitError
   >;
+  /** Whether a thread, or one under it, still has something to do. Reads only. */
+  readonly isAtWork: (
+    threadId: ThreadId,
+  ) => Effect.Effect<boolean, Orchestrator.OrchestratorV2Error>;
   readonly stopDelegatedTasks: (input: {
     readonly remoteDispatch?: Orchestrator.OrchestratorV2["Service"]["dispatch"];
     readonly threadId: ThreadId;
@@ -2315,6 +2319,7 @@ const make = Effect.gen(function* () {
     settleAfterRun,
     settleThread,
     interruptThread,
+    isAtWork,
     stopDelegatedTasks,
     stopWorkOfTurn,
     stopWorkflow,

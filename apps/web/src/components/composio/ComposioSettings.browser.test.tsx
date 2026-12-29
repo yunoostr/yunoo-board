@@ -15,6 +15,7 @@ import { type Locator, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
+import { ToastProvider } from "../ui/toast";
 
 type Answer = AsyncResult.AsyncResult<ComposioSetKeyResult, ComposioKeyError | Error>;
 
@@ -24,11 +25,15 @@ const server = vi.hoisted(() => ({
   appsEnabled: true,
   asked: [] as Array<{
     readonly key: string;
-    readonly confirmedLosing: ReadonlyArray<string>;
+    readonly confirmedLosing: ComposioSetKeyInput["confirmedLosing"];
     readonly signal: AbortSignal | undefined;
     readonly answer: (result: unknown) => void;
   }>,
   disconnects: [] as Array<(result: unknown) => void>,
+  /** When the server saved the key it holds; undefined once it no longer answers. */
+  savedAt: 1 as number | null | undefined,
+  /** How many times the apps were read again after a cancellation. */
+  rereads: 0,
 }));
 
 vi.mock(import("~/state/query"), async (original) => ({
@@ -45,13 +50,25 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
     (value: { readonly input: ComposioSetKeyInput }, call?: { readonly signal?: AbortSignal }) =>
       new Promise((answer) => {
         if (command.label.endsWith("disconnect")) server.disconnects.push(answer);
-        else
+        else if (command.label.includes("key-saved-at")) {
+          if (command.label.endsWith("after-cancel")) server.rereads += 1;
+          answer(
+            server.savedAt === undefined
+              ? AsyncResult.failure(Cause.fail(new Error("not connected")))
+              : AsyncResult.success(server.savedAt),
+          );
+        } else {
           server.asked.push({
             key: Redacted.value(value.input.key),
             confirmedLosing: value.input.confirmedLosing,
             signal: call?.signal,
             answer,
           });
+          // As the real command: a cancellation ends it here, whatever the server did.
+          call?.signal?.addEventListener("abort", () =>
+            answer(AsyncResult.failure(Cause.interrupt())),
+          );
+        }
       })) as never,
 }));
 vi.mock(import("../settings/SettingsScopeContext"), async (original) => ({
@@ -95,12 +112,18 @@ const NONE = status({
 });
 
 const panel = (key = "") => (
-  <div key={key} data-testid="panel">
-    <ComposioSettingsPanel />
-  </div>
+  <ToastProvider>
+    <div key={key} data-testid="panel">
+      <ComposioSettingsPanel />
+    </div>
+  </ToastProvider>
 );
 const open = (current: ComposioStatus | null, more: Partial<typeof server> = {}) => {
-  Object.assign(server, { mayManage: true, appsEnabled: true, asked: [], disconnects: [] }, more);
+  Object.assign(
+    server,
+    { mayManage: true, appsEnabled: true, asked: [], disconnects: [], savedAt: 1, rereads: 0 },
+    more,
+  );
   server.status = current;
   return render(panel());
 };
@@ -189,10 +212,9 @@ it("names the bots that lose apps, and saves only once the person agrees", async
   const ask = {
     _tag: "confirm" as const,
     bots: [
-      { id: BotId.make("hugo"), name: "Hugo" },
-      { id: BotId.make("juno"), name: "Juno" },
+      { id: BotId.make("hugo"), name: "Hugo", accountIds: ["ca_1", "ca_2"] },
+      { id: BotId.make("juno"), name: "Juno", accountIds: ["ca_1"] },
     ],
-    accountIds: ["ca_1", "ca_2"],
   };
   await answer(AsyncResult.success(ask));
   const dialog = page.getByRole("dialog");
@@ -200,7 +222,14 @@ it("names the bots that lose apps, and saves only once the person agrees", async
   await shows(dialog, "Nothing has changed yet.");
   await expect.element(button("Cancel")).toHaveFocus();
   await userEvent.click(button("Use this key anyway"));
-  expect(server.asked.map((call) => call.confirmedLosing)).toEqual([[], ["ca_1", "ca_2"]]);
+  expect(server.asked.map((call) => call.confirmedLosing)).toEqual([
+    [],
+    [
+      { botId: "hugo", accountId: "ca_1" },
+      { botId: "hugo", accountId: "ca_2" },
+      { botId: "juno", accountId: "ca_1" },
+    ],
+  ]);
   await answer(AsyncResult.success({ _tag: "saved", linked: LINKED, botsHaveAccess: true }));
   await shows(dialog, "The bots you had allowed can use them.");
 });
@@ -211,6 +240,8 @@ it("stops the check when the person cancels or closes, and forgets the key once 
   await paste();
   await userEvent.click(button("Cancel"));
   expect(server.asked[0]?.signal?.aborted).toBe(true);
+  await shows(page.getByRole("dialog"), "You stopped the check. Nothing has changed.");
+  expect(server.rereads).toBe(1);
   // The answer that comes too late changes nothing.
   await refuse("rejected-key");
   await expect.element(keyInput()).toHaveValue(FAKE_KEY);
@@ -220,8 +251,53 @@ it("stops the check when the person cancels or closes, and forgets the key once 
   await userEvent.click(button("Close"));
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   expect(server.asked[1]?.signal?.aborted).toBe(true);
+  await expect.poll(() => server.rereads).toBe(2);
   await userEvent.click(button("Change the key"));
   await expect.element(keyInput()).toHaveValue("");
+  expect(document.body.textContent).not.toContain("The new key is saved");
+});
+
+const LOSING = {
+  _tag: "confirm" as const,
+  bots: [{ id: BotId.make("hugo"), name: "Hugo", accountIds: ["ca_1"] }],
+};
+it.each([
+  { stop: "Cancel", confirms: false },
+  { stop: "Cancel", confirms: true },
+  { stop: "Close", confirms: false },
+  { stop: "Close", confirms: true },
+])("says the key is saved when $stop came after the save ($confirms)", async (scenario) => {
+  await using _screen = await open(status());
+  await userEvent.click(button("Change the key"));
+  await paste();
+  await expect.poll(() => server.asked.length).toBe(1);
+  if (scenario.confirms) {
+    await answer(AsyncResult.success(LOSING));
+    await userEvent.click(button("Use this key anyway"));
+    await expect.poll(() => server.asked.length).toBe(2);
+  }
+  // The server saved the key; its answer had not come when the person stopped.
+  server.savedAt = 2;
+  await userEvent.click(button(scenario.stop));
+  const dialog = page.getByRole("dialog", { name: "The new key is saved" });
+  if (scenario.stop === "Cancel") {
+    await shows(dialog, "It was saved just before you stopped.");
+    await expect.element(button("See my apps")).toHaveFocus();
+  } else {
+    await expect.element(page.getByText("The new key is saved")).toBeVisible();
+    await expect.element(button("Check")).not.toBeInTheDocument();
+  }
+  expect(server.rereads).toBe(1);
+});
+
+it("does not claim to know when the server no longer answers after a cancellation", async () => {
+  await using _screen = await open(status());
+  await userEvent.click(button("Change the key"));
+  await paste();
+  await expect.poll(() => server.asked.length).toBe(1);
+  server.savedAt = undefined;
+  await userEvent.click(button("Cancel"));
+  await shows(page.getByRole("alert"), "The key may be saved");
 });
 
 it("says where the connection stands", async () => {
