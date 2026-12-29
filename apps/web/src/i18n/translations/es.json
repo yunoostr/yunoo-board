@@ -21802,6 +21802,36 @@
   "2cbe9321e5d8acd4": "Resolver automáticamente los hilos inactivos",
   "388f38e8ab00ab3f": "Mantener los hilos con PR",
   "b30df6c651944a20": "Resolver automáticamente los hilos fusionados",
+  "027ca1f14774361b": "¿Eliminar automáticamente los hilos resueltos?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Eliminar los hilos resueltos después de ", ["count"], " día?"],
+        "other": ["¿Eliminar los hilos resueltos después de ", ["count"], " días?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "No se eliminará ningún hilo de inmediato.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo se eliminará de inmediato."],
+        "other": [["count"], " hilos se eliminarán de inmediato."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Después, cada hilo se elimina cuando lleva ese tiempo resuelto. Los hilos eliminados no se pueden recuperar.",
+  "fc5ec44f21b286c8": "Eliminar automáticamente",
+  "2720cb865209d41a": "No se pudieron contar los hilos que se eliminarían. Inténtalo de nuevo.",
+  "536cc3fdf4d76317": "Eliminar los hilos resueltos después de",
+  "00e430616242f11a": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
+  "8d2eaeb622bbf1d6": "Restablecer la eliminación de hilos resueltos al valor predeterminado",
+  "b7aab3ed65ec3a78": "Contando hilos…",
+  "7491cc58f654e0eb": "eliminar cerrados resueltos hilos antiguos automáticamente días limpieza permanente",
   "0b9bf3c26e587da8": "Reanudar tras los límites de uso",
   "f969738f6417c716": "Posponer hasta que se restablezcan los límites",
   "d5110e041bd41b25": "Opciones de posponer",

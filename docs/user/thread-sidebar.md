@@ -108,10 +108,25 @@ Enable **Settings → Labs → Boring sidebar (group by project)** (per device) 
 ### Settlement rules and hooks
 
 - **Automatic settlement**: By default, environments settle threads after 7 days of inactivity or when their linked PR merges/closes (even while your apps are closed). Active work, pending questions/approvals, waited-on background work, and a queued thread waiting for this one block auto-settlement. Configure rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**.
+- **Delete settled threads after**: Off (**Never**) until you choose 1, 2, 3, 7 or 30 days in **Settings → Threads**, for one environment, all of them or one project. See [Automatic deletion](#automatic-deletion).
 - **Per-thread override**: Open a thread's menu → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle**: Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.
 - **Worktree cleanup on settle**: Enable **Run in the thread's worktree when the thread settles** on a project action (or `"runOnSettle": true` in `yunoo.json`), e.g. `cargo clean`, to reclaim disk space automatically in worktree threads.
+
+### Automatic deletion
+
+With **Delete settled threads after**, a machine deletes threads that have been settled for that long, also while your apps are closed. Before it saves a delay, Yunoo says how many threads go right away and asks you to confirm: deleted threads can't be recovered. A thread you reopen and settle again starts from zero.
+
+It deletes a thread the way you do by hand, with its subagents and side chats, and leaves its worktree to your [Storage cleanup](./project-settings.md#storage-cleanup) rules. These threads are kept, and checked again later:
+
+- Pinned threads, archived ones, and ones whose auto-settle behavior is **Never**.
+- Threads at work, snoozed, or waiting for an answer, an approval or another thread, and threads another one waits for.
+- Threads with an open pull request, or one Yunoo cannot check.
+- Threads whose worktree holds uncommitted changes or commits that were never sent, or that Yunoo cannot check.
+- Threads an automation, a scheduled task or a running workflow uses, and a bot's main chat.
+
+A machine that runs an older version does not offer the setting.
 
 ### Snooze options
 
