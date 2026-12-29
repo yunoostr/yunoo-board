@@ -39,13 +39,6 @@ export function getQuestionAnswerText(
   return nested ? getQuestionAnswerText(nested.answers, question) : "";
 }
 
-export function getQuestionTextPreview(answer: UserInputAttachmentAnswerPayload): string {
-  return Object.values(answer.questionTextById ?? {})
-    .map((text) => text.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .join(" · ");
-}
-
 export function getQuestionAnswerPreview(
   answer: UserInputAttachmentAnswerPayload,
   questions?: ReadonlyArray<AnsweredQuestion>,

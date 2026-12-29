@@ -1,4 +1,5 @@
-import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { toastManager } from "../ui/toast";
+import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   buildPendingUserInputAnswers,
   isPendingUserInputOptionSelected,
@@ -189,9 +190,13 @@ export function InboxQuestionDetail(props: {
   // A send that did not go through brings the item back with its draft.
   const settle = <A, E>(result: AtomCommandResult<A, E>) => {
     if (result._tag === "Success") return true;
-    const message = isAtomCommandInterrupted(result)
-      ? null
-      : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    const message = failure === null ? null : (thrownErrorMessage(failure, m) ?? null);
+    // Answered from another window: nothing failed, and the item belongs in "Done".
+    if (isClosedQuestionError(failure)) {
+      toastManager.add({ type: "info", title: message });
+      return true;
+    }
     decision$.rollback(gt`The answer was not sent`, message);
     setError(message);
     setSending(false);

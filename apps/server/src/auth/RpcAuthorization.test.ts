@@ -70,6 +70,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.appsSignIn,
       WS_METHODS.appsCancelSignIn,
       WS_METHODS.appsDisconnect,
+      WS_METHODS.appsOwnApp,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
     }

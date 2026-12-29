@@ -67,3 +67,24 @@ export function resolveComposerSendPresentation(
     offersFollowUpChoice: input.canSteer,
   };
 }
+
+export type ComposerTrailingAction = "stop" | "resume" | "send";
+
+/**
+ * The buttons that end the composer, in order. Stop or Resume takes Send's place only while there
+ * is nothing to send; a turn that can be stopped keeps its Stop in every other state.
+ */
+export function composerTrailingActions(input: {
+  readonly canStop: boolean;
+  readonly canResume: boolean;
+  readonly hasContent: boolean;
+  readonly editingQueuedMessage: boolean;
+  /** False while dictation holds the draft. */
+  readonly showsSend: boolean;
+}): ReadonlyArray<ComposerTrailingAction> {
+  const nothingToSend = !input.hasContent && !input.editingQueuedMessage;
+  if (nothingToSend && input.canStop) return ["stop"];
+  const actions: ComposerTrailingAction[] = input.canStop ? ["stop"] : [];
+  if (input.showsSend) actions.push(nothingToSend && input.canResume ? "resume" : "send");
+  return actions;
+}

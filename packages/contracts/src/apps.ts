@@ -204,8 +204,32 @@ export const AppSignInInput = Schema.Struct({
   app: AppActionsInput.fields.app,
   /** The account to sign in again; without it, a new account is added. */
   replaces: Schema.optionalKey(AppAccountId),
+  /**
+   * The codes of the person's own app at the provider, by `AppOwnAppField` name. Without them, the
+   * ones given before are used.
+   */
+  codes: Schema.optionalKey(Schema.Record(Schema.String, Schema.RedactedFromValue(Schema.String))),
 });
 export type AppSignInInput = typeof AppSignInInput.Type;
+
+/** One code of the person's own app, as its provider calls it, in English. */
+export const AppOwnAppField = Schema.Struct({
+  name: Schema.String,
+  label: Schema.String,
+});
+export type AppOwnAppField = typeof AppOwnAppField.Type;
+
+/** What connecting an app through the person's own app at its provider takes. */
+export const AppOwnApp = Schema.Struct({
+  fields: Schema.Array(AppOwnAppField),
+  /** The return address to register with the provider. */
+  callbackUrl: Schema.String,
+  /** The codes were given before, and Composio still has them. They are never sent back. */
+  ready: Schema.Boolean,
+  /** The app's only account, when disconnecting it deletes the codes from Composio. */
+  codesGoWith: Schema.optionalKey(Schema.String),
+});
+export type AppOwnApp = typeof AppOwnApp.Type;
 
 export const AppCancelSignInInput = Schema.Struct({ id: AppAccountId });
 export type AppCancelSignInInput = typeof AppCancelSignInInput.Type;
@@ -221,13 +245,18 @@ export const AppDisconnectInput = Schema.Struct({
   accountId: AppAccountId,
   /** The bots the person was told lose this account. */
   confirmedBots: Schema.Array(BotId),
+  /** The person was told that the codes of their own app go too: without it, they stay. */
+  confirmedCodes: Schema.optionalKey(Schema.Boolean),
 });
 export type AppDisconnectInput = typeof AppDisconnectInput.Type;
 
 export const AppDisconnectResult = Schema.Union([
   Schema.TaggedStruct("disconnected", {}),
-  /** Nothing changed: a bot the person was not told about has this account. */
-  Schema.TaggedStruct("confirm", { bots: Schema.Array(AppAccountBot) }),
+  /** Nothing changed: the person was not told of one of these bots, or that the codes go too. */
+  Schema.TaggedStruct("confirm", {
+    bots: Schema.Array(AppAccountBot),
+    codesGo: Schema.optionalKey(Schema.Boolean),
+  }),
 ]);
 export type AppDisconnectResult = typeof AppDisconnectResult.Type;
 
@@ -238,8 +267,12 @@ export class AppConnectionError extends Schema.TaggedError<AppConnectionError>()
     reason: Schema.Literals([
       /** The server's apps setting is off. */
       "off",
-      /** Composio's own app does not cover it: it takes a key, or the person's own app. */
+      /** It takes an API key, or no account. */
       "not-connectable",
+      /** It takes the codes of the person's own app, and none were given. */
+      "codes-needed",
+      /** Composio did not take the codes: one is missing or malformed. */
+      "refused-codes",
       "unknown-account",
       ...AppsProblem.literals,
       /** The server could not read or save its own data. */
@@ -253,6 +286,10 @@ export class AppConnectionError extends Schema.TaggedError<AppConnectionError>()
         return "Apps are turned off on this server.";
       case "not-connectable":
         return "Yunoo cannot connect this app.";
+      case "codes-needed":
+        return "This app takes the codes of your own app.";
+      case "refused-codes":
+        return "Composio did not take the codes.";
       case "unknown-account":
         return "This account is no longer connected here.";
       case "no-key":

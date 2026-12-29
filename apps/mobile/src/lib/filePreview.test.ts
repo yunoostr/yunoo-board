@@ -269,6 +269,7 @@ vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
 vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
+vi.mock("../features/threads/ThreadLiveStatusRow", () => ({ ThreadLiveStatusRow: () => null }));
 vi.mock("uniwind", () => ({}));
 vi.mock("../components/ui/Dialog", () => ({}));
 vi.mock("../components/ui/Sheet", () => ({
@@ -621,6 +622,8 @@ async function withThreadFeed(
         createElement(ThreadFeed, {
           environmentId: EnvironmentId.make("environment-1"),
           threadId,
+          botId: null,
+          awaitingUser: null,
           detailRef: null,
           threadTitle: "preview",
           workspaceRoot: "/repo",
