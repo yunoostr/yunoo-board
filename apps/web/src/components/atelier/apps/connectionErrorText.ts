@@ -27,7 +27,7 @@ export function useConnectionErrorText() {
       case "refused-codes":
         return gt`Composio does not accept these codes. Copy both again from your ${{ name }} app, in full.`;
       case "unknown-account":
-        return gt`This account is no longer connected.`;
+        return gt`This account was connected again or disconnected in the meantime.`;
       case "no-key":
         return gt`Composio is not connected on this computer.`;
       case "rejected-key":

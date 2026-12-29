@@ -216,6 +216,13 @@ export class ComposioClient extends Context.Service<
     /** The account is connected: it shows from now on in place of the one it replaces. */
     readonly settlePending: (account: ComposioAccount) => Effect.Effect<void>;
     readonly forgetPending: (accountId: string) => Effect.Effect<void>;
+    /**
+     * Notes for good that an account takes the place of another, and fails when that could not be
+     * written down: a page may still show the former one long after the sign-in is over.
+     */
+    readonly replace: (fromId: string, toId: string) => Effect.Effect<void, ComposioError>;
+    /** An account, then those that took its place in turn; the last one has its rights. */
+    readonly successors: (accountId: string) => Effect.Effect<ReadonlyArray<string>>;
     /** Deletes one of this environment's accounts, read again at Composio first. */
     readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
     /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
@@ -358,6 +365,8 @@ const Saved = Schema.Struct({
   pending: Schema.Array(PendingSignIn),
   /** Where Composio keeps the codes of the user's own apps, by app: ids, never the codes. */
   ownApps: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  /** The accounts connected again, each with the one that took its place, whatever the key. */
+  replaced: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.String, Schema.String]))),
 });
 type Saved = typeof Saved.Type;
 const SavedJson = Schema.fromJsonString(Saved);
@@ -375,9 +384,15 @@ const concat = (parts: ReadonlyArray<Uint8Array>) => {
   return out;
 };
 const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
-/** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
+/** What outlives a key: the sign-ins to finish, and the accounts that took another's place. */
+const withoutKey = ({ pending, replaced }: Saved): Saved => ({
+  ...EMPTY,
+  pending,
+  ...(replaced === undefined ? {} : { replaced }),
+});
+/** The saved state for this key: another key's apps and accounts are dropped. */
 const forKey = (current: Saved, keyHash: string): Saved =>
-  current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
+  current.keyHash === keyHash ? current : { ...withoutKey(current), keyHash };
 
 // Verbs of effect. Nouns that are rarely verbs here (comment, post, report, draft) are left out;
 // the tools that start with a lookup and hold one of them were read by hand.
@@ -452,6 +467,10 @@ export const kindOf = (
   return writes ? "write" : "read";
 };
 
+/** Cuts a call that takes too long, also in a step that nothing else may interrupt. */
+const inTime = <A, E, R>(call: Effect.Effect<A, E, R>) =>
+  call.pipe(Effect.interruptible, Effect.timeout(CALL_TIMEOUT));
+
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
   if (toolkit.no_auth === true) return "none";
@@ -516,7 +535,7 @@ const make = Effect.gen(function* () {
   // One write at a time, of the latest state, under a temporary name then renamed: two saves
   // close together never cross, and a stop never leaves half a file.
   const writing = yield* Semaphore.make(1);
-  const save = (change: (current: Saved) => Saved) =>
+  const write = (change: (current: Saved) => Saved) =>
     Effect.sync(() => {
       saved = change(saved);
     }).pipe(
@@ -530,9 +549,9 @@ const make = Effect.gen(function* () {
           ),
         ),
       ),
-      // Only a cache: a failed write keeps the memory copy.
-      Effect.ignore,
     );
+  // Only a cache: a failed write keeps the memory copy.
+  const save = (change: (current: Saved) => Saved) => write(change).pipe(Effect.ignore);
 
   const currentKey = keys.read.pipe(
     Effect.mapError(unavailable),
@@ -579,13 +598,13 @@ const make = Effect.gen(function* () {
       .execute(HttpClientRequest.setHeader(request, "x-api-key", key))
       .pipe(
         Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-        Effect.timeout(CALL_TIMEOUT),
+        inTime,
         Effect.mapError(unavailable),
       );
     if (response.status < 400) return response;
     const code = yield* HttpClientResponse.schemaBodyJson(ApiError)(response).pipe(
       Effect.map((body) => body.error.code),
-      Effect.timeout(CALL_TIMEOUT),
+      inTime,
       Effect.orElseSucceed(() => undefined),
     );
     return yield* new ComposioError({
@@ -630,7 +649,7 @@ const make = Effect.gen(function* () {
   ) =>
     via(request).pipe(
       Effect.flatMap((response) =>
-        HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.timeout(CALL_TIMEOUT)),
+        HttpClientResponse.schemaBodyJson(schema)(response).pipe(inTime),
       ),
       // A decoding failure quotes the body, which can hold an account's tokens: keep none of it.
       Effect.mapError((error) =>
@@ -774,7 +793,7 @@ const make = Effect.gen(function* () {
     yield* keys.remove;
     keyTurn += 1;
     connected = false;
-    yield* save((current) => ({ ...EMPTY, pending: current.pending }));
+    yield* save(withoutKey);
   }).pipe(Effect.uninterruptible);
 
   /** One of this environment's accounts, read at Composio now; any other is refused. */
@@ -839,10 +858,35 @@ const make = Effect.gen(function* () {
       accounts: [...current.accounts.filter((each) => each.id !== account.id), account],
     }));
   const forgetPending = (accountId: string) =>
-    save((current) => ({
+    save(({ replaced, ...current }) => {
+      const entry = current.pending.find((each) => each.accountId === accountId);
+      // Over without being connected: it took no one's place.
+      const kept = entry?.done === true ? replaced : replaced?.filter(([, to]) => to !== accountId);
+      return {
+        ...current,
+        pending: current.pending.filter((each) => each !== entry),
+        ...(kept === undefined ? {} : { replaced: kept }),
+      };
+    });
+
+  const replace = (fromId: string, toId: string) =>
+    write((current) => ({
       ...current,
-      pending: current.pending.filter((entry) => entry.accountId !== accountId),
-    }));
+      replaced: [
+        ...(current.replaced ?? []).filter(([from]) => from !== fromId),
+        [fromId, toId] as const,
+      ],
+    })).pipe(Effect.mapError(unavailable));
+  const successors = (accountId: string) =>
+    Effect.sync(() => {
+      const next = new Map(saved.replaced);
+      const line = [accountId];
+      for (let id = next.get(accountId); id !== undefined; id = next.get(id)) {
+        if (line.includes(id)) break;
+        line.push(id);
+      }
+      return line;
+    });
 
   const managedAuthConfig = (app: string) =>
     readAll(AuthConfig, "/auth_configs", { toolkit_slug: app }).pipe(
@@ -1133,7 +1177,7 @@ const make = Effect.gen(function* () {
             return size >= MAX_RESULT_BYTES;
           }),
           Stream.runDrain,
-          Effect.timeout(CALL_TIMEOUT),
+          inTime,
           Effect.mapError(unavailable),
           Effect.map(() => ({
             bytes: concat(parts).slice(0, MAX_RESULT_BYTES),
@@ -1163,6 +1207,8 @@ const make = Effect.gen(function* () {
     cancelPending,
     settlePending,
     forgetPending,
+    replace,
+    successors,
     disconnect,
     tools,
     execute,

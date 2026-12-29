@@ -1,6 +1,5 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import {
@@ -1081,12 +1080,7 @@ export function SidebarBotsSection(props: {
                   data-testid="sidebar-bot-draft"
                   className="flex h-8 list-none items-center gap-2 px-2 text-sm"
                 >
-                  <Bouille
-                    color={draft.color}
-                    accessory={draft.accessory ?? matchAccessory(draft.role) ?? "glasses"}
-                    state="idle"
-                    size={20}
-                  />
+                  <Bouille color={draft.color} accessory={draft.accessory} state="idle" size={20} />
                   <span className="min-w-0 truncate font-medium">
                     {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
                   </span>

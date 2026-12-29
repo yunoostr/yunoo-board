@@ -112,6 +112,7 @@ import { OWN_MESSAGE } from "./ownMessages.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
+import { isBotThread } from "../protect/botTools.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@yunoo/shared/paletteSearch";
@@ -369,6 +370,16 @@ export class OrchestratorProviderSelectionBusyError extends Schema.TaggedError<O
   }
 }
 
+/** Under protection, a bot's task ended for a thread that lost its bot and would run as the owner. */
+export class OrchestratorBotResultKeptBackError extends Schema.TaggedError<OrchestratorBotResultKeptBackError>()(
+  "OrchestratorBotResultKeptBackError",
+  { commandId: CommandId, threadId: ThreadId },
+) {
+  override get message(): string {
+    return `Protection is on: thread ${this.threadId} no longer has a bot, so the result of a bot's task was not sent to it.`;
+  }
+}
+
 const isOrchestratorDispatchError = Schema.is(OrchestratorDispatchError);
 
 /** The ceiling refusal under however many dispatch errors wrapped it on the way out. */
@@ -435,6 +446,7 @@ export const OrchestratorV2Error = Schema.Union([
   OrchestratorThreadMovedError,
   OrchestratorThreadAboveModeLimitError,
   OrchestratorProviderSelectionBusyError,
+  OrchestratorBotResultKeptBackError,
   OrchestratorRuntimeModeAboveCeilingError,
 ]);
 export type OrchestratorV2Error = typeof OrchestratorV2Error.Type;
@@ -1894,15 +1906,37 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+  const protectsBots: Effect.Effect<boolean> = Option.isNone(botAccount)
+    ? Effect.succeed(false)
+    : botAccount.value.isOn;
   /** Whether the thread's agent runs under the bots' account now: a bot's, with protection on. */
   const runsAsBots = (thread: {
     readonly botId?: unknown;
     readonly originBot?: unknown;
-  }): Effect.Effect<boolean> =>
-    Option.isNone(botAccount) || (thread.botId === undefined && thread.originBot === undefined)
-      ? Effect.succeed(false)
-      : botAccount.value.isOn;
+  }): Effect.Effect<boolean> => (isBotThread(thread) ? protectsBots : Effect.succeed(false));
   const projects = yield* ProjectStore.ProjectStoreV2;
+  /**
+   * Whether a task's result is a bot's words that would run as the owner: protection is on, and
+   * the parent lost its bot. The task's thread keeps the bot that gave it.
+   */
+  const keepsBotResultBack = Effect.fn("Orchestrator.keepsBotResultBack")(function* (
+    parent: Parameters<typeof isBotThread>[0],
+    tasks: ReadonlyArray<Pick<OrchestrationV2Subagent, "childThreadId">>,
+  ) {
+    if (isBotThread(parent) || !(yield* protectsBots)) return false;
+    for (const { childThreadId } of tasks) {
+      if (childThreadId === null) continue;
+      const child = yield* projectionStore
+        .findThread(childThreadId)
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: childThreadId, cause }),
+          ),
+        );
+      if (child !== null && isBotThread(child)) return true;
+    }
+    return false;
+  });
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
   const projectionStore = yield* ProjectionStoreV2;
@@ -2731,6 +2765,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ]);
   });
 
+  /** Also true for a question that `keepsBotResultBack`'s rule keeps from the parent. */
   const isStaleQuestionWake = Effect.fn("Orchestrator.isStaleQuestionWake")(function* (
     projection: Pick<OrchestrationV2ThreadProjection, "thread" | "subagents">,
     messageId: MessageId,
@@ -2773,7 +2808,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const childThreadId = task.childThreadId;
     if (
       childThreadId === null ||
-      ["completed", "failed", "cancelled", "interrupted"].includes(task.status)
+      ["completed", "failed", "cancelled", "interrupted"].includes(task.status) ||
+      (yield* keepsBotResultBack(projection.thread, [task]))
     )
       return true;
     const child = yield* projectionStore
@@ -8729,6 +8765,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Delegated completion delivery is no longer dispatchable.",
         });
       }
+      const finished = projection.subagents.filter((task) => delivery.taskIds.includes(task.id));
+      if (yield* keepsBotResultBack(projection.thread, finished)) {
+        return yield* new OrchestratorBotResultKeptBackError({
+          commandId: command.commandId,
+          threadId: command.threadId,
+        });
+      }
       delegatedCompletion = {
         parentRunId: requestedCompletion.parentRunId,
         generation: delivery.generation,
@@ -14311,6 +14354,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "Another run is active on this thread.",
       });
     }
+    if (!isBotThread(projection.thread) && (yield* protectsBots)) {
+      const { messages, turnItems } = yield* loadProjectionForCommand(
+        command,
+        ["messages", "turnItems"],
+        {
+          messageIds: [state.run.userMessageId],
+          turnItemTypes: ["system_notice"],
+        },
+      );
+      const wasBots = turnItems.some(
+        (item) => item.type === "system_notice" && item.botSwitch?.from != null,
+      );
+      if (wasBots && messages.some((message) => message.createdBy !== "user")) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause:
+            "Protection is on: this message was written for a bot, and would now run as you. Give the thread its bot back, or send the message yourself.",
+        });
+      }
+    }
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     const scope = {
@@ -16573,7 +16637,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       input.parentRun === undefined ||
       input.parentProjection.thread.archivedAt !== null ||
       input.parentProjection.thread.deletedAt !== null ||
-      (cohort !== undefined && cohort.disposition !== "open")
+      (cohort !== undefined && cohort.disposition !== "open") ||
+      (yield* keepsBotResultBack(input.parentProjection.thread, [input.task]))
     ) {
       return {
         task: {

@@ -1,5 +1,6 @@
 // The scheduled tasks as the server has them, without the engine that runs their automations: a
 // run does the one step that sends the prompt, as the real one would, and is stored as one.
+import { BotId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,7 +22,7 @@ const directRuns = Layer.effect(
     const automations = yield* Automations.Automations;
     const sends = yield* AutomationTasks.AutomationTasks;
     const at = "2026-01-01T00:00:00.000Z";
-    const prompts = new Map<string, string>();
+    const prompts = new Map<string, { prompt: string; promptBy?: BotId }>();
     return TaskRuns.TaskRuns.of({
       start: ({ automationId, key, trigger }) =>
         Effect.gen(function* () {
@@ -29,7 +30,13 @@ const directRuns = Layer.effect(
             SELECT published_version AS version FROM automations WHERE automation_id = ${automationId}
           `;
           const runId = `run:${key}`;
-          if (typeof trigger["prompt"] === "string") prompts.set(runId, trigger["prompt"]);
+          if (typeof trigger["prompt"] === "string") {
+            const { prompt, promptBy } = trigger;
+            prompts.set(runId, {
+              prompt,
+              ...(typeof promptBy === "string" ? { promptBy: BotId.make(promptBy) } : {}),
+            });
+          }
           yield* sql`
             INSERT INTO workflow_runs (
               run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at,

@@ -91,6 +91,7 @@ import {
 } from "@yunoo/shared/mcpApp";
 import { AgentScope } from "@yunoo/shared/AgentScope";
 import * as BotAccount from "../../protect/BotAccount.ts";
+import { botsEnvironment, botsSettings, withBotsSessions } from "../../protect/botsProvider.ts";
 import { BOT_INPUT_FD } from "../../protect/scripts.ts";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
@@ -1927,8 +1928,11 @@ export const layerQueryRunner: Layer.Layer<
           ),
         },
       };
+      const isProtectedBot = Option.isSome(botAccount) && botAccount.value.bound(input.threadId);
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
-      const binaryPath = queryOptions.pathToClaudeCodeExecutable;
+      const binaryPath = isProtectedBot
+        ? BotAccount.botsProgram(CLAUDE_PROVIDER)
+        : queryOptions.pathToClaudeCodeExecutable;
       const launch =
         binaryPath === undefined || CLAUDE_SCRIPT_EXTENSIONS.some((ext) => binaryPath.endsWith(ext))
           ? undefined
@@ -1939,16 +1943,10 @@ export const layerQueryRunner: Layer.Layer<
               threadId: input.threadId,
               env: queryOptions.env,
             });
-      // The SDK runs a script or its own copy as the owner: a bot under protection never does.
-      if (
-        launch?.bot === undefined &&
-        Option.isSome(botAccount) &&
-        botAccount.value.bound(input.threadId)
-      ) {
+      // A bot under protection never runs Claude Code as the owner.
+      if (launch?.bot === undefined && isProtectedBot) {
         return yield* queryRunnerError(
-          new Error(
-            "Protection is on: a bot's Claude Code runs as a program under the bots' account. Set Claude Code's path in Providers.",
-          ),
+          new Error("Protection is on, but this bot's Claude Code would start as the owner."),
           "open",
         );
       }
@@ -17387,6 +17385,8 @@ export type ClaudeAdapterV2DriverEnv =
   | ProviderInstallationGate.ProviderInstallationGate
   | ServerConfig.ServerConfig;
 
+const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+
 export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
   function* (
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
@@ -17415,10 +17415,8 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
       expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
       claudeEnvironment,
     );
-    return yield* makeClaudeAdapterV2({
+    const shared = {
       instanceId,
-      settings: { ...config, enabled, binaryPath },
-      environment: claudeEnvironment,
       attachmentsDir: serverConfig.attachmentsDir,
       fileSystem,
       path,
@@ -17426,9 +17424,28 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
       idAllocator,
       queryRunner,
       continuationRequests,
+    };
+    const owners = yield* makeClaudeAdapterV2({
+      ...shared,
+      settings: { ...config, enabled, binaryPath },
+      environment: claudeEnvironment,
       installationGate,
       ...hooks,
     });
+    // Not the hooks that follow the owner's sign-in: its usage, and the model ids its address takes.
+    const bots = yield* makeClaudeAdapterV2({
+      ...shared,
+      settings: botsSettings(CLAUDE_PROVIDER, decodeClaudeSettings({}), { ...config, enabled }),
+      // As if turned off, so the owner's Claude settings stay unread.
+      environment: yield* mergeClaudeProcessEnvironment(
+        { homePath: "", enabled: false },
+        undefined,
+        botsEnvironment(hostEnvironment),
+      ),
+      ...(hooks.onSessionInit === undefined ? {} : { onSessionInit: hooks.onSessionInit }),
+      ...(hooks.modelCatalog === undefined ? {} : { modelCatalog: hooks.modelCatalog }),
+    });
+    return withBotsSessions(owners, bots);
   },
   (effect, input, _hooks) =>
     effect.pipe(

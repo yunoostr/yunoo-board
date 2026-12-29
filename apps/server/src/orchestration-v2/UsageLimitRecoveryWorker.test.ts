@@ -92,6 +92,25 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
   return candidate;
 };
 
+describe("limitRecoveryCommand resuming", () => {
+  it("leaves a protected bot's work alone once its thread has no bot", () => {
+    const thread = failedThread(2 * HOUR_MS, HOUR_MS);
+    const armed = {
+      ...thread,
+      limitRecovery: {
+        runId: RunId.make("run:limited"),
+        resetAt: thread.usageLimitResetAt!,
+        autoResume: true,
+        snooze: false,
+      },
+    };
+    const lost = { ...armed, lostItsBot: true as const };
+    assert.equal(limitRecoveryCommand(armed, true, nowMs, false, true)?.type, "message.dispatch");
+    assert.isNull(limitRecoveryCommand(lost, true, nowMs, false, true));
+    assert.equal(limitRecoveryCommand(lost, true, nowMs)?.type, "message.dispatch");
+  });
+});
+
 describe("limitRecoveryCommand arming", () => {
   it("does not freshly arm a failure whose reset passed days ago", () => {
     const thread = failedThread(5 * 24 * HOUR_MS, 4 * 24 * HOUR_MS);

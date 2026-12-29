@@ -153,15 +153,31 @@ const make = Effect.gen(function* () {
     yield* composio.forgetPending(entry.accountId);
   });
 
+  /** The account being disconnected: its rights stay where they are until that is over. */
+  let leaving: string | undefined;
+  /** False when it has to wait for that. */
   const connected = Effect.fn("AppSignIns.connected")(function* (
     entry: Pending,
     account: ComposioClient.ComposioAccount,
   ) {
     // Each step can be done again: a server that stops in between takes them from the start.
-    if (entry.replaces !== undefined) yield* access.move(entry.replaces, account.id);
+    const { replaces } = entry;
+    if (replaces !== undefined) {
+      const isMoved = yield* access.exclusive(
+        Effect.gen(function* () {
+          if (leaving === replaces) return false;
+          // Noted first: from then on, what is taken away on the former account is on this one.
+          yield* composio.replace(replaces, account.id);
+          yield* access.move(replaces, account.id);
+          return true;
+        }),
+      );
+      if (!isMoved) return false;
+    }
     yield* composio.settlePending(account);
     yield* end(entry, "connected");
     yield* publish;
+    return true;
   }, Effect.uninterruptible);
 
   const locks = new Map<string, Semaphore.Semaphore>();
@@ -178,8 +194,7 @@ const make = Effect.gen(function* () {
         // Read again: it may have been given up on while Composio answered.
         const entry = (yield* find(id)) ?? first;
         if (Option.isSome(account) && account.value.status === "connected") {
-          yield* connected(entry, account.value);
-          return yield* finish(entry);
+          return (yield* connected(entry, account.value)) ? yield* finish(entry) : undefined;
         }
         const live = isLive(entry, yield* Clock.currentTimeMillis);
         const pending = Option.isSome(account) && account.value.status === "connecting";
@@ -217,8 +232,10 @@ const make = Effect.gen(function* () {
         if (!isLive(entry, now)) tried.set(entry.accountId, now);
         return step(entry.accountId).pipe(
           Effect.catchTags({
-            // Whatever the reason, the person may still finish in their browser.
-            ComposioError: () =>
+            // The person may still finish in their browser. Only a key that is gone or refused, for
+            // long, says that no answer will come: after a long stop, any other failure says nothing.
+            ComposioError: (error) =>
+              (error.reason === "no-key" || error.reason === "rejected-key") &&
               now - entry.expiresAt > Duration.toMillis(FORGET_AFTER)
                 ? composio.forgetPending(entry.accountId)
                 : Effect.void,
@@ -265,6 +282,9 @@ const make = Effect.gen(function* () {
         Effect.mapError(() => refuse("storage")),
       );
       if (!appsEnabled) return yield* refuse("off");
+      if (replaces !== undefined && (yield* composio.successors(replaces)).length > 1) {
+        return yield* refuse("unknown-account");
+      }
       const now = yield* Clock.currentTimeMillis;
       const pending = yield* composio.pending;
       const waiting = pending
@@ -308,45 +328,78 @@ const make = Effect.gen(function* () {
     return (yield* find(id)) === undefined ? "canceled" : "unconfirmed";
   });
 
-  const disconnect = Effect.fn("AppSignIns.disconnect")(function* (input: AppDisconnectInput) {
-    const { accountId, confirmedBots } = input;
-    /** The account's bots, when the person was not told about one of them. */
-    const untold = access.all.pipe(
-      Effect.map((rights): ReadonlyArray<AppAccountBot> => botsOf(rights, accountId)),
-      Effect.map((bots) =>
-        bots.some((bot) => !confirmedBots.includes(bot.id)) ? Option.some(bots) : Option.none(),
-      ),
-      Effect.mapError(() => refuse("storage")),
-    );
-    const before = yield* untold;
-    if (Option.isSome(before)) return { _tag: "confirm" as const, bots: before.value };
-    // Signing in again to an account that goes away makes no sense: that sign-in goes first.
-    for (const entry of yield* composio.pending) {
-      if (entry.replaces !== accountId) continue;
-      if (entry.done === true || (yield* cancel(entry.accountId)) === "connected") {
-        return yield* refuse("unknown-account");
+  // One at a time: `leaving` holds one account, and a second click finds the first one done.
+  const disconnecting = yield* Semaphore.make(1);
+  const disconnect = Effect.fn("AppSignIns.disconnect")(
+    function* (input: AppDisconnectInput) {
+      const { accountId, confirmedBots } = input;
+      /** Its bots now have the account that took its place: the page has to be read again. */
+      const isReplaced = Effect.map(composio.successors(accountId), (line) => line.length > 1);
+      if (yield* isReplaced) return yield* refuse("unknown-account");
+      /** The account's bots, when the person was not told about one of them. */
+      const untold = access.all.pipe(
+        Effect.map((rights): ReadonlyArray<AppAccountBot> => botsOf(rights, accountId)),
+        Effect.map((bots) =>
+          bots.some((bot) => !confirmedBots.includes(bot.id)) ? Option.some(bots) : Option.none(),
+        ),
+        Effect.mapError(() => refuse("storage")),
+      );
+      const before = yield* untold;
+      if (Option.isSome(before)) return { _tag: "confirm" as const, bots: before.value };
+      // Signing in again to an account that goes away makes no sense: that sign-in goes first.
+      for (const entry of yield* composio.pending) {
+        if (entry.replaces !== accountId) continue;
+        if (entry.done === true) return yield* refuse("unknown-account");
+        const outcome = yield* cancel(entry.accountId);
+        if (outcome === "connected") return yield* refuse("unknown-account");
+        // The person may have finished: the bots would then have the new account.
+        if (outcome === "unconfirmed") return yield* refuse("unavailable");
       }
-    }
-    // Canceling may have waited on Composio: a bot may have been given the account meanwhile.
-    const now = yield* untold;
-    if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
-    const { accounts } = yield* composio.lastKnown.pipe(Effect.mapError(fromComposio));
-    const app = accounts.find((account) => account.id === accountId)?.app;
-    const isLast =
-      !accounts.some((account) => account.app === app && account.id !== accountId) &&
-      !(yield* composio.pending).some((entry) => entry.app === app);
-    yield* composio.disconnect(accountId).pipe(
-      Effect.mapError(fromComposio),
-      Effect.andThen(
-        // A right left on an account that is gone opens nothing.
-        access.forgetAccount(accountId).pipe(Effect.ignore({ log: true })),
+      // Canceling may have waited on Composio: a bot may have been given the account meanwhile, or
+      // another one may have taken its place. From here on, none does.
+      const now = yield* access.exclusive(
+        Effect.gen(function* () {
+          if (yield* isReplaced) return yield* refuse("unknown-account");
+          const bots = yield* untold;
+          if (Option.isNone(bots)) leaving = accountId;
+          return bots;
+        }),
+      );
+      if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
+      const { accounts } = yield* composio.lastKnown.pipe(Effect.mapError(fromComposio));
+      const app = accounts.find((account) => account.id === accountId)?.app;
+      const isLast =
+        !accounts.some((account) => account.app === app && account.id !== accountId) &&
+        !(yield* composio.pending).some((entry) => entry.app === app);
+      yield* composio.disconnect(accountId).pipe(
+        Effect.mapError(fromComposio),
+        // Said to be done once no bot has a right on it, not before.
+        Effect.andThen(
+          access.exclusive(access.forgetAccount(accountId)).pipe(
+            Effect.tapError((cause) =>
+              Effect.logWarning("Could not take a disconnected account away from its bots.", {
+                cause,
+              }),
+            ),
+            Effect.mapError(() => refuse("storage")),
+          ),
+        ),
+        // The codes of the person's own app go with its last account.
+        Effect.andThen(app !== undefined && isLast ? composio.forgetOwnApp(app) : Effect.void),
+        Effect.uninterruptible,
+      );
+      return { _tag: "disconnected" as const };
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            leaving = undefined;
+          }),
+        ),
+        disconnecting.withPermits(1),
       ),
-      // The codes of the person's own app go with its last account.
-      Effect.andThen(app !== undefined && isLast ? composio.forgetOwnApp(app) : Effect.void),
-      Effect.uninterruptible,
-    );
-    return { _tag: "disconnected" as const };
-  });
+  );
 
   return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, ownApp, cancel, disconnect });
 });

@@ -4,6 +4,7 @@ import {
   type AutomationId,
   type AutomationStep,
   AutomationStorageError,
+  type BotId,
   CommandId,
   MessageId,
   ScheduledTask,
@@ -48,13 +49,19 @@ export class AutomationTasks extends Context.Service<
       readonly runId: string;
       readonly step: PromptStep;
       readonly threadId: ThreadId | null;
-      /** The prompt with what a call gave filled in; the step's own when absent. */
-      readonly filledIn?: string | undefined;
+      /**
+       * The prompt with what a call gave filled in, and the bot that wrote it if one did; the
+       * step's own when absent.
+       */
+      readonly filledIn?:
+        | { readonly prompt: string; readonly promptBy?: BotId | undefined }
+        | undefined;
     }) => Effect.Effect<ThreadId, StepFailure>;
   }
 >()("yunoo/automations/AutomationTasks") {}
 
 const isBotGone = Schema.is(taskLaunch.ScheduledTaskBotGoneError);
+const isKeptBack = Schema.is(taskLaunch.ScheduledTaskKeptBackError);
 const isThreadMoved = Schema.is(OrchestratorThreadMovedError);
 
 const decodeRows = Schema.decodeUnknownEffect(
@@ -118,7 +125,7 @@ const make = Effect.gen(function* () {
 
   /**
    * Every later run would fail the same way: the task is paused, and its owner told why. One that
-   * was given another bot or thread meanwhile goes on.
+   * was given another prompt, bot or thread meanwhile goes on.
    */
   const pause = Effect.fn("AutomationTasks.pause")(
     function* (
@@ -178,6 +185,11 @@ const make = Effect.gen(function* () {
           );
         }
         const { bot, project, threadTitle, ...rest } = settings;
+        const writtenBy =
+          filledIn?.promptBy ??
+          (yield* automations.tasks
+            .writerOf(automationId, rest.prompt)
+            .pipe(Effect.catch(readFailed)));
         // The scheduler's own key is the one it had before automations held tasks: sent under it
         // by an earlier Yunoo, a message is not sent again here, nor the other way round.
         const key = run?.key.startsWith(TASK_KEY)
@@ -188,7 +200,8 @@ const make = Effect.gen(function* () {
             {
               ...task,
               ...rest,
-              ...(filledIn === undefined ? {} : { prompt: filledIn }),
+              ...(filledIn === undefined ? {} : { prompt: filledIn.prompt }),
+              writtenBy,
               title: threadTitle,
               projectId: project,
               threadId,
@@ -208,6 +221,17 @@ const make = Effect.gen(function* () {
         const at = { automationId, runId, step: step.id };
         if (isBotGone(failure)) {
           yield* pause(at, task.id, reason, ({ row }) => row.bot_id === (bot ?? null));
+        } else if (isKeptBack(failure)) {
+          yield* pause(
+            at,
+            task.id,
+            reason,
+            ({ row }) =>
+              row.prompt === rest.prompt &&
+              row.bot_id === (bot ?? null) &&
+              row.project_id === project &&
+              row.thread_id === threadId,
+          );
         } else if (isThreadMoved(failure) && failure.state === "departed") {
           yield* pause(at, task.id, reason, ({ row }) => row.thread_id === threadId);
         }

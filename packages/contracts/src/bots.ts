@@ -12,6 +12,7 @@ import {
 import { ProviderInstanceId } from "./providerInstance.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 
+/** The colors every version knows. Never add one here: 0.7 cannot read a bot with another. */
 export const YUNOO_COLORS = [
   "#38a8f5",
   "#3fb8a1",
@@ -26,19 +27,7 @@ export const YUNOO_COLORS = [
 /** The blue bots used before the sky blue: still read from old `bot.json` files, shown as sky blue. */
 const LEGACY_BLUE = "#5b7cf6";
 
-const BotColor = Schema.Literals([...YUNOO_COLORS, LEGACY_BLUE]).pipe(
-  Schema.decodeTo(
-    Schema.toType(Schema.Literals(YUNOO_COLORS)),
-    SchemaTransformation.transform<
-      (typeof YUNOO_COLORS)[number],
-      (typeof YUNOO_COLORS)[number] | typeof LEGACY_BLUE
-    >({
-      decode: (color) => (color === LEGACY_BLUE ? YUNOO_COLORS[0] : color),
-      encode: (color) => color,
-    }),
-  ),
-);
-
+/** The accessories every version knows. Never add one here, for the same reason. */
 export const YUNOO_ACCESSORIES = [
   "glasses",
   "headphones",
@@ -47,6 +36,75 @@ export const YUNOO_ACCESSORIES = [
   "beret",
 ] as const;
 export type YunooAccessory = (typeof YUNOO_ACCESSORIES)[number];
+
+export const BOT_SHAPES = [
+  "round",
+  "drop",
+  "ears",
+  "hand",
+  "pigtails",
+  "flower",
+  "cushion",
+  "thumb",
+] as const;
+
+export const BOT_COLORS = [
+  ...YUNOO_COLORS,
+  "#f3cb3e",
+  "#b9d94a",
+  "#a4e6d2",
+  "#c9b5f8",
+  "#ffb19c",
+  "#b67a56",
+  "#5a78ea",
+  "#8c9ab0",
+] as const;
+
+export const BOT_ACCESSORIES = [
+  ...YUNOO_ACCESSORIES,
+  "flask",
+  "tag",
+  "pencil",
+  "cap",
+  "none",
+] as const;
+
+/** What a version without the newer colors shows instead: a color of the same family. */
+const NEAREST_COLORS: Record<
+  Exclude<(typeof BOT_COLORS)[number], (typeof YUNOO_COLORS)[number]> | typeof LEGACY_BLUE,
+  (typeof YUNOO_COLORS)[number]
+> = {
+  [LEGACY_BLUE]: "#38a8f5",
+  "#f3cb3e": "#f08a3c",
+  "#b9d94a": "#6cbf5c",
+  "#a4e6d2": "#3fb8a1",
+  "#c9b5f8": "#8b5cf6",
+  "#ffb19c": "#f08a3c",
+  "#b67a56": "#f08a3c",
+  "#5a78ea": "#38a8f5",
+  "#8c9ab0": "#38a8f5",
+};
+
+/** The same for accessories. No accessory shows as glasses, the most discreet. */
+const NEAREST_ACCESSORIES: Record<
+  Exclude<(typeof BOT_ACCESSORIES)[number], YunooAccessory>,
+  YunooAccessory
+> = {
+  flask: "magnifier",
+  tag: "headphones",
+  pencil: "beret",
+  cap: "hardhat",
+  none: "glasses",
+};
+
+/** The value every version knows for this one, or undefined when this version does not know it. */
+const nearestOf = <Known extends string>(
+  known: ReadonlyArray<Known>,
+  nearest: Readonly<Record<string, Known>>,
+  value: Schema.Json | undefined,
+): Known | undefined =>
+  known.find((entry) => entry === value) ??
+  Object.entries(nearest).find(([entry]) => entry === value)?.[1];
 
 export const BOT_AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as const;
 
@@ -87,11 +145,55 @@ export const BOT_SKILL_IMPORT_MAX_DEPTH = 8;
 const BotName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const BotRole = TrimmedString.check(Schema.isMaxLength(120));
 
+/**
+ * What a bot really looks like, beside the nearest `color` and `accessory` every version knows:
+ * `shape`, `color` and `accessory`, each optional. A value may come from a newer version or a
+ * hand-edited `bot.json`: it is kept as written, and `botLookOf` reads around it.
+ */
+const BotLook = Schema.Record(Schema.String, Schema.Json);
+const isBotLook = Schema.is(BotLook);
+
 export const BotYunooPicture = Schema.Struct({
   kind: Schema.Literal("yunoo"),
-  color: BotColor,
-  accessory: Schema.Literals(YUNOO_ACCESSORIES),
-});
+  color: Schema.Json,
+  accessory: Schema.Json,
+  look: Schema.optionalKey(Schema.Json),
+}).pipe(
+  Schema.decodeTo(
+    Schema.Struct({
+      kind: Schema.Literal("yunoo"),
+      color: Schema.Literals(YUNOO_COLORS),
+      accessory: Schema.Literals(YUNOO_ACCESSORIES),
+      look: Schema.optionalKey(BotLook),
+    }),
+    SchemaTransformation.transform({
+      decode: ({ kind, color, accessory, look: written }) => {
+        const look: typeof BotLook.Type = {
+          ...(isBotLook(written) ? written : {}),
+          // Yunoo only writes here what every version knows: another value was written by hand.
+          ...(color === LEGACY_BLUE || YUNOO_COLORS.some((known) => known === color)
+            ? {}
+            : { color }),
+          ...(YUNOO_ACCESSORIES.some((known) => known === accessory) ? {} : { accessory }),
+        };
+        const nearestColor = (value: Schema.Json | undefined) =>
+          nearestOf(YUNOO_COLORS, NEAREST_COLORS, value);
+        const nearestAccessory = (value: Schema.Json | undefined) =>
+          nearestOf(YUNOO_ACCESSORIES, NEAREST_ACCESSORIES, value);
+        return {
+          kind,
+          color: nearestColor(look.color) ?? nearestColor(color) ?? YUNOO_COLORS[0],
+          accessory:
+            nearestAccessory(look.accessory) ??
+            nearestAccessory(accessory) ??
+            NEAREST_ACCESSORIES.none,
+          ...(Object.keys(look).length === 0 ? {} : { look }),
+        };
+      },
+      encode: (picture) => picture,
+    }),
+  ),
+);
 export type BotYunooPicture = typeof BotYunooPicture.Type;
 
 export const BotPicture = Schema.Union([

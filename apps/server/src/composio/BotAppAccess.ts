@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -82,6 +83,11 @@ export class BotAppAccess extends Context.Service<
       access: AppAccess | "none",
       createdAt?: string,
     ) => Effect.Effect<void, BotAppAccessError>;
+    /**
+     * One at a time: a change that first looks at which account took the place of which, and what
+     * makes an account take another's place.
+     */
+    readonly exclusive: <A, E, R>(change: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
     /** Hands every right on an account to the one that takes its place. */
     readonly move: (fromId: string, toId: string) => Effect.Effect<void, BotAppAccessError>;
     /** Takes away every right on an account that is gone. */
@@ -302,7 +308,18 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed),
     );
 
-  return BotAppAccess.of({ of, all, set, move, forgetAccount, begin, finish, callsIn, callsSince });
+  return BotAppAccess.of({
+    of,
+    all,
+    set,
+    exclusive: (yield* Semaphore.make(1)).withPermits(1),
+    move,
+    forgetAccount,
+    begin,
+    finish,
+    callsIn,
+    callsSince,
+  });
 });
 
 export const layer = Layer.effect(BotAppAccess, make);

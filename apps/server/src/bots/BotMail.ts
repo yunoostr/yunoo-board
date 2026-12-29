@@ -22,6 +22,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -29,11 +30,14 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { protectedPlacement } from "../mcp/botWorktree.ts";
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { isBotThreadNow } from "../protect/botTools.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Bots from "./Bots.ts";
@@ -202,6 +206,7 @@ const make = Effect.gen(function* () {
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const random = yield* SecureRandom.SecureRandom;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   const replies = yield* Semaphore.make(1);
   const changes = yield* PubSub.unbounded<BotMailEvent>();
   // Counting a chain and storing its next message happen together, or two sends could both pass the limit.
@@ -325,6 +330,14 @@ const make = Effect.gen(function* () {
       if (target === null || shell === null) {
         return yield* failed("the thread to reply to no longer exists");
       }
+      // It lost its bot, or its agent was started before protection: it would read this as the owner.
+      if (
+        Option.isSome(botAccount) &&
+        (yield* botAccount.value.isOn) &&
+        !isBotThreadNow(shell, botAccount.value.runsAsOwner(target))
+      ) {
+        return yield* failed("protection is on, and the thread to reply to runs as the owner");
+      }
       yield* threads
         .sendToThread({
           projectId: shell.projectId,
@@ -377,13 +390,28 @@ const make = Effect.gen(function* () {
       },
       yield* providers.getProviders,
     ).pipe(Effect.mapError(failed));
-    const workspaceStrategy = yield* launches.resolveClientWorkspaceStrategy({
+    const sameProject = projectId === sender.projectId;
+    // Under protection the sender's commits are in the bots' copy, where the recipient goes on.
+    const protectedStrategy = yield* protectedPlacement({
+      launches,
+      bots: Option.some(bots),
+      caller: sender,
       projectId,
-      workspaceStrategy: resolved.workspaceStrategy,
-    });
-    yield* launches
-      .checkWorktreeBase({ commandId, projectId, workspaceStrategy })
-      .pipe(Effect.mapError(failed));
+      ...(sameProject && sender.branch !== null
+        ? { workspaceStrategy: { type: "root", branch: sender.branch } }
+        : {}),
+      ...(sameProject ? { from: sender.worktreePath } : {}),
+    }).pipe(Effect.mapError(failed));
+    const workspaceStrategy = Option.isSome(protectedStrategy)
+      ? protectedStrategy.value
+      : yield* launches.resolveClientWorkspaceStrategy({
+          projectId,
+          workspaceStrategy: resolved.workspaceStrategy,
+        });
+    if (Option.isNone(protectedStrategy))
+      yield* launches
+        .checkWorktreeBase({ commandId, projectId, workspaceStrategy })
+        .pipe(Effect.mapError(failed));
     const launched = yield* launches
       .launch({
         commandId,

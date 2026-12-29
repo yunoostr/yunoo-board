@@ -16,6 +16,7 @@ import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AppSignIns from "./AppSignIns.ts";
+import * as AtelierApps from "./AtelierApps.ts";
 import * as BotAppAccess from "./BotAppAccess.ts";
 import * as ComposioClient from "./ComposioClient.ts";
 import { client, FakeComposio, KEY, services } from "./FakeComposio.testkit.ts";
@@ -32,7 +33,7 @@ const lasting = (fake: FakeComposio) =>
     Layer.provideMerge(services(fake)),
   );
 const server = ({ appsEnabled = true } = {}) =>
-  AppSignIns.layer.pipe(
+  Layer.mergeAll(AppSignIns.layer, AtelierApps.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(client(), BotAppAccess.layer)),
     Layer.provide(
       Layer.mergeAll(
@@ -49,6 +50,16 @@ const composio = (accounts: Partial<FakeComposio> = {}) => {
   const fake = new FakeComposio();
   fake.opensAccounts = true;
   return Object.assign(fake, accounts);
+};
+/** With the settings the expired account was connected with. */
+const expired = () => {
+  const fake = composio();
+  fake.accounts = fake.accounts.map((account) =>
+    account.id === OLD
+      ? { ...account, auth_config: { id: "ac_own", is_disabled: false } }
+      : account,
+  );
+  return fake;
 };
 const status = (fake: FakeComposio, id: string, value: string) => {
   fake.accounts.find((account) => account.id === id)!.status = value;
@@ -196,12 +207,7 @@ it.effect("goes on after a restart, with the same link, and loses no account", (
 });
 
 it.effect("connects an account again with its own settings, and hands over its bots", () => {
-  const fake = composio();
-  fake.accounts = fake.accounts.map((account) =>
-    account.id === OLD
-      ? { ...account, auth_config: { id: "ac_own", is_disabled: false } }
-      : account,
-  );
+  const fake = expired();
   return Effect.gen(function* () {
     const signIns = yield* AppSignIns.AppSignIns;
     const access = yield* BotAppAccess.BotAppAccess;
@@ -232,12 +238,7 @@ it.effect("connects an account again with its own settings, and hands over its b
 });
 
 it.effect("finishes, after a restart, handing over an account", () => {
-  const fake = composio();
-  fake.accounts = fake.accounts.map((account) =>
-    account.id === OLD
-      ? { ...account, auth_config: { id: "ac_own", is_disabled: false } }
-      : account,
-  );
+  const fake = expired();
   return Effect.gen(function* () {
     yield* Effect.gen(function* () {
       yield* (yield* BotAppAccess.BotAppAccess).set(LEA, OLD, "read");
@@ -464,4 +465,119 @@ it.effect("keeps the codes out of its errors and of its file", () => {
     assert.notInclude(written, "s3cret");
     assert.notInclude(written, "id-of-mine");
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect("applies less access asked on a replaced account to the one that took its place", () => {
+  const fake = expired();
+  const set = (botId: BotId, access: "read" | "write" | "none", accountId = OLD) =>
+    Effect.flatMap(AtelierApps.AtelierApps, (apps) => apps.setAccess({ botId, accountId, access }));
+  const refused = (botId: BotId, access: "read" | "write") =>
+    Effect.flip(set(botId, access)).pipe(Effect.map((error) => error.reason));
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      const access = yield* BotAppAccess.BotAppAccess;
+      yield* access.set(LEA, OLD, "write");
+      yield* access.set(HUGO, OLD, "write");
+      yield* (yield* AppSignIns.AppSignIns).start({ app: "notion", replaces: OLD });
+      status(fake, "ca_new1", "ACTIVE");
+      yield* pass("2 seconds");
+      assert.deepStrictEqual(yield* now, [["ca_new1", "connected"]]);
+      assert.deepStrictEqual(fake.deleted, [OLD]);
+      // The key goes and comes back: what took whose place does not depend on it.
+      const client = yield* ComposioClient.ComposioClient;
+      yield* client.forget;
+      yield* client.adopt(KEY, { accounts: [], apps: null });
+    }).pipe(Effect.provide(server()));
+    // Long after, and after a restart, a page still shows the former account.
+    yield* Effect.gen(function* () {
+      const signIns = yield* AppSignIns.AppSignIns;
+      assert.deepStrictEqual(yield* set(LEA, "none"), [{ id: HUGO, access: "write" }]);
+      assert.deepStrictEqual(yield* rights, [[HUGO, "ca_new1", "write"]]);
+      assert.deepStrictEqual(yield* set(HUGO, "read"), [{ id: HUGO, access: "read" }]);
+      assert.deepStrictEqual(yield* rights, [[HUGO, "ca_new1", "read"]]);
+      // More than what the bot has is refused.
+      assert.strictEqual(yield* refused(HUGO, "write"), "unknown-account");
+      assert.strictEqual(yield* refused(LEA, "read"), "unknown-account");
+      const disconnect = signIns.disconnect({ accountId: OLD, confirmedBots: [LEA, HUGO] });
+      assert.strictEqual(yield* reasonOf(disconnect), "unknown-account");
+      const again = signIns.start({ app: "notion", replaces: OLD });
+      assert.strictEqual(yield* reasonOf(again), "unknown-account");
+      assert.deepStrictEqual(yield* rights, [[HUGO, "ca_new1", "read"]]);
+      // Its own page still gives.
+      yield* set(HUGO, "write", "ca_new1");
+      assert.deepStrictEqual(yield* rights, [[HUGO, "ca_new1", "write"]]);
+    }).pipe(Effect.provide(server()));
+  }).pipe(Effect.provide(lasting(fake)));
+});
+
+it.effect("does not disconnect an account whose new sign-in may be over", () => {
+  const fake = expired();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const access = yield* BotAppAccess.BotAppAccess;
+    yield* access.set(LEA, OLD, "write");
+    const disconnect = signIns.disconnect({ accountId: OLD, confirmedBots: [LEA] });
+    yield* signIns.start({ app: "notion", replaces: OLD });
+    // Finished in the browser, and Composio cannot say so yet.
+    status(fake, "ca_new1", "ACTIVE");
+    fake.before = (route) => {
+      fake.failure = route.endsWith("/ca_new1") ? { status: 503, code: 0 } : null;
+    };
+    assert.strictEqual(yield* reasonOf(disconnect), "unavailable");
+    assert.deepStrictEqual(yield* rights, [[LEA, OLD, "write"]]);
+    assert.deepStrictEqual(fake.deleted, []);
+    fake.before = () => {};
+    fake.failure = null;
+    yield* pass("1 minute");
+    assert.deepStrictEqual(yield* rights, [[LEA, "ca_new1", "write"]]);
+    assert.strictEqual(yield* reasonOf(disconnect), "unknown-account");
+    // Said to be disconnected, it leaves no right anywhere.
+    const last = signIns.disconnect({ accountId: "ca_new1", confirmedBots: [LEA] });
+    assert.deepStrictEqual(yield* last, { _tag: "disconnected" });
+    assert.deepStrictEqual(yield* rights, []);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect("hands over no bot of an account while it is being disconnected", () => {
+  const fake = expired();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const access = yield* BotAppAccess.BotAppAccess;
+    yield* access.set(LEA, OLD, "write");
+    fake.hang = `DELETE /connected_accounts/${OLD}`;
+    const disconnecting = yield* signIns
+      .disconnect({ accountId: OLD, confirmedBots: [LEA] })
+      .pipe(reasonOf, Effect.forkChild);
+    yield* pass("1 millis");
+    yield* signIns.start({ app: "notion", replaces: OLD });
+    status(fake, "ca_new1", "ACTIVE");
+    yield* pass("4 seconds");
+    const meanwhile = yield* rights;
+    // It did not go through: the new sign-in takes over from there.
+    fake.hang = false;
+    yield* pass("20 seconds");
+    assert.strictEqual(yield* Fiber.join(disconnecting), "unavailable");
+    assert.deepStrictEqual(meanwhile, [[LEA, OLD, "write"]]);
+    yield* pass("2 seconds");
+    assert.deepStrictEqual(yield* rights, [[LEA, "ca_new1", "write"]]);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect("asks again about a sign-in after a long stop, however the first answer fails", () => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      yield* (yield* AppSignIns.AppSignIns).start({ app: "gmail" });
+    }).pipe(Effect.provide(server()));
+    status(fake, "ca_new1", "ACTIVE");
+    yield* TestClock.adjust("5 days");
+    fake.online = false;
+    yield* Effect.gen(function* () {
+      yield* pass("1 second");
+      assert.deepStrictEqual(yield* now, [["ca_new1", "unanswered"]]);
+      fake.online = true;
+      yield* pass("1 minute");
+      assert.deepStrictEqual(yield* now, [["ca_new1", "connected"]]);
+    }).pipe(Effect.provide(server()));
+  }).pipe(Effect.provide(lasting(fake)));
 });
