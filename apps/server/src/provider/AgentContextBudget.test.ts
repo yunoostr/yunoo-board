@@ -27,6 +27,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import { BOT_TOOLS, checkedArgs } from "../protect/botTools.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
+import { AppCallNotices } from "../mcp/toolkits/apps/AppCallNotices.ts";
 import {
   CLAUDE_PROVIDER,
   makeClaudeQueryOptions,
@@ -74,6 +75,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Bots)({}),
+  Layer.mock(AppCallNotices)({}),
   Layer.mock(BotAppAccess)({}),
   Layer.mock(RunAppData)({}),
   Layer.mock(ComposioClient)({ connected: () => false }),

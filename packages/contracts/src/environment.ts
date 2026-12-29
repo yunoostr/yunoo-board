@@ -105,6 +105,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadAutoSettlementScope: Schema.optionalKey(Schema.Boolean),
   /** Deletes settled threads after a delay, and counts those a delay would delete at once. */
   settledThreadDeletion: Schema.optionalKey(Schema.Boolean),
+  /** Signs downloads of any `workspace-file`, held to the thread's workspace. */
+  workspaceFileDownloads: Schema.optionalKey(Schema.Boolean),
   threadRestartContinuation: Schema.optionalKey(Schema.Boolean),
   projectSettingsOverrides: Schema.optionalKey(Schema.Boolean),
   /** Hide the switch when absent; older servers silently drop per-project provider patches. */
@@ -238,6 +240,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   apps: Schema.optionalKey(Schema.Boolean),
   /** Answers `composio.status`, `composio.setKey` and `composio.disconnect`; has `appsEnabled`. */
   composioKey: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
+  appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

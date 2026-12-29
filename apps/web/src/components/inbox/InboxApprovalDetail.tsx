@@ -15,6 +15,7 @@ import { inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { AppCallCard } from "../chat/AppCallCard";
 import { ApprovalText } from "../chat/ApprovalText";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
@@ -79,6 +80,18 @@ export function InboxApprovalDetail(props: {
   };
 
   const disabled = !canRespond || responding || answered;
+  if (item.appCall !== undefined) {
+    return (
+      <AppCallCard
+        appCall={item.appCall}
+        environmentId={environmentId}
+        disabled={disabled}
+        onAnswer={(decision) => void answer(decision)}
+        closed={answered ? <T>No longer waiting</T> : undefined}
+        error={error}
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">

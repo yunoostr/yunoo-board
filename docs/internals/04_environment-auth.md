@@ -188,8 +188,27 @@ deletes only an account of this environment, read again just before, and never t
 a tracker Yunoo connects itself. The catalog, this environment's accounts and connections still
 pending are saved to `userdata/composio.json` (mode 600) under a hash of the key, so they show
 without network for that key only. The file is written one change at a time under a temporary
-name. A pending connection past its link is cleaned up every minute until Composio answers, after a
-restart too, and forgotten after three days without a working key.
+name.
+
+[`AppSignIns.ts`](../../apps/server/src/composio/AppSignIns.ts) connects and disconnects accounts,
+for whoever has the right to manage providers. The server follows each sign-in until Composio says
+how it ended, after a restart too, and every device sees the same one, so a second click or a second
+device finds it instead of starting another. A poll that fails changes nothing; past its link, a
+sign-in is asked about every minute, and forgotten after three days only when the key is gone or
+refused. The client
+opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A new account gives no
+bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
+bots' rights, then the old one is deleted and its name given to the new one: Composio refuses the
+same name twice, so the name is written down first. Which one took whose place is kept for good, whatever the
+key: on a page that still shows the former account, less access applies to the new one, and more is
+refused. When two sign-ins of the same account both end, the first one takes its place, and the
+second is one more account, with no bot. Canceling deletes an unfinished connection; an account
+connected before that stays, and the person is told. Disconnecting names the bots that lose the
+account, and the server refuses when it knows another one, or when it cannot tell whether a new
+sign-in of that account is over. No right moves off an account, nor to it, while it is being
+disconnected. [`AppSignIns.sequences.test.ts`](../../apps/server/src/composio/AppSignIns.sequences.test.ts)
+plays every short sequence of these actions: an access taken away is left nowhere, and no bot loses
+one without having been named.
 
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
@@ -224,6 +243,26 @@ key and what was read with it; the accounts stay at Composio and the bots' right
 of the same project finds them again. A call still running under an earlier key changes nothing for
 the new one. Bots get the app tools only while `appsEnabled` is on and the key works, and a call
 that waited for a person's approval is refused if apps were turned off meanwhile.
+
+A bot that must ask first leaves its call with the request: `appCall` holds the arguments that will be
+sent, the account, the tool and the bots up the chain
+([`appCallRequest.ts`](../../apps/server/src/mcp/toolkits/apps/appCallRequest.ts)). Clients build the
+card from it, in their language, with `appCallCard` in
+[`appCallApproval.ts`](../../packages/client-runtime/src/state/appCallApproval.ts). Emails, events,
+Slack messages and Notion pages have their own layout, chosen by the exact name of the tool. A field a
+layout does not know, or whose value it does not expect, is listed under its own name: none is left
+out. The account is named by one rule, `appAccountName` in
+[`appAccountName.ts`](../../packages/shared/src/appAccountName.ts), on the accounts the Atelier
+lists, from the oldest to the newest, so its number is the one of the app's page; when they cannot be
+read, the card says so. Text from a bot or an app is shown as text, with its invisible and direction
+characters named.
+The message of the request says the same in English, for clients and providers that do not read
+`appCall`; a call too large for that message is refused.
+
+A yes holds only for the card that was shown. Right before the call is sent, everything the card names
+is read again: the bots up the chain and their rights, the app, the account and the tool. When any of
+it changed, nothing is sent, the thread says so (`appCallChanged` on a system notice), and the bot may
+ask again with a new card.
 
 A bot's calls are held to its own rights and to those of every bot that asked it to act
 ([`threadChain.ts`](../../apps/server/src/bots/threadChain.ts)). A copy of a thread, a side chat and
@@ -431,7 +470,9 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
+- **Turning it off** first asks for the administrator password: until it is given, bots stay under
+  their account. An off that then fails while that account is still there leaves protection on, as
+  it was. It stops every process of the account, signs it out of Claude Code, Codex and
   GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
   remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
   Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the

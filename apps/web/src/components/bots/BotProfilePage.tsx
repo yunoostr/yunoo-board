@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
-import { ArrowLeftIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { ArrowLeftIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
@@ -37,6 +37,7 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
@@ -49,10 +50,12 @@ import {
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { firstBotProjectId } from "../settings/scheduledTasksSettings.logic";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
+import { BotAppsRow } from "./BotAppsRow";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
 import { BadgedPicture, Bouille } from "./Bouille";
+import { EditLookButton } from "./EditLookButton";
 import {
   botActivityFeed,
   filterBotActivity,
@@ -67,7 +70,7 @@ import {
 
 const noop = () => {};
 const TAB_CLASS =
-  "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
+  "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[active]:border-foreground data-[active]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
 const ROW_CLASS = "flex min-w-0 items-center justify-between gap-4 px-4 py-3 text-sm";
 
@@ -204,6 +207,7 @@ function ProfileTab({
               ))}
         </span>
       </div>
+      <BotAppsRow environmentId={environmentId} bot={bot} />
     </div>
   );
 }
@@ -724,18 +728,29 @@ function BotProfile(props: {
             </div>
           ) : null}
         </div>
-        <Button
-          variant="outline"
-          onClick={() =>
-            void navigate({
-              to: "/settings/bots/$environmentId/$botId",
-              params: { environmentId, botId: bot.id },
-            })
-          }
-        >
-          <PencilIcon />
-          <T>Edit</T>
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon"
+                  aria-label={gt`Bot settings`}
+                  onClick={() =>
+                    void navigate({
+                      to: "/settings/bots/$environmentId/$botId",
+                      params: { environmentId, botId: bot.id },
+                    })
+                  }
+                />
+              }
+            >
+              <SettingsIcon />
+            </TooltipTrigger>
+            <TooltipPopup>{gt`Bot settings`}</TooltipPopup>
+          </Tooltip>
+          <EditLookButton iconWhenNarrow environmentId={environmentId} bot={bot} />
+        </div>
       </div>
       <Tabs.Root defaultValue={props.tab} className="flex flex-col gap-4">
         <Tabs.List className="flex gap-5 border-b" aria-label={gt`Bot sections`}>
