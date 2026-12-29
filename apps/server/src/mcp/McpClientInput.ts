@@ -1,4 +1,4 @@
-import type { ProviderApprovalPushHooks } from "@yunoo/contracts";
+import type { AppCallApproval, ProviderApprovalPushHooks } from "@yunoo/contracts";
 import type * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -101,6 +101,7 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   readonly state: string;
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks;
+  readonly appCall?: AppCallApproval;
 }): Effect.fn.Return<Approval> {
   const context = Option.getOrUndefined(yield* Effect.serviceOption(McpSchema.McpRequestContext));
   const elicitation = context?.clientCapabilities.elicitation;
@@ -124,6 +125,7 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
       : requests.sessions.recordApprovalRequest(requests.thread.threadId, {
           message: input.message,
           pushHooks: input.pushHooks,
+          appCall: input.appCall,
           state: input.state,
         });
 

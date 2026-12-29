@@ -1,5 +1,6 @@
 import {
   type AppAccess,
+  AppCallApproval,
   type BotId,
   type OrchestrationV2ThreadShell,
   OrchestratorMcpFailure,
@@ -9,7 +10,6 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import * as Bots from "../../../bots/Bots.ts";
 import { threadChain } from "../../../bots/threadChain.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
@@ -19,7 +19,8 @@ import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
-import { approvalText } from "./approvalText.ts";
+import * as AppCallNotices from "./AppCallNotices.ts";
+import { appCallRequest } from "./appCallRequest.ts";
 import { AppsToolkit } from "./tools.ts";
 
 type Rights = ReadonlyMap<string, AppAccess>;
@@ -131,8 +132,9 @@ const labelOf = (tool: string, args: Readonly<Record<string, Schema.Json>>): str
   return label === "" ? null : label.slice(0, 120);
 };
 
-const encodeArguments = Schema.encodeEffect(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+/** All the person is shown, as one text: a yes holds for it and for no other. */
+const encodeCard = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String, appCall: AppCallApproval })),
 );
 
 const handlers = {
@@ -174,14 +176,9 @@ const handlers = {
     Effect.gen(function* () {
       const composio = yield* ComposioClient.ComposioClient;
       const access = yield* BotAppAccess.BotAppAccess;
-      const bots = yield* Bots.Bots;
-      const nameOf = (botId: BotId) =>
-        bots.get(botId).pipe(
-          Effect.map((details) => details.name),
-          Effect.orElseSucceed(() => botId),
-        );
+      const notices = yield* AppCallNotices.AppCallNotices;
 
-      /** Where the call stands now: refused, or allowed with the bots up the chain who lack it. */
+      /** Where the call stands now: refused, or allowed, maybe once a person agrees. */
       const check = Effect.gen(function* () {
         const { threadId, botId, chain } = yield* botThread("apps_call");
         const entry = (yield* usable(chain.own)).find(
@@ -202,10 +199,7 @@ const handlers = {
           kind: tool?.kind ?? "write",
           label: labelOf(input.tool, input.arguments),
         } satisfies BotAppAccess.AppCall;
-        const blockers = chain.upstream.filter(
-          ({ rights }) => !BotAppAccess.allows(rights.get(entry.account.id), call.kind),
-        );
-        return { entry, tool, call, blockers, chain };
+        return { entry, tool, call, chain };
       });
 
       const first = yield* check;
@@ -214,7 +208,7 @@ const handlers = {
           Effect.flatMap((callId) => access.finish(callId, result)),
           Effect.ignore,
         );
-      const { entry, tool, call, blockers, chain } = first;
+      const { entry, tool, call, chain } = first;
       if (tool === undefined) {
         yield* trace("refused");
         return yield* refused(`${entry.account.app} has no tool ${input.tool} for you.`);
@@ -227,32 +221,46 @@ const handlers = {
       // A bot up the chain without this right, or a write by a bot not in full access: a person
       // decides, for this call and these arguments only.
       const asks = needsPerson(chain, entry.account.id, tool.kind);
-      if (asks) {
-        const digest = yield* Digest.Digest;
-        const args = yield* encodeArguments(input.arguments).pipe(Effect.orDie);
-        const hash = yield* digest
-          .digest(Digest.sha256, new TextEncoder().encode(args))
-          .pipe(Effect.orDie);
-        const message = approvalText({
-          asker: blockers[0] === undefined ? undefined : yield* nameOf(blockers[0].botId),
-          bot: yield* nameOf(call.botId),
-          tool: tool.title,
-          app: entry.account.app,
-          account: entry.account.label,
+      const cardOf = (upstream: Chain["upstream"], shown: Pick<typeof first, "entry" | "tool">) =>
+        appCallRequest({
+          botId: call.botId,
+          upstream,
+          account: shown.entry.account,
+          tool: shown.tool ?? tool,
           arguments: input.arguments,
         });
+      /** The card the person said yes to, and what it names as last read. */
+      let agreed: { readonly card: string; readonly names: typeof first } | undefined;
+      const outdated = Effect.andThen(
+        notices.changed(call.threadId),
+        refused(
+          "Nothing was sent: what the person was shown is no longer true. Call again to ask them with a new card.",
+        ),
+      );
+      if (asks) {
+        const request = yield* cardOf(chain.upstream, first);
         // Nothing is asked that the person could not read in full.
-        if (message === null) {
+        if (request === null) {
           yield* trace("refused");
           return yield* refused(
             "This call has too much to show the person who allows it. Split it into smaller calls.",
           );
         }
-        const answer = yield* McpClientInput.askApproval({
-          key: "app-call",
-          state: `${entry.account.id}:${tool.name}:${Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
-          message,
-        });
+        const digest = yield* Digest.Digest;
+        const card = yield* encodeCard(request).pipe(Effect.orDie);
+        const hash = yield* digest
+          .digest(Digest.sha256, new TextEncoder().encode(card))
+          .pipe(Effect.orDie);
+        const state = `${entry.account.id}:${tool.name}:${Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+        // A client that calls again with the answer brings the state of the card it was given for.
+        const replied = yield* McpClientInput.answered("app-call");
+        if (replied?.answer === "accepted" && replied.state !== state) {
+          yield* trace("refused");
+          return yield* outdated;
+        }
+        const answer =
+          replied?.answer ??
+          (yield* McpClientInput.askApproval({ key: "app-call", state, ...request }));
         if (answer !== "accepted") {
           if (answer !== "asked") yield* trace("refused");
           return yield* refused(
@@ -268,10 +276,11 @@ const handlers = {
           yield* trace("refused");
           return yield* refused("This call is no longer allowed.");
         }
+        agreed = { card, names: now };
       }
 
-      // The setting, the bot's mode and the rights as they stand now: read before a session is
-      // opened, and one last time right before the tool is sent.
+      // The setting, the bot's mode, the rights and the card as they stand now: read before a
+      // session is opened, and one last time right before the tool is sent.
       const levelNow = Effect.gen(function* () {
         const { chain: last } = yield* botThread("apps_call");
         const level = last.own.get(entry.account.id);
@@ -281,6 +290,13 @@ const handlers = {
           (!asks && needsPerson(last, entry.account.id, tool.kind))
         ) {
           return yield* refused("This call is no longer allowed.");
+        }
+        // A name or a number on the card may have come to mean another account, bot or tool.
+        if (agreed !== undefined) {
+          const shown = yield* cardOf(last.upstream, agreed.names);
+          if (shown === null || (yield* encodeCard(shown).pipe(Effect.orDie)) !== agreed.card) {
+            return yield* outdated;
+          }
         }
         return level;
       });

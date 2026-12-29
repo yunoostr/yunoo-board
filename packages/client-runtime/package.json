@@ -296,6 +296,10 @@
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
     },
+    "./state/app-call-approval": {
+      "types": "./src/state/appCallApproval.ts",
+      "default": "./src/state/appCallApproval.ts"
+    },
     "./state/apps": {
       "types": "./src/state/apps.ts",
       "default": "./src/state/apps.ts"
@@ -451,6 +455,10 @@
     "./state/project-grouping": {
       "types": "./src/state/projectGrouping.ts",
       "default": "./src/state/projectGrouping.ts"
+    },
+    "./state/reply-files": {
+      "types": "./src/state/replyFiles.ts",
+      "default": "./src/state/replyFiles.ts"
     },
     "./state/review": {
       "types": "./src/state/review.ts",
@@ -691,6 +699,10 @@
     "./pull-request-link-input": {
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
+    },
+    "./reply-deliverables": {
+      "types": "./src/replyDeliverables.ts",
+      "default": "./src/replyDeliverables.ts"
     },
     "./change-request-links": {
       "types": "./src/changeRequestLinks.ts",

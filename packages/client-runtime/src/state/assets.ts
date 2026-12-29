@@ -255,14 +255,19 @@ export function createAssetEnvironmentAtoms<R, E>(
   // they would all wait on one socket and read as stalled, so each environment gets a few
   // at a time. A query that is interrupted, such as by a new session, gives its slot back.
   const mintLimits = new Map<EnvironmentId, Semaphore.Semaphore>();
-  const mint = (environmentId: EnvironmentId, input: AssetCreateUrlInput) => {
+  const limited = <A, Err, Req>(
+    environmentId: EnvironmentId,
+    effect: Effect.Effect<A, Err, Req>,
+  ) => {
     let limit = mintLimits.get(environmentId);
     if (limit === undefined) {
       limit = Semaphore.makeUnsafe(ASSET_URL_MAX_IN_FLIGHT);
       mintLimits.set(environmentId, limit);
     }
-    return request(WS_METHODS.assetsCreateUrl, input).pipe(limit.withPermit);
+    return effect.pipe(limit.withPermit);
   };
+  const mint = (environmentId: EnvironmentId, input: AssetCreateUrlInput) =>
+    limited(environmentId, request(WS_METHODS.assetsCreateUrl, input));
   const execute = Effect.fn("assets.createUrl")(function* (input: AssetCreateUrlInput) {
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const result = yield* mint(supervisor.target.environmentId, input).pipe(Effect.result);
@@ -322,6 +327,8 @@ export function createAssetEnvironmentAtoms<R, E>(
 
   return {
     createUrl,
+    /** Runs a request a file needs before its URL within the same limit. */
+    limited,
     createUrls: (target: {
       readonly environmentId: EnvironmentId;
       readonly resources: ReadonlyArray<AssetResource>;

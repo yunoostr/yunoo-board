@@ -58,6 +58,20 @@ it.each(["info", "warning", "error", undefined] as const)(
   },
 );
 
+it("words the notice of an app call that was not sent in the app's language", () => {
+  const item = {
+    ...base("notice", "2026-08-29T00:00:00.000Z", 1),
+    type: "system_notice" as const,
+    message: "The server's words",
+    appCallChanged: true as const,
+  };
+  const [activity] = buildThreadFeed([projected(item, 0)]).flatMap((entry) =>
+    entry.type === "activity-group" ? entry.activities : [],
+  );
+  expect(activity?.icon).toBe("warning");
+  expect(activity?.summary).toBe("Nothing was sent: what the card showed is no longer true.");
+});
+
 it("shows a captured MCP app for a failed deferred write", () => {
   const mcpApp = {
     attachmentId: "deferred-app-html",

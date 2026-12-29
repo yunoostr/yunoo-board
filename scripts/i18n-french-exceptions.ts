@@ -70,6 +70,7 @@ const jargon = [
   "workflow",
   "zen",
   "cache",
+  "cc",
   "cpu",
   "pid",
   "max",
