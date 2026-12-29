@@ -54,7 +54,7 @@ const mustSpeak = (shell: OrchestrationV2ThreadShell) =>
   shell.archivedAt === null &&
   shell.deletedAt === null;
 
-export const continueWithoutMessageId = (id: BotMessageId) => `${OWN_MESSAGE.continueWithout}${id}`;
+const continueWithoutMessageId = (id: BotMessageId) => `${OWN_MESSAGE.continueWithout}${id}`;
 
 const isOpen = (message: BotMessage | null): message is BotMessage & { toThreadId: ThreadId } =>
   message !== null &&
