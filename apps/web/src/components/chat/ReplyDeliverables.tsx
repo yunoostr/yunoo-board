@@ -69,11 +69,12 @@ export function ReplyDeliverables({
   deliverables,
   className,
 }: {
-  threadRef: ScopedThreadRef;
-  cwd: string;
+  threadRef: ScopedThreadRef | null;
+  cwd: string | undefined;
   deliverables: ReadonlyArray<ReplyDeliverable>;
   className?: string;
 }) {
+  if (deliverables.length === 0 || threadRef === null || cwd === undefined) return null;
   return (
     <ul className={cn("divide-y divide-border/60 rounded-xl border border-border/70", className)}>
       {deliverables.map((entry) =>
