@@ -15310,5 +15310,12 @@
   "5bf87d7339d9c0b0": "Não há outra thread para aguardar.",
   "02709d3597c31452": "Nenhuma thread corresponde.",
   "2eb296cec14ac2f3": "A conexão caiu antes da resposta. Nada é reenviado sozinho: veja a conversa quando a conexão voltar.",
-  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta."
+  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta.",
+  "5a60cd98a5797211": [
+    "Com a proteção, os bots usam o próprio login no ",
+    ["agent"],
+    ". Ele está ausente ou expirou, por isso este bot não pode trabalhar. Execute ",
+    ["command"],
+    " na máquina em que o Yunoo roda e envie sua mensagem novamente."
+  ]
 }

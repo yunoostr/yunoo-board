@@ -11,6 +11,9 @@ on:
     paths:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
+      - apps/server/src/cli/protectLogin.ts
+      - apps/server/src/provider/ClaudeAuth.ts
+      - apps/server/src/provider/CodexCliAuth.ts
       - apps/server/src/provider/CodexInstallation.ts
       - apps/server/scripts/protect-scripts.ts
       - apps/server/scripts/protect-trial-server.ts
@@ -22,6 +25,9 @@ on:
     paths:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
+      - apps/server/src/cli/protectLogin.ts
+      - apps/server/src/provider/ClaudeAuth.ts
+      - apps/server/src/provider/CodexCliAuth.ts
       - apps/server/src/provider/CodexInstallation.ts
       - apps/server/scripts/protect-scripts.ts
       - apps/server/scripts/protect-trial-server.ts

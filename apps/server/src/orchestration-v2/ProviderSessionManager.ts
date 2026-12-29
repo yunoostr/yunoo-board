@@ -23,6 +23,8 @@ import {
   type OrchestrationV2TurnItem,
   type ProviderThreadId,
   type ProviderTurnId,
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  BOTS_SIGN_IN_ERROR_CODES,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -54,11 +56,12 @@ import {
   providerTurnsTotal,
   withMetrics,
 } from "../observability/Metrics.ts";
-import { ProviderBotOwnersFolderError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import { ProviderBotRefusedError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
+import { isSignInFailure, signInFailure } from "../protect/signIns.ts";
 import * as Bots from "../bots/Bots.ts";
 import { botDisabledSkills } from "../bots/botTask.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -259,7 +262,7 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
 export const ProviderSessionManagerV2Error = Schema.Union([
   ProviderSessionOpenError,
   ProviderWorkspaceMissingError,
-  ProviderBotOwnersFolderError,
+  ProviderBotRefusedError,
   ProviderSessionLookupError,
   ProviderSessionCloseError,
   ProviderSessionReleaseError,
@@ -368,6 +371,8 @@ interface LiveSessionEntry {
   readonly supportsMultipleProviderThreads: boolean;
   /** The session's agent runs under the bots' account; only threads that do may join it. */
   readonly asBots: boolean;
+  /** Of a bots' session: the sign-in its agent started with, and whether a turn found it refused. */
+  readonly botsSignIn: { readonly files: string | undefined; isRefused: boolean };
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly eventSubscribers: Ref.Ref<
@@ -620,14 +625,16 @@ export const layerWithOptions = (
           readonly modelSelection: { readonly instanceId: ProviderSessionOpenError["instanceId"] };
         },
         error: BotAccount.BotAccountError,
-      ) =>
-        error.ownersFolder !== undefined
-          ? new ProviderBotOwnersFolderError({ threadId: input.threadId, reason: error.reason })
+      ) => {
+        const code = error.ownersFolder === undefined ? error.code : BOT_OWNERS_FOLDER_ERROR_CODE;
+        return code !== undefined
+          ? new ProviderBotRefusedError({ threadId: input.threadId, reason: error.reason, code })
           : new ProviderSessionOpenError({
               instanceId: input.modelSelection.instanceId,
               providerSessionId: input.providerSessionId,
               cause: error.message,
             });
+      };
       /** Puts a bot's thread under the bots' account while protection is on; true when it did. */
       const prepareAccount = Effect.fn("ProviderSessionManagerV2.prepareAccount")(function* (
         input: {
@@ -3559,6 +3566,38 @@ export const layerWithOptions = (
         };
       };
 
+      /** A bot's turn refused for its sign-in says so as the bots' own, not the owner's. */
+      const botsSignInTerminal = (
+        event: ProviderAdapter.ProviderAdapterV2Event,
+      ): ProviderAdapter.ProviderAdapterV2Event =>
+        event.type === "turn.terminal" &&
+        event.status === "failed" &&
+        isSignInFailure(event.driver, event.failure)
+          ? {
+              ...event,
+              failure: {
+                ...event.failure,
+                ...signInFailure(BotAccount.agentOf(event.driver), "expired"),
+                retryable: false,
+              },
+            }
+          : event;
+      /** Remembers, for the next turns and the settings, whether the bots' sign-in still works. */
+      const noteBotsSignIn = Effect.fnUntraced(function* (
+        { botsSignIn }: LiveSessionEntry,
+        event: ProviderAdapter.ProviderAdapterV2Event,
+      ) {
+        if (event.type !== "turn.terminal" || Option.isNone(botAccount)) return;
+        const signIns = yield* botAccount.value.signIns;
+        const agent = BotAccount.agentOf(event.driver);
+        if (event.status === "completed") return yield* signIns.worked(agent);
+        if (event.status !== "failed" || event.failure.code !== BOTS_SIGN_IN_ERROR_CODES[agent]) {
+          return;
+        }
+        botsSignIn.isRefused = true;
+        yield* signIns.failed(agent, botsSignIn.files).pipe(Effect.forkChild);
+      });
+
       const startEventPump = (entry: LiveSessionEntry, sessionClosed: Deferred.Deferred<void>) => {
         let stoppedByProvider = false;
         let lastSessionStatus = entry.runtime.providerSession.status;
@@ -3608,7 +3647,8 @@ export const layerWithOptions = (
               });
             }
             const tracked = retryStalls.track(nativeEvent);
-            const event = tracked.event;
+            const event = entry.asBots ? botsSignInTerminal(tracked.event) : tracked.event;
+            const noteSignIn = entry.asBots ? noteBotsSignIn(entry, event) : Effect.void;
             const armRetryStall = retryStalls.update(tracked);
             const releaseLiveOutput =
               event.type === "turn_item.updated" &&
@@ -3640,6 +3680,7 @@ export const layerWithOptions = (
                   : touchActivity(entry.runtime.providerSessionId, { providerActivity: true }),
             ).pipe(
               Effect.andThen(armRetryStall),
+              Effect.andThen(noteSignIn),
               Effect.andThen(
                 event.type === "provider_session.updated"
                   ? persistProviderSessionUpdate(entry, event)
@@ -3893,6 +3934,15 @@ export const layerWithOptions = (
                   detail: "Protection is on: reopening this bot's session under the bots' account.",
                 }).pipe(logReleaseFailure(live.runtime.providerSessionId));
               }
+              // Its agent may hold on to the sign-in that was refused: the next turn starts another.
+              if (live?.botsSignIn.isRefused === true && live.busyTurns.size === 0) {
+                yield* releaseEntry({
+                  providerSessionId: live.runtime.providerSessionId,
+                  reason: "idle_timeout",
+                  detail:
+                    "The bots' sign-in was refused: reopening the session with the one they have.",
+                }).pipe(logReleaseFailure(live.runtime.providerSessionId));
+              }
               const existing = (yield* Ref.get(sessions)).get(key);
               const target = {
                 providerSessionId: input.providerSessionId,
@@ -3923,6 +3973,12 @@ export const layerWithOptions = (
                       : "A bot's thread under protection can't join a session that runs as the owner.",
                   });
                 }
+                // Opening checked it; a live session's next turns do here.
+                if (attached && existing.asBots && Option.isSome(botAccount)) {
+                  yield* botAccount.value
+                    .checkSignIn(existing.runtime.driver)
+                    .pipe(Effect.mapError((error) => botAccountFailure(input, error)));
+                }
                 yield* ensureThreadAttached({
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
@@ -3938,6 +3994,13 @@ export const layerWithOptions = (
               // Before anything a refusal would have to give back.
               yield* agentScope.clear(input.threadId);
               const asBots = yield* prepareAccount(input, adapter.driver);
+              const botsSignIn = {
+                files:
+                  asBots && Option.isSome(botAccount)
+                    ? (yield* botAccount.value.signIns).files(BotAccount.agentOf(adapter.driver))
+                    : undefined,
+                isRefused: false,
+              };
               const openSession = asBots ? adapter.openBotsSession : adapter.openSession;
               if (openSession === undefined) {
                 return yield* new ProviderSessionOpenError({
@@ -4044,6 +4107,7 @@ export const layerWithOptions = (
                   runtime.providerSession.capabilities.sessions
                     .supportsMultipleProviderThreadsPerSession,
                 asBots,
+                botsSignIn,
                 runtime,
                 exposedRuntime,
                 eventSubscribers,

@@ -25726,5 +25726,12 @@
   "74314e937c421c09": "Inte påbörjad",
   "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
   "33db9717f03232b4": "Oläst",
-  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp.",
+  "5a60cd98a5797211": [
+    "Med skydd använder botar sin egen inloggning till ",
+    ["agent"],
+    ". Den saknas eller har gått ut, så den här boten kan inte arbeta. Kör ",
+    ["command"],
+    " på datorn där Yunoo körs och skicka sedan ditt meddelande igen."
+  ]
 }
