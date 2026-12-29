@@ -1,3 +1,4 @@
+import * as Bots from "../bots/Bots.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
@@ -7,7 +8,12 @@ import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import { PullRequestProviderError } from "@yunoo/source-control-core/server/PullRequestProvider";
-import { BotId, PullRequestUnavailableError, SourceControlProviderKind } from "@yunoo/contracts";
+import {
+  BotId,
+  BotNotFoundError,
+  PullRequestUnavailableError,
+  SourceControlProviderKind,
+} from "@yunoo/contracts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 import { createOrchestrationV2TurnItemVisibility } from "@yunoo/shared/orchestrationV2Timeline";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
@@ -117,6 +123,12 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 
+/** No bot exists here: a thread that names one goes on as a plain thread. */
+const layerNoBots = Layer.mock(Bots.Bots)({
+  get: (id) => Effect.fail(new BotNotFoundError({ id })),
+  noteUnplanned: () => Effect.void,
+  skillDraftThread: () => Effect.succeed(null),
+});
 const layerPlatformTest = Layer.mergeAll(
   Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
     runForThread: () => Effect.succeed({ status: "no-script" }),
@@ -373,6 +385,7 @@ const layerTest = Layer.mergeAll(
 ).pipe(
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
+  Layer.provide(layerNoBots),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
@@ -501,6 +514,7 @@ const layerProjectDeletionTest = Layer.mergeAll(
   Layer.provideMerge(layerResourceCleanupTest),
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
+  Layer.provide(layerNoBots),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   // Exposed so tests can reach the attachments directory that resource cleanup removes from.
@@ -1169,6 +1183,7 @@ const layerSharedApplicationDataPlaneTest = Layer.mergeAll(
   ),
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
+  Layer.provide(layerNoBots),
   Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
@@ -12974,6 +12989,7 @@ const layerQueueResumeDisabledInstanceTest = Layer.mergeAll(
 ).pipe(
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
+  Layer.provide(layerNoBots),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),

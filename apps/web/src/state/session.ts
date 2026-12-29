@@ -47,6 +47,16 @@ export function useEnvironmentSessionId(environmentId: EnvironmentId | null): st
   );
 }
 
+/** Whether the host has said, or refused to say, what this client may do: until then no scope shows. */
+export function useEnvironmentSessionAnswered(environmentId: EnvironmentId | null): boolean {
+  return useAtomValue(
+    environmentId === null
+      ? EMPTY_SESSION_STATE_ATOM
+      : environmentSession.sessionStateAtom(environmentId),
+    (result) => result._tag !== "Initial",
+  );
+}
+
 export function sessionHasScope(
   result: AsyncResult.AsyncResult<AuthSessionState, unknown>,
   scope: AuthEnvironmentScope,

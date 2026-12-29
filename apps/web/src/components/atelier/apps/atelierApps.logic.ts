@@ -53,7 +53,7 @@ export interface AtelierApp {
 }
 
 /** Without accents or case: "Réunions" and "reunions" are the same search. */
-const folded = (text: string) =>
+export const folded = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

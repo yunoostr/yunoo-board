@@ -16,6 +16,7 @@ import { CATEGORY_ICONS, useCategoryLabels } from "../skillPresentation";
 import { APP_CATEGORY_ICONS, useAppCategoryLabels } from "./appCategories";
 import { AppRows, AppsNotice, OwnApps, PopularApps, useCatalogCount } from "./AtelierApps";
 import { type AtelierApp, inCategory, pausedApps } from "./atelierApps.logic";
+import type { AtelierServer } from "../servers/useAtelierServers";
 import { AppsPausedLine } from "./AppTrouble";
 import type { AtelierAppsView } from "./useAtelierApps";
 
@@ -31,6 +32,8 @@ export function AppsBody(props: {
   readonly apps: AtelierAppsView;
   /** After the search and the filter. */
   readonly own: ReadonlyArray<AtelierApp>;
+  /** The servers added by hand, after the search and the filter. */
+  readonly servers: ReadonlyArray<AtelierServer>;
   readonly others: ReadonlyArray<AtelierApp>;
   /** After the search and the filter; null on the Apps tab, which has none. */
   readonly skills: ReadonlyArray<SkillLibraryEntry> | null;
@@ -45,7 +48,7 @@ export function AppsBody(props: {
   const gt = useGT();
   const skillLabels = useCategoryLabels();
   const appLabels = useAppCategoryLabels();
-  const { apps, own, others, view } = props;
+  const { apps, own, others, servers, view } = props;
   const catalogCount = useCatalogCount(apps);
   const skills = props.skills ?? [];
   const context = { environmentId: props.environmentId, bots: props.bots, logos: apps.logos };
@@ -85,10 +88,10 @@ export function AppsBody(props: {
   ) : null;
 
   if (props.search !== "" || (props.filtered && view === undefined)) {
-    const empty = own.length + others.length + skills.length === 0;
+    const empty = own.length + servers.length + others.length + skills.length === 0;
     return (
       <>
-        <OwnApps {...context} apps={own} />
+        <OwnApps {...context} apps={own} servers={servers} />
         {toConnect(others, props.search)}
         {skillSection(<T>Skills</T>, sortedByName(skills))}
         {props.skillsNotice}
@@ -184,14 +187,19 @@ export function AppsBody(props: {
   ];
   return (
     <>
-      {own.length === 0 ? null : (
+      {own.length + servers.length === 0 ? null : (
         <div className="flex flex-col gap-6">
-          <OwnApps {...context} apps={own} notice={<AppsPausedLine apps={apps.own} />} />
+          <OwnApps
+            {...context}
+            apps={own}
+            servers={servers}
+            notice={<AppsPausedLine apps={apps.own} />}
+          />
           {/* The line above already says it, and what it stops. */}
           {pausedApps(own)[0]?.connection?.paused === "key" ? null : <AppsNotice view={apps} />}
         </div>
       )}
-      {own.length === 0 ? <AppsNotice view={apps} /> : null}
+      {own.length + servers.length === 0 ? <AppsNotice view={apps} /> : null}
       {skillSection(
         <T>Your most used skills</T>,
         used,
