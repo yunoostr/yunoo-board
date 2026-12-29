@@ -34,6 +34,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.appsSetAccess]: AuthSettingsWriteScope,
   [WS_METHODS.appsCut]: AuthSettingsWriteScope,
   [WS_METHODS.appsRestore]: AuthSettingsWriteScope,
+  [WS_METHODS.appsDismissPause]: AuthSettingsWriteScope,
   [WS_METHODS.appsClearHistory]: AuthSettingsWriteScope,
   // Connecting an account stores a credential at Composio, as the key does here.
   [WS_METHODS.appsSignIn]: AuthProvidersManageScope,

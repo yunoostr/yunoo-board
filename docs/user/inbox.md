@@ -29,6 +29,13 @@ Questions and approvals also appear for threads no bot runs, so the Inbox covers
 
 A [workflow](./workflows.md) written in code that asks you something shows its question here too, on the web and on desktop: pick an answer, with a reason where one is needed, or **See the run** first. Answered here, on the run's page or from another device, it leaves the list everywhere. If two answers go out at once, only the first counts, and the other person is told so. A connection without the right to answer sees the question without its buttons. These questions are not kept in Done: the run keeps its answer.
 
+When something stops the apps you gave your bots, one message says so here, on the web and on desktop, however many bots use them:
+
+- **A connection has expired or stopped.** It names the bots that can no longer use the app; they keep their access. **Reconnect** signs you in again, and the message goes away by itself once that is done, or once you disconnect the account. Yunoo gives the day it saw it, since Composio does not say when it happened.
+- **Your Composio plan has no calls left.** It lists the apps that are paused. Linear, GitHub and Jira go on, since Yunoo connects them itself. Composio does not say when your plan starts again, so no date is shown: Yunoo tries again when a bot needs an app, every 15 minutes at most, and the message goes away once a call works. **Got it** puts it away on all your devices.
+
+A connection that can only read sees these messages without their buttons. They are not kept in Done.
+
 ## Tabs
 
 - **For you** lists the decisions still open, newest first, with the count next to the tab name. Each line shows the bot, the ticket in small grey text, the question and its age. A blue dot marks an item you haven't opened. Under the lines, "N other topics are moving without you" counts the tickets with nothing for you where a bot is at work or a ready pull request waits for its bot to merge it; they are not listed.

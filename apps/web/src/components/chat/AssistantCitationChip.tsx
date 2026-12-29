@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import type { AssistantCitation, ResponseContextRecord } from "@yunoo/contracts";
+import type { AssistantCitation } from "@yunoo/contracts";
 import {
   assistantCitationLabel,
   serializeAssistantCitation,
@@ -65,7 +65,6 @@ function ResponseCard({
   copyMarkdown,
   cardCopyMarkdown = copyMarkdown,
   label,
-  title,
   preview,
   comment,
   leading,
@@ -75,7 +74,6 @@ function ResponseCard({
   copyMarkdown: string;
   cardCopyMarkdown?: string;
   label: string;
-  title?: string | undefined;
   preview: ReactNode;
   comment?: string | undefined;
   leading: boolean;
@@ -98,11 +96,6 @@ function ResponseCard({
         // The message's markdown styles colour and underline links; a card is neither.
         className="block min-w-0 rounded-lg bg-black/10 px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50"
       >
-        {title ? (
-          <span className="block truncate text-xs font-medium text-foreground/80" dir="auto">
-            {title}
-          </span>
-        ) : null}
         <span className="line-clamp-2" dir={textDirection(citation.text)}>
           {preview}
         </span>
@@ -151,32 +144,6 @@ export function AssistantCitationEmbed({
           </>
         )
       }
-    />
-  );
-}
-
-/** The response a message replies to: its subagents, when it had any, and how it starts. */
-export function ResponseReplyCard({
-  record,
-  copyMarkdown,
-  leading,
-  trailing,
-}: {
-  record: ResponseContextRecord;
-  copyMarkdown: string;
-  leading: boolean;
-  trailing: boolean;
-}) {
-  const gt = useGT();
-  return (
-    <ResponseCard
-      citation={record.citation}
-      copyMarkdown={copyMarkdown}
-      label={gt`Go to the response this replies to: ${{ label: record.label }}`}
-      title={record.subagents?.map((subagent) => subagent.title).join(", ")}
-      preview={flat(record.citation.text)}
-      leading={leading}
-      trailing={trailing}
     />
   );
 }
