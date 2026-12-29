@@ -21612,6 +21612,130 @@
   "1c1929d5704758d3": "Powiązane środowiska",
   "a8db80235fa5f820": "Przywróć domyślną liczbę przechowywanych pominiętych uruchomień",
   "b02798098387a77e": "Przechowywane pominięte uruchomienia",
+  "a95d2358f840b222": "Zawiera niewysłaną pracę. Wypchnij ją lub scal, aby zwolnić miejsce.",
+  "190596eb2e2752b9": "Zawiera zmiany, których nigdy nie zapisano w projekcie.",
+  "a2408dd1eff639ca": "Rozpoczęto tam operację Git i jej nie dokończono.",
+  "aade4762d1a27232": "Agent lub terminal nadal jej używa. Yunoo spróbuje ponownie przy następnym czyszczeniu.",
+  "c1dabe64c6c51136": "Yunoo nie mogło sprawdzić, czy praca została wysłana. Spróbuje ponownie przy następnym czyszczeniu.",
+  "db5125e5c8edcbc1": "Miejsce na dysku",
+  "ae863015a5bd03a1": ["Miejsce na dysku: ", ["machine"]],
+  "e9d6500acbb57a26": "Kopie robocze",
+  "57318d5bb461172c": "Brak kopii roboczych",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kopie robocze"],
+        "many": [["count"], " kopii roboczych"],
+        "one": [["count"], " kopia robocza"],
+        "other": [["count"], " kopii roboczej"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Trwa czyszczenie. Tutaj pojawi się to, co usunie.",
+  "3b3c79a45306408c": "Yunoo nie mogło zmierzyć zajmowanego przez nie miejsca.",
+  "2be7e1ae58dae214": "Tutaj pojawią się wątki pracujące osobno od projektu.",
+  "c764e956d5d44286": ["Mierzenie… ", ["measured"], " z ", ["count"], ", na razie ", ["size"], "."],
+  "87cc1811a3baa398": ["Zajmują co najmniej ", ["size"], ". Yunoo nie mogło zmierzyć wszystkich."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zajmują ", ["size"], "."],
+        "many": ["Zajmują ", ["size"], "."],
+        "one": ["Zajmuje ", ["size"], "."],
+        "other": ["Zajmują ", ["size"], "."]
+      }
+    ]
+  ],
+  "9db636c03bd2e7af": ["Można zwolnić około ", ["size"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["count"],
+          " kopie robocze nie są już potrzebne: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "many": [
+          ["count"],
+          " kopii roboczych nie jest już potrzebnych: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "one": [
+          ["count"],
+          " kopia robocza nie jest już potrzebna: jej pull request został scalony. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "other": [
+          ["count"],
+          " kopii roboczej nie jest już potrzebne: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Pliki ignorowane przez Git, takie jak .env, też są usuwane.",
+  "530776f7668b347a": "Ostatnie czyszczenie",
+  "bc07a55b026beb0d": "Nic jeszcze nie usunięto.",
+  "09c230a0597b7b4e": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Usunięto ",
+          ["count"],
+          " kopie robocze, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          "."
+        ],
+        "many": [
+          "Usunięto ",
+          ["count"],
+          " kopii roboczych, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          "."
+        ],
+        "one": [
+          "Usunięto ",
+          ["count"],
+          " kopię roboczą, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          "Usunięto ",
+          ["count"],
+          " kopii roboczej, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "04d01774687ef70c": "Zachowane",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kopie z ukończoną pracą"],
+        "many": [["count"], " kopii z ukończoną pracą"],
+        "one": [["count"], " kopia z ukończoną pracą"],
+        "other": [["count"], " kopii z ukończoną pracą"]
+      }
+    ]
+  ],
+  "aacfb96624fdfe8a": "Włącz czyszczenie",
   "bb45f1f3e73b1a88": "Mieszane",
   "1fdf38562bbcf86e": "Pokazuj przewidywaną następną wiadomość w pustym composerze po turze Claude lub Codex. Tab ją wpisuje. Każda to dodatkowe zapisane żądanie w ramach Twojego planu. Wymaga Codex 0.165+. Wątki Claude aktualizują się po restarcie.",
   "ab8c13ed56c1c28b": "Proponuj następny prompt",
@@ -24436,27 +24560,31 @@
   "4b2f52e1b5de48cb": "Zaktualizuj wybrane środowiska, aby używały czyszczenia pamięci, albo wybierz komputer, który je obsługuje.",
   "322ac4ef68a717f0": "Mieszane na wybranych komputerach",
   "5fbcb53641bf6fa4": "Zaktualizuj wybrane komputery, aby skonfigurować czyszczenie worktree projektu.",
-  "ad35914203cbbcf8": "Automatyczne czyszczenie worktree",
-  "a086e2c3cf2cb8b4": "Zachowuj worktree tego projektu, dopóki nie usuniesz ich ręcznie.",
+  "37942967966d87ea": "Automatyczne czyszczenie kopii roboczych",
+  "a1bcb4daed97c273": "Zachowuj kopie robocze tego projektu, dopóki sam ich nie usuniesz.",
   "aefb897336d83a00": "Użyj tych reguł dla tego projektu.",
-  "4b79ca149209a529": "Użyj ustawień czyszczenia worktree każdego komputera.",
+  "6eaccfd06c596ecf": "Używaj ustawień czyszczenia każdej maszyny.",
   "30744965b7824336": "Wyłączone",
   "7d8ffe2859155d11": "Niestandardowe",
-  "152b32038c047f5d": "Usuwaj worktree z usuniętymi wątkami",
+  "9a404d6602d0d807": "Usuwaj kopie robocze razem z ich wątkami",
+  "9dc76de6b9a40b5a": "Usuwa kopię roboczą po usunięciu jej wątku, zarchiwizowanego lub nie. Niewysłana praca zostaje.",
   "b56e53355a6f79d5": "Usuwaj nieużywane worktree po usunięciu aktywnych lub zarchiwizowanych wątków. Worktree z lokalnymi zmianami są zachowywane.",
-  "cc60f718e80871cf": "Usuwaj scalone worktree",
+  "60782a898850159a": "Usuwaj nieużywane worktree po usunięciu aktywnych lub zarchiwizowanych wątków.",
+  "1691b6a5e3ff102a": "Usuwaj scalone kopie robocze",
+  "5548f6d728f3dbf1": "Usuwa kopie robocze, których pull request został scalony. Niewysłana praca zostaje.",
   "a13c935d29f2427f": "Usuwaj worktree, których pull request został scalony, a commity weszły do domyślnej gałęzi.",
-  "bea353d916b41c16": "Usuwaj nieaktywne worktree",
-  "637c45d691822ab4": "Usuwaj worktree po tylu dniach bezczynności ich wątków. Gałęzie i historia wątków są zachowywane.",
-  "7050cd507ede0fab": "Usuwaj dokończone worktree",
+  "369e98777dd24719": "Usuwaj nieaktywne kopie robocze",
+  "4222b2b8a54a71de": "Usuwa kopie robocze, których wątek jest nieaktywny od tylu dni. Gałęzie i historia wątków są zachowywane.",
+  "47e697845e64836a": "Usuwaj kopie robocze dokończonych wątków",
+  "152b32038c047f5d": "Usuwaj worktree z usuniętymi wątkami",
   "9ecd713745bf4623": "Komputery offline nie otrzymają tego ustawienia",
-  "3d0e295b86d9e213": "Usuwaj worktree po tylu dniach od dokończenia ich wątku. Ustaw 0 dni, aby usuwać je przy następnym czyszczeniu. Gałęzie i historia wątków są zachowywane.",
-  "4b1741f3c194a123": "Usuwaj niezmienione worktree",
-  "c05ccb338ab7c6a5": "Usuwaj worktree bez commitów poza domyślną gałęzią.",
-  "3a8efe91af5691da": "Uwzględnia pliki ignorowane, poza node_modules.",
+  "85612402a5d24ec6": "Usuwa kopie robocze po tylu dniach od dokończenia ich wątku. Ustaw 0 dni, aby usuwać je przy następnym czyszczeniu. Gałęzie i historia wątków są zachowywane.",
+  "b96c992ecd2d08d1": "Usuwaj niezmienione kopie robocze",
+  "c024ff49817a9c10": "Usuwa kopie robocze, które nic nie dodają do domyślnej gałęzi.",
   "57b6da999c6ba69d": "Usuwa pliki nieśledzone i ignorowane, w tym .env.",
+  "3a8efe91af5691da": "Uwzględnia pliki ignorowane, poza node_modules.",
   "1076a32182269155": "Zachowuje edycje i pliki nieśledzone. Usuwa pliki ignorowane, w tym .env.",
-  "574584b1cd0a6a88": "Zachowuj worktree z lokalnymi zmianami",
+  "bd38244b6f41a761": "Zachowuj kopie robocze z lokalnymi zmianami",
   "4c9d23857ae8ff93": "Artefakty i logi",
   "e065d797ff57c64b": "Usuwaj stare artefakty przeglądarki",
   "bd4222786f070821": "Usuwaj zapisane przechwyty przeglądarki po tylu dniach. Starsze linki do przechwytów już się nie otworzą.",
@@ -25345,7 +25473,7 @@
   "b35682794f0edef1": "Połączenia",
   "b9ffed6cd6a28aed": ["Konta i token ", ["label"]],
   "867dca6444e71536": ["Dane logowania ", ["label"]],
-  "02c2801b9dccd002": "każde lokalne pliki niezacommitowane zmiany edytowane pliki śledzone pliki ignorowane środowisko wyniki kompilacji czyszczenie",
+  "803c1505dbda590c": "dowolne pliki lokalne niezatwierdzone zmiany worktree ignorowane env wynik kompilacji czyszczenie",
   "12c1de79bb31a6e0": "czyszczenie dysku uruchom teraz wyniki raport usunięte zachowane nieudane",
   "97338960aeefa5d8": "Czyszczenie worktree",
   "28bd74dbcf420b82": "dysk pamięć automatyczne usuwanie usunięte zarchiwizowane wątki stare nieaktywne scalone dokończone niezmienione worktree przechowywanie dni projekt dziedzicz wyłącz własne",
@@ -25922,6 +26050,61 @@
       }
     ]
   ],
+  "2dbaf86c6c94820b": ["Można zwolnić około ", ["size"], ": ", ["machine"]],
+  "adb2a8ac52a92150": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["count"],
+          " kopie robocze, ",
+          ["size"],
+          ". Około ",
+          ["reclaimable"],
+          " do zwolnienia."
+        ],
+        "many": [
+          ["count"],
+          " kopii roboczych, ",
+          ["size"],
+          ". Około ",
+          ["reclaimable"],
+          " do zwolnienia."
+        ],
+        "one": [
+          ["count"],
+          " kopia robocza, ",
+          ["size"],
+          ". Około ",
+          ["reclaimable"],
+          " do zwolnienia."
+        ],
+        "other": [
+          ["count"],
+          " kopii roboczej, ",
+          ["size"],
+          ". Około ",
+          ["reclaimable"],
+          " do zwolnienia."
+        ]
+      }
+    ]
+  ],
+  "ce3324bff265dbf7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kopie robocze zajmują ", ["size"], "."],
+        "many": [["count"], " kopii roboczych zajmuje ", ["size"], "."],
+        "one": [["count"], " kopia robocza zajmuje ", ["size"], "."],
+        "other": [["count"], " kopii roboczej zajmuje ", ["size"], "."]
+      }
+    ]
+  ],
+  "205640ae97bd7d16": "Czyszczenie usuwa te, których pull request został scalony, nigdy niewysłaną pracę.",
+  "11abf926b7c35e41": "Później",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "7370efcc114209eb": ["Nasycenie: ", ["label"]],

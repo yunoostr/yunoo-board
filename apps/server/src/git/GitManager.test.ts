@@ -981,14 +981,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect("finds the pull request whose published head ref is at a commit on no branch", () =>
+  it.effect("lists published pull request heads and reads one by its number", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("yunoo-git-manager-");
       yield* initRepo(repoDir);
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
       yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
-      const base = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
       yield* runGit(repoDir, ["checkout", "--detach"]);
       yield* runGit(repoDir, ["commit", "--allow-empty", "-m", "Reviewed work"]);
       const commit = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
@@ -1000,9 +999,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           call.operation === "getChangeRequest" ? [call.reference] : [],
         );
 
-      expect(yield* manager.commitPullRequest({ cwd: repoDir, commit: base })).toBeNull();
+      expect(yield* manager.pullRequestHeads({ cwd: repoDir })).toEqual(new Map([[commit, [42]]]));
       expect(references()).toEqual([]);
-      expect(yield* manager.commitPullRequest({ cwd: repoDir, commit })).not.toBeNull();
+      yield* manager.numberedPullRequest({ cwd: repoDir, number: 42 });
       expect(references()).toEqual(["42"]);
     }),
   );

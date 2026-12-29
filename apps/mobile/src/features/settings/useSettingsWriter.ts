@@ -8,7 +8,7 @@ import {
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import type { ScopedMobileSettingsTarget } from "./settings-scoped-server";
+import type { SettingsTarget } from "./settings-environment-filter";
 
 export function useSettingsWriter() {
   const gt = useGT();
@@ -18,7 +18,9 @@ export function useSettingsWriter() {
   });
 
   return async (
-    targets: readonly ScopedMobileSettingsTarget[],
+    targets: readonly {
+      readonly environment: Pick<SettingsTarget, "environmentId" | "label">;
+    }[],
     writes: readonly {
       readonly environmentId: EnvironmentId;
       readonly patch: ServerSettingsPatch;

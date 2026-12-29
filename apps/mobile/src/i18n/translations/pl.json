@@ -15931,6 +15931,130 @@
   "0c6a492b49c4667c": ["Zarządzaj ", ["provider"]],
   "bd8c6798c25a4b73": ["Dostawcy kontroli wersji · ", ["environment"]],
   "c73b6841a79e2e6d": ["Proponuj ", ["provider"], " przy dodawaniu lub publikowaniu projektu"],
+  "a95d2358f840b222": "Zawiera niewysłaną pracę. Wypchnij ją lub scal, aby zwolnić miejsce.",
+  "190596eb2e2752b9": "Zawiera zmiany, których nigdy nie zapisano w projekcie.",
+  "a2408dd1eff639ca": "Rozpoczęto tam operację Git i jej nie dokończono.",
+  "aade4762d1a27232": "Agent lub terminal nadal jej używa. Yunoo spróbuje ponownie przy następnym czyszczeniu.",
+  "c1dabe64c6c51136": "Yunoo nie mogło sprawdzić, czy praca została wysłana. Spróbuje ponownie przy następnym czyszczeniu.",
+  "db5125e5c8edcbc1": "Miejsce na dysku",
+  "ae863015a5bd03a1": ["Miejsce na dysku: ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["count"],
+          " kopie robocze nie są już potrzebne: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "many": [
+          ["count"],
+          " kopii roboczych nie jest już potrzebnych: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "one": [
+          ["count"],
+          " kopia robocza nie jest już potrzebna: jej pull request został scalony. Niewysłana praca nigdy nie jest usuwana."
+        ],
+        "other": [
+          ["count"],
+          " kopii roboczej nie jest już potrzebne: ich pull requesty zostały scalone. Niewysłana praca nigdy nie jest usuwana."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Pliki ignorowane przez Git, takie jak .env, też są usuwane.",
+  "e9d6500acbb57a26": "Kopie robocze",
+  "57318d5bb461172c": "Brak kopii roboczych",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kopie robocze"],
+        "many": [["count"], " kopii roboczych"],
+        "one": [["count"], " kopia robocza"],
+        "other": [["count"], " kopii roboczej"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Trwa czyszczenie. Tutaj pojawi się to, co usunie.",
+  "3b3c79a45306408c": "Yunoo nie mogło zmierzyć zajmowanego przez nie miejsca.",
+  "2be7e1ae58dae214": "Tutaj pojawią się wątki pracujące osobno od projektu.",
+  "c764e956d5d44286": ["Mierzenie… ", ["measured"], " z ", ["count"], ", na razie ", ["size"], "."],
+  "87cc1811a3baa398": ["Zajmują co najmniej ", ["size"], ". Yunoo nie mogło zmierzyć wszystkich."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zajmują ", ["size"], "."],
+        "many": ["Zajmują ", ["size"], "."],
+        "one": ["Zajmuje ", ["size"], "."],
+        "other": ["Zajmują ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Ostatnie czyszczenie",
+  "bc07a55b026beb0d": "Nic jeszcze nie usunięto.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Usunięto ",
+          ["count"],
+          " kopie robocze, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          " temu."
+        ],
+        "many": [
+          "Usunięto ",
+          ["count"],
+          " kopii roboczych, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          " temu."
+        ],
+        "one": [
+          "Usunięto ",
+          ["count"],
+          " kopię roboczą, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          " temu."
+        ],
+        "other": [
+          "Usunięto ",
+          ["count"],
+          " kopii roboczej, zwolniono ",
+          ["size"],
+          ", ",
+          ["when"],
+          " temu."
+        ]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Włącz czyszczenie",
+  "9db636c03bd2e7af": ["Można zwolnić około ", ["size"]],
+  "04d01774687ef70c": "Zachowane",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " kopie z ukończoną pracą"],
+        "many": [["count"], " kopii z ukończoną pracą"],
+        "one": [["count"], " kopia z ukończoną pracą"],
+        "other": [["count"], " kopii z ukończoną pracą"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "Nazwa nowej gałęzi",
   "795d309da3ee9571": "Gałąź bazowa worktree",
   "f85f86d550f7586e": "Nazwa gałęzi worktree",

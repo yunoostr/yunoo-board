@@ -196,6 +196,10 @@
       "types": "./src/authorization/index.ts",
       "default": "./src/authorization/index.ts"
     },
+    "./worktree-cleanup-offer": {
+      "types": "./src/worktreeCleanupOffer.ts",
+      "default": "./src/worktreeCleanupOffer.ts"
+    },
     "./host-pressure-dismissals": {
       "types": "./src/hostPressureDismissals.ts",
       "default": "./src/hostPressureDismissals.ts"

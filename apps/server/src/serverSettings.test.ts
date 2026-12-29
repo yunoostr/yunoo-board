@@ -36,6 +36,7 @@ import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import { redactConfiguredUrl } from "@yunoo/shared/httpObservability";
+import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -53,16 +54,26 @@ const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const decodeServerSettingsJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings));
 const decodeServerSettingsPatch = Schema.decodeUnknownEffect(ServerSettingsPatch);
 
-const layerServerSettings = (policy?: ManagedPolicyDocument) =>
+const layerServerSettings = (policy?: ManagedPolicyDocument, newServer?: true, file?: string) =>
   ServerSettingsModule.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
       Layer.fresh(
-        ServerConfig.layerTest(process.cwd(), {
-          prefix: "yunoo-server-settings-test-",
-        }),
+        Layer.effect(
+          ServerConfig.ServerConfig,
+          Effect.gen(function* () {
+            const config = yield* ServerConfig.ServerConfig;
+            const fs = yield* FileSystem.FileSystem;
+            if (file !== undefined) yield* fs.writeFileString(config.settingsPath, file);
+            return { ...config, newServer };
+          }),
+        ).pipe(
+          Layer.provide(
+            ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-server-settings-test-" }),
+          ),
+        ),
       ),
     ),
   );
@@ -112,6 +123,56 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  const cleanupPolicy = (path: string, value: boolean | null): ManagedPolicyDocument => ({
+    schemaVersion: 1,
+    organization: "Example Corp",
+    settings: { [path]: { value, locked: false } },
+  });
+  it.effect.each([
+    { server: "a new server", newServer: true, onMerge: true },
+    { server: "a server that already ran", onMerge: false },
+    { server: "a new server with a settings file", newServer: true, file: "{}", onMerge: false },
+    {
+      server: "a new server whose organization turned it off",
+      newServer: true,
+      policy: cleanupPolicy("storageCleanup.worktreeOnMerge", false),
+      onMerge: false,
+    },
+    {
+      server: "a new server whose organization says nothing about it",
+      newServer: true,
+      policy: cleanupPolicy("defaultAutoPull", true),
+      onMerge: true,
+    },
+  ] as const)("cleans up merged worktrees from the start on $server: $onMerge", (test) =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      yield* service.start;
+      const { storageCleanup } = yield* service.getSettings;
+      assert.deepEqual(storageCleanup, {
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        worktreeOnMerge: test.onMerge,
+      });
+      if (test.onMerge)
+        assert.deepEqual(JSON.parse(yield* fs.readFileString(settingsPath)), {
+          storageCleanup: { worktreeOnMerge: true },
+        });
+      // Turned off by the user, it stays off.
+      yield* service.updateSettings({ storageCleanup: { worktreeOnMerge: false } });
+      assert.isFalse((yield* service.getSettings).storageCleanup.worktreeOnMerge);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings(
+          "policy" in test ? test.policy : undefined,
+          "newServer" in test ? test.newServer : undefined,
+          "file" in test ? test.file : undefined,
+        ),
+      ),
+    ),
+  );
+
   it.effect("has thread groups on for someone who had turned them off, and keeps them on", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
@@ -316,6 +377,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           ],
         ),
       );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("tells clients that untracked files are kept, whatever the saved rule is called", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const projectId = ProjectId.make("shop");
+      const rules = {
+        ...resolveWorktreeCleanup(DEFAULT_SERVER_SETTINGS, null),
+        worktreeKeepWhen: "tracked-changes" as const,
+      };
+      const saved = yield* serverSettings.updateSettings({
+        storageCleanup: { worktreeKeepWhen: "tracked-changes" },
+        projectSettingsOverrides: { [projectId]: { worktreeCleanup: { mode: "custom", rules } } },
+      });
+      assert.equal(saved.storageCleanup.worktreeKeepWhen, "tracked-changes");
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
+        secretReferences: true,
+      });
+      for (const id of [null, projectId])
+        assert.equal(resolveWorktreeCleanup(client, id).worktreeKeepWhen, "uncommitted-changes");
+      assert.notInclude(JSON.stringify(client), "tracked-changes");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -2024,6 +2107,83 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
             }),
           ),
         ),
+    );
+
+    it.effect(
+      "takes cleanup rules sent back as they were told for no change to locked ones",
+      () => {
+        const rules = {
+          ...resolveWorktreeCleanup(DEFAULT_SERVER_SETTINGS, null),
+          worktreeAfterDays: 30,
+          worktreeKeepWhen: "tracked-changes" as const,
+        };
+        return Effect.gen(function* () {
+          const service = yield* ServerSettingsModule.ServerSettingsService;
+          const config = yield* ServerConfig.ServerConfig;
+          const fs = yield* FileSystem.FileSystem;
+          const projectId = ProjectId.make("project-cleanup");
+          const own = { mode: "custom" as const, rules: { ...rules, worktreeAfterDays: 60 } };
+          yield* fs.writeFileString(
+            config.settingsPath,
+            JSON.stringify({ projectSettingsOverrides: { [projectId]: { worktreeCleanup: own } } }),
+          );
+          const entry = ServerSettingsModule.redactServerSettingsForClient(
+            yield* service.getSettings,
+            { secretReferences: true },
+          ).projectSettingsOverrides[projectId]!;
+          const told = entry.worktreeCleanup!;
+          assert.deepEqual(told, {
+            mode: "custom",
+            rules: { ...rules, worktreeKeepWhen: "uncommitted-changes" },
+          });
+          const send = (worktreeCleanup: typeof told) =>
+            service.updateSettings({
+              projectSettingsOverrides: {
+                [projectId]: { ...entry, worktreeCleanup, defaultAutoPull: true },
+              },
+            });
+
+          for (const changed of [
+            { mode: "off" as const },
+            {
+              mode: "custom" as const,
+              rules: { ...rules, worktreeKeepWhen: "any-local-files" as const },
+            },
+            {
+              mode: "custom" as const,
+              rules: {
+                ...rules,
+                worktreeKeepWhen: "uncommitted-changes" as const,
+                worktreeAfterDays: 1,
+              },
+            },
+          ]) {
+            const refused = yield* send(changed).pipe(Effect.flip);
+            assert.equal(refused.operation, "write-managed-setting");
+            assert.equal(refused.managedSetting, "worktreeCleanup");
+          }
+          assert.isUndefined(
+            (yield* service.getSettings).projectSettingsOverrides[projectId]?.defaultAutoPull,
+          );
+
+          const saved = (yield* send(told)).projectSettingsOverrides[projectId];
+          assert.isTrue(saved?.defaultAutoPull);
+          assert.deepEqual(saved?.worktreeCleanup, { mode: "custom", rules });
+          // The project's own rules wait on disk for the policy to go.
+          const file = yield* decodeServerSettingsJson(
+            yield* fs.readFileString(config.settingsPath),
+          );
+          assert.deepEqual(file.projectSettingsOverrides[projectId]?.worktreeCleanup, own);
+        }).pipe(
+          Effect.provide(
+            layerServerSettings({
+              schemaVersion: 1,
+              organization: "Example Corp",
+              settings: { worktreeCleanup: { value: { mode: "custom", rules }, locked: true } },
+            }),
+          ),
+        );
+      },
     );
 
     it.effect("lowers default runtime modes above the ceiling without rewriting them", () =>

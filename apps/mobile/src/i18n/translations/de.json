@@ -14779,6 +14779,104 @@
     ["provider"],
     " beim Hinzufügen oder Veröffentlichen eines Projekts anbieten"
   ],
+  "a95d2358f840b222": "Enthält Arbeit, die nie gesendet wurde. Pushen oder mergen Sie sie, um den Platz freizugeben.",
+  "190596eb2e2752b9": "Enthält Änderungen, die nie im Projekt gespeichert wurden.",
+  "a2408dd1eff639ca": "Dort wurde ein Git-Vorgang begonnen und nie beendet.",
+  "aade4762d1a27232": "Ein Agent oder ein Terminal verwendet sie noch. Yunoo versucht es bei der nächsten Bereinigung erneut.",
+  "c1dabe64c6c51136": "Yunoo konnte nicht prüfen, ob die Arbeit gesendet wurde. Es versucht es bei der nächsten Bereinigung erneut.",
+  "db5125e5c8edcbc1": "Speicherplatz",
+  "ae863015a5bd03a1": ["Speicherplatz auf ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Arbeitskopie wird nicht mehr gebraucht: Ihr Pull Request ist gemergt. Nicht gesendete Arbeit wird nie gelöscht."
+        ],
+        "other": [
+          ["count"],
+          " Arbeitskopien werden nicht mehr gebraucht: Ihre Pull Requests sind gemergt. Nicht gesendete Arbeit wird nie gelöscht."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Von Git ignorierte Dateien wie .env werden mitgelöscht.",
+  "e9d6500acbb57a26": "Arbeitskopien",
+  "57318d5bb461172c": "Keine Arbeitskopien",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Arbeitskopie"],
+        "other": [["count"], " Arbeitskopien"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Die Bereinigung läuft. Was sie löscht, erscheint hier.",
+  "3b3c79a45306408c": "Yunoo konnte ihren Platzbedarf nicht messen.",
+  "2be7e1ae58dae214": "Threads, die getrennt von Ihrem Projekt arbeiten, erscheinen hier.",
+  "c764e956d5d44286": [
+    "Wird gemessen… ",
+    ["measured"],
+    " von ",
+    ["count"],
+    " fertig, bisher ",
+    ["size"],
+    "."
+  ],
+  "87cc1811a3baa398": ["Sie belegen mindestens ", ["size"], ". Yunoo konnte nicht alle messen."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sie belegt ", ["size"], "."],
+        "other": ["Sie belegen ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Letzte Bereinigung",
+  "bc07a55b026beb0d": "Es wurde noch nichts gelöscht.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Arbeitskopie gelöscht, ",
+          ["size"],
+          " freigegeben, vor ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          ["count"],
+          " Arbeitskopien gelöscht, ",
+          ["size"],
+          " freigegeben, vor ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Bereinigung einschalten",
+  "9db636c03bd2e7af": ["Etwa ", ["size"], " können frei werden"],
+  "04d01774687ef70c": "Behalten",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Kopie mit abgeschlossener Arbeit"],
+        "other": [["count"], " Kopien mit abgeschlossener Arbeit"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "Name des neuen Branches",
   "795d309da3ee9571": "Basis-Branch des Worktrees",
   "f85f86d550f7586e": "Branch-Name des Worktrees",
