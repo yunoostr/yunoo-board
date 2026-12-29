@@ -410,10 +410,10 @@ const make = Effect.gen(function* () {
             UPDATE design_elements SET file_id = ${file.fileId}, revision = ${revision}
             WHERE file_id = ${source.fileId}
           `;
+          // Null would say that the project forgot what came before: these replaced nothing in it.
           yield* sql`
             UPDATE design_changes
-            SET file_id = ${file.fileId}, revision = ${revision},
-              before_json = CASE WHEN before_json IS NULL THEN NULL ELSE '{}' END
+            SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
           yield* coverEarlierDesign(sql, file.fileId, file.revision);
