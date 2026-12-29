@@ -7688,26 +7688,6 @@
   "fc5ec44f21b286c8": "Supprimer automatiquement",
   "2720cb865209d41a": "Impossible de compter les fils à supprimer. Réessayez.",
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent lancé"],
-        "other": [["count"], " sous-agents lancés"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent exécuté"],
-        "other": [["count"], " sous-agents exécutés"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " en cours"],
   "5cd31e4a180d5252": [["count"], " terminé(s)"],
   "b68af0dcf56ec1c2": [["count"], " en échec"],

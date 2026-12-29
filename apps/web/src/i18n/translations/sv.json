@@ -3327,26 +3327,6 @@
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Startade ", ["count"], " subagent"],
-        "other": ["Startade ", ["count"], " subagenter"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Körde ", ["count"], " subagent"],
-        "other": ["Körde ", ["count"], " subagenter"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " arbetar"],
   "5cd31e4a180d5252": [["count"], " klara"],
   "b68af0dcf56ec1c2": [["count"], " misslyckades"],
@@ -13330,24 +13310,7 @@
     ["scriptName"],
     ". Visa förloppet."
   ],
-  "ff6edf13509031be": "Konfigurerar worktree…",
-  "eb06160a98c4dd18": [
-    "Har arbetat i ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Arbetar...",
   "6f4b0e797341e214": "Konfiguration i bakgrunden",
-  "e81927b01b8b505c": [
-    "Har komprimerat i ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Komprimerar…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Ansträngning",
   "2021121537d174f1": "Resonemangsnivå",
@@ -25743,5 +25706,29 @@
   "74314e937c421c09": "Inte påbörjad",
   "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
   "33db9717f03232b4": "Oläst",
-  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp.",
+  "318d98cab551bdfc": "Dölj arbetet",
+  "3a0866c8e4334677": "Visa arbetet",
+  "3101d82c3f867428": "Läser filer",
+  "e22183d8ec5178aa": "Redigerar filer",
+  "7419830bb75f2db1": "Kör kommandon",
+  "a0d29b46f02c4aa3": "Söker i projektet",
+  "8bd69e3b5ba36d68": "Söker på webben",
+  "19617dbc1a2e1273": ["Använder ", ["source"]],
+  "ffa8fb0b937b12d6": "Väntar på ditt godkännande",
+  "12b3db91163b92aa": "Skriver",
+  "ca1fe15753c4c3cd": "Skriver svaret",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " kontroll klar"], "other": [["count"], " kontroller klara"] }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Arbetar...",
+  "62df10b10ae136dd": "Kolv",
+  "b6bb8608005a77a2": "Etikett",
+  "b7a369bd90dbb793": "Penna",
+  "e9c653d39be29470": "Mössa",
+  "b45ee32b0cbdc39e": "Ingen"
 }

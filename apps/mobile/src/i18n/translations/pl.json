@@ -8419,30 +8419,6 @@
   "fc5ec44f21b286c8": "Usuwaj automatycznie",
   "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Uruchomiono ", ["count"], " subagenty"],
-        "many": ["Uruchomiono ", ["count"], " subagentów"],
-        "one": ["Uruchomiono ", ["count"], " subagent"],
-        "other": ["Uruchomiono ", ["count"], " subagentów"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Wykonano ", ["count"], " subagenty"],
-        "many": ["Wykonano ", ["count"], " subagentów"],
-        "one": ["Wykonano ", ["count"], " subagent"],
-        "other": ["Wykonano ", ["count"], " subagentów"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " działa"],
   "5cd31e4a180d5252": [["count"], " gotowe"],
   "b68af0dcf56ec1c2": [["count"], " nieudane"],
