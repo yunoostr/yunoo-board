@@ -205,7 +205,7 @@ exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANG
 
 /**
  * As the bots' account: a worktree of the bots' copy `$1` at `$2`, both under BOTS_WORK, on a new
- * branch `$3` from the owner's branch `$4` as last brought in.
+ * branch `$3` from `$4`: a commit's full hash, or the owner's branch as last brought in.
  */
 export const BOT_WORKTREE_SCRIPT = `umask 077
 copy="$1"
@@ -213,7 +213,16 @@ path="$2"
 case "$copy$path" in *..*) exit 2 ;; esac
 case "$copy" in "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
 case "$path" in "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
-exec git -C "$copy" worktree add --quiet -b "$3" "$path" "refs/remotes/owner/$4"
+start="refs/remotes/owner/$4"
+case "$4" in *[!0-9a-f]*) ;; *) [ "\${#4}" -ge 40 ] && start="$4" ;; esac
+exec git -C "$copy" worktree add --quiet -b "$3" "$path" "$start"
+`;
+
+/** As the bots' account: the commit `$2` names in `$1`, a copy or worktree under BOTS_WORK; nothing when it has none. */
+export const BOT_COMMIT_SCRIPT = `case "$1" in *..*) exit 2 ;; "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
+[ -d "$1" ] || exit 0
+git -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null
+exit 0
 `;
 
 const quoted = (script: string) => `'${script.replaceAll("'", `'\\''`)}'`;

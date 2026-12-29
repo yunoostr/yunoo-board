@@ -41,6 +41,7 @@ import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.t
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as Bots from "../../../bots/Bots.ts";
+import * as BotAccount from "../../../protect/BotAccount.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
@@ -71,6 +72,8 @@ const clientLaunchHarness = (input: {
   readonly overrideScripts?: readonly ProjectScript[];
   readonly launched: Array<ThreadLaunch.ThreadLaunchInput>;
   readonly workspaceRoot?: string;
+  /** Where protection puts a bot's thread; it is off unless a test says so. */
+  readonly botsWorkspace?: ThreadLaunch.ThreadLaunchService["Service"]["botsWorkspace"];
   readonly checkWorktreeBase?: ThreadLaunch.ThreadLaunchService["Service"]["checkWorktreeBase"];
   /** The orchestrator refuses the new thread's mode, as under a managed ceiling. */
   readonly refusedByCeiling?: true;
@@ -197,6 +200,7 @@ const clientLaunchHarness = (input: {
     }),
     Layer.mock(ThreadQueue.ThreadQueue)({}),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({
+      botsWorkspace: input.botsWorkspace ?? (() => Effect.succeedNone),
       checkWorktreeBase: input.checkWorktreeBase ?? (() => Effect.void),
       launch: (launch) => {
         input.launched.push(launch);
@@ -597,6 +601,77 @@ it.effect(
       expect(launched.map((launch) => launch.originBot)).toEqual([undefined, undefined]);
       expect(inherited).toEqual(launched.map((launch) => launch.threadId));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect.each([
+  { from: "its project", callerThread: botTaskShell(), starts: true },
+  {
+    from: "another project",
+    callerThread: { ...botTaskShell(), projectId: ProjectId.make("project:elsewhere") },
+    starts: false,
+  },
+])("under protection a bot in $from launches where the bots work, or is told why not", (test) =>
+  Effect.gen(function* () {
+    const placed = { type: "worktree", baseRef: "a".repeat(40) } as const;
+    const asked: Array<unknown> = [];
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+      callerThread: test.callerThread,
+      botsWorkspace: (input) => {
+        asked.push(input.workspaceStrategy);
+        return input.workspaceStrategy?.type === "existing_worktree"
+          ? Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: not there." }))
+          : Effect.succeedSome(placed);
+      },
+      bots: () => [],
+    });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const launch = (
+      workspaceStrategy:
+        | { readonly type: "root" }
+        | { readonly type: "existing_worktree"; readonly worktreePath: string },
+    ) =>
+      toolkit
+        .handle("yunoo_thread_launch", {
+          projectId,
+          title: "Work",
+          message: "Fix the parser.",
+          generateTitle: true,
+          modelSelection,
+          workspaceStrategy,
+        })
+        .pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((results) => results.at(-1)?.result),
+          Effect.provide(dependencies),
+        );
+    const root = { type: "root" } as const;
+    const existing = { type: "existing_worktree", worktreePath: "/projects/x" } as const;
+    const outcomes = [yield* launch(root), yield* launch(existing)];
+    expect(asked).toEqual([root, existing]);
+    if (test.starts) {
+      expect(launched.map((next) => [next.workspaceStrategy, next.generateTitle])).toEqual([
+        [placed, false],
+      ]);
+    } else {
+      // The bot was not given this project.
+      expect(launched).toEqual([]);
+      expect(outcomes[0]).toMatchObject({
+        message: expect.stringContaining("only in its own projects"),
+      });
+    }
+    expect(outcomes[1]).toMatchObject({
+      code: "invalid_request",
+      message: "Protection is on: not there. Nothing was started.",
+    });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("a bot's task cannot be bound to a project's main checkout", () =>

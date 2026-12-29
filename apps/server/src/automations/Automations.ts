@@ -185,7 +185,15 @@ export class Automations extends Context.Service<
     /** The scheduled tasks automations hold, whether the setting is on or not. */
     readonly tasks: Pick<
       TaskStore,
-      "all" | "due" | "nextDue" | "get" | "change" | "noteMissed" | "dropCall" | "remove"
+      | "all"
+      | "due"
+      | "nextDue"
+      | "get"
+      | "writerOf"
+      | "change"
+      | "noteMissed"
+      | "dropCall"
+      | "remove"
     > & {
       /** Brings over what a start could not, and does nothing once all of it is. */
       readonly reconcile: Effect.Effect<void>;

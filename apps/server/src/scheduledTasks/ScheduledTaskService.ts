@@ -59,6 +59,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Automations from "../automations/Automations.ts";
 import * as TaskRuns from "../automations/TaskRuns.ts";
 import {
+  type AgentWriter,
   callFireKey,
   leavesThread,
   promptIn,
@@ -245,8 +246,10 @@ export class ScheduledTaskService extends Context.Service<
   {
     readonly list: () => Effect.Effect<ScheduledTaskListResult, ScheduledTaskError>;
     readonly subscribeList: () => Stream.Stream<ScheduledTaskListResult, ScheduledTaskError>;
+    /** `agent` is who saves when that is not the owner: a prompt it changes is its bot's. */
     readonly upsert: (
       input: ScheduledTaskUpsertInput,
+      agent?: AgentWriter,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
     readonly setEnabled: (
       input: ScheduledTaskSetEnabledInput,
@@ -597,6 +600,7 @@ export const layer = Layer.effect(
       },
       /** How many waiting calls the person agreed to lose; undefined when they were not asked. */
       agreedDroppedCalls: number | undefined,
+      agent: AgentWriter | undefined,
     ) => {
       // Read in the save's own transaction: no call comes between.
       const requireAgreed = Effect.gen(function* () {
@@ -613,67 +617,71 @@ export const layer = Layer.effect(
         });
       });
       return tasks
-        .change(task.id, (stored) => {
-          const known = stored?.row;
-          if (known === undefined) {
-            if (requireExisting) return Effect.undefined;
-            return Effect.gen(function* () {
-              const now = yield* localNow;
-              // Deleted since it was read: the time it had may be over for the one made now.
-              yield* requireFutureOnce(task, now, task.id);
-              return {
-                ...withTask(task),
-                created_by: task.createdBy,
-                creation_source: task.creationSource,
-                // Deleted since it was read, it is another task: none of its runs are this one's.
-                created_at: task.updatedAt,
-                last_run_at: null,
-                last_run_status: "never",
-                last_run_error: null,
-                run_count: 0,
-                last_run_webhook_delivery_id: null,
-                pending_outcome_thread_id: null,
-                pending_outcome_message_id: null,
-                webhook_token: webhook.token,
-                webhook_secret: webhook.secret,
-                next_run_at: nextRunAt(task, now),
-              };
-            });
-          }
-          const saved = withTask(task);
-          const isScheduleKept =
-            keptSchedule !== null &&
-            (known.schedule_json === saved.schedule_json ||
-              known.schedule_json === JSON.stringify(keptSchedule)) &&
-            known.enabled === saved.enabled;
-          const next: ScheduledTaskRow = {
-            ...known,
-            ...saved,
-            // A first run may bind the thread while this save is in flight, so a save
-            // without a thread keeps any thread but the one it unbinds.
-            thread_id:
-              saved.thread_mode === "new_thread"
-                ? null
-                : saved.project_id !== known.project_id
-                  ? saved.thread_id
-                  : (saved.thread_id ??
-                    (known.thread_id === unboundThreadId ? null : known.thread_id)),
-            bot_id: keepBot ? known.bot_id : saved.bot_id,
-            // Keep a next run that a finishing run moved during this save, unless
-            // another edit changed the schedule or enabled state meanwhile.
-            next_run_at: isScheduleKept ? known.next_run_at : saved.next_run_at,
-            // Only rotate changes a live token, so a save racing a rotation
-            // cannot bring the old URL back.
-            webhook_token: webhook.token === null ? null : (known.webhook_token ?? webhook.token),
-            webhook_secret: webhook.secretChanged ? webhook.secret : known.webhook_secret,
-          };
-          // Sent again because its answer was lost, a save finds what it wrote: it undoes nothing.
-          return base === undefined ||
-            isBasedOn(base.stamp, known, base.keepsThread) ||
-            settingsStamp(next) === settingsStamp(known)
-            ? Effect.as(webhook.token === null ? requireAgreed : Effect.void, next)
-            : changedSince(task.id);
-        })
+        .change(
+          task.id,
+          (stored) => {
+            const known = stored?.row;
+            if (known === undefined) {
+              if (requireExisting) return Effect.undefined;
+              return Effect.gen(function* () {
+                const now = yield* localNow;
+                // Deleted since it was read: the time it had may be over for the one made now.
+                yield* requireFutureOnce(task, now, task.id);
+                return {
+                  ...withTask(task),
+                  created_by: task.createdBy,
+                  creation_source: task.creationSource,
+                  // Deleted since it was read, it is another task: none of its runs are this one's.
+                  created_at: task.updatedAt,
+                  last_run_at: null,
+                  last_run_status: "never",
+                  last_run_error: null,
+                  run_count: 0,
+                  last_run_webhook_delivery_id: null,
+                  pending_outcome_thread_id: null,
+                  pending_outcome_message_id: null,
+                  webhook_token: webhook.token,
+                  webhook_secret: webhook.secret,
+                  next_run_at: nextRunAt(task, now),
+                };
+              });
+            }
+            const saved = withTask(task);
+            const isScheduleKept =
+              keptSchedule !== null &&
+              (known.schedule_json === saved.schedule_json ||
+                known.schedule_json === JSON.stringify(keptSchedule)) &&
+              known.enabled === saved.enabled;
+            const next: ScheduledTaskRow = {
+              ...known,
+              ...saved,
+              // A first run may bind the thread while this save is in flight, so a save
+              // without a thread keeps any thread but the one it unbinds.
+              thread_id:
+                saved.thread_mode === "new_thread"
+                  ? null
+                  : saved.project_id !== known.project_id
+                    ? saved.thread_id
+                    : (saved.thread_id ??
+                      (known.thread_id === unboundThreadId ? null : known.thread_id)),
+              bot_id: keepBot ? known.bot_id : saved.bot_id,
+              // Keep a next run that a finishing run moved during this save, unless
+              // another edit changed the schedule or enabled state meanwhile.
+              next_run_at: isScheduleKept ? known.next_run_at : saved.next_run_at,
+              // Only rotate changes a live token, so a save racing a rotation
+              // cannot bring the old URL back.
+              webhook_token: webhook.token === null ? null : (known.webhook_token ?? webhook.token),
+              webhook_secret: webhook.secretChanged ? webhook.secret : known.webhook_secret,
+            };
+            // Sent again because its answer was lost, a save finds what it wrote: it undoes nothing.
+            return base === undefined ||
+              isBasedOn(base.stamp, known, base.keepsThread) ||
+              settingsStamp(next) === settingsStamp(known)
+              ? Effect.as(webhook.token === null ? requireAgreed : Effect.void, next)
+              : changedSince(task.id);
+          },
+          agent,
+        )
         .pipe(
           Effect.mapError((cause) =>
             isScheduledTaskError(cause)
@@ -1262,6 +1270,17 @@ export const layer = Layer.effect(
 
         yield* notifyChanged;
 
+        // With the call's text goes who wrote the prompt it was filled in from.
+        const promptBy =
+          webhook === undefined
+            ? null
+            : yield* tasks
+                .writerOf(stored.automationId, task.prompt)
+                .pipe(
+                  Effect.mapError((cause) =>
+                    taskError("Could not read who wrote the prompt.", { taskId: task.id, cause }),
+                  ),
+                );
         const run: StartedRun = {
           task: active,
           startedAtIso,
@@ -1285,7 +1304,7 @@ export const layer = Layer.effect(
                     ),
                   }
                 : { startedAt: startedAtIso }
-              : { prompt: webhook.prompt },
+              : { prompt: webhook.prompt, ...(promptBy === null ? {} : { promptBy }) },
         });
         const result = yield* (begun === undefined ? start : Effect.succeed(begun.runId)).pipe(
           Effect.tap(onStarted),
@@ -1705,7 +1724,7 @@ export const layer = Layer.effect(
 
     const upsert: ScheduledTaskService["Service"]["upsert"] = Effect.fn(
       "ScheduledTaskService.upsert",
-    )(function* (input) {
+    )(function* (input, agent) {
       // A webhook task the policy blocks can still be edited while it is off.
       if (input.enabled && input.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
         return yield* taskError(
@@ -1901,6 +1920,7 @@ export const layer = Layer.effect(
         base,
         webhook,
         input.agreedDroppedCalls,
+        agent,
       );
       yield* notifyChanged;
       return { task: yield* shown((yield* findTask(id)) ?? task) };

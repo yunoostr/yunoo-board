@@ -112,6 +112,7 @@ import { OWN_MESSAGE } from "./ownMessages.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
+import { isBotThread } from "../protect/botTools.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@yunoo/shared/paletteSearch";
@@ -1894,14 +1895,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+  const protectsBots: Effect.Effect<boolean> = Option.isNone(botAccount)
+    ? Effect.succeed(false)
+    : botAccount.value.isOn;
   /** Whether the thread's agent runs under the bots' account now: a bot's, with protection on. */
   const runsAsBots = (thread: {
     readonly botId?: unknown;
     readonly originBot?: unknown;
-  }): Effect.Effect<boolean> =>
-    Option.isNone(botAccount) || (thread.botId === undefined && thread.originBot === undefined)
-      ? Effect.succeed(false)
-      : botAccount.value.isOn;
+  }): Effect.Effect<boolean> => (isBotThread(thread) ? protectsBots : Effect.succeed(false));
   const projects = yield* ProjectStore.ProjectStoreV2;
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
@@ -14310,6 +14311,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandType: command.type,
         cause: "Another run is active on this thread.",
       });
+    }
+    if (!isBotThread(projection.thread) && (yield* protectsBots)) {
+      const { messages, turnItems } = yield* loadProjectionForCommand(
+        command,
+        ["messages", "turnItems"],
+        {
+          messageIds: [state.run.userMessageId],
+          turnItemTypes: ["system_notice"],
+        },
+      );
+      const wasBots = turnItems.some(
+        (item) => item.type === "system_notice" && item.botSwitch?.from != null,
+      );
+      if (wasBots && messages.some((message) => message.createdBy !== "user")) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause:
+            "Protection is on: this message was written for a bot, and would now run as you. Give the thread its bot back, or send the message yourself.",
+        });
+      }
     }
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);

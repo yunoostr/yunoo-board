@@ -1,4 +1,7 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+
+import * as BotAccount from "./BotAccount.ts";
 
 /**
  * Each of Yunoo's MCP tools, for a bot under protection: `allowed`, a rule naming the arguments
@@ -10,9 +13,9 @@ type BotToolRule =
   | {
       /** Arguments naming threads: each must be a bot's thread, not running as the owner. */
       readonly threads?: ReadonlyArray<string>;
-      /** Arguments the handler looks up only among the caller's own tasks, or the runs of the thread a `threads` argument names. */
+      /** Arguments the handler checks itself: it takes only the caller's own tasks, the runs of the thread a `threads` argument names, or a bot's threads (`protectedCaller`). */
       readonly own?: ReadonlyArray<string>;
-      /** Arguments naming the provider's objects (a GitHub review thread), not Yunoo's. */
+      /** Arguments naming the provider's objects (a GitHub review thread) or a linked environment's, not Yunoo's here. */
       readonly external?: ReadonlyArray<string>;
       /** Refused when this argument has this value. */
       readonly refusedIf?: { readonly arg: string; readonly value: string; readonly why: string };
@@ -24,28 +27,29 @@ const ownerThread = { refused: "it would change a thread that runs as the owner"
 const settings = { refused: "it changes Yunoo's settings, which the owner decides" };
 const browser = { refused: "the browser and devices run under the owner's account" };
 const git = {
-  refused: "Yunoo would run git where bots write; that comes with the bots' shared work folders",
+  refused: "it handles worktrees and pull requests from Yunoo, which bots can't yet",
 };
-const listing = { refused: "a protected bot reads bots' threads only, by their id" };
 const workflows = { refused: "workflows aren't open to protected bots yet" };
 const threadArgs = { threads: ["threadId"] };
 
 export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   // Threads and tasks: a protected bot reads, writes to and stops bots' threads only.
   orchestrator_capabilities: "allowed",
-  delegate_task: { refusedIf: { arg: "isolation", value: "worktree", why: git.refused } },
+  // A new thread is a bot's, in a worktree of the bots' copy (`protectedPlacement`).
+  delegate_task: "allowed",
   task_status: { own: ["taskId"] },
   task_cancel: { own: ["taskId"] },
   yunoo_background_wait: { own: ["taskIds"] },
-  schedule_task: git,
+  schedule_task: { own: ["scheduledTaskId"] },
   list_scheduled_tasks: { own: ["scheduledTaskId"] },
   delete_scheduled_task: { own: ["taskId", "scheduledTaskId"] },
-  run_scheduled_task_now: git,
+  run_scheduled_task_now: { own: ["taskId"] },
   request_secret: "allowed",
-  create_threads: git,
-  yunoo_thread_launch: git,
-  yunoo_thread_list: listing,
-  yunoo_thread_search: listing,
+  create_threads: { own: ["after"] },
+  // Both name a linked environment's thread and run, which the handler reads from a link only.
+  yunoo_thread_launch: { external: ["threadId", "runId"] },
+  yunoo_thread_list: "allowed",
+  yunoo_thread_search: "allowed",
   yunoo_thread_read: { threads: ["threadId"], own: ["itemId"] },
   yunoo_thread_wait: { threads: ["threadId"], own: ["runId"] },
   yunoo_submit_output: "allowed",
@@ -227,6 +231,10 @@ export const botToolRefusal = Effect.fn("botToolRefusal")(function* (input: {
   return undefined;
 });
 
+/** Whether a thread's agent runs as the bots' account when it opens with protection on. */
+export const isBotThread = (thread: { readonly botId?: unknown; readonly originBot?: unknown }) =>
+  thread.botId !== undefined || thread.originBot !== undefined;
+
 /**
  * Whether a thread counts as a bot's now: its bot or the bot it was opened for, and no live session
  * under the owner's account (one opened before protection). With no session, it opens as the bots'.
@@ -234,7 +242,20 @@ export const botToolRefusal = Effect.fn("botToolRefusal")(function* (input: {
 export const isBotThreadNow = (
   shell: { readonly botId?: unknown; readonly originBot?: unknown } | null,
   runsAsOwner: boolean,
-) => shell !== null && (shell.botId !== undefined || shell.originBot !== undefined) && !runsAsOwner;
+) => shell !== null && isBotThread(shell) && !runsAsOwner;
+
+/**
+ * For a handler called by a bot under protection: whether a thread is one it may see, the same
+ * threads the guard lets it name. Undefined for any other caller, who sees what it saw before.
+ */
+export const protectedCaller = Effect.fn("protect.protectedCaller")(function* (
+  threadId: string | undefined,
+) {
+  const account = Option.getOrUndefined(yield* Effect.serviceOption(BotAccount.BotAccount));
+  if (account === undefined || threadId === undefined || !account.bound(threadId)) return undefined;
+  return (shell: { readonly id: string; readonly botId?: unknown; readonly originBot?: unknown }) =>
+    isBotThreadNow(shell, account.runsAsOwner(shell.id));
+});
 
 /** The argument names a rule checks, for the test that every target argument is checked. */
 export const checkedArgs = (rule: BotToolRule): ReadonlyArray<string> =>

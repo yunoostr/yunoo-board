@@ -2,8 +2,10 @@ import { CommandId, MessageId, type OrchestrationV2Command } from "@yunoo/contra
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@yunoo/contracts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -21,6 +23,8 @@ export function limitRecoveryCommand(
   autoResume: boolean,
   nowMs: number,
   snooze = false,
+  /** Bots run under their own account: a bot's work never goes on by itself as the owner. */
+  protectsBots = false,
 ): OrchestrationV2Command | null {
   if (
     thread.status !== "failed" ||
@@ -58,6 +62,7 @@ export function limitRecoveryCommand(
   }
   if (
     !recovery.autoResume ||
+    (protectsBots && thread.lostItsBot === true) ||
     resetMs > nowMs ||
     (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs)
   )
@@ -94,6 +99,7 @@ const makeSweep = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   const due = DueHint.make();
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -112,6 +118,10 @@ const makeSweep = Effect.gen(function* () {
       autoResume: preferences.autoResumeLimitedThreads,
       snooze: preferences.snoozeLimitedThreads,
     });
+    const protectsBots =
+      candidates.some((thread) => thread.lostItsBot === true) &&
+      Option.isSome(botAccount) &&
+      (yield* botAccount.value.isOn);
     let acted = false;
     for (const thread of candidates) {
       const command = limitRecoveryCommand(
@@ -119,6 +129,7 @@ const makeSweep = Effect.gen(function* () {
         preferences.autoResumeLimitedThreads,
         nowMs,
         preferences.snoozeLimitedThreads,
+        protectsBots,
       );
       if (command === null) continue;
       acted = true;

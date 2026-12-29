@@ -155,6 +155,8 @@ type PreparationInput = Pick<
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
   readonly askedByAgent?: { readonly threadId: ThreadId | undefined };
+  /** Set when the first message is not one the owner typed: a bot may have written what it says. */
+  readonly notTyped?: true;
   /** Set when the queue started this run, which outlives a stop of the server. */
   readonly startsQueuedThread?: true;
 };
@@ -309,6 +311,20 @@ export class ThreadLaunchService extends Context.Service<
     readonly resolveClientWorkspaceStrategy: (
       input: Pick<ThreadLaunchInput, "projectId" | "workspaceStrategy">,
     ) => Effect.Effect<ThreadLaunchWorkspaceStrategy>;
+    /**
+     * Where a bot's new thread in a project works while protection is on: a worktree of the bots'
+     * copy, from the owner's branch or a commit of that copy, or a refusal saying why. None with
+     * protection off, when the caller's own rules apply.
+     */
+    readonly botsWorkspace: (input: {
+      readonly projectId: ProjectId;
+      readonly workspaceStrategy?: ThreadLaunchWorkspaceStrategy | undefined;
+      /** The folder of the thread it goes on from: its commit is the base when it is a task of the copy's. */
+      readonly from?: string | null | undefined;
+    }) => Effect.Effect<
+      Option.Option<Extract<ThreadLaunchWorkspaceStrategy, { readonly type: "worktree" }>>,
+      BotAccount.BotAccountError
+    >;
     readonly retryPreparation: (
       input: ThreadLaunchPreparationInput,
     ) => Effect.Effect<
@@ -420,14 +436,24 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const askedBy = (
+    from: {
+      readonly createdBy: OrchestrationV2Actor;
+      readonly creationSource: OrchestrationV2CreationSource;
+    },
+    senderThreadId: ThreadId | undefined,
+  ): Pick<PreparationInput, "askedByAgent" | "notTyped"> => ({
+    ...(from.createdBy === "agent" ? { askedByAgent: { threadId: senderThreadId } } : {}),
+    // The server's own messages quote issues and briefs, which bots write too.
+    ...(from.createdBy === "user" && from.creationSource !== "server"
+      ? {}
+      : { notTyped: true as const }),
+  });
   // Who sent a run's message asked for the run; preparing it again asks for the same run.
-  const askedByAgent = (
-    thread: Pick<OrchestrationV2ThreadProjection["thread"], "createdBy">,
+  const askedByMessage = (
+    thread: Pick<OrchestrationV2ThreadProjection["thread"], "createdBy" | "creationSource">,
     message: OrchestrationV2ThreadProjection["messages"][number] | undefined,
-  ): Pick<PreparationInput, "askedByAgent"> =>
-    (message?.createdBy ?? thread.createdBy) === "agent"
-      ? { askedByAgent: { threadId: message?.senderThreadId } }
-      : {};
+  ) => askedBy(message ?? thread, message?.senderThreadId);
 
   const recordBranchRenameFailure = Effect.fn("ThreadLaunchService.recordBranchRenameFailure")(
     function* (threadId: ThreadId, runId: RunId, branch: string, cause: Cause.Cause<unknown>) {
@@ -676,7 +702,81 @@ const make = Effect.gen(function* () {
     return false;
   });
 
-  /** A protected bot's task: a worktree of the bots' copy, on a new branch from the owner's. */
+  const botsWorkspace: ThreadLaunchService["Service"]["botsWorkspace"] = Effect.fn(
+    "ThreadLaunchService.botsWorkspace",
+  )(function* ({ projectId, workspaceStrategy: strategy, from }) {
+    if (Option.isNone(botAccount) || !(yield* botAccount.value.isOn)) return Option.none();
+    const account = botAccount.value;
+    const refused = (reason: string) =>
+      new BotAccount.BotAccountError({ reason: `Protection is on: ${reason}` });
+    const found = yield* projects
+      .getById(projectId)
+      .pipe(Effect.mapError(() => refused("the project could not be read.")));
+    if (Option.isNone(found)) return yield* refused("the project no longer exists.");
+    const project = found.value;
+    const severalOrNone =
+      (yield* managedFolders.isScratchProject(projectId)) ||
+      (yield* isNonGitProject(projectId)) ||
+      (yield* taskFolders
+        .plan({ projectId })
+        .pipe(Effect.mapError(({ message }) => refused(message)))) !== null;
+    if (
+      severalOrNone ||
+      (strategy?.type === "worktree" && (strategy.repositories ?? []).length > 0)
+    )
+      return yield* refused(
+        `a bot's thread works in a worktree of one repository, and "${project.title}" isn't a single Git repository. Pass the projectId of one of your projects that is.`,
+      );
+    if (strategy?.type === "existing_worktree")
+      return yield* refused(
+        "a bot's new thread gets a worktree of its own, never an existing one. Pass a worktree strategy whose baseRef is the branch or commit to go on from.",
+      );
+    const copy = BotAccount.copyPath(projectId);
+    const branch = strategy?.type === "worktree" ? strategy.branch : undefined;
+    if (
+      branch !== undefined &&
+      Option.isSome(yield* account.commitOf({ folder: copy, ref: `refs/heads/${branch}` }))
+    )
+      return yield* refused(`the bots already have a branch "${branch}" in this project.`);
+    const worktreeFrom = (baseRef: string) =>
+      Option.some({
+        type: "worktree" as const,
+        baseRef,
+        ...(branch === undefined ? {} : { branch }),
+      });
+    if (from != null && path.dirname(path.resolve(from)) === BotAccount.tasksFolder(copy)) {
+      const head = yield* account.commitOf({ folder: from, ref: "HEAD" });
+      if (Option.isNone(head))
+        return yield* refused("the commit this thread's worktree is on could not be read.");
+      return worktreeFrom(head.value);
+    }
+    const asked = strategy?.type === "worktree" ? strategy.baseRef : strategy?.branch;
+    if (asked === undefined || asked === "HEAD") {
+      const current = yield* git
+        .currentBranch(project.workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (current === null)
+        return yield* refused(
+          `"${project.title}" is on no branch to start from. Pass a worktree strategy whose baseRef is one of its branches.`,
+        );
+      return worktreeFrom(current);
+    }
+    const base = asked.replace(/^refs\/heads\//, "");
+    const owners = yield* git
+      .listLocalBranchNames(project.workspaceRoot)
+      .pipe(Effect.mapError(() => refused("the project's branches could not be read.")));
+    if (owners.includes(base)) return worktreeFrom(base);
+    const theirs = yield* account.commitOf({
+      folder: copy,
+      ref: BotAccount.isSha(base) ? base : `refs/heads/${base}`,
+    });
+    if (Option.isSome(theirs)) return worktreeFrom(theirs.value);
+    return yield* refused(
+      `"${asked}" is neither a local branch of "${project.title}" nor a branch or commit of the bots' copy of it. Remote branches such as origin/main aren't there: pass the local one, such as main.`,
+    );
+  });
+
+  /** A protected bot's task: a worktree of the bots' copy, on a new branch from its base. */
   const botsWorktree = Effect.fn("ThreadLaunchService.botsWorktree")(function* (
     account: BotAccount.BotAccount["Service"],
     input: {
@@ -714,7 +814,7 @@ const make = Effect.gen(function* () {
           "warning",
           `made again: the old copy, ${copy.keptAside}, keeps work not pushed`,
         );
-    // The copy holds the owner's branches, as they are in the project's folder.
+    // The copy holds the owner's branches, as they are in the project's folder, and the bots' commits.
     const base =
       input.base === "HEAD"
         ? yield* git
@@ -850,7 +950,10 @@ const make = Effect.gen(function* () {
           ? input.workspaceStrategy.worktreePath
           : null;
       // The agent waits for this LLM call; start it now so it overlaps fetch, checkout and setup.
+      // A name for what a bot wrote would have a model read it under the owner's account.
+      const namedByModel = Option.isNone(bots) || input.notTyped === undefined;
       const branchName =
+        namedByModel &&
         reused === undefined &&
         initialMessage !== undefined &&
         (input.workspaceStrategy.type === "worktree" || worktreePath !== null) &&
@@ -1131,6 +1234,7 @@ const make = Effect.gen(function* () {
       }
 
       if (
+        namedByModel &&
         reused === undefined &&
         worktreePath !== null &&
         branch !== null &&
@@ -1897,12 +2001,10 @@ const make = Effect.gen(function* () {
                       messageIds: [acceptedRun.userMessageId],
                     })
                     .pipe(Effect.mapError(mapError(input, "update-thread", threadId)))).messages;
-            const askedBy =
+            const asked =
               current === null || acceptedRun === undefined || acceptedMessages === null
-                ? input.createdBy === "agent"
-                  ? { askedByAgent: { threadId: input.initialMessage?.senderThreadId } }
-                  : {}
-                : askedByAgent(
+                ? askedBy(input, input.initialMessage?.senderThreadId)
+                : askedByMessage(
                     current.thread,
                     acceptedMessages.find((message) => message.id === acceptedRun.userMessageId),
                   );
@@ -1915,7 +2017,7 @@ const make = Effect.gen(function* () {
               {
                 ...preparation,
                 commandId,
-                ...askedBy,
+                ...asked,
                 workspaceStrategy: preparationStrategy,
                 ...(committedThread.linkOrigin === undefined
                   ? {}
@@ -2034,7 +2136,7 @@ const make = Effect.gen(function* () {
         modelSelection: run.modelSelection,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
-        ...askedByAgent(thread, message),
+        ...askedByMessage(thread, message),
         ...(reuse === null ? {} : { reusedWorktree: reuse.reusedWorktree }),
         ...(run.queueStart === undefined ? {} : { startsQueuedThread: true as const }),
         ...(message === undefined
@@ -2085,6 +2187,7 @@ const make = Effect.gen(function* () {
     isNonGitProject,
     childWorktreeRepositories,
     resolveClientWorkspaceStrategy,
+    botsWorkspace,
     retryPreparation,
     prepareRun,
   });

@@ -60,7 +60,9 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
                 ),
               ),
       }),
-      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        botsWorkspace: () => Effect.succeedNone,
+      }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
         isScratchProject: () => Effect.succeed(false),
@@ -248,6 +250,7 @@ it.effect(
         Scheduler.layer,
         ManagedPolicy.layerTest(),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          botsWorkspace: () => Effect.succeedNone,
           launch: (input) =>
             Deferred.succeed(launched, input.title).pipe(
               Effect.as({ threadId: "thread-idle-poll", resumed: false } as never),
@@ -313,6 +316,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
       Scheduler.layer,
       ManagedPolicy.layerTest(),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        botsWorkspace: () => Effect.succeedNone,
         launch: () =>
           Ref.update(launches, (count) => count + 1).pipe(
             Effect.as({ threadId: "thread-missed-slot", resumed: false } as never),
@@ -449,7 +453,9 @@ it.effect(
                   ),
                 ),
         }),
-        Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          botsWorkspace: () => Effect.succeedNone,
+        }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: "/projects",
           isScratchProject: () => Effect.succeed(false),
@@ -509,7 +515,9 @@ it.effect("a task deleted while it is saved comes back as a new one, that never 
       NodeCrypto.layer,
       ManagedPolicy.layerTest(),
       Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
-      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        botsWorkspace: () => Effect.succeedNone,
+      }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
         isScratchProject: () => Effect.succeed(false),
