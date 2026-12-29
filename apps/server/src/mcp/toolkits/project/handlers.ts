@@ -482,7 +482,7 @@ const launchesThread = McpToolAccess.startsThreads(
           ? yield* defaultWorktreeStrategy(project.workspaceRoot)
           : workspaceStrategy);
       const strategy =
-        projectSettings === undefined
+        projectSettings === undefined || isPlaced
           ? requestedStrategy
           : withStartFromOrigin(requestedStrategy, projectSettings.newWorktreesStartFromOrigin);
       // Reject unresolved base refs and blocked branch names before accepting a launch; worktree provisioning happens later.

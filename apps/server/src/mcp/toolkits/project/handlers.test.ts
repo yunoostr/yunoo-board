@@ -632,14 +632,19 @@ it.effect.each([
         McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
       ),
     );
-    const launch = (workspaceStrategy?: ThreadLaunch.ThreadLaunchWorkspaceStrategy) =>
+    const launch = (
+      workspaceStrategy:
+        | { readonly type: "root" }
+        | { readonly type: "existing_worktree"; readonly worktreePath: string },
+    ) =>
       toolkit
         .handle("yunoo_thread_launch", {
           projectId,
           title: "Work",
+          message: "Fix the parser.",
           generateTitle: true,
           modelSelection,
-          ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
+          workspaceStrategy,
         })
         .pipe(
           Stream.unwrap,
