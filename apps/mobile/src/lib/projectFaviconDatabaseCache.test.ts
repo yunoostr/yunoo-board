@@ -3,9 +3,10 @@ import {
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
 } from "@yunoo/client-runtime/project-favicon-cache";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 
 import { MobileDatabase } from "../persistence/mobile-database";
 import { downscaleProjectFavicon } from "./projectFaviconDatabaseCache";
@@ -112,34 +113,45 @@ let rows: Map<string, string>;
 const unreadable = { now: false };
 const rowKey = (...parts: ReadonlyArray<string>) => parts.join("|");
 
+const closed = Effect.die("not used by the images");
+const database = MobileDatabase.of({
+  loadCache: () => Effect.succeedNone,
+  listCache: (kind) =>
+    unreadable.now
+      ? Effect.die("the database is damaged")
+      : Effect.sync(() =>
+          [...rows].filter(([key]) => key.includes(`|${kind}|`)).map(([, value]) => value),
+        ),
+  saveCache: (environmentId, kind, key, _version, payload) =>
+    Effect.sync(() => void rows.set(rowKey(environmentId, kind, key), payload)),
+  removeCache: (environmentId, kind, key) =>
+    Effect.sync(() => void rows.delete(rowKey(environmentId, kind, key))),
+  clearCacheKind: () => closed,
+  clearEnvironmentCache: (environmentId) =>
+    Effect.sync(() => {
+      for (const key of rows.keys()) if (key.startsWith(`${environmentId}|`)) rows.delete(key);
+    }),
+  clearAllCaches: closed,
+  inspectCaches: closed,
+  loadPreferencesJson: closed,
+  savePreferencesJson: () => closed,
+});
+
 /** Opens the app again: nothing is in memory, the phone's database is as it was left. */
 async function launch() {
   vi.resetModules();
   const module = await import("./projectFaviconDatabaseCache");
-  const closed = Effect.die("not used by the images");
-  module.attachProjectFaviconDatabase(
-    MobileDatabase.of({
-      loadCache: () => Effect.succeedNone,
-      listCache: (kind) =>
-        unreadable.now
-          ? Effect.die("the database is damaged")
-          : Effect.sync(() =>
-              [...rows].filter(([key]) => key.includes(`|${kind}|`)).map(([, value]) => value),
-            ),
-      saveCache: (environmentId, kind, key, _version, payload) =>
-        Effect.sync(() => void rows.set(rowKey(environmentId, kind, key), payload)),
-      removeCache: (environmentId, kind, key) =>
-        Effect.sync(() => void rows.delete(rowKey(environmentId, kind, key))),
-      clearCacheKind: () => closed,
-      clearEnvironmentCache: () => closed,
-      clearAllCaches: closed,
-      inspectCaches: closed,
-      loadPreferencesJson: closed,
-      savePreferencesJson: () => closed,
-    }),
-  );
+  module.attachProjectFaviconDatabase(database);
   return module.projectFaviconDatabaseCache;
 }
+
+/** What the app runs when a machine is removed, or ends this phone's access. */
+const clearMachine = Effect.fn(function* (environmentId: EnvironmentId) {
+  // Loaded after `launch`, so it holds the same image cache.
+  const { make } = yield* Effect.promise(() => import("../connection/environment-cache-store"));
+  const store = yield* make().pipe(Effect.provideService(MobileDatabase, database));
+  yield* store.clear(environmentId);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -228,20 +240,24 @@ describe("bot photos on the phone", () => {
     expect(await cache.resolve(photoOf(laptop), url("a"), signal())).toMatch(/^data:image\/png/);
   });
 
-  it("erases a machine's photos and no other's, even with one still downloading", async () => {
-    const cache = await launch();
-    await cache.resolve(photoOf(laptop), url("a"), signal());
-    await cache.resolve(photoOf(desk), url("a"), signal());
-    let arrive = () => {};
-    phone.wait = new Promise((resolve) => (arrive = resolve));
-    const late = cache.resolve(photoOf(laptop), url("b"), signal());
-    await vi.waitFor(() => expect(phone.downloads).toHaveLength(3));
-    const cleared = cache.clearEnvironment(laptop);
-    arrive();
-    await Promise.all([late, cleared]);
-    await cache.flush();
-    expect(cache.peek(photoOf(laptop))).toBeNull();
-    expect([...rows.keys()].every((key) => key.startsWith("desk|"))).toBe(true);
-    expect(rows.size).toBe(1);
-  });
+  it.effect("erases a machine's photos and no other's, even with one still downloading", () =>
+    Effect.gen(function* () {
+      const cache = yield* Effect.promise(launch);
+      const photo = (environmentId: EnvironmentId, revision: string) =>
+        cache.resolve(photoOf(environmentId), url(revision), signal());
+      yield* Effect.promise(() => photo(laptop, "a"));
+      yield* Effect.promise(() => photo(desk, "a"));
+      let arrive = () => {};
+      phone.wait = new Promise((resolve) => (arrive = resolve));
+      const late = photo(laptop, "b");
+      yield* Effect.promise(() => vi.waitFor(() => expect(phone.downloads).toHaveLength(3)));
+      yield* clearMachine(laptop);
+      arrive();
+      yield* Effect.promise(() => late);
+      yield* Effect.promise(() => cache.flush());
+      expect(cache.peek(photoOf(laptop))).toBeNull();
+      expect([...rows.keys()].every((key) => key.startsWith("desk|"))).toBe(true);
+      expect(rows.size).toBe(1);
+    }),
+  );
 });
