@@ -5,6 +5,12 @@ import { useGT } from "gt-react";
 import { useBotMail, useEnvironmentBots } from "../../state/bots";
 import { BotFace } from "../bots/BotFace";
 
+/** Whether this thread wrote to a bot that has not answered yet. */
+export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean {
+  const messages = useBotMail(threadRef?.environmentId ?? null);
+  return threadRef !== null && unansweredMessagesFrom(messages, threadRef.threadId).length > 0;
+}
+
 /** One line per bot this thread wrote to that has not answered yet; gone once the reply arrives. */
 export function BotMailWaiting({ threadRef }: { readonly threadRef: ScopedThreadRef | null }) {
   const gt = useGT();

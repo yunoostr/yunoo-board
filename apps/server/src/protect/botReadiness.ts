@@ -38,26 +38,24 @@ export const blockedInstance = (
   return variable === undefined ? undefined : { reason: "signIn", variable: variable.name };
 };
 
-// Settings of a provider that a protected bot goes without (see botsProvider.ts), as Settings
-// names them; undefined for those it takes and for Yunoo's own note of how it set Codex up.
-const CLAUDE_SETTINGS: Readonly<Record<keyof ClaudeSettings, string | undefined>> = {
+// How to name a provider's settings that a protected bot goes without (see botsProvider.ts);
+// undefined for those it takes and for Yunoo's own note of how it set Codex up.
+const SETTING_TEXT: Readonly<
+  Record<keyof ClaudeSettings | keyof CodexSettings, string | undefined>
+> = {
   enabled: undefined,
+  setupMode: undefined,
   customModels: undefined,
   idleCompaction: undefined,
   binaryPath: "binary path",
   homePath: "home folder",
+  shadowHomePath: "shadow home",
   launchArgs: "launch arguments",
   autoCompactWindow: "auto-compact",
 };
-const CODEX_SETTINGS: Readonly<Record<keyof CodexSettings, string | undefined>> = {
-  enabled: undefined,
-  setupMode: undefined,
-  customModels: undefined,
-  binaryPath: "binary path",
-  homePath: "home folder",
-  shadowHomePath: "shadow home",
-  launchArgs: "launch arguments",
-};
+const settingTexts = new Map(Object.entries({ ...SETTING_TEXT, environment: "variables" }));
+export const settingText = (setting: string) => settingTexts.get(setting) ?? setting;
+
 const decodeClaude = Schema.decodeUnknownOption(ClaudeSettings);
 const decodeCodex = Schema.decodeUnknownOption(CodexSettings);
 /** An instance's settings, one entry each; none when they don't read. */
@@ -68,19 +66,16 @@ const settingsOf = ({ driver, config }: Pick<ProviderInstanceConfig, "driver" | 
       : Option.getOrUndefined(decodeClaude(config ?? {}))) ?? {},
   );
 
-/** The names, never the values, of what is set on an instance and doesn't apply to a protected bot. */
+/** The keys, never the values, of what is set on an instance and doesn't apply to a protected bot. */
 const settingsLeftOut = (
   instance: Pick<ProviderInstanceConfig, "driver" | "environment" | "config">,
 ): ReadonlyArray<string> => {
-  const names: Readonly<Record<string, string | undefined>> =
-    instance.driver === "codex" ? CODEX_SETTINGS : CLAUDE_SETTINGS;
   const defaults = new Map(settingsOf({ driver: instance.driver }));
   return [
-    ...settingsOf(instance).flatMap(([key, value]) => {
-      const name = names[key];
-      return name === undefined || value === defaults.get(key) ? [] : [name];
-    }),
-    ...((instance.environment ?? []).length === 0 ? [] : ["variables"]),
+    ...settingsOf(instance).flatMap(([key, value]) =>
+      settingTexts.get(key) === undefined || value === defaults.get(key) ? [] : [key],
+    ),
+    ...((instance.environment ?? []).length === 0 ? [] : ["environment"]),
   ];
 };
 

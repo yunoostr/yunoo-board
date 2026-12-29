@@ -10,7 +10,7 @@ import { MessageId, type TurnItemId } from "@yunoo/contracts";
 import { canForkProjectedAssistantItem } from "@yunoo/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@yunoo/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
-import { use, useState } from "react";
+import { use, useState, type ReactNode } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
@@ -23,7 +23,8 @@ import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
-import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
+import { resolveAssistantMessageCopyState, type TimelineWorkFold } from "./MessagesTimeline.logic";
+import { useDeferredWorkLoading, WorkHistorySkeleton } from "./deferredWorkLoading";
 import { cn } from "~/lib/utils";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { readThreadTurnItems } from "../../state/entities";
@@ -104,6 +105,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
+            alwaysVisible={row.latestReply === true}
+            rowId={row.id}
+            workFold={row.workFold}
           />
         ) : null}
       </div>
@@ -212,26 +216,85 @@ export function AssistantMetaTimelineRow({
         showCopyButton={row.showAssistantCopyButton}
         copyStreaming={row.assistantCopyStreaming}
         alwaysVisible
+        rowId={row.id}
+        workFold={row.workFold}
       />
     </div>
   );
 }
 
-function AssistantMessageMeta({
-  className,
-  projectedItem,
-  message,
-  showCopyButton,
-  copyStreaming,
-  alwaysVisible = false,
-}: {
+interface AssistantMessageMetaProps {
   className?: string;
   projectedItem?: Extract<TimelineRow, { kind: "message" }>["projectedItem"];
   message: ChatMessage;
   showCopyButton: boolean;
   copyStreaming: boolean;
   alwaysVisible?: boolean;
-}) {
+  /** The row these actions belong to; opening the work keeps it in place. */
+  rowId: string;
+  workFold: TimelineWorkFold | undefined;
+}
+
+function AssistantMessageMeta({ workFold, ...props }: AssistantMessageMetaProps) {
+  return workFold ? (
+    <AssistantMessageMetaWithWork key={workFold.id} {...props} workFold={workFold} />
+  ) : (
+    <AssistantMessageMetaLine {...props} />
+  );
+}
+
+/** The reply's actions, then the button that shows the work behind it. */
+function AssistantMessageMetaWithWork({
+  workFold,
+  ...props
+}: Omit<AssistantMessageMetaProps, "workFold"> & { workFold: TimelineWorkFold }) {
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const { loading, error, toggle } = useDeferredWorkLoading(workFold, () =>
+    ctx.onToggleTurnFold(workFold.runId, props.rowId),
+  );
+  const labelled = workFold.stopped === true || workFold.expanded;
+  return (
+    <>
+      <AssistantMessageMetaLine
+        {...props}
+        alwaysVisible={props.alwaysVisible === true || labelled || error !== null}
+      >
+        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          <span aria-hidden>·</span>
+          {labelled ? (
+            <>
+              <span className="truncate">{workFold.label}</span>
+              <span aria-hidden>·</span>
+            </>
+          ) : null}
+          <button
+            type="button"
+            aria-expanded={workFold.expanded}
+            aria-description={workFold.label}
+            aria-busy={loading}
+            data-scroll-anchor-ignore
+            onClick={toggle}
+            className="shrink-0 cursor-pointer rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {error ?? (workFold.expanded ? gt`Hide the work` : gt`See the work`)}
+          </button>
+        </span>
+      </AssistantMessageMetaLine>
+      {loading ? <WorkHistorySkeleton /> : null}
+    </>
+  );
+}
+
+function AssistantMessageMetaLine({
+  className,
+  projectedItem,
+  message,
+  showCopyButton,
+  copyStreaming,
+  alwaysVisible = false,
+  children,
+}: Omit<AssistantMessageMetaProps, "workFold" | "rowId"> & { children?: ReactNode }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
 
@@ -270,6 +333,7 @@ function AssistantMessageMeta({
           {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
         </SharedTooltipTrigger>
       )}
+      {children}
     </div>
   );
 }
@@ -421,7 +485,7 @@ export function McpAppTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "
         revision={row.revision}
         app={row.mcpApp}
         onSendMessage={ctx.onSendAppMessage}
-        awaitingUser={awaitingUser}
+        awaitingUser={awaitingUser !== null}
         onFullscreenChange={(fullscreen) => ctx.onAppFullscreenChange(row.id, fullscreen)}
       />
     </div>

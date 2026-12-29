@@ -7688,26 +7688,6 @@
   "fc5ec44f21b286c8": "Supprimer automatiquement",
   "2720cb865209d41a": "Impossible de compter les fils à supprimer. Réessayez.",
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent lancé"],
-        "other": [["count"], " sous-agents lancés"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sous-agent exécuté"],
-        "other": [["count"], " sous-agents exécutés"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " en cours"],
   "5cd31e4a180d5252": [["count"], " terminé(s)"],
   "b68af0dcf56ec1c2": [["count"], " en échec"],
@@ -15373,6 +15353,13 @@
   "02709d3597c31452": "Aucun fil ne correspond.",
   "2eb296cec14ac2f3": "La connexion a été perdue avant la réponse. Rien n’est renvoyé tout seul : regardez le fil une fois la connexion revenue.",
   "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier.",
+  "5a60cd98a5797211": [
+    "Avec la protection, les bots utilisent leur propre connexion à ",
+    ["agent"],
+    ". Elle manque ou a expiré : ce bot ne peut donc pas travailler. Lancez ",
+    ["command"],
+    " sur la machine où tourne Yunoo, puis renvoyez votre message."
+  ],
   "58ed033cca5d7eb0": "De",
   "b2f269b1a9b7d4af": "À",
   "db43238f0144b840": "Cc",

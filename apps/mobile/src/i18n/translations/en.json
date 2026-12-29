@@ -7541,26 +7541,6 @@
   "fc5ec44f21b286c8": "Delete automatically",
   "2720cb865209d41a": "Could not count the threads this would delete. Try again.",
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Kicked off ", ["count"], " subagent"],
-        "other": ["Kicked off ", ["count"], " subagents"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ran ", ["count"], " subagent"],
-        "other": ["Ran ", ["count"], " subagents"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " working"],
   "5cd31e4a180d5252": [["count"], " done"],
   "b68af0dcf56ec1c2": [["count"], " failed"],
@@ -15035,6 +15015,13 @@
   "02709d3597c31452": "No thread matches.",
   "2eb296cec14ac2f3": "The connection was lost before the answer came. Nothing is sent again by itself: look at the thread once the connection is back.",
   "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder.",
+  "5a60cd98a5797211": [
+    "With protection, bots use their own sign-in to ",
+    ["agent"],
+    ". It is missing or has expired, so this bot can't work. Run ",
+    ["command"],
+    " on the machine Yunoo runs on, then send your message again."
+  ],
   "58ed033cca5d7eb0": "From",
   "b2f269b1a9b7d4af": "To",
   "db43238f0144b840": "Cc",

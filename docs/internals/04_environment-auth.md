@@ -251,7 +251,7 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The command that turns it on and off is hidden until the bots' sign-in and the screens ship.
+The command that turns it on and off is hidden until the screens ship.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -299,6 +299,25 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   only when Yunoo sets them for the agent. MCP configuration already goes over stdin (Claude) or JSON-RPC
   (Codex). Other providers, and terminals or the browser of a bot's thread, are not moved: a
   bot's thread on another provider fails while protection is on.
+- **The bots' own sign-in** ([`BotSignIn.ts`](../../apps/server/src/protect/BotSignIn.ts)): each
+  agent is signed in once under the bots' account, for every protected bot, with the flows that sign
+  the owner in; only the program that runs is the bots' own copy, as the bots, so the owner's
+  sign-in is neither read nor changed. The `provider.auth.*` calls take the two ids of
+  `BOTS_SIGN_IN_INSTANCE_IDS` for it and ask for the same right as the owner's sign-in; signing in or
+  out stops the sessions that use that sign-in and no other. Claude Code signs in with claude.ai's
+  code page or a token from `claude setup-token`, Codex with a device code. The token is kept in the
+  bots' home, readable by their account alone, and the agent's own process reads it: it never
+  travels in an argument, but any program a bot runs can read it, as it can the agent's own sign-in
+  files. Until a screen does it, `yunoo protect login claude|codex` runs the same flow.
+- **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
+  agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
+  turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),
+  until they change or a turn goes through; after 15 minutes a turn may try again. Before each turn,
+  a live session's too, a bot without a sign-in that works is refused at once with
+  `yunoo_bots_sign_in_claude` or `yunoo_bots_sign_in_codex`, and a bot that can't run under protection
+  with `yunoo_bot_cannot_start`; clients put both in their own words. `botProtection.subscribe`
+  ([`botProtection.ts`](../../apps/server/src/protect/botProtection.ts)) gives a screen each agent's
+  version, state and bots, and the bots that can't start or go without some settings.
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in

@@ -17,11 +17,12 @@ agents=/var/lib/yunoo-bots.agents
 # Stand-ins for the bots' agents of $1, in place before protection goes on so nothing is
 # downloaded: newer than any release, so nothing replaces them. Claude Code's says which account
 # it runs as, where, and the variables it got, then changes a file as an agent would, and reads
-# each file it is given, which it must not change.
+# each file it is given, which it must not change. It doesn't say
+# whether it is signed in, so turns start: sign-in.cjs stands in for that part, further down.
 stand_ins() {
   mkdir -p $agents/claude/99.0.0 $agents/codex/99.0.0/bin
   printf '#!/bin/sh\nexit 0\n' >$agents/codex/99.0.0/bin/codex
-  printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nfor file do cat "$file"; echo changed >>"$file" && echo "wrote $file"; done 2>&1\nexit 0\n' >$agents/claude/99.0.0/claude
+  printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nfor file do cat "$file"; echo changed >>"$file" && echo "wrote $file"; done 2>&1\nexit 0\n' >$agents/claude/99.0.0/claude
   ln -sfn 99.0.0 $agents/claude/current && ln -sfn 99.0.0 $agents/codex/current
   chmod 755 $agents/claude/99.0.0/claude $agents/codex/99.0.0/bin/codex && chown -hR "$1:$1" $agents/claude $agents/codex
   [ "$(stat -c %U $agents)" = "$1" ] || chown "$1:$1" $agents
@@ -207,6 +208,76 @@ out=$(as_owner status)
 check "status lists the copies set aside, with their size" "printf '%s' \"\$out\" | grep -q -- '- ${work%.git}-aside-2026-12-24T00-00-00-000Z.git (3 MB)'"
 runuser -u yunoo-bots -- rm -rf "${work%.git}-aside-2026-12-24T00-00-00-000Z.git" /tmp/bot-work
 runuser -u yunoo-bots -- sh -c "git -C $work worktree remove --force $tree && git -C $work branch -q -D t1"
+# The bots' own sign-in, through the real command and the server's own turn, with stand-ins for both
+# agents and for the service they sign in to: nothing here reaches a real one.
+sign_in_agents() {
+  for program in claude/99.0.0/claude codex/99.0.0/bin/codex; do
+    { echo '#!/usr/local/bin/node' && cat scripts/protect-trial/sign-in.cjs; } >$agents/$program
+  done
+}
+sign_in_agents
+/usr/local/bin/node scripts/protect-trial/sign-in.cjs >/tmp/sign-in-port &
+service=$!
+for _ in $(seq 1 100); do
+  [ -s /tmp/sign-in-port ] && break
+  sleep 0.1
+done
+runuser -u yunoo-bots -- sh -c 'cat >~/sign-in-port' </tmp/sign-in-port
+said=/home/trialowner/login.out
+# `yunoo protect login` in a terminal, where $1 is typed once it shows $2. The machine's process
+# list is noted while it signs in.
+login() {
+  typed="$1"
+  asks="$2"
+  shift 2
+  as_shell ": >$said"
+  {
+    for _ in $(seq 1 300); do
+      grep -q "$asks" $said && break
+      sleep 0.1
+    done
+    printf '%s\r' "$typed"
+    for _ in $(seq 1 15); do
+      ps axww -o args >>/tmp/sign-in-ps
+      sleep 0.2
+    done
+  } | as_shell "timeout 60 script -qfec '/usr/local/bin/node apps/server/src/bin.ts protect login $*' $said" >/dev/null 2>&1
+  out=$(cat $said)
+}
+out=$(server chat gojo)
+check "a bot whose agent isn't signed in doesn't start, and says what to do" "printf '%s' \"\$out\" | grep -q \"aren't signed in to Claude Code. Sign them in with .yunoo protect login claude\" && ! printf '%s' \"\$out\" | grep -q '^ok '"
+login BAD-CODE authorize claude
+check "a code the service refuses signs nobody in" "printf '%s' \"\$out\" | grep -q 'could not finish sign-in' && as_owner status | grep -q 'sign-in: Claude Code not connected, Codex not connected'"
+login GOOD-CODE authorize claude
+check "a good one signs the bots in to Claude Code" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to Claude Code'"
+out=$(server chat gojo)
+check "and the bot starts with that account" "printf '%s' \"\$out\" | grep -qx 'signed in with an account'"
+token=sk-ant-oat01-FAKE-TOKEN-FAKE-TOKEN-FAKE-TOKEN
+login "$token" Token claude --token
+out="$out
+$(server chat gojo)"
+check "a long-lived token signs them in too, and the bot starts with it" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to Claude Code' && printf '%s' \"\$out\" | grep -qx 'signed in with a token'"
+rm -f /tmp/codex.out
+as_owner login codex >/tmp/codex.out &
+codex=$!
+for _ in $(seq 1 300); do
+  grep -q TRIAL-CODE /tmp/codex.out && break
+  sleep 0.1
+done
+/usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/approve`)' "$(cat /tmp/sign-in-port)"
+wait $codex
+out="$(cat /tmp/codex.out)
+$(as_owner status)"
+check "a device code signs them in to Codex, and status says so" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to Codex' && printf '%s' \"\$out\" | grep -q 'sign-in: Claude Code connected, Codex connected'"
+secrets='FAKE-TOKEN\|FAKE-SECRET\|GOOD-CODE'
+check "no code, token or sign-in shows in the machine's process list or in the owner's files" "[ -s /tmp/sign-in-ps ] && ! grep -q \"\$secrets\" /tmp/sign-in-ps && ! grep -rqs \"\$secrets\" /home/trialowner && [ ! -e /home/trialowner/.claude ] && [ ! -e /home/trialowner/.codex ]"
+yunoo --off --user trialowner >/dev/null
+on >/dev/null
+sign_in_agents
+out="$(as_owner status)
+$(server chat gojo)"
+check "off then on again finds the bots' sign-ins" "printf '%s' \"\$out\" | grep -q 'sign-in: Claude Code connected, Codex connected' && printf '%s' \"\$out\" | grep -qx 'signed in with a token'"
+kill $service
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && [ ! -e $agents ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-work $bot/chat/agent.txt && grep -qx before $bot/chat/before.txt && [ \"\$(stat -c %U $bot/chat/agent.txt)\" = trialowner ]"
@@ -240,4 +311,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 52 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 52 checks passed"; exit 1; fi
+if [ "$passed" -eq 60 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 60 checks passed"; exit 1; fi
