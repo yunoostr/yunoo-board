@@ -101,13 +101,12 @@ const make = Effect.gen(function* () {
   );
 
   return DesignGestures.of({
-    made: ({ botId, threadId, elementId, gesture }) =>
-      Effect.suspend(() => {
-        bots.set(threadId, { botId, threadId, elementId, gesture, count: ++count });
-        // Each gesture starts the wait of a background subagent over.
-        runCheck(threadId, leaveWithoutATurn(threadId));
-        return tell;
-      }),
+    made: Effect.fn("DesignGestures.made")(function* ({ botId, threadId, elementId, gesture }) {
+      bots.set(threadId, { botId, threadId, elementId, gesture, count: ++count });
+      // Each gesture starts the wait of a background subagent over.
+      runCheck(threadId, leaveWithoutATurn(threadId));
+      yield* tell;
+    }),
     atWork: Stream.unwrap(
       Effect.gen(function* () {
         const changes = yield* PubSub.subscribe(changed);

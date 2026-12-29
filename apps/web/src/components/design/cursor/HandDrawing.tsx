@@ -18,7 +18,7 @@ const darker = (share: number) => `color-mix(in srgb, ${COLOR} ${100 - share}%, 
 const lighter = (share: number) => `color-mix(in srgb, ${COLOR} ${100 - share}%, #fff)`;
 
 /** The white edge of a light bot is lost on a light page: it gets a dark one around it. */
-export const isLightColor = (color: string) => {
+const isLightColor = (color: string) => {
   const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
   return 0.3 * red! + 0.59 * green! + 0.11 * blue! > 205;
 };
