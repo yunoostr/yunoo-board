@@ -134,15 +134,15 @@ describe("createAndPlaceBot", () => {
     expect(saveLayout).not.toHaveBeenCalled();
   });
 
-  it("reports the server's message when the create fails", async () => {
+  it("tells a refusal, which created nothing, from a lost answer", async () => {
     const { deps, memory, saveLayout } = setup({
-      create: () =>
-        Promise.resolve({ status: "failed", message: "Could not write the bots folder." }),
+      create: () => Promise.resolve({ status: "failed", refused: true }),
     });
     expect(await createAndPlaceBot(deps, memory, request)).toEqual({
       status: "failed",
-      message: "Could not write the bots folder.",
+      refused: true,
     });
+    expect(memory.failed).toBeNull();
     expect(saveLayout).not.toHaveBeenCalled();
   });
 
@@ -211,9 +211,9 @@ describe("createAndPlaceBot", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  describe("after a create that failed", () => {
-    const failing = (): Promise<{ status: "failed"; message: string | null }> =>
-      Promise.resolve({ status: "failed", message: null });
+  describe("after a create without an answer", () => {
+    const failing = (): Promise<{ status: "failed"; refused: boolean }> =>
+      Promise.resolve({ status: "failed", refused: false });
 
     it("does not create a second bot when the first one reached the server", async () => {
       let current: EnvironmentBotsSnapshot = { bots: [named(one, "Hugo")], layout };

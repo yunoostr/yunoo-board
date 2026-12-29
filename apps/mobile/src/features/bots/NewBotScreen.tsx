@@ -1,25 +1,20 @@
-import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
-import {
-  BOT_ACCESSORIES,
-  type BotGroupId,
-  type EnvironmentId,
-  YUNOO_COLORS,
-} from "@yunoo/contracts";
-import { botPictureOf, RANDOM_BOT_ACCESSORIES } from "@yunoo/shared/botLook";
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { type BotGroupId, type EnvironmentId, YUNOO_COLORS } from "@yunoo/contracts";
+import { type BotLook, botPictureOf, RANDOM_BOT_ACCESSORIES } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Pressable, type TextInputInstance, View } from "react-native";
+import { View } from "react-native";
 
 import { Bouille } from "../../components/Bouille";
-import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
-import * as Dialog from "../../components/ui/Dialog";
-import { FitSheet } from "../../components/ui/FitSheet";
-import { SheetHeader } from "../../components/ui/SheetHeader";
-import { cn } from "../../lib/cn";
+import { AppText as Text } from "../../components/ui/AppText";
+import { useEnvironmentBots } from "../../state/bot-directory";
+import { botLookPartsOf, lookWithin } from "../../state/bot-look.logic";
+import { useEnvironmentServerConfig } from "../../state/entities";
 import { useBotCreationOptions, useBotGroups, useCreateBot } from "../../state/new-bot";
-import { resolveCreationEnvironmentId } from "../../state/new-bot.logic";
-import { useAccessoryNames } from "./accessoryNames";
+import { type NewBotOutcome, resolveCreationEnvironmentId } from "../../state/new-bot.logic";
+import { BotComposer, COMPOSED_FACE_SIZE } from "./BotComposer";
 import { SheetPickerRow } from "./SheetPickerRow";
+import { useDiscardGuard } from "./useDiscardGuard";
 
 type NewBotParams = {
   /** The environment the Bots tab shows; absent for all of them. */
@@ -28,6 +23,13 @@ type NewBotParams = {
 
 const NO_GROUP = "";
 
+/** The face the screen opens on: only its accessory is drawn at random. */
+const firstLook = (): BotLook => ({
+  shape: "round",
+  color: YUNOO_COLORS[4],
+  accessory: RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,
+});
+
 export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefined>) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -35,203 +37,101 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const options = useBotCreationOptions();
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
-  const [color, setColor] = useState<(typeof YUNOO_COLORS)[number]>(YUNOO_COLORS[4]);
-  const [accessory, setAccessory] = useState<(typeof BOT_ACCESSORIES)[number]>(
-    () => RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,
-  );
+  const [opened] = useState(firstLook);
+  const [picked, setPicked] = useState<Partial<BotLook> | null>(null);
   const [chosenEnvironmentId, setChosenEnvironmentId] = useState<EnvironmentId | null>(null);
+  // Where a create got no answer. The bot may be there: another machine never takes its place.
+  const [unansweredId, setUnansweredId] = useState<EnvironmentId | null>(null);
   const [groupId, setGroupId] = useState<BotGroupId | null>(null);
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Exclude<NewBotOutcome, { status: "created" }> | null>(
+    null,
+  );
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
-  const leaving = useRef(false);
-  const roleInput = useRef<TextInputInstance>(null);
-  const colorNames: Record<(typeof YUNOO_COLORS)[number], string> = {
-    "#38a8f5": gt`Sky blue`,
-    "#3fb8a1": gt`Teal`,
-    "#f08a3c": gt`Orange`,
-    "#e05a9c": gt`Pink`,
-    "#8b5cf6": gt`Purple`,
-    "#6cbf5c": gt`Green`,
-    "#e5534b": gt`Red`,
-    "#e9e4da": gt`Cream`,
-  };
-  const accessoryNames = useAccessoryNames();
 
-  const environmentId = resolveCreationEnvironmentId(
-    options,
-    chosenEnvironmentId,
-    route.params?.environmentId ?? null,
-  );
+  const environmentId =
+    unansweredId ??
+    resolveCreationEnvironmentId(options, chosenEnvironmentId, route.params?.environmentId ?? null);
   const environment = options.find((option) => option.environmentId === environmentId);
+  const config = useEnvironmentServerConfig(environmentId);
+  const parts = botLookPartsOf(config?.environment ?? null);
+  const team = useEnvironmentBots(environmentId);
+  const look = lookWithin(parts, { ...opened, ...picked });
   const groups = useBotGroups(environmentId);
   const group = groups.find((entry) => entry.id === groupId) ?? null;
   const trimmedName = name.trim();
-  const dirty = trimmedName !== "" || role.trim() !== "";
-  const guarded = (dirty && !created) || busy;
-
-  usePreventRemove(guarded, ({ data }) => {
-    if (leaving.current || created) {
-      navigation.dispatch(data.action);
-      return;
-    }
-    if (busy) return;
-    Dialog.confirm({
-      title: gt`Discard this bot?`,
-      message: gt`Nothing has been created yet.`,
-      cancelText: gt`Keep editing`,
-      confirmText: gt`Discard`,
-      destructive: true,
-      onConfirm: () => {
-        leaving.current = true;
-        navigation.dispatch(data.action);
-      },
-    });
+  // The bot exists, without its group: another touch must not create a copy.
+  const created = failure?.status === "unplaced";
+  const leave = useDiscardGuard({
+    dirty: !created && (trimmedName !== "" || role.trim() !== "" || picked !== null),
+    busy,
+    title: gt`Discard this bot?`,
+    message:
+      unansweredId === null
+        ? gt`Nothing has been created yet.`
+        : gt`It may already have been created: check your bots.`,
   });
 
   const submit = async () => {
-    if (running.current || environmentId === null || trimmedName === "") return;
+    if (running.current || environmentId === null || created) return;
     running.current = true;
     setBusy(true);
-    setError(null);
-    const input = {
+    setFailure(null);
+    // A call that throws tells nothing of what the server did.
+    const outcome = await createBot({
       environmentId,
-      name: trimmedName,
+      name: trimmedName === "" ? gt`New bot` : trimmedName,
       role: role.trim(),
-      picture: botPictureOf({ color, accessory }),
+      picture: botPictureOf(look),
       group: group === null ? null : { id: group.id, name: group.name },
-    } as const;
-    let outcome: Awaited<ReturnType<typeof createBot>>;
-    try {
-      outcome = await createBot(input);
-    } catch {
-      // A rejection leaves nothing created: unlock so the form can be sent again.
-      setBusy(false);
-      running.current = false;
-      setError(gt`Could not create the bot.`);
+    }).catch(() => ({ status: "failed", refused: false }) as const);
+    setBusy(false);
+    running.current = false;
+    if (outcome.status === "created") {
+      leave();
       return;
     }
-    setBusy(false);
-    switch (outcome.status) {
-      case "created":
-        leaving.current = true;
-        navigation.goBack();
-        return;
-      case "unplaced":
-        // The bot exists now: running stays set so another touch cannot create a copy.
-        setCreated(true);
-        setError(
-          gt`The bot is created, but couldn't be placed in ${{ group: outcome.groupName }}.`,
-        );
-        return;
-      case "failed":
-        running.current = false;
-        setError(outcome.message ?? gt`Could not create the bot.`);
-        return;
-    }
+    setFailure(outcome);
+    if (outcome.status === "failed" && !outcome.refused) setUnansweredId(environmentId);
   };
 
+  const error =
+    failure === null
+      ? environmentId === null
+        ? gt`No connected environment lets you create a bot.`
+        : null
+      : failure.status === "unplaced"
+        ? gt`The bot is created, but couldn't be placed in ${{ group: failure.groupName }}.`
+        : // An earlier try without an answer keeps the doubt, whatever became of this one.
+          failure.refused && unansweredId === null
+          ? gt`Could not create the bot. Nothing was created.`
+          : gt`No confirmation: the bot may already exist. Check your bots before you try again.`;
+
   return (
-    <FitSheet
-      avoidsKeyboard
-      header={
-        <SheetHeader
-          title={gt`New bot`}
-          onCancel={() => navigation.goBack()}
-          {...(created ? { dismissText: gt`Done`, accessibilityLabel: gt`Done` } : {})}
-          dismissDisabled={busy}
-          confirm={{
-            label: gt`Create`,
-            onPress: () => void submit(),
-            disabled: trimmedName === "" || environmentId === null || created,
-            loading: busy,
-          }}
-        />
-      }
-      keyboardShouldPersistTaps="handled"
-      contentContainerClassName="gap-6 px-5 pt-2"
+    <BotComposer
+      title={gt`New bot`}
+      face={<Bouille {...look} state="idle" size={COMPOSED_FACE_SIZE} tappable />}
+      name={name}
+      role={role}
+      onNameChange={setName}
+      onRoleChange={setRole}
+      look={look}
+      worn
+      parts={parts}
+      team={team}
+      onLookChange={(part) => setPicked((before) => ({ ...before, ...part }))}
+      locked={busy || created}
+      error={error}
+      submit={{
+        label: trimmedName === "" ? gt`Create the bot` : gt`Create ${{ name: trimmedName }}`,
+        onPress: () => void submit(),
+        disabled: environment?.canCreate !== true || config === null || created,
+        loading: busy,
+      }}
+      dismissLabel={created ? gt`Done` : gt`Cancel`}
+      onDismiss={() => navigation.goBack()}
     >
-      <View className="items-center py-2">
-        <Bouille color={color} accessory={accessory} state="idle" size={96} />
-      </View>
-      <View
-        className="overflow-hidden rounded-[20px] bg-grouped-card"
-        pointerEvents={busy || created ? "none" : "auto"}
-      >
-        <View className="gap-0.5 px-4 pt-3 pb-2">
-          <Text className="text-sm text-foreground-muted">{gt`Name`}</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            maxLength={64}
-            autoFocus
-            accessibilityLabel={gt`Name`}
-            returnKeyType="next"
-            onSubmitEditing={() => roleInput.current?.focus()}
-            className="min-h-8 border-0 bg-transparent p-0 text-lg"
-          />
-        </View>
-        <View className="gap-0.5 border-t border-border-subtle px-4 pt-3 pb-2">
-          <Text className="text-sm text-foreground-muted">{gt`Role`}</Text>
-          <TextInput
-            value={role}
-            onChangeText={setRole}
-            maxLength={120}
-            ref={roleInput}
-            accessibilityLabel={gt`Role`}
-            returnKeyType="done"
-            onSubmitEditing={() => void submit()}
-            className="min-h-8 border-0 bg-transparent p-0 text-lg"
-          />
-        </View>
-      </View>
-      <View className="gap-3" pointerEvents={busy || created ? "none" : "auto"}>
-        <Text className="text-lg text-foreground-muted">{gt`Color`}</Text>
-        <View className="flex-row justify-between" accessibilityRole="radiogroup">
-          {YUNOO_COLORS.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityLabel={colorNames[value]}
-              accessibilityState={{ checked: color === value }}
-              hitSlop={4}
-              onPress={() => setColor(value)}
-              className={cn(
-                "size-9 items-center justify-center rounded-full",
-                color === value && "border-2 border-foreground",
-              )}
-              style={{ padding: 3 }}
-            >
-              <View className="size-full rounded-full" style={{ backgroundColor: value }} />
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <View className="gap-3" pointerEvents={busy || created ? "none" : "auto"}>
-        <Text className="text-lg text-foreground-muted">{gt`Accessory`}</Text>
-        <View
-          className="flex-row flex-wrap justify-between gap-y-2.5"
-          accessibilityRole="radiogroup"
-        >
-          {BOT_ACCESSORIES.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityLabel={accessoryNames[value]}
-              accessibilityState={{ checked: accessory === value }}
-              onPress={() => setAccessory(value)}
-              className={cn(
-                "h-16 w-[17.5%] items-center justify-center rounded-2xl border-2 bg-grouped-card",
-                accessory === value ? "border-primary-text" : "border-transparent",
-              )}
-            >
-              <Bouille color={color} accessory={value} state="idle" size={40} still />
-            </Pressable>
-          ))}
-        </View>
-      </View>
       <View
         className="overflow-hidden rounded-[20px] bg-grouped-card"
         pointerEvents={busy || created ? "none" : "auto"}
@@ -250,6 +150,8 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             const next = options.find((option) => option.environmentId === id);
             if (next === undefined || next.environmentId === environmentId) return;
             setChosenEnvironmentId(next.environmentId);
+            setUnansweredId(null);
+            setFailure(null);
             setGroupId(null);
           }}
         />
@@ -276,14 +178,9 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
           onSelect={(id) => setGroupId(groups.find((entry) => entry.id === id)?.id ?? null)}
         />
       </View>
-      {error === null ? null : (
-        <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
-          {error}
-        </Text>
-      )}
       <Text className="px-4 text-center text-base text-foreground-muted">
         {gt`Model, instructions and skills: the default settings. You change them from the desktop.`}
       </Text>
-    </FitSheet>
+    </BotComposer>
   );
 }

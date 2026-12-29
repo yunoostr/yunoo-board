@@ -28,6 +28,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useBotLookup } from "../../state/bot-directory";
+import { botEnvironment } from "../../state/bots";
 import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useDisconnectedEnvironments } from "../connection/useDisconnectedEnvironments";
@@ -496,8 +497,33 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.navigate("Home");
   };
+  // The server refuses the other devices too.
+  const canEdit =
+    useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId)) &&
+    lookup.status === "found" &&
+    !lookup.entry.offline;
   const header = (
-    <AppBar title={lookup.status === "found" ? lookup.entry.bot.name : ""} onBack={goBack} />
+    <AppBar
+      title={lookup.status === "found" ? lookup.entry.bot.name : ""}
+      onBack={goBack}
+      {...(canEdit
+        ? {
+            actions: [
+              {
+                accessibilityLabel: gt({
+                  context: "button, changes a bot's name, role and face",
+                })`Edit`,
+                icon: "pencil",
+                onPress: () =>
+                  navigation.navigate("EditBot", {
+                    environmentId: route.params.environmentId,
+                    botId: route.params.botId,
+                  }),
+              },
+            ],
+          }
+        : {})}
+    />
   );
   if (lookup.status === "found") {
     return (

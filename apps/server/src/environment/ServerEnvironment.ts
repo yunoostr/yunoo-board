@@ -230,6 +230,7 @@ export const make = Effect.gen(function* () {
       automationPublishLoss: true,
       apps: true,
       composioKey: true,
+      botLooks: true,
       sideChats: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,
