@@ -41,7 +41,7 @@ it("offers only the environments for App protection, whatever project was chosen
   await using screen = await render(<SettingsScopeSentence />);
   await expect.element(screen.getByText("Settings for")).toBeVisible();
   expect(screen.getByRole("button").elements()).toHaveLength(1);
-  await userEvent.click(screen.getByRole("button", { name: "Environment scope" }));
+  await userEvent.click(screen.getByRole("button"));
   await userEvent.click(page.getByText("vps-atelier"));
   expect(at.chosen).toEqual([{ machine: "vps-atelier" }]);
 });
