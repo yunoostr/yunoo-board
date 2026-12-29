@@ -11,6 +11,7 @@ import {
   ProviderTurnId,
   RunId,
   RunAttemptId,
+  SERVER_RESTARTED_NOTICE,
   ThreadId,
   TurnItemId,
   type OrchestrationV2RunAttempt,
@@ -70,6 +71,18 @@ it("words the notice of an app call that was not sent in the app's language", ()
   );
   expect(activity?.icon).toBe("warning");
   expect(activity?.summary).toBe("Nothing was sent: what the card showed is no longer true.");
+});
+
+it("words the notice of a server restart in the app's language", () => {
+  const item = {
+    ...base("notice", "2026-08-29T00:00:00.000Z", 1),
+    type: "system_notice" as const,
+    message: SERVER_RESTARTED_NOTICE,
+  };
+  const [activity] = buildThreadFeed([projected(item, 0)]).flatMap((entry) =>
+    entry.type === "activity-group" ? entry.activities : [],
+  );
+  expect(activity?.summary).toBe("The work stopped because the server restarted.");
 });
 
 it("shows a captured MCP app for a failed deferred write", () => {

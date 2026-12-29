@@ -54,6 +54,8 @@ export const makeCapturingCodexAdapter = (
     readonly beforeTurnReported?: Effect.Effect<void>;
     /** Every native session but one opened to replace it is gone when its turn starts. */
     readonly loseNativeSessions?: boolean;
+    /** No session opens: the agent is signed out. */
+    readonly refuseSessions?: boolean;
   },
 ) =>
   ({
@@ -63,6 +65,13 @@ export const makeCapturingCodexAdapter = (
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (sessionInput) =>
       Effect.gen(function* () {
+        if (options.refuseSessions === true) {
+          return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
+            driver,
+            providerSessionId: sessionInput.providerSessionId,
+            requiresSignIn: true,
+          });
+        }
         const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
         const now = yield* DateTime.now;
         const providerSession: OrchestrationV2ProviderSession = {

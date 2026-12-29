@@ -383,6 +383,7 @@ export const layerFromProjectStore: Layer.Layer<
                             input.thread.linkOrigin !== undefined &&
                             linkOriginIsFenced(input.thread.linkOrigin),
                           replacedOwn,
+                          isProtected,
                         },
                       ),
                       soulPath: task.soulPath,

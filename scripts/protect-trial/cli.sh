@@ -278,6 +278,108 @@ out="$(as_owner status)
 $(server chat gojo)"
 check "off then on again finds the bots' sign-ins" "printf '%s' \"\$out\" | grep -q 'sign-in: Claude Code connected, Codex connected' && printf '%s' \"\$out\" | grep -qx 'signed in with a token'"
 kill $service
+# The bots' one sign-in to GitHub, through the real command, with a stand-in for gh and for GitHub,
+# git's side included. `turn` is what the bot's agent runs, launched by the server in a worktree of
+# the bots' copy whose address is an ssh one.
+hub=$(mktemp -d /var/tmp/yunoo-hub.XXXXXX) && chmod 755 $hub
+git init -q --bare $hub/trial/repo.git
+/usr/local/bin/node scripts/protect-trial/github.cjs $hub >/tmp/github-port &
+service=$!
+for _ in $(seq 1 100); do
+  [ -s /tmp/github-port ] && break
+  sleep 0.1
+done
+port=$(cat /tmp/github-port)
+{ echo '#!/usr/local/bin/node' && cat scripts/protect-trial/github.cjs; } >/usr/local/bin/gh && chmod 755 /usr/local/bin/gh
+chmod 644 $hub/cert.pem
+runuser -u yunoo-bots -- sh -c "echo $port >~/github-port && printf '[http \"https://github.com/\"]\n\tproxy = http://127.0.0.1:$port\n\tsslCAInfo = $hub/cert.pem\n' >~/.gitconfig"
+as_shell "git -C $repo2 remote add origin git@github.com:trial/repo.git && printf 'OWNERS-KEY' >/home/trialowner/.git-credentials && git config --global user.email owners@example.invalid"
+# Not what Yunoo itself keeps there: its state and its compiled code.
+owners() { (cd /home/trialowner && find . \( -path ./.yunoo -o -path ./.cache/yunoo/compile-cache \) -prune -o -type f -exec sha256sum {} + | sort -k 2); }
+turn() {
+  printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\nexec 2>&1\n%s\n' "$1" >$agents/claude/99.0.0/claude
+  server task "$repo2"
+  runuser -u yunoo-bots -- sh -c "cd /var/lib/yunoo-bots/work && for copy in *.git; do for tree in \"\${copy%.git}\"-tasks/*; do [ -d \"\$tree\" ] && git -C \"\$copy\" worktree remove --force \"\$PWD/\$tree\"; done; git -C \"\$copy\" branch -q -D trial-task; done" >/dev/null 2>&1
+}
+# The server's own calls to GitHub's API, taken to the stand-in too.
+through_hub() { (export NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:$port NODE_EXTRA_CA_CERTS=$hub/cert.pem && "$@"); }
+bots_key() { runuser -u yunoo-bots -- grep -o 'gho_[A-Za-z0-9]*' /var/lib/yunoo-bots/.config/gh/hosts.yml 2>/dev/null; }
+# The person's side of `yunoo protect login github`: the page's code, then what it said.
+login_github() {
+  rm -f /tmp/github.out
+  as_owner login github >/tmp/github.out &
+  login=$!
+  for _ in $(seq 1 300); do
+    grep -q TRIA-L123 /tmp/github.out && break
+    sleep 0.1
+  done
+  ps axww -o args >>/tmp/github-ps
+  /usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/approve`)' "$port"
+  wait $login
+  out=$(cat /tmp/github.out)
+}
+owners >/tmp/owners-before
+out=$(turn 'git push origin HEAD:none')
+check "a bot without a sign-in to GitHub starts, can't push, and says why" "printf '%s' \"\$out\" | grep -q '^ok ' && printf '%s' \"\$out\" | grep -q 'yunoo protect login github'"
+login_github
+check "the browser signs the bots in to GitHub, once it said what they will be able to do" "printf '%s' \"\$out\" | sed '/TRIA-L123/,\$d' | grep -q 'read and write every repository' && printf '%s' \"\$out\" | grep -q 'The bots are signed in to GitHub'"
+out=$(turn 'git commit -q --allow-empty -m bot && git push -q origin HEAD:by-ssh && git push -q https://github.com/trial/repo.git HEAD:by-https && git fetch -q origin && git log -1 --format="by %an <%ae>"; gh api user; git push git@gitlab.com:trial/repo.git HEAD:x')
+check "a bot pushes and fetches by ssh and https addresses, and gh works" "[ \"\$(git --git-dir=$hub/trial/repo.git for-each-ref --format='%(refname:short)' | tr '\n' ' ')\" = 'by-https by-ssh ' ] && printf '%s' \"\$out\" | grep -qx trial-bots"
+check "its commits carry the account's public name and noreply address" "printf '%s' \"\$out\" | grep -qx 'by Trial Bots <42+trial-bots@users.noreply.github.com>' && ! printf '%s' \"\$out\" | grep -q 'PRIVATE-MAIL\|owners@'"
+check "elsewhere than GitHub it can't push, and says so" "printf '%s' \"\$out\" | grep -q 'only at github.com'"
+# A thread that pushed and is still open when the owner takes the key back.
+turn 'git push -q origin HEAD:open && touch ~/pushed; for _ in $(seq 1 300); do [ -e ~/taken-back ] && break; sleep 0.1; done; git push origin HEAD:late' >/tmp/open.out 2>&1 &
+open=$!
+for _ in $(seq 1 300); do
+  runuser -u yunoo-bots -- test -e /var/lib/yunoo-bots/pushed && break
+  sleep 0.1
+done
+key=$(bots_key)
+takes() { [ "$(/usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/user`, { headers: { authorization: `Bearer ${process.argv[2]}` } }).then((r) => console.log(r.status))' "$port" "$1")" = 200 ]; }
+takes "$key" && was=live || was=dead
+said=$(through_hub as_owner logout github)
+runuser -u yunoo-bots -- touch /var/lib/yunoo-bots/taken-back
+wait $open
+out="$said
+$(cat /tmp/open.out)"
+check "signing out ends the key at GitHub, and an open thread's next push" "[ $was = live ] && ! takes $key && printf '%s' \"\$out\" | grep -q 'GitHub no longer takes their key' && printf '%s' \"\$out\" | grep -q 'no sign-in to GitHub' && git --git-dir=$hub/trial/repo.git rev-parse -q --verify open >/dev/null && ! git --git-dir=$hub/trial/repo.git rev-parse -q --verify late >/dev/null"
+# A token for chosen repositories, given on the standard input; then off, which takes it back too.
+token=github_pat_FAKEKEYFAKEKEYFAKEKEYFAKEKEYFAKEKEY
+out=$(printf '%s\n' "$token" | as_owner login github --with-token)
+check "a token for chosen repositories signs them in too" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to GitHub' && ! printf '%s' \"\$out\" | grep -q FAKEKEY && turn 'gh api user' | grep -qx trial-bots"
+out=$(grep -l FAKEKEY /tmp/github-ps /tmp/github.out /tmp/open.out; grep -rls FAKEKEY /home/trialowner)
+check "no key shows in the process list, the logs or the owner's files" "[ -s /tmp/github-ps ] && [ -z \"\$out\" ]"
+out=$(owners | diff /tmp/owners-before -)
+check "and the owner's own files haven't changed" "[ -s /tmp/owners-before ] && [ -z \"\$out\" ]"
+out=$(through_hub yunoo --off --user trialowner)
+check "off ends the bots' key at GitHub, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'GitHub no longer takes their key' && ! takes $token"
+on >/dev/null
+login_github
+key=$(bots_key)
+out=$(through_hub yunoo --off --user trialgone)
+check "an off refused as protection is another account's leaves the bots' key" "printf '%s' \"\$out\" | grep -q 'Protection is on for trialowner' && [ -e $state ] && takes $key && [ \"\$(bots_key)\" = $key ]"
+out=$(through_hub flock /run/yunoo-protect.lock /usr/local/bin/node apps/server/src/bin.ts protect --off --user trialowner 2>&1)
+check "so does one refused as protection is changing" "printf '%s' \"\$out\" | grep -q 'Protection is changing' && ! printf '%s' \"\$out\" | grep -q 'signed out' && [ -e $state ] && takes $key && [ \"\$(bots_key)\" = $key ]"
+# GitHub doesn't revoke: while Yunoo waits for it to, another command takes the lock.
+/usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/down`)' "$port"
+through_hub yunoo --off --user trialowner >/tmp/late.out &
+late=$!
+for _ in $(seq 1 300); do
+  [ -z "$(bots_key)" ] && break
+  sleep 0.1
+done
+flock /run/yunoo-protect.lock sh -c "while kill -0 $late 2>/dev/null; do sleep 0.1; done" &
+wait $late
+out=$(cat /tmp/late.out)
+check "an off that fails past that leaves protection on, and says what became of the key" "printf '%s' \"\$out\" | grep -q 'may still work.*did not confirm.*settings/applications' && printf '%s' \"\$out\" | grep -q 'Protection is changing' && printf '%s' \"\$out\" | grep -q 'already signed out of GitHub, as said above' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ -e $state ]"
+out=$(through_hub yunoo --off --user trialowner)
+check "off goes on when GitHub didn't revoke, and still says what may work" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'may still work.*settings/applications' && takes $key && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /var/lib/yunoo-bots/.config/gh/hosts.yml ]"
+kill $service
+rm -rf $hub /usr/local/bin/gh
+as_shell "git -C $repo2 remote remove origin; rm -f /home/trialowner/.git-credentials /home/trialowner/.gitconfig"
+on >/dev/null
+sign_in_agents
+server chat gojo >/dev/null
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && [ ! -e $agents ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-work $bot/chat/agent.txt && grep -qx before $bot/chat/before.txt && [ \"\$(stat -c %U $bot/chat/agent.txt)\" = trialowner ]"
@@ -367,4 +469,4 @@ check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -
 yunoo --off --delete --yes --user trialowner >/dev/null
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 66 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 66 checks passed"; exit 1; fi
+if [ "$passed" -eq 80 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 80 checks passed"; exit 1; fi

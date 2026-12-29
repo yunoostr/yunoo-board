@@ -154,6 +154,12 @@ Queued messages appear at the end of the thread. From a queued message you can:
 
 If you stop the agent or the server restarts, queued messages pause in order. Click **Resume** in an empty composer (or send a new message) to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
 
+## Questions, errors and stops
+
+- **A question** from the agent opens above the composer with its choices. Click one, press its key, or type your own answer. Afterwards the question and your answer stay in the thread. If you answered on another device, the question closes here too; when two answers cross, the first one counts and the other window says that the question has already been answered.
+- **An error** says what failed and what to check. **Retry** only appears when Yunoo knows that the agent never received your message. If the server restarted while it was sending it, or once the agent had started, some actions may already be done: check them and send a new message. **See the detail** shows the technical message.
+- **A stop** you asked for is a plain line, not an error. **Resume** continues the work when the provider supports it.
+
 ## Commands and skills
 
 Type `/` for commands or `$` for skills from the selected environment and provider.

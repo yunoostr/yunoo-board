@@ -373,6 +373,7 @@ it.layer(layerProtected)("RuntimePolicyV2 for a protected bot", (it) => {
       assert.include(inChat.bot?.instructions, `Your memory is ${given}/MEMORY.md`);
       assert.include(inChat.bot?.instructions, `- review: ${given}/skills/review/SKILL.md`);
       assert.notInclude(inChat.bot?.instructions, "/bots/arthur/");
+      assert.include(inChat.bot?.instructions, "<github>");
       // Its settings are never among what it is given.
       assert.deepEqual(
         inChat.botFolders?.given.map(({ from }) => from),
@@ -394,6 +395,7 @@ it.layer(layerProtected)("RuntimePolicyV2 for a protected bot", (it) => {
       const off = yield* resolve(chat);
       assert.equal(off.cwd, chat);
       assert.equal(off.bot?.soulPath, "/bots/arthur/SOUL.md");
+      assert.notInclude(off.bot?.instructions, "<github>");
       assert.isUndefined(off.botFolders);
     }),
   );

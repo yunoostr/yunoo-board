@@ -1,5 +1,4 @@
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
-import { runStopReasonLabel } from "@yunoo/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@yunoo/client-runtime/state/subagentRuntime";
@@ -50,7 +49,6 @@ import {
 import type { TimestampFormat } from "@yunoo/contracts/settings";
 import {
   BotIcon,
-  CircleStopIcon,
   ArrowRightLeftIcon,
   ArrowRightIcon,
   EraserIcon,
@@ -87,7 +85,6 @@ export function V2LifecycleRow(props: {
   readonly resourceSummary?: boolean | undefined;
   readonly resourceSummaryPlace?: ResourceSummaryPlace | undefined;
   readonly runs: ReadonlyArray<HandoffTimelineRun>;
-  readonly onRetryWorkspacePreparation?: (() => void) | undefined;
   readonly onOpenThread: (
     threadId: ThreadId,
     environmentId?: EnvironmentId,
@@ -96,26 +93,6 @@ export function V2LifecycleRow(props: {
 }) {
   const { item } = props;
   const gt = useGT();
-  const m = useMessages();
-  if (item.type === "run_interrupt_result") {
-    return (
-      <>
-        <TimelineSystemDivider
-          label={gt`Run interrupted`}
-          detail={runStopReasonLabel(item.message, m)}
-          icon={CircleStopIcon}
-          wrapDetail
-        />
-        {props.onRetryWorkspacePreparation ? (
-          <div className="flex justify-center pb-2">
-            <Button size="xs" variant="outline" onClick={props.onRetryWorkspacePreparation}>
-              <T>Retry</T>
-            </Button>
-          </div>
-        ) : null}
-      </>
-    );
-  }
   if (item.type === "handoff") {
     return (
       <EnvironmentHandoffRow
