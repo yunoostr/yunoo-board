@@ -7669,26 +7669,6 @@
   "fc5ec44f21b286c8": "Eliminar automáticamente",
   "2720cb865209d41a": "No se pudieron contar los hilos que se eliminarían. Inténtalo de nuevo.",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se inició ", ["count"], " subagente"],
-        "other": ["Se iniciaron ", ["count"], " subagentes"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se ejecutó ", ["count"], " subagente"],
-        "other": ["Se ejecutaron ", ["count"], " subagentes"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " trabajando"],
   "5cd31e4a180d5252": [["count"], " terminados"],
   "b68af0dcf56ec1c2": [["count"], " fallidos"],
