@@ -113,6 +113,12 @@ export interface ComposioTool {
   readonly parameters: Schema.Json;
 }
 
+/** What an app answered to a tool. `failed` when it says itself that the tool did not work. */
+export interface ComposioAnswer {
+  readonly data: Schema.Json;
+  readonly failed: boolean;
+}
+
 /** A sign-in the server started and has not seen the end of. It survives a restart. */
 export const PendingSignIn = Schema.Struct({
   /** The account's id, once it is connected. */
@@ -257,10 +263,9 @@ export class ComposioClient extends Context.Service<
     /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
     readonly tools: (app: string) => Effect.Effect<ReadonlyArray<ComposioTool>, ComposioError>;
     /**
-     * Runs one tool on one of this environment's accounts, in a Composio session limited to that
-     * app and account, and, for `read`, to tools that change nothing: a second barrier behind
-     * Yunoo's own check. That check is `stillAllowed`, run once the session is open, right before
-     * the tool is sent: when it fails, nothing is sent and the session is closed.
+     * Runs one tool in a session limited to that app and account, and, for `read`, to tools that
+     * change nothing. Yunoo's own check, `stillAllowed`, runs last: nothing waits between it and the
+     * request that sends the tool, and when it fails nothing is sent.
      */
     readonly execute: <E, R>(input: {
       readonly accountId: string;
@@ -269,7 +274,7 @@ export class ComposioClient extends Context.Service<
       readonly arguments: Schema.Json;
       readonly access: "read" | "write";
       readonly stillAllowed: Effect.Effect<void, E, R>;
-    }) => Effect.Effect<Schema.Json, ComposioError | E, R>;
+    }) => Effect.Effect<ComposioAnswer, ComposioError | E, R>;
     /**
      * Whether a Composio key works here, as last seen. Synchronous, for tool listing: bots see the
      * app tools only then, so a user without Composio pays nothing for them.
@@ -377,7 +382,12 @@ const RemoteTool = Schema.Struct({
   input_parameters: Schema.Json,
 });
 const Session = Schema.Struct({ session_id: Schema.String });
-const Executed = Schema.Struct({ data: Schema.optional(Schema.Json) });
+const Executed = Schema.Struct({
+  data: Schema.optional(Schema.Json),
+  /** Null or empty when the tool worked. */
+  error: Schema.optional(Schema.Json),
+  successful: Schema.optional(Schema.Json),
+});
 
 const ApiError = Schema.Struct({
   error: Schema.Struct({ code: Schema.Number, status: Schema.Number }),
@@ -665,14 +675,17 @@ const make = Effect.gen(function* () {
   type Send = (
     request: HttpClientRequest.HttpClientRequest,
   ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ComposioError>;
-  const send: Send = (request) =>
+  const send = (
+    request: HttpClientRequest.HttpClientRequest,
+    withKey: Effect.Effect<string, ComposioError> = currentKey,
+  ): ReturnType<Send> =>
     Effect.suspend(() => {
       const turn = keyTurn;
       const seen = (works: boolean) =>
         Effect.sync(() => {
           if (turn === keyTurn) connected = works;
         });
-      return currentKey.pipe(
+      return withKey.pipe(
         Effect.tapError(() => seen(false)),
         Effect.flatMap((key) => sendWith(key, request)),
         Effect.tap(() => seen(true)),
@@ -1343,14 +1356,20 @@ const make = Effect.gen(function* () {
     );
     const sessionUrl = `${BASE_URL}/tool_router/session/${encodeURIComponent(session.session_id)}`;
     // The answer is read only up to the limit, as it arrives: an app cannot flood the server.
-    const received = yield* input.stillAllowed.pipe(
-      Effect.andThen(
-        send(
-          HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
-            HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
-          ),
+    const received = yield* Effect.gen(function* () {
+      // Read before the last check, so that nothing comes between that check and the request. A key
+      // changed or removed meanwhile sends nothing.
+      const turn = keyTurn;
+      const key = yield* currentKey;
+      yield* input.stillAllowed;
+      if (turn !== keyTurn) return yield* new ComposioError({ reason: "no-key" });
+      return yield* send(
+        HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
         ),
-      ),
+        Effect.succeed(key),
+      );
+    }).pipe(
       Effect.flatMap((response) => {
         const parts: Array<Uint8Array> = [];
         let size = 0;
@@ -1372,11 +1391,18 @@ const make = Effect.gen(function* () {
       Effect.ensuring(Effect.ignore(send(HttpClientRequest.delete(sessionUrl)))),
     );
     const text = new TextDecoder().decode(received.bytes);
-    if (received.cut) return { truncated: true, text };
+    if (received.cut) return { data: { truncated: true, text }, failed: false };
     return yield* decodeExecuted(text).pipe(
-      Effect.map((executed) => executed.data ?? null),
+      Effect.map(({ data = null, error = null, successful }): ComposioAnswer =>
+        successful === false || (error !== null && error !== "")
+          ? { data: { error, data }, failed: true }
+          : { data, failed: false },
+      ),
       // An answer that is not JSON goes to the bot as plain text.
-      Effect.orElseSucceed(() => ({ truncated: false, text })),
+      Effect.orElseSucceed((): ComposioAnswer => ({
+        data: { truncated: false, text },
+        failed: false,
+      })),
     );
   });
 

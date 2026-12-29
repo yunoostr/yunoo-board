@@ -101,6 +101,7 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
@@ -708,7 +709,7 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
-const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
+const layerComposio = Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer, AppCalls.layer).pipe(
   Layer.provide(ComposioKeyStore.layer),
 );
 // What bots read of runs, through /mcp and among the automations.
@@ -865,6 +866,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
+      // The very one the bots' calls look at: a cut made by a client must hold for them.
+      Layer.effect(AppCalls.AppCalls, AppCalls.AppCalls),
     ).pipe(Layer.provide(layerComposio)),
   ),
   Layer.provideMerge(SecretResolver.layer),

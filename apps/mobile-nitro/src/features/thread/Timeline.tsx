@@ -1266,7 +1266,7 @@ const WorkRow = memo(function WorkRow(props: {
       <Text
         fontSize={14}
         color={tone ?? (row.live && !expanded ? theme.working : theme.secondary)}
-        numberOfLines={expanded ? 0 : 1}
+        numberOfLines={expanded || (item.type === "system_notice" && item.appCallChanged) ? 0 : 1}
         layout={FLEX_ONE}
       >
         {label}

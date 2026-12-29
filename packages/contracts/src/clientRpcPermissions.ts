@@ -32,6 +32,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // What a bot may do in the owner's apps. A bot's credentials are accepted only on /mcp, which has
   // no tool for it: no bot changes its own rights, nor another's.
   [WS_METHODS.appsSetAccess]: AuthSettingsWriteScope,
+  [WS_METHODS.appsCut]: AuthSettingsWriteScope,
+  [WS_METHODS.appsRestore]: AuthSettingsWriteScope,
+  [WS_METHODS.appsClearHistory]: AuthSettingsWriteScope,
   // Connecting an account stores a credential at Composio, as the key does here.
   [WS_METHODS.appsSignIn]: AuthProvidersManageScope,
   [WS_METHODS.appsCancelSignIn]: AuthProvidersManageScope,

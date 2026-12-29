@@ -21,6 +21,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as Bots from "../bots/Bots.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AppCalls from "./AppCalls.ts";
 import * as BotAppAccess from "./BotAppAccess.ts";
 import * as ComposioClient from "./ComposioClient.ts";
 import type * as ComposioKeyStore from "./ComposioKeyStore.ts";
@@ -74,6 +75,7 @@ const fromComposio = (error: ComposioClient.ComposioError) => {
 const make = Effect.gen(function* () {
   const composio = yield* ComposioClient.ComposioClient;
   const access = yield* BotAppAccess.BotAppAccess;
+  const calls = yield* AppCalls.AppCalls;
   const bots = yield* Bots.Bots;
   const settings = yield* ServerSettings.ServerSettingsService;
   // A new key and a removal never cross, nor two new keys.
@@ -126,17 +128,17 @@ const make = Effect.gen(function* () {
         ),
       ),
     ),
-    Effect.flatMap(access.callsSince),
+    Effect.flatMap(calls.callsSince),
     Effect.orElseSucceed(() => null),
   );
 
   /** No key to ask about: none is saved, or its file cannot be read. */
   const withoutKey = (error: ComposioClient.ComposioError) =>
-    Effect.map(callsThisMonth, (calls): ComposioStatus => ({
+    Effect.map(callsThisMonth, (count): ComposioStatus => ({
       state: error.reason === "no-key" ? "none" : "unreadable",
       keySavedAt: null,
       linked: NOTHING,
-      callsThisMonth: calls,
+      callsThisMonth: count,
     }));
 
   /** The saved key and what was last read with it, before Composio says anything. */
