@@ -1286,6 +1286,28 @@ describe("HTML renders in the timeline", () => {
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
 
+  it("shows whom a bot asked after the call that asked, and nothing for a reply it sent", () => {
+    const send = (type: string, output: object) =>
+      turn({
+        ...base("render", 2),
+        status: "completed",
+        type: "dynamic_tool",
+        toolName: "mcp__yunoo__send_to_bot",
+        input: { to: "Félix", type, subject: "Poster", body: "Which size?" },
+        output,
+      });
+    const sent = { structuredContent: { messageId: "m1", status: "delivered", threadId: "t" } };
+    const requests = (entries: ReturnType<typeof turn>) =>
+      entries.filter((entry) => entry.kind === "bot-request");
+    const entries = send("question", sent);
+    expect(requests(entries)).toMatchObject([
+      { runId, mail: { messageId: "m1", to: "Félix", type: "question" } },
+    ]);
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "bot-requests", "message"]);
+    expect(requests(send("reply", sent))).toEqual([]);
+    expect(requests(send("question", { isError: true, structuredContent: {} }))).toEqual([]);
+  });
+
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",

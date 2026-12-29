@@ -72,7 +72,7 @@ import type { ThreadRunSummary } from "@yunoo/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@yunoo/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@yunoo/contracts/settings";
 import { resolveYunooMcpToolDefinition } from "@yunoo/shared/yunooMcpToolPresentation";
-import { compactDynamicToolOutput } from "@yunoo/shared/toolOutput";
+import { compactDynamicToolOutput, type SentBotMail } from "@yunoo/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@yunoo/shared/mcpApp";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
@@ -93,7 +93,12 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "proposed-plan") {
     return entry.proposedPlan.runId;
   }
-  if (entry.kind === "html-render" || entry.kind === "mcp-app" || entry.kind === "sent-message") {
+  if (
+    entry.kind === "html-render" ||
+    entry.kind === "mcp-app" ||
+    entry.kind === "sent-message" ||
+    entry.kind === "bot-request"
+  ) {
     return entry.runId;
   }
   return entry.kind === "work" ? (entry.entry.runId ?? null) : null;
@@ -732,6 +737,8 @@ type MessagesTimelineRowContent =
       workFold?: TimelineWorkFold;
       /** The conversation's last reply keeps its actions in view. */
       latestReply?: true;
+      /** A bot's reply that the line of the request shows: only what surrounds it stays here. */
+      shownWithRequest?: true;
     }
   | {
       kind: "assistant-meta";
@@ -770,6 +777,14 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       text: string;
+    }
+  | {
+      /** What the agent asked other bots, on one line; the replies come under it. */
+      kind: "bot-requests";
+      id: string;
+      createdAt: string;
+      runId: RunId | null;
+      requests: ReadonlyArray<SentBotMail>;
     }
   | {
       kind: "mcp-app";
@@ -960,6 +975,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "html-render" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
+      entry.kind === "bot-request" ||
       timelineEntryIsPersistentResourceCard(entry) ||
       subagentEntryIdsInSight.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
@@ -2522,6 +2538,18 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "bot-request") {
+      nextRows.push({
+        kind: "bot-requests",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        runId: timelineEntry.runId,
+        requests: [timelineEntry.mail],
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "mcp-app") {
       nextRows.push({
         kind: "mcp-app",
@@ -3196,6 +3224,15 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return a.createdAt === bs.createdAt && a.text === bs.text;
     }
 
+    case "bot-requests": {
+      const br = b as typeof a;
+      return (
+        a.createdAt === br.createdAt &&
+        a.requests.length === br.requests.length &&
+        a.requests.every((mail, index) => shallow(mail, br.requests[index]))
+      );
+    }
+
     case "mcp-app": {
       const bm = b as typeof a;
       return (
@@ -3264,6 +3301,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.groupedWithPrevious === bm.groupedWithPrevious &&
         a.continuesSteer === bm.continuesSteer &&
         a.latestReply === bm.latestReply &&
+        a.shownWithRequest === bm.shownWithRequest &&
         sameWorkFold(a.workFold, bm.workFold)
       );
     }

@@ -31,6 +31,11 @@ export const AssetResource = Schema.Union([
   Schema.TaggedStruct("workspace-file", {
     threadId: ThreadId,
     path: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+    /**
+     * Any type of file, but only inside the thread's workspace: a link that leaves it is refused.
+     * Servers that honor it report `workspaceFileDownloads`.
+     */
+    disposition: Schema.optionalKey(Schema.Literal("attachment")),
   }),
   Schema.TaggedStruct("media-file", {
     threadId: ThreadId,
@@ -118,6 +123,8 @@ export const AssetCreateUrlResult = Schema.Struct({
   /** Changes only when the file's contents or identity change, unlike `relativeUrl`, which is re-signed on every mint. */
   fileRevision: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
   mcpAppDocumentProof: Schema.optionalKey(TrimmedNonEmptyString),
+  /** The size of a file on the host, when it was opened to sign its URL. */
+  byteLength: Schema.optionalKey(NonNegativeInt),
 });
 export type AssetCreateUrlResult = typeof AssetCreateUrlResult.Type;
 
