@@ -9,6 +9,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
 } from "@yunoo/contracts";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -95,6 +96,8 @@ it.effect("gives a screen the bots' sign-ins and who can't start, now and as the
           ),
       }),
       Path.layer,
+      // Without its tables: the old tasks can't be read.
+      NodeSqliteClient.layer({ filename: ":memory:" }),
     );
     yield* Effect.gen(function* () {
       const states = yield* Stream.toQueue(botProtection, { capacity: "unbounded" });
@@ -155,6 +158,7 @@ it.effect("gives a screen the bots' sign-ins and who can't start, now and as the
       const off = yield* Queue.take(states);
       assert.isFalse(off.isOn);
       assert.isNull(off.since);
+      assert.notProperty(off, "unsignedTasks");
       assert.deepStrictEqual(
         off.agents.map(({ signIn }) => signIn),
         ["unknown", "unknown"],

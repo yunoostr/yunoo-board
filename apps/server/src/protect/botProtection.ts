@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
@@ -22,6 +23,7 @@ import * as BotAccount from "./BotAccount.ts";
 import { installedVersion } from "./BotAgents.ts";
 import { botReadiness } from "./botReadiness.ts";
 import * as ProtectionSetup from "./ProtectionSetup.ts";
+import { unsignedTasks } from "./unsignedTasks.ts";
 
 /** `yunoo protect` runs apart from the server, and bots change on their own: looked at again. */
 const LOOKED_AT_EVERY = "15 seconds";
@@ -61,10 +63,13 @@ const readBotProtection = Effect.fn("protect.readBotProtection")(function* (asks
     }),
     { concurrency: "unbounded" },
   );
+  // Nothing is said of what can't be read.
+  const unsigned = on ? undefined : Option.getOrUndefined(yield* Effect.option(unsignedTasks));
   const state: BotProtectionState = {
     isOn: on,
     since: on ? (Option.getOrUndefined(noted)?.since ?? null) : null,
     setup: yield* (yield* ProtectionSetup.ProtectionSetup).setup,
+    ...(unsigned === undefined ? {} : { unsignedTasks: unsigned }),
     agents,
     gitHub: {
       signInInstanceId: BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
@@ -101,7 +106,8 @@ export type BotProtectionServices =
   | Path.Path
   | ProtectionSetup.ProtectionSetup
   | ServerConfig.ServerConfig
-  | ServerSettings.ServerSettingsService;
+  | ServerSettings.ServerSettingsService
+  | SqlClient.SqlClient;
 
 /** The state now, then each time it changes; at once, whatever an agent takes to answer. */
 export const botProtection: Stream.Stream<

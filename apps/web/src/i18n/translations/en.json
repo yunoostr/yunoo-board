@@ -15944,6 +15944,7 @@
     { "i": 1, "v": "v" },
     ", so it can’t say whether they will start."
   ],
+  "4e939f20b554e5ad": "Scheduled tasks that will still run under your account, though a bot may have written them:",
   "a7bf13c303d4ef90": "In a terminal on this computer, run this command: it asks for the computer’s password. This window then goes on by itself.",
   "147396b23454f5b2": [
     "In a terminal on ",

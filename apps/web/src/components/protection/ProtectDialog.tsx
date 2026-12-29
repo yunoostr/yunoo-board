@@ -1,6 +1,7 @@
 import { botsConnections, type BotsConnection } from "@yunoo/client-runtime/state/botProtection";
 import type { BotProtectionState, EnvironmentId } from "@yunoo/contracts";
 import * as Option from "effect/Option";
+import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import {
   CheckIcon,
@@ -55,6 +56,7 @@ function CloseButton(props: { readonly children: ReactNode }) {
 
 /** What protection changes, told before anything does. */
 function Intro(props: {
+  readonly environmentId: EnvironmentId;
   readonly state: BotProtectionState;
   readonly computer: string | null;
   readonly couldNotStart: boolean;
@@ -62,7 +64,7 @@ function Intro(props: {
   readonly onTurnOn: () => void;
 }) {
   const { computer, state } = props;
-  const { blocked, leftOut, setup, unread } = state;
+  const { blocked, leftOut, setup, unread, unsignedTasks = [] } = state;
   const list = useList();
   const names = useNames();
   const agents = botsConnections(state).filter(({ bots }) => bots !== null);
@@ -137,6 +139,27 @@ function Intro(props: {
               Yunoo can’t read the file of <Var>{names(unread)}</Var>, so it can’t say whether they
               will start.
             </T>
+          </Row>
+        )}
+        {unsignedTasks.length === 0 ? null : (
+          <Row icon={<TriangleAlertIcon className="text-warning-foreground" />}>
+            <T>
+              Scheduled tasks that will still run under your account, though a bot may have written
+              them:
+            </T>
+            <ul>
+              {unsignedTasks.map(({ id, name }) => (
+                <li key={id}>
+                  <Link
+                    to="/automations/$environmentId/$automationId"
+                    params={{ environmentId: props.environmentId, automationId: id }}
+                    className="underline underline-offset-2"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Row>
         )}
         {byCommand ? (
@@ -460,6 +483,7 @@ export function ProtectDialog(props: {
         {view.id === "intro" ? (
           <Intro
             key={key}
+            environmentId={environmentId}
             state={state}
             computer={computer}
             couldNotStart={couldNotStart}

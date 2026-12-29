@@ -449,7 +449,9 @@ until the screens ship.
   What counts then is who wrote its prompt, not who made the task or which bot it has now
   (`automation_bot_prompts`, one row per prompt a bot wrote, set with the save): a bot's words leave
   only for a bot's thread, in a project the bot that wrote them still has, or the task is paused and
-  says why. Only the owner's own rewriting makes a prompt theirs. The same goes for what else leaves
+  says why. Only the owner's own rewriting makes a prompt theirs. A task an agent made before those
+  rows existed, with no bot left on it, still counts as the owner's: before protection goes on, the
+  app names those tasks ([`unsignedTasks.ts`](../../apps/server/src/protect/unsignedTasks.ts)). The same goes for what else leaves
   later: a call that waited, a failed start tried again, an answer between bots and the resume after
   a usage limit never go on as the owner in a thread that lost its bot. A task that opens a new thread runs with the bot's own
   rights and no word of who asked, so a thread working for another bot, or with fewer tools than its

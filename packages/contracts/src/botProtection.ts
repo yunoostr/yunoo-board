@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { AutomationId } from "./automation.ts";
 import { BotId } from "./bots.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
@@ -70,6 +71,13 @@ export const BotProtectionState = Schema.Struct({
   /** When it went on, as an ISO date; null while it is off or when that can't be read. */
   since: Schema.NullOr(Schema.String),
   setup: BotProtectionSetup,
+  /**
+   * Scheduled tasks an agent made before Yunoo noted which prompts a bot wrote: one may be a bot's,
+   * and goes on under the owner's account. Only while protection is off, and when it can be read.
+   */
+  unsignedTasks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: AutomationId, name: Schema.String })),
+  ),
   agents: Schema.Array(
     Schema.Struct({
       agent: BotsAgent,

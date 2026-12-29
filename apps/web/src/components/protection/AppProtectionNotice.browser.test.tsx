@@ -1,5 +1,6 @@
 import {
   type AppAccount,
+  AutomationId,
   type Bot,
   BOTS_SIGN_IN_INSTANCE_IDS,
   type BotProtectionState,
@@ -335,6 +336,19 @@ it("tells before anything changes which bots won't start", async () => {
   await expect.element(page.getByText(/Will not start: Milo\./)).toBeVisible();
   await expect.element(page.getByText(/settings \(HTTP_PROXY\): Hugo/)).toBeVisible();
   await expect.element(page.getByText(/file of kiki/)).toBeVisible();
+});
+
+it("leads to the old tasks a bot may have written, only when there are some", async () => {
+  await using _screen = await show(protection({ unsignedTasks: [] }));
+  await openDialog();
+  await expect.element(page.getByText(/Scheduled tasks/)).not.toBeInTheDocument();
+  await says(
+    protection({ unsignedTasks: [{ id: AutomationId.make("a1"), name: "Evening report" }] }),
+  );
+  await expect.element(page.getByText(/still run under your account/)).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Evening report" }))
+    .toHaveAttribute("href", "/automations/here/a1");
 });
 
 it("says why a sign-in failed only to whoever helps, and starts it again", async () => {
