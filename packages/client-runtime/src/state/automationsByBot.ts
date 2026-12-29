@@ -1,4 +1,9 @@
-import type { AutomationInboxItem, EnvironmentId, WorkflowRun } from "@yunoo/contracts";
+import type {
+  AutomationInboxItem,
+  AutomationSummary,
+  EnvironmentId,
+  WorkflowRun,
+} from "@yunoo/contracts";
 
 import {
   asksInThread,
@@ -177,11 +182,6 @@ export type AutomationCall = "input" | "failed";
 /** The problems that last until the owner does something; the others pass by themselves. */
 const LASTING_PROBLEMS = ["disconnected", "missingTool", "missingState", "missingLabel"];
 
-export interface EnvironmentAutomationRun {
-  readonly environmentId: EnvironmentId;
-  readonly run: WorkflowRun;
-}
-
 /** The runs of automations that an agent's question or a failed step holds, among those listed. */
 export const heldAutomationRuns = (runs: ReadonlyArray<WorkflowRun>) =>
   runs.filter(
@@ -191,12 +191,23 @@ export const heldAutomationRuns = (runs: ReadonlyArray<WorkflowRun>) =>
 /** What automations wait for their owner on: open items of the inbox, and `heldAutomationRuns`. */
 export interface AutomationWaits {
   readonly inbox: ReadonlyArray<EnvironmentAutomationItem>;
-  readonly runs: ReadonlyArray<EnvironmentAutomationRun>;
+  /** By machine. One whose live list of runs is not read yet is not in it. */
+  readonly runs: HeldRuns;
 }
+
+type HeldRuns = ReadonlyMap<EnvironmentId, ReadonlyArray<WorkflowRun>>;
+
+/** The live list moves with every step of every run: a reading keeps its identity until these do. */
+export const isSameHeldRuns = (left: HeldRuns, right: HeldRuns) =>
+  left.size === right.size &&
+  [...left].every(([id, runs]) => {
+    const others = right.get(id);
+    return others?.length === runs.length && runs.every((run, index) => run === others[index]);
+  });
 
 export type AutomationHold =
   /** The inbox has the approval, with its question. */
-  | { readonly by: "approval" }
+  | { readonly by: "approval"; readonly runId: string }
   /** `runId` is absent from an older server. */
   | { readonly by: "thread"; readonly runId: string | undefined }
   | {
@@ -214,32 +225,47 @@ export function automationHold(
   { automation, environmentId }: EnvironmentAutomation,
   waits: AutomationWaits,
 ): AutomationHold | null {
-  const items = waits.inbox.flatMap(({ environmentId: from, item }) =>
-    from === environmentId && item.automationId === automation.id && isAutomationItemWaiting(item)
-      ? [item]
-      : [],
-  );
-  if (items.some(({ kind }) => kind === "approval")) return { by: "approval" };
-  const runs = waits.runs
-    .flatMap(({ environmentId: from, run }) =>
-      from === environmentId && run.workflow === `${AUTOMATION_WORKFLOW_PREFIX}${automation.id}`
-        ? [run]
+  const items = waits.inbox
+    .flatMap(({ environmentId: from, item }) =>
+      from === environmentId && item.automationId === automation.id && isAutomationItemWaiting(item)
+        ? [item]
         : [],
     )
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const approval = items.find(({ kind }) => kind === "approval");
+  if (approval !== undefined) return { by: "approval", runId: approval.runId };
+  const held = waits.runs.get(environmentId);
+  const runs = (held ?? [])
+    .filter((run) => run.workflow === `${AUTOMATION_WORKFLOW_PREFIX}${automation.id}`)
     .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
-  // The list of runs comes apart from the automations, and may not be there yet.
-  const last = automation.lastRun ?? null;
+  // The live list knows first that a question was answered: the automations are read again later.
+  const last = held === undefined ? (automation.lastRun ?? null) : null;
   const asking = runs.find(asksInThread) ?? (last !== null && asksInThread(last) ? last : null);
   if (asking !== null) return { by: "thread", runId: asking.runId };
   if (!automation.enabled && automation.publishedVersion !== null) return null;
-  const told = items
-    .flatMap((item) => (item.kind === "runFailed" ? [item] : []))
-    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const told = items.flatMap((item) => (item.kind === "runFailed" ? [item] : []));
   const runId = runs.find(isWorkflowRunBlocked)?.runId ?? told[0]?.runId;
   return runId === undefined
     ? null
     : { by: "step", runId, item: told.find((item) => item.runId === runId) };
 }
+
+/** The bot of the step that waits; null when it cannot be told apart from another step. */
+export function botThatWaits(entry: EnvironmentAutomation): AutomationBotRef | null {
+  const [first, ...others] = automationBots(entry) ?? [];
+  const isOnly =
+    others.length === 0 && (entry.automation.steps ?? []).every((step) => step === "bot");
+  return (isOnly ? first : undefined) ?? null;
+}
+
+/**
+ * Whether something in it has to change before it starts again. Its line says so even while a run
+ * waits: nothing else in the list does.
+ */
+export const needsChange = ({ cannotStart, enabled, problem }: AutomationSummary) =>
+  (enabled && cannotStart !== undefined) ||
+  problem === "missingState" ||
+  problem === "missingLabel";
 
 /** What it calls its owner for. Paused, it only calls for an answer. */
 export function automationCall(

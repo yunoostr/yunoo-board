@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import IconCode from "@tabler/icons-react-native/IconCode";
+import { areWorkflowFilesToAllow } from "@yunoo/client-runtime/state/codeWorkflows";
 import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
@@ -105,19 +106,35 @@ function Note(props: { readonly isWarning?: boolean; readonly children: ReactNod
   );
 }
 
+/** What is in the workflow files of a machine that runs none; nothing to who may not read them. */
+function useStoppedFiles(environmentId: EnvironmentId, areStopped: boolean) {
+  const cannotRead = useEnvironmentScopeDenied(environmentId, AuthFilesystemReadScope);
+  const query = useEnvironmentQuery(
+    cannotRead || !areStopped
+      ? null
+      : serverEnvironment.workflowFilesReview({ environmentId, input: {} }),
+  );
+  return cannotRead ? null : query;
+}
+
+/** Whether the workflow files of a machine wait for a person to allow them. */
+export function useHasFilesToAllow(
+  environmentId: EnvironmentId,
+  machine: MachineCodeWorkflows | null,
+) {
+  const review = useStoppedFiles(environmentId, machine?.kind === "stopped")?.data ?? null;
+  return review !== null && areWorkflowFilesToAllow(review);
+}
+
 /**
  * The workflow files of a machine that runs none until a person allows them, which is done where
  * they can be read. Nothing when there is no file and no unfinished run.
  */
 function StoppedFiles(props: { readonly environmentId: EnvironmentId; readonly label: string }) {
   const gt = useGT();
-  const { environmentId } = props;
-  const cannotRead = useEnvironmentScopeDenied(environmentId, AuthFilesystemReadScope);
-  const query = useEnvironmentQuery(
-    cannotRead ? null : serverEnvironment.workflowFilesReview({ environmentId, input: {} }),
-  );
-  const review = query.data;
-  if (cannotRead || (review === null && query.error === null)) return null;
+  const query = useStoppedFiles(props.environmentId, true);
+  const review = query?.data ?? null;
+  if (query === null || (review === null && query.error === null)) return null;
   if (review === null) return <Note isWarning>{gt`The workflow files could not be read`}</Note>;
   const { offBy, unfinishedRuns: count } = review;
   // Neither a folder nor a count that could not be read says that there is nothing.
@@ -142,9 +159,9 @@ function StoppedFiles(props: { readonly environmentId: EnvironmentId; readonly l
   );
 }
 
-/** How many workflows written in code a machine has to show. */
-export const countOf = (machine: MachineCodeWorkflows | null) =>
-  machine?.kind === "allowed" ? machine.from.workflows.length : 0;
+/** The workflows written in code a machine has to show. */
+export const codeOf = (machine: MachineCodeWorkflows | null): ReadonlyArray<CodeWorkflow> =>
+  machine?.kind === "allowed" ? machine.from.workflows : [];
 
 /** The workflows written in code of a machine, and what keeps some of them from showing. */
 export function CodeWorkflowRows(props: {

@@ -11969,6 +11969,28 @@
   "96b2a252dde3ec7f": "Tylko tym razem. Na przyszłość zmień automatyzację na komputerze.",
   "3873edb6a2c785bc": "To nie jest już to, co wcześniej zatwierdzono w tym uruchomieniu. Po wznowieniu poprawiony krok zostanie wykonany bez ponownej prośby o zatwierdzenie.",
   "d8bf52041e4d5dde": ["być może: ", ["line"]],
+  "00bdc3753b28a62e": "Jego komputer nie jest powiązany",
+  "6f60cf2e408b7b07": ["Komputer ", ["machine"], " nie jest powiązany"],
+  "3dbab5a4b894c88b": "Jego komputer jest wyłączony",
+  "95cbe32b1799e0f1": ["Komputer ", ["machine"], " jest wyłączony"],
+  "66bd5898a3ad733d": "Na innym komputerze",
+  "41472813772e2baa": ["na komputerze ", ["machine"]],
+  "78da83a29696629a": "Usunięty bot",
+  "31489f1ab89318be": "Bez bota",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " automatyzacje"],
+        "many": [["count"], " automatyzacji"],
+        "one": [["count"], " automatyzacja"],
+        "other": [["count"], " automatyzacji"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["razem z: ", ["bots"]],
+  "bc8499522e77eb2f": "Inne automatyzacje",
   "8e4277cf7192b12d": "Coś poszło nie tak.",
   "09d8a44770921cd7": "Nie udało się wstrzymać automatyzacji",
   "3fa37f3ea0acee45": "Wstrzymać wszystkie automatyzacje?",
@@ -12604,6 +12626,10 @@
   "76fe679c98d24810": "Poproś o moją zgodę",
   "f6f79278fdb55128": "Dwie ścieżki",
   "8392ba1f230c98b2": "Bot",
+  "ef5edd2b47698b04": "Czeka na Twoją odpowiedź",
+  "188c4e93d9e671a7": [["name"], " czeka na Twoją odpowiedź"],
+  "b5152cef75404bae": "Krok nie mógł się zakończyć",
+  "a1a71c00e5f3236f": [["name"], ": nie udało się dokończyć"],
   "3456a8c9209b6e0d": "Wyślij prompt",
   "2d23e3cbe98f810b": ["Poczekaj ", ["duration"]],
   "a3589cb1706f3f89": "Uruchom workflow",
@@ -13330,6 +13356,7 @@
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Otwórz uruchomienie workflowu",
   "72e7c6715f434c10": "Zobacz automatyzację",
+  "86e7d5254a4ccf15": ["Zobacz automatyzację ", ["automation"]],
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "fad6916d0976b676": "and",
