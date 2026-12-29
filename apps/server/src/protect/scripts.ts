@@ -275,7 +275,7 @@ find . -mindepth 1 \\( ${NEVER_BACK} \\) -prune -o -type f -print0 |
 /**
  * As the owner: takes that tar into the bot's own chat folder `$1`, dated `$2`. It checks again
  * what it got, in a folder of its own, then places each file: a new one under its name; for one
- * that differs, the owner's is kept beside as `<name>.before-<$2>`; one whose place is a link or a
+ * that differs, the owner's is kept beside as `<name>.before-<$2>` (`-2` if taken); one whose place is a link or a
  * folder goes under `from-protection-<$2>`. Nothing is overwritten.
  */
 export const CHAT_RECEIVE = `umask 077
@@ -313,8 +313,13 @@ find . -type f -exec sh -c '
     if [ -e "$to" ]; then
       cmp -s "$file" "$to" && continue
       # Its two names for a moment, so a stop in between loses neither version.
-      if [ -e "$to.before-$stamp" ] || [ -L "$to.before-$stamp" ]; then bad=1; continue; fi
-      ln "$to" "$to.before-$stamp" 2>/dev/null || cp -p "$to" "$to.before-$stamp" || { bad=1; continue; }
+      old="$to.before-$stamp"
+      n=1
+      while [ -e "$old" ] || [ -L "$old" ]; do
+        n=$((n + 1))
+        old="$to.before-$stamp-$n"
+      done
+      ln "$to" "$old" 2>/dev/null || cp -p "$to" "$old" || { bad=1; continue; }
     fi
     mv -f "$file" "$to" || bad=1
   done

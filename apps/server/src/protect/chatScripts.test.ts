@@ -80,6 +80,17 @@ describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
     assert.strictEqual(read(`${owners}/plan.md.before-${STAMP}`), "the owner's");
   });
 
+  it("keeps every version when files come back twice in the same second", () => {
+    write(`${owners}/plan.md`, "one");
+    for (const text of ["two", "three"]) {
+      write(`${bots}/plan.md`, text);
+      assert.strictEqual(back(), 0);
+    }
+    assert.strictEqual(read(`${owners}/plan.md`), "three");
+    assert.strictEqual(read(`${owners}/plan.md.before-${STAMP}`), "one");
+    assert.strictEqual(read(`${owners}/plan.md.before-${STAMP}-2`), "two");
+  });
+
   it("never brings a link, nor what one leads to", () => {
     write(`${root}/secret`, "secret");
     NodeFS.symlinkSync(`${root}/secret`, `${bots}/link`);
