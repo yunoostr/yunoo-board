@@ -365,7 +365,10 @@ export type DesignApplyInput = typeof DesignApplyInput.Type;
 
 export const DesignApplyResult = Schema.Struct({
   revision: PositiveInt,
-  /** The version of each element an operation names, deleted ones included. */
+  /**
+   * The version of each element an operation names, deleted ones included. After a copy, that of the
+   * new page alone; after a version is restored, none.
+   */
   versions: Schema.Record(Schema.String, PositiveInt),
 });
 export type DesignApplyResult = typeof DesignApplyResult.Type;

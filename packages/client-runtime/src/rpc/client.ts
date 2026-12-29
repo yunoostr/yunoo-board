@@ -86,7 +86,6 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.automationsSubscribeProposals
   | typeof WS_METHODS.yunooIssuesSubscribe
   | typeof WS_METHODS.designSubscribe
-  | typeof WS_METHODS.designReadVersion
   | typeof WS_METHODS.linearSubscribeWorkspace
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts
@@ -111,6 +110,7 @@ export type EnvironmentSubscriptionRpcTag =
 export type EnvironmentStreamCommandRpcTag =
   | typeof WS_METHODS.automationsWaitForCall
   | typeof WS_METHODS.chatGptHandoffSubscribe
+  | typeof WS_METHODS.designReadVersion
   | typeof WS_METHODS.gitRunStackedAction;
 
 export type EnvironmentStreamRpcTag =
