@@ -27,6 +27,7 @@ import {
   PrimaryConnectionTarget,
   type SupervisorConnectionState,
 } from "../connection/model.ts";
+import { setEnvironmentAccessEnded } from "../connection/endedAccess.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { RpcSession } from "../rpc/session.ts";
@@ -256,5 +257,50 @@ it.live("hides and erases the kept bots when this device may no longer read them
     yield* Queue.fail(app.lists, denied);
     yield* app.until(() => expect(app.read()).toMatchObject({ bots: null, failed: true }));
     yield* app.until(() => expect([...rows.values()]).toEqual(["null", "null"]));
+  }).pipe(Effect.scoped),
+);
+
+it.live("hides the bots of an ended access, whatever error is shown, and keeps none again", () =>
+  Effect.gen(function* () {
+    const rows = yield* kept();
+    const app = yield* launch(rows);
+    yield* app.connect;
+    yield* Queue.offer(app.lists, snapshot(bot("ada")));
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: ["ada"], kept: false }));
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => setEnvironmentAccessEnded(ONE, true)),
+      () => Effect.sync(() => setEnvironmentAccessEnded(ONE, false)),
+    );
+    rows.clear();
+    yield* app.setPhase({
+      phase: "blocked",
+      lastFailure: new ConnectionBlockedError({ reason: "unsupported", detail: "too old" }),
+    });
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: null, failed: true }));
+    // A list still on its way when the access ended.
+    yield* Queue.offer(app.lists, snapshot(bot("ada"), bot("bob")));
+    yield* app.until(() => expect(Queue.sizeUnsafe(app.lists)).toBe(0));
+    yield* Effect.yieldNow;
+    expect(app.read().bots).toBeNull();
+    expect(rows.size).toBe(0);
+
+    // Paired again: what was kept before stays gone until the server sends its list.
+    setEnvironmentAccessEnded(ONE, false);
+    yield* app.setPhase({ phase: "connected", lastFailure: null });
+    yield* Queue.offer(app.lists, snapshot(bot("eve")));
+    yield* Queue.offer(app.layouts, order("eve"));
+    yield* app.until(() => expect(app.read().bots).toEqual(["eve"]));
+  }).pipe(Effect.scoped),
+);
+
+it.live("keeps the last bots of a machine that went away", () =>
+  Effect.gen(function* () {
+    const app = yield* launch(yield* kept());
+    yield* app.connect;
+    yield* Queue.offer(app.lists, snapshot(bot("ada")));
+    yield* app.until(() => expect(app.read().kept).toBe(false));
+    yield* app.setPhase({ phase: "offline" });
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: ["ada"], live: false }));
   }).pipe(Effect.scoped),
 );

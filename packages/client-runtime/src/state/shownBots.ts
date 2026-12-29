@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { emptyWhileAccessEnded } from "../connection/endedAccess.ts";
 import type { SupervisorConnectionState } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -83,6 +84,16 @@ const accessRefused = (state: SupervisorConnectionState | undefined) =>
   state?.phase === "blocked" &&
   (state.lastFailure?.reason === "authentication" || state.lastFailure?.reason === "permission");
 
+// The connection can be blocked with another address's error, which hides that access ended.
+const accessEnded = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    Stream.concat(Stream.succeed(false), Stream.never).pipe(
+      emptyWhileAccessEnded(environmentId, true),
+    ),
+    { initialValue: false },
+  ),
+);
+
 type Target = { readonly environmentId: EnvironmentId; readonly input: Record<string, never> };
 
 /**
@@ -111,6 +122,7 @@ export function createShownBotsAtomFamily<R, E, E1, E2>(
   const refused = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
       if (get(signedOut(environmentId)) || get(phase(environmentId)) === "refused") return true;
+      if (AsyncResult.getOrElse(get(accessEnded(environmentId)), () => false)) return true;
       const list = get(subscriptions.list({ environmentId, input: {} }));
       return AsyncResult.isFailure(list) && isAuthorizationFailure(list.cause);
     }),

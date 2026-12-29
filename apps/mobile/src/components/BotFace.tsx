@@ -1,8 +1,9 @@
 import type { BotMood } from "@yunoo/client-runtime/state/botStatus";
-import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { View } from "react-native";
 
-import { useAssetUrlState } from "../state/assets";
+import { useBotPhotoUrl } from "../state/assets";
 import { Bouille } from "./Bouille";
 
 /**
@@ -11,7 +12,7 @@ import { Bouille } from "./Bouille";
  */
 export function BotFace(props: {
   readonly environmentId: EnvironmentId;
-  readonly bot: Bot;
+  readonly bot: ShownBot;
   readonly mood: BotMood;
   readonly size: number;
   readonly still?: boolean;
@@ -26,11 +27,7 @@ export function BotFace(props: {
     ...(tappable === undefined ? {} : { tappable }),
   };
   const { picture } = bot;
-  const photo = useAssetUrlState(
-    props.environmentId,
-    picture.kind === "image" ? { _tag: "bot-avatar", botId: bot.id } : null,
-    bot.updatedAt,
-  );
+  const photo = useBotPhotoUrl(props.environmentId, bot);
   if (picture.kind === "yunoo") {
     return (
       <Bouille
@@ -43,14 +40,14 @@ export function BotFace(props: {
       />
     );
   }
-  return photo._tag === "Success" ? (
+  return photo !== null ? (
     <Bouille
       color="#000000"
       accessory="glasses"
       identity={bot.id}
       state={mood}
       size={size}
-      imageUri={photo.url}
+      imageUri={photo}
       {...motion}
     />
   ) : (

@@ -1,12 +1,12 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { type BotTask, type BotThread, botTasks } from "@yunoo/client-runtime/state/botStatus";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
-import type { Bot, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
+import type { BotId, EnvironmentId } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
 import { useEffect, useReducer } from "react";
 
-import * as Runtime from "../lib/runtime";
-import { type BotCacheRecord, cachedBotsAtom, saveBotCache } from "./bot-cache";
+import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import {
   type BotDirectory,
   buildBotDirectory,
@@ -19,39 +19,10 @@ import {
   resolveBotLookup,
   threadsWithoutBot,
 } from "./bot-directory.logic";
-import { botEnvironment } from "./bots";
+import { shownBotsAtom } from "./bots";
 import { useConnectionsReady } from "./workspace";
 import { environmentPresentations } from "./presentation";
 import { environmentThreadShells } from "./threads";
-
-interface LiveBots {
-  readonly bots: ReadonlyArray<Bot> | null;
-  readonly layout: BotLayout | null;
-}
-
-const NO_LIVE_BOTS: LiveBots = { bots: null, layout: null };
-
-/**
- * What the server last sent of one environment's bots. A subscription that lost its connection
- * keeps its last success, so this holds while the machine is away.
- */
-const liveBotsAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get): LiveBots => {
-    const bots = AsyncResult.getOrElse(
-      get(botEnvironment.list({ environmentId, input: {} })),
-      () => null,
-    );
-    if (bots === null) return NO_LIVE_BOTS;
-    const layout = AsyncResult.getOrElse(
-      get(botEnvironment.layout({ environmentId, input: {} })),
-      () => null,
-    );
-    return { bots, layout };
-  }).pipe(
-    Atom.withEquality<LiveBots>((a, b) => a.bots === b.bots && a.layout === b.layout),
-    Atom.withLabel(`mobile-live-bots:${environmentId}`),
-  ),
-);
 
 const sameEnvironments = (
   a: ReadonlyArray<DirectoryEnvironment>,
@@ -72,25 +43,21 @@ const sameEnvironments = (
     );
   });
 
-/** The enabled environments in the order of the catalog, each with its bots, live or cached. */
+/** The enabled environments in the order of the catalog, each with its bots, live or kept. */
 export const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment> =>
   [...get(environmentPresentations.presentationsAtom)].flatMap(([environmentId, presentation]) => {
     if (!presentation.entry.enabled) return [];
-    const live = get(liveBotsAtom(environmentId));
-    // Until the server has sent the list and the layout, the saved ones stand in, so the order holds.
-    const cached =
-      live.bots === null || live.layout === null
-        ? AsyncResult.getOrElse(get(cachedBotsAtom(environmentId)), () => null)
-        : null;
+    const { bots, layout, kept, failed } = get(shownBotsAtom(environmentId));
     return [
       {
         environmentId,
         label: presentation.entry.target.label,
-        bots: live.bots ?? cached?.bots ?? null,
-        layout: live.layout ?? cached?.layout ?? null,
+        bots,
+        layout,
         offline: presentation.connection.phase !== "connected",
-        away: isEnvironmentAway(presentation.connection.phase),
-        fromCache: live.bots === null && cached !== null,
+        // A server that refuses its bots will not send them either: nothing is left to wait for.
+        away: failed || isEnvironmentAway(presentation.connection.phase),
+        fromCache: kept,
       },
     ];
   }),
@@ -99,48 +66,24 @@ export const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvir
   Atom.withLabel("mobile-bot-environments"),
 );
 
-/**
- * What to save for an environment: the live list with the live layout, or with the saved one
- * while the layout has not arrived, so an earlier order is not lost. Null until the list is here
- * and the saved record has loaded.
- */
-const botRecordToSaveAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get): BotCacheRecord | null => {
-    const { bots, layout } = get(liveBotsAtom(environmentId));
-    if (bots === null) return null;
-    if (layout !== null) return { bots, layout };
-    const saved = get(cachedBotsAtom(environmentId));
-    return saved._tag === "Initial"
-      ? null
-      : { bots, layout: AsyncResult.getOrElse(saved, () => null)?.layout ?? null };
-  }).pipe(
-    Atom.withEquality<BotCacheRecord | null>(
-      (a, b) => a === b || (a !== null && b !== null && a.bots === b.bots && a.layout === b.layout),
-    ),
-  ),
-);
-
-const botEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
-  get(botEnvironmentsAtom).map((environment) => environment.environmentId),
-).pipe(
-  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
-    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
-  ),
-);
-
-/** Saves each environment's bots as they arrive, for the next start while the machine is away. */
-const botCacheWriterAtom = Atom.make((get) => {
-  for (const environmentId of get(botEnvironmentIdsAtom)) {
-    get.subscribe(
-      botRecordToSaveAtom(environmentId),
-      (record) => {
-        if (record !== null) void Runtime.runtime.runPromise(saveBotCache(environmentId, record));
-      },
-      { immediate: true },
-    );
-  }
+/** Drops the photo this device kept of a bot once the bot shows a drawn character instead. */
+const botPhotoCleanupAtom = Atom.make((get) => {
+  get.subscribe(
+    botEnvironmentsAtom,
+    (environments) => {
+      for (const { environmentId, bots, fromCache } of environments) {
+        if (fromCache) continue;
+        for (const bot of bots ?? []) {
+          if (bot.picture.kind !== "image") {
+            projectFaviconDatabaseCache.forgetBotPhoto({ environmentId, botId: bot.id });
+          }
+        }
+      }
+    },
+    { immediate: true },
+  );
   return null;
-}).pipe(Atom.withLabel("mobile-bot-cache-writer"));
+}).pipe(Atom.withLabel("mobile-bot-photo-cleanup"));
 
 // The tick keys the compiler's cache: a zero-argument Date.now() would be read once and kept.
 const readClock = (_tick: number) => Date.now();
@@ -161,10 +104,9 @@ function useAtLapse<T>(build: (now: number) => T, lapsesAt: (value: T) => number
 
 /**
  * The bots of the chosen environment (null: all), grouped and ordered as on the desktop.
- * Mounting it also keeps the bots of every environment saved for an offline start.
  */
 export function useBotDirectory(selection: EnvironmentId | null): BotDirectory {
-  useAtomMount(botCacheWriterAtom);
+  useAtomMount(botPhotoCleanupAtom);
   const environments = useAtomValue(botEnvironmentsAtom);
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   return useAtLapse(
@@ -199,10 +141,10 @@ export function useBot(environmentId: EnvironmentId, botId: BotId): DirectoryBot
   );
 }
 
-const NO_BOTS: ReadonlyArray<Bot> = [];
+const NO_BOTS: ReadonlyArray<ShownBot> = [];
 
 /** One environment's bots, live or saved; none until they are here. */
-export function useEnvironmentBots(environmentId: EnvironmentId): ReadonlyArray<Bot> {
+export function useEnvironmentBots(environmentId: EnvironmentId): ReadonlyArray<ShownBot> {
   const environments = useAtomValue(botEnvironmentsAtom);
   return environments.find((entry) => entry.environmentId === environmentId)?.bots ?? NO_BOTS;
 }
