@@ -1,7 +1,7 @@
 import {
   type AutomationWaits,
-  type EnvironmentAutomationRun,
   heldAutomationRuns,
+  isSameHeldRuns,
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -172,24 +172,19 @@ const waitingApprovalsAtom = Atom.make((get) => {
   return waiting;
 }).pipe(Atom.withLabel("web-automations-waiting"));
 
-/** The runs that wait for their owner. The list moves with every step of every run. */
-const heldRunsAtom = Atom.make((get) => {
+/** The runs that wait for their owner, on the servers whose live list is read. */
+const heldRunsAtom = Atom.make((get): AutomationWaits["runs"] => {
   const configs = get(environmentPresentations.serverConfigsAtom);
-  return get(environmentSummaries.connectedEnvironmentIdsAtom).flatMap((environmentId) => {
-    if (configs.get(environmentId)?.settings.automationsEnabled !== true) return [];
-    const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
-    const runs = AsyncResult.getOrElse(live, () => null)?.runs ?? [];
-    return heldAutomationRuns(runs).map((run) => ({ environmentId, run }));
-  });
+  return new Map(
+    get(environmentSummaries.connectedEnvironmentIdsAtom).flatMap((environmentId) => {
+      if (configs.get(environmentId)?.settings.automationsEnabled !== true) return [];
+      const live = get(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+      const snapshot = AsyncResult.getOrElse(live, () => null);
+      return snapshot === null ? [] : [[environmentId, heldAutomationRuns(snapshot.runs)] as const];
+    }),
+  );
 }).pipe(
-  Atom.withEquality<ReadonlyArray<EnvironmentAutomationRun>>(
-    (left, right) =>
-      left.length === right.length &&
-      left.every(
-        ({ environmentId, run }, index) =>
-          environmentId === right[index]?.environmentId && run === right[index].run,
-      ),
-  ),
+  Atom.withEquality<AutomationWaits["runs"]>(isSameHeldRuns),
   Atom.withLabel("web-automations-held-runs"),
 );
 

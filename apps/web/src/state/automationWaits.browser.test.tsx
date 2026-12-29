@@ -46,24 +46,24 @@ const snapshot: WorkflowRunsSnapshot = {
 
 function Probe() {
   const { runs } = useAutomationWaits();
-  return <p>{runs.map((each) => `${each.environmentId}/${each.run.runId}`).join(", ")}</p>;
+  return (
+    <p>{[...runs].map(([id, held]) => `${id}: ${held.map((run) => run.runId).join(", ")}`)}</p>
+  );
 }
 
 it.each([
-  ["on", true, "laptop/asks, laptop/blocked"],
-  ["off", false, ""],
+  ["on", true, AsyncResult.success(snapshot), "laptop: asks, blocked"],
+  ["on, with no list yet", true, AsyncResult.initial<WorkflowRunsSnapshot>(true), ""],
+  ["off", false, AsyncResult.success(snapshot), ""],
 ])(
   "reads the runs that wait for their owner from the live list: automations %s",
-  async (_name, automationsEnabled, said) => {
+  async (_name, automationsEnabled, live, said) => {
     const config = { settings: { automationsEnabled } } as ServerConfig;
     const registry = AtomRegistry.make({
       initialValues: [
         [environmentSummaries.connectedEnvironmentIdsAtom, [LAPTOP]],
         [environmentPresentations.serverConfigsAtom, new Map([[LAPTOP, config]])],
-        [
-          serverEnvironment.workflowsLive({ environmentId: LAPTOP, input: {} }),
-          AsyncResult.success(snapshot),
-        ],
+        [serverEnvironment.workflowsLive({ environmentId: LAPTOP, input: {} }), live],
       ],
     });
     await using screen = await render(
