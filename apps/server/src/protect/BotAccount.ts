@@ -159,10 +159,12 @@ export class BotAccount extends Context.Service<
       readonly name: string;
       readonly args: ReadonlyArray<string>;
       readonly env: NodeJS.ProcessEnv | undefined;
+      /** Other threads work in it too: it ends with its session, never with this thread. */
+      readonly shared?: boolean | undefined;
     }) => BotLaunch | undefined;
     /** Kills what is left of a run under the bots' account. False for a run that is not one. */
     readonly stop: (unit: string) => Effect.Effect<boolean>;
-    /** Kills the thread's run under the bots' account. False when it has none. */
+    /** Kills the thread's own run under the bots' account. False when it has none. */
     readonly kill: (threadId: string) => Effect.Effect<boolean>;
     /** Kills what a session started under the bots' account, and nothing another session runs. */
     readonly killSession: (providerSessionId: string) => Effect.Effect<void>;
@@ -802,12 +804,13 @@ export const make = Effect.gen(function* () {
       Effect.map(Option.isSome),
       Effect.orElseSucceed(() => true),
     ),
-    launch: ({ threadId, name, args, env }) => {
+    launch: ({ threadId, name, args, env, shared }) => {
       const state = threadId === undefined ? undefined : botsState(threadId);
       if (state === undefined || threadId === undefined || !isBotsAgent(name)) return undefined;
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       runs.set(unit, state);
-      runByThread.set(threadId, unit);
+      if (shared === true) runByThread.delete(threadId);
+      else runByThread.set(threadId, unit);
       const session = sessionByThread.get(threadId);
       if (session !== undefined) {
         runsBySession.set(session, new Set([...(runsBySession.get(session) ?? []), unit]));
