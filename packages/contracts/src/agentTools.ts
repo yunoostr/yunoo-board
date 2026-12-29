@@ -361,6 +361,8 @@ export type AgentMcpServers = typeof AgentMcpServers.Type;
 export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
   const base =
     name
+      .normalize("NFD")
+      .replace(/\p{M}+/gu, "")
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^[^a-z]+/, "")

@@ -237,7 +237,8 @@ function ServerConnection(props: {
       </h2>
       <div className="flex min-h-18 flex-col justify-center gap-1 border-b py-3 text-sm">
         <span className="truncate font-mono text-xs">{mcpServerSummary(config.transport)}</span>
-        <span role="status" className="text-muted-foreground">
+        {/* Two lines where the longest note needs them, so that the end of a check moves nothing. */}
+        <span role="status" className="min-h-[2lh] text-muted-foreground @4xl:min-h-0">
           {note}
         </span>
       </div>
@@ -411,7 +412,7 @@ export function ServerPage(props: { readonly name: string; readonly env: string 
         <p className="text-sm text-muted-foreground">
           <T>No computer is connected.</T>
         </p>
-      ) : server !== undefined && loaded ? (
+      ) : server !== undefined && loaded && view.loaded ? (
         <ServerBody
           key={`${environmentId} ${server.name}`}
           {...{ environmentId, server, view, bots }}

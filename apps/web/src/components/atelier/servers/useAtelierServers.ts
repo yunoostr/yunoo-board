@@ -11,7 +11,7 @@ import { useMessages } from "gt-react";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
-import { useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope, useEnvironmentSessionAnswered } from "~/state/session";
 import { mcpServerLabel } from "../../settings/McpServerDialog";
 import { useMcpServerAccessKnown } from "../../settings/useMcpServerTry";
 
@@ -63,12 +63,14 @@ export function useAtelierServers(environmentId: EnvironmentId | null) {
     serverEnvironment.mcpGatewaySignInStart.permissionAtom(environmentId ?? NO_ENVIRONMENT),
   );
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const answered = useEnvironmentSessionAnswered(environmentId);
   const policy = useManagedPolicy(environmentId ?? NO_ENVIRONMENT);
   const statuses = new Map(gateway.data?.servers.map((server) => [server.name, server]));
   return {
     /** False on an environment that can't keep a server for some bots: Settings still has them. */
     known,
-    loaded: settings !== null,
+    /** With what this session may do, so that no button comes after the rest. */
+    loaded: settings !== null && answered,
     configs,
     servers: known
       ? Object.entries(configs)

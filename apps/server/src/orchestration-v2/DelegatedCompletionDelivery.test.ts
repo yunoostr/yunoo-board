@@ -8,6 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
 import {
+  BotNotFoundError,
   CheckpointId,
   CommandId,
   EventId,
@@ -62,6 +63,12 @@ import * as ProviderContinuationRequests from "@yunoo/provider-core/server/Provi
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
 
+/** No bot exists here: a thread that names one goes on as a plain thread. */
+const layerNoBots = Layer.mock(Bots.Bots)({
+  get: (id) => Effect.fail(new BotNotFoundError({ id })),
+  noteUnplanned: () => Effect.void,
+  skillDraftThread: () => Effect.succeed(null),
+});
 const layerPlatformTest = Layer.merge(
   Layer.mergeAll(NodeServices.layer, NodeCrypto.layer),
   Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
@@ -157,7 +164,8 @@ const layerTest = Layer.mergeAll(
     }),
   ),
   Layer.provide(McpSessionRegistryTestkit.layer),
-  Layer.provide(Layer.mergeAll(McpProviderSessions.layer, Layer.mock(Bots.Bots)({}))),
+  Layer.provide(McpProviderSessions.layer),
+  Layer.provide(layerNoBots),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   Layer.provide(layerServerConfig),
