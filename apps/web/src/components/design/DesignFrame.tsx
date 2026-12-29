@@ -40,7 +40,9 @@ export const DesignFrame = memo(function DesignFrame({
   return (
     <div
       data-design-frame={element.id}
-      className="absolute shadow-md contain-strict"
+      // No `contain`: with a page's worth of frames in view, the browser then sorts them all into
+      // layers at each step of a gesture, four times slower.
+      className="absolute shadow-md"
       style={{
         left: x,
         top: y,

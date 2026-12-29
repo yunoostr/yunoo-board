@@ -39,3 +39,22 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
+
+## On the screen
+
+The canvas is plain HTML and CSS, in
+[`apps/web/src/components/design`](../../apps/web/src/components/design). It uses no drawing library.
+
+- **Moving the view renders nothing.** The camera lives outside React and sets one CSS transform. A
+  frame is drawn again only when its element object changes, so `followDesign` keeps the object of
+  everything that did not. A test holds this.
+- **The layer of a gesture ends with it.** `will-change` makes panning cheap and leaves what is
+  enlarged blurred, so it is removed once the view stands still.
+- **Every clip, `contain` or transform on an element costs at each step of a gesture**, because the
+  browser sorts them all into layers. Put none on what a page holds by the hundred.
+- **Names, outlines and sizes sit in a second layer**, in screen pixels at every zoom.
+- **Where each page is looked at is kept on the device**, never in the file: two people would fight
+  over one position. A full or unreadable storage costs only that position.
+- **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
+  someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
+  refused and says so.

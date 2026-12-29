@@ -1538,7 +1538,7 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
-  const designState = designAvailability(serverConfig ?? null);
+  const designState = designAvailability(serverConfig);
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null

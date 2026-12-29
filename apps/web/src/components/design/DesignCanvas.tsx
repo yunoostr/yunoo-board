@@ -42,6 +42,10 @@ export type DesignTool = "select" | "hand" | "frame";
 const SLIP = 4;
 /** What a click with the frame tool draws. */
 const CLICKED_SIDE = 100;
+/** A narrower frame shows no name: there is no room to read it. In pixels on screen. */
+const NAMED_WIDTH = 48;
+/** The view zooms this much before what is drawn is chosen again. */
+const ZOOM_SLACK = 1.5;
 /** One turn of a mouse wheel zooms no more than this, whatever the mouse says. */
 const WHEEL_STEP = 25;
 
@@ -85,7 +89,7 @@ export function DesignCanvas({
   const pointers = useRef(new Map<number, DesignPoint>());
   const gesture = useRef<Gesture | null>(null);
   /** The part of the page whose frames are in the DOM: more than is seen, so a pan finds them. */
-  const [region, setRegion] = useState<DesignRect | null>(null);
+  const [region, setRegion] = useState<(DesignRect & { readonly zoom: number }) | null>(null);
   const [drawing, setDrawing] = useState<DesignRect | null>(null);
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -123,8 +127,11 @@ export function DesignCanvas({
       const x = snap(size.width / 2 - view.x * view.zoom);
       const y = snap(size.height / 2 - view.y * view.zoom);
       world.current.style.transform = `translate(${x}px, ${y}px) scale(${view.zoom})`;
-      // A layer of its own moves cheaply but stays blurred when zoomed, so it lasts as the gesture does.
-      world.current.style.willChange = camera.isMoving() ? "transform" : "";
+      // Layers of their own move cheaply but stay blurred when zoomed, so they last as the gesture
+      // does. Both, or the browser sorts everything into layers again at each step.
+      const willChange = camera.isMoving() ? "transform" : "";
+      world.current.style.willChange = willChange;
+      overlay.current.style.willChange = willChange;
       overlay.current.style.transform = `translate(${x}px, ${y}px)`;
       overlay.current.style.setProperty("--design-zoom", String(view.zoom));
       const seen = visibleRect(view, size);
@@ -132,8 +139,11 @@ export function DesignCanvas({
         const isEnough =
           known !== null &&
           contains(known, seen) &&
-          (camera.isMoving() || known.width <= seen.width * 6);
-        return isEnough ? known : grown(seen, seen.width, seen.height);
+          view.zoom < known.zoom * ZOOM_SLACK &&
+          view.zoom > known.zoom / ZOOM_SLACK;
+        return isEnough
+          ? known
+          : { ...grown(seen, seen.width / 2, seen.height / 2), zoom: view.zoom };
       });
     };
     follow();
@@ -260,6 +270,8 @@ export function DesignCanvas({
     region === null
       ? []
       : frames.filter((frame) => touches(region, rectOf(frame)) || frame.id === selected?.id);
+  const named =
+    region === null ? [] : shown.filter((f) => rectOf(f).width * region.zoom >= NAMED_WIDTH);
   const outline = drawing ?? (selected === null ? null : rectOf(selected));
   return (
     // Focusable, so its keys work, and an application, so what is typed stays here.
@@ -305,7 +317,7 @@ export function DesignCanvas({
       </div>
       {/* In screen pixels at any zoom, so names and outlines stay sharp and of one size. */}
       <div ref={overlay} className="absolute top-0 left-0 size-0">
-        {shown.map((frame) => (
+        {named.map((frame) => (
           <FrameLabel
             key={frame.id}
             frame={frame}
@@ -364,10 +376,10 @@ function FrameLabel({
       // The pointer is the canvas's: this is for the keyboard.
       onClick={() => onSelect(frame.id)}
       className={cn(
-        "-translate-y-full absolute flex items-center gap-1.5 rounded-sm pb-1.5 text-start text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "absolute flex items-center gap-1.5 rounded-sm pb-1.5 text-start text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         isSelected ? "text-primary" : "text-foreground/80",
       )}
-      style={{ left: zoomed(rect.x), top: zoomed(rect.y), maxWidth: zoomed(rect.width) }}
+      style={{ left: zoomed(rect.x), bottom: zoomed(-rect.y), maxWidth: zoomed(rect.width) }}
     >
       {createElement(presetIcon(preset), { className: "size-3.5 shrink-0" })}
       <span className="truncate">{typeof name === "string" && name !== "" ? name : gt`Frame`}</span>

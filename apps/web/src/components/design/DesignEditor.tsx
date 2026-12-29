@@ -254,12 +254,15 @@ export function DesignEditor({
           <PopoverTrigger
             render={<Button size="sm" variant="ghost" className="min-w-0 shrink" />}
             disabled={page === null}
+            aria-label={page === null ? gt`Pages` : undefined}
           >
-            {/* Kept as tall and as wide while the file loads. */}
-            <span className="min-w-12 truncate text-start">
-              {page === null ? "" : (pageName(page) ?? gt`Untitled`)}
-            </span>
-            <ChevronDownIcon />
+            {/* Empty while the file loads: the arrow would move once the name is there. */}
+            {page === null ? null : (
+              <>
+                <span className="truncate">{pageName(page) ?? gt`Untitled`}</span>
+                <ChevronDownIcon />
+              </>
+            )}
           </PopoverTrigger>
           <PopoverPopup align="start" padding="none" width="sm">
             <DesignPages {...pagesProps} />
@@ -486,15 +489,20 @@ function ZoomMenu({
   const locale = useFormattingLocale();
   const zoom = useSyncExternalStore(
     camera?.subscribe ?? noStore,
-    () => Math.round((camera?.get()?.zoom ?? 1) * 100) / 100,
+    // Null while the file loads: any number there would be replaced a moment later.
+    () => {
+      const view = camera?.get() ?? null;
+      return view === null ? null : Math.round(view.zoom * 100) / 100;
+    },
   );
-  const text = new Intl.NumberFormat(locale, { style: "percent" }).format(zoom);
+  const text =
+    zoom === null ? "" : new Intl.NumberFormat(locale, { style: "percent" }).format(zoom);
   return (
     <Menu>
       <MenuTrigger
         render={<Button size="sm" variant="ghost-muted" aria-label={gt`Zoom, ${{ zoom: text }}`} />}
       >
-        <span className="min-w-9 text-end tabular-nums">{text}</span>
+        <span className="min-w-12 text-end tabular-nums">{text}</span>
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end" finalFocus={focusAfter}>

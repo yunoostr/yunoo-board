@@ -36,7 +36,13 @@ export const DESIGN_PRESETS: ReadonlyArray<{
     id: "screens",
     title: msg("Screens"),
     presets: [
-      { id: "desktop", label: msg("Desktop"), icon: MonitorIcon, width: 1440, height: 900 },
+      {
+        id: "desktop",
+        label: msg({ context: "screen format" })`Desktop`,
+        icon: MonitorIcon,
+        width: 1440,
+        height: 900,
+      },
       { id: "tablet", label: msg("Tablet"), icon: TabletIcon, width: 1112, height: 900 },
       { id: "phone", label: msg("Phone"), icon: SmartphoneIcon, width: 390, height: 844 },
       { id: "watch", label: msg("Watch"), icon: WatchIcon, width: 205, height: 251 },
