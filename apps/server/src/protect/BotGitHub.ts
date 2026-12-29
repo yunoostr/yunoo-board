@@ -1,9 +1,11 @@
+// @effect-diagnostics nodeBuiltinImport:off - Hashes the keys the bots are given.
 /**
  * The bots' own sign-in to GitHub, one for all of them. The key is in one place, gh's in the bots'
- * home, where git and gh ask for it each time they need it: taking it back reaches threads already
- * open. gh takes back the keys it asked for itself; a pasted one passes through this process, on its
- * way to GitHub, to be revoked.
+ * home, where git and gh ask for it each time: taking it back reaches threads already open. Yunoo
+ * says a key has ended only when GitHub refuses it here and it is the one the owner gave.
  */
+import * as NodeCrypto from "node:crypto";
+
 import {
   type BotsSignIn,
   BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
@@ -18,6 +20,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -62,7 +65,7 @@ const METHODS: ReadonlyArray<ProviderAuthMethod> = [
 type Runner = ProcessRunner.ProcessRunner["Service"];
 
 /** The last line the script prints; none when it did not run to its end. */
-const ask = (runner: Runner, account: string, action: "state" | "logout" | "forget") =>
+const ask = (runner: Runner, account: string, action: "state" | "key" | "logout" | "forget") =>
   runner.run({ ...asBots(account, BOT_GITHUB_SCRIPT, [action, PATH]), timeout: "2 minutes" }).pipe(
     // Neither the output nor the cause goes further: a key may stand in them.
     Effect.option,
@@ -112,49 +115,110 @@ export const makeGitHubState = Effect.fn("protect.makeGitHubState")(function* (
   };
 });
 
-/** Asks GitHub to revoke `key`, then whether it still takes it: true only once it refuses it. */
+const GivenKey = Schema.Struct({
+  sha256: Schema.String,
+  /** How it was given: which page of GitHub ends it. */
+  kind: Schema.Literals(["account", "token"]),
+});
+type GivenKey = typeof GivenKey.Type;
+const KeyRecord = Schema.fromJsonString(Schema.Struct({ keys: Schema.Array(GivenKey) }));
+const decodeKeyRecord = Schema.decodeEffect(KeyRecord);
+const encodeKeyRecord = Schema.encodeEffect(KeyRecord);
+/** In the owner's state folder, where bots can't write. */
+export const GITHUB_KEYS_FILE = "bot-github-keys.json";
+/** Stands for a record that can't be read: a key of either kind may have been given. */
+const UNREADABLE: ReadonlyArray<GivenKey> = [
+  { sha256: "unreadable", kind: "account" },
+  { sha256: "unreadable", kind: "token" },
+];
+
+/**
+ * The keys the bots were given that GitHub isn't known to refuse yet: a hash of each, never the key.
+ * `read` gives null for no file.
+ */
+export const makeGitHubKeys = <E1, E2>(file: {
+  readonly read: Effect.Effect<string | null, E1>;
+  readonly write: (text: string) => Effect.Effect<void, E2>;
+}) => ({
+  read: file.read.pipe(
+    Effect.flatMap((text) =>
+      text === null
+        ? Effect.succeed([])
+        : decodeKeyRecord(text).pipe(Effect.map(({ keys }) => keys)),
+    ),
+    Effect.orElseSucceed(() => UNREADABLE),
+  ),
+  // Left as it was, it only makes Yunoo say less than it could.
+  write: (keys: ReadonlyArray<GivenKey>) =>
+    encodeKeyRecord({ keys }).pipe(Effect.flatMap(file.write), Effect.ignore),
+});
+interface GitHubKeys {
+  readonly read: Effect.Effect<ReadonlyArray<GivenKey>>;
+  readonly write: (keys: ReadonlyArray<GivenKey>) => Effect.Effect<void>;
+}
+
+/** gh gives a browser sign-in's keys this start. */
+const givenKey = (key: string): GivenKey => ({
+  sha256: NodeCrypto.createHash("sha256").update(key).digest("hex"),
+  kind: key.startsWith("gho_") ? "account" : "token",
+});
+const without = (keys: ReadonlyArray<GivenKey>, { sha256 }: GivenKey) =>
+  keys.filter((key) => key.sha256 !== sha256);
+
+const gitHubClient = Effect.map(HttpClient.HttpClient, (client) =>
+  client.pipe(
+    HttpClient.mapRequest(
+      HttpClientRequest.setHeaders({
+        accept: "application/vnd.github+json",
+        "user-agent": "yunoo",
+      }),
+    ),
+  ),
+);
+/** Asks GitHub to revoke a token, which it takes without saying whether it did, nor when. */
 const revoke = Effect.fn("protect.revokeGitHubToken")(
   function* (key: string) {
-    const client = (yield* HttpClient.HttpClient).pipe(
-      HttpClient.mapRequest(
-        HttpClientRequest.setHeaders({
-          accept: "application/vnd.github+json",
-          "user-agent": "yunoo",
-        }),
-      ),
-    );
     const asked = HttpClientRequest.post(`${API}/credentials/revoke`).pipe(
       HttpClientRequest.bodyJsonUnsafe({ credentials: [key] }),
     );
+    yield* (yield* gitHubClient).execute(asked);
+  },
+  Effect.timeout("10 seconds"),
+  // Not logged: the key stands in the request.
+  Effect.option,
+);
+/** Whether GitHub refuses `key`, asked from here, `again` times a second apart while it doesn't. */
+const isRefused = Effect.fn("protect.isGitHubKeyRefused")(
+  function* (key: string, again: number) {
     const used = HttpClientRequest.get(`${API}/user`).pipe(HttpClientRequest.bearerToken(key));
-    yield* client.execute(asked);
-    // GitHub takes the request without saying whether it did it, nor when.
-    const { status } = yield* client.execute(used).pipe(
+    const { status } = yield* (yield* gitHubClient).execute(used).pipe(
       Effect.repeat({
         until: ({ status }) => status === 401,
         schedule: Schedule.spaced("1 second"),
-        times: 10,
+        times: again,
       }),
     );
     return status === 401;
   },
-  Effect.timeout("25 seconds"),
+  Effect.timeout("20 seconds"),
   // Not logged: the key stands in the request.
   Effect.orElseSucceed(() => false),
 );
 
-const NOT_CONFIRMED =
-  "The bots no longer have their GitHub key, but GitHub did not confirm that it stopped working: whoever kept a copy could still use it.";
-/** Where the owner ends a key GitHub did not say it revoked. */
+/** Where the owner ends a key GitHub isn't known to refuse. */
 const byHand = {
-  account: `${NOT_CONFIRMED} To be sure, revoke "GitHub CLI" at https://github.com/settings/applications: that also signs out every GitHub CLI you use with this account.`,
-  token: `${NOT_CONFIRMED} To be sure, delete the token at https://github.com/settings/personal-access-tokens.`,
+  account:
+    'revoke "GitHub CLI" at https://github.com/settings/applications, which also signs out every GitHub CLI you use with this account',
+  token: "delete the token at https://github.com/settings/personal-access-tokens",
 };
+const mayStillWork = (why: string, kinds: ReadonlyArray<GivenKey["kind"]>) =>
+  `The bots no longer have a GitHub key, but one they were given may still work, for whoever kept a copy: ${why}. To be sure, unless you already did, ${[...new Set(kinds)].map((kind) => byHand[kind]).join(", and ")}.`;
 
 /** What `--off` says when the bots' account did not sign out by itself. */
 export const GITHUB_NOT_ASKED =
   "The bots' GitHub key, if they had one, could not be taken back at GitHub, and may still work. Look at https://github.com/settings/applications and https://github.com/settings/personal-access-tokens.";
 
+const KEY = /^key (\S+)$/;
 /**
  * Takes the bots' key back, at GitHub first, then from their home whatever GitHub answers. Gives
  * what to tell the owner; none when the bots' account did not do it, or not to the end.
@@ -162,18 +226,51 @@ export const GITHUB_NOT_ASKED =
 export const signOutOfGitHub = Effect.fn("protect.signOutOfGitHub")(function* (
   runner: Runner,
   account: string,
+  keys: GitHubKeys,
 ) {
-  const said = Option.getOrElse(yield* ask(runner, account, "logout"), () => "");
-  if (said === "out") return Option.some("The bots were not signed in to GitHub.");
-  const revoked = "The bots are signed out of GitHub, and GitHub no longer takes their key.";
-  if (said === "revoked") return Option.some(revoked);
-  if (said === "unconfirmed") return Option.some(byHand.account);
-  const key = /^key (\S+)$/.exec(said)?.[1];
+  const said = Option.getOrElse(yield* ask(runner, account, "key"), () => "");
+  const given = yield* keys.read;
+  if (said === "out") {
+    return Option.some(
+      given.length === 0
+        ? "The bots have no sign-in to GitHub, and Yunoo has no record of a key they were given."
+        : mayStillWork(
+            "it was not in their account, so Yunoo could not end it",
+            given.map(({ kind }) => kind),
+          ),
+    );
+  }
+  const key = KEY.exec(said)?.[1];
   if (key === undefined) return Option.none();
-  const isRevoked = yield* revoke(key);
-  const forgotten = yield* ask(runner, account, "forget");
-  if (!Option.contains(forgotten, "out")) return Option.none();
-  return Option.some(isRevoked ? revoked : byHand.token);
+  const found = givenKey(key);
+  if (found.kind === "token") yield* revoke(key);
+  const left = yield* ask(runner, account, found.kind === "token" ? "forget" : "logout");
+  if (!Option.contains(left, "out")) return Option.none();
+  // Asked from here: what gh says in the bots' account is not proof, nor of this key.
+  const isEnded = yield* isRefused(key, 10);
+  const others = without(given, found);
+  yield* keys.write(isEnded ? others : [...others, found]);
+  if (!isEnded) {
+    return Option.some(
+      mayStillWork(
+        "GitHub did not confirm that it stopped working",
+        [...others, found].map(({ kind }) => kind),
+      ),
+    );
+  }
+  if (others.length > 0) {
+    return Option.some(
+      mayStillWork(
+        "it was not in their account, so Yunoo could not end it",
+        others.map(({ kind }) => kind),
+      ),
+    );
+  }
+  return Option.some(
+    given.length === 0
+      ? mayStillWork("Yunoo has no record of which key that was", ["account", "token"])
+      : "The bots are signed out of GitHub, and GitHub no longer takes their key.",
+  );
 });
 
 /** Why the script stopped before the bots were signed in, by what it said. */
@@ -190,16 +287,28 @@ const refusals: Readonly<Record<string, string>> = {
 export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (options: {
   readonly account: Effect.Effect<string, ProviderSetupError>;
   readonly runner: Runner;
+  readonly keys: GitHubKeys;
   /** A name for the processes of one sign-in, to stop them by. */
   readonly makeRun: () => string;
   readonly onChanged: Effect.Effect<void>;
 }) {
-  const { account, runner, onChanged } = options;
+  const { account, runner, keys, onChanged } = options;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const http = yield* HttpClient.HttpClient;
   const instanceId = BOTS_GITHUB_SIGN_IN_INSTANCE_ID;
   const failure = (operation: string, detail: string) =>
     new ProviderSetupError({ instanceId, operation, detail });
+
+  /** A key GitHub ended by itself, as it does with an expired one, needs nothing more. */
+  const noteEnded = Effect.fnUntraced(function* (user: string) {
+    const given = yield* keys.read;
+    if (given.length === 0) return;
+    const key = KEY.exec(Option.getOrElse(yield* ask(runner, user, "key"), () => ""))?.[1];
+    if (key === undefined) return;
+    const others = without(given, givenKey(key));
+    const isEnded = isRefused(key, 0).pipe(Effect.provideService(HttpClient.HttpClient, http));
+    if (others.length < given.length && (yield* isEnded)) yield* keys.write(others);
+  });
 
   const signIn = Effect.fnUntraced(function* (
     how: "web" | "token",
@@ -207,6 +316,7 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
     token?: string,
   ) {
     const user = yield* account;
+    yield* noteEnded(user);
     const run = options.makeRun();
     const started = asBots(user, BOT_GITHUB_SCRIPT, [how, PATH], { run });
     yield* Effect.addFinalizer(() => onChanged);
@@ -227,9 +337,21 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
       )
       .pipe(Effect.mapError(() => failed));
     let refused = false;
-    const [last] = yield* Effect.all(
+    let said = "";
+    yield* Effect.all(
       [
-        child.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runLast),
+        child.stdout.pipe(
+          Stream.decodeText(),
+          Stream.splitLines,
+          Stream.runForEach((line) => {
+            const key = /^given (\S+)$/.exec(line)?.[1];
+            if (key === undefined) return Effect.sync(() => void (said = line));
+            const given = givenKey(token ?? key);
+            return keys.read.pipe(
+              Effect.flatMap((before) => keys.write([...without(before, given), given])),
+            );
+          }),
+        ),
         child.stderr.pipe(
           Stream.decodeText(),
           Stream.splitLines,
@@ -250,7 +372,6 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
       { concurrency: "unbounded" },
     ).pipe(Effect.mapError(() => failed));
     yield* context.verifying;
-    const said = Option.getOrElse(last, () => "");
     if (SIGNED_IN.test(said)) return;
     const already = /^already (\S+)$/.exec(said)?.[1];
     if (already !== undefined) {
@@ -305,7 +426,7 @@ export const makeGitHubAuth = Effect.fn("protect.makeGitHubAuth")(function* (opt
     // As long as GitHub's code lasts.
     timeoutMs: Duration.toMillis("15 minutes"),
     logout: account.pipe(
-      Effect.flatMap((user) => signOutOfGitHub(runner, user)),
+      Effect.flatMap((user) => signOutOfGitHub(runner, user, keys)),
       Effect.provideService(HttpClient.HttpClient, http),
       Effect.ensuring(onChanged),
       Effect.flatMap(

@@ -62,12 +62,17 @@ const world = Effect.gen(function* () {
       const headers = { authorization: `Bearer ${key}` };
       return (await fetch(`${address}/user`, { headers })).status;
     });
+  const end = (key: string) =>
+    Effect.promise(() =>
+      fetch(`${address}/token`, { method: "DELETE", headers: { authorization: `Bearer ${key}` } }),
+    );
   const cut = Effect.promise(() => fetch(`${address}/down`));
   /** The key in the bots' home, or an empty text. */
   const key = sh("gh auth token || true").pipe(
     Effect.map((said) => (KEYS.test(said) ? said.trim() : "")),
   );
-  return { ...all, auth, repository, sh, signIn, giveToken, userStatus, cut, key };
+  const hosts = all.path.join(all.home, ".config/gh/hosts.yml");
+  return { ...all, auth, repository, sh, signIn, giveToken, userStatus, end, cut, key, hosts };
 });
 
 const COMMIT = "git commit -q --allow-empty -m work";
@@ -171,7 +176,7 @@ it.live("takes a token for chosen repositories, and has GitHub revoke it", () =>
     assert.include(out.message, "GitHub no longer takes their key");
     assert.equal(yield* key, "");
     assert.equal(yield* userStatus(TOKEN), 401);
-    assert.include((yield* auth.logout(Effect.void)).message, "were not signed in");
+    assert.include((yield* auth.logout(Effect.void)).message, "have no sign-in to GitHub");
     assert.notMatch(commands.join("\n") + JSON.stringify([refused, taken, again, out]), /FAKE/);
   }).pipe(Effect.scoped, provided),
 );
@@ -186,6 +191,61 @@ it.live("says a token may still work when GitHub doesn't revoke it, and keeps no
     assert.include(message, "https://github.com/settings/personal-access-tokens");
     assert.equal(yield* key, "");
     assert.equal(yield* userStatus(TOKEN), 200);
+  }).pipe(Effect.scoped, provided),
+);
+
+const APPLICATIONS = "https://github.com/settings/applications";
+const TOKENS = "https://github.com/settings/personal-access-tokens";
+const ENDED = "GitHub no longer takes their key";
+
+it.live("doesn't say the key it gave has ended when another took its place", () =>
+  Effect.gen(function* () {
+    const { auth, fs, hosts, key, signIn, stateDir, path, userStatus } = yield* world;
+    yield* signIn;
+    const given = yield* key;
+    const record = yield* fs.readFileString(path.join(stateDir, "bot-github-keys.json"));
+    assert.notMatch(record, KEYS);
+    yield* fs.writeFileString(hosts, `github.com:\n    oauth_token: ${TOKEN}\n`);
+    const { message } = yield* auth.logout(Effect.void);
+    assert.equal(yield* userStatus(TOKEN), 401);
+    assert.equal(yield* userStatus(given), 200);
+    assert.notInclude(message, ENDED);
+    assert.include(message, "may still work");
+    assert.include(message, APPLICATIONS);
+    // Nor later, even once the key of another sign-in has ended.
+    assert.equal((yield* signIn).phase, "succeeded");
+    const later = yield* auth.logout(Effect.void);
+    assert.notInclude(later.message, ENDED);
+    assert.include(later.message, APPLICATIONS);
+  }).pipe(Effect.scoped, provided),
+);
+
+it.live("nor when it was deleted from the bots' account", () =>
+  Effect.gen(function* () {
+    const { auth, fs, giveToken, hosts, userStatus } = yield* world;
+    yield* giveToken(TOKEN);
+    yield* fs.remove(hosts);
+    const { message } = yield* auth.logout(Effect.void);
+    assert.equal(yield* userStatus(TOKEN), 200);
+    assert.include(message, "may still work");
+    assert.include(message, TOKENS);
+  }).pipe(Effect.scoped, provided),
+);
+
+it.live("nor without a record of the key it gave, or with one it can't read", () =>
+  Effect.gen(function* () {
+    const { auth, fs, key, path, signIn, stateDir, userStatus } = yield* world;
+    const record = path.join(stateDir, "bot-github-keys.json");
+    for (const lose of [fs.remove(record), fs.writeFileString(record, "{")]) {
+      yield* signIn;
+      const given = yield* key;
+      yield* lose;
+      const { message } = yield* auth.logout(Effect.void);
+      assert.equal(yield* userStatus(given), 401);
+      assert.notInclude(message, ENDED);
+      assert.include(message, APPLICATIONS);
+      assert.include(message, TOKENS);
+    }
   }).pipe(Effect.scoped, provided),
 );
 
@@ -206,7 +266,7 @@ it.live("says the same of a browser sign-in's key", () =>
 
 it.live("says a key GitHub ended by itself has expired, and takes another", () =>
   Effect.gen(function* () {
-    const { fs, path, home, key, signIn, signIns } = yield* world;
+    const { auth, end, fs, path, home, key, signIn, signIns } = yield* world;
     const file = path.join(home, ".config/gh/hosts.yml");
     yield* fs.makeDirectory(path.dirname(file), { recursive: true });
     yield* fs.writeFileString(file, `github.com:\n    oauth_token: ${DEAD_TOKEN}\n`);
@@ -214,6 +274,10 @@ it.live("says a key GitHub ended by itself has expired, and takes another", () =
     assert.equal((yield* signIn).phase, "succeeded");
     assert.equal((yield* signIns.gitHub).signIn, "connected");
     assert.match(yield* key, /^gho_/);
+    // One it gave, that expired since, doesn't cast doubt on the next.
+    yield* end(yield* key);
+    assert.equal((yield* signIn).phase, "succeeded");
+    assert.include((yield* auth.logout(Effect.void)).message, ENDED);
   }).pipe(Effect.scoped, provided),
 );
 

@@ -144,6 +144,7 @@ export const machine = Effect.gen(function* () {
     fs,
     path,
     root,
+    stateDir,
     home,
     bin,
     commands,

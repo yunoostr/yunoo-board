@@ -300,6 +300,9 @@ turn() {
   server task "$repo2"
   runuser -u yunoo-bots -- sh -c "cd /var/lib/yunoo-bots/work && for copy in *.git; do for tree in \"\${copy%.git}\"-tasks/*; do [ -d \"\$tree\" ] && git -C \"\$copy\" worktree remove --force \"\$PWD/\$tree\"; done; git -C \"\$copy\" branch -q -D trial-task; done" >/dev/null 2>&1
 }
+# The server's own calls to GitHub's API, taken to the stand-in too.
+through_hub() { (export NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:$port NODE_EXTRA_CA_CERTS=$hub/cert.pem && "$@"); }
+bots_key() { runuser -u yunoo-bots -- grep -o 'gho_[A-Za-z0-9]*' /var/lib/yunoo-bots/.config/gh/hosts.yml 2>/dev/null; }
 # The person's side of `yunoo protect login github`: the page's code, then what it said.
 login_github() {
   rm -f /tmp/github.out
@@ -330,10 +333,10 @@ for _ in $(seq 1 300); do
   runuser -u yunoo-bots -- test -e /var/lib/yunoo-bots/pushed && break
   sleep 0.1
 done
-key=$(runuser -u yunoo-bots -- grep -o 'gho_[A-Za-z0-9]*' /var/lib/yunoo-bots/.config/gh/hosts.yml)
+key=$(bots_key)
 takes() { [ "$(/usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/user`, { headers: { authorization: `Bearer ${process.argv[2]}` } }).then((r) => console.log(r.status))' "$port" "$1")" = 200 ]; }
 takes "$key" && was=live || was=dead
-said=$(as_owner logout github)
+said=$(through_hub as_owner logout github)
 runuser -u yunoo-bots -- touch /var/lib/yunoo-bots/taken-back
 wait $open
 out="$said
@@ -344,14 +347,29 @@ token=github_pat_FAKEKEYFAKEKEYFAKEKEYFAKEKEYFAKEKEY
 out=$(printf '%s\n' "$token" | as_owner login github --with-token)
 check "a token for chosen repositories signs them in too" "printf '%s' \"\$out\" | grep -q 'The bots are signed in to GitHub' && ! printf '%s' \"\$out\" | grep -q FAKEKEY && turn 'gh api user' | grep -qx trial-bots"
 check "no key shows in the process list, the logs or the owner's files, which haven't changed" "[ -s /tmp/github-ps ] && ! grep -q FAKEKEY /tmp/github-ps /tmp/github.out /tmp/open.out && ! grep -rqs FAKEKEY /home/trialowner && [ \"\$(owners)\" = \"\$before\" ]"
-off_with_github() { NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:$port NODE_EXTRA_CA_CERTS=$hub/cert.pem yunoo --off --user trialowner; }
-out=$(off_with_github)
+out=$(through_hub yunoo --off --user trialowner)
 check "off ends the bots' key at GitHub, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'GitHub no longer takes their key' && ! takes $token"
 on >/dev/null
 login_github
+key=$(bots_key)
+out=$(through_hub yunoo --off --user trialgone)
+check "an off refused as protection is another account's leaves the bots' key" "printf '%s' \"\$out\" | grep -q 'Protection is on for trialowner' && takes $key && [ \"\$(bots_key)\" = $key ]"
+out=$(through_hub flock /run/yunoo-protect.lock /usr/local/bin/node apps/server/src/bin.ts protect --off --user trialowner 2>&1)
+check "so does one refused as protection is changing" "printf '%s' \"\$out\" | grep -q 'Protection is changing' && ! printf '%s' \"\$out\" | grep -q 'signed out' && takes $key && [ \"\$(bots_key)\" = $key ]"
+# GitHub doesn't revoke: while Yunoo waits for it to, another command takes the lock.
 /usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/down`)' "$port"
-out=$(off_with_github)
-check "off goes on when GitHub doesn't answer, and says what may still work" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'did not confirm' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /var/lib/yunoo-bots/.config/gh/hosts.yml ]"
+through_hub yunoo --off --user trialowner >/tmp/late.out &
+late=$!
+for _ in $(seq 1 300); do
+  [ -z "$(bots_key)" ] && break
+  sleep 0.1
+done
+flock /run/yunoo-protect.lock sh -c "while kill -0 $late 2>/dev/null; do sleep 0.1; done" &
+wait $late
+out=$(cat /tmp/late.out)
+check "an off that fails later says what became of the key, and that the bots are signed out" "printf '%s' \"\$out\" | grep -q 'may still work.*did not confirm.*settings/applications' && printf '%s' \"\$out\" | grep -q 'Protection is changing' && printf '%s' \"\$out\" | grep -q 'were signed out of GitHub, as said above' && ! printf '%s' \"\$out\" | grep -q 'Protection is off'"
+out=$(through_hub yunoo --off --user trialowner)
+check "off goes on when GitHub didn't revoke, and still says what may work" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'may still work.*settings/applications' && takes $key && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /var/lib/yunoo-bots/.config/gh/hosts.yml ]"
 kill $service
 rm -rf $hub /usr/local/bin/gh
 as_shell "git -C $repo2 remote remove origin; rm -f /home/trialowner/.git-credentials /home/trialowner/.gitconfig"
@@ -391,4 +409,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 70 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 70 checks passed"; exit 1; fi
+if [ "$passed" -eq 73 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 73 checks passed"; exit 1; fi

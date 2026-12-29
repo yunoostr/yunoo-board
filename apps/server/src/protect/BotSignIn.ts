@@ -17,8 +17,10 @@ import {
 import type { ProviderAuthController } from "@yunoo/provider-core/server/auth";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Redacted from "effect/Redacted";
 import { FetchHttpClient } from "effect/http";
@@ -31,7 +33,7 @@ import { makeClaudeAuth } from "../provider/ClaudeAuth.ts";
 import { makeCodexCliAuth } from "../provider/CodexCliAuth.ts";
 import { AGENT_DRIVERS, BOTS_AGENT_LIST, BOTS_AGENT_NAMES } from "./agentReleases.ts";
 import * as BotAccount from "./BotAccount.ts";
-import { makeGitHubAuth } from "./BotGitHub.ts";
+import { GITHUB_KEYS_FILE, makeGitHubAuth, makeGitHubKeys } from "./BotGitHub.ts";
 import {
   agentProgram,
   BOT_SIGN_IN_SCRIPT,
@@ -201,7 +203,21 @@ export const make = Effect.fn("BotSignIn.make")(function* (
     } satisfies ProviderAuthController;
   });
 
+  const fs = yield* FileSystem.FileSystem;
+  const keysFile = (yield* Path.Path).join(stateDir, GITHUB_KEYS_FILE);
   const gitHub = yield* makeGitHubAuth({
+    keys: makeGitHubKeys({
+      read: fs.readFileString(keysFile).pipe(
+        Effect.catchTags({
+          PlatformError: (error) =>
+            error.reason._tag === "NotFound" ? Effect.succeed(null) : Effect.fail(error),
+        }),
+      ),
+      write: (text) =>
+        fs
+          .writeFileString(`${keysFile}.new`, text, { mode: 0o600 })
+          .pipe(Effect.andThen(fs.rename(`${keysFile}.new`, keysFile))),
+    }),
     account: accountFor(BOTS_GITHUB_SIGN_IN_INSTANCE_ID),
     runner,
     makeRun,

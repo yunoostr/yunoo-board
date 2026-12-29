@@ -311,13 +311,15 @@ The command that turns it on and off is hidden until the screens ship.
   is a short name from the owner's SSH settings, which can't be guessed. The bot's instructions
   say the same.
 - **Taking the GitHub key back** ends it at GitHub, then here whatever GitHub answers. `gh auth
-  logout` revokes the key of a browser sign-in and says so (gh 2.106 or newer: an older one is
-  refused at sign-in). For a fine-grained token Yunoo asks GitHub's `POST /credentials/revoke`,
-  which doesn't say whether it did it, then checks that the key is refused. Only then does it say
-  that GitHub no longer takes the key; otherwise it says that it may still work, and which page of
-  GitHub ends it. After a browser sign-in "GitHub CLI" stays in the account's authorized
-  applications: it is shared with the owner's own gh, so revoking it there signs that one out too.
-  Pushed work stays.
+  logout` revokes the key of a browser sign-in (gh 2.106 or newer: an older one is refused at
+  sign-in); for a fine-grained token Yunoo asks GitHub's `POST /credentials/revoke`. Neither is
+  taken for proof: Yunoo says that GitHub no longer takes the key only once GitHub refuses it to
+  Yunoo itself, and only when it is the one the bots were given. For that, `bot-github-keys.json`
+  in the owner's state folder, out of the bots' reach, holds a hash of each key given and not
+  known to have ended, never the key. When the key found is another one, or there is none, or no
+  record, Yunoo says that one may still work, and which page of GitHub ends it. After a browser
+  sign-in "GitHub CLI" stays in the account's authorized applications: it is shared with the
+  owner's own gh, so revoking it there signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
   agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
   turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),
@@ -438,11 +440,12 @@ The command that turns it on and off is hidden until the screens ship.
   remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
   Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the
   account's id may serve another one later; they come back at the next activation for the same
-  owner, unless the bots signed in again since. GitHub's is taken back first, as above; when
-  GitHub doesn't answer, turning off goes on, deletes the key here and says that it may still
-  work. It also works for an owner whose account is gone. Its other files stay in
-  `/var/lib/yunoo-bots` and come back with the next activation; `yunoo protect --off --delete`
-  erases them, the kept sign-ins too.
+  owner, unless the bots signed in again since. GitHub's is taken back first, as above, but not
+  before the root script's `check` says that nothing would refuse to turn it off. How that went is
+  said at once, so a later failure doesn't hide it; when GitHub doesn't answer, turning off goes
+  on, deletes the key here and says that it may still work. It also works for an owner whose
+  account is gone. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
+  activation; `yunoo protect --off --delete` erases them, the kept sign-ins too.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real

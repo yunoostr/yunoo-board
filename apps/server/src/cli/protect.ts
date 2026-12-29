@@ -31,7 +31,12 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
-import { GITHUB_NOT_ASKED, signOutOfGitHub } from "../protect/BotGitHub.ts";
+import {
+  GITHUB_KEYS_FILE,
+  GITHUB_NOT_ASKED,
+  makeGitHubKeys,
+  signOutOfGitHub,
+} from "../protect/BotGitHub.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
@@ -165,6 +170,15 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
 
 type OwnerFiles = Effect.Success<ReturnType<typeof ownerFiles>>;
 
+/** A file's text, `null` when there is none, nothing when it is there and can't be read. */
+const savedText = Effect.fn("cli.protect.savedText")(function* (files: OwnerFiles, file: string) {
+  const path = yield* Path.Path;
+  const text = yield* files.read(file);
+  if (Option.isSome(text)) return text;
+  const there = (yield* files.list(path.dirname(file))).includes(path.basename(file));
+  return there ? Option.none() : Option.some(null);
+});
+
 /**
  * What to say of the bots before turning protection on: `blocked`, those that won't start under
  * it, and `leftOut`, the settings of their providers they go without.
@@ -176,13 +190,6 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
   const path = yield* Path.Path;
   const bots = [];
   const unread: Array<string> = [];
-  /** A file's text, `null` when there is none, nothing when it is there and can't be read. */
-  const saved = Effect.fnUntraced(function* (file: string) {
-    const text = yield* files.read(file);
-    if (Option.isSome(text)) return text;
-    const there = (yield* files.list(path.dirname(file))).includes(path.basename(file));
-    return there ? Option.none() : Option.some(null);
-  });
   for (const id of (yield* files.list(dirs.bots)).toSorted()) {
     if (!isBotId(id)) continue;
     const profile = yield* files.read(path.join(dirs.bots, id, "bot.json"));
@@ -191,7 +198,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
     const { name } = yield* decodeBotName(profile.value).pipe(
       Effect.orElseSucceed(() => ({ name: id })),
     );
-    const text = yield* saved(path.join(dirs.state, "bot-settings", `${id}.json`));
+    const text = yield* savedText(files, path.join(dirs.state, "bot-settings", `${id}.json`));
     // Without settings a bot runs on the default model, as the server has it.
     const model = yield* Effect.fromOption(text).pipe(
       Effect.flatMap((json) =>
@@ -205,7 +212,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
     else unread.push(name);
   }
   const settings = yield* Effect.fromOption(
-    yield* saved(path.join(dirs.state, "settings.json")),
+    yield* savedText(files, path.join(dirs.state, "settings.json")),
   ).pipe(
     Effect.flatMap((json) => decodeSettings(json ?? "{}")),
     Effect.option,
@@ -327,20 +334,38 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
 });
 
-/** Takes the bots' GitHub key back before their account goes, and says how it went; nothing without one. */
-const leaveGitHub = Effect.fn("cli.protect.leaveGitHub")(function* () {
+/**
+ * Takes the bots' GitHub key back before their account goes, and says at once how it went: what
+ * follows may fail. Whether their account has no key any more.
+ */
+const leaveGitHub = Effect.fn("cli.protect.leaveGitHub")(function* (
+  files: OwnerFiles,
+  dirs: Target["dirs"],
+) {
+  const path = yield* Path.Path;
   const runner = yield* ProcessRunner.make();
-  if (!(yield* botsAccountExists(runner))) return [];
-  const said = yield* signOutOfGitHub(runner, BOTS_ACCOUNT).pipe(
+  if (!(yield* botsAccountExists(runner))) return false;
+  const file = Option.map(dirs, ({ state }) => path.join(state, GITHUB_KEYS_FILE));
+  const keys = makeGitHubKeys({
+    read: Effect.fromOption(file).pipe(
+      Effect.flatMap((name) => savedText(files, name)),
+      Effect.flatMap(Effect.fromOption),
+      Effect.provideService(Path.Path, path),
+    ),
+    write: (text) =>
+      Effect.fromOption(file).pipe(Effect.flatMap((name) => files.write(name, text))),
+  });
+  const said = yield* signOutOfGitHub(runner, BOTS_ACCOUNT, keys).pipe(
     Effect.provide(FetchHttpClient.layer),
   );
-  return [Option.getOrElse(said, () => GITHUB_NOT_ASKED)];
+  yield* Console.log(Option.getOrElse(said, () => GITHUB_NOT_ASKED));
+  return Option.isSome(said);
 });
 
 /** Runs the root script once. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
-  action: "on" | "off" | "count",
+  action: "on" | "off" | "check" | "count",
   owner: string,
   /** `delete` for off, the folder of agents to install for on. */
   extra = "",
@@ -538,14 +563,22 @@ export const protectCommand = Command.make("protect", {
           }
           yield* files.remove(stateFile.value);
         }
-        // Not before it is sure to go on; what GitHub answers never stops it.
-        yield* asRoot(target.root, target.owner, "/bin/true", []);
-        const gitHub = yield* leaveGitHub();
+        // Not before what would refuse to go on; what GitHub answers never stops it.
+        yield* runAsRoot(target.root, "check", target.owner);
+        const hasLeftGitHub = yield* leaveGitHub(files, target.dirs);
         const out = yield* runAsRoot(
           target.root,
           "off",
           target.owner,
           flags.delete ? "delete" : "",
+        ).pipe(
+          Effect.mapError((error) =>
+            hasLeftGitHub
+              ? userError(
+                  `${error.userMessage}\nBut before that, the bots were signed out of GitHub, as said above.`,
+                )
+              : error,
+          ),
         );
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
         const lost = [...out.matchAll(/^lost=(.+)$/gm)].map((match) => match[1]!);
@@ -562,7 +595,6 @@ export const protectCommand = Command.make("protect", {
         return yield* Console.log(
           [
             `Protection is off: bots run under ${target.owner} again.`,
-            ...gitHub,
             ...(isErased || unreturned.length === 0
               ? []
               : [

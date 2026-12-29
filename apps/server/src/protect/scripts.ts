@@ -196,14 +196,15 @@ mkdir -p .claude && cat >${CLAUDE_TOKEN}.new && mv -f ${CLAUDE_TOKEN}.new ${CLAU
 
 /**
  * As the bots' account: their one sign-in to GitHub, kept by gh. `$1` what to do, `$2` the PATH; the
- * last line says how it went, as `makeGitHubAuth` and `signOutOfGitHub` read it. `key <key>` is one
- * gh can't revoke, still here until `forget`.
+ * last line says how it went, as `makeGitHubAuth` and `signOutOfGitHub` read it. `given <key>` is a
+ * sign-in's new key; `logout` has gh revoke the one there, `forget` only deletes it.
  */
 export const BOT_GITHUB_SCRIPT = `cd || exit 1
 umask 077
 PATH="$2"
 identity=${GITHUB_IDENTITY}
-gh=$(command -v gh) || { echo missing; exit 0; }
+# Without gh there is no key of its either, once its file is gone.
+gh=$(command -v gh) || { [ "$1" = key ] && [ ! -e .config/gh/hosts.yml ] && echo out || echo missing; exit 0; }
 limit=20
 # Nothing of whoever called reaches gh: a key in its variables would stand in for the bots'.
 hub() {
@@ -258,23 +259,11 @@ case "$1" in
     fi
     hub auth login --hostname github.com --git-protocol https --insecure-storage "$@" || { echo failed; exit 0; }
     limit=20
+    echo "given $(key)"
     state
     ;;
-  logout)
-    key=$(key)
-    case "$key" in
-      '') forget; echo out ;;
-      gho_*)
-        said=unconfirmed
-        if knows logout --no-revoke && hub auth logout --hostname github.com >/dev/null 2>&1; then said=revoked
-        elif [ "$(state)" = refused ]; then said=revoked
-        fi
-        forget
-        [ -z "$(key)" ] && echo "$said"
-        ;;
-      *) echo "key $key" ;;
-    esac
-    ;;
+  key) key=$(key); [ -n "$key" ] && echo "key $key" || echo out ;;
+  logout) hub auth logout --hostname github.com >/dev/null 2>&1; forget; [ -z "$(key)" ] && echo out ;;
   forget) forget; [ -z "$(key)" ] && echo out ;;
 esac
 exit 0
@@ -732,7 +721,7 @@ exit 0
 `;
 
 /**
- * As root: `$1` on or off, `$2` the owner. For off, `$3` is `delete` to erase the bots' files; for
+ * As root: `$1` on, off, or check for whether off would be refused, `$2` the owner. For off, `$3` is `delete` to erase the bots' files; for
  * on, a folder of agents to install (`<agent>/<version>`), or nothing. A failure undoes only this
  * run's steps. The owner's files change only as the owner, in a bot's chat folder.
  */
@@ -887,6 +876,7 @@ if [ -e "$rule" ]; then
   fi
   [ "$(cat "$rule")" = "$wanted" ] && same=yes
 fi
+[ "$action" != check ] || exit 0
 if [ "$action" = off ]; then
   if id -u "$account" >/dev/null 2>&1; then
     # Until none is left: one could start another meanwhile, and none may touch its files after.
