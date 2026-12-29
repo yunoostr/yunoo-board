@@ -30,6 +30,7 @@ import {
 } from "@yunoo/shared/toolOutput";
 import {
   contextCompactionLabel,
+  systemNoticeText,
   workEntryIndicatesToolFailure,
 } from "@yunoo/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@yunoo/client-runtime/state/thread-checkpoints";
@@ -475,7 +476,7 @@ function projectedWorkEntry(
     case "system_notice":
       return {
         ...common,
-        label: item.message,
+        label: systemNoticeText(item, resolve),
         ...(item.level === "info" ? {} : { sourceActivityKind: "runtime.warning" }),
       };
     case "error": {

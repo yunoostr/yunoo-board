@@ -38,7 +38,9 @@ export const appCallRequest = Effect.fn("apps.appCallRequest")(function* (call: 
   );
   const accountName = appAccountName(
     account.id,
-    accounts.filter((other) => other.app === account.app && AtelierApps.isShown(other)),
+    accounts
+      .filter((other) => other.app === account.app && AtelierApps.isShown(other))
+      .map(({ id, label, createdAt }) => ({ id, label, connectedAt: createdAt })),
   );
   const appCall: AppCallApproval = {
     bot: yield* named(call.botId),

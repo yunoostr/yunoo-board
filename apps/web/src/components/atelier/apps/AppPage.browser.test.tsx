@@ -190,6 +190,22 @@ it("tells apart two accounts with the same name", async () => {
   ]);
 });
 
+it("numbers accounts from the oldest, however the server lists them", async () => {
+  await using screen = await open([
+    gmail("ca_a", { connectedAt: "2026-12-06T12:00:00.000Z" }),
+    gmail("ca_c", { label: "team@example.com", connectedAt: "2026-12-05T12:00:00.000Z" }),
+    gmail("ca_b", { connectedAt: "2026-12-04T12:00:00.000Z", bots: [{ id: lea, access: "read" }] }),
+  ]);
+  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    "Account 1",
+    "team@example.com",
+    "Account 3",
+  ]);
+  // The first tab is the oldest account, not the first one listed.
+  await expect.element(screen.getByText("Support")).toBeVisible();
+});
+
 it("changes a bot's level or takes the app away, on the account shown only", async () => {
   await using screen = await open([
     gmail("ca_1", { label: "team@example.com", bots: [{ id: lea, access: "read" }] }),

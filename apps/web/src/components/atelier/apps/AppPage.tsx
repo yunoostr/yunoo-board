@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
-import { appAccountName } from "@yunoo/shared/appAccountName";
+import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -626,7 +626,9 @@ function AppBody(props: {
   const [accountId, setAccountId] = useState<string | null>(null);
   const { app, environmentId, view } = props;
   const { name, yunoo } = app;
-  const accounts = view.accounts.filter((account) => account.app === app.slug);
+  const accounts = view.accounts
+    .filter((account) => account.app === app.slug)
+    .toSorted(appAccountOrder);
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {

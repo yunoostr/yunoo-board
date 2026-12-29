@@ -25831,5 +25831,6 @@
     ["app"],
     "-konton som används."
   ],
-  "5e66bd513bb7d3f9": "Skickas till appen, med dess egna ord"
+  "5e66bd513bb7d3f9": "Skickas till appen, med dess egna ord",
+  "17861e61f88936a8": "Inget skickades: det som kortet visade stämmer inte längre."
 }

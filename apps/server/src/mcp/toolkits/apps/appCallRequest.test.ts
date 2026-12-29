@@ -64,7 +64,10 @@ describe("appCallRequest", () => {
         asks(" (account 1)"),
       ]);
       // An expired one is listed there, so it counts.
-      const expired = account("ca_expired", null, "expired");
+      const expired = {
+        ...account("ca_expired", null, "expired"),
+        createdAt: "2026-12-01T00:00:00.000Z",
+      };
       assert.deepStrictEqual(yield* shown(first, [expired, first]), [
         { label: null, number: 2 },
         asks(" (account 2)"),

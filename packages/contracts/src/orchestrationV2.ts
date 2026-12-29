@@ -2455,6 +2455,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
     /** The thread changed bots here. `message` says it in English for older clients. */
     botSwitch: Schema.optional(OrchestrationV2BotSwitch),
+    /** An app call a person allowed was not sent. `message` says it in English for older clients. */
+    appCallChanged: Schema.optional(Schema.Literal(true)),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3540,6 +3542,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
     /** The thread changed bots here. `message` says it in English for older clients. */
     botSwitch: Schema.optional(OrchestrationV2BotSwitch),
+    /** An app call a person allowed was not sent. `message` says it in English for older clients. */
+    appCallChanged: Schema.optional(Schema.Literal(true)),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
