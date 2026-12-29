@@ -66,10 +66,21 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   The receiving side
   ([`LinkRequesters`](../../apps/server/src/auth/LinkRequesters.ts)) ties a live session to one key
   for good and names the requester after the first session that proved it.
-  - Only the workflow engine's calls use that name. A start sent again finds the thread it opened
-    over an earlier link, and the engine may send to its own steps (`workflowRun`) and stop them,
-    also when the new link has less access. Every other tool and caller stays within its link.
+  - Every linked call uses that name, so a start or a delegated task sent again finds the thread it
+    opened over an earlier link. The engine may send to its own steps (`workflowRun`) and stop them,
+    also when the new link has less access. An agent may stop what earlier links started, within the
+    new link's access, and the tasks its own thread delegated whatever that access is, unless it is
+    read-only. Every other change stays within the link that started the thread, also a thread move
+    sent again: it is refused, not done twice.
   - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
+  - An agent's call is never held back for it, so a check that never ends stops no delegation. Over a
+    link made again (`made_again`), one with a `clientRequestId` asks for the proof and waits 3
+    seconds at most, then goes without. Until the key is proven, what earlier links started is out of
+    its reach: a request sent again runs twice, and a stop is refused.
+  - A request taken before its session proved the key is noted in `link_requests_before_key` for 30
+    days. Sent again after the proof, it keeps that session's name, so it still runs once.
+  - Known limit: a request whose reply was lost just before the target updated to a version with this
+    can run twice when it is sent again.
   - The receiving side takes a proof only for an address it knows as its own, whatever the request's
     headers say ([`PeerLinkAddresses`](../../apps/server/src/peer/PeerLinkAddresses.ts)): its current
     Tailscale name or IPv6 address on the port it listens on, or an https port whose root a
@@ -90,6 +101,18 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   - A lost or damaged key is replaced and the links go on. What older links started is then no
     longer found over a new one. A key that cannot be read may be intact: it stays, and the engine
     sends nothing until it can, so the run pauses if that lasts.
+- **A new link closes the access it replaces.** [`PeerLinks`](../../apps/server/src/peer/PeerLinks.ts)
+  first makes a call with the new access. If the target does not take it, the old link stays as it
+  was and the new access is closed. Otherwise one transaction swaps the link and notes the old access
+  in `peer_links_to_close`, which is then closed at the addresses it was used on, never at a new one.
+  - A target that is off, or a server stopped in between, is asked again at start and every five
+    minutes until the access is closed or expires. No other access is touched.
+  - A call already on its way still gets its answer. One that leaves with the closed access is refused
+    with a 401 before it does anything, and is sent once more with the new one.
+  - Known limit: when the target has moved and no longer answers at the old address, the old access
+    lasts until it expires.
+  - Known limit: a server killed between the target's answer and its own note does not know the new
+    access. It stays listed on the target until it expires or is revoked there.
 - **A step the target may still run is said, not guessed.** What cannot be found over a link has two
   cases, in [`WorkflowAgentLinks`](../../apps/server/src/workflows/WorkflowAgentLinks.ts):
   - **Start.** Each start is noted in `workflow_steps.sent_json` before it leaves, with its link and

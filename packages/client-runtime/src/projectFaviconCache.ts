@@ -9,6 +9,8 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { isEnvironmentAccessEnded } from "./connection/endedAccess.ts";
+
 export const PROJECT_FAVICON_THUMBNAIL_SIZE = 96;
 /** How small a kept image is made: `size` pixels on its long side, or on its short one. */
 export interface ThumbnailFit {
@@ -264,6 +266,7 @@ export function createProjectFaviconCache(input: {
         : input.load(url, signal));
       if (
         signal.aborted ||
+        isEnvironmentAccessEnded(target.environmentId) ||
         startGeneration !== generation ||
         startForgotten !== forgotten.get(key) ||
         startRevision !== (environmentRevisions.get(target.environmentId) ?? 0)

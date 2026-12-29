@@ -313,6 +313,8 @@ it.effect("keeps a new thread without a run until its turn, then sends its promp
 
       yield* settle("first");
       yield* boot;
+      // Recovery would take a turn still being recorded for one that the restart cut.
+      yield* answered("second");
       yield* boot;
       assert.deepEqual(yield* promptsOf(world, "second"), ["Do second"]);
       const { messages } = yield* recordsOf("second");

@@ -8,8 +8,13 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import { FetchHttpClient } from "effect/http";
 import { afterEach, vi } from "vite-plus/test";
-import { ConnectionBlockedError, ConnectionTransientError } from "@yunoo/client-runtime/connection";
+import {
+  ConnectionBlockedError,
+  ConnectionTransientError,
+  endedSessionCause,
+} from "@yunoo/client-runtime/connection";
 
 import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
@@ -35,6 +40,9 @@ const SSH_BOOTSTRAP = {
   wsBaseUrl: "ws://127.0.0.1:3201/",
   pairingToken: "abandoned-token",
 };
+
+const prepareSsh = (...input: Parameters<typeof prepareDesktopSshEnvironment>) =>
+  prepareDesktopSshEnvironment(...input).pipe(Effect.provide(FetchHttpClient.layer));
 
 function pendingSetup() {
   let resolve!: (bootstrap: DesktopSshEnvironmentBootstrap) => void;
@@ -261,7 +269,7 @@ describe("desktop SSH pairing", () => {
 
       const bridge = makeBridge(calls);
       const ensure = vi.spyOn(bridge, "ensureSshEnvironment");
-      const prepared = yield* prepareDesktopSshEnvironment(bridge, {
+      const prepared = yield* prepareSsh(bridge, {
         target: TARGET,
         expectedEnvironmentId: EnvironmentId.make("environment-ssh"),
         bearerToken: "saved-token",
@@ -277,17 +285,66 @@ describe("desktop SSH pairing", () => {
     Effect.gen(function* () {
       const calls: string[] = [];
 
-      const prepared = yield* prepareDesktopSshEnvironment(
-        makeBridge(calls, { savedTokenRejected: true }),
-        {
-          target: TARGET,
-          expectedEnvironmentId: EnvironmentId.make("environment-ssh"),
-          bearerToken: "saved-token",
-        },
-      );
+      const prepared = yield* prepareSsh(makeBridge(calls, { savedTokenRejected: true }), {
+        target: TARGET,
+        expectedEnvironmentId: EnvironmentId.make("environment-ssh"),
+        bearerToken: "saved-token",
+      });
 
       expect(prepared.bearerToken).toBe("bearer-token");
       expect(calls).toEqual(["ensure", "descriptor", "session", "ensure", "descriptor", "token"]);
+    }),
+  );
+
+  const REVOKED = Response.json(
+    {
+      _tag: "EnvironmentAuthInvalidError",
+      code: "auth_invalid",
+      reason: "invalid_credential",
+      credentialFailureReason: "session_revoked",
+      traceId: "trace",
+    },
+    { status: 401 },
+  );
+  it.effect.each([
+    {
+      name: "pairing failed for good",
+      pairing: "no token",
+      answer: REVOKED,
+      ended: true,
+      asked: 1,
+    },
+    { name: "the host is out of reach", pairing: "down", answer: REVOKED, ended: false, asked: 0 },
+    {
+      name: "a proxy refuses",
+      pairing: "no token",
+      answer: new Response("<h1>Sign in</h1>", { status: 401 }),
+      ended: false,
+      asked: 1,
+    },
+  ])("says why the saved token was refused: $name", ({ pairing, answer, ended, asked }) =>
+    Effect.gen(function* () {
+      const bridge = makeBridge([], { savedTokenRejected: true });
+      const ensure = bridge.ensureSshEnvironment;
+      vi.spyOn(bridge, "ensureSshEnvironment").mockImplementation(async (target, options) => {
+        const bootstrap = await ensure(target, options);
+        if (!options?.issuePairingToken) return bootstrap;
+        if (pairing === "down") throw new Error("connect ECONNREFUSED");
+        return { ...bootstrap, pairingToken: null };
+      });
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => answer.clone());
+
+      const error = yield* prepareSsh(bridge, {
+        target: TARGET,
+        expectedEnvironmentId: EnvironmentId.make("environment-ssh"),
+        bearerToken: "saved-token",
+      }).pipe(Effect.flip, Effect.provideService(FetchHttpClient.Fetch, fetch));
+
+      expect(endedSessionCause(error)).toBe(ended ? "session_revoked" : null);
+      expect(error._tag).toBe(
+        pairing === "down" ? "ConnectionTransientError" : "ConnectionBlockedError",
+      );
+      expect(fetch).toHaveBeenCalledTimes(asked);
     }),
   );
 
@@ -295,7 +352,7 @@ describe("desktop SSH pairing", () => {
     Effect.gen(function* () {
       const calls: string[] = [];
 
-      const prepared = yield* prepareDesktopSshEnvironment(
+      const prepared = yield* prepareSsh(
         makeBridge(calls, {
           savedTokenPermissions: ["orchestration:read", "orchestration:operate"],
         }),
@@ -315,7 +372,7 @@ describe("desktop SSH pairing", () => {
     Effect.gen(function* () {
       const calls: string[] = [];
 
-      const error = yield* prepareDesktopSshEnvironment(makeBridge(calls), {
+      const error = yield* prepareSsh(makeBridge(calls), {
         target: TARGET,
         expectedEnvironmentId: EnvironmentId.make("some-other-machine"),
         bearerToken: "saved-token",

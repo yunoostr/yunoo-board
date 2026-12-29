@@ -9,6 +9,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -29,6 +30,9 @@ const PROTOCOL_VERSION = "2025-06-18";
 /** A title can be any length; the header carrying it stays well under HTTP header limits. */
 const SENDER_TITLE_MAX_LENGTH = 200;
 
+/** How long an agent's call over a link made again waits for the peer to check the key. */
+const AGENT_KEY_WAIT = Duration.seconds(3);
+
 /** The link a call goes over. */
 export interface UsedLink {
   /** The linked machine's name. */
@@ -45,6 +49,22 @@ export interface PeerCallLimits {
   readonly interactionMode: ProviderInteractionMode;
 }
 
+export interface PeerCall<S extends Schema.Decoder<unknown>> {
+  readonly environmentId: EnvironmentId;
+  readonly tool: string;
+  readonly arguments: Record<string, unknown>;
+  readonly limits: PeerCallLimits;
+  /** The thread here the call is made for, sent as `yunoo-sender-thread`. */
+  readonly sender?: OrchestrationV2LinkedSender;
+  /** The bot whose work the calling agent does, sent as `yunoo-sender-bot`. */
+  readonly senderBotId?: BotId;
+  /** The workflow engine makes the call itself, said as `yunoo-workflow-engine`. */
+  readonly workflowEngine?: true;
+  /** Hears which link the call is about to go over. A failure keeps it from being sent. */
+  readonly onSending?: (link: UsedLink) => Effect.Effect<void, OrchestratorMcpFailure>;
+  readonly success: S;
+}
+
 /**
  * Calls a linked environment's yunoo MCP tools as this environment's outside
  * agent. Each call carries the calling agent's limits in `yunoo-mode-limit`, so
@@ -54,21 +74,9 @@ export class PeerMcpClient extends Context.Service<
   PeerMcpClient,
   {
     /** Calls `tool` on the peer and decodes its structured result with `success`. */
-    readonly call: <S extends Schema.Decoder<unknown>>(input: {
-      readonly environmentId: EnvironmentId;
-      readonly tool: string;
-      readonly arguments: Record<string, unknown>;
-      readonly limits: PeerCallLimits;
-      /** The thread here the call is made for, sent as `yunoo-sender-thread`. */
-      readonly sender?: OrchestrationV2LinkedSender;
-      /** The bot whose work the calling agent does, sent as `yunoo-sender-bot`. */
-      readonly senderBotId?: BotId;
-      /** The workflow engine makes the call itself, said as `yunoo-workflow-engine`. */
-      readonly workflowEngine?: true;
-      /** Hears which link the call is about to go over. A failure keeps it from being sent. */
-      readonly onSending?: (link: UsedLink) => Effect.Effect<void, OrchestratorMcpFailure>;
-      readonly success: S;
-    }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
+    readonly call: <S extends Schema.Decoder<unknown>>(
+      input: PeerCall<S>,
+    ) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
 >()("yunoo/peer/PeerMcpClient") {}
 
@@ -142,6 +150,9 @@ class PeerKeyNotChecked extends Schema.TaggedError<PeerKeyNotChecked>()("PeerKey
   cause: Schema.Defect(),
 }) {}
 
+/** The peer no longer takes this link's token, so the call did not run there. */
+class PeerLinkRefused extends Schema.TaggedError<PeerLinkRefused>()("PeerLinkRefused", {}) {}
+
 /** A 5xx from the peer's address, which says nothing lasting about the link. */
 class PeerGatewayError extends Schema.TaggedError<PeerGatewayError>()("PeerGatewayError", {
   status: Schema.Number,
@@ -167,6 +178,12 @@ const linkedEnvironmentsOffThere = new OrchestratorMcpFailure({
   code: "orchestration_error",
   message:
     "The linked environment has Linked environments turned off. Turn it on in its Settings → Labs.",
+});
+
+const linkRefused = new OrchestratorMcpFailure({
+  code: "capability_denied",
+  message:
+    "The linked environment no longer accepts this link. It may have been revoked there; link it again.",
 });
 
 /** The body of an MCP response: JSON, or a single server-sent event carrying JSON. */
@@ -243,13 +260,11 @@ const make = Effect.gen(function* () {
       if (initialized.status >= 500) {
         return yield* new PeerGatewayError({ status: initialized.status, toolRequestSent: false });
       }
+      if (initialized.status === 401) return yield* new PeerLinkRefused();
       if (initialized.status !== 200 || sessionId === undefined) {
         return yield* new OrchestratorMcpFailure({
-          code: initialized.status === 401 ? "capability_denied" : "orchestration_error",
-          message:
-            initialized.status === 401
-              ? "The linked environment no longer accepts this link. It may have been revoked there; link it again."
-              : `The linked environment refused to start an MCP session (HTTP ${initialized.status}).`,
+          code: "orchestration_error",
+          message: `The linked environment refused to start an MCP session (HTTP ${initialized.status}).`,
         });
       }
       yield* recordLinkExpiry(link, initialized.headers);
@@ -277,157 +292,172 @@ const make = Effect.gen(function* () {
 
   const call: PeerMcpClient["Service"]["call"] = Effect.fn("PeerMcpClient.call")(
     function* (input) {
-      const resolved = yield* links.resolve(input.environmentId);
-      const requesterId =
-        input.workflowEngine === true
-          ? yield* resolved.identified.pipe(
-              Effect.mapError((error) =>
-                error.reason === "unreachable" ? new PeerKeyNotChecked({ cause: error }) : error,
-              ),
-            )
-          : null;
-      const limitHeader = {
-        [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
-      };
-      const senderHeader =
-        input.sender === undefined
-          ? {}
-          : {
-              [McpInvocationContext.SENDER_THREAD_HEADER]: [
-                input.sender.environmentId,
-                input.sender.threadId,
-                // Whole code points, so a cut never leaves half an emoji for encodeURIComponent.
-                Array.from(input.sender.title).slice(0, SENDER_TITLE_MAX_LENGTH).join(""),
-              ]
-                // encodeURIComponent throws on an unpaired surrogate, which a title can hold.
-                .map((part) => encodeURIComponent(part.toWellFormed()))
-                .join("/"),
-            };
-      const senderBotHeader =
-        input.senderBotId === undefined
-          ? {}
-          : {
-              [McpInvocationContext.SENDER_BOT_HEADER]: encodeURIComponent(
-                input.senderBotId.toWellFormed(),
-              ),
-            };
-      const workflowEngineHeader =
-        input.workflowEngine === undefined
-          ? {}
-          : { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: "true" };
-      // The peer keeps the name this environment paired with; this one follows a rename.
-      const labelHeader = {
-        [McpInvocationContext.LINK_LABEL_HEADER]: encodeURIComponent(
-          `${PeerLinks.LINK_CLIENT_NAME_PREFIX}${(yield* environment.getDescriptor).label}`.toWellFormed(),
-        ),
-      };
-      const sessionKey = `${input.environmentId} ${resolved.url}`;
-      const callOnce = (sessionId: string) =>
-        post(
-          resolved.url,
-          resolved.token,
-          {
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/call",
-            params: { name: input.tool, arguments: input.arguments },
-          },
-          {
-            ...limitHeader,
-            ...senderHeader,
-            ...senderBotHeader,
-            ...workflowEngineHeader,
-            ...labelHeader,
-            "mcp-session-id": sessionId,
-            "mcp-protocol-version": PROTOCOL_VERSION,
-          },
+      const callOver = Effect.fnUntraced(function* (resolved: PeerLinks.ResolvedPeerLink) {
+        const identified = resolved.identified.pipe(
+          Effect.mapError((error) =>
+            error.reason === "unreachable" ? new PeerKeyNotChecked({ cause: error }) : error,
+          ),
         );
-      const existing = (yield* Ref.get(sessions)).get(sessionKey);
-      const sessionId = existing ?? (yield* openSession(resolved, limitHeader));
-      // The initialized session outlives a tool request, including a long wait or cancellation.
-      if (existing === undefined) {
-        yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, sessionId));
-      }
-      const { label, linkedAt } = resolved.link;
-      const held = yield* Effect.result(
-        input.onSending?.({ label, linkedAt: DateTime.formatIso(linkedAt), requesterId }) ??
-          Effect.void,
-      );
-      // Held back here: the link itself works.
-      if (Result.isFailure(held)) return Result.fail(held.failure);
-      let response = yield* callOnce(sessionId);
-      if (response.status === 404) {
-        const renewed = yield* openSession(resolved, limitHeader);
-        yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, renewed));
-        response = yield* callOnce(renewed);
-      }
-      if (response.status === 401) {
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message:
-            "The linked environment no longer accepts this link. It may have been revoked there; link it again.",
-        });
-      }
-      if (response.status === 403) return yield* linkedEnvironmentsOffThere;
-      if (response.status >= 500) {
-        return yield* new PeerGatewayError({ status: response.status, toolRequestSent: true });
-      }
-      if (response.status !== 200) {
-        return yield* new OrchestratorMcpFailure({
-          code: "orchestration_error",
-          message: `The linked environment answered HTTP ${response.status}.`,
-        });
-      }
-      yield* recordLinkExpiry(resolved.link, response.headers);
-      const body = yield* decodeToolCallResponse(
-        responseJson(response.headers["content-type"], yield* response.text),
-      ).pipe(
-        Effect.mapError(
-          () =>
-            new OrchestratorMcpFailure({
-              code: "orchestration_error",
-              message: "The linked environment answered in an unexpected shape.",
-            }),
-        ),
-      );
-      if (body.error !== undefined) {
-        return Result.fail(
-          new OrchestratorMcpFailure({ code: "invalid_request", message: body.error.message }),
+        // Sent before the peer knows who asks, a repeat of an earlier link's request runs twice. Only
+        // the engine is held back for that: an agent's call goes on, also when the check never ends.
+        const requesterId =
+          input.workflowEngine === true
+            ? yield* identified
+            : input.arguments.clientRequestId !== undefined && resolved.madeAgain
+              ? yield* resolved.identified.pipe(
+                  Effect.timeout(AGENT_KEY_WAIT),
+                  Effect.orElseSucceed(() => null),
+                )
+              : null;
+        const limitHeader = {
+          [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
+        };
+        const senderHeader =
+          input.sender === undefined
+            ? {}
+            : {
+                [McpInvocationContext.SENDER_THREAD_HEADER]: [
+                  input.sender.environmentId,
+                  input.sender.threadId,
+                  // Whole code points, so a cut never leaves half an emoji for encodeURIComponent.
+                  Array.from(input.sender.title).slice(0, SENDER_TITLE_MAX_LENGTH).join(""),
+                ]
+                  // encodeURIComponent throws on an unpaired surrogate, which a title can hold.
+                  .map((part) => encodeURIComponent(part.toWellFormed()))
+                  .join("/"),
+              };
+        const senderBotHeader =
+          input.senderBotId === undefined
+            ? {}
+            : {
+                [McpInvocationContext.SENDER_BOT_HEADER]: encodeURIComponent(
+                  input.senderBotId.toWellFormed(),
+                ),
+              };
+        const workflowEngineHeader =
+          input.workflowEngine === undefined
+            ? {}
+            : { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: "true" };
+        // The peer keeps the name this environment paired with; this one follows a rename.
+        const labelHeader = {
+          [McpInvocationContext.LINK_LABEL_HEADER]: encodeURIComponent(
+            `${PeerLinks.LINK_CLIENT_NAME_PREFIX}${(yield* environment.getDescriptor).label}`.toWellFormed(),
+          ),
+        };
+        const sessionKey = `${input.environmentId} ${resolved.url}`;
+        const callOnce = (sessionId: string) =>
+          post(
+            resolved.url,
+            resolved.token,
+            {
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: { name: input.tool, arguments: input.arguments },
+            },
+            {
+              ...limitHeader,
+              ...senderHeader,
+              ...senderBotHeader,
+              ...workflowEngineHeader,
+              ...labelHeader,
+              "mcp-session-id": sessionId,
+              "mcp-protocol-version": PROTOCOL_VERSION,
+            },
+          );
+        const existing = (yield* Ref.get(sessions)).get(sessionKey);
+        const sessionId = existing ?? (yield* openSession(resolved, limitHeader));
+        // The initialized session outlives a tool request, including a long wait or cancellation.
+        if (existing === undefined) {
+          yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, sessionId));
+        }
+        const { label, linkedAt } = resolved.link;
+        const held = yield* Effect.result(
+          input.onSending?.({ label, linkedAt: DateTime.formatIso(linkedAt), requesterId }) ??
+            Effect.void,
         );
-      }
-      if (body.result === undefined) {
-        return yield* new OrchestratorMcpFailure({
-          code: "orchestration_error",
-          message: "The linked environment returned no result.",
-        });
-      }
-      const text = body.result.content.map((part) => part.text ?? "").join("");
-      if (body.result.isError === true) {
-        // A refusal keeps the peer's own code, so the agent sees why it was refused.
-        const refused = decodeFailure(text);
-        return Result.fail(
-          refused._tag === "Some"
-            ? new OrchestratorMcpFailure({
-                code: refused.value.code,
-                message: refused.value.message,
-              })
-            : new OrchestratorMcpFailure({
+        // Held back here: the link itself works.
+        if (Result.isFailure(held)) return Result.fail(held.failure);
+        let response = yield* callOnce(sessionId);
+        if (response.status === 404) {
+          const renewed = yield* openSession(resolved, limitHeader);
+          yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, renewed));
+          response = yield* callOnce(renewed);
+        }
+        if (response.status === 401) return yield* new PeerLinkRefused();
+        if (response.status === 403) return yield* linkedEnvironmentsOffThere;
+        if (response.status >= 500) {
+          return yield* new PeerGatewayError({ status: response.status, toolRequestSent: true });
+        }
+        if (response.status !== 200) {
+          return yield* new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: `The linked environment answered HTTP ${response.status}.`,
+          });
+        }
+        yield* recordLinkExpiry(resolved.link, response.headers);
+        const body = yield* decodeToolCallResponse(
+          responseJson(response.headers["content-type"], yield* response.text),
+        ).pipe(
+          Effect.mapError(
+            () =>
+              new OrchestratorMcpFailure({
                 code: "orchestration_error",
-                message: text || "The linked environment refused the call.",
+                message: "The linked environment answered in an unexpected shape.",
               }),
+          ),
         );
-      }
-      const success = Schema.fromJsonString(input.success);
-      return yield* Schema.decodeEffect(success)(text).pipe(
-        Effect.map(Result.succeed),
-        Effect.mapError(
-          () =>
-            new OrchestratorMcpFailure({
-              code: "orchestration_error",
-              message:
-                "The linked environment's answer did not match this version. Update both environments.",
-            }),
-        ),
+        if (body.error !== undefined) {
+          return Result.fail(
+            new OrchestratorMcpFailure({ code: "invalid_request", message: body.error.message }),
+          );
+        }
+        if (body.result === undefined) {
+          return yield* new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: "The linked environment returned no result.",
+          });
+        }
+        const text = body.result.content.map((part) => part.text ?? "").join("");
+        if (body.result.isError === true) {
+          // A refusal keeps the peer's own code, so the agent sees why it was refused.
+          const refused = decodeFailure(text);
+          return Result.fail(
+            refused._tag === "Some"
+              ? new OrchestratorMcpFailure({
+                  code: refused.value.code,
+                  message: refused.value.message,
+                })
+              : new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: text || "The linked environment refused the call.",
+                }),
+          );
+        }
+        const success = Schema.fromJsonString(input.success);
+        return yield* Schema.decodeEffect(success)(text).pipe(
+          Effect.map(Result.succeed),
+          Effect.mapError(
+            () =>
+              new OrchestratorMcpFailure({
+                code: "orchestration_error",
+                message:
+                  "The linked environment's answer did not match this version. Update both environments.",
+              }),
+          ),
+        );
+      });
+      const resolved = yield* links.resolve(input.environmentId);
+      return yield* callOver(resolved).pipe(
+        Effect.catchTags({
+          // The link was made again since it was read, and the access it had is closed. Nothing ran
+          // there, so the call goes over the new one.
+          PeerLinkRefused: Effect.fnUntraced(function* (refused: PeerLinkRefused) {
+            const current = yield* links.resolve(input.environmentId);
+            return yield* current.token === resolved.token ? refused : callOver(current);
+          }),
+        }),
+        Effect.catchTags({ PeerLinkRefused: () => Effect.fail(linkRefused) }),
       );
     },
     (effect, input) =>

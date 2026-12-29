@@ -85,7 +85,9 @@ export const Route = createRootRoute({
     }
 
     const authGateState = await resolveInitialServerAuthGateState();
-    if (authGateState.status === "requires-auth") appAtomRegistry.set(primarySignedOutAtom, true);
+    if (authGateState.status === "requires-auth" && authGateState.signedOut) {
+      appAtomRegistry.set(primarySignedOutAtom, true);
+    }
     if (authGateState.status === "authenticated") {
       // Idempotent, so every navigation can ask for it.
       void configureClientTracing();

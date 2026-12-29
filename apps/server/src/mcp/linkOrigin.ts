@@ -44,6 +44,14 @@ const outsideLink = (origin: OrchestrationV2LinkOrigin, message: string) =>
     message: outsideLinkMessage(origin, message),
   });
 
+/** Whether `target` was started over the client's link, or one made before it with the same key. */
+const startedOverItsLinks = (
+  client: McpClientCaller | undefined,
+  target: Pick<OrchestrationV2ThreadShell, "linkOrigin">,
+) =>
+  target.linkOrigin !== undefined &&
+  client?.provenSessions?.includes(target.linkOrigin.sessionId) === true;
+
 /** A thread a fenced caller may change: one its own link started. */
 export const assertSameLink = (
   caller: Pick<Caller, "scope" | "caller">,
@@ -65,8 +73,30 @@ export const isOwnStep = (
 ) =>
   client?.workflowEngine === true &&
   target.workflowRun !== undefined &&
-  target.linkOrigin !== undefined &&
-  client.provenSessions?.includes(target.linkOrigin.sessionId) === true;
+  startedOverItsLinks(client, target);
+
+/**
+ * Whether an agent there may stop `target` as its link's work: a link made again with the same key
+ * keeps this one right over what the earlier ones started. Its modes still limit it.
+ */
+export const isOwnLinksWork = (
+  client: McpClientCaller | undefined,
+  target: Pick<OrchestrationV2ThreadShell, "linkOrigin">,
+) => client?.workflowEngine !== true && startedOverItsLinks(client, target);
+
+/**
+ * Whether the calling thread there gave `target` its work as a delegated task, over this link or one
+ * made before it with the same key. It may then stop it over a link with less access, within its
+ * own modes.
+ */
+export const isOwnTask = (
+  client: McpClientCaller | undefined,
+  target: Pick<OrchestrationV2ThreadShell, "linkOrigin" | "delegatedFrom">,
+) =>
+  client?.senderThread !== undefined &&
+  target.delegatedFrom?.environmentId === client.senderThread.environmentId &&
+  target.delegatedFrom.threadId === client.senderThread.threadId &&
+  startedOverItsLinks(client, target);
 
 /** Fenced work never changes what the environment already has: projects, settings, scheduled runs. */
 export const assertNotLinked = (caller: Pick<Caller, "scope" | "caller">, what: string) => {

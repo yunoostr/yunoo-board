@@ -1,6 +1,6 @@
 name: Release mobile
 
-# Builds the preview app on EAS and submits it to TestFlight and the Play internal track when the
+# Builds the production app on EAS and submits it to TestFlight and the Play internal track when the
 # owner publishes a release (docs/operations/03_release.md#mobile). Release creates the draft with
 # GITHUB_TOKEN, which starts no workflow; publishing it is the owner's own event, on its v* tag,
 # which only an administrator can create. So this never runs a branch's code, a release whose
@@ -95,7 +95,7 @@ jobs:
       REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('mobile-{0}', matrix.key)] }}
       BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('mobile-{0}', matrix.key)] }}
       PLATFORM: ${{ matrix.key }}
-      APP_VARIANT: preview
+      APP_VARIANT: production
     strategy:
       fail-fast: false
       matrix:
@@ -171,6 +171,42 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         run: node scripts/update-release-package-versions.ts "${{ needs.version.outputs.version }}"
 
+      # A variable missing from EAS otherwise shows only once the build has run. The list masks the
+      # value of a secret variable but still names it.
+      - name: Check the EAS production environment
+        id: eas-env
+        if: steps.credentials.outputs.ready == 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          YUNOO_EAS_PROJECT_ID: ${{ secrets.YUNOO_EAS_PROJECT_ID }}
+          FORCE_COLOR: "0"
+        run: |
+          set -euo pipefail
+          variables="$(vp exec eas env:list production --include-sensitive --format short)"
+          required=(YUNOO_EAS_PROJECT_ID)
+          if [[ $PLATFORM == ios ]]; then
+            required+=(YUNOO_APPLE_TEAM_ID YUNOO_ASC_APP_ID)
+          else
+            required+=(GOOGLE_SERVICES_JSON)
+          fi
+          missing=()
+          for name in "${required[@]}"; do
+            grep -q "^$name=." <<< "$variables" || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Mobile $PLATFORM was not built: the EAS production environment lacks ${missing[*]}. Add each one on expo.dev or with eas env:create --environment production."
+            exit 1
+          fi
+          [[ $PLATFORM == ios ]] || exit 0
+          asc_app_id="$(sed -n 's/^YUNOO_ASC_APP_ID=//p' <<< "$variables")"
+          if [[ ! $asc_app_id =~ ^[0-9]+$ ]]; then
+            echo "::error::Mobile $PLATFORM was not built: YUNOO_ASC_APP_ID in the EAS production environment must be the Apple ID of dev.yunoo.app (digits), with plain text or sensitive visibility."
+            exit 1
+          fi
+          echo "::add-mask::$asc_app_id"
+          echo "asc-app-id=$asc_app_id" >> "$GITHUB_OUTPUT"
+
       - name: Build on EAS
         id: build
         if: steps.credentials.outputs.ready == 'true'
@@ -191,8 +227,7 @@ jobs:
         if: steps.credentials.outputs.ready == 'true'
         working-directory: apps/mobile
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          YUNOO_EAS_PROJECT_ID: ${{ secrets.YUNOO_EAS_PROJECT_ID }}
+          ASC_APP_ID: ${{ steps.eas-env.outputs.asc-app-id }}
           ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -205,17 +240,7 @@ jobs:
           fi
           printf '%s' "$ASC_API_KEY" > "$RUNNER_TEMP/asc-api-key.p8"
           echo "ASC_API_KEY_PATH=$RUNNER_TEMP/asc-api-key.p8" >> "$GITHUB_ENV"
-          # YUNOO_ASC_APP_ID is a sensitive variable of the EAS preview environment.
-          # shellcheck disable=SC2016 # it expands in the shell eas env:exec starts
-          vp exec eas env:exec preview --non-interactive 'printf "%s" "$YUNOO_ASC_APP_ID" > "$RUNNER_TEMP/asc-app-id"'
-          asc_app_id="$(cat "$RUNNER_TEMP/asc-app-id")"
-          rm -f "$RUNNER_TEMP/asc-app-id"
-          if [[ ! $asc_app_id =~ ^[0-9]+$ ]]; then
-            echo "::error::YUNOO_ASC_APP_ID in the EAS preview environment must be the app's Apple ID (digits)."
-            exit 1
-          fi
-          echo "::add-mask::$asc_app_id"
-          jq --arg id "$asc_app_id" '.submit.testflight.ios = {
+          jq --arg id "$ASC_APP_ID" '.submit.testflight.ios = {
             ascAppId: $id,
             ascApiKeyPath: "$ASC_API_KEY_PATH",
             ascApiKeyId: "$ASC_API_KEY_ID",

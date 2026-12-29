@@ -70,9 +70,9 @@
     "testflight": {
       "extends": "production",
       "env": {
-        "APP_VARIANT": "preview"
+        "APP_VARIANT": "production"
       },
-      "environment": "preview",
+      "environment": "production",
       "distribution": "store"
     },
     "production": {

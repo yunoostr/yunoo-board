@@ -69,11 +69,14 @@ export type ConnectionBlockedReason = typeof ConnectionBlockedReason.Type;
 export const ConnectionHop = Schema.Literals(["device", "server"]);
 export type ConnectionHop = typeof ConnectionHop.Type;
 
+/** Yunoo's explicit answer that this device's session is over, which only pairing again fixes. */
+export const EndedSessionCause = Schema.Literals(["session_expired", "session_revoked"]);
+export type EndedSessionCause = typeof EndedSessionCause.Type;
+
 /** The causes the client can name from errors. */
 export const ConnectionFailureCause = Schema.Literals([
   "clock_skew",
-  "session_expired",
-  "session_revoked",
+  ...EndedSessionCause.literals,
   "missing_credential",
 ]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
@@ -110,6 +113,8 @@ export class ConnectionBlockedError extends Schema.TaggedError<ConnectionBlocked
     ...ConnectionFailureFields,
 
     serverUpdateRequired: Schema.optionalKey(Schema.Boolean),
+    /** Another saved address was only out of reach, so the connection can still come back alone. */
+    otherRouteUnreachable: Schema.optionalKey(Schema.Boolean),
   },
 ) {
   override get message(): string {

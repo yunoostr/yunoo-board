@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { isEnvironmentAccessEnded } from "../connection/endedAccess.ts";
+
 export class EnvironmentQueryStore extends Context.Reference<{
   readonly load: (
     environmentId: EnvironmentId,
@@ -41,6 +43,7 @@ export function persistQuery<A, I>(schema: Schema.Codec<A, I>): QueryPersistence
         const store = yield* EnvironmentQueryStore;
         if (store === null) return;
         const payload = yield* Schema.encodeEffect(codec)(value);
+        if (isEnvironmentAccessEnded(environmentId)) return;
         yield* store.save(environmentId, key, payload);
       },
       Effect.catch(() => Effect.logWarning("Offline query cache save failed")),

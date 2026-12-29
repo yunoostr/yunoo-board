@@ -22,6 +22,7 @@ import { PrimaryEnvironmentHttpClient } from "./httpClient";
 import { runPrimaryHttp } from "../../lib/runtime";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
+import { writeSignedOutEnvironmentId } from "../../signedOut";
 
 const PrimaryEnvironmentRequestOperation = Schema.Literals([
   "fetch-session-state",
@@ -135,6 +136,8 @@ type ServerAuthGateState =
   | {
       status: "requires-auth";
       auth: AuthSessionState["auth"];
+      /** Absent when a signed-in browser pairs again, which leaves its access as it is. */
+      signedOut?: true;
       errorMessage?: string;
     };
 
@@ -312,7 +315,9 @@ function isTransportError(error: unknown): boolean {
 
 async function bootstrapServerAuth(urlCredential: string | null): Promise<ServerAuthGateState> {
   const currentSession = await fetchSessionState();
+  const signedOut = currentSession.authenticated ? {} : { signedOut: true as const };
   if (currentSession.authenticated && !urlCredential) {
+    writeSignedOutEnvironmentId(null);
     return { status: "authenticated" };
   }
 
@@ -321,17 +326,20 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
     return {
       status: "requires-auth",
       auth: currentSession.auth,
+      ...signedOut,
     };
   }
 
   try {
     await exchangeBootstrapCredential(bootstrapCredential);
     await waitForAuthenticatedSessionAfterBootstrap();
+    writeSignedOutEnvironmentId(null);
     return { status: "authenticated" };
   } catch (error) {
     return {
       status: "requires-auth",
       auth: currentSession.auth,
+      ...signedOut,
       errorMessage: thrownErrorMessage(error, m) ?? m(msg("Authentication failed.")),
     };
   }
@@ -348,10 +356,21 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   resolvedAuthenticatedGateState = null;
   await exchangeBootstrapCredential(trimmedCredential);
   await waitForAuthenticatedSessionAfterBootstrap();
+  writeSignedOutEnvironmentId(null);
   resolvedAuthenticatedGateState = { status: "authenticated" };
   bootstrapPromise = null;
   explicitPairingRequested = false;
   stripPairingTokenFromUrl();
+}
+
+/**
+ * Asks the server whether this browser is still signed in, once a connection was refused. When it
+ * is not, the auth gate forgets its earlier answer and asks again on the next route load.
+ */
+export async function isSignedOutNow(): Promise<boolean> {
+  if ((await fetchSessionState()).authenticated) return false;
+  resolvedAuthenticatedGateState = null;
+  return true;
 }
 
 export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGateState> {
@@ -363,7 +382,11 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
   }
   if (explicitPairingRequested) {
     const currentSession = await fetchSessionState();
-    return { status: "requires-auth", auth: currentSession.auth };
+    return {
+      status: "requires-auth",
+      auth: currentSession.auth,
+      ...(currentSession.authenticated ? {} : { signedOut: true }),
+    };
   }
 
   const urlCredential = takePairingTokenFromUrl();

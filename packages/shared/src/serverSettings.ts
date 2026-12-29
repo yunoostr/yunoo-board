@@ -65,23 +65,48 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "codex",
   "claudeAgent",
   "cursor",
+  "omp",
   "muse",
   "pi",
   "opencode",
   "antigravity",
 ].map((driver) => ProviderDriverKind.make(driver));
 
-/** Configured instances come after every default instance, so they only win when no default qualifies. */
+const OMP_DRIVER_KIND = ProviderDriverKind.make("omp");
+const modelId = (slug: string) => slug.slice(slug.lastIndexOf("/") + 1).replaceAll(".", "-");
+const LIGHT_MODEL_IDS = new Set(
+  ["claudeAgent", "codex"].map((driver) =>
+    modelId(defaultTextGenerationModel(ProviderDriverKind.make(driver))),
+  ),
+);
+
+/**
+ * Configured instances come after every default instance, so they only win when no default
+ * qualifies. `preferredInstanceIds` go first when their driver has a light model for this.
+ *
+ * OhMyPi's own default is whatever the user runs, often a large model, and its `smol` role falls
+ * back to it. So it only qualifies with a light model yunoo already uses, from `modelsOf`.
+ */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
-  options?: { readonly defaultModelSelection?: ModelSelection | null },
+  options?: {
+    readonly defaultModelSelection?: ModelSelection | null;
+    readonly preferredInstanceIds?: ReadonlyArray<ProviderInstanceId | undefined>;
+    readonly modelsOf?: (instanceId: ProviderInstanceId) => ReadonlyArray<string>;
+  },
 ): ModelSelection | null {
   const threadDefault = options?.defaultModelSelection;
   // The thread default's custom model wins on its instance; the driver default still serves when that model is unusable.
   const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
     const instance = providerInstances[instanceId];
     if (instance && instance.driver !== driver) return [];
+    if (driver === OMP_DRIVER_KIND) {
+      const model = options
+        ?.modelsOf?.(instanceId)
+        .find((slug) => LIGHT_MODEL_IDS.has(modelId(slug)));
+      return model === undefined ? [] : [{ instanceId, model }];
+    }
     const config = instance?.config as { customModels?: unknown } | undefined;
     const driverDefault = { instanceId, model: defaultTextGenerationModel(driver) };
     return threadDefault?.instanceId === instanceId &&
@@ -101,7 +126,15 @@ export function fallbackTextGenerationModelSelection(
         : [],
     ),
   ];
-  for (const [instanceId, driver] of candidates) {
+  const preferred = (options?.preferredInstanceIds ?? []).flatMap((instanceId) =>
+    candidates.filter(
+      ([candidate, driver]) =>
+        candidate === instanceId &&
+        (driver === OMP_DRIVER_KIND ||
+          DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[driver] !== undefined),
+    ),
+  );
+  for (const [instanceId, driver] of [...preferred, ...candidates]) {
     for (const selection of selectionsFor(instanceId, driver)) {
       if (isEnabled(instanceId, driver, selection.model)) return selection;
     }

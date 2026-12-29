@@ -44,6 +44,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { readSignedOutEnvironmentId } from "../signedOut";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "yunoo:connection-runtime";
@@ -482,6 +483,23 @@ function writeDatabaseValue(
   );
 }
 
+/** Keeps nothing for a server this browser is signed out of, whatever tab learned it. */
+function writeEnvironmentValue(
+  database: DatabaseHandle,
+  storeName: string,
+  environmentId: EnvironmentId,
+  key: IDBValidKey,
+  value: string,
+) {
+  return withDatabase(database, (opened) =>
+    Effect.suspend(() =>
+      readSignedOutEnvironmentId() === environmentId
+        ? Effect.void
+        : writeDatabaseValueOnConnection(opened, storeName, key, value),
+    ),
+  );
+}
+
 function removeDatabaseValue(database: DatabaseHandle, storeName: string, key: IDBValidKey) {
   return withDatabase(database, (opened) =>
     removeDatabaseValueOnConnection(opened, storeName, key),
@@ -638,7 +656,10 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
     function* (transform, sshTunnelClaim) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
-          const next = transform(yield* loadUnlocked(true));
+          const current = yield* loadUnlocked(true);
+          const next = transform(current);
+          // Another tab can have written since the read. A claim still has to reach the desktop.
+          if (next === current && sshTunnelClaim === undefined) return;
           yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
         }),
@@ -866,33 +887,7 @@ export const layer = Layer.effectContext(
           ),
         })),
     });
-    const credentialStore = CredentialStore.make({
-      get: (connectionId) =>
-        catalog.read.pipe(
-          Effect.map((document) =>
-            Option.fromUndefinedOr(
-              document.credentials.find((entry) => entry.connectionId === connectionId)?.credential,
-            ),
-          ),
-        ),
-      put: (connectionId, credential) =>
-        catalog.update((document) => ({
-          ...document,
-          credentials: replaceCatalogValue(document.credentials, (value) => value.connectionId, {
-            connectionId,
-            credential,
-          }),
-        })),
-      remove: (connectionId) =>
-        catalog.update((document) => ({
-          ...document,
-          credentials: removeCatalogValue(
-            document.credentials,
-            (value) => value.connectionId,
-            connectionId,
-          ),
-        })),
-    });
+    const credentialStore = CredentialStore.makeFromCatalog(catalog);
     const cacheStore = Persistence.EnvironmentCacheStore.of({
       loadShell: Effect.fn("Persistence.EnvironmentCacheStore.loadShell")(function (environmentId) {
         return readDatabaseValue(database, SHELL_STORE_NAME, environmentId).pipe(
@@ -928,7 +923,13 @@ export const layer = Layer.effectContext(
             snapshot,
             ...(origin === undefined ? {} : { origin }),
           }).pipe(Effect.mapError((cause) => persistenceError("save-shell", cause)));
-          yield* writeDatabaseValue(database, SHELL_STORE_NAME, environmentId, encoded);
+          yield* writeEnvironmentValue(
+            database,
+            SHELL_STORE_NAME,
+            environmentId,
+            environmentId,
+            encoded,
+          );
         },
         Effect.mapError((cause) =>
           cause._tag === "ConnectionPersistenceError"
@@ -967,7 +968,13 @@ export const layer = Layer.effectContext(
             environmentId,
             config,
           }).pipe(Effect.mapError((cause) => persistenceError("save-server-config", cause)));
-          yield* writeDatabaseValue(database, SERVER_CONFIG_STORE_NAME, environmentId, encoded);
+          yield* writeEnvironmentValue(
+            database,
+            SERVER_CONFIG_STORE_NAME,
+            environmentId,
+            environmentId,
+            encoded,
+          );
         },
         Effect.mapError((cause) =>
           cause._tag === "ConnectionPersistenceError"
@@ -1019,7 +1026,8 @@ export const layer = Layer.effectContext(
           // An older copy of a thread now too large to keep would paint stale on reopen.
           yield* Option.match(encoded, {
             onNone: () => removeDatabaseValue(database, THREAD_STORE_NAME, key),
-            onSome: (payload) => writeDatabaseValue(database, THREAD_STORE_NAME, key, payload),
+            onSome: (payload) =>
+              writeEnvironmentValue(database, THREAD_STORE_NAME, environmentId, key, payload),
           });
         },
         Effect.mapError((cause) =>
@@ -1064,9 +1072,10 @@ export const layer = Layer.effectContext(
             cwd,
             refs,
           }).pipe(Effect.mapError((cause) => persistenceError("save-vcs-refs", cause)));
-          yield* writeDatabaseValue(
+          yield* writeEnvironmentValue(
             database,
             VCS_REFS_STORE_NAME,
+            environmentId,
             vcsRefsCacheKey(environmentId, cwd),
             encoded,
           );
@@ -1156,7 +1165,11 @@ export const layer = Layer.effectContext(
         Clock.currentTimeMillis.pipe(
           Effect.flatMap((now) =>
             withDatabase(database, (opened) =>
-              saveQueryOnConnection(opened, environmentId, key, payload, now),
+              Effect.suspend(() =>
+                readSignedOutEnvironmentId() === environmentId
+                  ? Effect.void
+                  : saveQueryOnConnection(opened, environmentId, key, payload, now),
+              ),
             ),
           ),
           Effect.catch(() => Effect.logWarning("Offline query database save failed")),

@@ -13,17 +13,47 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
-  one exception: a socket that died while a phone was suspended gives no close event, so a mobile
-  resume connects a replacement beside a probe that is slow to answer, and whichever answers first
-  wins. On mobile, a passed probe also keeps
-  shell and thread subscriptions as they are: a socket that answers it has delivered every earlier
-  update.
+  two exceptions: a socket that died while a phone was suspended gives no close event, and a late
+  answer looks the same on a slow socket as on a dead one. So a mobile resume, and an unanswered
+  request whose host still answers HTTP, connect a replacement beside the socket, and whichever
+  answers first wins. There is one replacement at a time, it closes at the socket's next frame, and
+  after a late answer the next one waits longer. A network change, a mobile resume or a retry drops
+  a replacement started for a late answer, since the network it is connecting over may be gone. A
+  cut that gives no such signal leaves it to its own timeout. A request under way on a socket that
+  is replaced loses its reply, and is not sent again unless its own operation does so. On mobile, a
+  passed probe also keeps shell and thread subscriptions as they are: a socket that answers it
+  has delivered every earlier update.
+- A refusal stops the retries, with one exception: when another saved address was only out of reach
+  and its own access was not refused (`otherRouteUnreachable`), the connection stays `blocked` and
+  shows the refusal, but tries again on the usual backoff without publishing `connecting`. A
+  refused SSH access never does: each try could ask for a password again.
 - Android stops JS timers while the app is in the background (iOS runs them only during its short
   background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
   reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.
+- The web app has no sign-out button: its own server stops accepting the browser's session. The
+  next page load finds out, and so does an open tab
+  ([signOutDetection.ts](../../apps/web/src/state/signOutDetection.ts)): a refused connection only
+  makes it ask the auth gate again. [signOutCleanup.ts](../../apps/web/src/state/signOutCleanup.ts) then
+  clears that environment's caches in every open tab, and `yunoo:signed-out` in localStorage keeps
+  all tabs from saving more until the browser is paired again. Settings and unsent drafts stay.
+  Only the tab that heard it from the server writes the marker; the others read it before they
+  erase, so a tab that is late does nothing once the browser is paired again.
+  Anything new that keeps the account's data in the browser must check that marker before it writes.
+- A paired machine can end this device's access too. Only its own typed refusal counts
+  (`session_revoked` or `session_expired`, read by `endedSessionCause`), never an outage, a proxy's
+  401 or a missing permission. Whoever sent the token marks that saved credential as `ended`, and
+  only if it is still the saved one, so a refusal that is older than a new pairing ends nothing.
+  Once every credential of the machine is marked, the registry stops writes
+  ([endedAccess.ts](../../packages/client-runtime/src/connection/endedAccess.ts)), clears the
+  caches, then drops the token; a cleanup cut short finishes at the next start. A tab judges by the
+  addresses it knows: one that has not seen an address added in another tab keeps clearing that
+  machine's cached copies until it is reloaded, and they download again. The machine stays
+  listed with the reason, and settings, drafts and unsent work stay. SSH machines pair again by
+  themselves first. Anything new that caches a machine's data outside `EnvironmentCacheStore` must
+  check `isEnvironmentAccessEnded` before it writes.
 
 ## HTTP authorization vs. socket lifetime
 

@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import {
   BearerConnectionTarget,
+  EndedSessionCause,
   PrimaryConnectionTarget,
   SshConnectionTarget,
   type ConnectionTarget,
@@ -60,6 +61,11 @@ export class BearerConnectionCredential extends Schema.TaggedClass<BearerConnect
   "BearerConnectionCredential",
   {
     token: Schema.String,
+    /**
+     * The server said this session is over. The token stays only until this device has forgotten
+     * what it kept of the environment, then becomes empty; pairing again replaces the credential.
+     */
+    ended: Schema.optionalKey(EndedSessionCause),
   },
 ) {}
 

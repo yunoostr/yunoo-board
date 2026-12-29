@@ -11,6 +11,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { resolveStorage } from "./lib/storage";
+import { accountStorage } from "./signedOut";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
 
@@ -157,7 +158,9 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
     {
       name: "yunoo:closed-views:v2",
       storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
+        accountStorage(
+          resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
+        ),
       ),
       // 4 drops closed workflow-run tabs, which nothing reopens anymore.
       version: 4,

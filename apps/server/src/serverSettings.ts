@@ -423,6 +423,12 @@ export class ServerSettingsService extends Context.Service<
 
     readonly getSettings: Effect.Effect<ServerSettings, ServerSettingsError>;
 
+    /**
+     * The text generation model somebody picked for the environment, null while it is the default.
+     * `getSettings` can hold another one, when the picked or default provider is turned off.
+     */
+    readonly pickedTextGenerationModel: Effect.Effect<ModelSelection | null, ServerSettingsError>;
+
     readonly updateSettings: (
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
@@ -492,6 +498,9 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     start: Effect.void,
     ready: Effect.void,
     getSettings,
+    pickedTextGenerationModel: Ref.get(currentSettingsRef).pipe(
+      Effect.map(pickedTextGenerationModel),
+    ),
     updateSettings: (patch) =>
       updateTestSettings((currentSettings) =>
         Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
@@ -827,6 +836,14 @@ function migrateLegacyProviderSettings(
     providerInstances,
   };
 }
+
+const pickedTextGenerationModel = (settings: ServerSettings): ModelSelection | null =>
+  Equal.equals(
+    settings.textGenerationModelSelection,
+    DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+  )
+    ? null
+    : settings.textGenerationModelSelection;
 
 type DriverAllowed = (driver: ProviderDriverKind) => boolean;
 const anyDriver: DriverAllowed = () => true;
@@ -1827,6 +1844,9 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
+    pickedTextGenerationModel: getSettingsFromCache.pipe(
+      Effect.map((settings) => pickedTextGenerationModel(managed.applyLocks(settings))),
+    ),
     updateSettings: (sent) =>
       updateAndPersistSettings(sent, (current, patch) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(

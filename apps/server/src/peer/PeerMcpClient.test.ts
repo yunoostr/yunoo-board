@@ -79,6 +79,7 @@ const probeThrough = Effect.fn(function* (
                 token: "fixture",
                 capabilities: box.capabilities,
                 identified: Effect.succeed(null),
+                madeAgain: false,
               }),
             recordOutcome: () => Effect.void,
             ...links,
@@ -312,6 +313,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
                   token: "fixture",
                   capabilities: box.capabilities,
                   identified: Effect.succeed(null),
+                  madeAgain: false,
                 }),
               recordOutcome: (_, outcome) => Effect.sync(() => outcomes.push(outcome.error)),
               recordExpiry: (_, expiresAt) =>
