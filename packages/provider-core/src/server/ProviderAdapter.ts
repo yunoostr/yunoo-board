@@ -998,5 +998,12 @@ export class ProviderAdapterV2 extends Context.Service<
     readonly openSession: (
       input: ProviderAdapterV2OpenSessionInput,
     ) => Effect.Effect<ProviderAdapterV2SessionRuntime, ProviderAdapterV2Error, Scope.Scope>;
+    /**
+     * `openSession` for a bot that runs under the bots' own account: it takes nothing of the
+     * owner's from the provider's settings. Absent on agents bots can't run under protection.
+     */
+    readonly openBotsSession?: (
+      input: ProviderAdapterV2OpenSessionInput,
+    ) => Effect.Effect<ProviderAdapterV2SessionRuntime, ProviderAdapterV2Error, Scope.Scope>;
   }
 >()("@yunoo/provider-core/server/ProviderAdapter/ProviderAdapterV2") {}

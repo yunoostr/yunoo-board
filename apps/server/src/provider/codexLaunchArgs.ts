@@ -1,7 +1,7 @@
 import { tokenizeCliArgs } from "@yunoo/shared/cliArgs";
 import { compareSemverVersions, parseSemver } from "@yunoo/shared/semver";
 
-const YUNOO_CODEX_LAUNCH_ARGS_ENV = "YUNOO_CODEX_LAUNCH_ARGS";
+export const YUNOO_CODEX_LAUNCH_ARGS_ENV = "YUNOO_CODEX_LAUNCH_ARGS";
 
 export const resolveCodexLaunchArgs = (
   launchArgs?: string,

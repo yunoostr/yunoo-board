@@ -1,9 +1,9 @@
 name: Protect on Linux
 
 # Checks, in throwaway Debian containers with and without systemd, what turning protection on
-# holds: the bots' account and its sudo rule, agents started and stopped under that account, and
-# turning it off. Then runs the real `yunoo protect` command on the throwaway runner. Runs when
-# protection's code or the trial change.
+# holds: the bots' account and its sudo rule, the agents it runs, started and stopped under that
+# account, and turning it off. Then runs the real `yunoo protect` command, with the agents' real
+# downloads, on the throwaway runner. Runs when protection's code or the trial change.
 on:
   workflow_dispatch:
   push:
@@ -11,6 +11,7 @@ on:
     paths:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
+      - apps/server/src/provider/CodexInstallation.ts
       - apps/server/scripts/protect-scripts.ts
       - apps/server/scripts/protect-trial-server.ts
       - apps/server/scripts/protect-trial-team.ts
@@ -21,6 +22,7 @@ on:
     paths:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
+      - apps/server/src/provider/CodexInstallation.ts
       - apps/server/scripts/protect-scripts.ts
       - apps/server/scripts/protect-trial-server.ts
       - apps/server/scripts/protect-trial-team.ts

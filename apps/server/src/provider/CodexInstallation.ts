@@ -121,6 +121,57 @@ const RELEASES: Readonly<Record<string, CodexReleaseAsset>> = {
 };
 const resolveCodexReleaseAsset = (platform: NodeJS.Platform, arch: string) =>
   RELEASES[`${platform}-${arch}`] ?? null;
+/** The release Yunoo pins for a target such as `x86_64-unknown-linux-musl`. */
+export const pinnedCodexRelease = (target: string) =>
+  Object.values(RELEASES).find((release) => release.target === target) ?? null;
+/**
+ * OpenAI's newest Codex release for `target`, or null when Yunoo doesn't support it. npm names the
+ * latest stable release; its GitHub release lists the package checksums, so an upstream update
+ * stays SHA-256 verified.
+ */
+export const lookupUpstreamCodex = Effect.fn("CodexInstallation.lookupUpstream")(function* (
+  target: string,
+  isSupported: (version: string) => Effect.Effect<boolean>,
+) {
+  const http = yield* HttpClient.HttpClient;
+  const latest = yield* http
+    .execute(HttpClientRequest.get(UPSTREAM_LATEST_URL))
+    .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+  const { version } = yield* latest.json.pipe(Effect.flatMap(decodeNpmLatest));
+  // Managed resolution refuses anything else, so offering it would break sessions.
+  if (!(yield* isSupported(version))) return null;
+  const releaseUrl = `${UPSTREAM_RELEASES_URL}/rust-v${version}`;
+  const checksums = yield* http
+    .execute(HttpClientRequest.get(`${releaseUrl}/codex-package_SHA256SUMS`))
+    .pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.text),
+    );
+  const fileName = `codex-package-${target}.tar.gz`;
+  const sha256 = parseChecksums(checksums).get(fileName);
+  if (!sha256) return null;
+  return {
+    version,
+    target,
+    url: `${releaseUrl}/${fileName}`,
+    sha256,
+    archiveBytes: null,
+  } satisfies CodexReleaseAsset;
+});
+/** Whether an archive holds more than plain files and folders inside its own, by its two lists. */
+export const hasUnsafeEntries = (entries: ReadonlyArray<string>, types: ReadonlyArray<string>) =>
+  entries.length > 10000 ||
+  entries.length !== types.length ||
+  types.some((line) => !["-", "d"].includes(line[0] ?? "")) ||
+  entries.some((entry) => {
+    const parts = entry.replace(/\/$/u, "").split("/");
+    return (
+      !entry ||
+      entry.includes("\\") ||
+      entry.startsWith("/") ||
+      parts.some((part) => part === ".." || part === "." || part === "" || part.includes(":"))
+    );
+  });
 export class CodexInstallationError extends Schema.TaggedError<CodexInstallationError>()(
   "CodexInstallationError",
   {
@@ -323,34 +374,9 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       ? installedVersion
       : null;
   });
-  // npm names the latest stable release; its GitHub release lists the package
-  // checksums, so an upstream update stays SHA-256 verified.
-  const lookupUpstream = Effect.gen(function* () {
-    if (!asset) return null;
-    const latest = yield* http
-      .execute(HttpClientRequest.get(UPSTREAM_LATEST_URL))
-      .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
-    const { version } = yield* latest.json.pipe(Effect.flatMap(decodeNpmLatest));
-    // Managed resolution refuses anything else, so offering it would break sessions.
-    if (!(yield* isSupported(version))) return null;
-    const releaseUrl = `${UPSTREAM_RELEASES_URL}/rust-v${version}`;
-    const checksums = yield* http
-      .execute(HttpClientRequest.get(`${releaseUrl}/codex-package_SHA256SUMS`))
-      .pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.flatMap((response) => response.text),
-      );
-    const fileName = `codex-package-${asset.target}.tar.gz`;
-    const sha256 = parseChecksums(checksums).get(fileName);
-    if (!sha256) return null;
-    return {
-      version,
-      target: asset.target,
-      url: `${releaseUrl}/${fileName}`,
-      sha256,
-      archiveBytes: null,
-    } satisfies CodexReleaseAsset;
-  });
+  const lookupUpstream = Effect.suspend(() =>
+    asset ? lookupUpstreamCodex(asset.target, isSupported) : Effect.succeed(null),
+  ).pipe(Effect.provideService(HttpClient.HttpClient, http));
   // A check already in flight covers concurrent subscribers, including when it fails.
   const checkForUpdate = updateCheckGate
     .withPermitsIfAvailable(1)(
@@ -725,20 +751,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       const tarCommand = cliArchiveTarCommand(platform, environment);
       const entries = (yield* runCommand(tarCommand, ["-tzf", archivePath])).trim().split(/\r?\n/u);
       const types = (yield* runCommand(tarCommand, ["-tvzf", archivePath])).trim().split(/\r?\n/u);
-      if (
-        entries.length > 10000 ||
-        entries.length !== types.length ||
-        types.some((line) => !["-", "d"].includes(line[0] ?? "")) ||
-        entries.some((entry) => {
-          const parts = entry.replace(/\/$/u, "").split("/");
-          return (
-            !entry ||
-            entry.includes("\\") ||
-            entry.startsWith("/") ||
-            parts.some((part) => part === ".." || part === "." || part === "" || part.includes(":"))
-          );
-        })
-      )
+      if (hasUnsafeEntries(entries, types))
         return yield* installationError("extract", "The Codex archive contains unsafe entries.");
       yield* runCommand(tarCommand, ["-xzf", archivePath, "-C", runtime]);
       yield* SubscriptionRef.update(
