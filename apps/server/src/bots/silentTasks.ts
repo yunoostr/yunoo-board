@@ -41,10 +41,8 @@ const QUIET_WHILE_OPEN = new Set<OrchestrationV2TurnItem["type"]>([
 const isSignOfLife = (type: OrchestrationV2DomainEvent["type"]) =>
   !type.startsWith("thread.") && !type.startsWith("checkpoint");
 
-/** The task runs, waits for no one, and nothing it started works for it. */
+/** The task waits for no one, and nothing it started works for it. */
 const mustSpeak = (shell: OrchestrationV2ThreadShell) =>
-  shell.status === "running" &&
-  shell.activeRunId !== null &&
   shell.pendingRuntimeRequest === null &&
   shell.blockedOnThreadWait !== true &&
   shell.latestRunStopRequested !== true &&
@@ -83,11 +81,30 @@ export const makeSilentTasks = Effect.fn("bots.makeSilentTasks")(function* (opti
   let awakeSince = yield* Clock.currentTimeMillis;
   let checkedAt = awakeSince;
 
+  const at = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
+
+  /** The relaunch of this task whose turn has not started; its effect tries until it does. */
+  const unstartedRelaunch = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const { runs, providerThreads } = yield* threads.getThreadRecords(
+      threadId,
+      ["runs", "providerThreads"],
+      { runStatuses: ["starting"] },
+    );
+    const run = runs.find(
+      ({ status, userMessageId }) =>
+        status === "starting" && userMessageId.startsWith(OWN_MESSAGE.silentRelaunch),
+    );
+    if (run === undefined) return null;
+    const { providerSessionId = null } =
+      providerThreads.find(({ id }) => id === run.providerThreadId) ?? {};
+    return { providerSessionId };
+  });
+
   /** When the task last gave a sign of life, once that is too long ago; null when it is not silent. */
   const silentSince = Effect.fnUntraced(function* (message: BotMessage) {
     if (!isOpen(message) || message.continuedWithout === true) return null;
     const now = yield* Clock.currentTimeMillis;
-    const tooRecent = (at: number) => now - at < SILENT_AFTER_MS;
+    const tooRecent = (time: number) => now - time < SILENT_AFTER_MS;
     const from = Math.max(awakeSince, Date.parse(message.createdAt));
     if (tooRecent(from)) return null;
     const [last] = yield* sql<{ readonly at: string }>`
@@ -101,12 +118,17 @@ export const makeSilentTasks = Effect.fn("bots.makeSilentTasks")(function* (opti
     if (Number.isNaN(since) || tooRecent(since)) return null;
     const shell = yield* threads.getThreadShell(message.toThreadId);
     if (shell === null || shell.activeRunId === null || !mustSpeak(shell)) return null;
+    if (shell.status === "starting") {
+      // Preparing a workspace takes the time it takes. A relaunch has one: it does not start.
+      return (yield* unstartedRelaunch(message.toThreadId)) === null ? null : at(since);
+    }
+    if (shell.status !== "running") return null;
     const { turnItems } = yield* threads.getThreadRecords(message.toThreadId, ["turnItems"], {
       turnItemRunIds: [shell.activeRunId],
       turnItemStatuses: ["pending", "running", "waiting"],
     });
     if (turnItems.some((item) => !QUIET_WHILE_OPEN.has(item.type))) return null;
-    return DateTime.formatIso(DateTime.makeUnsafe(since));
+    return at(since);
   });
 
   const marked = (message: BotMessage): BotMessage => {
@@ -193,6 +215,16 @@ export const makeSilentTasks = Effect.fn("bots.makeSilentTasks")(function* (opti
     const shell = yield* threads.getThreadShell(target);
     if (shell === null || shell.deletedAt !== null) {
       return yield* refuse("failed", "This task no longer exists.");
+    }
+    const unstarted = relaunch ? yield* unstartedRelaunch(target) : null;
+    if (unstarted !== null) {
+      // Its message is there already: a second one would make it work twice. The buttons stay
+      // until its turn starts.
+      const { providerSessionId } = unstarted;
+      if (providerSessionId !== null) {
+        yield* threads.closeUnresponsiveAgent({ threadId: target, providerSessionId });
+      }
+      return;
     }
     yield* threads.sendToThread({
       projectId: shell.projectId,

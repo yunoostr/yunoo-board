@@ -210,6 +210,7 @@ it("sends an answer written on the row, and keeps it when it did not go through"
   const field = panel().getByRole("textbox", { name: "Your answer for Marin" });
   await expect.element(field).toHaveFocus();
   expect(panel().element().getBoundingClientRect().height).toBe(height);
+  settle();
   await userEvent.keyboard("Only for the large one{Enter}");
   await vi.waitFor(() => expect(answers()).toHaveLength(1));
   await rejectPendingCommand("The provider is gone.");
@@ -280,6 +281,28 @@ it("goes through several questions, with what each answer means", async () => {
   );
 });
 
+it("takes a double click on a written answer for that question only", async () => {
+  const team = askedTeam();
+  await using _app = await openApp(team);
+  team.botAsks("marin", "r7", [
+    { id: "title", header: "Title", question: "Which title?", options: [] },
+    ...yesOrNo("Should the paper count in the price?"),
+  ]);
+  const field = panel().getByRole("textbox", { name: "Your answer for Marin" });
+  await field.fill("Open day");
+  settle();
+  await button("Next question").click();
+  const yes = button("Yes");
+  await expect.element(yes).toBeVisible();
+  await yes.click();
+  expect(answers()).toEqual([]);
+  settle();
+  await yes.click();
+  await vi.waitFor(() =>
+    expect(answers()).toMatchObject([{ requestId: "r7", answers: { title: "Open day" } }]),
+  );
+});
+
 it("never answers an approval from the panel: it opens the task that shows it all", async () => {
   const team = askedTeam();
   await using app = await openApp(team);
@@ -307,7 +330,7 @@ it("says a bot stopped responding, without opening the panel, and relaunches it 
   expect(names()).toEqual(["Félix", "Nour", "Marin"]);
   settle();
   await button("Relaunch").dblClick();
-  await expect.element(page.getByText("Félix was relaunched")).toBeVisible();
+  await expect.element(page.getByText("Relaunching Félix")).toBeVisible();
   expect(silent.asked).toEqual([{ action: "relaunch", messageId: "ask-felix", silentSince }]);
   team.silent("felix", null);
   await expect.element(header().getByText("I'm waiting for Félix, Nour, and Marin")).toBeVisible();

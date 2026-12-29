@@ -11644,7 +11644,7 @@
       { "one": ["No news for ", ["count"], " min"], "other": ["No news for ", ["count"], " min"] }
     ]
   ],
-  "c3984379d666373b": [["name"], " was relaunched"],
+  "7a65a09c427902de": ["Relaunching ", ["name"]],
   "ee9d759f5a1d54a6": "Relaunch",
   "8f80085ed15f035d": ["Continue without ", ["name"]],
   "42c173252dd453b3": "Continue without",

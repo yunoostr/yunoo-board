@@ -100,6 +100,8 @@ const harness = (
   /** The message that started each thread's current turn: a reply delivered there wakes it. */
   const turnMessage = new Map<ThreadId, string>();
   const gone = new Set<ThreadId>();
+  /** The agents closed because they did not confirm a stop. */
+  const closed: Array<ThreadId> = [];
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const archived = new Set<ThreadId>();
@@ -161,9 +163,12 @@ const harness = (
               id: latestRunId.get(threadId) ?? "run:1",
               status: latestRun.get(threadId) ?? "running",
               userMessageId: turnMessage.get(threadId) ?? "message:user",
+              providerThreadId: "provider-thread",
             },
           ],
+          providerThreads: [{ id: "provider-thread", providerSessionId: "provider-session" }],
         } as never),
+      closeUnresponsiveAgent: ({ threadId }) => Effect.sync(() => void closed.push(threadId)),
     }),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
       botsWorkspace: (input) => {
@@ -214,6 +219,7 @@ const harness = (
     linkOf,
     added,
     gone,
+    closed,
     boot,
     layer,
   };
@@ -1307,6 +1313,7 @@ const AT_WORK: ReadonlyArray<{
   },
   { what: "another task it waits for", shell: { blockedOnThreadWait: true } },
   { what: "a turn that waits", shell: { status: "waiting" } },
+  { what: "a turn that starts", shell: { status: "starting" } },
   { what: "a turn that is queued", shell: { status: "idle", activeRunId: null } },
   { what: "a stop under way", shell: { latestRunStopRequested: true } },
   { what: "an archive", shell: { archivedAt: DateTime.makeUnsafe(0) } },
@@ -1373,6 +1380,36 @@ it.effect("relaunches a silent task once, without what was asked", () => {
     assert.lengthOf(test.sends, 1);
     assert.include(test.sends[0], { threadId: task, mode: "restart", text: CONTINUE_PROMPT });
     assert.notInclude(test.sends[0]?.text, handoff.body);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("calls silent again a relaunch that never starts, and leaves both choices", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, message, task, lastSign } = yield* silentTask(test);
+    const act = { action: "relaunch", messageId: message.id } as const;
+    yield* mail.handleSilentTask({ ...act, silentSince: lastSign });
+    yield* storeSent(test);
+    const relaunched = yield* storeEvent(task);
+    test.shellOf.set(task, { status: "starting" });
+    test.latestRun.set(task, "starting");
+    yield* wait(mail, 9);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    yield* wait(mail, 1);
+    assert.equal(yield* silenceOf(mail, message.id), relaunched);
+
+    // Its message is there: relaunching again closes the agent in the way, and sends nothing.
+    yield* mail.handleSilentTask({ ...act, silentSince: relaunched });
+    assert.deepEqual(test.closed, [task]);
+    assert.lengthOf(test.sends, 1);
+    yield* mail.handleSilentTask({
+      action: "continue-without",
+      messageId: message.id,
+      silentSince: relaunched,
+      text: "Go on without Camille",
+    });
+    assert.lengthOf(test.sends, 2);
+    assert.equal(test.sends[1]?.threadId, arthurThread);
   }).pipe(Effect.provide(test.layer));
 });
 

@@ -700,7 +700,7 @@ function SilentRow(props: {
             onClick={() =>
               void act(
                 { action: "relaunch", messageId: message.id, silentSince },
-                gt`${{ name }} was relaunched`,
+                gt`Relaunching ${{ name }}`,
               )
             }
           >

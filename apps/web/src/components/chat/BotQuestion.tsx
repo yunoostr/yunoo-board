@@ -157,7 +157,7 @@ export function BotQuestion(props: {
     else goOn(next);
   };
   const submitWritten = () => {
-    if (locked || written.trim() === "") return;
+    if (locked || written.trim() === "" || !claimClick()) return;
     goOn(setPendingUserInputCustomAnswer(question, answer, written));
   };
 
