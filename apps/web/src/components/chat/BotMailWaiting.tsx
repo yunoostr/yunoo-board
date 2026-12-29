@@ -4,14 +4,20 @@ import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
 import type { Bot, BotId, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
-import { collapseBotWait, expandBotWait, useCollapsedBotWait } from "../../botWaitPanelStore";
+import {
+  collapseBotWait,
+  expandBotWait,
+  rememberWaits,
+  useCollapsedBotWait,
+  useRememberedWaits,
+} from "../../botWaitPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useBotsOf } from "../../state/bots";
-import { type OpenBotRequest, useBotRequests } from "../../state/botRequests";
+import { type OpenBotRequest, useBotMailLoading, useBotRequests } from "../../state/botRequests";
 import { useQuietThreadShell, useThreadShell } from "../../state/entities";
 import { BotFace } from "../bots/BotFace";
 import type { BouilleState } from "../bots/Bouille";
@@ -22,12 +28,19 @@ import { ComposerBanner } from "./ComposerBanner";
 
 const SHOWN_ROWS = 4;
 const NAMED_BOTS = 3;
+const HEADER_HEIGHT = "min-h-8";
+const ROW_HEIGHT = "min-h-10";
+const OTHERS_HEIGHT = "min-h-9";
+const CONTENT_CLASS_NAME = "max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain pb-1.5";
 /** Enough of a reply to find its first sentence in. */
 const SUMMARY_SOURCE = 1_000;
 
-/** Whether this thread waits for a bot that can still answer. */
+/** Whether this thread waits for a bot that can still answer, as last known while the mail loads. */
 export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean {
-  return useBotRequests(threadRef).some(isStillWaiting);
+  const requests = useBotRequests(threadRef);
+  const loading = useBotMailLoading(threadRef);
+  const remembered = useRememberedWaits(threadRef);
+  return loading ? remembered > 0 : requests.some(isStillWaiting);
 }
 
 export type BotMailWaitingView = Omit<BotMailView, "openPullRequest" | "threadRef">;
@@ -89,9 +102,46 @@ export function BotMailWaiting(props: {
   /** The panel closed around the keyboard focus. */
   readonly onFocusLost: () => void;
 }) {
-  const requests = useWait(props.threadRef);
-  return requests.length === 0 ? null : (
-    <WaitPanel {...props} requests={requests} detached={props.detached ?? false} />
+  const { threadRef, yieldsTo, detached = false } = props;
+  const requests = useWait(threadRef);
+  const loading = useBotMailLoading(threadRef);
+  const remembered = useRememberedWaits(threadRef);
+  const collapsed = useCollapsedBotWait(threadRef) !== null;
+  const waits = requests.length;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with the server's mail, for the next reload
+  useEffect(() => {
+    if (!loading) rememberWaits(threadRef, waits);
+  }, [loading, threadRef, waits]);
+  if (waits > 0) return <WaitPanel {...props} requests={requests} detached={detached} />;
+  return loading && remembered > 0 ? (
+    <WaitPlace waits={remembered} open={yieldsTo === null && !collapsed} detached={detached} />
+  ) : null;
+}
+
+/** Keeps the panel's place, empty, while the mail that says what it holds is loading. */
+function WaitPlace(props: {
+  readonly waits: number;
+  readonly open: boolean;
+  readonly detached: boolean;
+}) {
+  return (
+    <ComposerBanner.Attachment
+      aria-hidden
+      data-bot-wait-place=""
+      className={cn("invisible", props.detached && "mb-2")}
+    >
+      <ComposerBanner.Root detached={props.detached} className="text-sm">
+        <div className={HEADER_HEIGHT} />
+        {props.open ? (
+          <div className={CONTENT_CLASS_NAME}>
+            {Array.from({ length: Math.min(props.waits, SHOWN_ROWS) }, (_, index) => (
+              <div key={index} className={ROW_HEIGHT} />
+            ))}
+            {props.waits > SHOWN_ROWS ? <div className={OTHERS_HEIGHT} /> : null}
+          </div>
+        ) : null}
+      </ComposerBanner.Root>
+    </ComposerBanner.Attachment>
   );
 }
 
@@ -197,7 +247,10 @@ function WaitPanel({
           aria-expanded={open}
           aria-controls={contentId}
           onClick={toggle}
-          className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className={cn(
+            HEADER_HEIGHT,
+            "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          )}
         >
           {open ? null : (
             <BotFaces
@@ -227,11 +280,7 @@ function WaitPanel({
             className={cn("size-3.5 shrink-0 text-muted-foreground", !open && "rotate-180")}
           />
         </button>
-        <div
-          id={contentId}
-          hidden={!open}
-          className="max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain pb-1.5"
-        >
+        <div id={contentId} hidden={!open} className={CONTENT_CLASS_NAME}>
           {open ? (
             <>
               <ul>{rows.map(row)}</ul>
@@ -325,7 +374,10 @@ function OtherBots(props: {
       type="button"
       aria-expanded={props.expanded}
       onClick={props.onToggle}
-      className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-start text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className={cn(
+        OTHERS_HEIGHT,
+        "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-start text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+      )}
     >
       <BotFaces
         environmentId={props.environmentId}
@@ -343,7 +395,10 @@ function OtherBots(props: {
   );
 }
 
-const ROW_CLASS_NAME = "flex min-h-10 w-full items-center gap-3 rounded-lg px-2 py-1 text-start";
+const ROW_CLASS_NAME = cn(
+  ROW_HEIGHT,
+  "flex w-full items-center gap-3 rounded-lg px-2 py-1 text-start",
+);
 
 function WaitRow({
   request,

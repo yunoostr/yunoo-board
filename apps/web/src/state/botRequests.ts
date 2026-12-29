@@ -14,8 +14,10 @@ import {
   type TrackedBotRequest,
 } from "@yunoo/client-runtime/state/botRequests";
 import type { ScopedThreadRef } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { useEffect, useState } from "react";
 
+import { rememberBotMail, useRememberedBotMail } from "../botWaitPanelStore";
 import { botEnvironment, botMailEnvironment } from "./bots";
 import { environmentQueryDataAtom } from "./query";
 import { environmentShell } from "./shell";
@@ -41,11 +43,44 @@ const threadBotMailAtom = Atom.family((key: string) =>
 
 const NO_BOT_MAIL_ATOM = Atom.make<ThreadBotMail | null>(null);
 
-/** Which messages of a thread are requests to bots and replies to them; null until the mail loads. */
+const NO_MAIL_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false));
+/** Past this, a thread stops standing on what it last knew of its mail. */
+const MAIL_LOAD_GRACE_MS = 5_000;
+
+/** Whether the mail is about to come, as in the first moments after a reload. */
+export function useBotMailLoading(threadRef: ScopedThreadRef | null): boolean {
+  const initial = useAtomValue(
+    threadRef === null
+      ? NO_MAIL_RESULT_ATOM
+      : botMailEnvironment.list({ environmentId: threadRef.environmentId, input: {} }),
+    AsyncResult.isInitial,
+  );
+  const [late, setLate] = useState(false);
+  const loading = threadRef !== null && initial;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer, held while the mail loads
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setLate(true), MAIL_LOAD_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [loading]);
+  return loading && !late;
+}
+
+/**
+ * Which messages of a thread are requests to bots and replies to them. While the mail loads, what
+ * the thread last knew of it, so the conversation does not move once it comes; null without either.
+ */
 export function useThreadBotMail(threadRef: ScopedThreadRef | null): ThreadBotMail | null {
-  return useAtomValue(
+  const mail = useAtomValue(
     threadRef === null ? NO_BOT_MAIL_ATOM : threadBotMailAtom(scopedThreadKey(threadRef)),
   );
+  const remembered = useRememberedBotMail(threadRef);
+  const loading = useBotMailLoading(threadRef);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with the server's mail, for the next reload
+  useEffect(() => {
+    if (threadRef !== null && mail !== null) rememberBotMail(threadRef, mail);
+  }, [threadRef, mail]);
+  return mail ?? (loading ? remembered : null);
 }
 
 export interface OpenBotRequest extends TrackedBotRequest {

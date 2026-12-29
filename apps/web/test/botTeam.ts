@@ -75,7 +75,17 @@ const teamSnapshot = (): BotEvent => ({ type: "snapshot", list: { bots: TEAM, br
 const mailSnapshot = (): BotMailEvent => ({ type: "snapshot", messages: mail });
 // Served once: the app keeps its subscriptions from one test to the next.
 const bots = serveStream(WS_METHODS.botsSubscribe, () => [teamSnapshot()]);
-const messages = serveStream(WS_METHODS.botMailSubscribe, () => [mailSnapshot()]);
+let mailHeld = false;
+const messages = serveStream(WS_METHODS.botMailSubscribe, () => (mailHeld ? [] : [mailSnapshot()]));
+
+/** Keeps the mail from an app not open yet, as after a reload, until the function it gives. */
+export function holdMail(): () => void {
+  mailHeld = true;
+  return () => {
+    mailHeld = false;
+    messages.push(mailSnapshot());
+  };
+}
 
 const runtimeRequest = (
   kind: "command" | "user_input",
