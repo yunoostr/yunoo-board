@@ -21,6 +21,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -29,6 +30,8 @@ import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { givenSkillFile } from "../protect/botFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { botThreadModel } from "./BotMainThread.ts";
@@ -150,6 +153,7 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   // Read-only copies of the versions a merging thread reads: in the attachments folder, which
   // every agent reads without asking, and apart from the real folders.
   const mergeRoot = path.join(config.attachmentsDir, "skill-merge");
@@ -408,6 +412,8 @@ const make = Effect.gen(function* () {
     const bot = yield* bots.get(botId);
     const modelSelection = yield* modelOf(bot, projectId);
     const threadId = ThreadId.make(`${SKILL_TRIAL_THREAD_PREFIX}${bot.id}:${yield* uuid}`);
+    const draftFile = yield* bots.skillDraftFile({ botId, id });
+    const isProtected = Option.isSome(botAccount) && (yield* botAccount.value.isOn);
     // Named first, so the trial's thread gets the draft over any other version of its name.
     const named = yield* bots.setSkillDraftTrial({ botId, id }, { threadId, projectId });
     yield* launches
@@ -420,13 +426,17 @@ const make = Effect.gen(function* () {
         modelSelection,
         runtimeMode: "approval-required",
         interactionMode: "default",
-        workspaceStrategy: { type: "root" },
+        // Under protection the bot tries it in its own copy of the project.
+        workspaceStrategy: isProtected ? { type: "worktree", baseRef: "HEAD" } : { type: "root" },
         botId,
         createdBy: "user",
         creationSource: "server",
         initialMessage: {
           messageId: MessageId.make(threadId),
-          text: draftTrialMessage(draft.name, yield* bots.skillDraftFile({ botId, id })),
+          text: draftTrialMessage(
+            draft.name,
+            isProtected ? givenSkillFile(path, config.stateDir, botId, draftFile) : draftFile,
+          ),
           attachments: [],
         },
       })

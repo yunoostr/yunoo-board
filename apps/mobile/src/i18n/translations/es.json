@@ -15312,5 +15312,6 @@
   "662c6cf70bc1e828": "Empezará por sí solo cuando todos hayan terminado: pull request fusionada o, si no la hay, hilo resuelto.",
   "5bf87d7339d9c0b0": "No hay ningún otro hilo que esperar.",
   "02709d3597c31452": "Ningún hilo coincide.",
-  "2eb296cec14ac2f3": "La conexión se perdió antes de recibir la respuesta. Nada se vuelve a enviar solo: mira el hilo cuando vuelva la conexión."
+  "2eb296cec14ac2f3": "La conexión se perdió antes de recibir la respuesta. Nada se vuelve a enviar solo: mira el hilo cuando vuelva la conexión.",
+  "8e5fdb898b32945c": "Con la protección, un bot trabaja solo en su propia copia de un proyecto. Este hilo está abierto en una de tus carpetas, por eso el bot no se inició. Para continuar, abre un hilo nuevo con este bot en el proyecto y elige un nuevo worktree: trabaja en su copia y tus cambios sin confirmar se quedan en tu carpeta."
 }

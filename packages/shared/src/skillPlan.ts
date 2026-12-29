@@ -76,7 +76,9 @@ function nativeVersions(
   versions: ReadonlyArray<SkillVersion>,
   agent: BotAgent,
   projectRoot: string | null,
+  homeClosed = false,
 ) {
+  if (homeClosed) versions = versions.filter((version) => version.origin === "project");
   const inProject = (version: SkillVersion, folders: ReadonlyArray<string>) =>
     version.origin === "project" &&
     projectRoot !== null &&
@@ -158,6 +160,8 @@ export function planBotSkills(input: {
   readonly botSkills: ReadonlyArray<string>;
   readonly projectRoot: string | null;
   readonly library: ReadonlyArray<SkillLibraryEntry>;
+  /** The agent runs under an account that can't read this home: it finds no skill there itself. */
+  readonly homeClosed?: boolean;
   /** A draft being tried: it wins its name over every other version, which goes off. */
   readonly draft?: { readonly name: string; readonly path: string };
 }): SkillPlan {
@@ -168,7 +172,7 @@ export function planBotSkills(input: {
   const draft = input.draft;
   if (draft !== undefined) {
     const versions = input.library.find((entry) => entry.name === draft.name)?.versions ?? [];
-    const native = nativeVersions(versions, input.agent, input.projectRoot);
+    const native = nativeVersions(versions, input.agent, input.projectRoot, input.homeClosed);
     if (input.agent === "claude" && native.length > 0) offNames.push(draft.name);
     if (input.agent === "codex") offPaths.push(...native.map((version) => version.path));
     if (versions.some((version) => version.botId === input.botId)) ownBeaten.push(draft.name);
@@ -179,6 +183,13 @@ export function planBotSkills(input: {
     const found = versionsForBot(entry, input);
     if (found === undefined) continue;
     const { own, versions, winner } = found;
+    if (found.alone && input.homeClosed === true) {
+      const native = nativeVersions(versions, input.agent, input.projectRoot, true);
+      if (winner.botId === undefined && !native.includes(winner)) {
+        prompt.push({ name: entry.name, path: winner.path });
+      }
+      continue;
+    }
     if (found.alone) {
       // One version: as before the rule. Claude Code is told about a shared skill it cannot find
       // on its own; Codex finds its own.
@@ -195,7 +206,7 @@ export function planBotSkills(input: {
     }
     // The winner's file, wherever the agent finds it, is never turned off.
     const isWinner = (version: SkillVersion) => realOf(version) === realOf(winner);
-    const native = nativeVersions(versions, input.agent, input.projectRoot);
+    const native = nativeVersions(versions, input.agent, input.projectRoot, input.homeClosed);
     const ownWins = winner.botId === input.botId;
     if (own && !ownWins) ownBeaten.push(entry.name);
     if (input.agent === "claude") {

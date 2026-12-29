@@ -9854,10 +9854,16 @@
   "7bfe6d72241ff293": "Filtry",
   "8b837b6677b7f11b": "Przydzielone botowi",
   "57100d5190a25d5d": "Nieprzydzielone żadnemu botowi",
+  "2464708a1f48967b": "Do ponownego połączenia",
   "ba250f5d29b4e6f9": ["Napisany dla: ", ["name"]],
   "7464ee9e2bc32568": "Najczęściej używane",
+  "27f7f13ca486125e": "Popularne aplikacje",
   "81bcabfc3450cf51": "Ścieżka nawigacji Atelier",
+  "9ce9ed0fe1bd032e": "Szukaj aplikacji lub skilla",
   "9d40334d5855c751": "Szukaj skilla",
+  "77012cd2f125fca8": "Co pokazuje Atelier",
+  "549a59d72a25fcb7": "Wszystko",
+  "62d108a1c0910cf0": "Aplikacje",
   "25197516bf749b63": "Utwórz z botem",
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
@@ -9866,12 +9872,14 @@
   "98d0201859e56ec5": "Skille w toku",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
+  "37183e995de4fbd5": "Źródło skilli",
   "4247e939405e707a": "Co ma bot",
   "d5b1363fe2637879": "Wszystkie boty",
   "0762498c370df2ee": "Jego skille",
   "308799282d90848b": "Pozostałe skille",
   "4f30e398c456ae43": "Żaden komputer nie jest połączony.",
   "e33cc030fe668516": "Wczytywanie skilli…",
+  "60a6f1be00413083": "Jego aplikacje",
   "e22e8a1dda9750b8": "Na tym komputerze nie ma jeszcze skilli.",
   "8226de43090dfb4c": "Żaden skill nie pasuje.",
   "dbd3ef8b36ad1390": "Wyniki",
@@ -9879,6 +9887,7 @@
   "a182596cb2df6f45": "Nieprzydzielone żadnemu botowi",
   "3b23e39a43de1d91": "Kategorie",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Połącz swoje narzędzia i przekaż je swoim botom.",
   "93118d58f9baf240": "Przekaż swoje skille swoim botom.",
   "99b5581db9761fe1": [
     "W toku z ",
@@ -21742,6 +21751,8 @@
   "95afbf76479b6ceb": "Agenci łączą się z serwerami HTTP MCP przez Yunoo, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
+  "3e2417cada7254be": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli. Wciąż w budowie: aplikacje można przeglądać, ale jeszcze nie można ich stamtąd połączyć.",
+  "587287703ea1df84": "Aplikacje w Atelier",
   "812caeae93029258": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "bff0033ea41eb38e": [
@@ -25558,6 +25569,7 @@
   "5100b41c18d510a4": "beta link inna maszyna vps peer agenci praca tam deleguj",
   "7e4e0b984dd8e00d": "beta tab autouzupełnianie przewiduj następną wiadomość claude codex tekst widmo",
   "68cb5aca87d53d1d": "beta mcp serwer brama gateway logowanie oauth token claude codex konektor proxy",
+  "794e5be76209192e": "beta aplikacje atelier composio połącz gmail slack notion boty narzędzia",
   "6c09c8eca7fa5da8": "Host urządzeń Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack symulator emulator ios android pula dzierżawa brama",
   "53893f6abff70b43": "beta szybki worktree checkout klon apfs copy-on-write pamięć podręczna macos szybkość",
@@ -26781,6 +26793,103 @@
   "819c3ca502415a0b": "Lokalne środowisko jest wyłączone.",
   "79183ccad52902e4": "Wejście terminala",
   "44d5235a44eca3e1": "Historia przewijania terminala",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " aplikacje"],
+        "many": [["count"], " aplikacji"],
+        "one": [["count"], " aplikacja"],
+        "other": [["count"], " aplikacji"]
+      }
+    ]
+  ],
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " skille"],
+        "many": [["count"], " skilli"],
+        "one": [["count"], " skill"],
+        "other": [["count"], " skilla"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "Do połączenia",
+  "2a6fa46fe792cd77": "Żadna aplikacja nie pasuje.",
+  "af2f2af4b5658423": "Żadna aplikacja ani skill nie pasuje.",
+  "75f7682c3b2c3f0a": "Wczytywanie katalogu…",
+  "fadb3248ef893897": "Popularne aplikacje",
+  "e88dbde7d614267a": "Twoje najczęściej używane skille",
+  "fa28317c61e214ad": ["wymaga własnej aplikacji ", ["name"]],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " przestrzenie"],
+        "many": [["count"], " przestrzeni"],
+        "one": [["count"], " przestrzeń"],
+        "other": [["count"], " przestrzeni"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Połączenie wygasło",
+  "adf6c19cfc8965e8": "Połączenie zatrzymane",
+  "ccfabe1fc3b7ab55": "Połączenie do sprawdzenia",
+  "3ed27cce30802721": ["Połącz ponownie ", ["name"]],
+  "49cd85918328bcee": [["count"], " i więcej"],
+  "0bef5cc13b500084": "Połącz Composio",
+  "3bff0a2cfb1c981a": "Zmień klucz",
+  "d4a989229aeed8e3": "Połącz ponownie",
+  "58a56cb3f0905132": "Pokaż więcej",
+  "cd8174d063da0b41": "Twoje aplikacje",
+  "1ffad035a097bd3c": [
+    "Ponad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aplikacji z Composio"
+  ],
+  "9b44283f13cef621": "Composio nie akceptuje Twojego klucza",
+  "467ea4af51911dc0": "Twojemu kluczowi Composio brakuje uprawnienia",
+  "0a3d5f66260de68b": "i wszystkie pozostałe, z jednym kluczem.",
+  "ddf5806c85f90128": "Niektóre aplikacje mogą się nie pojawiać, dopóki to nie zostanie naprawione.",
+  "2f4b6c75c17eaf79": "Wczytywanie aplikacji…",
+  "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
+  "324157100f7c34d8": "Composio nie odpowiada: ta lista może być nieaktualna.",
+  "e38e344d3e6c2a50": "Wiadomości i e-mail",
+  "db4e678f89a1d5d1": "Dokumenty i pliki",
+  "d938f3fa5039d3b3": "Sprzedaż i klienci",
+  "1566a97199c6e914": "Marketing",
+  "3803eb075e76c371": "Finanse",
+  "af4c0f3e47267303": "Kalendarz",
+  "f5a6bc04a682471b": "AI i agenci",
+  "ecb107d506998f40": "Automatyzacje",
+  "5b811fe10c8da6b8": "Jeszcze niedostępne",
+  "1f9e6d36e77cde0e": "Łączenie aplikacji z poziomu Atelier jest jeszcze w budowie.",
+  "d7c606d24d4c2c54": "Twoje zgłoszenia: czytanie, tworzenie, komentowanie",
+  "62bde3cb0ea09086": "Twoje repozytoria, pull requesty i zgłoszenia",
+  "54148eccb9b2ae8a": "Zgłoszenia Twoich zespołów",
+  "7df53d18d13296de": "Czytanie, porządkowanie i pisanie e-maili",
+  "82558e13586dfa87": "Czytanie i pisanie na Twoich kanałach",
+  "f43e7e18c4a8f512": "Twoje kontakty, firmy i transakcje",
+  "1a901ef3518455ec": "Szukanie, czytanie i porządkowanie plików",
+  "71e5ad3449d0d518": "Kalendarz Google",
+  "2e74296ef9a98982": "Sprawdzanie wolnych terminów, planowanie spotkań",
+  "a2d1ab2a4cb8718d": "Szukanie, czytanie i pisanie stron",
+  "fee4e229a6ab8285": "Czytanie i aktualizowanie arkuszy",
+  "acc06d13e558bb59": "Tabele, zapytania i migracje",
+  "5cc5f4961c5e1b3c": "Pisanie, komentowanie i streszczanie dokumentów",
+  "092410fa2cd37d95": "Bazy, tabele i rekordy",
+  "5ffb21ff9a4c63df": "Projekty, zadania i terminy",
+  "a4e153276ab04af8": "Czytanie i pisanie na Twoich kanałach Teams",
+  "7c76d9a3933f5feb": "Konta, kontakty i szanse sprzedaży",
+  "f5ee41cdeeaabead": "Odczyt plików, komponentów i stylów",
+  "8aca781c3e4660eb": "Czytanie i publikowanie postów",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",
@@ -27445,5 +27554,6 @@
   "b78caf7208c153bf": "Niepowodzenie: osiągnięto limit użycia",
   "74314e937c421c09": "Nie rozpoczęto",
   "5e0ee7808bdc1b74": "Stan wątku pokazuje kropka przed jego tytułem. Wątek, który wrócił z uśpienia lub ma zmianę czekającą na synchronizację, informuje o tym w miejscu czasu. Gdy czas jest ukryty, ta informacja jest na końcu górnej linii.",
-  "33db9717f03232b4": "Nieprzeczytane"
+  "33db9717f03232b4": "Nieprzeczytane",
+  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze."
 }

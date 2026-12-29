@@ -191,6 +191,13 @@ without network for that key only. The file is written one change at a time unde
 name. A pending connection past its link is cleaned up every minute until Composio answers, after a
 restart too, and forgotten after three days without a working key.
 
+Clients never contact Composio. They ask the server for the catalog and the accounts
+([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
+settings, and get a reason such as `no-key` in place of Composio's own errors. The server also
+fetches the logos ([`AppLogos.ts`](../../apps/server/src/composio/AppLogos.ts)), without the key and
+only from Composio's hosts, keeps them 30 days in `userdata/app-logos` and serves them under a signed
+address. The Atelier shows all this only when the `appsEnabled` setting is on; it is off by default.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 
@@ -263,7 +270,40 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
-  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); a bot's thread whose folder isn't the bots' (its main thread, a skill trial, a worktree of the owner's, a thread made before protection) doesn't start, and the person is told why, at its launch and at each turn (`BotAccount.prepare`).
+  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); so does the trial of a skill draft, which never works in the owner's folder. A bot's thread
+  whose folder isn't the bots' (a worktree of the owner's, a thread made before protection, a skill
+  draft being written) doesn't start. The failed turn carries the code
+  `yunoo_bot_owners_folder`, which clients put in their own words (`providerFailureMessage`): start
+  a new thread in the project, in a new worktree.
+- **What a protected bot reads of its owner's** ([`botFolders.ts`](../../apps/server/src/protect/botFolders.ts)):
+  its `SOUL.md`, memory and skills stay where they are, the owner's, and `remember` writes there as
+  before, so turning protection on or off moves none of them. The bots' account reads copies in
+  `/var/lib/yunoo-bots.given/<server>/<bot>`, outside its home: the owner alone writes there, the
+  bots' group alone enters. `RuntimePolicy` puts those paths in the bot's instructions and lists
+  the copies; `BotAccount.ready` brings them up to date before every turn, on a live session too,
+  and takes away what the owner removed: a file at once, a skill once no live thread of the bot
+  was told about it. `bot.json` and the bot's settings are never given. Links are not followed out
+  of the bot's folder, hidden files are left out, and a skill stops at the size an imported one may
+  have. A bot under protection finds none of the home's skills by itself, so the ones it has are
+  all named in its instructions by path.
+- **A bot's main chat** works in `/var/lib/yunoo-bots/chats/<server>/<bot>`, a folder of the bots'.
+  The thread still names the owner's `bots/<bot>/chat`; only its turns are sent elsewhere, so the
+  same chat goes on when protection goes off. The owner's files come once per activation
+  (`BOT_CHAT_SCRIPT`), and a folder kept from an earlier one is set aside whole as
+  `<bot>.aside-<date>`. An `--off` cut short, or that couldn't bring every chat back, keeps what
+  `protect.json` said in `protect.off.json`, so on again is the same activation. `--off` brings back what the bot wrote (`CHAT_SEND`, `CHAT_RECEIVE`), once no
+  process of the bots' is left: read as the bots, written as the owner, into the bot's `chat` folder
+  only. Regular files alone, never executable. Hidden files, links and agents' instructions or
+  settings stay, as a program the owner runs there would obey them, and so does every folder that
+  holds a `HEAD` on either side, with all below it; the command says how many and where. A file that differs is brought
+  back and the owner's kept beside it as `<name>.before-<date>`; one whose place is a link or a
+  folder goes under `from-protection-<date>`, as do changes to a repository of the owner's, code or
+  a package file at the top of the chat, and all that differs of a folder set aside before it came
+  back; the command names that folder. `<chat>.returned` marks what came back. A chat, set aside or
+  not, that can't come back is named, and then `--delete` erases nothing.
+- **Known limit: the bots share one account.** Protection keeps bots from the owner's files, not
+  from each other's: a bot can read what is laid out for another one. One account for all of them
+  is the choice made here.
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
   when a folder it opens is theirs, on real paths: in their home or owned by their account

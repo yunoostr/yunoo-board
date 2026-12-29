@@ -8951,10 +8951,16 @@
   "7bfe6d72241ff293": "Filtres",
   "8b837b6677b7f11b": "Donnés à un bot",
   "57100d5190a25d5d": "Donnés à aucun bot",
+  "2464708a1f48967b": "À reconnecter",
   "ba250f5d29b4e6f9": ["Écrit pour ", ["name"]],
   "7464ee9e2bc32568": "Les plus utilisés",
+  "27f7f13ca486125e": "Apps populaires",
   "81bcabfc3450cf51": "Fil d'Ariane de l'Atelier",
+  "9ce9ed0fe1bd032e": "Chercher une app ou un skill",
   "9d40334d5855c751": "Chercher un skill",
+  "77012cd2f125fca8": "Ce que montre l’Atelier",
+  "549a59d72a25fcb7": "Tout",
+  "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Créer avec un bot",
   "d7715e5da50c6184": "Écrire un skill à la main",
   "17cbe8c6de5fa470": ["Écrire un skill pour ", ["name"]],
@@ -8963,12 +8969,14 @@
   "98d0201859e56ec5": "Skills en cours",
   "85dce58cc95211df": "Montrer",
   "c317fa79a76d4963": "Source",
+  "37183e995de4fbd5": "Source des skills",
   "4247e939405e707a": "Ce qu'a un bot",
   "d5b1363fe2637879": "Tous les bots",
   "0762498c370df2ee": "Ses skills",
   "308799282d90848b": "Les autres skills",
   "4f30e398c456ae43": "Aucun ordinateur n'est connecté.",
   "e33cc030fe668516": "Lecture des skills…",
+  "60a6f1be00413083": "Ses apps",
   "e22e8a1dda9750b8": "Aucun skill sur cette machine pour l'instant.",
   "8226de43090dfb4c": "Aucun skill ne correspond.",
   "dbd3ef8b36ad1390": "Résultats",
@@ -8976,6 +8984,7 @@
   "a182596cb2df6f45": "Donnés à aucun bot",
   "3b23e39a43de1d91": "Catégories",
   "f5267ba5cb1f9e77": "Atelier",
+  "7795632e043be080": "Connectez vos outils et donnez-les à vos bots.",
   "93118d58f9baf240": "Donnez vos skills à vos bots.",
   "99b5581db9761fe1": [
     "En cours avec ",
@@ -20263,6 +20272,8 @@
   "95afbf76479b6ceb": "Les agents accèdent aux serveurs MCP HTTP via Yunoo, qui s'y connecte et garde la connexion hors de la configuration de l'agent. Les serveurs connectés ailleurs se reconnectent ici. Les fils ouverts basculent au redémarrage de leur agent.",
   "889c35cc22f62748": "Passerelle MCP",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
+  "3e2417cada7254be": "Affiche dans l’Atelier les apps que vos bots peuvent utiliser, à côté de leurs skills. Encore en construction : les apps se parcourent, mais ne se connectent pas encore depuis cette page.",
+  "587287703ea1df84": "Apps dans l’Atelier",
   "812caeae93029258": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier Yunoo home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "bff0033ea41eb38e": [
@@ -24041,6 +24052,7 @@
   "5100b41c18d510a4": "bêta associer une autre machine vps pair agents y travaillent déléguer",
   "7e4e0b984dd8e00d": "bêta tab autocomplétion prédire prochain message claude codex texte fantôme",
   "68cb5aca87d53d1d": "bêta mcp serveur passerelle gateway connexion oauth jeton claude codex connecteur proxy",
+  "794e5be76209192e": "bêta apps atelier composio connecter gmail slack notion bots outils",
   "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "53893f6abff70b43": "bêta rapide worktree extraction clone apfs copie sur écriture cache macos vitesse",
@@ -25153,6 +25165,97 @@
   "819c3ca502415a0b": "L’environnement local est désactivé.",
   "79183ccad52902e4": "Saisie du terminal",
   "44d5235a44eca3e1": "Historique du terminal",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " apps"]
+      }
+    ]
+  ],
+  "de7f446026fe37da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " skill"],
+        "other": [["count"], " skills"]
+      }
+    ]
+  ],
+  "f826b9d78798409e": "À connecter",
+  "2a6fa46fe792cd77": "Aucune app ne correspond.",
+  "af2f2af4b5658423": "Aucune app ni aucun skill ne correspond.",
+  "75f7682c3b2c3f0a": "Lecture du catalogue…",
+  "fadb3248ef893897": "Apps populaires",
+  "e88dbde7d614267a": "Vos skills les plus utilisés",
+  "fa28317c61e214ad": ["demande votre propre app ", ["name"]],
+  "bd8e18f81183ac2f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " espace"],
+        "other": [["count"], " espaces"]
+      }
+    ]
+  ],
+  "27190b910883fdc9": "Connexion expirée",
+  "adf6c19cfc8965e8": "Connexion arrêtée",
+  "ccfabe1fc3b7ab55": "Connexion à vérifier",
+  "3ed27cce30802721": ["Reconnecter ", ["name"]],
+  "49cd85918328bcee": [["count"], " et plus"],
+  "0bef5cc13b500084": "Connecter Composio",
+  "3bff0a2cfb1c981a": "Changer la clé",
+  "d4a989229aeed8e3": "Reconnecter",
+  "58a56cb3f0905132": "Afficher plus",
+  "cd8174d063da0b41": "Vos apps",
+  "1ffad035a097bd3c": [
+    "Plus de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " apps avec Composio"
+  ],
+  "9b44283f13cef621": "Composio n’accepte pas votre clé",
+  "467ea4af51911dc0": "Il manque une autorisation à votre clé Composio",
+  "0a3d5f66260de68b": "et toutes les autres, en une clé.",
+  "ddf5806c85f90128": "Certaines de vos apps peuvent manquer tant que ce n’est pas réglé.",
+  "2f4b6c75c17eaf79": "Lecture de vos apps…",
+  "1eb7a1558fd1087c": "La limite de Composio est atteinte : cette liste n’est peut-être pas à jour.",
+  "324157100f7c34d8": "Composio ne répond pas : cette liste n’est peut-être pas à jour.",
+  "e38e344d3e6c2a50": "Messages et e-mails",
+  "db4e678f89a1d5d1": "Docs et fichiers",
+  "d938f3fa5039d3b3": "Ventes et clients",
+  "1566a97199c6e914": "Marketing",
+  "3803eb075e76c371": "Finances",
+  "af4c0f3e47267303": "Agenda",
+  "f5a6bc04a682471b": "IA et agents",
+  "ecb107d506998f40": "Automatisations",
+  "5b811fe10c8da6b8": "Pas encore disponible",
+  "1f9e6d36e77cde0e": "La connexion des apps depuis l’Atelier est encore en construction.",
+  "d7c606d24d4c2c54": "Vos tickets : lire, créer, commenter",
+  "62bde3cb0ea09086": "Vos dépôts, pull requests et issues",
+  "54148eccb9b2ae8a": "Les tickets de vos équipes",
+  "7df53d18d13296de": "Lire, trier et écrire vos e-mails",
+  "82558e13586dfa87": "Lire et écrire dans vos canaux",
+  "f43e7e18c4a8f512": "Vos contacts, entreprises et affaires",
+  "1a901ef3518455ec": "Chercher, lire et ranger vos fichiers",
+  "71e5ad3449d0d518": "Google Agenda",
+  "2e74296ef9a98982": "Voir vos disponibilités, poser des réunions",
+  "a2d1ab2a4cb8718d": "Chercher, lire et écrire des pages",
+  "fee4e229a6ab8285": "Lire et mettre à jour des tableaux",
+  "acc06d13e558bb59": "Tables, requêtes et migrations",
+  "5cc5f4961c5e1b3c": "Écrire, commenter et résumer des documents",
+  "092410fa2cd37d95": "Bases, tables et enregistrements",
+  "5ffb21ff9a4c63df": "Projets, tâches et échéances",
+  "a4e153276ab04af8": "Lire et écrire dans vos canaux Teams",
+  "7c76d9a3933f5feb": "Comptes, contacts et opportunités",
+  "f5ee41cdeeaabead": "Lire vos fichiers, composants et styles",
+  "8aca781c3e4660eb": "Lire et publier des posts",
   "b10c32722fb81062": ["Diapositive ", ["number"]],
   "d27c0abf15356201": "Ce navigateur ne peut pas afficher les diapositives.",
   "687612b219717474": "Aperçu limité aux présentations de 1 à 500 diapositives.",
@@ -25758,5 +25861,6 @@
   "b78caf7208c153bf": "Échec : limite d’utilisation atteinte",
   "74314e937c421c09": "Pas commencé",
   "5e0ee7808bdc1b74": "L’état d’un fil est la pastille devant son titre. Un fil reporté qui revient, ou dont une modification reste à synchroniser, le dit à la place de son heure. Si l’heure est masquée, cela reste à la fin de la ligne du haut.",
-  "33db9717f03232b4": "Non lu"
+  "33db9717f03232b4": "Non lu",
+  "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier."
 }

@@ -1,12 +1,16 @@
 /**
  * The server's side of scripts/protect-trial/cli.sh, for the Yunoo based in `$2`: `copy`, `git`
- * (git driver), `vcs` (VcsProcess) and `task` (copy, worktree, launch as the server does) each
- * print `ok`, `exit` or `failed` first, with what they found.
- */ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+ * (git driver), `vcs` (VcsProcess), `task` (copy, worktree, launch as the server does, with a
+ * skill's folder to read) and `chat` (a turn in the main chat of the bot `$3`) each print `ok`,
+ * `exit` or `failed` first, with what they found.
+ */
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -14,6 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ServerConfig from "../src/config.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as BotAccount from "../src/protect/BotAccount.ts";
+import { chatFolder, type Given, givenBase, givenSkillFile } from "../src/protect/botFolders.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 
@@ -25,7 +30,65 @@ const timed = Effect.fn("trial.timed")(function* <A, E, R>(effect: Effect.Effect
   return { result, ms: (yield* Clock.currentTimeMillis) - start };
 });
 
+/** The agent as the server launches it for a bot's turn in `cwd`, given `reads` as arguments. */
+const turn = Effect.fn("trial.turn")(function* (
+  threadId: string,
+  cwd: string,
+  reads: ReadonlyArray<string>,
+) {
+  const account = yield* BotAccount.BotAccount;
+  yield* account.prepare({
+    threadId,
+    providerSessionId: "trial-session",
+    botThread: true,
+    driver: "claudeAgent",
+    cwd,
+  });
+  const launch = account.launch({
+    threadId,
+    name: "claude",
+    command: "/usr/local/bin/claude",
+    args: reads,
+    env: { ...process.env, TRIAL_SET_BY_YUNOO: "yes" },
+  });
+  if (launch === undefined) return "failed: no launch as the bots";
+  const where = BotAccount.botSpawnCwd(cwd);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const said = yield* spawner.string(
+    ChildProcess.make(launch.command, launch.args, {
+      ...(where.spawn === undefined ? {} : { cwd: where.spawn }),
+      additionalFds: {
+        fd5: {
+          type: "input",
+          stream: Stream.make(
+            new TextEncoder().encode(BotAccount.botInput(launch.env, [], where.cwd)),
+          ),
+        },
+      },
+    }),
+  );
+  return `ok ${cwd}\n${said}`;
+});
+
 const program = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const { botsDir, stateDir } = yield* ServerConfig.ServerConfig;
+  if (mode === "chat") {
+    const fs = yield* FileSystem.FileSystem;
+    const account = yield* BotAccount.BotAccount;
+    const folder = path.join(botsDir, target);
+    const chat = chatFolder(path, { botsDir, stateDir }, path.join(folder, "chat"));
+    if (chat === undefined) return "failed: not a main chat";
+    const given = givenBase(path, stateDir, target, folder);
+    yield* account.ready("trial-chat", { botId: target, given, chat });
+    const [soul, index, memory] = given.map(({ to }) => to);
+    const notes = yield* fs.readDirectory(memory!);
+    return yield* turn("trial-chat", chat.to, [
+      soul!,
+      index!,
+      ...notes.map((name) => `${memory}/${name}`),
+    ]);
+  }
   if (mode === "copy") {
     const account = yield* BotAccount.BotAccount;
     const { result, ms } = yield* timed(
@@ -41,37 +104,14 @@ const program = Effect.gen(function* () {
     const copy = yield* account.refreshCopy({ repository: target, projectId: "trial" });
     const tree = `${copy.path.replace(/\.git$/, "")}-tasks/${threadId}`;
     yield* account.addWorktree({ copy: copy.path, path: tree, branch: threadId, base: "main" });
-    yield* account.prepare({
-      threadId,
-      providerSessionId: "trial-session",
-      botThread: true,
-      driver: "claudeAgent",
-      cwd: tree,
-    });
-    const launch = account.launch({
-      threadId,
-      name: "claude",
-      command: "/usr/local/bin/claude",
-      args: [],
-      env: { ...process.env, TRIAL_SET_BY_YUNOO: "yes" },
-    });
-    if (launch === undefined) return "failed: no launch as the bots";
-    const where = BotAccount.botSpawnCwd(tree);
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const said = yield* spawner.string(
-      ChildProcess.make(launch.command, launch.args, {
-        ...(where.spawn === undefined ? {} : { cwd: where.spawn }),
-        additionalFds: {
-          fd5: {
-            type: "input",
-            stream: Stream.make(
-              new TextEncoder().encode(BotAccount.botInput(launch.env, [], where.cwd)),
-            ),
-          },
-        },
-      }),
-    );
-    return `ok ${tree}\n${said}`;
+    const draft = rest[0] === undefined ? undefined : path.join(rest[0], "SKILL.md");
+    if (draft === undefined) return yield* turn(threadId, tree, []);
+    const file = givenSkillFile(path, stateDir, "trial", draft);
+    const given: ReadonlyArray<Given> = [
+      { from: path.dirname(draft), to: path.dirname(file), skill: true },
+    ];
+    yield* account.ready(threadId, { botId: "trial", given });
+    return yield* turn(threadId, tree, [file]);
   }
   const input = { operation: "trial", cwd: target, args: rest, allowNonZeroExit: true };
   const { result, ms } =
@@ -92,6 +132,7 @@ Effect.runPromise(
     Effect.provide(
       Layer.mergeAll(GitVcsDriver.layer.pipe(Layer.provide(config)), botAccount).pipe(
         Layer.provideMerge(VcsProcess.layer),
+        Layer.provideMerge(config),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),

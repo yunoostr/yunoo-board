@@ -8,6 +8,13 @@ const BOTS_GROUP = "yunoo-work";
 export const BOTS_HOME = "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
+/** Where each bot's main chat works under protection: `<server>/<bot>`; theirs alone. */
+export const BOTS_CHATS = `${BOTS_HOME}/chats`;
+/**
+ * What the server gives the bots to read (instructions, memory, skills), out of their home: the
+ * owner's to write, their group's to read. `<server>/bots-dir` names that server's bots folder.
+ */
+export const BOTS_GIVEN = `${BOTS_HOME}.given`;
 export const inBotsHome = (folder: string) =>
   folder === BOTS_HOME || folder.startsWith(`${BOTS_HOME}/`);
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
@@ -209,6 +216,183 @@ case "$path" in "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
 exec git -C "$copy" worktree add --quiet -b "$3" "$path" "refs/remotes/owner/$4"
 `;
 
+const quoted = (script: string) => `'${script.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * As the bots' account: fills the main chat folder `$1` from the owner's, a tar on stdin, once per
+ * activation `$2`, and again once `<folder>.returned` says an off brought it back. Without the date
+ * `$3` it only looks: exits 3 when the files must come. A folder already there that differs is set
+ * aside whole as `<folder>.aside-<$3>`, with its mark if it has one: without, off brings it back.
+ */
+export const BOT_CHAT_SCRIPT = `umask 077
+chat="$1"
+since="$2"
+stamp="$3"
+case "$chat" in *..*) exit 2 ;; "${BOTS_CHATS}"/*/*) ;; *) exit 2 ;; esac
+[ -d "$chat" ] && [ ! -L "$chat" ] && [ "$(cat "$chat.since" 2>/dev/null)" = "$since" ] && [ ! -e "$chat.returned" ] && exit 0
+case "$stamp" in '') exit 3 ;; *[!0-9TZ]*) exit 2 ;; esac
+fresh="$chat.new"
+rm -rf "$fresh"
+mkdir -p "$fresh" || exit 1
+tar --no-same-owner -xf - -C "$fresh" || exit 1
+if [ -e "$chat" ] || [ -L "$chat" ]; then
+  if diff -r --no-dereference "$chat" "$fresh" >/dev/null 2>&1; then
+    rm -rf "$chat" || exit 1
+  else
+    [ ! -e "$chat.aside-$stamp" ] && mv "$chat" "$chat.aside-$stamp" || exit 1
+    if [ -e "$chat.returned" ]; then mv -f "$chat.returned" "$chat.aside-$stamp.returned" || exit 1; fi
+  fi
+fi
+rm -f "$chat.returned"
+mv "$fresh" "$chat" && printf '%s\\n' "$since" >"$chat.since"
+`;
+
+/**
+ * What never comes back from a bot's chat folder to the owner's, as find's tests: what a program
+ * run there by the owner would obey by itself. Hidden files (git's, the shell's, editors' and
+ * agents' settings), a `HEAD`, and agents' and their runtimes' instructions and settings.
+ */
+const NEVER_BACK = `-name ".*" -o -name HEAD ${[
+  "AGENT.md",
+  "AGENTS.md",
+  "AGENTS.*.md",
+  "bunfig.toml",
+  "CLAUDE.md",
+  "CLAUDE.*.md",
+  "CONTEXT.md",
+  "crush.json",
+  "CRUSH.md",
+  "GEMINI.md",
+  "opencode.json",
+  "opencode.jsonc",
+  "QWEN.md",
+]
+  .map((name) => `-o -iname "${name}"`)
+  .join(" ")}`;
+
+/** The same, and every folder that holds a `HEAD`: a repository stays whole where it is. */
+const STAYS_THERE = `\\( ${NEVER_BACK} -o -type d -exec test -e {}/HEAD -o -L {}/HEAD \\; \\) -prune`;
+
+/** As the bots, in their chat folder `$1`: how many entries STAYS_THERE or their type keeps there. */
+export const CHAT_STAYS = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" || exit 1
+if [ -e HEAD ] || [ -L HEAD ]; then echo all; exit 0; fi
+find . -mindepth 1 ${STAYS_THERE} -print0 -o ! -type d ! -type f -print0 | tr -dc '\\000' | wc -c`;
+
+/**
+ * As the bots: their chat folder `$1`'s plain files, as a tar, or their names alone when `$2` is
+ * `names`. A link is never followed.
+ */
+export const CHAT_SEND = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" && chmod -R u+rwX . || exit 1
+list() {
+  [ -e HEAD ] || [ -L HEAD ] || find . -mindepth 1 ${STAYS_THERE} -o -type f -print0
+}
+if [ "\${2-}" = names ]; then
+  list
+else
+  list | tar --null --no-recursion --hard-dereference --mode=0600 -cf - -T -
+fi`;
+
+/** Whether the owner's `$chat`, or a folder in it on the way to the file `$1`, holds a `$2`. */
+const UNDER = `under() {
+  at="$chat"
+  left="$1"
+  while :; do
+    if [ -e "$at/$2" ] || [ -L "$at/$2" ]; then return 0; fi
+    case "$left" in */*) ;; *) return 1 ;; esac
+    at="$at/\${left%%/*}"
+    left="\${left#*/}"
+  done
+}`;
+
+/** As the owner: how many of the files named on stdin their chat folder `$1` can't take. */
+export const CHAT_HELD = `export chat="$1"
+xargs -0r sh -c '${UNDER}
+for file do
+  if under "\${file#./}" HEAD; then printf x; fi
+done' yunoo-held | wc -c`;
+
+/**
+ * As the owner: takes that tar into the bot's own chat folder `$1`, dated `$2`, after checking
+ * again what it got. A repository of the owner's is left as it is. A new file goes under its name;
+ * for one that differs, the owner's is kept beside as `<name>.before-<$2>` (`-2` if taken).
+ */
+// Under `from-protection-<$2>`, printed as `apart=<folder>`: a file whose place is a link or a
+// folder, or which a program started there could take for its own; all of them when `$3` is `aside`.
+export const CHAT_RECEIVE = `umask 077
+chat="$1"
+stamp="$2"
+aside="\${3-}"
+[ -e "$chat" ] || [ -L "$chat" ] || mkdir -- "$chat" || exit 1
+[ "$(realpath -e -- "$chat")" = "$(realpath -e -- "\${chat%/*}")/chat" ] || exit 1
+fresh=$(mktemp -d "\${chat%/*}/chat.back.XXXXXX") || exit 1
+trap 'rm -rf "$fresh"' EXIT
+tar --no-same-owner --no-same-permissions -xf - -C "$fresh" || exit 1
+cd "$fresh" || exit 1
+[ -z "$(find . -mindepth 1 \\( ${NEVER_BACK} -o ! -type d ! -type f \\) -print | head -n 1)" ] || exit 1
+export chat stamp aside
+find . -type f -exec sh -c '
+  ${UNDER}
+  # The folder a file goes in, made as needed; fails when a link or a file is on the way.
+  into() {
+    at="$1"
+    left="$2"
+    while :; do
+      case "$left" in */*) ;; *) return 0 ;; esac
+      at="$at/\${left%%/*}"
+      left="\${left#*/}"
+      [ -L "$at" ] && return 1
+      [ -d "$at" ] || mkdir "$at" 2>/dev/null || return 1
+    done
+  }
+  # Whether the file $1 can go under its own name. Programs look for their code and their
+  # settings in the folder they start in, which is the chat for its agent.
+  fits() {
+    [ -z "$aside" ] || return 1
+    case "$1" in
+      */*/*) ;;
+      */__init__.*) return 1 ;;
+      */*) ;;
+      package.json | *.py | *.pyc | *.so) return 1 ;;
+    esac
+    under "$1" .git && return 1
+    into "$chat" "$1" || return 1
+    [ ! -L "$chat/$1" ] && { [ ! -e "$chat/$1" ] || [ -f "$chat/$1" ]; }
+  }
+  bad=0
+  for file do
+    name="\${file#./}"
+    under "$name" HEAD && continue
+    [ -f "$chat/$name" ] && cmp -s "$file" "$chat/$name" && continue
+    root="$chat"
+    if ! fits "$name"; then
+      root="$chat/from-protection-$stamp"
+      [ ! -L "$root" ] && mkdir -p "$root" && into "$root" "$name" || { bad=1; continue; }
+    fi
+    to="$root/$name"
+    if [ -e "$to" ]; then
+      cmp -s "$file" "$to" && continue
+      # A long name is cut, for the date to fit.
+      base="\${to##*/}"
+      if [ "$(printf %s "$base" | wc -c)" -gt 200 ]; then
+        base=$(printf %s "$base" | head -c 200 | LC_ALL=C tr -d "\\200-\\377")
+        [ -n "$base" ] || base=file
+      fi
+      kept="\${to%/*}/$base.before-$stamp"
+      # Its two names for a moment, so a stop in between loses neither version.
+      old="$kept"
+      n=1
+      while [ -e "$old" ] || [ -L "$old" ]; do
+        n=$((n + 1))
+        old="$kept-$n"
+      done
+      ln "$to" "$old" 2>/dev/null || cp -p "$to" "$old" || { bad=1; continue; }
+    fi
+    mv -f "$file" "$to" || bad=1
+  done
+  exit $bad
+' yunoo-back {} + || exit 1
+if [ -d "$chat/from-protection-$stamp" ]; then printf 'apart=%s\\n' "$chat/from-protection-$stamp"; fi`;
+
 const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
 /** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
 const HOME_OWNER = `${BOTS_HOME}.owner`;
@@ -327,10 +511,12 @@ exit 0
 `;
 
 /**
- * As root, `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files on off. A failure
- * undoes only this run's steps; on prints `systemd=yes|no`. Off prints `kept=<file>` for each
- * sign-in it could not remove. Never touches the owner's files.
+ * As root: `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files. A failure undoes
+ * only this run's steps. The owner's files change only as the owner, in a bot's chat folder.
  */
+// Prints `systemd=yes|no`; on off, `kept=<sign-in not removed>`, `stays=<entries|all>\t<folder>` for
+// what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does, and
+// `unreturned=<chat>`, and then nothing is erased.
 export const ROOT_SCRIPT = `set -u
 action="$1"
 owner="$2"
@@ -339,11 +525,13 @@ account=${BOTS_ACCOUNT}
 group=${BOTS_GROUP}
 home=${BOTS_HOME}
 homeowner=${HOME_OWNER}
+given=${BOTS_GIVEN}
 rule=${SUDO_RULE}
 done=""
 kept=""
 tmp=""
-trap 'rm -f "$tmp" "$kept"' EXIT
+sent=""
+trap 'rm -f "$tmp" "$kept" "$sent"' EXIT
 undo() {
   for step in $done; do
     case "$step" in
@@ -352,6 +540,7 @@ undo() {
       marker) rm -f "$homeowner" ;;
       user) userdel "$account" 2>/dev/null ;;
       home) rm -rf "$home" ;;
+      given) rm -rf "$given" ;;
       group) groupdel "$group" 2>/dev/null ;;
     esac
   done
@@ -362,23 +551,92 @@ fail() {
   exit 1
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
-# Work in the bots' copies not pushed anywhere, read as the bots' id even once the account is
-# gone: commits, work off any branch, changed files and stashes. It changes nothing.
+# The bots' id, by which their files are read even once the account is gone; never root's or
+# another account's.
+as_bots() {
+  setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
+}
+find_bots() {
+  uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || return 1
+  holder=$(getent passwd "$uid" | cut -d: -f1)
+  [ "$uid" != 0 ] && { [ -z "$holder" ] || [ "$holder" = "$account" ]; }
+}
+# As the owner, who alone reads and writes their folders; fails when their account is gone.
+as_owner() {
+  ouid=$(id -u "$owner" 2>/dev/null) && ogid=$(id -g "$owner") || return 1
+  setsid setpriv --reuid "$ouid" --regid "$ogid" --clear-groups env -i PATH=/usr/bin:/bin "$@"
+}
+# Calls "$1" for each main chat folder of the bots': $dir, $shown to print, $back the owner's
+# folder for it, $aside when it was set aside, and $state: \`here\`, \`returned\` by an earlier off,
+# \`gone\` (no such bot any more) or \`lost\` (no record of the owner's folder).
+each_chat() {
+  real=$(realpath -e "$home") || return 0
+  for dir in "$real/chats"/*/*; do
+    shown=$(printf '%s' "$dir" | tr -d '\\000-\\037\\177')
+    bot=\${dir##*/}
+    server=\${dir%/*}
+    server=\${server##*/}
+    aside=""
+    case "$bot" in *.aside-*) aside=aside ;; esac
+    bot=\${bot%%.aside-*}
+    case "$server$bot" in *[!a-z0-9-]*) continue ;; esac
+    as_bots test -d "$dir" || continue
+    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
+    back="$bots/$bot/chat"
+    state=here
+    if as_bots test -e "$dir.returned"; then state=returned
+    elif [ -z "$bots" ] || ! as_owner test -d "$bots"; then state=lost
+    elif ! as_owner test -d "$bots/$bot"; then state=gone
+    fi
+    "$1"
+  done
+}
+# What doesn't come back: $stays in all, $held of it because of what the owner's folder holds.
+chat_stays() {
+  stays=all
+  held=all
+  case "$state" in
+    here) held=$(as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" names 2>/dev/null | as_owner sh -c ${quoted(CHAT_HELD)} yunoo-chat "$back") ;;
+    returned) held=$(as_bots sh -c '[ -f "$1" ] && head -c 12 -- "$1"' yunoo-chat "$dir.returned") ;;
+  esac
+  case "$held" in
+    '' | *[!0-9]* | 0?* | ??????????*) held=all ;;
+    *)
+      stays=$(as_bots sh -c ${quoted(CHAT_STAYS)} yunoo-chat "$dir" 2>/dev/null)
+      case "$stays" in
+        '' | *[!0-9]*) stays=all ;;
+        *) stays=$((stays + held)) ;;
+      esac
+      ;;
+  esac
+  [ "$stays" = 0 ] || printf 'stays=%s\\t%s\\n' "$stays" "$shown"
+}
+# The chat's plain files go back to the bot's folder, once: $held is noted for a later count.
+chat_back() {
+  chat_stays
+  [ "$state" != returned ] || return 0
+  : >"$sent"
+  if [ "$state" = gone ] || { [ "$state" = here ] && {
+    as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" && echo ok >"$sent"
+  } | as_owner sh -c ${quoted(CHAT_RECEIVE)} yunoo-chat "$back" "$stamp" "$aside" && [ -s "$sent" ]; }; then
+    as_bots sh -c 'rm -f -- "$1" && echo "$2" >"$1"' yunoo-chat "$dir.returned" "$held"
+    return 0
+  fi
+  unreturned=1
+  printf 'unreturned=%s\\n' "$shown"
+}
+# Work in the bots' copies not pushed anywhere: commits, work off any branch, changed files and
+# stashes; and what stays of their chats. It changes nothing.
 if [ "$action" = count ]; then
   [ -d "$home/work" ] || exit 0
-  uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || exit 1
-  # Only the bots' id, never root's or another account's, even when the account is gone.
-  holder=$(getent passwd "$uid" | cut -d: -f1)
-  if [ "$uid" = 0 ] || { [ -n "$holder" ] && [ "$holder" != "$account" ]; }; then
+  if ! find_bots; then
     fail "$home belongs to another account; nothing was counted or erased. See who owns it with ls -ld $home, then move it away or remove it as an administrator, and try again."
   fi
-  as_bots() {
-    setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
-  }
 ${COUNT_COPY}
   for copy in "$home/work"/*.git; do
     count_copy "$copy"
   done
+  each_chat chat_stays
   exit 0
 fi
 if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
@@ -403,7 +661,11 @@ if [ -e "$rule" ]; then
 fi
 if [ "$action" = off ]; then
   if id -u "$account" >/dev/null 2>&1; then
-    pkill -KILL -u "$account" 2>/dev/null
+    # Until none is left: one could start another meanwhile, and none may touch its files after.
+    for try in 1 2 3 4 5 6 7 8 9 10; do
+      pkill -KILL -u "$account" 2>/dev/null || break
+      sleep 0.1
+    done
     # As the account, so a link it made can't point a deletion elsewhere.
     for file in ${SIGN_INS.join(" ")}; do
       runuser -u "$account" -- rm -f -- "$home/$file" 2>/dev/null
@@ -417,8 +679,28 @@ if [ "$action" = off ]; then
     userdel "$account" || fail "Could not remove the account $account."
   fi
   rm -f "$rule"
+  unreturned=""
+  if [ -d "$home/chats" ]; then
+    if find_bots && sent=$(mktemp); then
+      stamp=$(date -u +%Y%m%dT%H%M%SZ)
+      each_chat chat_back
+    else
+      unreturned=1
+      printf 'unreturned=%s\\n' "$home/chats"
+    fi
+  fi
+  # What the bots were given goes; where a chat still to bring back belongs stays noted.
+  if [ -z "$unreturned" ]; then
+    rm -rf "$given"
+  elif [ -d "$given" ]; then
+    chmod 700 "$given"
+    find "$given" -mindepth 2 -maxdepth 2 ! -name bots-dir -exec rm -rf {} +
+  fi
   if getent group "$group" >/dev/null 2>&1; then groupdel "$group" 2>/dev/null; fi
-  if [ "$erase" = delete ]; then rm -rf "$home" "$homeowner"; fi
+  # An owner whose account is gone has nowhere to bring a chat back to.
+  if [ "$erase" = delete ] && { [ -z "$unreturned" ] || ! id -u "$owner" >/dev/null 2>&1; }; then
+    rm -rf "$home" "$homeowner"
+  fi
   exit 0
 fi
 # The files kept from one owner's bots never go to another owner's.
@@ -454,6 +736,10 @@ fi
 if [ ! -d "$home/work" ]; then
   runuser -u "$account" -- mkdir -m 700 "$home/work" || fail "Could not make the bots' work folder."
 fi
+# Read by the bots' group alone, written by the owner alone; what is in it, the server puts there.
+if [ -d "$given" ] && [ "$(stat -c %U "$given")" != "$owner" ]; then rm -rf "$given"; fi
+if [ ! -d "$given" ]; then done="given $done"; fi
+install -d -m 0750 -o "$owner" -g "$group" "$given" || fail "Could not make $given."
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.
   if [ -e "$rule" ]; then

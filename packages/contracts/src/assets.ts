@@ -78,6 +78,11 @@ export const AssetResource = Schema.Union([
      */
     thumbnail: Schema.optionalKey(Schema.Literal(true)),
   }),
+  /**
+   * One URL for every app's logo: replace its last segment with the app's slug. The server fetches
+   * them, so a client never contacts Composio.
+   */
+  Schema.TaggedStruct("app-logos", {}),
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
   }),

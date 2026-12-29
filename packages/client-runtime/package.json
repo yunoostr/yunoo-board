@@ -288,6 +288,10 @@
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
     },
+    "./state/apps": {
+      "types": "./src/state/apps.ts",
+      "default": "./src/state/apps.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"

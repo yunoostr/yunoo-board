@@ -1,0 +1,210 @@
+import { useLocation } from "@tanstack/react-router";
+import {
+  type AppAccounts,
+  type AppsCatalog,
+  type Bot,
+  BotId,
+  EnvironmentId,
+  type IssueTrackerConnectionList,
+  type SkillLibraryEntry,
+  type SourceControlDiscoveryResult,
+} from "@yunoo/contracts";
+import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render } from "../../../test/render";
+import { AtelierPage, type AtelierSearch } from "./AtelierPage";
+
+const here = EnvironmentId.make("here");
+const lea = BotId.make("lea");
+
+const state = vi.hoisted(() => ({
+  capable: true,
+  enabled: true,
+  isOwner: true,
+  accounts: { accounts: [] } as unknown,
+  catalog: { apps: [] } as unknown,
+  server: 0,
+  /** What was asked of the server, in order. */
+  asked: [] as Array<string>,
+}));
+
+/** A server that answers with the data the test chose, and notes what it was asked. */
+const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  // The registry outlives a test: each one reads a server of its own.
+  const atom = Atom.family((_server: number) =>
+    Atom.make(() => {
+      state.asked.push(name);
+      return AsyncResult.success(data());
+    }),
+  );
+  return (() => atom(state.server)) as never;
+});
+
+const bot = { id: lea, name: "Lea", skills: [], picture: { kind: "face" } } as unknown as Bot;
+const skill = {
+  name: "write-release",
+  description: "Writes the release notes",
+  category: "writing",
+  botIds: [lea],
+  versions: [{ path: "/skills/write-release", origin: "claude" }],
+} as unknown as SkillLibraryEntry;
+
+vi.mock(import("./AtelierEnvironment"), async (original) => ({
+  ...(await original()),
+  useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
+}));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => state.isOwner,
+}));
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useServerConfigs: (() =>
+    new Map([
+      [
+        here,
+        {
+          environment: { capabilities: state.capable ? { apps: true } : {} },
+          settings: { appsEnabled: state.enabled },
+        },
+      ],
+    ])) as never,
+}));
+vi.mock(import("~/state/bots"), async (original) => {
+  const query = <A,>(data: A) => ({
+    data,
+    dataUpdatedAt: 0,
+    error: null,
+    failure: null,
+    isPending: false,
+    isSuccess: true,
+    refresh: () => {},
+  });
+  return {
+    ...(await original()),
+    useBotsOf: () => ({ environmentId: here, bots: [bot], loaded: true }),
+    useSkillLibrary: () => query([skill]),
+    useSkillDrafts: () => query([]),
+  };
+});
+vi.mock(import("~/assets/assetUrls"), async (original) => ({
+  ...(await original()),
+  useAssetUrlState: () => ({ _tag: "Loading" }),
+}));
+
+vi.mock(import("~/state/apps"), async () => ({
+  appEnvironment: {
+    catalog: await answers("catalog", () => state.catalog),
+    accounts: await answers("accounts", () => state.accounts),
+  } as never,
+}));
+vi.mock(import("~/state/issueTrackers"), async () => ({
+  issueTrackerEnvironment: {
+    connections: await answers(
+      "trackers",
+      () =>
+        ({
+          trackers: [{ tracker: "linear", connected: true, account: "Lea", scopes: [] }],
+          bindings: {},
+        }) as unknown as IssueTrackerConnectionList,
+    ),
+  } as never,
+}));
+vi.mock(import("~/state/sourceControl"), async (original) => ({
+  ...(await original()),
+  sourceControlEnvironment: {
+    discovery: await answers(
+      "hosts",
+      () => ({ sourceControlProviders: [] }) as unknown as SourceControlDiscoveryResult,
+    ),
+  } as never,
+}));
+
+function Page() {
+  return <AtelierPage search={useLocation({ select: (at) => at.search }) as AtelierSearch} />;
+}
+const open = (changes: Partial<typeof state>) => {
+  Object.assign(
+    state,
+    {
+      capable: true,
+      enabled: true,
+      isOwner: true,
+      accounts: { accounts: [] } satisfies AppAccounts,
+      catalog: { apps: [] } satisfies AppsCatalog,
+      server: state.server + 1,
+      asked: [],
+    },
+    changes,
+  );
+  return render(<Page />, { router: "/atelier" });
+};
+
+it.each([
+  ["the setting is off", { enabled: false }],
+  ["the server does not know apps", { capable: false }],
+  ["the person is not the owner", { isOwner: false }],
+])("keeps to skills and asks nothing about apps when %s", async (_, changes) => {
+  await using screen = await open(changes);
+  await expect.element(screen.getByText("Give your skills to your bots.")).toBeVisible();
+  await expect.element(screen.getByText("write-release")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Apps" })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+  expect(state.asked).toEqual([]);
+});
+
+it("shows what is connected and searches a catalog of thousands", async () => {
+  await using screen = await open({
+    accounts: {
+      accounts: [
+        { id: "a1", app: "gmail", status: "connected", botIds: [lea] },
+        { id: "a2", app: "hubspot", status: "expired", botIds: [] },
+      ],
+    } satisfies AppAccounts,
+    catalog: {
+      apps: [
+        ...Array.from({ length: 2600 }, (_, index) => ({
+          slug: `app${index}`,
+          name: `Service ${index}`,
+          description: "Keeps records",
+          categories: ["data"],
+        })),
+        {
+          slug: "aviary",
+          name: "Aviary",
+          description: "Counts birds",
+          categories: [],
+          ownApp: true as const,
+        },
+      ],
+    } satisfies AppsCatalog,
+  });
+  await expect.element(screen.getByText("Connection expired")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Reconnect HubSpot" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Bots: Lea" }).first()).toBeVisible();
+  await expect.element(screen.getByText("2,600 and more")).toBeVisible();
+
+  const search = screen.getByRole("searchbox");
+  await userEvent.type(search, "service");
+  await expect.element(screen.getByText("Service 59", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Service 60", { exact: true })).not.toBeInTheDocument();
+  await userEvent.clear(search);
+  await userEvent.type(search, "birds");
+  await expect.element(screen.getByText("Aviary", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("needs your own Aviary app")).toBeVisible();
+  // Typing never asks the server again.
+  expect(state.asked.filter((each) => each === "catalog")).toHaveLength(1);
+});
+
+it("offers to connect Composio in one line, without asking for its catalog", async () => {
+  await using screen = await open({
+    accounts: { accounts: [], problem: "no-key" } satisfies AppAccounts,
+  });
+  await expect.element(screen.getByRole("button", { name: "Connect Composio" })).toBeVisible();
+  await expect.element(screen.getByText("Linear", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Google Calendar")).toBeVisible();
+  expect(state.asked).not.toContain("catalog");
+});

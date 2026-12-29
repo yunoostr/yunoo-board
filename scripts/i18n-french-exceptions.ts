@@ -172,6 +172,8 @@ const sameInFrench = [
   "a",
   "plan",
   "base",
+  "app",
+  "marketing",
   "auto",
 ];
 
