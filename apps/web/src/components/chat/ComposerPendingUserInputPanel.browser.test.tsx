@@ -240,3 +240,21 @@ it("asks the question in large type, with the context the agent wrote before it 
   );
   expect(screen.getByText(text).elements()).toEqual([]);
 });
+
+it("names its choices as a group, and folds and unfolds without losing the keyboard's place", async () => {
+  await using screen = await render(panel(vi.fn(() => true)));
+  const group = screen.getByRole("group", { name: "How should this ship?" });
+  await expect.element(group).toBeVisible();
+  const option = group.getByRole("button", { name: /Incremental/ });
+  await expect.element(option).toHaveAttribute("aria-keyshortcuts", "1");
+
+  screen.getByRole("button", { name: "Hide the question and its options" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  const show = screen.getByRole("button", { name: "Show the question and its options" });
+  await expect.element(show).toHaveFocus();
+  await expect.element(option).not.toBeInTheDocument();
+  await expect.element(group.getByText("How should this ship?")).toBeVisible();
+
+  await userEvent.keyboard("{Enter}");
+  await expect.element(option).toBeVisible();
+});

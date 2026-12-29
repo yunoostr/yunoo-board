@@ -210,6 +210,16 @@ disconnected. [`AppSignIns.sequences.test.ts`](../../apps/server/src/composio/Ap
 plays every short sequence of these actions: an access taken away is left nowhere, and no bot loses
 one without having been named.
 
+Composio has no app of its own at some providers, X for one: it then takes the person's. The client
+asks for what that takes (`apps.ownApp`), shows the return address, and sends the codes with the
+sign-in. The server gives them to Composio as an auth config and keeps only its id in
+`composio.json`, so a sign-in given up on does not ask for them again. They follow the key's rules:
+redacted on the way, never sent back, and left out of errors, whose cause is dropped because the
+request holds them. Other codes replace the former ones once no account uses those, and the last
+account to go takes them along. A deletion cannot be undone, so only the sets made here are deleted,
+whose ids are all kept, and only once Composio lists no other account that uses them in the whole
+project. In doubt they stay. The confirmation speaks of the codes only when they go (`codesGoWith`).
+
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
 settings, and get a reason such as `no-key` in place of Composio's own errors. The server also

@@ -1,4 +1,5 @@
 import { YunooMarkdownView } from "app-yunoomarkdown";
+import { leadingHeadingGap, mobileReplyTypography } from "@yunoo/shared/mobileReplyTypography";
 import { memo, type ReactNode, useCallback, useContext } from "react";
 import {
   registerView,
@@ -77,12 +78,16 @@ export function prewarmMarkdown(
   text: string,
   theme: Theme,
   m: MessageResolver,
-  options?: { readonly splitImages?: boolean; readonly width?: number },
+  options?: {
+    readonly splitImages?: boolean;
+    readonly width?: number;
+    readonly variant?: MarkdownStyleVariant;
+  },
 ): void {
   if (text.trim().length === 0) return;
   prewarmHost ??= new YunooMarkdownView();
   const typography = appAtomRegistry.get(appearanceTypographyAtom);
-  const styleJson = markdownStyleJson(theme, m, typography);
+  const styleJson = markdownStyleJson(theme, m, typography, options?.variant);
   const fileColor = fileLinkColor(theme);
   const width = options?.width ?? 0;
   if (options?.splitImages) {
@@ -128,6 +133,7 @@ export interface MarkdownProps {
 }
 
 const PARTS_LAYOUT = { gap: 8, alignItems: "stretch" } as const;
+const REPLY_PARTS_LAYOUT = { gap: 14, alignItems: "stretch" } as const;
 const IMAGE_PART_LAYOUT = { alignItems: "flex-start" } as const;
 
 /** Markdown drawn by the enriched-markdown renderer, the one the React Native app uses. */
@@ -155,7 +161,7 @@ export const Markdown = memo(function Markdown(props: MarkdownProps) {
   }
   let imageIndex = 0;
   return (
-    <View layout={PARTS_LAYOUT}>
+    <View layout={props.variant === "reply" ? REPLY_PARTS_LAYOUT : PARTS_LAYOUT}>
       {parts.map((part, index) =>
         part.kind === "image" ? (
           <View key={`img:${part.line}:${part.slot ?? 0}`} layout={IMAGE_PART_LAYOUT}>
@@ -248,8 +254,16 @@ const MarkdownText = memo(function MarkdownText(props: {
       onBlockSlotsLayout,
     ],
   );
+  const leadingGap =
+    props.variant === "reply"
+      ? leadingHeadingGap(
+          preparedText,
+          mobileReplyTypography(typography.appearance.baseFontSize).sectionGap,
+        )
+      : 0;
   return (
     <NativeMarkdown
+      layout={leadingGap > 0 ? { marginTop: -leadingGap } : undefined}
       styleJson={styleJson}
       linksJson={linksJson}
       linkMenusJson={props.linkMenusJson ?? ""}

@@ -3,7 +3,6 @@ import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
-import { toServerClock } from "@yunoo/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
 import { ReadAloudButton } from "../read-aloud/ReadAloudButton";
 import { ReadAloudMarkdownText } from "../read-aloud/ReadAloudMarkdownText";
@@ -13,7 +12,6 @@ import {
   registerReadAloudFeed,
 } from "../read-aloud/readAloudFollow";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
-import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
@@ -23,7 +21,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@yunoo/contracts";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
-import { useVisibleSecondClock } from "./use-visible-second-clock";
 import {
   ThreadMarkdownVideo,
   ThreadMediaRetainContext,
@@ -82,6 +79,7 @@ import {
   isOrchestrationV2WorkActive,
   type OrchestrationMessageContext,
   ThreadId,
+  type BotId,
   type ChatAttachment,
   type ChatFileAttachment,
   type ChatImageAttachment,
@@ -279,8 +277,14 @@ import {
   type WorkRowCopyCoordinator,
   type WorkRowCopyRequest,
   messageFoldRunId,
+  terminalReplyIds,
   threadFeedEntryMatchesSource,
 } from "@yunoo/client-runtime/work-log/thread-feed";
+import {
+  arrangeThreadFeed,
+  LIVE_STATUS_ROW_ID,
+  LIVE_WORK_KEY,
+} from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import {
   historyGapSeamsByRow,
   INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
@@ -303,13 +307,12 @@ import {
   ThreadDisclosureChevron,
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadWorkGroupToggle,
-  ThreadThinkingRow,
   ThreadWorkLog,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
 import {
   appendPendingThreadMessages,
-  createPendingTurnAppender,
+  createLiveStatusAppender,
   createThreadFeedGrouping,
   isCompactionCommandFeedEntry,
   type GroupedThreadFeedRow,
@@ -317,6 +320,8 @@ import {
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
+import { ThreadLiveStatusRow } from "./ThreadLiveStatusRow";
+import { ReplyWorkToggle, RunFoldButton } from "./ThreadWorkFold";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
@@ -406,7 +411,6 @@ const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   includeOrderedLists: Platform.OS === "android",
 } as const;
 
-const TURN_FOLD_HEIGHT = 42;
 // Rows re-measure within a few frames of a width change.
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
@@ -452,6 +456,10 @@ export interface ThreadFeedProps {
   /** Null while the thread's creation is queued: reading detail then caches a not-found as deleted. */
   readonly detailRef: ScopedThreadRef | null;
   readonly threadTitle: string;
+  /** The thread's bot, whose face stays on the last line between turns. */
+  readonly botId: BotId | null;
+  /** What the agent waits for from the person, which the last line then says. */
+  readonly awaitingUser: "approval" | "input" | null;
   readonly workspaceRoot?: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingHandoff?: HandoffEndpoints | null;
@@ -1744,6 +1752,10 @@ function useMarkdownStyles(): MarkdownStyleSets {
         headingFontFamily: boldFontFamily,
         boldFontFamily,
         monoFontFamily,
+        reply: {
+          quietColor: theme["--color-foreground-muted"],
+          quietFontFamily: fontFamilies.medium,
+        },
       },
     },
   };
@@ -1988,121 +2000,6 @@ function compactionLabel(
   return text.replace(/ (→|tokens)/g, "\u00A0$1").replace(/→ /g, "→\u00A0");
 }
 
-function RunFoldWorking(props: {
-  environmentId: EnvironmentId;
-  startedAt: string;
-  rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
-}) {
-  const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(true));
-  const seconds = Math.floor((nowMs - Date.parse(props.startedAt)) / 1_000);
-  const gt = useGT();
-  const messages = useMessages();
-  return (
-    <View
-      className="min-h-11 min-w-0 flex-1 flex-row items-center"
-      style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, props.rowSizing.estimatedRowHeight) }}
-    >
-      <Text
-        key={props.rowSizing.textSizeKey}
-        numberOfLines={1}
-        className="shrink font-yunoo-medium text-sm tabular-nums text-foreground-muted"
-      >
-        {gt`Working for ${{
-          duration:
-            seconds > 0 ? formatDuration(seconds * 1_000, messages) : gt`${{ seconds: 0 }}s`,
-        }}`}
-      </Text>
-    </View>
-  );
-}
-
-function RunFoldButton({
-  entry,
-  environmentId,
-  threadId,
-  onToggle,
-  rowSizing,
-  iconColor,
-}: {
-  entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
-  environmentId: EnvironmentId;
-  threadId: ThreadId;
-  onToggle: (runId: RunId) => void;
-  rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
-  iconColor: ColorValue;
-}) {
-  const gt = useGT();
-  const loadWork = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
-  const anchorsKey = entry.deferredWorkItemIds?.join("\n") ?? "";
-  const [failed, setFailed] = useState(false);
-  const load = () => {
-    if (!anchorsKey) return;
-    void Promise.all(
-      anchorsKey
-        .split("\n")
-        .map((workAnchorId) => loadWork({ environmentId, input: { threadId, workAnchorId } })),
-    ).then((results) =>
-      setFailed(
-        results.some((result) => result._tag === "Failure" || result.value._tag === "error"),
-      ),
-    );
-  };
-  const loadOnExpand = useEffectEvent(load);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Restored expanded folds load their deferred server history on mount.
-  useEffect(() => {
-    if (entry.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
-  }, [entry.expanded, anchorsKey, environmentId, threadId]);
-  const error = anchorsKey && failed ? gt`Couldn't load work. Tap to retry.` : null;
-  const loading = entry.expanded && anchorsKey !== "" && !failed;
-  const toggle = () => {
-    setFailed(false);
-    if (error && entry.expanded) load();
-    else onToggle(entry.runId);
-  };
-
-  return (
-    <View className="min-w-0 flex-1">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: entry.expanded, busy: loading }}
-        onPress={toggle}
-        hitSlop={4}
-        className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2"
-        style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, rowSizing.estimatedRowHeight) }}
-      >
-        <Text
-          key={rowSizing.textSizeKey}
-          numberOfLines={1}
-          className="shrink font-yunoo-medium text-sm tabular-nums text-foreground-muted"
-        >
-          {entry.label}
-          {error ? ` · ${error}` : ""}
-        </Text>
-        <ThreadDisclosureChevron
-          expanded={entry.expanded}
-          collapsedDirection="right"
-          size={15}
-          tintColor={iconColor}
-        />
-      </Pressable>
-      {loading ? (
-        <View
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          className="gap-2 px-1 pb-2"
-        >
-          {(["40%", "60%", "33%"] as const).map((width) => (
-            <View key={width} className="flex-row items-center gap-2">
-              <View className="size-3 rounded bg-subtle-strong" />
-              <View className="h-2.5 rounded-full bg-subtle-strong" style={{ width }} />
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function renderFeedEntry(
   info: { item: ThreadFeedRow; index: number },
   props: Pick<
@@ -2114,14 +2011,17 @@ function renderFeedEntry(
     | "dispatchingMessageId"
     | "onEditPendingMessage"
     | "threadId"
+    | "botId"
+    | "awaitingUser"
     | "workspaceRoot"
     | "worktreeSetup"
   > & {
-    /** The fold row of the turn the worktree setup handed off to. */
-    readonly setupFoldRowId: string | null;
+    /** The live line of the turn the worktree setup handed off to. */
+    readonly setupChipRowId: string | null;
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
-    readonly pendingFoldMessageId: string | null;
+    /** The sent message the live line speaks for. */
+    readonly sendingMessageId: string | null;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -2137,7 +2037,8 @@ function renderFeedEntry(
     readonly onToggleWorkRow: (rowId: string, anchorKey: string) => void;
     readonly onToggleToolRow: (rowId: string, anchorKey: string, groupId?: string) => void;
     readonly onToggleUserMessage: (rowId: string, anchorKey: string) => void;
-    readonly onToggleTurnFold: (runId: RunId) => void;
+    readonly onToggleTurnFold: (runId: RunId, anchorKey: string) => void;
+    readonly latestRunFailed: boolean;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
@@ -2165,69 +2066,54 @@ function renderFeedEntry(
   const entry = info.item;
   const { markdownStyles, iconSubtleColor, userBubbleColor, m } = props;
 
-  if (entry.type === "pending-fold") {
+  if (entry.type === "live-status") {
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        <View
-          className="min-h-11 min-w-0 flex-1 flex-row items-center"
-          style={{
-            minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, props.workRowSizing.estimatedRowHeight),
-          }}
-        >
-          <Text
-            key={props.workRowSizing.textSizeKey}
-            numberOfLines={1}
-            className="shrink font-yunoo-medium text-sm text-foreground-muted"
-          >
-            {m(msg({ context: "message not yet sent" })`Pending`)}
-          </Text>
-        </View>
-      </View>
+      <ThreadLiveStatusRow
+        key={props.threadId}
+        environmentId={props.environmentId}
+        botId={props.botId}
+        row={entry}
+        compactingLabel={
+          entry.compactionId === null
+            ? undefined
+            : props.compactionLabelsByEntryId.get(entry.compactionId)?.compacting
+        }
+        awaitingUser={props.awaitingUser}
+        latestRunFailed={props.latestRunFailed}
+        iconSubtleColor={iconSubtleColor}
+        themeAppearance={props.themeAppearance}
+        onToggleWork={() => props.onToggleTurnFold(LIVE_WORK_KEY, LIVE_STATUS_ROW_ID)}
+        trailing={
+          props.worktreeSetup && entry.id === props.setupChipRowId ? (
+            <WorktreeSetupFoldChip
+              {...props.worktreeSetup}
+              detailsOpen={props.setupDetailsOpen}
+              onOpenDetails={props.onOpenSetupDetails}
+            />
+          ) : null
+        }
+      />
     );
   }
 
   if (entry.type === "run-fold") {
     return (
       <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
-        {entry.workingSince ? (
-          <RunFoldWorking
-            environmentId={props.environmentId}
-            startedAt={entry.workingSince}
-            rowSizing={props.workRowSizing}
-          />
-        ) : (
-          <RunFoldButton
-            key={entry.id}
-            entry={entry}
-            environmentId={props.environmentId}
-            threadId={props.threadId}
-            onToggle={props.onToggleTurnFold}
-            rowSizing={props.workRowSizing}
-            iconColor={iconSubtleColor}
-          />
-        )}
-        {props.worktreeSetup && entry.id === props.setupFoldRowId ? (
-          <WorktreeSetupFoldChip
-            {...props.worktreeSetup}
-            detailsOpen={props.setupDetailsOpen}
-            onOpenDetails={props.onOpenSetupDetails}
-          />
-        ) : null}
+        <RunFoldButton
+          key={entry.id}
+          fold={entry}
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          onToggle={(runId) => props.onToggleTurnFold(runId, entry.id)}
+          rowSizing={props.workRowSizing}
+          iconColor={iconSubtleColor}
+        />
       </View>
     );
   }
 
-  if (entry.type === "thinking") {
-    return (
-      <ThreadThinkingRow
-        rowSizing={props.workRowSizing}
-        iconSubtleColor={iconSubtleColor}
-        label={entry.label}
-        providerStartingLabel={entry.providerStartingLabel}
-        providerStartingDriver={entry.providerStartingDriver}
-      />
-    );
-  }
+  // The live line speaks for it.
+  if (entry.type === "thinking") return null;
 
   if (entry.type === "html-render") {
     return (
@@ -2410,6 +2296,17 @@ function renderFeedEntry(
       props.terminalAssistantMessageIds.has(message.id) &&
       !assistantTurnStillInProgress &&
       !message.streaming;
+
+    const workToggle = entry.workFold ? (
+      <ReplyWorkToggle
+        key={entry.workFold.id}
+        fold={entry.workFold}
+        separated={showAssistantMeta}
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        onToggle={(runId) => props.onToggleTurnFold(runId, entry.id)}
+      />
+    ) : null;
 
     if (isUser && props.workflowOpening?.messageId === message.id) {
       return (
@@ -2749,9 +2646,7 @@ function renderFeedEntry(
                 </Text>
               ) : null}
               <Text className="font-yunoo-medium text-xs tabular-nums text-foreground-secondary">
-                {entry.pendingMessage &&
-                !entry.acknowledged &&
-                entry.id !== props.pendingFoldMessageId
+                {entry.pendingMessage && !entry.acknowledged && entry.id !== props.sendingMessageId
                   ? m(msg({ context: "message not yet sent" })`Pending`)
                   : props.formatMessageTime(message.createdAt)}
               </Text>
@@ -2838,7 +2733,7 @@ function renderFeedEntry(
           onPlaybackStart={props.onPlaybackStart}
         />
         {showAssistantMeta ? (
-          <View className="mt-1 flex-row items-center gap-1">
+          <View className="mt-1 flex-row flex-wrap items-center gap-1">
             <CopyTextButton
               accessibilityLabel={m(msg("Copy message"))}
               text={renderedText}
@@ -2872,7 +2767,11 @@ function renderFeedEntry(
             <Text className="font-yunoo-medium text-xs tabular-nums text-foreground-secondary">
               {props.formatMessageTime(message.updatedAt)}
             </Text>
+            {workToggle}
           </View>
+        ) : workToggle ? (
+          // A reply without actions, as while a steered turn goes on, still leads to its work.
+          <View className="mt-1 flex-row flex-wrap items-center gap-1">{workToggle}</View>
         ) : null}
       </Animated.View>
     );
@@ -3149,31 +3048,41 @@ function useThreadFeedPresentation(
   expandedTurnIds: ReadonlySet<RunId>,
   expandedWorkGroups: Record<string, boolean>,
   revealedMessageId: MessageId | null,
-) {
+): ReadonlyArray<ThreadFeedRow> {
   const [feedCache] = useState(createThreadFeedCache);
   const messages = useMessages();
   const locale = useLocale();
-  return appendPendingThreadMessages(
-    deriveThreadFeedPresentation(
-      props.feed,
-      props.latestRun,
-      expandedTurnIds,
-      new Set(
-        Object.entries(expandedWorkGroups)
-          .filter(([, expanded]) => expanded)
-          .map(([groupId]) => groupId),
-      ),
-      props.activeWorkStartedAt,
-      props.runlessWorkActive ?? false,
-      feedCache,
-      {
-        toolCallVisibility: props.toolCallVisibility ?? "showAll",
-        revealedMessageId,
-        windowsHost: props.windowsHost ?? false,
-      },
-      messages,
-      locale,
+  const toolCallVisibility = props.toolCallVisibility ?? "showAll";
+  const rows = deriveThreadFeedPresentation(
+    props.feed,
+    props.latestRun,
+    expandedTurnIds,
+    new Set(
+      Object.entries(expandedWorkGroups)
+        .filter(([, expanded]) => expanded)
+        .map(([groupId]) => groupId),
     ),
+    props.activeWorkStartedAt,
+    props.runlessWorkActive ?? false,
+    feedCache,
+    {
+      toolCallVisibility,
+      revealedMessageId,
+      windowsHost: props.windowsHost ?? false,
+    },
+    messages,
+    locale,
+  );
+  return appendPendingThreadMessages<ThreadFeedRow>(
+    arrangeThreadFeed(rows, {
+      feed: props.feed,
+      latestRun: props.latestRun,
+      isWorking: props.activeWorkStartedAt !== null && props.latestRun?.status !== "preparing",
+      activeWorkStartedAt: props.activeWorkStartedAt,
+      expandedRunIds: expandedTurnIds,
+      toolCallVisibility,
+      hasBot: props.botId !== null,
+    }),
     props.feed,
     props.queuedMessages,
   );
@@ -4099,14 +4008,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   if (jumpReady && revealedMessageId !== jumpToMessageId) {
     setInteractionState((current) => ({ ...current, revealedMessageId: jumpToMessageId }));
   }
-  const [appendPendingTurn] = useState(createPendingTurnAppender);
-  const presentedFeed: ReadonlyArray<ThreadFeedRow> = appendPendingTurn(
+  const [appendLiveStatus] = useState(createLiveStatusAppender);
+  const presentedFeed: ReadonlyArray<ThreadFeedRow> = appendLiveStatus(
     useThreadFeedPresentation(props, expandedTurnIds, expandedWorkGroups, revealedMessageId),
-    { zen: props.toolCallVisibility === "zen" },
+    {
+      hasBot: props.botId !== null,
+      preparingWorktree:
+        props.preparingWorktree === true ||
+        (props.worktreeSetup?.snapshot.phase === "running" &&
+          !worktreeSetupHandedOff(props.worktreeSetup)),
+    },
     m,
   );
-  const pendingFoldMessageId =
-    presentedFeed.findLast((entry) => entry.type === "pending-fold")?.messageId ?? null;
+  const sendingMessageId =
+    presentedFeed.findLast((entry) => entry.type === "live-status")?.sendingMessageId ?? null;
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
@@ -4124,16 +4039,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       ? props.worktreeSetup.snapshot
       : null,
   );
-  // As on web, setup still running after the agent took the turn rides on the live Working row.
-  const setupFoldRowId =
+  // As on web, setup still running after the agent took the turn rides on the live line.
+  const setupChipRowId =
     props.worktreeSetup &&
     worktreeSetupHandedOff(props.worktreeSetup) &&
     props.worktreeSetup.snapshot.phase === "running"
       ? (presentedFeed.find(
           (entry, index) =>
-            index > setupAnchorIndex &&
-            entry.type === "run-fold" &&
-            entry.workingSince !== undefined,
+            index > setupAnchorIndex && entry.type === "live-status" && entry.startedAt !== null,
         )?.id ?? null)
       : null;
   const [groupFeed] = useState(createThreadFeedGrouping);
@@ -4146,7 +4059,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     resolveThreadWorkGroupInitialScroll(groupedFeed, props.resumePosition),
   );
   const gapSeamsByRow = historyGapSeamsByRow(props.historyControls?.gaps, groupedFeed, (row) =>
-    row.type === "pending-fold" ? undefined : feedEntryHistoryEndOrdinal(row),
+    row.type === "live-status" ? undefined : feedEntryHistoryEndOrdinal(row),
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
@@ -4424,15 +4337,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLoading,
   ]);
   const failedRunIds = failedFeedRunIds(props.feed, props.latestRun);
-  const terminalAssistantMessageIds = (() => {
-    const terminalIdsByTurn = new Map<RunId, string>();
-    for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
-        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
-      }
-    }
-    return new Set(terminalIdsByTurn.values());
-  })();
+  const terminalAssistantMessageIds = terminalReplyIds(props.feed);
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
   if (previousLatestRun !== props.latestRun) {
@@ -4667,8 +4572,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     onToggleWorkRow(rowId, anchorKey);
   };
 
-  const onToggleTurnFold = (runId: RunId) => {
-    preserveDisclosurePosition(`run-fold:${runId}`);
+  const onToggleTurnFold = (runId: RunId, anchorKey: string) => {
+    preserveDisclosurePosition(anchorKey);
     setInteractionState((current) => {
       const next = new Set(current.expandedTurnIds);
       if (next.has(runId)) {
@@ -4690,11 +4595,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // corrects each row's height as it mounts — the feed visibly jumps.
   const getFixedItemSize = (entry: ThreadFeedRow) => {
     if (gapSeamsByRow.has(entry.id)) return undefined;
-    if (entry.type === "pending-fold") {
-      return workRowSizing.fixedRowHeight === undefined
-        ? undefined
-        : resolveThreadFeedFixedItemSize("run-fold");
-    }
     if (entry.type === "html-render") {
       return htmlRenderRowHeight(htmlRenderFrameHeight(entry.render, contentWidth));
     }
@@ -4703,11 +4603,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     switch (entry.type) {
       case "run-fold":
+      case "live-status":
         return resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
-      case "thinking":
-        return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
         if (entry.activities[0]?.projectedItem.item.type === "subagent") {
           return undefined;
@@ -4819,7 +4718,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       // Messages waiting to send are this device's own, so they stay clear.
       dimmed={
         props.syncing === true &&
-        info.item.type !== "pending-fold" &&
+        info.item.type !== "live-status" &&
         info.item.pendingMessage === undefined
       }
     >
@@ -4856,8 +4755,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             formatMessageTime,
             environmentId: props.environmentId,
             dispatchingMessageId: props.dispatchingMessageId,
-            pendingFoldMessageId,
-            setupFoldRowId,
+            sendingMessageId,
+            setupChipRowId,
+            botId: props.botId,
+            awaitingUser: props.awaitingUser,
+            latestRunFailed: props.latestRun?.status === "failed",
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,
@@ -4907,7 +4809,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <WorktreeSetupCard
               key={props.threadId}
               {...props.worktreeSetup}
-              chipCarried={setupFoldRowId !== null}
+              chipCarried={setupChipRowId !== null}
               detailsOpen={setupDetailsOpen}
               onOpenDetails={openSetupDetails}
             />
@@ -4971,8 +4873,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             viewabilityConfig={THREAD_MEDIA_VIEWABILITY_CONFIG}
             keyExtractor={(entry) => entry.id}
             getItemType={(entry) => {
-              // Same container as the live fold that replaces it.
-              if (entry.type === "pending-fold") return "run-fold";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
               if (
@@ -5053,7 +4953,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   <WorktreeSetupCard
                     key={props.threadId}
                     {...props.worktreeSetup}
-                    chipCarried={setupFoldRowId !== null}
+                    chipCarried={setupChipRowId !== null}
                     detailsOpen={setupDetailsOpen}
                     onOpenDetails={openSetupDetails}
                   />

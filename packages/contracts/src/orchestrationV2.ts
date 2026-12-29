@@ -824,6 +824,19 @@ export const IDLE_COMPACTION_TEXT = "/compact";
 export const RUN_STOPPED_BY_USER_REASON = "Stopped by user";
 export const RUN_STOPPED_BY_PROVIDER_REASON = "Stopped by the provider";
 
+/** What a thread says where a restart or a shutdown cut its work. Clients show it translated. */
+export const SERVER_RESTARTED_NOTICE =
+  "Cancelled because the server restarted before the provider work completed.";
+export const SERVER_SHUT_DOWN_NOTICE =
+  "Cancelled because the server shut down before the provider work completed.";
+
+/**
+ * Why a question refuses an answer, sent as the command's error message. Clients match these texts
+ * to show them translated, so a new wording needs a new match.
+ */
+export const QUESTION_ALREADY_ANSWERED_MESSAGE = "This question has already been answered.";
+export const QUESTION_NO_LONGER_OPEN_MESSAGE = "This question is no longer waiting for an answer.";
+
 interface CompactionMessageFields {
   readonly role: string;
   readonly text: string;
@@ -1110,8 +1123,8 @@ export const OrchestrationV2RunAttempt = Schema.Struct({
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   /**
-   * When the server began to send this attempt's prompt, kept for a prompt that a restart sends
-   * again. Without a provider turn, the provider may or may not have got it.
+   * When the server began to send this attempt's prompt, kept when a restart cuts the send.
+   * Without a provider turn, the provider may or may not have got it.
    */
   sendStartedAt: Schema.optional(Schema.DateTimeUtc),
   /** The thread's modes when this attempt's turn started. A later change reaches only the next turn. */
