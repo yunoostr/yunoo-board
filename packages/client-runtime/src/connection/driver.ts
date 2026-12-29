@@ -16,7 +16,7 @@ import type {
   ConnectionAttemptStage,
   PreparedConnection,
 } from "./model.ts";
-import { ConnectionTransientError } from "./model.ts";
+import { ConnectionBlockedError, ConnectionTransientError } from "./model.ts";
 import { endedSessionCause, isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionResolver from "./resolver.ts";
@@ -96,6 +96,12 @@ export class ConnectionDriver extends Context.Service<
   }
 >()("@yunoo/client-runtime/connection/driver/ConnectionDriver") {}
 
+/** The credential itself is refused or missing, so no other address accepts it either. */
+const isCredentialRefusal = (failure: ConnectionAttemptError) =>
+  (failure.reason === "authentication" || failure.reason === "permission") &&
+  failure.failureCause !== "clock_skew" &&
+  failure.failureCause !== "missing_credential";
+
 export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(function* <R>(
   entry: ConnectionCatalogEntry,
   checkRoute: (route: ConnectionRoute) => Effect.Effect<RouteCheck>,
@@ -114,6 +120,9 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   let ended: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   const endedCredentials = new Set<string>();
+  const refusedCredentials = new Set<string>();
+  const unreachableCredentials = new Set<string>();
+  let sshRefused = false;
   // An incompatible server is the same server on every route, and so is one that ended the
   // session of every credential saved for it.
   const isFinal = (failure: ConnectionAttemptError) =>
@@ -131,13 +140,19 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
       Effect.result,
     );
     if (result._tag === "Failure") {
+      const credentialId = credentialConnectionId(connectionRouteId(route.target));
       if (result.failure._tag === "ConnectionTransientError") {
         transient ??= result.failure;
         firstTransient ??= result.failure;
+        unreachableCredentials.add(credentialId);
       } else if (endedSessionCause(result.failure) !== null) {
         ended ??= result.failure;
-        endedCredentials.add(credentialConnectionId(connectionRouteId(route.target)));
-      } else blocked ??= result.failure;
+        endedCredentials.add(credentialId);
+      } else {
+        blocked ??= result.failure;
+        if (route.target._tag === "SshConnectionTarget") sshRefused = true;
+        if (isCredentialRefusal(result.failure)) refusedCredentials.add(credentialId);
+      }
       if (isHostCredentialRefusal(result.failure))
         refusedRouteIds.push(connectionRouteId(route.target));
     }
@@ -196,6 +211,18 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     if (isFinal(result.failure)) return yield* result.failure;
     // A route that never answered cannot explain why a host that answered refused.
     if (blocked !== undefined) transient = undefined;
+  }
+  // Trying again helps only an address whose own access was not refused elsewhere. It would also
+  // ask for an SSH password the user has just declined, so a refused SSH access waits for them.
+  if (
+    transient === undefined &&
+    blocked?._tag === "ConnectionBlockedError" &&
+    !sshRefused &&
+    [...unreachableCredentials].some(
+      (id) => !refusedCredentials.has(id) && !endedCredentials.has(id),
+    )
+  ) {
+    return yield* new ConnectionBlockedError({ ...blocked, otherRouteUnreachable: true });
   }
   return yield* (
     transient ??

@@ -76,6 +76,48 @@ describe("ConnectionDriver", () => {
     }),
   );
 
+  it.effect.each([
+    { refusedId: "bearer:lan", reason: "authentication", retries: true },
+    { refusedId: "bearer:lan", reason: "configuration", retries: true },
+    // The address that is out of reach would send the credential that was just refused.
+    { refusedId: "bearer:tailnet", reason: "authentication", retries: false },
+    { refusedId: "bearer:tailnet", reason: "permission", retries: false },
+    { refusedId: "bearer:tailnet", reason: "configuration", retries: true },
+    // Another try would ask for the password that the user has just declined.
+    { refusedId: "ssh:laptop", reason: "authentication", retries: false },
+  ] as const)(
+    "says whether an unreachable address can still help: %o",
+    ({ refusedId, reason, retries }) =>
+      Effect.gen(function* () {
+        const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };
+        const away = new BearerConnectionTarget({
+          ...environment,
+          connectionId: "learned:environment-1:https://away.example.test@bearer:tailnet",
+        });
+        const refusing =
+          refusedId === "ssh:laptop"
+            ? sshTarget(refusedId)
+            : new BearerConnectionTarget({ ...environment, connectionId: refusedId });
+        const error = yield* ConnectionDriver.connectOverRoutes(
+          {
+            target: away,
+            profile: Option.none(),
+            enabled: true,
+            alternateRoutes: [{ target: refusing, profile: Option.none() }],
+          },
+          (route) => Effect.succeed(route.target === away ? "silent" : "answered"),
+          (route) =>
+            Effect.fail(
+              route.target === away
+                ? new ConnectionTransientError({ reason: "transport", detail: "Timed out." })
+                : new ConnectionBlockedError({ reason, hop: "server", detail: "Refused." }),
+            ),
+        ).pipe(Effect.scoped, Effect.flip);
+        expect(error).toMatchObject({ reason, hop: "server", detail: "Refused." });
+        expect("otherRouteUnreachable" in error).toBe(retries);
+      }),
+  );
+
   it.effect("connects over a late-answering route without waiting for still-silent routes", () =>
     Effect.gen(function* () {
       const environment = { environmentId: EnvironmentId.make("environment-1"), label: "Host" };

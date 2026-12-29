@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type OrchestrationV2ShellSnapshot,
+  type ServerConfig,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -141,6 +142,8 @@ const launch = (
   options: {
     readonly directHeaders?: boolean;
     readonly offline?: boolean;
+    /** Whether the socket opened under this number, from 1, delivers nothing more. */
+    readonly socketSilent?: (opened: number) => boolean;
     readonly beforeSave?: Effect.Effect<void>;
     readonly beforeClear?: Effect.Effect<void>;
     readonly prepareSsh?: ClientCapabilities.SshEnvironmentGateway["Service"]["prepare"];
@@ -148,6 +151,7 @@ const launch = (
 ) => {
   const requests: Array<string> = [];
   const drafts: Array<EnvironmentId> = [];
+  let sockets = 0;
   const tokenOf = (init: RequestInit | undefined) =>
     new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
   // Like the web's: each tab keeps a copy, and reads the stored document again to write it.
@@ -243,10 +247,18 @@ const launch = (
     }),
     Layer.succeed(ConnectionWakeups.ConnectionWakeups, { changes: Stream.never }),
     Layer.succeed(RpcSession.RpcSessionFactory, {
-      connect: (prepared) =>
-        Effect.succeed({
+      connect: (prepared) => {
+        const opened = ++sockets;
+        const silent = () => options.socketSilent?.(opened) ?? false;
+        return Effect.succeed({
           client: {} as RpcSession.RpcSession["client"],
-          initialConfig: Effect.never,
+          // One that has its configuration is watched for silence.
+          initialConfig:
+            options.socketSilent === undefined
+              ? Effect.never
+              : Effect.succeed({
+                  environment: { capabilities: { connectionProbe: true } },
+                } as ServerConfig),
           subscribeServerConfig: () => Stream.never,
           // A refused upgrade says nothing more than a socket that did not open.
           ready: Effect.suspend(() => {
@@ -257,11 +269,12 @@ const launch = (
                   new ConnectionTransientError({ reason: "transport", detail: "Closed." }),
                 );
           }),
-          probe: Effect.void,
+          probe: Effect.suspend(() => (silent() ? Effect.never : Effect.void)),
           inboundFrames: Effect.succeed(0),
-          awaitingReply: Effect.succeed(false),
+          awaitingReply: Effect.sync(silent),
           closed: Effect.never,
-        }),
+        });
+      },
     }),
   );
   const layer = EnvironmentRegistry.layer.pipe(
@@ -658,6 +671,183 @@ describe("access ended by the server", () => {
             yield* until(registry, "blocked");
             yield* settle;
             expect(disk.document).toBe(forgotten);
+          }),
+        );
+      }),
+  );
+
+  /** A machine that is off, or out of the network, does not answer at all. */
+  const off = () => new Promise<Response>(() => {});
+  /** In steps, so that each answer arrives before the next wait starts. */
+  const pass = (minutes: number) =>
+    Effect.forEach(
+      Array.from({ length: minutes * 12 }),
+      () => TestClock.adjust("5 seconds").pipe(Effect.andThen(settle)),
+      { discard: true },
+    );
+  const unknownToken = () => refusal({ reason: "invalid_credential" });
+  // Left out: another machine behind a silent first address, which backs off instead of blocking.
+  it.effect.each([
+    { other: "no token", order: "good first" },
+    { other: "no token", order: "good last" },
+    { other: "another machine", order: "good last" },
+    { other: "an unknown token", order: "good first" },
+    { other: "an unknown token", order: "good last" },
+    { other: "no token, and a third one ended", order: "good first" },
+    { other: "no token, and a third one ended", order: "good last" },
+  ])("a blocked machine comes back once its good address answers: %o", ({ other, order }) =>
+    Effect.gen(function* () {
+      const third = other.includes("third") ? [pairing("old-token", "third.example.test")] : [];
+      const pairings = [pairing("new-token"), ...third, pairing("lan-token", LAN)];
+      const disk = makeDisk(...(order === "good first" ? pairings : pairings.toReversed()));
+      if (other.startsWith("no token")) withoutTokens(disk, "lan-token");
+      let on = false;
+      let clears = 0;
+      const app = launch(
+        disk,
+        {
+          ticket: (token) =>
+            token === "lan-token" ? unknownToken() : accepting("new-token").ticket(token, ""),
+          descriptor: (host) => {
+            if (host === "laptop.example.test" && !on) {
+              return off();
+            }
+            if (host !== LAN || other !== "another machine") return undefined;
+            return Response.json({
+              environmentId: "someone-else",
+              label: "Other",
+              platform: { os: "linux", arch: "x64" },
+              serverVersion: "0.0.0-test",
+              capabilities: { repositoryIdentity: true },
+            });
+          },
+        },
+        { beforeClear: Effect.sync(() => void clears++) },
+      );
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          const phases: Array<SupervisorConnectionState["phase"]> = [];
+          yield* registry.stateChanges(LAPTOP).pipe(
+            Stream.runForEach((state) => Effect.sync(() => void phases.push(state.phase))),
+            Effect.forkScoped,
+          );
+          yield* pass(1);
+          expect((yield* registry.state(LAPTOP)).phase).toBe("blocked");
+          phases.length = 0;
+          const asked = app.requests.length;
+          yield* pass(10);
+          expect(app.requests.length).toBeGreaterThan(asked);
+          // The screen neither flickers nor names another failure between two retries.
+          expect(new Set(phases)).toEqual(new Set(["blocked"]));
+          phases.length = 0;
+          on = true;
+          yield* pass(6);
+          expect(phases.filter((phase) => phase !== "blocked")).toEqual(["connected"]);
+        }).pipe(Effect.scoped),
+      );
+      expect(clears).toBe(0);
+      expect(disk.shells.has(LAPTOP)).toBe(true);
+      expect(tokens(disk)).toContain("new-token");
+    }),
+  );
+
+  it.effect("shows the retry that the user asks for on a blocked machine", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("new-token"), pairing("lan-token", LAN));
+      withoutTokens(disk, "lan-token");
+      yield* launch(disk, {
+        ...accepting("new-token"),
+        descriptor: (host) => (host === LAN ? undefined : off()),
+      }).run((registry) =>
+        Effect.gen(function* () {
+          yield* pass(1);
+          expect((yield* registry.state(LAPTOP)).phase).toBe("blocked");
+          const connecting = yield* Effect.forkChild(until(registry, "connecting"));
+          yield* settle;
+          yield* registry.retryNow(LAPTOP);
+          yield* Fiber.join(connecting);
+        }),
+      );
+    }),
+  );
+
+  it.effect("stops asking once every address refuses the machine's access", () =>
+    Effect.gen(function* () {
+      const disk = makeDisk(pairing("new-token"), pairing("lan-token", LAN));
+      let on = false;
+      const app = launch(disk, {
+        ticket: unknownToken,
+        descriptor: (host) => (host === LAN || on ? undefined : off()),
+      });
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          yield* pass(1);
+          const { phase, retryAt } = yield* registry.state(LAPTOP);
+          expect({ phase, retries: retryAt !== null }).toEqual({ phase: "blocked", retries: true });
+          on = true;
+          yield* pass(6);
+          expect(yield* registry.state(LAPTOP)).toMatchObject({ phase: "blocked", retryAt: null });
+          const asked = app.requests.length;
+          yield* pass(20);
+          expect(app.requests).toHaveLength(asked);
+        }),
+      );
+      expect(disk.shells.has(LAPTOP)).toBe(true);
+    }),
+  );
+
+  it.effect.each(["comes back", "has ended the access meanwhile"])(
+    "a slow connection, then a cut, erase nothing by themselves: the machine %s",
+    (outcome) =>
+      Effect.gen(function* () {
+        const disk = makeDisk(pairing("new-token"));
+        let server: "good" | "slow" | "cut" | "back" = "good";
+        let silentUpTo = 0;
+        let opened = 0;
+        let clears = 0;
+        const app = launch(
+          disk,
+          {
+            // While it is slow the host answers, but no new connection gets through.
+            ticket: (token) => {
+              if (server === "slow" || server === "cut") return off();
+              return accepting(
+                ...(server === "good" || outcome === "comes back" ? ["new-token"] : []),
+              ).ticket(token, "");
+            },
+            descriptor: () => (server === "cut" ? off() : undefined),
+          },
+          {
+            beforeClear: Effect.sync(() => void clears++),
+            socketSilent: (number) => {
+              opened = Math.max(opened, number);
+              return number <= silentUpTo;
+            },
+          },
+        );
+        yield* app.run((registry) =>
+          Effect.gen(function* () {
+            yield* until(registry, "connected");
+            yield* pass(1);
+            expect(app.requests.filter((path) => path.includes("ticket"))).toHaveLength(1);
+            silentUpTo = opened;
+            for (const trouble of ["slow", "cut"] as const) {
+              server = trouble;
+              const asked = app.requests.length;
+              yield* pass(5);
+              expect(app.requests.length).toBeGreaterThan(asked);
+              expect((yield* registry.state(LAPTOP)).phase).not.toBe("blocked");
+              expect(isEnvironmentAccessEnded(LAPTOP)).toBe(false);
+              expect(clears).toBe(0);
+              expect(tokens(disk)).toEqual(["new-token"]);
+              expect([...disk.shells.keys()]).toEqual([LAPTOP, DESK]);
+            }
+            server = "back";
+            yield* pass(6);
+            const kept = outcome === "comes back";
+            expect((yield* registry.state(LAPTOP)).phase).toBe(kept ? "connected" : "blocked");
+            expect(disk.shells.has(LAPTOP)).toBe(kept);
+            expect(tokens(disk)).toEqual([kept ? "new-token" : ""]);
           }),
         );
       }),
