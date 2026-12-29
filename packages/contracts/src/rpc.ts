@@ -16,10 +16,13 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
+  AppHistory,
+  AppHistoryInput,
   AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsStatus,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -942,6 +945,11 @@ export const WS_METHODS = {
   appsAccounts: "apps.accounts",
   appsActions: "apps.actions",
   appsSetAccess: "apps.setAccess",
+  appsHistory: "apps.history",
+  appsClearHistory: "apps.clearHistory",
+  appsStatus: "apps.status",
+  appsCut: "apps.cut",
+  appsRestore: "apps.restore",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
@@ -3385,6 +3393,44 @@ const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
   error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
 });
 
+const WsAppsHistoryRpc = Rpc.make(WS_METHODS.appsHistory, {
+  payload: AppHistoryInput,
+  success: AppHistory,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
+/** Erases the words of every call so far, for good. */
+const WsAppsClearHistoryRpc = Rpc.make(WS_METHODS.appsClearHistory, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Whether every app is cut, then again each time that changes. */
+const WsAppsStatusRpc = Rpc.make(WS_METHODS.appsStatus, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/**
+ * No call leaves once this has answered; one the app already received is not recalled. With a
+ * `storage` error the apps are cut all the same, until the server restarts.
+ */
+const WsAppsCutRpc = Rpc.make(WS_METHODS.appsCut, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Bots may again use what they were given, less what was taken away meanwhile. */
+const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
   payload: Schema.Struct({}),
   success: ComposioStatus,
@@ -3945,6 +3991,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsAccountsRpc,
   WsAppsActionsRpc,
   WsAppsSetAccessRpc,
+  WsAppsHistoryRpc,
+  WsAppsClearHistoryRpc,
+  WsAppsStatusRpc,
+  WsAppsCutRpc,
+  WsAppsRestoreRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,

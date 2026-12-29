@@ -20,6 +20,8 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
         "YUNOO_IOS_SIGNED_BUILD",
         "YUNOO_IOS_PERSONAL_TEAM",
         "YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID",
+        "YUNOO_MOBILE_RUNTIME_VERSION",
+        "YUNOO_MOBILE_STORE_BUILD",
         "GOOGLE_SERVICES_JSON",
         "EAS_BUILD_PLATFORM",
         "EAS_BUILD_PROFILE",
@@ -114,6 +116,7 @@ it("builds the production app for the stores under the testflight profile", asyn
   const { testflight } = easJson.build;
   expect(testflight).toMatchObject({ distribution: "store", environment: "production" });
   const config = await loadConfig(testflight.env.APP_VARIANT);
+  expect(testflight.channel).toBe("production");
   expect(config.name).toBe("Yunoo");
   expect(config.ios?.bundleIdentifier).toBe("dev.yunoo.app");
   expect(config.android?.package).toBe("dev.yunoo.app");
@@ -133,8 +136,39 @@ it("loads the testflight iOS config with what the release runner gives eas build
   const { production, testflight } = easJson.build;
   const profileEnv = { ...production.env, ...production.ios.env, ...testflight.env };
   for (const [name, value] of Object.entries(profileEnv)) vi.stubEnv(name, value);
+  // "Align package versions to release version" adds it to the profile.
+  vi.stubEnv("YUNOO_MOBILE_RUNTIME_VERSION", "native-1");
   const config = await loadConfig(testflight.env.APP_VARIANT);
   expect(config.ios?.appleTeamId).toBe("ABCDE12345");
+  expect(config.runtimeVersion).toBe("native-1");
+});
+
+it("opens at once and takes updates for its runtime version only", async () => {
+  vi.stubEnv("YUNOO_EAS_PROJECT_ID", "11111111-1111-4111-8111-111111111111");
+  vi.stubEnv("YUNOO_MOBILE_RUNTIME_VERSION", "native-1");
+  expect(await loadConfig("production")).toMatchObject({
+    runtimeVersion: "native-1",
+    updates: {
+      url: "https://u.expo.dev/11111111-1111-4111-8111-111111111111",
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
+  });
+});
+
+it("takes no updates in a development, preview or hand-made build", async () => {
+  vi.stubEnv("YUNOO_EAS_PROJECT_ID", "11111111-1111-4111-8111-111111111111");
+  const config = await loadConfig("development");
+  expect(config.updates).toEqual({ enabled: false });
+  expect(config).not.toHaveProperty("runtimeVersion");
+});
+
+it("stops a store build that no update could reach", async () => {
+  vi.stubEnv("YUNOO_MOBILE_STORE_BUILD", "1");
+  vi.stubEnv("YUNOO_EAS_PROJECT_ID", "11111111-1111-4111-8111-111111111111");
+  await expect(loadConfig("production")).rejects.toThrow("YUNOO_MOBILE_RUNTIME_VERSION");
+  vi.stubEnv("YUNOO_MOBILE_RUNTIME_VERSION", "native-1");
+  await expect(loadConfig("production")).resolves.toBeDefined();
 });
 
 it("keeps store account ids and keys out of the submit profiles", () => {

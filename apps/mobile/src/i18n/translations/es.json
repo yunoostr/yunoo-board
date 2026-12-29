@@ -13251,7 +13251,6 @@
   "82d19e72f239570e": "No hay hilos coincidentes",
   "499860ca38e0c4e4": "Privacidad",
   "3da77fec4cf68ab5": "Asistencia",
-  "18040c4f55f3b533": "Versión",
   "89607fc089432360": ["¿Borrar la caché de ", ["environment"], "?"],
   "439396cf73bd66d6": "Esto quita los hilos sin conexión, los metadatos del servidor y las ramas en caché de este entorno. La conexión guardada y las credenciales se mantienen.",
   "8c213eeb0e2cd68e": "Borrar caché",
@@ -15310,6 +15309,9 @@
     ["command"],
     " en la máquina donde funciona Yunoo y vuelve a enviar tu mensaje."
   ],
+  "cafd27a84718a7ad": "Hay una actualización lista. Cierra Yunoo por completo y vuelve a abrirlo para usarla.",
+  "a145bd84864d0f2f": "Actualización",
+  "0821e76afb490d3d": "Versión instalada",
   "58ed033cca5d7eb0": "De",
   "b2f269b1a9b7d4af": "Para",
   "db43238f0144b840": "Cc",
@@ -15470,5 +15472,21 @@
     "Sin confirmación de ",
     ["machine"],
     ": puede que el bot ya exista allí. Mira tus bots antes de volver a intentarlo."
-  ]
+  ],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texto cortado: ", ["hidden"], " carácter más."],
+        "other": ["Texto cortado: ", ["hidden"], " caracteres más."]
+      }
+    ]
+  ],
+  "b791d46e9e247fc6": "Una letra de esta dirección se parece a otra: puede que no sea la persona correcta. Se muestra con su código.",
+  "94b59f7f4693fc19": "Se envía a la app, con sus propias palabras",
+  "d1bf20934acea2a7": "También se envía a la app, con sus propias palabras",
+  "1270c125b16d48bd": ["Mostrar menos de ", ["field"]],
+  "0f9d046324b36603": ["Mostrar todo: ", ["field"]],
+  "6bc7d41e095831d3": "Mostrar todo"
 }

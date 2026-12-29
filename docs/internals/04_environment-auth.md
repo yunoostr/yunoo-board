@@ -238,6 +238,27 @@ that comes back late never undoes it. What each level allows is decided in one p
 lists of the app's page. The right of a bot whose file cannot be read waits for it, shown and
 removable.
 
+Every call a bot makes leaves a line in `app_calls`
+([`AppCalls.ts`](../../apps/server/src/composio/AppCalls.ts)), written before the call is sent, or
+with its reason when nothing was sent. It holds the bot, the account, the tool, the outcome and a
+short label: the words of a search, the title of what is made or a channel, only for the tools listed
+in [`callLabel.ts`](../../apps/server/src/mcp/toolkits/apps/callLabel.ts), with addresses masked. No
+argument, answer or error of an app goes in, nor in the server's own log or traces, and an account
+or a tool the bot made up is not named. The same refused call within an hour adds to its line. A line names the bot
+that asked only when every message of the turn is a request of that one bot. After 30 days, or when a
+person clears the history, refused lines are deleted and the others keep only what `RunAppData` and
+the month's count read, up to 32 days: bot, thread, account, app, dates and outcome. The thread itself
+and the provider event log of its session (`logs/provider`, 14 days) keep what the bot sent and read,
+as for any conversation.
+
+`apps.cut` stops every app for every bot without touching their rights, so `apps.restore` gives back
+the rights as they stand then: one removed meanwhile stays removed. The cut holds in memory from the
+moment it starts, and in `apps_cut` through a restart. It is read last, right before a call is sent,
+with nothing to wait for in between; a call already sent is not recalled. Reading or clearing the
+history, cutting and restoring need the right to change settings; any device that reads the
+environment sees that the apps are cut (`apps.status`). Apps can be cut while `appsEnabled` is off,
+not restored.
+
 The key goes in and never comes out
 ([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
 right to manage providers sends it in a redacted field; the server refuses a Composio Connect key

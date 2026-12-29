@@ -75,6 +75,7 @@ import {
   isSlashCommandMessage,
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
+import { messageReactionNote, untoldReactions } from "./messageReactionNote.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
@@ -1507,6 +1508,16 @@ export const layer: Layer.Layer<
       ]
         .filter((part) => part !== "")
         .join("\n\n");
+      // A resumed turn goes on without a prompt, and a reaction must not give it one, unless it
+      // sends again a prompt the provider never kept. A command carries no notes. The reactions
+      // wait for the next turn.
+      const reactionNote =
+        (manualResume && unsentResumeMessage === undefined) ||
+        slashCommand ||
+        isProviderCommand(providerMessage) ||
+        goalCommand
+          ? ""
+          : messageReactionNote(projection.reactedMessages);
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2410,6 +2421,7 @@ export const layer: Layer.Layer<
         retryHandoff.attachments.length > 0 ||
         sideChatHandoff !== undefined ||
         restartNote !== "" ||
+        reactionNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -2672,6 +2684,31 @@ export const layer: Layer.Layer<
         });
         if (merge !== undefined) givenMergeIds.add(merge.id);
       });
+      // Written once the provider has the prompt: a crash in between tells the agent twice, which
+      // does no harm, where the other order could tell it never.
+      const recordToldReactions = Effect.gen(function* () {
+        const occurredAt = yield* DateTime.now;
+        yield* eventSink.write({
+          events: yield* Effect.forEach(projection.reactedMessages, (reacted) =>
+            Effect.gen(function* () {
+              return {
+                id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
+                type: "message.reaction-updated",
+                threadId: projection.thread.id,
+                occurredAt,
+                payload: {
+                  messageId: reacted.id,
+                  change: {
+                    type: "told",
+                    attemptId: attempt.id,
+                    reactions: untoldReactions(reacted),
+                  },
+                },
+              } satisfies OrchestrationV2DomainEvent;
+            }),
+          ),
+        });
+      });
       let inlineDeliveredHandoffs: ReadonlyArray<OrchestrationV2ContextHandoff> = [];
       let promptDroppedOnTerminal = false;
       const inlineDeliveryLock = yield* Semaphore.make(1);
@@ -2720,7 +2757,8 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const toldReactions = compact ? "" : reactionNote;
+          const context = [delivery.context, sideChatContext, restartNote, toldReactions]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -2785,6 +2823,7 @@ export const layer: Layer.Layer<
               yield* Effect.forEach(
                 [
                   delivery.delivered,
+                  ...(toldReactions === "" ? [] : [recordToldReactions]),
                   ...(sideChatContext === "" ||
                   sideChatHandoff === undefined ||
                   nativeThreadId == null
@@ -2805,7 +2844,7 @@ export const layer: Layer.Layer<
                 (record) =>
                   record.pipe(
                     Effect.catchCause(() =>
-                      Effect.logWarning("Failed to record accepted context handoff delivery", {
+                      Effect.logWarning("Failed to record accepted context delivery", {
                         runId: run.id,
                         deliveryStatus: "pending",
                       }),

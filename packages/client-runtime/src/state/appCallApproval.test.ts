@@ -1,7 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 import { type AppCallApproval, BotId } from "@yunoo/contracts";
 
-import { appCallCard, type AppCallField, type AppCallPart } from "./appCallApproval.ts";
+import {
+  appCallCard,
+  type AppCallField,
+  type AppCallPart,
+  appCallPlainText,
+} from "./appCallApproval.ts";
 
 const call = (
   tool: string,
@@ -287,5 +292,18 @@ describe("appCallCard", () => {
         assert.isAtLeast(shown.length, names.length, tool);
       }
     }
+  });
+});
+
+describe("appCallPlainText", () => {
+  it("sets marks apart and keeps the direction of each piece and line to itself", () => {
+    const parts = [
+      { text: "one\n\ntwo ", size: 9 },
+      { text: "invisible character U+200B", mark: true as const, size: 1 },
+    ];
+    assert.strictEqual(
+      appCallPlainText(parts),
+      "\u2068one\u2069\n\n\u2068two \u2069\u2068[invisible character U+200B]\u2069",
+    );
   });
 });
