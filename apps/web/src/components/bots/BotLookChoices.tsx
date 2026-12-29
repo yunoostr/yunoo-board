@@ -163,3 +163,22 @@ export function BotAccessoryChoice({
     </LookChoice>
   );
 }
+
+/** The three choices of a drawn face; none is checked while a photo is worn over it. */
+export function BotLookChoices(props: {
+  look: BotLook;
+  worn: boolean;
+  disabled: boolean;
+  /** The other bots of the environment, shown on the colors they wear. */
+  team: ReadonlyArray<Pick<Bot, "name" | "picture">>;
+  onChange: (part: Partial<BotLook>) => void;
+}) {
+  const { onChange, team, ...shared } = props;
+  return (
+    <div className="@container flex min-w-0 flex-col gap-6 px-4 py-5 @3xl:px-5">
+      <BotShapeChoice {...shared} onChange={(shape) => onChange({ shape })} />
+      <BotColorChoice {...shared} team={team} onChange={(color) => onChange({ color })} />
+      <BotAccessoryChoice {...shared} onChange={(accessory) => onChange({ accessory })} />
+    </div>
+  );
+}
