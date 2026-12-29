@@ -25670,6 +25670,14 @@
   ],
   "ab33599680d7c437": "Ett ögonblick…",
   "58fa2a39cbd1a2d7": "Öppna sidan igen",
+  "8f908fae073f9331": [
+    "Återanslut ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för dina botar"
+  ],
   "10b37ff68383399e": ["Anslut ", { "i": 1, "v": "v" }, " för dina botar"],
   "453e9a1b849e76e8": ["Dina botar har inte ", { "i": 1, "v": "v" }, " än"],
   "18e408fd389d4a2c": [

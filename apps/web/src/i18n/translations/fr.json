@@ -16360,7 +16360,7 @@
   "5406a0237899ac91": "L’ordinateur n’a pas pu mettre la protection en place. Vos bots travaillent comme avant.",
   "ec84ac117c5dae81": "Fermer",
   "9092a1b2355dd4bb": [
-    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
     " ",
     {
       "t": "a",
@@ -16380,7 +16380,7 @@
     "."
   ],
   "b58b3f0ec1b48679": [
-    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
     " ",
     {
       "t": "a",
@@ -26017,6 +26017,14 @@
   ],
   "ab33599680d7c437": "Un instant…",
   "58fa2a39cbd1a2d7": "Rouvrir la page",
+  "8f908fae073f9331": [
+    "Reconnectez ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pour vos bots"
+  ],
   "10b37ff68383399e": ["Connectez ", { "i": 1, "v": "v" }, " pour vos bots"],
   "453e9a1b849e76e8": ["Vos bots n’ont pas encore ", { "i": 1, "v": "v" }],
   "18e408fd389d4a2c": [

@@ -1,5 +1,5 @@
 import type { BotsConnection } from "@yunoo/client-runtime/state/botProtection";
-import { part, plural, T, useGT, useLocale } from "gt-react";
+import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -74,6 +74,18 @@ export function Step(props: {
     </>
   );
 }
+
+/** What a button that signs in says, the same on the page and in the window it opens. */
+export const ConnectName = (props: { readonly name: string; readonly isExpired: boolean }) =>
+  props.isExpired ? (
+    <T>
+      Reconnect <Var>{props.name}</Var>
+    </T>
+  ) : (
+    <T>
+      Connect <Var>{props.name}</Var>
+    </T>
+  );
 
 /** A session opened before protection is only replaced at its next turn. */
 export const atWork = (

@@ -29,7 +29,7 @@ import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { LimitsDialog } from "./LimitsDialog";
 import { ProtectDialog, useDistantComputer } from "./ProtectDialog";
 import { isTurnedOff } from "./protection.logic";
-import { atWork, ConnectionIcon, CopyButton, useBotNames } from "./Step";
+import { atWork, ConnectionIcon, ConnectName, CopyButton, useBotNames } from "./Step";
 import { TurnOffDialog } from "./TurnOffDialog";
 
 /** The state of the bots' protection on one computer, their connections, and both ways to change it. */
@@ -371,14 +371,14 @@ function StateRow(props: {
       }
     >
       {isTurningOff || (rest === null && keysLeft.length === 0) ? undefined : (
-        <>
+        <div className="max-sm:pt-2">
           {rest === null ? null : <Leftover {...rest} command={`${setup.command} --off`} />}
           {keysLeft.length === 0 ? null : (
             <p className="pt-1 pb-2 text-xs text-warning-foreground">
               <GitHubKeysLeft kinds={keysLeft} />
             </p>
           )}
-        </>
+        </div>
       )}
     </SettingsRow>
   );
@@ -462,15 +462,7 @@ function ConnectionRow(props: {
       control={
         isMissing(connection) ? (
           <Button onClick={props.onConnect}>
-            {signIn === "expired" ? (
-              <T>
-                Reconnect <Var>{name}</Var>
-              </T>
-            ) : (
-              <T>
-                Connect <Var>{name}</Var>
-              </T>
-            )}
+            <ConnectName name={name} isExpired={signIn === "expired"} />
             {signIn === "absent" ? null : <ArrowUpRightIcon aria-hidden />}
           </Button>
         ) : (

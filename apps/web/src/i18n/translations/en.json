@@ -25476,6 +25476,14 @@
   ],
   "ab33599680d7c437": "One moment…",
   "58fa2a39cbd1a2d7": "Open the page again",
+  "8f908fae073f9331": [
+    "Reconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for your bots"
+  ],
   "10b37ff68383399e": ["Connect ", { "i": 1, "v": "v" }, " for your bots"],
   "453e9a1b849e76e8": ["Your bots don’t have ", { "i": 1, "v": "v" }, " yet"],
   "18e408fd389d4a2c": [

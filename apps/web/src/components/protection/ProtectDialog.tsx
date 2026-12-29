@@ -29,6 +29,7 @@ import {
   CommandLine,
   ConnectionIcon,
   ConnectionRows,
+  ConnectName,
   CopyButton,
   Row,
   Rows,
@@ -378,9 +379,7 @@ function Protected(props: {
       actions={
         <>
           <DialogAction className="w-full" size="xl" onClick={() => props.onConnect(next.id)}>
-            <T>
-              Connect <Var>{next.name}</Var>
-            </T>
+            <ConnectName name={next.name} isExpired={next.signIn === "expired"} />
           </DialogAction>
           <CloseButton>
             <T>

@@ -14,7 +14,7 @@ import { Button } from "../ui/button";
 import { DialogAction } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
-import { CommandLine, ConnectionIcon, ConnectionRows, CopyButton, Step } from "./Step";
+import { CommandLine, ConnectionIcon, ConnectionRows, ConnectName, CopyButton, Step } from "./Step";
 
 const QUIETLY = { reportFailure: false, reportDefect: false };
 
@@ -54,6 +54,9 @@ export function SignInStep(props: {
   /** The sign-in whose page was opened from here. */
   const [openedFlow, setOpenedFlow] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  // For as long as this screen is there: signing in again first takes the expired one away.
+  const [isExpired, setIsExpired] = useState(false);
+  if (!isExpired && connection.signIn === "expired") setIsExpired(true);
   const auth = query.data;
   const flowId = auth?.flowId ?? null;
   const interaction = auth?.phase === "waiting" ? auth.interaction : null;
@@ -119,7 +122,11 @@ export function SignInStep(props: {
       <T context="open the sign-in page again">Open the page again</T>
     </Button>
   );
-  const title = (
+  const title = isExpired ? (
+    <T>
+      Reconnect <Var>{name}</Var> for your bots
+    </T>
+  ) : (
     <T>
       Connect <Var>{name}</Var> for your bots
     </T>
@@ -191,9 +198,7 @@ export function SignInStep(props: {
               onClick={isBusy ? undefined : connect}
             >
               {isBusy ? <Spinner aria-hidden role={undefined} /> : null}
-              <T>
-                Connect <Var>{name}</Var>
-              </T>
+              <ConnectName name={name} isExpired={isExpired} />
             </DialogAction>
             {laterButton}
           </>

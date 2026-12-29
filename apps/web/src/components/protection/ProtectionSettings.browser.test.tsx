@@ -349,6 +349,15 @@ it("connects again what is missing, and says who can't work", async () => {
   await expect.element(screen.getByText(/^Connection expired: your bots work, but/)).toBeVisible();
   await expect.element(button("Reconnect Claude")).toBeVisible();
   await expect.element(button("Reconnect GitHub")).toBeVisible();
+  await press("Reconnect Claude");
+  await expect.element(title("Reconnect Claude for your bots")).toBeVisible();
+  await expect.element(dialog().getByRole("button", { name: "Reconnect Claude" })).toBeVisible();
+  // Signing in again starts by taking the expired one away.
+  const again = signedIn({ claude: "notConnected", codex: "notConnected", gitHub: "expired" });
+  await says(withOff(again));
+  await expect.element(title("Reconnect Claude for your bots")).toBeVisible();
+  await says(withOff(state));
+  await userEvent.keyboard("{Escape}");
   await press("Connect Codex");
   await expect.element(title("Connect Codex for your bots")).toBeVisible();
   await userEvent.keyboard("{Escape}");

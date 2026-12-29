@@ -27722,6 +27722,14 @@
   ],
   "ab33599680d7c437": "Chwileczkę…",
   "58fa2a39cbd1a2d7": "Otwórz stronę ponownie",
+  "8f908fae073f9331": [
+    "Połącz ponownie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dla swoich botów"
+  ],
   "10b37ff68383399e": ["Połącz ", { "i": 1, "v": "v" }, " dla swoich botów"],
   "453e9a1b849e76e8": ["Twoje boty nie mają jeszcze ", { "i": 1, "v": "v" }],
   "18e408fd389d4a2c": [

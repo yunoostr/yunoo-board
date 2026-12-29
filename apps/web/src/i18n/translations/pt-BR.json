@@ -25859,6 +25859,14 @@
   ],
   "ab33599680d7c437": "Um momento…",
   "58fa2a39cbd1a2d7": "Abrir a página de novo",
+  "8f908fae073f9331": [
+    "Reconecte ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " para seus bots"
+  ],
   "10b37ff68383399e": ["Conecte ", { "i": 1, "v": "v" }, " para seus bots"],
   "453e9a1b849e76e8": ["Seus bots ainda não têm ", { "i": 1, "v": "v" }],
   "18e408fd389d4a2c": [
