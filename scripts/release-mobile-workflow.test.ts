@@ -133,7 +133,7 @@ it("hands the App Store Connect app id to the submit once EAS production holds e
   expect(checkEasEnvironment("android", android)).toMatchObject({ status: 0, output: "" });
 });
 
-it("names what EAS production lacks before anything is built", () => {
+it("names what EAS production lacks before anything is built or sent", () => {
   const ios = checkEasEnvironment("ios", ["YUNOO_APPLE_TEAM_ID=ABCDE12345"]);
   expect(ios).toMatchObject({ status: 1, output: "" });
   expect(ios.stdout).toContain(
@@ -142,7 +142,14 @@ it("names what EAS production lacks before anything is built", () => {
   const android = checkEasEnvironment("android", ["YUNOO_EAS_PROJECT_ID=project"]);
   expect(android.status).toBe(1);
   expect(android.stdout).toContain("lacks GOOGLE_SERVICES_JSON.");
-  const steps = ["Check the EAS production environment", "Build on EAS"];
+  const steps = [
+    "Choose what to send",
+    "Check the EAS production environment",
+    "Build on EAS",
+    "Bundle the update",
+    "Send or take back the update",
+    "Record what was sent",
+  ];
   const positions = steps.map((name) => workflow.indexOf(`- name: ${name}\n`));
   expect(positions).toEqual(positions.toSorted((a, b) => a - b));
 });
@@ -156,5 +163,63 @@ it("refuses an App Store Connect app id the runner cannot read or that is not di
     ]);
     expect({ status, output }).toEqual({ status: 1, output: "" });
     expect(stdout).toContain("YUNOO_ASC_APP_ID in the EAS production environment must be");
+  }
+});
+
+it("refuses a variable a build would embed but an update would not", () => {
+  const { status, stdout } = checkEasEnvironment("android", [
+    "YUNOO_EAS_PROJECT_ID=project",
+    `GOOGLE_SERVICES_JSON=${secretValue}`,
+    "EXPO_PUBLIC_API=https://example.test",
+  ]);
+  expect(status).toBe(1);
+  expect(stdout).toContain("EXPO_PUBLIC_");
+  expect(stdout).not.toContain("example.test");
+});
+
+it("gives the Expo key only to the steps that talk to Expo", () => {
+  const steps = workflow.slice(workflow.indexOf("  mobile:\n")).split("\n      - name: ").slice(1);
+  const holding = (text: string) =>
+    steps.filter((step) => step.includes(text)).map((step) => step.split("\n", 1)[0]);
+  expect(holding("secrets.EXPO_TOKEN")).toEqual([
+    "Check EAS credentials",
+    "Check the EAS production environment",
+    "Build on EAS",
+    "Submit to ${{ matrix.store }}",
+    "Send or take back the update",
+  ]);
+  const bundle = steps.find((step) => step.startsWith("Bundle the update"));
+  expect(bundle).toContain("expo export");
+  expect(bundle).not.toContain("secrets.");
+});
+
+it("puts the runtime version in the build's own profile", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-mobile-"));
+  try {
+    NodeFS.mkdirSync(NodePath.join(root, "apps/mobile"), { recursive: true });
+    const easJson = NodePath.join(root, "apps/mobile/eas.json");
+    NodeFS.copyFileSync(NodePath.join(repoRoot, "apps/mobile/eas.json"), easJson);
+    NodeFS.writeFileSync(NodePath.join(root, "node"), "#!/usr/bin/env bash\n", { mode: 0o755 });
+    const result = NodeChildProcess.spawnSync(
+      "bash",
+      ["-e", "-c", stepScript("Align package versions to release version")],
+      {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          PATH: `${root}${NodePath.delimiter}${process.env.PATH ?? ""}`,
+          RUNNER_TEMP: root,
+          VERSION: "0.9.0",
+          RUNTIME_VERSION: "native-1",
+        },
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(NodeFS.readFileSync(easJson, "utf8")).build.testflight).toMatchObject({
+      channel: "production",
+      env: { YUNOO_MOBILE_STORE_BUILD: "1", YUNOO_MOBILE_RUNTIME_VERSION: "native-1" },
+    });
+  } finally {
+    NodeFS.rmSync(root, { recursive: true, force: true });
   }
 });

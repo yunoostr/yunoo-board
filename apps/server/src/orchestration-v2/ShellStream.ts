@@ -612,6 +612,7 @@ export function isSubagentTranscriptEvent(event: OrchestrationV2StoredEvent["eve
     case "node.updated":
     case "provider-turn.updated":
     case "message.updated":
+    case "message.reaction-updated":
       return true;
     default:
       return false;

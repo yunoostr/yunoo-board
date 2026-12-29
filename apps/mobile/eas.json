@@ -69,8 +69,10 @@
     },
     "testflight": {
       "extends": "production",
+      "channel": "production",
       "env": {
-        "APP_VARIANT": "production"
+        "APP_VARIANT": "production",
+        "YUNOO_MOBILE_STORE_BUILD": "1"
       },
       "environment": "production",
       "distribution": "store"

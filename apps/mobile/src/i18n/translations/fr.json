@@ -13358,7 +13358,6 @@
   "82d19e72f239570e": "Aucun fil correspondant",
   "499860ca38e0c4e4": "Confidentialité",
   "3da77fec4cf68ab5": "Assistance",
-  "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Vider le cache de ", ["environment"], " ?"],
   "439396cf73bd66d6": "Cela supprime les fils hors ligne, les métadonnées du serveur et les branches en cache de cet environnement. La connexion enregistrée et les identifiants restent intacts.",
   "8c213eeb0e2cd68e": "Vider le cache",
@@ -15388,6 +15387,9 @@
     ["command"],
     " sur la machine où tourne Yunoo, puis renvoyez votre message."
   ],
+  "cafd27a84718a7ad": "Une mise à jour est prête. Fermez complètement Yunoo, puis rouvrez-le pour l'utiliser.",
+  "a145bd84864d0f2f": "Mise à jour",
+  "0821e76afb490d3d": "Version installée",
   "58ed033cca5d7eb0": "De",
   "b2f269b1a9b7d4af": "À",
   "db43238f0144b840": "Cc",

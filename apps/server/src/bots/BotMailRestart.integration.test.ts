@@ -339,10 +339,10 @@ const noted = (prompts: ReadonlyArray<string>) =>
   prompts.map((prompt) => prompt.split(RESENT_PROMPT_NOTE).length - 1);
 
 /**
- * What the two bots wrote to each other once the work is over: nothing twice. The fake provider
- * writes no message, and a turn the restart cancelled would say so instead.
+ * What the two bots wrote to each other once the work is over: nothing twice. A turn the restart
+ * cancelled would say so instead of the fake provider's answer.
  */
-const ANSWER = "reply: (The task ended without a message.)";
+const ANSWER = "reply: Done.";
 const exchange = {
   question: [`question: ${BODY}`, ANSWER],
   handoff: [`handoff: ${BODY}`, ANSWER],

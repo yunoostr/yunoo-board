@@ -13294,7 +13294,6 @@
   "82d19e72f239570e": "Nenhuma thread correspondente",
   "499860ca38e0c4e4": "Privacidade",
   "3da77fec4cf68ab5": "Suporte",
-  "18040c4f55f3b533": "Versão",
   "89607fc089432360": ["Limpar o cache de ", ["environment"], "?"],
   "439396cf73bd66d6": "Isso remove as threads offline, os metadados do servidor e os branches em cache deste ambiente. A conexão salva e as credenciais permanecem intactas.",
   "8c213eeb0e2cd68e": "Limpar cache",
@@ -15326,6 +15325,9 @@
     ["command"],
     " na máquina em que o Yunoo roda e envie sua mensagem novamente."
   ],
+  "cafd27a84718a7ad": "Uma atualização está pronta. Feche o Yunoo completamente e abra-o de novo para usá-la.",
+  "a145bd84864d0f2f": "Atualização",
+  "0821e76afb490d3d": "Versão instalada",
   "58ed033cca5d7eb0": "De",
   "b2f269b1a9b7d4af": "Para",
   "db43238f0144b840": "Cc",
