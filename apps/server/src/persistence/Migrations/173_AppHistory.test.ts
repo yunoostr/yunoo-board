@@ -30,6 +30,7 @@ layer("173_AppHistory", (it) => {
         yield* calls,
         before.map((call) => ({
           ...call,
+          ...(call.result === "refused" ? { tool: null, kind: null } : {}),
           bot_name: null,
           asked_by: null,
           asked_by_name: null,

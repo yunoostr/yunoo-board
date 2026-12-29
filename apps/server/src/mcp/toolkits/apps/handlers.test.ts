@@ -187,6 +187,7 @@ const composioOverHttp = ComposioClient.layer.pipe(
       ),
       Layer.mock(ComposioKeyStore.ComposioKeyStore)({
         read: Effect.succeedSome("fake-composio-key"),
+        remove: Effect.void,
       }),
       Layer.mock(ServerEnvironment.ServerEnvironment)({
         getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
@@ -1210,6 +1211,7 @@ describe("apps toolkit", () => {
         successful: false,
         error: "No such label",
       });
+      assert.include(JSON.stringify(result), "check there before you try again");
       assert.deepInclude(result as object, {
         failed: true,
         data: { error: "No such label", data: {} },
@@ -1218,10 +1220,32 @@ describe("apps toolkit", () => {
       yield* refusal(answering(403, { error: { code: 4328, status: 403 } }));
       assert.deepStrictEqual(yield* outcome, ["refused: app-refused"]);
       // Once sent, an outage says nothing of what the app received.
-      yield* refusal(answering(503, { error: { code: 1, status: 503 } }));
+      const outage = yield* Effect.flip(answering(503, { error: { code: 1, status: 503 } }));
+      assert.include(outage.message, "check there before you try again");
       assert.deepStrictEqual(yield* outcome, ["failed"]);
 
       http.answers.clear();
+      // A key taken away while the last check runs: nothing left, so the line says refused.
+      const composio = yield* ComposioClient.ComposioClient;
+      const access = yield* BotAppAccess.BotAppAccess;
+      const { of } = access;
+      const removing = BotAppAccess.BotAppAccess.of({
+        ...access,
+        // Once the session is open, the rights are read by the last check only.
+        of: (botId) =>
+          http.requests.includes(OPEN_SESSION)
+            ? Effect.tap(of(botId), Effect.orDie(composio.forget))
+            : of(botId),
+      });
+      http.requests.length = 0;
+      yield* refusal(
+        call("thread-hugo", "apps_call", send).pipe(
+          Effect.provideService(BotAppAccess.BotAppAccess, removing),
+        ),
+      );
+      assert.notInclude(http.requests, SEND_TOOL);
+      assert.deepStrictEqual(yield* outcome, ["refused: changed"]);
+
       for (const [route, left] of [
         [OPEN_SESSION, "refused: stopped"],
         [SEND_TOOL, "unsure"],
