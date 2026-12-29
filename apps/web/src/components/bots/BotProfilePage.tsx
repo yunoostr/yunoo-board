@@ -31,6 +31,7 @@ import {
   summarizeBotThreads,
   type BotThread,
 } from "@yunoo/client-runtime/state/botStatus";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -691,7 +692,7 @@ function BotProfile(props: {
     <WorkspacePageContainer>
       <div className="flex items-center gap-5">
         {picture.kind === "yunoo" ? (
-          <Bouille color={picture.color} accessory={picture.accessory} state={mood} size={80} />
+          <Bouille {...botLookOf(picture)} state={mood} size={80} />
         ) : (
           <BadgedPicture state={mood} size={80}>
             <BotAvatar environmentId={environmentId} bot={bot} className="size-full bg-muted" />

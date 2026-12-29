@@ -8,6 +8,7 @@ import type {
   WorktreeSetupSnapshot,
 } from "@yunoo/contracts";
 import {
+  type BotId,
   type EnvironmentId,
   type MessageId,
   type OrchestrationV2TurnItem,
@@ -60,6 +61,8 @@ export interface TimelineRowSharedState {
   timestampFormat: TimestampFormat;
   routeThreadKey: string;
   threadRef: ScopedThreadRef | null;
+  /** The thread's bot; null for a thread without one. */
+  botId: BotId | null;
   markdownCwd: string | undefined;
   resolvedTheme: "light" | "dark";
   workspaceRoot: string | undefined;
@@ -95,7 +98,8 @@ export interface TimelineRowSharedState {
   onForkFromRun:
     | ((input: { readonly sourceThreadId: ThreadId; readonly runId: RunId }) => Promise<void>)
     | undefined;
-  onToggleTurnFold: (runId: RunId) => void;
+  /** `anchorKey` is the row that holds the button; it stays in place. */
+  onToggleTurnFold: (runId: RunId, anchorKey: string) => void;
   onToggleAttemptFold: (attemptId: RunAttemptId) => void;
   onFileOpen: (attachment: ChatFileAttachment) => void;
   onFileDownload: (attachment: ChatFileAttachment) => void;
@@ -114,13 +118,13 @@ export interface TimelineRowActivityState {
   isWorking: boolean;
   isCompacting: boolean;
   isRevertingCheckpoint: boolean;
-  awaitingUser: boolean;
+  awaitingUser: "approval" | "input" | null;
   isPreparingWorktree: boolean;
   providerStartingLabel: string | null;
   providerStarting: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   latestRunId: RunId | null;
+  latestRunFailed: boolean;
   backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
-  liveAnswerPreview: string | null;
 }
 
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);

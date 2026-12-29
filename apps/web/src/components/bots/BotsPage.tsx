@@ -12,6 +12,7 @@ import { useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "@yunoo/client-runtime/state/botStatus";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { useBotMood } from "../sidebar/useBotMood";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -54,13 +55,7 @@ function BotFace(props: {
 }) {
   const { picture } = props.bot;
   return picture.kind === "yunoo" ? (
-    <Bouille
-      color={picture.color}
-      accessory={picture.accessory}
-      state={props.mood}
-      size={props.size}
-      className="shrink-0"
-    />
+    <Bouille {...botLookOf(picture)} state={props.mood} size={props.size} className="shrink-0" />
   ) : (
     <BadgedPicture state={props.mood} size={props.size}>
       <BotAvatar

@@ -27,6 +27,8 @@ import {
   BotNotFoundError,
   type ServerProvider,
   type McpServerProjectOverrides,
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  BOTS_SIGN_IN_ERROR_CODES,
   missingWorkspaceMessage,
   type ServerSettings as ServerSettingsType,
 } from "@yunoo/contracts";
@@ -47,7 +49,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import { HttpServer } from "effect/http";
 
-import { ProviderBotOwnersFolderError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import { ProviderBotRefusedError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Bots from "../bots/Bots.ts";
@@ -83,6 +85,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as BotAccount from "../protect/BotAccount.ts";
+import * as BotAccountTestkit from "../protect/BotAccount.testkit.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
@@ -5580,14 +5583,22 @@ it.effect(
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const calls: Array<string> = [];
-      const botAccount = Layer.mock(BotAccount.BotAccount)({
+      const botAccount = BotAccountTestkit.layerTest({
         ready: (_, folders) => Effect.sync(() => void calls.push(`ready ${folders.botId}`)),
         prepare: ({ cwd }) =>
           calls.includes("refuse")
             ? Effect.fail(
                 new BotAccount.BotAccountError({ reason: "not here", ownersFolder: cwd ?? null }),
               )
-            : Effect.sync(() => void calls.push("prepare")),
+            : calls.includes("blocked")
+              ? Effect.fail(new BotAccount.BotAccountError({ reason: "why", code: "a_code" }))
+              : Effect.sync(() => void calls.push("prepare")),
+        checkSignIn: () =>
+          Effect.suspend(() =>
+            calls.includes("signed out")
+              ? Effect.fail(new BotAccount.BotAccountError({ reason: "sign in", code: "sign_in" }))
+              : Effect.void,
+          ),
         bound: () => true,
         runsAsOwner: () => false,
         release: () => {},
@@ -5629,11 +5640,121 @@ it.effect(
         yield* turn;
         assert.equal((yield* Ref.get(state)).openCount, 1);
         assert.deepStrictEqual(calls, ["ready gojo", "prepare", "ready gojo"]);
+        // Signed out since: the live session's next turn doesn't start, and says why.
+        calls.push("signed out");
+        assert.deepInclude(yield* Effect.flip(turn), { reason: "sign in", code: "sign_in" });
         calls.push("refuse");
         const refused = yield* Effect.flip(yield* open("psm-ready-refused"));
-        assert.instanceOf(refused, ProviderBotOwnersFolderError);
+        assert.instanceOf(refused, ProviderBotRefusedError);
         assert.equal(refused.message, "not here");
+        assert.equal(refused.code, BOT_OWNERS_FOLDER_ERROR_CODE);
+        // A bot protection can't run keeps its own reason, which the turn then shows.
+        calls.splice(calls.indexOf("refuse"), 1, "blocked");
+        const blocked = yield* Effect.flip(yield* open("psm-ready-blocked"));
+        assert.instanceOf(blocked, ProviderBotRefusedError);
+        assert.deepInclude(blocked, { reason: "why", code: "a_code" });
       }).pipe(
+        Effect.provide(
+          layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
+            Layer.provide(botAccount),
+          ),
+        ),
+      );
+    }),
+);
+
+it.effect.each([{ asBots: true }, { asBots: false }])(
+  "says a refused sign-in is the bots' when a protected bot's turn meets it ($asBots)",
+  ({ asBots }) =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const noted = yield* Queue.unbounded<string>();
+      const botAccount = BotAccountTestkit.layerTest({
+        prepare: () => Effect.void,
+        bound: () => asBots,
+        runsAsOwner: () => !asBots,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(asBots),
+        signIns: Effect.succeed({
+          ...BotAccountTestkit.signedIn,
+          files: () => "first",
+          failed: (agent, files) =>
+            Queue.offer(noted, `failed ${agent} ${files}`).pipe(Effect.asVoid),
+          worked: (agent) => Queue.offer(noted, `worked ${agent}`).pipe(Effect.asVoid),
+        }),
+      });
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const projectId = yield* idAllocator.allocate.project({ fixtureName: "psm-sign-in" });
+        const threadId = yield* idAllocator.allocate.thread({ fixtureName: "psm", projectId });
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots,
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+          ],
+        });
+        const open = manager.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy: { ...runtimePolicy, ...(asBots ? { botThread: true as const } : {}) },
+        });
+        const runtime = yield* open;
+        const subscriber = yield* runtime.subscribeEvents!;
+        const terminals = yield* subscriber.events.pipe(
+          Stream.filter((event) => event.type === "turn.terminal"),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkScoped,
+        );
+        const queue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId))!;
+        const terminal = {
+          type: "turn.terminal",
+          driver: CODEX_DRIVER,
+          providerThreadId: idAllocator.derive.providerThread({
+            driver: CODEX_DRIVER,
+            nativeThreadId: "native-sign-in",
+          }),
+          providerTurnId: idAllocator.derive.providerTurn({
+            driver: CODEX_DRIVER,
+            nativeTurnId: "native-turn-sign-in",
+          }),
+          runOrdinal: 1,
+          threadDisposition: "reusable",
+        } as const;
+        yield* Queue.offer(queue, {
+          ...terminal,
+          status: "failed",
+          failureItemOrdinal: 1,
+          failure: makeProviderFailure({ message: "The owner's words.", code: "unauthorized" }),
+        });
+        yield* Queue.offer(queue, { ...terminal, status: "completed", failure: null });
+        const [failed] = yield* Fiber.join(terminals);
+        const failure = failed?.type === "turn.terminal" ? failed.failure : null;
+        if (!asBots) {
+          assert.deepInclude(failure, { message: "The owner's words.", code: "unauthorized" });
+          assert.equal(yield* Queue.size(noted), 0);
+          return;
+        }
+        assert.deepInclude(failure, { code: BOTS_SIGN_IN_ERROR_CODES.codex, retryable: false });
+        assert.match(failure!.message, /The bots' sign-in to Codex has expired/);
+        assert.sameMembers(
+          [yield* Queue.take(noted), yield* Queue.take(noted)],
+          ["failed codex first", "worked codex"],
+        );
+        // Its agent holds the refused sign-in: the next turn starts another.
+        yield* open;
+        assert.equal((yield* Ref.get(state)).closeCount, 1);
+        assert.equal((yield* Ref.get(state)).botsOpenCount, 2);
+      }).pipe(
+        Effect.scoped,
         Effect.provide(
           layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
             Layer.provide(botAccount),
@@ -5648,7 +5769,7 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
     const state = yield* Ref.make(emptyState);
     let protectionOn = false;
     const released: Array<string> = [];
-    const botAccount = Layer.mock(BotAccount.BotAccount)({
+    const botAccount = BotAccountTestkit.layerTest({
       prepare: () => Effect.void,
       bound: () => protectionOn,
       runsAsOwner: () => false,
@@ -5712,7 +5833,7 @@ it.effect(
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       let protectionOn = false;
-      const botAccount = Layer.mock(BotAccount.BotAccount)({
+      const botAccount = BotAccountTestkit.layerTest({
         prepare: () => Effect.void,
         bound: (threadId) => protectionOn && threadId.includes("bot"),
         runsAsOwner: () => false,

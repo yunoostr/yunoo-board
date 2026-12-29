@@ -87,6 +87,7 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
+import { BotProtectionState } from "./botProtection.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -741,6 +742,7 @@ export const WS_METHODS = {
   providerAuthRemoveMethod: "provider.auth.removeMethod",
   providerAuthLogout: "provider.auth.logout",
   providerAuthSubscribe: "provider.auth.subscribe",
+  botProtectionSubscribe: "botProtection.subscribe",
   providerInstallStart: "provider.install.start",
   providerInstallCancel: "provider.install.cancel",
   providerInstallSubscribe: "provider.install.subscribe",
@@ -3239,6 +3241,13 @@ const WsScheduledTasksRotateWebhookTokenRpc = Rpc.make(
 
 const BotRpcError = Schema.Union([BotError, EnvironmentAuthorizationError]);
 
+const WsBotProtectionSubscribeRpc = Rpc.make(WS_METHODS.botProtectionSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotProtectionState,
+  error: Schema.Union([BotRpcError, ServerSettingsError]),
+  stream: true,
+});
+
 const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
   payload: Schema.Struct({}),
   success: BotList,
@@ -3778,6 +3787,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthRemoveMethodRpc,
   WsProviderAuthLogoutRpc,
   WsProviderAuthSubscribeRpc,
+  WsBotProtectionSubscribeRpc,
   WsProviderInstallStartRpc,
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,

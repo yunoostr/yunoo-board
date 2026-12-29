@@ -90,7 +90,10 @@ test(
       if (threadId === undefined) throw new Error("Could not start the location agent's turn.");
 
       await yunoo.open({ threadId });
-      await screen.getByText("Working for", { exact: false }).first().waitFor({ timeout: 60_000 });
+      // The work under way sits behind the conversation's last line.
+      const status = screen.getByRole("button", /^Editing files/);
+      await status.waitFor({ timeout: 60_000 });
+      await status.tap();
       try {
         await expect(screen.getByRole("button", /^demo\/src\/location-proof\.ts$/)).toBeVisible({
           timeout: 15_000,

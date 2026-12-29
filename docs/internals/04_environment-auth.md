@@ -200,10 +200,14 @@ opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A ne
 bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
 bots' rights, then the old one is deleted. Which one took whose place is kept for good, whatever the
 key: on a page that still shows the former account, less access applies to the new one, and more is
-refused. Canceling deletes an unfinished connection; an account
+refused. When two sign-ins of the same account both end, the first one takes its place, and the
+second is one more account, with no bot. Canceling deletes an unfinished connection; an account
 connected before that stays, and the person is told. Disconnecting names the bots that lose the
 account, and the server refuses when it knows another one, or when it cannot tell whether a new
-sign-in of that account is over. No right moves off an account while it is being disconnected.
+sign-in of that account is over. No right moves off an account, nor to it, while it is being
+disconnected. [`AppSignIns.sequences.test.ts`](../../apps/server/src/composio/AppSignIns.sequences.test.ts)
+plays every short sequence of these actions: an access taken away is left nowhere, and no bot loses
+one without having been named.
 
 Composio has no app of its own at some providers, X for one: it then takes the person's. The client
 asks for what that takes (`apps.ownApp`), shows the return address, and sends the codes with the
@@ -260,7 +264,7 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The command that turns it on and off is hidden until the bots' sign-in and the screens ship.
+The command that turns it on and off is hidden until the screens ship.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -308,6 +312,25 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   only when Yunoo sets them for the agent. MCP configuration already goes over stdin (Claude) or JSON-RPC
   (Codex). Other providers, and terminals or the browser of a bot's thread, are not moved: a
   bot's thread on another provider fails while protection is on.
+- **The bots' own sign-in** ([`BotSignIn.ts`](../../apps/server/src/protect/BotSignIn.ts)): each
+  agent is signed in once under the bots' account, for every protected bot, with the flows that sign
+  the owner in; only the program that runs is the bots' own copy, as the bots, so the owner's
+  sign-in is neither read nor changed. The `provider.auth.*` calls take the two ids of
+  `BOTS_SIGN_IN_INSTANCE_IDS` for it and ask for the same right as the owner's sign-in; signing in or
+  out stops the sessions that use that sign-in and no other. Claude Code signs in with claude.ai's
+  code page or a token from `claude setup-token`, Codex with a device code. The token is kept in the
+  bots' home, readable by their account alone, and the agent's own process reads it: it never
+  travels in an argument, but any program a bot runs can read it, as it can the agent's own sign-in
+  files. Until a screen does it, `yunoo protect login claude|codex` runs the same flow.
+- **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
+  agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
+  turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),
+  until they change or a turn goes through; after 15 minutes a turn may try again. Before each turn,
+  a live session's too, a bot without a sign-in that works is refused at once with
+  `yunoo_bots_sign_in_claude` or `yunoo_bots_sign_in_codex`, and a bot that can't run under protection
+  with `yunoo_bot_cannot_start`; clients put both in their own words. `botProtection.subscribe`
+  ([`botProtection.ts`](../../apps/server/src/protect/botProtection.ts)) gives a screen each agent's
+  version, state and bots, and the bots that can't start or go without some settings.
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in

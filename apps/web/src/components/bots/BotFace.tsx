@@ -2,6 +2,7 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
 import { useVisibleThreadShells } from "~/state/entities";
 import { botThreads } from "@yunoo/client-runtime/state/botStatus";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
 import { BadgedPicture, Bouille, type BouilleState } from "./Bouille";
@@ -16,8 +17,7 @@ export function BotFace(props: {
   const { picture } = props.bot;
   return picture.kind === "yunoo" ? (
     <Bouille
-      color={picture.color}
-      accessory={picture.accessory}
+      {...botLookOf(picture)}
       state={props.state ?? "idle"}
       size={props.size}
       className="shrink-0"
