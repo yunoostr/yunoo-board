@@ -47,6 +47,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   CheckpointScopeId,
   EventId,
+  GitCommandError,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -315,6 +316,13 @@ const allocatedBytes = (fs: FileSystem.FileSystem, file: string) =>
     ),
   );
 
+const hostFailure = new GitCommandError({
+  operation: "cleanup-test",
+  command: "git ls-remote",
+  cwd: "/repo",
+  detail: "Could not resolve host",
+});
+
 const cleanupFixture = (
   storageCleanup: StorageCleanupSettings = {
     ...DEFAULT_SERVER_SETTINGS.storageCleanup,
@@ -357,6 +365,7 @@ const cleanupFixture = (
     let outboxStatus: string | null = null;
     let scheduledThreadIds: string[] = [];
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
+    let hostAnswers = true;
     let fullStatusCalls = 0;
     let statusCommands = 0;
     let gitInspections = 0;
@@ -519,12 +528,23 @@ const cleanupFixture = (
         invalidateStatus: () => Effect.void,
         branchPullRequest: (input: { branch: string }) =>
           Effect.sync(() => branchPullRequests[input.branch] ?? null),
-        commitPullRequest: (input: { commit: string }) =>
-          Effect.sync(
-            () =>
-              Object.values(branchPullRequests).find(
-                (pullRequest) => pullRequest.headSha === input.commit,
-              ) ?? null,
+        pullRequestHeads: () =>
+          Effect.suspend(() => (hostAnswers ? Effect.void : Effect.fail(hostFailure))).pipe(
+            Effect.map(
+              () =>
+                new Map(
+                  Object.values(branchPullRequests).map((pullRequest) => [
+                    pullRequest.headSha,
+                    [pullRequest.number],
+                  ]),
+                ),
+            ),
+          ),
+        numberedPullRequest: (input: { number: number }) =>
+          Effect.sync(() =>
+            Object.values(branchPullRequests).find(
+              (pullRequest) => pullRequest.number === input.number,
+            ),
           ),
       } as unknown as GitManager.GitManager["Service"]),
       Effect.provideService(TerminalManager.TerminalManager, {
@@ -595,6 +615,9 @@ const cleanupFixture = (
       },
       setThreads: (next: typeof threads) => {
         threads = next;
+      },
+      stopHost: () => {
+        hostAnswers = false;
       },
       setBranchPullRequests: (next: typeof branchPullRequests) => {
         branchPullRequests = next;
@@ -908,6 +931,8 @@ const submoduleCleanupFixture = () =>
         yield* command(submodule, ["commit", "-am", "record child"]);
         yield* command(submodule, ["push", "origin", "HEAD:submodule"]);
         yield* command(worktree, ["commit", "-am", "record module"]);
+        // Landed, so only the submodules decide.
+        yield* command(repo, ["merge", "--ff-only", "feature"]);
       });
     yield* recordSubmodules();
     return { ...fixture, submodule, child, recordSubmodules };
@@ -1357,7 +1382,6 @@ it.live("removes clean submodules recursively, including deinitialized repositor
           }),
         );
       setPolicy("tracked-changes");
-      yield* fs.writeFileString(`${worktree}/notes.txt`, "untracked\n");
       yield* fs.writeFileString(`${worktree}/.env`, "ignored\n");
       yield* command(submodule, [
         "-c",
@@ -2144,7 +2168,7 @@ describe("deleted thread worktrees", () => {
     }).pipe(Effect.provide(cleanupTestLayer)),
   );
 
-  it.effect("removes a deleted No project thread's scratch folder", () =>
+  it.effect("removes a deleted No project thread's scratch folder once it holds no files", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
       const fixture = yield* cleanupFixture({
@@ -2155,7 +2179,7 @@ describe("deleted thread worktrees", () => {
       });
       const scratchRoot = `${fixture.config.baseDir}/scratch`;
       const folder = `${scratchRoot}/quiet-otter`;
-      yield* fixture.fs.makeDirectory(folder, { recursive: true });
+      yield* fixture.fs.makeDirectory(`${folder}/node_modules`, { recursive: true });
       yield* fixture.fs.writeFileString(`${folder}/notes.md`, "scratch\n");
       fixture.setProjectRoots([scratchRoot]);
       fixture.setStoredWorktreePaths([]);
@@ -2163,6 +2187,11 @@ describe("deleted thread worktrees", () => {
       fixture.setDeletedThreads([
         shell({ worktreePath: folder, branch: null, deletedAt: at(-DAY_MS) }),
       ]);
+      expect((yield* fixture.service.runNow).entries).toEqual([
+        expect.objectContaining({ outcome: "kept", reason: "Has local files (notes.md)" }),
+      ]);
+      expect(yield* fixture.fs.readFileString(`${folder}/notes.md`)).toBe("scratch\n");
+      yield* fixture.fs.remove(`${folder}/notes.md`);
       const report = yield* fixture.service.runNow;
       expect(report.entries).toEqual([
         expect.objectContaining({ path: folder, outcome: "removed" }),
@@ -2423,12 +2452,9 @@ describe("storage cleanup reports and local file policies", () => {
         const fixture = yield* cleanupFixture();
         const scratchRoot = `${fixture.config.baseDir}/scratch`;
         const folder = `${scratchRoot}/quiet-otter`;
-        yield* fixture.fs.makeDirectory(folder, { recursive: true });
-        yield* fixture.fs.writeFileString(`${folder}/notes.md`, "scratch\n");
+        yield* fixture.fs.makeDirectory(`${folder}/node_modules`, { recursive: true });
         fixture.setProjectRoots([scratchRoot]);
         fixture.setStoredWorktreePaths([]);
-        // Only this rule lets cleanup delete untracked files, which is all a scratch folder has.
-        fixture.setPolicy("tracked-changes");
         fixture.setThreads([
           shell({ worktreePath: folder, settledAt: at(-20 * DAY_MS), status: "completed" }),
         ]);
@@ -2443,14 +2469,19 @@ describe("storage cleanup reports and local file policies", () => {
   it.effect.each([
     {
       name: "a Git repository in a subfolder",
-      policy: "tracked-changes",
-      repository: "clone/.git",
+      content: "node_modules/clone/.git/config",
       reason: "Contains a nested Git repository",
     },
-    { name: "files under the default keep rule", reason: "Has local files (notes.md)" },
+    { name: "files", content: "notes.md", reason: "Has local files (notes.md)" },
+    {
+      name: "files, whatever the older keep rule says",
+      policy: "tracked-changes",
+      content: "notes.md",
+      reason: "Has local files (notes.md)",
+    },
     {
       name: "a scheduled task",
-      policy: "tracked-changes",
+      content: "node_modules/pkg.js",
       scheduled: true,
       reason: "Thread has a scheduled task",
     },
@@ -2458,12 +2489,12 @@ describe("storage cleanup reports and local file policies", () => {
     "keeps an idle No project thread's scratch folder with $name",
     ({
       policy,
-      repository,
+      content,
       scheduled,
       reason,
     }: {
       readonly policy?: WorktreeKeepWhen;
-      readonly repository?: string;
+      readonly content: string;
       readonly scheduled?: boolean;
       readonly reason: string;
     }) =>
@@ -2473,11 +2504,11 @@ describe("storage cleanup reports and local file policies", () => {
           const fixture = yield* cleanupFixture();
           const scratchRoot = `${fixture.config.baseDir}/scratch`;
           const folder = `${scratchRoot}/quiet-otter`;
-          yield* fixture.fs.makeDirectory(
-            repository === undefined ? folder : `${folder}/${repository}`,
-            { recursive: true },
-          );
-          yield* fixture.fs.writeFileString(`${folder}/notes.md`, "scratch\n");
+          const file = `${folder}/${content}`;
+          yield* fixture.fs.makeDirectory(file.slice(0, file.lastIndexOf("/")), {
+            recursive: true,
+          });
+          yield* fixture.fs.writeFileString(file, "scratch\n");
           // No thread owns this one, so it is listed and never removed.
           const leftover = `${scratchRoot}/leftover`;
           yield* fixture.fs.makeDirectory(leftover);
@@ -2496,7 +2527,7 @@ describe("storage cleanup reports and local file policies", () => {
             { path: leftover, outcome: "kept", reason: "No thread uses this folder" },
             { path: folder, outcome: "kept", reason },
           ]);
-          expect(yield* fixture.fs.exists(`${folder}/notes.md`)).toBe(true);
+          expect(yield* fixture.fs.exists(file)).toBe(true);
         }),
       ),
   );
@@ -2787,8 +2818,6 @@ describe("storage cleanup reports and local file policies", () => {
         yield* TestClock.setTime(NOW_MS);
         const fixture = yield* pausedMeasurementFixture();
         const { fs, worktree } = fixture;
-        fixture.setPolicy("tracked-changes");
-        yield* fs.writeFileString(`${worktree}/notes.txt`, "untracked\n");
         const cleanup = yield* fixture.service.runNow.pipe(Effect.forkChild);
         yield* Deferred.await(fixture.measuring);
         fixture.setThreads(threadsWhileMeasuring(worktree));
@@ -2801,7 +2830,6 @@ describe("storage cleanup reports and local file policies", () => {
         });
         expect(report.bytesFreed).toBe(0);
         expect(yield* fs.exists(worktree)).toBe(true);
-        expect(yield* fs.readFileString(`${worktree}/notes.txt`)).toBe("untracked\n");
       }),
     ),
   );
@@ -2882,7 +2910,7 @@ describe("storage cleanup reports and local file policies", () => {
     ["any-local-files", ".env", "kept"],
     ["uncommitted-changes", ".env", "removed"],
     ["uncommitted-changes", "notes.txt", "kept"],
-    ["tracked-changes", "notes.txt", "removed"],
+    ["tracked-changes", "notes.txt", "kept"],
     ["tracked-changes", "tracked.txt", "kept"],
   ] as const)("applies %j", ([policy, file, outcome]) =>
     runCleanupTest(
@@ -3051,9 +3079,7 @@ describe("storage cleanup reports and local file policies", () => {
     runCleanupTest(
       Effect.gen(function* () {
         const fixture = yield* cleanupFixture();
-        fixture.setPolicy("tracked-changes");
         fixture.editBeforeRemoval();
-        yield* fixture.fs.writeFileString(`${fixture.worktree}/notes.txt`, "untracked\n");
         const report = yield* fixture.service.runNow;
         expect(report.entries[0]).toMatchObject({ outcome: "failed", bytes: null, files: null });
         expect(report.bytesFreed).toBe(0);
@@ -3061,7 +3087,6 @@ describe("storage cleanup reports and local file policies", () => {
         expect(yield* fixture.fs.readFileString(`${fixture.worktree}/tracked.txt`)).toBe(
           "late edit\n",
         );
-        expect(yield* fixture.fs.exists(`${fixture.worktree}/notes.txt`)).toBe(false);
       }),
     ),
   );
@@ -3253,5 +3278,636 @@ describe("settled worktree rechecks", () => {
           expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
         }),
       ),
+  );
+});
+
+describe("unsent work guard", () => {
+  const NOTE = "yunoo-removal.json";
+  const UNSENT = "Has commits that are not merged or pushed";
+  const rules = {
+    inactive: { worktreeAfterDays: 8 },
+    settled: { worktreeSettledAfterDays: 8 },
+    deleted: { worktreeOnDelete: true },
+    merged: { worktreeOnMerge: true },
+  } satisfies Record<string, Partial<StorageCleanupSettings>>;
+  type Fixture = Effect.Success<ReturnType<typeof cleanupFixture>>;
+
+  const useThread = (fixture: Fixture, rule: keyof typeof rules, branch = "feature") => {
+    const thread = shell({
+      branch,
+      worktreePath: fixture.worktree,
+      settledAt: at(-20 * DAY_MS),
+      deletedAt: rule === "deleted" ? at(-DAY_MS) : null,
+    });
+    fixture.setThreads(rule === "deleted" ? [] : [thread]);
+    fixture.setDeletedThreads(rule === "deleted" ? [thread] : []);
+    return thread;
+  };
+  const ruleFixture = Effect.fnUntraced(function* (rule: keyof typeof rules) {
+    yield* TestClock.setTime(NOW_MS);
+    const fixture = yield* cleanupFixture({
+      ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+      ...rules[rule],
+    });
+    useThread(fixture, rule);
+    return fixture;
+  });
+  const addRemote = Effect.fnUntraced(function* ({ fs, repo, command }: Fixture) {
+    const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+    yield* command(remote, ["init", "--bare", "-b", "main"]);
+    yield* command(repo, ["remote", "add", "origin", remote]);
+    yield* command(repo, ["push", "origin", "main"]);
+  });
+  const commit = Effect.fnUntraced(function* (fixture: Fixture, contents: string) {
+    yield* fixture.fs.writeFileString(`${fixture.worktree}/tracked.txt`, `${contents}\n`);
+    yield* fixture.command(fixture.worktree, ["commit", "-am", contents]);
+    return yield* headOf(fixture);
+  });
+  const headOf = ({ command, worktree }: Fixture) =>
+    command(worktree, ["rev-parse", "HEAD"]).pipe(Effect.map(({ stdout }) => stdout.trim()));
+  const pullRequest = (
+    headSha: string,
+    overrides: Partial<GitManager.GitBranchPullRequest> = {},
+  ): GitManager.GitBranchPullRequest => ({
+    number: 7,
+    title: "Work",
+    url: "https://github.com/example/repo/pull/7",
+    baseRef: "main",
+    headRef: "work",
+    headSha,
+    state: "merged",
+    repositoryKey: null,
+    updatedAt: "2026-06-08T12:00:00.000Z",
+    ...overrides,
+  });
+  // Two commits, so the squash matches neither one's patch.
+  const squashMerged = Effect.fnUntraced(function* (fixture: Fixture) {
+    const { repo, command } = fixture;
+    yield* addRemote(fixture);
+    const first = yield* commit(fixture, "first");
+    const second = yield* commit(fixture, "second");
+    yield* command(repo, ["push", "origin", "feature"]);
+    yield* command(repo, ["merge", "--squash", "feature"]);
+    yield* command(repo, ["commit", "-m", "squash"]);
+    yield* command(repo, ["push", "origin", "main"]);
+    yield* command(repo, ["push", "origin", "--delete", "feature"]);
+    yield* command(repo, ["fetch", "--prune", "origin"]);
+    return { first, second };
+  });
+  const outcomeOf = Effect.fnUntraced(function* (fixture: Fixture) {
+    const report = yield* fixture.service.runNow;
+    const entry = report.entries.find(({ path }) => path === fixture.worktree);
+    expect(yield* fixture.fs.exists(fixture.worktree)).toBe(entry?.outcome !== "removed");
+    return { outcome: entry?.outcome, reason: entry?.reason };
+  });
+
+  it.effect.each([
+    ["inactive", "a remote"],
+    ["settled", "a remote"],
+    ["deleted", "a remote"],
+    ["inactive", "no remote"],
+  ] as const)("keeps a commit only this machine has under the %s rule with %s", ([rule, remote]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture(rule);
+        if (remote === "a remote") yield* addRemote(fixture);
+        yield* commit(fixture, "unsent");
+        expect(yield* outcomeOf(fixture)).toEqual({ outcome: "kept", reason: UNSENT });
+        if (remote === "a remote")
+          yield* fixture.command(fixture.worktree, ["push", "origin", "feature"]);
+        else yield* fixture.command(fixture.repo, ["merge", "--ff-only", "feature"]);
+        expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "removed" });
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["at the head of the merged pull request", "removed"],
+    ["one empty commit past the merged pull request", "kept"],
+    ["on a pull request that is still open", "kept"],
+    ["on a pull request merged into another branch", "kept"],
+  ] as const)("treats an inactive squash-merged copy %s as %s", ([state, outcome]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { second } = yield* squashMerged(fixture);
+        fixture.setBranchPullRequests({
+          work: pullRequest(second, {
+            state: state.includes("open") ? "open" : "merged",
+            baseRef: state.includes("another branch") ? "release" : "main",
+          }),
+        });
+        if (state.startsWith("one empty"))
+          yield* fixture.command(fixture.worktree, ["commit", "--allow-empty", "-m", "more"]);
+        expect(yield* outcomeOf(fixture)).toMatchObject(
+          outcome === "kept" ? { outcome, reason: UNSENT } : { outcome },
+        );
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["at an earlier commit of the merged pull request", "removed"],
+    ["at its head", "removed"],
+    ["with one commit more", "kept"],
+    ["while the pull request is open", "kept"],
+    ["when only the branch name and title match", "kept"],
+    ["on a commit of main an unrelated pull request started from", "kept"],
+    ["when the host does not answer", "kept"],
+  ] as const)("a review copy on no branch, %s, is %s", ([state, outcome]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("merged");
+        const { repo, worktree, command } = fixture;
+        const { first, second } = yield* squashMerged(fixture);
+        const base = (yield* command(repo, ["rev-parse", "main~1"])).stdout.trim();
+        yield* command(worktree, [
+          "checkout",
+          "--detach",
+          state === "at its head" ? second : state.startsWith("on a commit of main") ? base : first,
+        ]);
+        if (state === "with one commit more")
+          yield* command(worktree, ["commit", "--allow-empty", "-m", "more"]);
+        useThread(fixture, "merged", "yunoo/review");
+        fixture.setBranchPullRequests({
+          // A pull request of the copy's own name would count as its own.
+          [state.startsWith("on a commit of main") ? "work" : "yunoo/review"]: pullRequest(
+            state.includes("only the branch name") ? base : second,
+            {
+              headRef: state.startsWith("on a commit of main") ? "work" : "yunoo/review",
+              state: state.includes("open") ? "open" : "merged",
+            },
+          ),
+        });
+        if (state.includes("does not answer")) fixture.stopHost();
+        expect(yield* outcomeOf(fixture)).toMatchObject({
+          outcome: state.includes("does not answer") ? "failed" : outcome,
+        });
+        expect(yield* fixture.fs.exists(worktree)).toBe(outcome === "kept");
+      }),
+    ),
+  );
+
+  it.effect("removes a review copy whose commit is still on a remote branch once it merged", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("merged");
+        const { repo, worktree, command } = fixture;
+        yield* addRemote(fixture);
+        const first = yield* commit(fixture, "first");
+        const second = yield* commit(fixture, "second");
+        yield* command(worktree, ["push", "origin", "feature"]);
+        yield* command(worktree, ["checkout", "--detach", first]);
+        useThread(fixture, "merged", "yunoo/review");
+        fixture.setBranchPullRequests({ work: pullRequest(second, { state: "open" }) });
+        expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "kept", reason: "Not merged" });
+        yield* command(repo, ["merge", "--squash", "feature"]);
+        yield* command(repo, ["commit", "-m", "squash"]);
+        yield* command(repo, ["push", "origin", "main"]);
+        fixture.setBranchPullRequests({ work: pullRequest(second) });
+        expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "removed" });
+      }),
+    ),
+  );
+
+  it.effect("keeps a copy when the host cannot say its pull request merged", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { second } = yield* squashMerged(fixture);
+        fixture.setBranchPullRequests({ work: pullRequest(second) });
+        fixture.stopHost();
+        expect(yield* outcomeOf(fixture)).toEqual({
+          outcome: "kept",
+          reason: expect.stringContaining("Could not check that its commits are pushed"),
+        });
+      }),
+    ),
+  );
+
+  it.effect("keeps a copy when Git cannot say where its commit is", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const fixture = yield* ruleFixture("inactive").pipe(
+          Effect.provideService(GitVcsDriver.GitVcsDriver, {
+            ...git,
+            execute: (input) =>
+              input.args[0] === "for-each-ref" && input.args.includes("--contains")
+                ? Effect.fail(hostFailure)
+                : git.execute(input),
+          }),
+        );
+        expect(yield* outcomeOf(fixture)).toEqual({
+          outcome: "kept",
+          reason: expect.stringContaining("Could not check that its commits are pushed"),
+        });
+      }),
+    ),
+  );
+
+  it.effect.each(["merge", "bisect", "rebase"] as const)(
+    "keeps a copy with a %s in progress, even with a clean status",
+    (operation) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* ruleFixture("inactive");
+          const { repo, worktree, command } = fixture;
+          if (operation === "merge") {
+            yield* command(repo, ["checkout", "-b", "side"]);
+            yield* command(repo, ["commit", "--allow-empty", "-m", "side"]);
+            yield* command(repo, ["checkout", "main"]);
+            yield* command(worktree, ["merge", "--no-ff", "--no-commit", "side"]);
+          } else if (operation === "bisect") yield* command(worktree, ["bisect", "start"]);
+          else
+            yield* command(worktree, [
+              "-c",
+              "sequence.editor=echo break >>",
+              "rebase",
+              "-i",
+              "--root",
+            ]);
+          expect((yield* command(worktree, ["status", "--porcelain"])).stdout).toBe("");
+          expect(yield* outcomeOf(fixture)).toEqual({
+            outcome: "kept",
+            reason: "Has a rebase, merge or bisect in progress",
+          });
+        }),
+      ),
+  );
+
+  it.effect("keeps a copy whose commit only the reflog still names", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { worktree, command } = fixture;
+        yield* addRemote(fixture);
+        const lost = yield* commit(fixture, "lost");
+        yield* command(worktree, ["checkout", "--detach"]);
+        yield* command(worktree, ["branch", "-f", "feature", "main"]);
+        expect((yield* command(worktree, ["for-each-ref", "--contains", lost])).stdout.trim()).toBe(
+          "",
+        );
+        expect(yield* outcomeOf(fixture)).toEqual({ outcome: "kept", reason: UNSENT });
+      }),
+    ),
+  );
+
+  it.effect("leaves a stash made in the copy in the repository", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* ruleFixture("inactive");
+        const { fs, repo, worktree, command } = fixture;
+        yield* fs.writeFileString(`${worktree}/tracked.txt`, "stashed work\n");
+        yield* command(worktree, ["stash", "push", "-m", "mine"]);
+        expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "removed" });
+        expect((yield* command(repo, ["stash", "list"])).stdout).toContain("mine");
+        yield* command(repo, ["stash", "apply"]);
+        expect(yield* fs.readFileString(`${repo}/tracked.txt`)).toBe("stashed work\n");
+      }),
+    ),
+  );
+
+  it.effect.each([
+    ["a commit, even a pushed one", "Commit changed since check"],
+    ["an edit", "Has uncommitted changes (1 file)"],
+    ["a new file", "Has uncommitted changes (1 file)"],
+    ["a terminal", "Open terminal"],
+    ["another branch on the same commit", "Repository or branch changed since check"],
+    ["its commit gone from the remote", UNSENT],
+  ] as const)("reads everything again under the lock: %s keeps the copy", ([change, reason]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW_MS);
+        const fixture = yield* pausedMeasurementFixture();
+        const { fs, worktree, command } = fixture;
+        yield* addRemote(fixture);
+        if (change.startsWith("its commit gone")) {
+          yield* commit(fixture, "pushed");
+          yield* command(worktree, ["push", "origin", "feature"]);
+        }
+        const run = yield* fixture.service.runNow.pipe(Effect.forkChild);
+        yield* Deferred.await(fixture.measuring);
+        if (change.startsWith("a commit")) {
+          yield* commit(fixture, "late");
+          yield* command(worktree, ["push", "origin", "feature"]);
+        } else if (change === "a terminal")
+          yield* fixture.openTerminal({ cwd: worktree, worktreePath: worktree });
+        else if (change.startsWith("another branch"))
+          yield* command(worktree, ["checkout", "-b", "other"]);
+        else if (change.startsWith("its commit gone"))
+          yield* command(worktree, ["push", "origin", "--delete", "feature"]);
+        else
+          yield* fs.writeFileString(
+            `${worktree}/${change === "an edit" ? "tracked" : "new"}.txt`,
+            "late\n",
+          );
+        yield* Deferred.succeed(fixture.resume, undefined);
+        expect((yield* Fiber.join(run)).entries[0]).toMatchObject({ outcome: "kept", reason });
+        expect(yield* fs.exists(`${worktree}/tracked.txt`)).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect("keeps a copy that gains a commit after every other check", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        let late: Effect.Effect<void> = Effect.void;
+        const fixture = yield* ruleFixture("inactive").pipe(
+          Effect.provideService(GitVcsDriver.GitVcsDriver, {
+            ...git,
+            // The last Git read before the checkout is deleted.
+            execute: (input) =>
+              input.operation === "StorageCleanup.worktreeRepository"
+                ? late.pipe(Effect.andThen(git.execute(input)))
+                : git.execute(input),
+          }),
+        );
+        late = commit(fixture, "late").pipe(Effect.orDie, Effect.asVoid);
+        expect(yield* outcomeOf(fixture)).toEqual({
+          outcome: "kept",
+          reason: "Commit changed since check",
+        });
+      }),
+    ),
+  );
+
+  describe("a removal stopped partway", () => {
+    // A defect ends the removal where a killed server would: no failure handler runs.
+    const stoppedRemoval = Effect.fnUntraced(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const fs = yield* FileSystem.FileSystem;
+      let stopping = true;
+      let root = "";
+      let noteAtFirstDelete: boolean | null = null;
+      let notePath = "";
+      let deletedCount = 0;
+      const fixture = yield* cleanupFixture().pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          remove: (target, options) =>
+            Effect.gen(function* () {
+              if (!stopping || root === "" || !target.startsWith(`${root}/`))
+                return yield* fs.remove(target, options);
+              noteAtFirstDelete ??= yield* fs.exists(notePath);
+              if (deletedCount === 2) return yield* Effect.die("server killed");
+              deletedCount++;
+              return yield* fs.remove(target, options);
+            }),
+        }),
+      );
+      const { worktree, repo, command } = fixture;
+      for (const name of ["a", "b", "c", "d"])
+        yield* fs.writeFileString(`${repo}/${name}.txt`, `${name}\n`);
+      yield* command(repo, ["add", "."]);
+      yield* command(repo, ["commit", "-m", "more files"]);
+      yield* command(worktree, ["merge", "--ff-only", "main"]);
+      yield* addRemote(fixture);
+      root = yield* fs.realPath(worktree);
+      const adminDir = (yield* command(worktree, [
+        "rev-parse",
+        "--absolute-git-dir",
+      ])).stdout.trim();
+      notePath = `${adminDir}/${NOTE}`;
+      yield* fixture.service.runNow.pipe(Effect.exit);
+      expect(noteAtFirstDelete, "the note is on disk before the first delete").toBe(true);
+      const deleted = (yield* command(worktree, ["status", "--porcelain"])).stdout;
+      expect(deleted).toMatch(/^ D /);
+      stopping = false;
+      yield* TestClock.adjust("1 hour");
+      return { ...fixture, notePath, deleted };
+    });
+    const present = ({ fs, worktree }: Fixture) =>
+      Effect.map(fs.readDirectory(worktree), (names) => names.toSorted());
+
+    it.effect("finishes on the next cleanup", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* stoppedRemoval();
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "removed" });
+          expect(yield* fixture.fs.exists(fixture.notePath)).toBe(false);
+          expect((yield* fixture.command(fixture.repo, ["worktree", "list"])).stdout).not.toContain(
+            fixture.worktree,
+          );
+        }),
+      ),
+    );
+
+    it.effect.each([
+      "an edited file",
+      "a new file",
+      "a staged deletion",
+      "an unreadable note",
+      "a note for another commit",
+      "a commit since",
+      "a turn since",
+    ] as const)("keeps the copy with %s, exactly as it is", (doubt) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* stoppedRemoval();
+          const { fs, worktree, command, notePath, deleted } = fixture;
+          const left = (yield* present(fixture)).find((name) => name.endsWith(".txt"))!;
+          if (doubt === "an edited file")
+            yield* fs.writeFileString(`${worktree}/${left}`, "my work\n");
+          else if (doubt === "a new file")
+            yield* fs.writeFileString(`${worktree}/new.txt`, "new\n");
+          else if (doubt === "a staged deletion") yield* command(worktree, ["rm", left]);
+          else if (doubt === "an unreadable note") yield* fs.writeFileString(notePath, '{"head":');
+          else if (doubt === "a note for another commit")
+            yield* fs.writeFileString(
+              notePath,
+              (yield* fs.readFileString(notePath)).replace(/"head":"[0-9a-f]+/, `$&0`),
+            );
+          else if (doubt === "a commit since") {
+            yield* command(worktree, ["commit", "--allow-empty", "-m", "since"]);
+            yield* command(worktree, ["push", "origin", "feature"]);
+          } else
+            fixture.setThreads([
+              shell({
+                branch: "feature",
+                worktreePath: worktree,
+                settledAt: null,
+                latestUserMessageAt: at(60_000),
+              }),
+            ]);
+          if (doubt === "a turn since") yield* TestClock.adjust("20 days");
+          const before = yield* present(fixture);
+          for (const _run of ["first", "second"]) {
+            expect(yield* outcomeOf(fixture)).toMatchObject({
+              outcome: "kept",
+              reason: expect.stringContaining("uncommitted changes"),
+            });
+            expect(yield* present(fixture)).toEqual(before);
+          }
+          expect(deleted).not.toBe("");
+        }),
+      ),
+    );
+
+    it.effect.each(["by Git", "by copying"] as const)(
+      "never takes a folder made again at the same path %s for its own",
+      (how) =>
+        runCleanupTest(
+          Effect.gen(function* () {
+            const fixture = yield* stoppedRemoval();
+            const { fs, repo, worktree, command } = fixture;
+            if (how === "by Git") {
+              yield* fs.remove(worktree, { recursive: true });
+              yield* command(repo, ["worktree", "prune"]);
+              yield* command(repo, ["worktree", "add", worktree, "feature"]);
+              yield* fs.remove(`${worktree}/tracked.txt`);
+            } else {
+              yield* fs.copy(worktree, `${worktree}-copy`);
+              yield* fs.remove(worktree, { recursive: true });
+              yield* fs.rename(`${worktree}-copy`, worktree);
+            }
+            const before = yield* present(fixture);
+            expect(yield* outcomeOf(fixture)).toMatchObject({
+              outcome: "kept",
+              reason: expect.stringContaining("uncommitted changes"),
+            });
+            expect(yield* present(fixture)).toEqual(before);
+          }),
+        ),
+    );
+
+    it.effect("deletes nothing when its note cannot be written", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const fixture = yield* ruleFixture("inactive").pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fs,
+              rename: (from, to) =>
+                fs.rename(from, to.endsWith(NOTE) ? `${to}/missing/folder` : to),
+            }),
+          );
+          const before = yield* present(fixture);
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "failed" });
+          expect(yield* present(fixture)).toEqual(before);
+        }),
+      ),
+    );
+
+    it.effect("leaves no note behind a removal refused before it deleted anything", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* ruleFixture("inactive");
+          const { fs, worktree, command } = fixture;
+          yield* command(worktree, ["worktree", "lock", worktree]);
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "failed" });
+          yield* command(worktree, ["worktree", "unlock", worktree]);
+          yield* fs.remove(`${worktree}/tracked.txt`);
+          yield* TestClock.adjust("1 hour");
+          expect(yield* outcomeOf(fixture)).toMatchObject({ outcome: "kept" });
+          expect(yield* fs.exists(`${worktree}/tracked.txt`)).toBe(false);
+        }),
+      ),
+    );
+  });
+
+  it.live.each([
+    ["an unsent commit", "kept"],
+    ["a removal stopped partway", "removed"],
+    ["a removal stopped partway, then an edit", "kept"],
+    ["an edit while it is measured", "kept"],
+    ["a commit after its last status", "kept"],
+  ] as const)("a task folder checkout with %s is %s", ([state, outcome]) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        // Cleanup reads the status before it measures the checkout, and once more after.
+        const lateStatus = state.startsWith("an edit while") ? 1 : 2;
+        let late: { readonly cwd: string; readonly change: Effect.Effect<void> } | null = null;
+        let statuses = 0;
+        const { service, fs, repo, command, setTaskFolders, setThreads } =
+          yield* cleanupFixture().pipe(
+            Effect.provideService(GitVcsDriver.GitVcsDriver, {
+              ...git,
+              execute: (input) =>
+                git
+                  .execute(input)
+                  .pipe(
+                    Effect.tap(() =>
+                      late !== null &&
+                      input.cwd === late.cwd &&
+                      input.operation === "StorageCleanup.localChanges" &&
+                      ++statuses === lateStatus
+                        ? late.change
+                        : Effect.void,
+                    ),
+                  ),
+            }),
+          );
+        const folder = `${repo}/dist/api`;
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* command(folder, ["init", "-b", "main"]);
+        yield* command(folder, ["config", "user.email", "cleanup@example.test"]);
+        yield* command(folder, ["config", "user.name", "Cleanup test"]);
+        yield* fs.writeFileString(`${folder}/tracked.txt`, "original\n");
+        yield* fs.writeFileString(`${folder}/other.txt`, "original\n");
+        yield* command(folder, ["add", "."]);
+        yield* command(folder, ["commit", "-m", "initial"]);
+        const context = yield* Layer.build(
+          layerTaskFoldersWithGit({
+            workspaceRoot: repo,
+            trackedFolders: [{ name: "api", path: folder }],
+            thread: null,
+          }).pipe(Layer.provide(NodeCrypto.layer)),
+        );
+        const taskFolders = Context.get(context, TaskFolders.TaskFolders);
+        const plan = yield* taskFolders.plan({ projectId: ProjectId.make("project-1") });
+        const { taskFolder } = yield* taskFolders.create({
+          plan: plan!,
+          branch: "task",
+          projectStart: { refName: "main", baseRefName: "main" },
+          startFromOrigin: false,
+          projectCommands: "permitted",
+        });
+        setTaskFolders(taskFolders);
+        setThreads([shell({ branch: "task", worktreePath: taskFolder.root })]);
+        const checkout = taskFolder.repositories[0]!.worktreePath;
+        if (state === "an unsent commit") {
+          yield* fs.writeFileString(`${checkout}/tracked.txt`, "unsent\n");
+          yield* command(checkout, ["commit", "-am", "unsent"]);
+        } else if (state.includes("while") || state.includes("after")) {
+          const edit = fs.writeFileString(`${checkout}/tracked.txt`, "late\n");
+          late = {
+            cwd: checkout,
+            change: (state.startsWith("a commit")
+              ? edit.pipe(Effect.andThen(command(checkout, ["commit", "-am", "late"])))
+              : edit
+            ).pipe(Effect.orDie, Effect.asVoid),
+          };
+        } else {
+          const read = (args: string[]) =>
+            command(checkout, args).pipe(Effect.map(({ stdout }) => stdout.trim()));
+          const info = yield* fs.stat(checkout);
+          yield* fs.writeFileString(
+            `${yield* read(["rev-parse", "--absolute-git-dir"])}/${NOTE}`,
+            JSON.stringify({
+              head: yield* read(["rev-parse", "HEAD"]),
+              folder: `${info.dev}:${Option.getOrThrow(info.ino)}:${Option.getOrThrow(info.birthtime).getTime()}`,
+              startedAt: (yield* DateTime.now).epochMilliseconds,
+            }),
+          );
+          yield* fs.remove(`${checkout}/tracked.txt`);
+          if (outcome === "kept") yield* fs.writeFileString(`${checkout}/other.txt`, "my work\n");
+        }
+        const report = yield* service.runNow;
+        expect(report.entries.find((entry) => entry.path === checkout)).toMatchObject({
+          outcome,
+          ...(state.startsWith("an edit while") && { reason: "Has uncommitted changes (1 file)" }),
+        });
+        expect(yield* fs.exists(`${checkout}/other.txt`)).toBe(outcome === "kept");
+        if (late !== null) {
+          expect(statuses).toBeGreaterThanOrEqual(lateStatus);
+          expect(yield* fs.readFileString(`${checkout}/tracked.txt`)).toBe("late\n");
+        }
+        if (state.endsWith("edit"))
+          expect(yield* fs.readFileString(`${checkout}/other.txt`)).toBe("my work\n");
+      }),
+    ),
   );
 });
