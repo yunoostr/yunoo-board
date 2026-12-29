@@ -31,7 +31,7 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
-import { blockedBots, blockedText } from "../protect/botReadiness.ts";
+import { blockedText, botReadiness } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
@@ -162,8 +162,11 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
 
 type OwnerFiles = Effect.Success<ReturnType<typeof ownerFiles>>;
 
-/** What to say, before turning protection on, of the bots that won't start under it. */
-const blockedReport = Effect.fn("cli.protect.blockedReport")(function* (
+/**
+ * What to say of the bots before turning protection on: `blocked`, those that won't start under
+ * it, and `leftOut`, the settings of their providers they go without.
+ */
+const botsReport = Effect.fn("cli.protect.botsReport")(function* (
   files: OwnerFiles,
   dirs: { readonly state: string; readonly bots: string },
 ) {
@@ -205,20 +208,38 @@ const blockedReport = Effect.fn("cli.protect.blockedReport")(function* (
     Effect.option,
   );
   if (Option.isNone(settings)) {
-    return bots.length === 0
-      ? []
-      : ["Your settings don't read, so which bots will start under protection isn't known."];
+    return {
+      blocked:
+        bots.length === 0
+          ? []
+          : ["Your settings don't read, so which bots will start under protection isn't known."],
+      leftOut: [],
+    };
   }
-  const blocked = blockedBots(bots, settings.value);
-  return [
-    ...(blocked.length === 0
-      ? []
-      : [
-          "These bots won't start while protection is on:",
-          ...blocked.map((bot) => `- ${bot.name}: ${blockedText(bot.blocked)}`),
-        ]),
-    ...unread.map((name) => `${name}'s settings don't read, so whether it will start isn't known.`),
-  ];
+  const readiness = botReadiness(bots, settings.value);
+  const blocked = readiness.flatMap((bot) =>
+    bot.blocked === undefined ? [] : [`- ${bot.name}: ${blockedText(bot.blocked)}`],
+  );
+  const leftOut = readiness.flatMap((bot) =>
+    bot.leftOut.length === 0 ? [] : [`- ${bot.name}: ${bot.leftOut.join(", ")}`],
+  );
+  return {
+    blocked: [
+      ...(blocked.length === 0
+        ? []
+        : ["These bots won't start while protection is on:", ...blocked]),
+      ...unread.map(
+        (name) => `${name}'s settings don't read, so whether it will start isn't known.`,
+      ),
+    ],
+    leftOut:
+      leftOut.length === 0
+        ? []
+        : [
+            "With protection, bots take only the model from Providers. These settings there don't apply to them:",
+            ...leftOut,
+          ],
+  };
 });
 
 /**
@@ -547,9 +568,10 @@ export const protectCommand = Command.make("protect", {
       if (Option.isNone(stateFile) || Option.isNone(offFile) || Option.isNone(target.dirs)) {
         return yield* userError(`There is no account named ${target.owner}.`);
       }
-      const report = yield* blockedReport(files, target.dirs.value);
-      if (report.length > 0) {
-        yield* Console.log(report.join("\n"));
+      const report = yield* botsReport(files, target.dirs.value);
+      if (report.leftOut.length > 0) yield* Console.log(report.leftOut.join("\n"));
+      if (report.blocked.length > 0) {
+        yield* Console.log(report.blocked.join("\n"));
         if (!flags.yes && process.stdin.isTTY && process.stdout.isTTY) {
           const goesOn = yield* Prompt.run(
             Prompt.Confirm({ message: "Turn protection on anyway?", initial: true }),

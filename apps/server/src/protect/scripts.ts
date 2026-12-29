@@ -840,6 +840,16 @@ if [ "$same" = no ]; then
   install -m 0440 -o root -g root "$tmp" "$rule" || fail "Could not install the sudo rule."
   done="rule $done"
 fi
+# Each agent tried above is the one bots start from now on. Before the account gets a systemd
+# manager, whose processes would keep a failure here from removing it.
+for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
+  for dir in "$fresh/$agent"/*; do
+    if [ -n "$fresh" ] && [ -d "$dir" ]; then
+      as_owner sh -c ${quoted(AGENT_INSTALL_SCRIPT)} yunoo-agents "$agents" "$agent" "\${dir##*/}" "$fresh" ||
+        fail "Could not install the bots' $agent in $agents."
+    fi
+  done
+done
 systemd=no
 if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   if [ ! -e "/var/lib/systemd/linger/$account" ]; then
@@ -850,15 +860,6 @@ if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   systemctl start "user@$(id -u "$account").service" 2>/dev/null
   systemd=yes
 fi
-# Last, as nothing after can fail: each agent tried above is the one bots start from now on.
-for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
-  for dir in "$fresh/$agent"/*; do
-    if [ -n "$fresh" ] && [ -d "$dir" ]; then
-      as_owner sh -c ${quoted(AGENT_INSTALL_SCRIPT)} yunoo-agents "$agents" "$agent" "\${dir##*/}" "$fresh" ||
-        fail "Could not install the bots' $agent in $agents."
-    fi
-  done
-done
 # The sign-ins kept from an earlier activation, but one made since stays.
 for file in ${KEPT_SIGN_INS.join(" ")}; do
   name=$(printf '%s' "$file" | tr / _)

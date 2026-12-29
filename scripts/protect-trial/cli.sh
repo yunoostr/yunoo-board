@@ -45,7 +45,8 @@ check "an administrator must name the account" "printf '%s' \"\$out\" | grep -q 
 # No network: nothing changed, and nothing is left behind.
 out=$(unshare -n /usr/local/bin/node apps/server/src/bin.ts protect --user trialowner 2>&1)
 check "without a network, it says so and changes nothing" "printf '%s' \"\$out\" | grep -q 'Nothing changed: try again later' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ] && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect /var/tmp/yunoo-agents-* 2>/dev/null)\" ]"
-# Bots protection stops: one on another agent, one whose provider holds a key.
+# Bots protection stops: one on another agent, one whose provider holds a key, saved as a secret.
+# And one that starts without its provider's launch arguments.
 as_shell "mkdir -p /home/trialowner/.yunoo/userdata/bot-settings"
 bot_on() {
   as_shell "mkdir -p /home/trialowner/.yunoo/bots/$1 && echo '{\"name\":\"$1\"}' >/home/trialowner/.yunoo/bots/$1/bot.json && echo '{\"model\":{\"instanceId\":\"$2\",\"model\":\"m\"}}' >/home/trialowner/.yunoo/userdata/bot-settings/$1.json"
@@ -53,11 +54,13 @@ bot_on() {
 bot_on on-claude claudeAgent
 bot_on on-omp omp
 bot_on on-key work
-as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"FAKE-KEY-1\",\"sensitive\":true}]}}}' >/home/trialowner/.yunoo/userdata/settings.json"
+bot_on on-args args
+as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"\",\"sensitive\":true,\"valueRedacted\":true}]},\"args\":{\"driver\":\"claudeAgent\",\"config\":{\"launchArgs\":\"--settings FAKE-KEY-1\"}}}}' >/home/trialowner/.yunoo/userdata/settings.json"
 # The agents themselves, from their publishers.
 out=$(yunoo --user trialowner)
 check "an administrator turns it on for the owner" "printf '%s' \"\$out\" | grep -q 'Protection is on' && id yunoo-bots >/dev/null 2>&1"
 check "it first names the bots that won't start, and why, without the key" "printf '%s' \"\$out\" | sed '/^Downloading/,\$d' | grep -q -- '- on-omp: it runs on omp' && printf '%s' \"\$out\" | grep -q -- '- on-key: .*ANTHROPIC_API_KEY' && ! printf '%s' \"\$out\" | grep -q 'on-claude\|FAKE-KEY'"
+check "and the one that goes without its launch arguments, without showing them" "printf '%s' \"\$out\" | sed '/^Downloading/,\$d' | grep -qx -- '- on-args: launch arguments' && ! printf '%s' \"\$out\" | grep -q -- '- on-args: it'"
 check "it leaves no download behind" "[ -z \"\$(ls -d /var/tmp/yunoo-agents-* 2>/dev/null)\" ]"
 as_bots() { runuser -u yunoo-bots -- env -i HOME=/var/lib/yunoo-bots PATH=/usr/bin:/bin "$@"; }
 check "the bots have a Claude Code of their own, signed in nowhere" "as_bots $agents/claude/current/claude auth status --json | grep -q '\"loggedIn\": *false'"
@@ -217,4 +220,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 45 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 45 checks passed"; exit 1; fi
+if [ "$passed" -eq 46 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 46 checks passed"; exit 1; fi

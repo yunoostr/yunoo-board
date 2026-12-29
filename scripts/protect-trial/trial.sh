@@ -38,6 +38,10 @@ stand_in /opt/agents claude 1.0.0 'echo 1.0.0'
 stand_in /opt/agents codex 1.0.0 'echo 1.0.0'
 stand_in /opt/broken claude 2.0.0 'echo "no such library" >&2; exit 1'
 stand_in /opt/newer claude 1.1.0 'echo 1.1.0'
+# One that starts, but can't be put in place: a file stands where its link is made.
+stand_in /opt/stuck claude 1.0.0 'echo 1.0.0'
+stand_in /opt/stuck codex 1.0.0 'echo 1.0.0'
+echo stuck >/opt/stuck/codex/current
 agents=/var/lib/yunoo-bots.agents
 # What sudo writes down for each command, to look for the secret in.
 echo 'Defaults logfile=/var/log/sudo.log' >/etc/sudoers.d/trial-log && chmod 440 /etc/sudoers.d/trial-log
@@ -47,6 +51,9 @@ check "without agents to install, nothing goes on" "[ $? -ne 0 ] && ! id yunoo-b
 sh /work/root.sh on owner /opt/broken >/tmp/broken.out 2>&1
 check "an agent that doesn't start here stops the activation, and says why" "[ $? -ne 0 ] && grep -q 'no such library' /tmp/broken.out"
 check "and leaves the machine as it was" "! id yunoo-bots >/dev/null 2>&1 && ! getent group yunoo-work >/dev/null && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect 2>/dev/null)\" ]"
+sh /work/root.sh on owner /opt/stuck >/tmp/stuck.out 2>&1
+check "agents that can't be put in place stop the activation" "[ $? -ne 0 ] && grep -q \"Could not install the bots' codex\" /tmp/stuck.out"
+check "and leave the machine as it was too" "! id yunoo-bots >/dev/null 2>&1 && ! getent group yunoo-work >/dev/null && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect 2>/dev/null)\" ]"
 if [ "$mode" = plain ]; then
   # A step that fails halfway: every earlier step is undone.
   mkdir -p /run/systemd/system
@@ -381,5 +388,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 117 || echo 106)
+expected=$([ "$mode" = plain ] && echo 119 || echo 108)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

@@ -6,7 +6,7 @@ import {
 } from "@yunoo/contracts";
 import { assert, describe, it } from "vite-plus/test";
 
-import { blockedBots, isSignInVariable } from "./botReadiness.ts";
+import { botReadiness, isSignInVariable } from "./botReadiness.ts";
 
 const variable = (name: string, value: string) => ({ name, value, sensitive: false });
 const instance = (driver: string, environment: ProviderInstanceConfig["environment"] = []) => ({
@@ -14,6 +14,19 @@ const instance = (driver: string, environment: ProviderInstanceConfig["environme
   environment,
 });
 const providerInstances = {
+  // As the server saves a value kept as a secret.
+  [ProviderInstanceId.make("secret")]: instance("claudeAgent", [
+    { name: "ANTHROPIC_API_KEY", value: "", sensitive: true, valueRedacted: true },
+  ]),
+  [ProviderInstanceId.make("set")]: {
+    ...instance("claudeAgent"),
+    config: {
+      launchArgs: "--settings FAKE-CONTENT",
+      homePath: "/home/owner/FAKE-CONTENT",
+      autoCompactWindow: "300000",
+      customModels: ["some-model"],
+    },
+  },
   [ProviderInstanceId.make("work")]: instance("claudeAgent", [
     variable("ANTHROPIC_BASE_URL", "https://proxy.example.invalid"),
   ]),
@@ -33,11 +46,12 @@ const bot = (name: string, instanceId: string | null) => ({
       : { instanceId: ProviderInstanceId.make(instanceId), model: "some-model" },
 });
 
-describe("blockedBots", () => {
+describe("botReadiness", () => {
   it("names the bots protection stops, and why", () => {
-    const blocked = blockedBots(
+    const readiness = botReadiness(
       [
         bot("on-claude", "claudeAgent"),
+        bot("on-secret", "secret"),
         bot("on-proxy", "work"),
         bot("on-codex", "plain"),
         bot("on-omp", "other"),
@@ -46,8 +60,9 @@ describe("blockedBots", () => {
       { providerInstances, defaultModelSelection: null },
     );
     assert.deepStrictEqual(
-      blocked.map(({ name, blocked }) => [name, blocked]),
+      readiness.flatMap(({ name, blocked }) => (blocked === undefined ? [] : [[name, blocked]])),
       [
+        ["on-secret", { reason: "signIn", variable: "ANTHROPIC_API_KEY" }],
         ["on-proxy", { reason: "signIn", variable: "ANTHROPIC_BASE_URL" }],
         ["on-omp", { reason: "agent", driver: "omp" }],
       ],
@@ -59,13 +74,31 @@ describe("blockedBots", () => {
       instanceId: ProviderInstanceId.make("other"),
       model: "some-model",
     };
-    const blocked = blockedBots([bot("on-default", null), bot("on-claude", "claudeAgent")], {
+    const readiness = botReadiness([bot("on-default", null), bot("on-claude", "claudeAgent")], {
       providerInstances,
       defaultModelSelection,
     });
     assert.deepStrictEqual(
-      blocked.map(({ name }) => name),
-      ["on-default"],
+      readiness.map(({ name, blocked }) => [name, blocked?.reason]),
+      [
+        ["on-default", "agent"],
+        ["on-claude", undefined],
+      ],
+    );
+  });
+
+  it("names the settings a bot that starts goes without, never what they hold", () => {
+    const readiness = botReadiness(
+      [bot("on-set", "set"), bot("on-codex", "plain"), bot("on-claude", "claudeAgent")],
+      { providerInstances, defaultModelSelection: null },
+    );
+    assert.deepStrictEqual(
+      readiness.map(({ name, blocked, leftOut }) => [name, blocked, leftOut]),
+      [
+        ["on-set", undefined, ["home folder", "launch arguments", "auto-compact"]],
+        ["on-codex", undefined, ["variables"]],
+        ["on-claude", undefined, []],
+      ],
     );
   });
 

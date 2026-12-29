@@ -216,7 +216,8 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   root. It first names the bots that won't start under protection
   ([`botReadiness.ts`](../../apps/server/src/protect/botReadiness.ts)): on an agent other than
   Claude Code and Codex, or on a provider set with a key or an address of the owner's, which bots
-  never get. The scripts it runs
+  never get. It also names the provider settings the others go without, never their content. The
+  scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
@@ -238,6 +239,10 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   fails the task with its reason otherwise; a bot's thread never falls back to the owner's
   account, in either adapter. The agent starts in a session of its own, without a terminal, and
   with an empty environment plus the variables Yunoo set for it and locale and terminal ones.
+  Of its provider's settings it takes the models named there and nothing else
+  ([`botsProvider.ts`](../../apps/server/src/protect/botsProvider.ts)): each adapter opens
+  protected bots' sessions (`openBotsSession`) from its defaults plus that written list, so a
+  setting added later stays out until it is added there.
   No value travels on a command line or through sudo, which writes down both: the values come on
   descriptor 5, and inline `--settings` and `--mcp-config` become files only the bots' account
   reads, deleted with the run; a stop also deletes those any run left without a process.
