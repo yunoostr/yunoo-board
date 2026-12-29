@@ -61,14 +61,17 @@ export function WorkLogPressable({
 export function WorkLogLabel({
   children,
   tone = "default",
+  whole = false,
 }: {
   children: ReactNode;
+  /** On as many lines as it takes: nothing else says the rest. */
+  whole?: boolean;
   tone?: "default" | "danger" | "warning";
 }) {
   return (
     <Text
       selectable={false}
-      numberOfLines={1}
+      numberOfLines={whole ? undefined : 1}
       ellipsizeMode="tail"
       className={cn(
         "min-w-0 flex-1 text-sm text-foreground-muted",

@@ -21,6 +21,12 @@ export type SheetHeaderProps = SheetDismissAction & {
   readonly dismissText?: string;
   readonly dismissDisabled?: boolean;
   readonly confirm?: SheetConfirmation;
+  /** A secondary action named in the bar, where an icon would not say what it does. */
+  readonly textAction?: {
+    readonly label: string;
+    readonly onPress: () => void;
+    readonly disabled?: boolean;
+  };
   readonly presentation?: "native" | "inline";
   readonly actions?: ReadonlyArray<AppBarAction>;
   readonly menus?: ReadonlyArray<AppBarMenu>;

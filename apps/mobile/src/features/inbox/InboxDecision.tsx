@@ -42,6 +42,7 @@ import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
+import { View } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -59,6 +60,7 @@ import { useEnvironmentScopeDenied } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { resolveMergeMethod } from "../pull-requests/pullRequestActions";
+import { AppCallCard } from "../threads/AppCallCard";
 import {
   type InboxDecisionAction,
   type InboxDecisionLayout,
@@ -200,7 +202,7 @@ function useApprovalDecision(
   item: InboxApprovalItem,
   primaryLabel: string | null,
   send: Send,
-): Decision {
+): Decision & { readonly answer: (decision: ProviderApprovalDecision) => Promise<boolean> } {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const answer = (decision: ProviderApprovalDecision) =>
@@ -215,6 +217,7 @@ function useApprovalDecision(
     );
   const rules = item.projectRules;
   return {
+    answer,
     primary:
       primaryLabel === null ? null : { label: primaryLabel, onPress: () => void answer("accept") },
     secondary:
@@ -501,6 +504,21 @@ function ApprovalDecision({ entry, item, layout, botName, onSent }: KindProps<In
     frame.ask.primaryLabel,
     frame.send,
   );
+  if (item.appCall !== undefined) {
+    return (
+      <View className={layout === "stack" ? "px-5" : "px-4"}>
+        <AppCallCard
+          key={item.requestId}
+          appCall={item.appCall}
+          environmentId={entry.environmentId}
+          disabled={frame.disabled || frame.notice !== null}
+          onAnswer={decision.answer}
+          notice={frame.notice}
+          error={frame.error}
+        />
+      </View>
+    );
+  }
   return <DecisionBody frame={frame} decision={decision} layout={layout} />;
 }
 

@@ -16,10 +16,13 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
+  AppHistory,
+  AppHistoryInput,
   AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsStatus,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -42,6 +45,10 @@ import {
   AgentToolsList,
   AgentToolsListError,
   AgentToolsListInput,
+  McpServerAccessError,
+  McpServerSetAccessInput,
+  McpServerTryInput,
+  McpServerTryResult,
 } from "./agentTools.ts";
 import {
   McpAppCallToolInput,
@@ -806,6 +813,8 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  mcpServersSetAccess: "mcpServers.setAccess",
+  mcpServersTry: "mcpServers.try",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpsertKeybinding: "server.upsertKeybinding",
@@ -940,6 +949,11 @@ export const WS_METHODS = {
   appsAccounts: "apps.accounts",
   appsActions: "apps.actions",
   appsSetAccess: "apps.setAccess",
+  appsHistory: "apps.history",
+  appsClearHistory: "apps.clearHistory",
+  appsStatus: "apps.status",
+  appsCut: "apps.cut",
+  appsRestore: "apps.restore",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
@@ -1279,6 +1293,20 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+/** Gives an MCP server to the bots the owner chose, and to threads without one or not. */
+const WsMcpServersSetAccessRpc = Rpc.make(WS_METHODS.mcpServersSetAccess, {
+  payload: McpServerSetAccessInput,
+  success: Schema.Void,
+  error: Schema.Union([McpServerAccessError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Reaches an MCP server once, or runs its command, before it is saved. */
+const WsMcpServersTryRpc = Rpc.make(WS_METHODS.mcpServersTry, {
+  payload: McpServerTryInput,
+  success: McpServerTryResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -3382,6 +3410,44 @@ const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
   error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
 });
 
+const WsAppsHistoryRpc = Rpc.make(WS_METHODS.appsHistory, {
+  payload: AppHistoryInput,
+  success: AppHistory,
+  error: Schema.Union([AppsError, EnvironmentAuthorizationError]),
+});
+
+/** Erases the words of every call so far, for good. */
+const WsAppsClearHistoryRpc = Rpc.make(WS_METHODS.appsClearHistory, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Whether every app is cut, then again each time that changes. */
+const WsAppsStatusRpc = Rpc.make(WS_METHODS.appsStatus, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/**
+ * No call leaves once this has answered; one the app already received is not recalled. With a
+ * `storage` error the apps are cut all the same, until the server restarts.
+ */
+const WsAppsCutRpc = Rpc.make(WS_METHODS.appsCut, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
+/** Bots may again use what they were given, less what was taken away meanwhile. */
+const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
+  payload: Schema.Struct({}),
+  success: AppsStatus,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
   payload: Schema.Struct({}),
   success: ComposioStatus,
@@ -3799,6 +3865,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsMcpServersSetAccessRpc,
+  WsMcpServersTryRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,
@@ -3937,6 +4005,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsAccountsRpc,
   WsAppsActionsRpc,
   WsAppsSetAccessRpc,
+  WsAppsHistoryRpc,
+  WsAppsClearHistoryRpc,
+  WsAppsStatusRpc,
+  WsAppsCutRpc,
+  WsAppsRestoreRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,

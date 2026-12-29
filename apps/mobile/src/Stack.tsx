@@ -90,6 +90,7 @@ import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewR
 import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { BotSheet } from "./features/bots/BotSheet";
+import { EditBotScreen } from "./features/bots/EditBotScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
 import { NewChatSheet } from "./features/bots/NewChatSheet";
@@ -918,6 +919,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     NewBot: createNativeStackScreen({
       screen: NewBotScreen,
       linking: "bots/new",
+      options: sheetRoute({ detent: "full", android: "fullScreen" }),
+    }),
+    EditBot: createNativeStackScreen({
+      screen: EditBotScreen,
       options: sheetRoute({ detent: "full", android: "fullScreen" }),
     }),
     NewChat: createNativeStackScreen({

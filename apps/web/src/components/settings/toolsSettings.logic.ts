@@ -7,6 +7,7 @@ import {
   type McpServerTransport,
 } from "@yunoo/contracts";
 import { fileDisplayName } from "@yunoo/shared/path";
+import { shownTransport } from "@yunoo/shared/shownMcpServer";
 
 const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
 export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];
@@ -15,6 +16,7 @@ export type McpServerNoteKind =
   | "signed-in-turned-off"
   | "signed-in-local"
   | "signed-in-insecure"
+  | "signed-in-unreachable"
   | "unreachable"
   | "headers"
   | "no-sign-in"
@@ -61,6 +63,9 @@ export function mcpServerNote(
   config: McpServerConfig | undefined,
 ): McpServerNote | null {
   if (server.signIn === "signed-in") {
+    if (server.silent === true && server.unavailable === undefined) {
+      return { kind: "signed-in-unreachable", tone: "error" };
+    }
     switch (server.unavailable) {
       case "turned-off":
         return { kind: "signed-in-turned-off", tone: "warning" };
@@ -167,7 +172,10 @@ const variablesOf = (transport: McpServerTransport) =>
   transport.type === "stdio" ? transport.env : transport.headers;
 
 // Arguments compare one by one: `["a b"]` and `["a", "b"]` show the same command line.
-function sameAddress(found: McpServerTransport, saved: McpServerTransport): boolean {
+// What the environment saved comes with what may hold a key hidden, so both compare as they show.
+function sameAddress(clear: McpServerTransport, kept: McpServerTransport): boolean {
+  const found = shownTransport(clear);
+  const saved = shownTransport(kept);
   if (found.type === "http" || saved.type === "http") {
     return found.type === "http" && saved.type === "http" && found.url === saved.url;
   }
@@ -187,7 +195,9 @@ function sameVariables(found: McpServerTransport, saved: McpServerTransport): bo
     ours.length === theirs.length &&
     theirs.every((variable) =>
       ours.some(
-        (own) => own.name === variable.name && (variable.sensitive || own.value === variable.value),
+        (own) =>
+          own.name === variable.name &&
+          (variable.sensitive || own.valueRedacted === true || own.value === variable.value),
       ),
     )
   );

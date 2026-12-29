@@ -70,3 +70,46 @@ export const changeBotLook = (
   }),
   look: change,
 });
+
+/** The parts a look can be made of. */
+export type BotLookParts = {
+  readonly shapes: ReadonlyArray<BotLook["shape"]>;
+  readonly colors: ReadonlyArray<BotLook["color"]>;
+  readonly accessories: ReadonlyArray<BotLook["accessory"]>;
+};
+
+export const EVERY_BOT_LOOK_PART: BotLookParts = {
+  shapes: BOT_SHAPES,
+  colors: BOT_COLORS,
+  accessories: BOT_ACCESSORIES,
+};
+
+/**
+ * Another look, drawn at random from `parts`: each part changes, unless there is only one. The
+ * color is one no bot in `taken` wears, as long as there is one left. `random` is `Math.random`.
+ */
+export const randomBotLook = (input: {
+  readonly current: BotLook;
+  readonly taken: ReadonlyArray<BotLook["color"]>;
+  readonly parts: BotLookParts;
+  readonly random: () => number;
+}): BotLook => {
+  const { current, taken, parts, random } = input;
+  const pick = <Value>(values: ReadonlyArray<Value>, fallback: Value): Value =>
+    values[Math.floor(random() * values.length)] ?? fallback;
+  const colors = parts.colors.filter((color) => color !== current.color);
+  const free = colors.filter((color) => !taken.includes(color));
+  return {
+    shape: pick(
+      parts.shapes.filter((shape) => shape !== current.shape),
+      current.shape,
+    ),
+    color: pick(free.length === 0 ? colors : free, current.color),
+    accessory: pick(
+      parts.accessories.filter(
+        (accessory) => accessory !== current.accessory && accessory !== "none",
+      ),
+      current.accessory,
+    ),
+  };
+};

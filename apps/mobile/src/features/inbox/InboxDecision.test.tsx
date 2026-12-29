@@ -5,9 +5,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import type { AppCallCard } from "../threads/AppCallCard";
 import type { InboxDecisionView } from "./InboxDecisionView";
 
 type ViewProps = Parameters<typeof InboxDecisionView>[0];
+type CardProps = Parameters<typeof AppCallCard>[0];
 const view = vi.hoisted(() => ({ props: null as ViewProps | null }));
 const respond = vi.hoisted(() => vi.fn());
 
@@ -22,6 +24,14 @@ vi.mock("./InboxDecisionView", () => ({
     return null;
   },
 }));
+const card = vi.hoisted(() => ({ props: null as CardProps | null }));
+vi.mock("../threads/AppCallCard", () => ({
+  AppCallCard: (props: CardProps) => {
+    card.props = props;
+    return null;
+  },
+}));
+vi.mock("react-native", () => import("../automations/testing/nativeStubs"));
 vi.mock("../../components/ui/Dialog", () => ({}));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => vi.fn() }));
 vi.mock("../../state/entities", () => ({ useEnvironmentServerConfig: () => null }));
@@ -45,9 +55,10 @@ import { InboxDecision } from "./InboxDecision";
 // As ClaudeAdapterV2 maps AskUserQuestion: the question text is its id.
 const TICKETS = "COU-875 is merged. Do I start the remaining tickets?";
 const REPORT = "COU-875 is merged. Do I send the final report?";
+const decodeItem = Schema.decodeSync(InboxItem);
 const entry: EnvironmentInboxItem = {
   environmentId: EnvironmentId.make("environment"),
-  item: Schema.decodeSync(InboxItem)({
+  item: decodeItem({
     id: "item",
     threadId: "thread",
     botId: null,
@@ -131,4 +142,56 @@ it("keeps the picks of an answer that was not sent", async () => {
     [false, true],
   ]);
   expect(props().primary?.label).toBe("Send answer");
+});
+
+it("answers a call to an app from its card, not from the English summary", async () => {
+  const appCall = {
+    bot: { id: "plume", name: "Plume" },
+    askers: [],
+    app: { slug: "gmail", name: "Gmail" },
+    account: { label: null },
+    tool: { name: "GMAIL_SEND_EMAIL", title: "Send Email", kind: "write" as const },
+    arguments: { recipient_email: "sophie@example.com" },
+  };
+  const approval: EnvironmentInboxItem = {
+    environmentId: entry.environmentId,
+    item: decodeItem({
+      id: "approval",
+      threadId: "thread",
+      botId: "plume",
+      projectId: "project",
+      title: "Quote",
+      summary: "The whole request in English",
+      createdAt: "2026-12-29T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "approval",
+      requestId: "request",
+      requestKind: "permission",
+      command: "The whole request in English",
+      reason: null,
+      worktreePath: null,
+      runtimeMode: "approval-required",
+      options: [],
+      appCall,
+    }),
+  };
+  respond.mockRejectedValue(new Error("offline"));
+  await act(() => root.render(<InboxDecision entry={approval} layout="stack" />));
+  expect(view.props).toBeNull();
+  expect(card.props).toMatchObject({ appCall, disabled: false, notice: null, error: null });
+  await act(async () => card.props?.onAnswer("decline"));
+  expect(respond).toHaveBeenCalledWith({
+    environmentId: "environment",
+    input: { threadId: "thread", requestId: "request", decision: "decline" },
+  });
+  expect(card.props).toMatchObject({ disabled: false, error: "offline" });
+
+  // Answered on another device.
+  card.props = null;
+  const elsewhere = { ...approval.item, doneAt: approval.item.createdAt };
+  await act(() =>
+    root.render(<InboxDecision entry={{ ...approval, item: elsewhere }} layout="stack" />),
+  );
+  expect(card.props).toBeNull();
 });

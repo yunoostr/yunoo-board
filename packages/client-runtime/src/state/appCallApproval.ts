@@ -13,7 +13,7 @@ import {
   appCallTextStart,
 } from "./appCallText.ts";
 
-export type { AppCallPart } from "./appCallText.ts";
+export { type AppCallPart, appCallIsolated, appCallPlainText } from "./appCallText.ts";
 
 export interface AppCallText {
   /** The whole text. */
