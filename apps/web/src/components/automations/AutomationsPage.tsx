@@ -4,12 +4,13 @@ import {
   pausedTogetherIn,
 } from "@yunoo/client-runtime/state/automations";
 import {
-  automationBots,
   type AutomationHold,
   automationHold,
   automationsByBot,
+  botThatWaits,
   filterAutomationsByBot,
   findBot,
+  needsChange,
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
@@ -317,12 +318,9 @@ function useHoldText(entry: EnvironmentAutomation) {
   const known = useKnownBots();
   const failure = useFailureText();
   return (hold: Exclude<AutomationHold, { readonly by: "approval" }>): ReactNode => {
-    const [first, ...others] = automationBots(entry) ?? [];
-    const { steps = [] } = entry.automation;
-    // The step is one bot's for sure only when it has no other kind of step, and no other bot.
-    const only = others.length > 0 || steps.some((step) => step !== "bot") ? undefined : first;
-    const found = only === undefined ? undefined : findBot(known, only);
-    const name = found === undefined ? null : found.state === "known" ? found.bot.name : gt`A bot`;
+    const waits = botThatWaits(entry);
+    const found = waits === null ? null : findBot(known, waits);
+    const name = found === null ? null : found.state === "known" ? found.bot.name : gt`A bot`;
     if (hold.by === "thread") {
       return name === null
         ? gt`Waiting for your answer`
@@ -365,7 +363,7 @@ function useAutomationLine() {
           return gt`Waits for your approval, in words the automation read: ${{ question }}`;
       }
     }
-    if (held !== null) return held;
+    if (held !== null && !needsChange(automation)) return held;
     if (automation.enabled) {
       switch (automation.cannotStart) {
         case undefined:

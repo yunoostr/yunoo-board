@@ -37,6 +37,7 @@ import { shouldRecedeThreadListRow } from "@yunoo/client-runtime/state/thread-st
 import { threadChipCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import {
   memo,
@@ -1977,7 +1978,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       error={
         showsError
           ? {
-              text: thread.runtime?.lastError ?? "",
+              text: providerFailureMessage(
+                {
+                  code: thread.runtime?.lastErrorCode,
+                  message: thread.runtime?.lastError ?? "",
+                },
+                m,
+              ),
               className: selected
                 ? selectedThreadRowColors.mutedForegroundClassName
                 : status === "limited"

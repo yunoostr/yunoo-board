@@ -53,6 +53,41 @@ describe("planBotSkills", () => {
     });
   });
 
+  it("gives every skill of the home by its path to an account that can't read that home", () => {
+    const solo = entry("solo", [version("/home/me/.claude/skills/solo/SKILL.md", "claude")]);
+    const codexs = entry("solo", [version("/home/me/.codex/skills/solo/SKILL.md", "codex")]);
+    const own = entry("mine", [version("/bots/hugo/skills/mine/SKILL.md", "bot", hugo)]);
+    const closed = (agent: "claude" | "codex", projectRoot: string | null, library = [review]) =>
+      planBotSkills({
+        agent,
+        botId: hugo,
+        botSkills: ["review", "solo"],
+        projectRoot,
+        library,
+        homeClosed: true,
+      });
+    expect(closed("claude", null, [review, solo, own])).toEqual({
+      prompt: [
+        { name: "review", path: "/home/me/.claude/skills/review/SKILL.md" },
+        { name: "solo", path: "/home/me/.claude/skills/solo/SKILL.md" },
+      ],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: [],
+    });
+    expect(closed("codex", null, [review, codexs]).prompt).toEqual([
+      { name: "review", path: "/home/me/.codex/skills/review/SKILL.md" },
+      { name: "solo", path: "/home/me/.codex/skills/solo/SKILL.md" },
+    ]);
+    // The project's own, in the thread's folder, still loads by itself.
+    expect(closed("codex", project)).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: [],
+    });
+  });
+
   it("changes version with the bot's agent", () => {
     const shared = entry("review", [
       version("/home/me/.claude/skills/review/SKILL.md", "claude"),

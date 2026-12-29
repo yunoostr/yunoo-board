@@ -21,6 +21,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   ProjectId,
+  BOT_OWNERS_FOLDER_ERROR_CODE,
   WORKSPACE_MISSING_ERROR_CODE,
   missingWorkspaceMessage,
   type OrchestrationV2Checkpoint,
@@ -55,6 +56,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { layerNoTaskFolders, layerRealGit } from "./ProviderTurnStartService.testkit.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import { ProviderBotOwnersFolderError } from "../provider/Errors.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
@@ -2771,6 +2773,34 @@ effectIt.effect("leaves the run starting when a session-open failure will be ret
     expect(harness.writeIfRunCurrent).not.toHaveBeenCalled();
     expect(harness.projection().runs.at(-1)?.status).toBe("starting");
   }),
+);
+
+effectIt.effect(
+  "fails without a retry, by its code, when a protected bot is in the owner's folder",
+  () =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Continue",
+        openFailure: new Error("unused"),
+      });
+      harness.open.mockImplementation(
+        () =>
+          Effect.fail(
+            new ProviderBotOwnersFolderError({
+              threadId: "thread",
+              reason: "With protection, ...",
+            }),
+          ) as never,
+      );
+      yield* harness.startWithRetry;
+      expect(harness.projection().runs.at(-1)).toMatchObject({ status: "failed" });
+      expect(harness.projection().turnItems).toMatchObject([
+        {
+          type: "error",
+          failure: { code: BOT_OWNERS_FOLDER_ERROR_CODE, message: "With protection, ..." },
+        },
+      ]);
+    }),
 );
 
 effectIt.effect("fails the run without a retry when the provider needs sign-in", () =>

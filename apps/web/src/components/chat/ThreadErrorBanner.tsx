@@ -4,7 +4,8 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@yunoo/shared/usageLimits";
-import { msg, T, useGT } from "gt-react";
+import { providerFailureMessage } from "@yunoo/client-runtime/errors";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 import { m } from "../../i18n/messages";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -91,7 +92,9 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss?: () => void;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   if (!error) return null;
+  const text = providerFailureMessage({ code: errorCode, message: error }, resolve);
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
@@ -121,7 +124,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               ) : null}
             </div>
           ) : (
-            <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+            <ExpandableText text={text} collapsedText={getThreadErrorBannerMessage(text)} />
           )}
         </AlertDescription>
         {(chatGptLimit || onDismiss) && (

@@ -26,6 +26,7 @@ import { OrchestratorCommandIdConflictError } from "../orchestration-v2/Orchestr
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Bots from "./Bots.ts";
@@ -206,6 +207,38 @@ function setup(instance: string, refuseStop = false, baseDir?: string) {
   );
   return { layer, drafts, launches, commands, seeded, versions, answering };
 }
+
+it.effect("tries a draft in the bots' copy of the project under protection", () => {
+  const test = setup("claude");
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const draft = yield* service.start({ botId: hugo, request: "A changelog every Friday" });
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "changelog" });
+    yield* service.try({ botId: hugo, id: draft.id, projectId: shop });
+    const trial = test.launches[1]!;
+    assert.deepStrictEqual(trial.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
+    // The copy the bots' account reads, never the owner's file.
+    assert.match(
+      trial.initialMessage?.text ?? "",
+      /\/var\/lib\/yunoo-bots\.given\/[0-9a-f]{12}\/hugo\/shared\/[A-Za-z0-9_-]+\/SKILL\.md/,
+    );
+    assert.notInclude(trial.initialMessage?.text, "/bots/hugo/skill-drafts/");
+  }).pipe(
+    Effect.provide(
+      test.layer.pipe(
+        Layer.provide(
+          Layer.mock(BotAccount.BotAccount)({
+            isOn: Effect.succeed(true),
+            bound: () => false,
+            runsAsOwner: () => false,
+            release: () => {},
+            launch: () => undefined,
+          }),
+        ),
+      ),
+    ),
+  );
+});
 
 it.effect("writes a draft in a thread of its own, and tries it supervised in a project", () => {
   const test = setup("claude");

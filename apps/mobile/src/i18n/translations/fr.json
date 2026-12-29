@@ -10998,6 +10998,27 @@
   "96b2a252dde3ec7f": "Pour cette fois seulement. Pour les prochaines, modifiez l'automatisation sur un ordinateur.",
   "3873edb6a2c785bc": "Ce n'est plus ce qui a été approuvé plus tôt dans cette exécution. Si vous reprenez, l'étape corrigée se fait sans redemander d'accord.",
   "d8bf52041e4d5dde": ["peut-être : ", ["line"]],
+  "00bdc3753b28a62e": "Sa machine n'est plus associée",
+  "6f60cf2e408b7b07": ["La machine ", ["machine"], " n'est plus associée"],
+  "3dbab5a4b894c88b": "Sa machine est éteinte",
+  "95cbe32b1799e0f1": ["La machine ", ["machine"], " est éteinte"],
+  "66bd5898a3ad733d": "Sur une autre machine",
+  "41472813772e2baa": ["sur ", ["machine"]],
+  "78da83a29696629a": "Bot supprimé",
+  "31489f1ab89318be": "Sans bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " automatisations"],
+        "one": [["count"], " automatisation"],
+        "other": [["count"], " automatisations"]
+      }
+    ]
+  ],
+  "e173facf157c9ad6": ["avec ", ["bots"]],
+  "bc8499522e77eb2f": "Autres automatisations",
   "8e4277cf7192b12d": "Une erreur s’est produite.",
   "09d8a44770921cd7": "Impossible de mettre les automatisations en pause",
   "3fa37f3ea0acee45": "Mettre en pause toutes les automatisations ?",
@@ -11554,6 +11575,10 @@
   "76fe679c98d24810": "Demander mon accord",
   "f6f79278fdb55128": "Deux chemins",
   "8392ba1f230c98b2": "Un bot",
+  "ef5edd2b47698b04": "Attend votre réponse",
+  "188c4e93d9e671a7": [["name"], " attend votre réponse"],
+  "b5152cef75404bae": "Une étape n'a pas pu finir",
+  "a1a71c00e5f3236f": [["name"], " n'a pas pu finir"],
   "3456a8c9209b6e0d": "Envoyer un prompt",
   "2d23e3cbe98f810b": ["Attendre ", ["duration"]],
   "a3589cb1706f3f89": "Lancer un workflow",
@@ -12254,6 +12279,7 @@
   "7063ce72c6b4e142": [["machine"], " est hors ligne."],
   "3bea54733b4283d6": "Ouvrir l'exécution du workflow",
   "72e7c6715f434c10": "Voir l'automatisation",
+  "86e7d5254a4ccf15": ["Voir l'automatisation ", ["automation"]],
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "fad6916d0976b676": "et",
@@ -15316,5 +15342,6 @@
   "662c6cf70bc1e828": "Il partira tout seul quand ils seront tous finis : pull request fusionnée ou, sans pull request, fil clos.",
   "5bf87d7339d9c0b0": "Il n’y a aucun autre fil à attendre.",
   "02709d3597c31452": "Aucun fil ne correspond.",
-  "2eb296cec14ac2f3": "La connexion a été perdue avant la réponse. Rien n’est renvoyé tout seul : regardez le fil une fois la connexion revenue."
+  "2eb296cec14ac2f3": "La connexion a été perdue avant la réponse. Rien n’est renvoyé tout seul : regardez le fil une fois la connexion revenue.",
+  "8e5fdb898b32945c": "Avec la protection, un bot travaille seulement dans sa propre copie d’un projet. Ce fil est ouvert dans un de vos dossiers : le bot n’a donc pas démarré. Pour continuer, ouvrez un nouveau fil avec ce bot dans le projet et choisissez un nouveau worktree : il travaille dans sa copie, et vos modifications non commitées restent dans votre dossier."
 }
