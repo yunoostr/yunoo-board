@@ -209,6 +209,7 @@ import * as SourceControlDiscovery from "../src/sourceControl/SourceControlDisco
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "../src/sourceControl/SourceControlSignIn.ts";
 import * as StorageCleanup from "../src/storageCleanup.ts";
+import * as WorktreeUsage from "../src/worktreeUsage.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGenerators from "../src/textGeneration/TextGenerators.ts";
 import * as TriageService from "../src/triage/TriageService.ts";
@@ -1419,6 +1420,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
         Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
         Layer.mock(StorageCleanup.StorageCleanup)({}),
+        Layer.mock(WorktreeUsage.WorktreeUsage)({}),
         Layer.mock(DatabaseStorage.DatabaseStorage)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
         Layer.mock(ThreadSearch.ThreadSearch)({}),

@@ -14769,6 +14769,108 @@
     ["provider"],
     " lors de l’ajout ou de la publication d’un projet"
   ],
+  "a95d2358f840b222": "Contient du travail non envoyé. Envoyez-le ou fusionnez-le pour libérer la place.",
+  "190596eb2e2752b9": "Contient des modifications jamais enregistrées dans le projet.",
+  "a2408dd1eff639ca": "Une opération Git y a été commencée, mais pas terminée.",
+  "aade4762d1a27232": "Un agent ou un terminal l’utilise encore. Yunoo réessaiera au prochain nettoyage.",
+  "c1dabe64c6c51136": "Yunoo n’a pas pu vérifier que son travail a été envoyé. Il réessaiera au prochain nettoyage.",
+  "db5125e5c8edcbc1": "Espace disque",
+  "ae863015a5bd03a1": ["Espace disque sur ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copie de travail ne sert plus : sa pull request est fusionnée. Le travail non envoyé n’est jamais supprimé."
+        ],
+        "other": [
+          ["count"],
+          " copies de travail ne servent plus : leurs pull requests sont fusionnées. Le travail non envoyé n’est jamais supprimé."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Les fichiers ignorés par Git, comme .env, partent aussi.",
+  "e9d6500acbb57a26": "Copies de travail",
+  "57318d5bb461172c": "Aucune copie de travail",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail"],
+        "other": [["count"], " copies de travail"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Nettoyage en cours. Ce qu’il supprime s’affichera ici.",
+  "3b3c79a45306408c": "Yunoo n’a pas pu mesurer la place qu’elles prennent.",
+  "2be7e1ae58dae214": "Les fils qui travaillent à part de votre projet apparaîtront ici.",
+  "c764e956d5d44286": [
+    "Mesure en cours… ",
+    ["measured"],
+    " sur ",
+    ["count"],
+    ", ",
+    ["size"],
+    " pour l’instant."
+  ],
+  "87cc1811a3baa398": [
+    "Elles prennent au moins ",
+    ["size"],
+    ". Yunoo n’a pas pu toutes les mesurer."
+  ],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Elle prend ", ["size"], "."],
+        "other": ["Elles prennent ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Dernier nettoyage",
+  "bc07a55b026beb0d": "Rien n’a encore été supprimé.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copie de travail supprimée, ",
+          ["size"],
+          " récupérés, il y a ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          ["count"],
+          " copies de travail supprimées, ",
+          ["size"],
+          " récupérés, il y a ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Activer le nettoyage",
+  "9db636c03bd2e7af": ["Environ ", ["size"], " à récupérer"],
+  "04d01774687ef70c": "Gardées",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie dont le travail est fini"],
+        "other": [["count"], " copies dont le travail est fini"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "Nom de la nouvelle branche",
   "795d309da3ee9571": "Branche de base du worktree",
   "f85f86d550f7586e": "Nom de branche du worktree",

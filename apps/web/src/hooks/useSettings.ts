@@ -22,6 +22,7 @@ import {
 } from "@yunoo/contracts/settings";
 import { safeErrorLogAttributes } from "@yunoo/client-runtime/errors";
 import {
+  type AtomCommandResult,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
@@ -655,6 +656,41 @@ function deniedSettingsDescription(environmentLabel: string | null | undefined):
       );
 }
 
+/** Tells which machines did not save a setting, and which did. */
+export function reportSettingsSaves(
+  outcomes: ReadonlyArray<{
+    readonly label: string;
+    readonly result: AtomCommandResult<ServerSettings, unknown>;
+  }>,
+) {
+  const failures = outcomes.flatMap(({ label, result }) => {
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return [];
+    const error = squashAtomCommandFailure(result);
+    return [
+      m(
+        msg`Could not save on ${{ label }}: ${{
+          error:
+            (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
+            m(msg("The save failed. Try reconnecting and saving again.")),
+        }}`,
+      ),
+    ];
+  });
+  if (failures.length === 0) return;
+  const saved = outcomes
+    .filter(({ result }) => result._tag === "Success")
+    .map(({ label }) => label);
+  toastManager.add({
+    type: "error",
+    title:
+      saved.length > 0 ? m(msg("Setting saved on some environments")) : m(msg("Setting not saved")),
+    description: [
+      ...failures,
+      ...(saved.length > 0 ? [m(msg`Saved on ${{ environments: saved.join(", ") }}.`)] : []),
+    ].join("\n"),
+  });
+}
+
 function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
   useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const persist = useAtomCommand(serverEnvironment.updateSettings, {
@@ -790,42 +826,13 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
             ) {
               options?.onFailed?.();
             }
-            const failures = outcomes.flatMap(({ label, result }) => {
-              if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return [];
-              const error = squashAtomCommandFailure(result);
-              return [
-                m(
-                  msg`Could not save on ${{ label }}: ${{
-                    error:
-                      (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
-                      m(msg("The save failed. Try reconnecting and saving again.")),
-                  }}`,
-                ),
-              ];
-            });
             if (
               deniedLabels.length === 0 &&
               outcomes.every(({ result }) => result._tag === "Success")
             ) {
               options?.onSaved?.();
             }
-            if (failures.length === 0) return;
-            const saved = outcomes
-              .filter(({ result }) => result._tag === "Success")
-              .map(({ label }) => label);
-            toastManager.add({
-              type: "error",
-              title:
-                saved.length > 0
-                  ? m(msg("Setting saved on some environments"))
-                  : m(msg("Setting not saved")),
-              description: [
-                ...failures,
-                ...(saved.length > 0
-                  ? [m(msg`Saved on ${{ environments: saved.join(", ") }}.`)]
-                  : []),
-              ].join("\n"),
-            });
+            reportSettingsSaves(outcomes);
           });
         }
       }

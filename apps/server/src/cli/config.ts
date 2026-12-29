@@ -368,6 +368,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     }
   }
   const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;
+  const newServer = yield* ServerConfig.isNewServer(derivedPaths);
   if (options?.prepareDirectories !== false) {
     yield* fs.makeDirectory(cwd, { recursive: true });
     yield* ServerConfig.ensureServerDirectories(derivedPaths);
@@ -538,6 +539,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     serverTracePath,
     host,
     ...(privateNetworkOnly ? { privateNetworkOnly } : {}),
+    ...(newServer ? { newServer } : {}),
     staticDir,
     devUrl,
     ...(devAuthToken === undefined ? {} : { devAuthToken }),
@@ -585,7 +587,8 @@ export const resolveCliAuthConfig = (
     },
     cliLogLevel,
     options,
-  );
+    // Only a server has a first start: a command run before it settles nothing for it.
+  ).pipe(Effect.map((config) => ({ ...config, newServer: undefined })));
   // Logs go to stdout, where --json and --token-only print, and resolving can
   // log, for example when it sweeps abandoned attachment uploads.
   return options?.quietLogs === true

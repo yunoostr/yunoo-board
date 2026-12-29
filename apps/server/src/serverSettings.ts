@@ -19,6 +19,8 @@ import {
   ServerSettings,
   ServerSettingsError,
   type ServerSettingsPatch,
+  type WorktreeCleanup,
+  type WorktreeKeepWhen,
   type ManagedPolicySummary,
   globalIdleCompaction,
   isSecretReference,
@@ -177,11 +179,64 @@ export interface SettingsClient {
   readonly httpUsageLimitSources?: boolean;
 }
 
+/**
+ * This server keeps untracked files for "tracked-changes" too, so it says "uncommitted-changes". A
+ * client that still reads the old value talks to an older server, which deletes them.
+ */
+const saidRules = <Rules extends { readonly worktreeKeepWhen: WorktreeKeepWhen }>(rules: Rules) =>
+  rules.worktreeKeepWhen === "tracked-changes"
+    ? { ...rules, worktreeKeepWhen: "uncommitted-changes" as const }
+    : rules;
+const saidCleanup = (cleanup: WorktreeCleanup): WorktreeCleanup =>
+  cleanup?.mode === "custom" ? { ...cleanup, rules: saidRules(cleanup.rules) } : cleanup;
+function withKeptFilesSaid(settings: ServerSettings): ServerSettings {
+  return {
+    ...settings,
+    storageCleanup: saidRules(settings.storageCleanup),
+    worktreeCleanup: saidCleanup(settings.worktreeCleanup),
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(settings.projectSettingsOverrides).map(([projectId, overrides]) => [
+        projectId,
+        overrides.worktreeCleanup === undefined
+          ? overrides
+          : { ...overrides, worktreeCleanup: saidCleanup(overrides.worktreeCleanup) },
+      ]),
+    ),
+  };
+}
+
+/**
+ * Clients send a project's whole entry to change one setting in it. Cleanup rules that come back as
+ * they were told are not a change, and a lock on the saved ones must not refuse the rest.
+ */
+function withEchoedCleanupRules(
+  shown: ServerSettings,
+  patch: ServerSettingsPatch,
+): ServerSettingsPatch {
+  if (patch.projectSettingsOverrides === undefined) return patch;
+  return {
+    ...patch,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(patch.projectSettingsOverrides).map(([projectId, sent]) => {
+        const saved = shown.projectSettingsOverrides[projectId as ProjectId]?.worktreeCleanup;
+        return [
+          projectId,
+          saved != null &&
+          sent?.worktreeCleanup !== undefined &&
+          Equal.equals(sent.worktreeCleanup, saidCleanup(saved))
+            ? { ...sent, worktreeCleanup: saved }
+            : sent,
+        ];
+      }),
+    ),
+  };
+}
+
 export function redactServerSettingsForClient(
   settings: ServerSettings,
   client: SettingsClient,
 ): ServerSettings {
-  const redacted = mapSettingsSecrets(settings, (secret) =>
+  const redacted = mapSettingsSecrets(withKeptFilesSaid(settings), (secret) =>
     secret.sensitive
       ? { value: "", redacted: secret.redacted || secret.value.length > 0 }
       : { value: secret.value, redacted: false },
@@ -952,8 +1007,16 @@ function foldLegacyProjectSettings(
   };
 }
 
+/** Whether an organization's defaults already say what happens to merged worktrees. */
+const setsWorktreeCleanup = Schema.is(
+  Schema.Union([
+    Schema.Struct({ worktreeCleanup: Schema.Struct({}) }),
+    Schema.Struct({ storageCleanup: Schema.Struct({ worktreeOnMerge: Schema.Boolean }) }),
+  ]),
+);
+
 const make = Effect.gen(function* () {
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { settingsPath, newServer } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1517,8 +1580,11 @@ const make = Effect.gen(function* () {
   };
 
   const updateAndPersistSettings = (
-    patch: ServerSettingsPatch,
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    sent: ServerSettingsPatch,
+    update: (
+      current: ServerSettings,
+      patch: ServerSettingsPatch,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -1530,6 +1596,7 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
+        const patch = withEchoedCleanupRules(managed.applyLocks(current), sent);
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withThreadGroups(
@@ -1537,7 +1604,7 @@ const make = Effect.gen(function* () {
             current,
             withEchoedObservabilityUrls(
               current,
-              withEchoedSecretReferences(current, yield* update(current)),
+              withEchoedSecretReferences(current, yield* update(current, patch)),
             ),
           ),
         );
@@ -1734,6 +1801,24 @@ const make = Effect.gen(function* () {
     yield* Deferred.await(linkTargetReady);
   });
 
+  // Written down rather than made the default, which servers that already run would get too.
+  // Before anyone holds this service: the first setting a startup step saves creates the file, and
+  // a server with one looks like it already ran.
+  const turnOnMergedCleanup = Effect.gen(function* () {
+    if (newServer !== true || (yield* readConfigExists)) return;
+    if (setsWorktreeCleanup(managed.withDefaults({}))) return;
+    yield* writeSettingsAtomically({
+      ...managed.defaults,
+      storageCleanup: { ...managed.defaults.storageCleanup, worktreeOnMerge: true },
+    });
+  }).pipe(
+    writeSemaphore.withPermits(1),
+    Effect.catch((error) =>
+      Effect.logWarning("could not turn on cleanup of merged worktrees", { error }),
+    ),
+  );
+  yield* turnOnMergedCleanup;
+
   const start = Effect.gen(function* () {
     const shouldStart = yield* Ref.modify(startedRef, (started) => [!started, true]);
     if (!shouldStart) {
@@ -1762,14 +1847,14 @@ const make = Effect.gen(function* () {
     pickedTextGenerationModel: getSettingsFromCache.pipe(
       Effect.map((settings) => pickedTextGenerationModel(managed.applyLocks(settings))),
     ),
-    updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateSettings: (sent) =>
+      updateAndPersistSettings(sent, (current, patch) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
           Effect.as(applyServerSettingsPatch(current, patch)),
         ),
       ),
-    updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateProviderInstance: (mutation, sent = {}) =>
+      updateAndPersistSettings(sent, (current, patch) =>
         Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);

@@ -14480,6 +14480,90 @@
   "0c6a492b49c4667c": ["Manage ", ["provider"]],
   "bd8c6798c25a4b73": ["Source control providers · ", ["environment"]],
   "c73b6841a79e2e6d": ["Offer ", ["provider"], " when adding or publishing a project"],
+  "a95d2358f840b222": "Has work that was never sent. Push it or merge it to free this space.",
+  "190596eb2e2752b9": "Has changes that were never saved to the project.",
+  "a2408dd1eff639ca": "A Git operation was started there and never finished.",
+  "aade4762d1a27232": "An agent or a terminal is still using it. Yunoo will try again at the next cleanup.",
+  "c1dabe64c6c51136": "Yunoo could not check that its work was sent. It will try again at the next cleanup.",
+  "db5125e5c8edcbc1": "Disk space",
+  "ae863015a5bd03a1": ["Disk space on ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " working copy is no longer needed: its pull request is merged. Unsent work is never deleted."
+        ],
+        "other": [
+          ["count"],
+          " working copies are no longer needed: their pull requests are merged. Unsent work is never deleted."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Files Git ignores, such as .env, go too.",
+  "e9d6500acbb57a26": "Working copies",
+  "57318d5bb461172c": "No working copies",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy"],
+        "other": [["count"], " working copies"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Cleanup is running. What it deletes will show here.",
+  "3b3c79a45306408c": "Yunoo could not measure the space they take.",
+  "2be7e1ae58dae214": "Threads that work apart from your project will show here.",
+  "c764e956d5d44286": [
+    "Measuring… ",
+    ["measured"],
+    " of ",
+    ["count"],
+    " done, ",
+    ["size"],
+    " so far."
+  ],
+  "87cc1811a3baa398": ["They take at least ", ["size"], ". Yunoo could not measure all of them."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It takes ", ["size"], "."],
+        "other": ["They take ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Last cleanup",
+  "bc07a55b026beb0d": "Nothing was deleted yet.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy deleted, ", ["size"], " freed, ", ["when"], " ago."],
+        "other": [["count"], " working copies deleted, ", ["size"], " freed, ", ["when"], " ago."]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Turn on cleanup",
+  "9db636c03bd2e7af": ["About ", ["size"], " can be freed"],
+  "04d01774687ef70c": "Kept",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copy whose work is finished"],
+        "other": [["count"], " copies whose work is finished"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "New branch name",
   "795d309da3ee9571": "Worktree base branch",
   "f85f86d550f7586e": "Worktree branch name",

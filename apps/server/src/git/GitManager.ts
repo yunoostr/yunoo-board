@@ -230,13 +230,17 @@ export class GitManager extends Context.Service<
       },
     ) => Effect.Effect<GitBranchPullRequest | null, GitManagerServiceError>;
     /**
-     * The pull request whose head the primary remote publishes at this commit, for a checkout
-     * that is on no branch. Null when the host publishes no such ref or none is at the commit.
+     * Every pull request head the primary remote publishes, as commit to pull request numbers, for
+     * finding the pull request of a checkout on no branch. Empty when the host publishes none.
      */
-    readonly commitPullRequest: (input: {
+    readonly pullRequestHeads: (input: {
       readonly cwd: string;
-      readonly commit: string;
-    }) => Effect.Effect<GitBranchPullRequest | null, GitManagerServiceError>;
+    }) => Effect.Effect<ReadonlyMap<string, ReadonlyArray<number>>, GitManagerServiceError>;
+    /** One pull request as its host answers now. */
+    readonly numberedPullRequest: (input: {
+      readonly cwd: string;
+      readonly number: number;
+    }) => Effect.Effect<GitBranchPullRequest, GitManagerServiceError>;
     /** Whether yunoo checked this pull request out onto the branch, which ties it to later threads. */
     readonly checkedOutPullRequest: (input: {
       readonly cwd: string;
@@ -3929,16 +3933,16 @@ export const make = Effect.gen(function* () {
     };
   }, withBranchPullRequestGitReads);
 
-  const commitPullRequest: GitManager["Service"]["commitPullRequest"] = Effect.fn(
-    "GitManager.commitPullRequest",
-  )(function* ({ cwd, commit }) {
+  const pullRequestHeads: GitManager["Service"]["pullRequestHeads"] = Effect.fn(
+    "GitManager.pullRequestHeads",
+  )(function* ({ cwd }) {
+    const heads = new Map<string, number[]>();
     const provider = yield* sourceControlProvider(cwd);
     const headRef = sourceControlDefinitions.get(provider.kind).changeRequestHeadRef;
-    if (headRef === undefined) return null;
-    let number: number | null = null;
-    // Git cannot ask a remote for the refs at a commit, so the listing is read line by line.
+    if (headRef === undefined) return heads;
+    // A repository can hold thousands of these refs, so the listing is read line by line.
     yield* gitCore.execute({
-      operation: "GitManager.commitPullRequest.remoteRefs",
+      operation: "GitManager.pullRequestHeads",
       cwd,
       args: ["ls-remote", "--refs", "--", yield* gitCore.resolvePrimaryRemoteName(cwd)],
       timeoutMs: 20_000,
@@ -3949,13 +3953,20 @@ export const make = Effect.gen(function* () {
         onStdoutLine: (line) =>
           Effect.sync(() => {
             const [objectName, ref] = line.trim().split("\t");
-            if (number !== null || objectName !== commit || ref === undefined) return;
-            const candidate = Number(/\d+/.exec(ref)?.[0]);
-            if (Number.isSafeInteger(candidate) && headRef(candidate) === ref) number = candidate;
+            if (objectName === undefined || ref === undefined) return;
+            const number = Number(/\d+/.exec(ref)?.[0]);
+            if (Number.isSafeInteger(number) && headRef(number) === ref)
+              heads.set(objectName, [...(heads.get(objectName) ?? []), number]);
           }),
       },
     });
-    if (number === null) return null;
+    return heads;
+  });
+
+  const numberedPullRequest: GitManager["Service"]["numberedPullRequest"] = Effect.fn(
+    "GitManager.numberedPullRequest",
+  )(function* ({ cwd, number }) {
+    const provider = yield* sourceControlProvider(cwd);
     const pullRequest = toPullRequestInfo(
       yield* provider.getChangeRequest({ cwd, reference: String(number) }),
     );
@@ -4937,7 +4948,8 @@ export const make = Effect.gen(function* () {
     remoteStatus,
     status,
     branchPullRequest,
-    commitPullRequest,
+    pullRequestHeads,
+    numberedPullRequest,
     checkedOutPullRequest,
     pullRequestDetail,
     invalidateLocalStatus,

@@ -91,6 +91,8 @@ export class ServerConfig extends Context.Service<
     readonly host: string | undefined;
     /** Set when the host was defaulted to a private-network listener for the service. */
     readonly privateNetworkOnly?: boolean | undefined;
+    /** This start is the first of a server that has nothing saved yet. */
+    readonly newServer?: boolean | undefined;
     readonly cwd: string;
     readonly baseDir: string;
     readonly staticDir: string | undefined;
@@ -182,6 +184,15 @@ export const deriveServerPaths = Effect.fn(function* (
     serverRuntimeStatePath: join(stateDir, "server-runtime.json"),
     secretsDir: join(stateDir, "secrets"),
   };
+});
+
+/** Ask before anything is created. When unsure, the server is one that already existed. */
+export const isNewServer = Effect.fn(function* (derivedPaths: ServerDerivedPaths) {
+  const fs = yield* FileSystem.FileSystem;
+  const saved = [derivedPaths.dbPath, derivedPaths.settingsPath, derivedPaths.environmentIdPath];
+  for (const file of saved)
+    if (yield* fs.exists(file).pipe(Effect.orElseSucceed(() => true))) return false;
+  return true;
 });
 
 export const ensureServerDirectories = Effect.fn(function* (derivedPaths: ServerDerivedPaths) {

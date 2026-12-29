@@ -93,6 +93,42 @@ provider cannot roll back its conversation, reject the revert before touching th
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
 from local clocks or PR caches.
 
+## Worktree cleanup
+
+[StorageCleanup](../../apps/server/src/storageCleanup.ts) never deletes work that exists only on this
+machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the worktree.
+
+- Every commit the worktree was ever on, read from its own HEAD log, must be on a branch, a tag or a
+  remote, landed, in a merged pull request, or in the log of a branch that still exists. How the
+  worktree left it does not matter. The only exceptions are a commit replaced by an amend, or by a
+  fixup or squash of a rebase, on the line that replaces it.
+- A log that is missing, unreadable or has a hole keeps the worktree. So does more than strictly
+  needed: a rebase or a reworded commit on no branch, an aborted rebase, a deleted branch. Commits
+  Git already expired from the log are not seen: a branch's log protects a commit for 30 days by
+  default (Git's own setting), not forever.
+- A removal stopped partway is finished only when nothing but deletions changed since. A file someone
+  deletes by hand in a half-deleted worktree looks like one of those.
+- Some worktrees stay out of caution: a pull request head this repository never fetched, a
+  half-deleted submodule, or a disk that does not record when folders were created.
+
+A new server turns cleanup of merged pull requests on
+([serverSettings](../../apps/server/src/serverSettings.ts)). A server with any earlier database,
+settings file or environment id counts as existing, and its settings do not change. That is
+settled before the first start creates anything, and written before a startup step can save a setting.
+
+[WorktreeUsage](../../apps/server/src/worktreeUsage.ts) measures the space worktrees take, and only
+while a client is subscribed. The space it says can be freed comes from a preview, which runs the
+cleanup loop itself without deleting or writing anything, so it goes through the same checks. The
+figure is approximate; reading the disk without a pause is not allowed.
+
+- Measuring and previewing share one limit: one worktree at a time, at most 30 seconds in any minute.
+- A preview keeps what it found for each worktree and goes on from there when the limit, or a cleanup
+  with a rule to apply, stops it. A cleanup without one lets it run.
+- It walks no folder: the size, and whether the folder holds another repository, come from measuring.
+  It asks the host about a pull request once a day for the same branch and commit. A real cleanup asks
+  every time.
+- A change to any cleanup rule, of the server or of a project, drops the figure at once.
+
 ## Desktop process isolation
 
 Native modules never load on the Electron main process startup path. Native capabilities that can
