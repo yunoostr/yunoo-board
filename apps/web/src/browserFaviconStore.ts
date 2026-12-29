@@ -27,6 +27,7 @@ import {
 } from "./browserFaviconLogic";
 import { useComposerDraftStore } from "./composerDraftStore";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
+import { accountStorage } from "./signedOut";
 
 const BROWSER_FAVICON_STORAGE_KEY = "yunoo:browser-favicons:v1";
 const MAX_PENDING_ORIGINS_PER_THREAD = 10;
@@ -154,7 +155,7 @@ export const useBrowserFaviconStore = create<BrowserFaviconStoreState>()(
     {
       name: BROWSER_FAVICON_STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(resolveBrowserFaviconStorage),
+      storage: createJSONStorage(() => accountStorage(resolveBrowserFaviconStorage())),
       partialize: (state) => ({ byKey: state.byKey }),
       migrate: migratePersistedBrowserFaviconState,
       merge: mergeBrowserFaviconState,

@@ -2,6 +2,7 @@ import type { ProjectEntry } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";
+import { readSignedOutEnvironmentId } from "~/signedOut";
 
 export interface FileTreeExpansionModel {
   getItem(path: string): unknown;
@@ -149,6 +150,7 @@ export function readExpandedDirectories(root: string): readonly string[] {
 }
 
 export function writeExpandedDirectories(root: string, paths: readonly string[]): void {
+  if (readSignedOutEnvironmentId() !== null) return;
   const others = readStoredExpandedDirectories().filter((entry) => entry.root !== root);
   const next = paths.length > 0 ? [{ root, paths: nearestToRoot(paths) }, ...others] : others;
   try {
