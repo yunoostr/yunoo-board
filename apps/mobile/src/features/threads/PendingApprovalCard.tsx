@@ -1,5 +1,6 @@
 import { Button } from "../../components/ui/Button";
 import type {
+  EnvironmentId,
   ProviderApprovalDecision,
   ProviderApprovalOption,
   RuntimeRequestId,
@@ -18,15 +19,17 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import type { PendingApproval } from "@yunoo/client-runtime/work-log/thread-feed";
+import { AppCallCard } from "./AppCallCard";
 
 export interface PendingApprovalCardProps {
+  readonly environmentId: EnvironmentId;
   readonly canOperateThread: boolean;
   readonly approval: PendingApproval;
   readonly respondingApprovalId: RuntimeRequestId | null;
   readonly onRespond: (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
-  ) => Promise<unknown>;
+  ) => Promise<{ readonly _tag: "Success" | "Failure" } | undefined>;
 }
 
 export function PendingApprovalCard(props: PendingApprovalCardProps) {
@@ -48,6 +51,28 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const { pushHooks } = props.approval;
   const detail =
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
+  if (props.approval.appCall) {
+    return (
+      <AppCallCard
+        key={props.approval.requestId}
+        appCall={props.approval.appCall}
+        environmentId={props.environmentId}
+        disabled={disabled || !props.canOperateThread}
+        onAnswer={async (decision) =>
+          (await props.onRespond(props.approval.requestId, decision))?._tag === "Success"
+        }
+        closed={
+          canRespond ? undefined : (
+            <T>
+              The provider process for this request is no longer available. Interrupt or restart the
+              run to continue.
+            </T>
+          )
+        }
+        notice={props.canOperateThread ? null : gt`This connection cannot respond to approvals.`}
+      />
+    );
+  }
   return (
     <View className="gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
       <Text className="font-yunoo-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
