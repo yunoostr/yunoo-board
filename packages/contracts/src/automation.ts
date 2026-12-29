@@ -1405,6 +1405,15 @@ export const AutomationSummary = Schema.Struct({
   steps: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The bots of this server its steps wake, by id, each once. */
   bots: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * Every bot its steps wake, each once, in the order of the steps, with the linked machine it lives
+   * on when that is not this server. `bots` stays for the apps that predate it.
+   */
+  stepBots: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ bot: Schema.String, environment: Schema.optionalKey(Schema.String) }),
+    ),
+  ),
   /** The scheduled task it holds, by id. Absent: it holds none. */
   task: Schema.optionalKey(ScheduledTaskId),
   /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */

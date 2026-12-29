@@ -6,6 +6,7 @@ import {
   createBotEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/bots";
 import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connection";
+import type { KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
 import { createShownBotsAtomFamily } from "@yunoo/client-runtime/state/shown-bots";
 import {
@@ -363,6 +364,24 @@ export function useSidebarBots(): SidebarBots {
       layout: shownBotLayout(entry.layout, pending[entry.environmentId]),
     })),
   };
+}
+
+const readBotListsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
+  get(environmentSummaries.connectedEnvironmentIdsAtom).filter(
+    (environmentId) =>
+      get(environmentQueryDataAtom(botEnvironment.list({ environmentId, input: {} }))) !== null,
+  ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
+    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
+  ),
+  Atom.withLabel("web-read-bot-lists"),
+);
+
+/** The bots of the sidebar, in its order, with the machines whose list says which were deleted. */
+export function useKnownBots(): KnownBots {
+  const { entries } = useAtomValue(sidebarBotsAtom);
+  return { entries, read: useAtomValue(readBotListsAtom) };
 }
 
 /** Reads the kept bots while the app starts, so the sidebar has them when it first draws. */

@@ -3,6 +3,10 @@ import {
   type EnvironmentAutomation,
   pausedTogetherIn,
 } from "@yunoo/client-runtime/state/automations";
+import {
+  automationsByBot,
+  filterAutomationsByBot,
+} from "@yunoo/client-runtime/state/automations-by-bot";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import type {
   AutomationGraph,
@@ -35,7 +39,7 @@ import {
   useAutomations,
   type WaitingApproval,
 } from "~/state/automations";
-import { useEnvironmentBots } from "~/state/bots";
+import { useEnvironmentBots, useKnownBots } from "~/state/bots";
 import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
@@ -47,6 +51,7 @@ import { useQueueFullText, useReleasingText } from "./automationHeld";
 import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { useOpening } from "./automationRunText";
 import { servicePresentation, useServicesAt } from "./automationStepText";
+import { AutomationsByBotList, type UnderHeading } from "./AutomationsByBotList";
 import { AutomationTemplates } from "./automationTemplates";
 import { useWhen } from "./automationWhen";
 import { AutomationsOff } from "./AutomationsOff";
@@ -115,6 +120,8 @@ function TriggerIcon(props: {
 function StepApps(props: {
   readonly steps: ReadonlyArray<string>;
   readonly services: ReadonlyArray<string>;
+  /** What comes before them, in the same column. */
+  readonly lead?: ReactNode;
 }) {
   const gt = useGT();
   const named = props.services.length > 0;
@@ -137,7 +144,8 @@ function StepApps(props: {
   ];
   const used = apps.filter(([type]) => props.services.includes(type) || props.steps.includes(type));
   return (
-    <span className="flex w-[116px] shrink-0 items-center justify-end gap-2 max-sm:hidden">
+    <span className="flex min-w-[116px] shrink-0 items-center justify-end gap-2 max-sm:hidden">
+      {props.lead}
       {used.length === 0 ? null : (
         <span
           role="img"
@@ -430,11 +438,14 @@ export function AutomationRow(props: {
   readonly approval: WaitingApproval | undefined;
   /** Its machine, when there are several. */
   readonly machine?: string | undefined;
+  /** Its place in the list by bot, whose heading says the bot. */
+  readonly under?: UnderHeading;
 }) {
   const navigate = useNavigate();
   const line = useAutomationLine();
-  const { approval } = props;
+  const { approval, under } = props;
   const { environmentId, automation } = props.entry;
+  const steps = automation.steps ?? [];
   const mayAnswer = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   return (
     <CatalogRow
@@ -445,12 +456,17 @@ export function AutomationRow(props: {
         })
       }
       icon={<TriggerIcon trigger={automation.trigger} service={automation.triggerService} />}
-      name={automation.name}
+      name={under?.name ?? automation.name}
+      fullName={automation.name}
       note={props.machine}
       description={line(automation, approval)}
       trailing={
         <span className="flex items-center gap-8">
-          <StepApps steps={automation.steps ?? []} services={automation.stepServices ?? []} />
+          <StepApps
+            steps={under === undefined ? steps : steps.filter((step) => step !== "bot")}
+            services={automation.stepServices ?? []}
+            lead={under?.others}
+          />
           <span className="flex min-w-24 shrink-0 justify-end">
             <AutomationState
               automation={automation}
@@ -624,6 +640,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
   const { environments: known } = useEnvironments();
+  const byBot = automationsByBot(entries, useKnownBots());
   const [show, setShow] = useState<Show>("all");
   const [machines, setMachines] = useState<ReadonlyArray<EnvironmentId>>([]);
   /** The machine whose bot is asked for an automation, while that window is open. */
@@ -632,14 +649,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const labelOf = (id: EnvironmentId) =>
     known.find((environment) => environment.environmentId === id)?.label ?? id;
   const words = query.trim().toLocaleLowerCase();
-  const shown = entries.filter(
-    ({ environmentId, automation }) =>
-      (props.search.id === undefined ||
-        (automation.id === props.search.id && environmentId === props.search.env)) &&
-      (machines.length === 0 || machines.includes(environmentId)) &&
-      (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
-      automation.name.toLocaleLowerCase().includes(words),
-  );
+  const isShown = ({ environmentId, automation }: EnvironmentAutomation) =>
+    (props.search.id === undefined ||
+      (automation.id === props.search.id && environmentId === props.search.env)) &&
+    (machines.length === 0 || machines.includes(environmentId)) &&
+    (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
+    automation.name.toLocaleLowerCase().includes(words);
+  const shown = entries.filter(isShown);
   // Nothing pauses one alone, and the inbox links to none of them.
   const code =
     show === "paused" || props.search.id !== undefined
@@ -743,6 +759,27 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       <p className="px-2 text-sm text-muted-foreground">
         <T>No automation matches.</T>
       </p>
+    );
+  } else if (byBot.sections.length > 0) {
+    body = (
+      <AutomationsByBotList
+        list={filterAutomationsByBot(byBot, isShown)}
+        code={code}
+        files={fileRows}
+        waiting={waiting}
+        isSeveral={isSeveral}
+        isSearching={words !== "" || props.search.id !== undefined}
+        labelOf={labelOf}
+        renderRow={(entry, machine, under) => (
+          <AutomationRow
+            key={keyOf(entry)}
+            entry={entry}
+            approval={waiting.get(keyOf(entry))}
+            machine={machine}
+            {...(under === undefined ? {} : { under })}
+          />
+        )}
+      />
     );
   } else {
     body = (

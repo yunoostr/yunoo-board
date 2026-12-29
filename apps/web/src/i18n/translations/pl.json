@@ -11537,6 +11537,27 @@
   "52a0f542a7a6d9bf": "Otwórz na kanwie",
   "337a5eaac23d1271": "Nie udało się odczytać tego, co narysował.",
   "cbb0dd0176493aa1": "Tutaj powstaje automatyzacja.",
+  "31489f1ab89318be": "Bez bota",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " automatyzacje"],
+        "many": [["count"], " automatyzacji"],
+        "one": [["count"], " automatyzacja"],
+        "other": [["count"], " automatyzacji"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["działa na komputerze ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "z botem ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Zgłoszenia",
   "a3139da44f1a6959": "Prompt",
   "6eefc4a4a2fea182": "Kod",
@@ -11607,6 +11628,7 @@
   "ed8a7aa1fd5ebc9e": "Zacznij od szablonu poniżej albo zbuduj własną krok po kroku.",
   "7de9b7fddf1d188a": "Żadna automatyzacja nie pasuje.",
   "969e6adce536dcf0": "Twoje automatyzacje",
+  "88d9b9e04912b63e": "Inne automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
   "d26ab2b34291d5e5": "Do sprawdzenia",
   "dcd6ea8492b51eed": ["Nie udało się wstrzymać automatyzacji na ", ["machine"]],
