@@ -628,16 +628,16 @@ describe("scheduled task tools of a bot under protection", () => {
                 }),
             }),
           ),
+          Layer.merge(
+            Layer.mock(BotAccount.BotAccount)({
+              bound: () => true,
+              runsAsOwner: () => false,
+              launch: () => undefined,
+              release: () => {},
+              isOn: Effect.succeed(true),
+            }),
+          ),
         ),
-      ),
-      Effect.provide(
-        Layer.mock(BotAccount.BotAccount)({
-          bound: () => true,
-          runsAsOwner: () => false,
-          launch: () => undefined,
-          release: () => {},
-          isOn: Effect.succeed(true),
-        }),
       ),
     );
   const elsewhere = { prompt: "Sort the issues", schedule: hourly, bindToCurrentThread: false };
