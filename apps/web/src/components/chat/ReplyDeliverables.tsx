@@ -174,22 +174,25 @@ function ReplyFileRow({
   };
   const download = async () => {
     setDownloading(true);
-    try {
-      const signed = await sign(target);
-      if (signed._tag === "Failure") return;
+    const signed = await sign(target);
+    if (signed._tag === "Success") {
       const httpBaseUrl = readPreparedConnection(environmentId)?.httpBaseUrl;
       const url = httpBaseUrl && resolveAssetUrl(httpBaseUrl, signed.value.relativeUrl);
-      if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-      await downloadMedia(url, name);
-    } catch (cause) {
-      toastManager.add({
-        type: "error",
-        title: gt`Could not download file`,
-        description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
-      });
-    } finally {
-      setDownloading(false);
+      const failure = url
+        ? await downloadMedia(url, name).then(
+            () => null,
+            (cause) => thrownErrorMessage(cause, m) ?? gt`Please try again.`,
+          )
+        : gt`Reconnect to the environment and try again.`;
+      if (failure !== null) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not download file`,
+          description: failure,
+        });
+      }
     }
+    setDownloading(false);
   };
 
   const refusal: Record<Exclude<ReplyFileState["kind"], "ready" | "offline">, string> = {
