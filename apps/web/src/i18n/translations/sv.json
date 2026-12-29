@@ -11706,6 +11706,13 @@
       { "one": [["names"], " behöver dig"], "other": [["names"], " behöver dig"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " har slutat svara"], "other": [["names"], " har slutat svara"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Jag väntar på ", ["names"]],
   "5db288e4fb08ece9": ["Jag väntar på ", ["count"], " bottar"],
   "2b5aead14cc337e1": ["Jag väntar fortfarande på ", ["names"]],
@@ -11737,6 +11744,25 @@
       { "one": [["count"], " förfrågan till"], "other": [["count"], " förfrågningar till"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " behöver inte svara längre"],
+  "93c8f1b882c278b7": [["name"], " har hört av sig sedan dess"],
+  "60f2681ac069c95e": [["name"], " väcktes inte"],
+  "9048022a56d6109e": "Inget skickades",
+  "99b73cdaef7928d7": [["name"], " stoppas inte: ett sent svar kommer ändå hit"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inget livstecken på ", ["count"], " min"],
+        "other": ["Inget livstecken på ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c3984379d666373b": [["name"], " har väckts"],
+  "ee9d759f5a1d54a6": "Väck",
+  "8f80085ed15f035d": ["Fortsätt utan ", ["name"]],
+  "42c173252dd453b3": "Fortsätt utan",
   "07b62455020483b0": "Stoppades före svaret",
   "3ba515343c0e5a36": "Den här uppgiften stängdes före ett svar",
   "17f925b37b929c9f": "Väntar på ditt godkännande",
@@ -12016,6 +12042,7 @@
   "90fb00d7799dd2a1": "Skicka",
   "41f80cd5e5ee9ff2": "Nästa",
   "5df4ae7aee07f400": "Nästa fråga",
+  "a26d6014a02d2283": "Tillbaka till de föreslagna svaren",
   "3e6dabf84db3ba18": "Skicka svar",
   "2e34de0062311a6e": "Skicka svar",
   "3f3fb47cac945d51": "Stoppar",
@@ -12023,6 +12050,7 @@
   "5274e0fdc6fa45c5": "Stoppar…",
   "54ecd49e45235577": "Avbryt",
   "b81daff902d87761": "Föregående fråga",
+  "8f370de93bb74052": "Jag fortsatte utan det här svaret. Om det kommer senare visas det här",
   "786e36352b17e2bf": "Föregående",
   "1c536540feb64924": "Uppdatera köat meddelande",
   "1649ccefd902d891": "Komprimera och skicka",
@@ -14951,6 +14979,10 @@
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
   "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "f9069de91ef70184": "Svaret skickades inte",
+  "ca96203107244d9d": ["Svar till ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Ditt svar till ", ["name"]],
+  "2809aeaf6482b9b8": "Ditt svar",
+  "0efe255f0b681e79": ["Skicka svaret till ", ["name"]],
   "4b572219b313cbf6": ["Startad av ", ["item"]],
   "f17daf52bb2f774b": "De stannade av samma orsak, och var och en väntar på dig. Det här gäller den senaste.",
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
@@ -15246,6 +15278,7 @@
     "?"
   ],
   "e72fde0355deef79": "Skicka svar",
+  "709c1330fdb69056": "Annat svar",
   "d7d74ac6a9f96f6a": "Stoppa",
   "25f457f910ba96b7": "Rekommenderad",
   "7d40793b2ec54d9a": "Den här frågan kan inte längre besvaras här. Öppna tråden för att fortsätta.",

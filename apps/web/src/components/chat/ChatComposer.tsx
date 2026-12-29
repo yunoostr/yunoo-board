@@ -116,6 +116,7 @@ import {
 } from "./composerMentionDrag";
 import { serializeComposerImages } from "./composerImagePersistence";
 import {
+  isInsideBotWaitPanel,
   isInsideCollapsedComposerControls,
   isInsideRestingComposerControlScope,
   markOpenToEffort,
@@ -4267,6 +4268,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           return;
         }
         if (isInsideCollapsedComposerControls(activeElement)) {
+          return;
+        }
+        // Expanding under the panel would move it away from the click that focused it.
+        if (isComposerCollapsedMobile && isInsideBotWaitPanel(activeElement)) {
           return;
         }
         if (composerBlurFrameRef.current !== null) {

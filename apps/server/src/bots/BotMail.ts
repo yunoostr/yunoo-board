@@ -12,6 +12,8 @@ import {
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
   type BotMailEvent,
+  type BotSilentTaskError,
+  type BotSilentTaskInput,
   CommandId,
   linkOriginIsFenced,
   MessageId,
@@ -44,6 +46,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Bots from "./Bots.ts";
 import { botLaunch } from "./botTask.ts";
+import { makeSilentTasks, SILENCE_CHECK_INTERVAL } from "./silentTasks.ts";
 
 export class BotMailRefusedError extends Schema.TaggedError<BotMailRefusedError>()(
   "BotMailRefusedError",
@@ -77,6 +80,7 @@ const StoredBotMessage = Schema.Struct({
   ...BotMessage.fields,
   links: Schema.fromJsonString(BotMessageLinks),
   dropReason: Schema.NullOr(Schema.String),
+  continuedWithout: Schema.BooleanFromBit,
 });
 const decodeStored = Schema.decodeEffect(StoredBotMessage);
 const encodeLinks = Schema.encodeEffect(Schema.fromJsonString(BotMessageLinks));
@@ -191,6 +195,12 @@ export class BotMail extends Context.Service<
      * tasks that ended meanwhile.
      */
     readonly catchUp: Effect.Effect<void>;
+    /** Tells the clients of each task that went quiet, or that gives news again. */
+    readonly checkSilence: Effect.Effect<void>;
+    /** Relaunches a silent task, or lets the bot that asked go on without it: once per silence. */
+    readonly handleSilentTask: (
+      input: BotSilentTaskInput,
+    ) => Effect.Effect<void, BotSilentTaskError>;
   }
 >()("yunoo/bots/BotMail") {}
 
@@ -220,9 +230,11 @@ const make = Effect.gen(function* () {
     query.pipe(
       Effect.flatMap((found) => Effect.forEach(found, (row) => decodeStored(row))),
       Effect.map((found) =>
-        found.map(({ dropReason, ...message }): BotMessage =>
-          dropReason === null ? message : { ...message, dropReason },
-        ),
+        found.map(({ dropReason, continuedWithout, ...message }): BotMessage => ({
+          ...message,
+          ...(dropReason === null ? {} : { dropReason }),
+          ...(continuedWithout ? { continuedWithout } : {}),
+        })),
       ),
       Effect.mapError(storageError),
     );
@@ -231,7 +243,11 @@ const make = Effect.gen(function* () {
     message_id AS "id", type, from_bot_id AS "fromBotId", from_thread_id AS "fromThreadId",
     to_bot_id AS "toBotId", to_thread_id AS "toThreadId", subject, body, links_json AS "links",
     in_reply_to AS "inReplyTo", exchange_id AS "exchangeId", created_at AS "createdAt", status,
-    drop_reason AS "dropReason"
+    drop_reason AS "dropReason",
+    EXISTS (
+      SELECT 1 FROM orchestration_v2_projection_messages AS told
+      WHERE told.message_id = ${OWN_MESSAGE.continueWithout} || bot_messages.message_id
+    ) AS "continuedWithout"
   `;
 
   const get: BotMail["Service"]["get"] = (id) =>
@@ -255,7 +271,7 @@ const make = Effect.gen(function* () {
           ORDER BY created_at, message_id
         `,
       );
-      const first: BotMailEvent = { type: "snapshot", messages };
+      const first: BotMailEvent = { type: "snapshot", messages: messages.map(silent.marked) };
       return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
     }),
   );
@@ -269,7 +285,20 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError),
     );
 
-  const publish = (message: BotMessage) => PubSub.publish(changes, { type: "upserted", message });
+  const publish = (message: BotMessage): Effect.Effect<boolean> =>
+    PubSub.publish(changes, { type: "upserted", message: silent.marked(message) });
+
+  const silent = yield* makeSilentTasks({
+    threads,
+    get,
+    open: rows(
+      sql<typeof StoredBotMessage.Encoded>`
+        SELECT ${columns} FROM bot_messages
+        WHERE status = 'delivered' AND type != 'reply' AND to_thread_id IS NOT NULL
+      `,
+    ),
+    publish,
+  });
 
   const insert = (message: BotMessage, chain: Chain) =>
     encodeLinks(message.links).pipe(
@@ -879,9 +908,12 @@ const make = Effect.gen(function* () {
     );
 
   const handle: BotMail["Service"]["handle"] = (event) =>
-    event.type === "run.updated" && isFinished(event.payload.status)
-      ? replyIfLatestRun(event.threadId, event.payload.id, event.payload.status)
-      : Effect.void;
+    Effect.andThen(
+      silent.noteEvent(event),
+      event.type === "run.updated" && isFinished(event.payload.status)
+        ? replyIfLatestRun(event.threadId, event.payload.id, event.payload.status)
+        : Effect.void,
+    );
 
   /** Lets go what an older version held for the owner, unless they had stopped it. */
   const releaseHeld = gate
@@ -980,6 +1012,7 @@ const make = Effect.gen(function* () {
   });
 
   const catchUp: BotMail["Service"]["catchUp"] = Effect.gen(function* () {
+    yield* silent.restart;
     yield* releaseHeld;
     const released = new Set(
       (yield* sql<{ readonly id: string }>`
@@ -1029,6 +1062,8 @@ const make = Effect.gen(function* () {
     inheritChain,
     handle,
     catchUp,
+    checkSilence: silent.check,
+    handleSilentTask: silent.handle,
   });
 });
 
@@ -1060,5 +1095,8 @@ export const start = Effect.gen(function* () {
       Effect.retry(Schedule.spaced(FOLLOW_RETRY_DELAY)),
       Effect.ignore,
     ),
+  );
+  yield* forkParked(
+    Effect.repeat(mail.checkSilence, Schedule.spaced(SILENCE_CHECK_INTERVAL)).pipe(Effect.ignore),
   );
 });

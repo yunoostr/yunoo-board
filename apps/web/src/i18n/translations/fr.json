@@ -11866,6 +11866,13 @@
       { "one": [["names"], " a besoin de vous"], "other": [["names"], " ont besoin de vous"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " ne répond plus"], "other": [["names"], " ne répondent plus"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["J’attends ", ["names"]],
   "5db288e4fb08ece9": ["J’attends ", ["count"], " bots"],
   "2b5aead14cc337e1": ["J’attends encore ", ["names"]],
@@ -11897,6 +11904,25 @@
       { "one": [["count"], " autre demande"], "other": [["count"], " autres demandes"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " n’a plus à répondre"],
+  "93c8f1b882c278b7": [["name"], " a donné des nouvelles entre-temps"],
+  "60f2681ac069c95e": [["name"], " n’a pas été relancé"],
+  "9048022a56d6109e": "Rien n’a été envoyé",
+  "99b73cdaef7928d7": [["name"], " n’est pas arrêté : sa réponse arrivera ici, même tard"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pas de nouvelle depuis ", ["count"], " min"],
+        "other": ["Pas de nouvelle depuis ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c3984379d666373b": [["name"], " a été relancé"],
+  "ee9d759f5a1d54a6": "Relancer",
+  "8f80085ed15f035d": ["Continuer sans ", ["name"]],
+  "42c173252dd453b3": "Continuer sans",
   "07b62455020483b0": "Arrêté avant d’avoir répondu",
   "3ba515343c0e5a36": "Cette tâche a été fermée avant une réponse",
   "17f925b37b929c9f": "Attend votre accord",
@@ -12176,6 +12202,7 @@
   "90fb00d7799dd2a1": "Envoyer",
   "41f80cd5e5ee9ff2": "Suivante",
   "5df4ae7aee07f400": "Question suivante",
+  "a26d6014a02d2283": "Revenir aux réponses proposées",
   "3e6dabf84db3ba18": "Envoyer les réponses",
   "2e34de0062311a6e": "Envoyer la réponse",
   "3f3fb47cac945d51": "Arrêt",
@@ -12183,6 +12210,7 @@
   "5274e0fdc6fa45c5": "Arrêt…",
   "54ecd49e45235577": "Interrompre",
   "b81daff902d87761": "Question précédente",
+  "8f370de93bb74052": "J’ai continué sans cette réponse. Si elle arrive plus tard, elle s’affichera ici",
   "786e36352b17e2bf": "Précédente",
   "1c536540feb64924": "Mettre à jour le message en file d’attente",
   "1649ccefd902d891": "Compacter et envoyer",
@@ -15150,6 +15178,10 @@
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
+  "ca96203107244d9d": ["Réponses pour ", ["name"], " : ", ["question"]],
+  "88ac0b8ff5a06eac": ["Votre réponse à ", ["name"]],
+  "2809aeaf6482b9b8": "Votre réponse",
+  "0efe255f0b681e79": ["Envoyer la réponse à ", ["name"]],
   "4b572219b313cbf6": ["Lancée par ", ["item"]],
   "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
@@ -15457,6 +15489,7 @@
     " ?"
   ],
   "e72fde0355deef79": "Envoyer la réponse",
+  "709c1330fdb69056": "Autre réponse",
   "d7d74ac6a9f96f6a": "Arrêter",
   "25f457f910ba96b7": "Recommandé",
   "7d40793b2ec54d9a": "Cette question ne peut plus recevoir de réponse ici. Ouvrez le fil pour continuer.",

@@ -1121,6 +1121,10 @@ export const BotMessage = Schema.Struct({
   status: BotMessageStatus,
   /** A `BotMessageDropReason`; a plain string, so a client reads one it does not know. */
   dropReason: Schema.optionalKey(Schema.String),
+  /** The last sign of life of the task it opened, once the server finds that task gone quiet. */
+  silentSince: Schema.optionalKey(IsoDateTime),
+  /** The owner told the bot that asked to go on without the answer. A late answer still arrives. */
+  continuedWithout: Schema.optionalKey(Schema.Boolean),
 });
 export type BotMessage = typeof BotMessage.Type;
 
@@ -1185,4 +1189,38 @@ export type BotExchangeDecisionInput = typeof BotExchangeDecisionInput.Type;
 export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDecisionError>()(
   "BotExchangeDecisionError",
   { message: Schema.String },
+) {}
+
+/** A task that shows no sign of life for this long, with nothing of its own at work, is silent. */
+export const BOT_SILENT_AFTER_MINUTES = 10;
+
+/**
+ * What the owner does about a silent task. `silentSince` is the silence they saw: when the task has
+ * moved since, nothing is done.
+ */
+export const BotSilentTaskInput = Schema.Union([
+  /** Wakes the bot with what it already has; what was asked is not sent again. */
+  Schema.Struct({
+    action: Schema.Literal("relaunch"),
+    messageId: BotMessageId,
+    silentSince: IsoDateTime,
+  }),
+  /** Tells the bot that asked to go on. The silent one is not stopped. */
+  Schema.Struct({
+    action: Schema.Literal("continue-without"),
+    messageId: BotMessageId,
+    silentSince: IsoDateTime,
+    /** The owner's message to the bot that asked, in their language. */
+    text: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  }),
+]);
+export type BotSilentTaskInput = typeof BotSilentTaskInput.Type;
+
+export class BotSilentTaskError extends Schema.TaggedError<BotSilentTaskError>()(
+  "BotSilentTaskError",
+  {
+    /** `answered`: nothing waits for it any more. `not-silent`: it gave news since. */
+    reason: Schema.Literals(["answered", "not-silent", "failed"]),
+    message: Schema.String,
+  },
 ) {}

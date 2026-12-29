@@ -8,11 +8,15 @@ import {
   BotMessageId,
   botMailEndReplyId,
   botMailThreadMessageId,
+  InboxItemId,
+  type InboxEvent,
+  type InboxQuestionItem,
   IsoDateTime,
   MessageId,
   NodeId,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
+  type OrchestrationV2UserInputQuestion,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -22,7 +26,13 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
-import { type FakeThread, serveStream, threadWithHistory, updateThreads } from "./fakeEnvironment";
+import {
+  type FakeThread,
+  PROJECT_ID,
+  serveStream,
+  threadWithHistory,
+  updateThreads,
+} from "./fakeEnvironment";
 
 const decodeBot = Schema.decodeUnknownSync(Bot);
 const decodeIso = Schema.decodeSync(IsoDateTime);
@@ -75,6 +85,23 @@ const teamSnapshot = (): BotEvent => ({ type: "snapshot", list: { bots: TEAM, br
 const mailSnapshot = (): BotMailEvent => ({ type: "snapshot", messages: mail });
 // Served once: the app keeps its subscriptions from one test to the next.
 const bots = serveStream(WS_METHODS.botsSubscribe, () => [teamSnapshot()]);
+let questions: InboxQuestionItem[] = [];
+let inboxHeld = false;
+const inboxSnapshot = (): InboxEvent => ({
+  type: "snapshot",
+  list: { items: questions, badgeCount: questions.length, othersCount: 0, hidden: [] },
+});
+const inbox = serveStream(WS_METHODS.inboxSubscribe, () => (inboxHeld ? [] : [inboxSnapshot()]));
+
+/** Keeps the inbox, which has the bots' questions, from an app not open yet, as `holdMail` does. */
+export function holdInbox(): () => void {
+  inboxHeld = true;
+  return () => {
+    inboxHeld = false;
+    inbox.push(inboxSnapshot());
+  };
+}
+
 let mailHeld = false;
 const messages = serveStream(WS_METHODS.botMailSubscribe, () => (mailHeld ? [] : [mailSnapshot()]));
 
@@ -113,6 +140,8 @@ export function serveBotTeam(options: { readonly history?: number } = {}) {
   served += 1;
   const call = (botId: string) => TurnItemId.make(`call-${served}-${botId}`);
   mail = [];
+  questions = [];
+  if (!inboxHeld) inbox.push(inboxSnapshot());
   bots.push(teamSnapshot());
   pushMail(mailSnapshot());
   let asker: FakeThread = {
@@ -242,6 +271,49 @@ export function serveBotTeam(options: { readonly history?: number } = {}) {
       put({ ...asked, status: "answered" });
       put({ ...reply, status: "delivered" });
       publish();
+    },
+    /** The bot's task asks the person; null once that is over. The inbox has the question first. */
+    botAsks: (
+      botId: string,
+      id: string,
+      asked: ReadonlyArray<OrchestrationV2UserInputQuestion> | null,
+    ) => {
+      questions = questions.filter(({ requestId }) => requestId !== id);
+      if (asked !== null) {
+        questions.push({
+          id: InboxItemId.make(`question:${id}`),
+          kind: "question",
+          threadId: taskOf(botId),
+          botId: TEAM.find((entry) => entry.id === botId)!.id,
+          projectId: PROJECT_ID,
+          title: request(botId).subject,
+          summary: "",
+          createdAt: isoNow(),
+          readAt: null,
+          doneAt: null,
+          requestId: RuntimeRequestId.make(id),
+          responseCapability: "live",
+          questions: asked,
+        });
+      }
+      if (!inboxHeld) inbox.push(inboxSnapshot());
+      change(botId, {
+        pendingRuntimeRequest: asked === null ? null : pendingRequest("user_input", id),
+      });
+    },
+    /** The server finds the bot's task silent for these minutes, or active again for null. */
+    silent: (botId: string, minutes: number | null) => {
+      const { silentSince: _, ...asked } = request(botId);
+      const silentSince = decodeIso(
+        new Date(Date.now() - (minutes ?? 0) * 60_000 - 1_000).toISOString(),
+      );
+      put(minutes === null ? asked : { ...asked, silentSince });
+      return silentSince;
+    },
+    /** The person goes on without the bot, which works on. */
+    goOnWithout: (botId: string) => {
+      const { silentSince: _, ...asked } = request(botId);
+      put({ ...asked, continuedWithout: true });
     },
     archive: (botId: string) => change(botId, { archivedAt: DateTime.makeUnsafe(Date.now()) }),
     /** Changes what a bot's task, or Léa's own thread, says. */

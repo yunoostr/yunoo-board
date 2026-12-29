@@ -49,11 +49,14 @@ A task opened by mail can still ask you questions or request approvals. Those re
 In the web and desktop apps, a thread that asked other bots shows a panel over the message field while it waits:
 
 - **One line per bot** says what the bot is doing, then the first sentence of its reply. Click that line to read the whole reply, marked as written by the bot. Past four bots, one more line opens the others.
-- **A bot that needs you**, for an approval or an answer, is named at the top of the panel, with a link to its task.
+- **A bot that needs you** comes first and opens the panel. Its question is on its line with its answers: pick one, or write your own with **Another answer**. It goes to that bot's task, once. An approval is never given from the panel: **Open its task** shows everything it asks for.
+- **A bot that gives no news** for ten minutes is named too, without opening the panel. A bot that runs a long command, waits for a subagent or waits for you is at work, not silent. **Relaunch** interrupts its turn and wakes it with what it already has; your bot's request is not sent again. **Continue without** tells the bot that asked to go on. The silent bot is not stopped, and its reply still arrives if it comes late.
 - **You can collapse it** to one line, and it stays that way after a restart, until a bot needs you. While the thread itself asks you a question or an approval, the panel holds on one line by itself, then opens again.
 - **It closes** when nothing more can come: every bot replied, or the last task was stopped, archived or deleted. A task that ended keeps its line for about 20 seconds, the time for its reply to arrive.
 
 In the conversation, one line where the bot wrote says who it asked (_I asked Thomas and Hugo_), then who replied. Open it to read the replies and open each bot's task. A reply to a request the thread no longer shows keeps its own card.
+
+A device that may only read sees the questions and the silences, without the buttons.
 
 Elsewhere:
 

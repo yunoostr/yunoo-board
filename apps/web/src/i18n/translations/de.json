@@ -11922,6 +11922,13 @@
       { "one": [["names"], " braucht Sie"], "other": [["names"], " brauchen Sie"] }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " reagiert nicht mehr"], "other": [["names"], " reagieren nicht mehr"] }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Ich warte auf ", ["names"]],
   "5db288e4fb08ece9": ["Ich warte auf ", ["count"], " Bots"],
   "2b5aead14cc337e1": ["Ich warte noch auf ", ["names"]],
@@ -11953,6 +11960,25 @@
       { "one": [["count"], " weitere Anfrage"], "other": [["count"], " weitere Anfragen"] }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " muss nicht mehr antworten"],
+  "93c8f1b882c278b7": [["name"], " hat sich inzwischen gemeldet"],
+  "60f2681ac069c95e": [["name"], " wurde nicht neu angestoßen"],
+  "9048022a56d6109e": "Es wurde nichts gesendet",
+  "99b73cdaef7928d7": [["name"], " wird nicht gestoppt: Eine späte Antwort kommt trotzdem hier an"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Seit ", ["count"], " Min. nichts gehört"],
+        "other": ["Seit ", ["count"], " Min. nichts gehört"]
+      }
+    ]
+  ],
+  "c3984379d666373b": [["name"], " wurde neu angestoßen"],
+  "ee9d759f5a1d54a6": "Neu anstoßen",
+  "8f80085ed15f035d": ["Ohne ", ["name"], " weitermachen"],
+  "42c173252dd453b3": "Ohne weitermachen",
   "07b62455020483b0": "Vor der Antwort gestoppt",
   "3ba515343c0e5a36": "Diese Aufgabe wurde vor einer Antwort geschlossen",
   "17f925b37b929c9f": "Wartet auf Ihre Zustimmung",
@@ -12239,6 +12265,7 @@
   "90fb00d7799dd2a1": "Senden",
   "41f80cd5e5ee9ff2": "Weiter",
   "5df4ae7aee07f400": "Nächste Frage",
+  "a26d6014a02d2283": "Zurück zu den vorgeschlagenen Antworten",
   "3e6dabf84db3ba18": "Antworten senden",
   "2e34de0062311a6e": "Antwort senden",
   "3f3fb47cac945d51": "Wird gestoppt",
@@ -12246,6 +12273,7 @@
   "5274e0fdc6fa45c5": "Wird gestoppt…",
   "54ecd49e45235577": "Unterbrechen",
   "b81daff902d87761": "Vorherige Frage",
+  "8f370de93bb74052": "Ich habe ohne diese Antwort weitergemacht. Kommt sie später, erscheint sie hier",
   "786e36352b17e2bf": "Zurück",
   "1c536540feb64924": "Nachricht in der Warteschlange aktualisieren",
   "1649ccefd902d891": "Komprimieren und senden",
@@ -15245,6 +15273,10 @@
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
+  "ca96203107244d9d": ["Antworten für ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Ihre Antwort an ", ["name"]],
+  "2809aeaf6482b9b8": "Ihre Antwort",
+  "0efe255f0b681e79": ["Antwort an ", ["name"], " senden"],
   "4b572219b313cbf6": ["Gestartet durch ", ["item"]],
   "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
   "0f0751de08d59c6a": [
@@ -15550,6 +15582,7 @@
     " mergen?"
   ],
   "e72fde0355deef79": "Antwort senden",
+  "709c1330fdb69056": "Andere Antwort",
   "d7d74ac6a9f96f6a": "Stoppen",
   "25f457f910ba96b7": "Empfohlen",
   "7d40793b2ec54d9a": "Diese Frage kann hier nicht mehr beantwortet werden. Öffne den Thread, um fortzufahren.",

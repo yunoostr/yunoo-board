@@ -5,14 +5,18 @@ import {
   BotId,
   BotNotFoundError,
   BotMessageId,
+  EventId,
   type OrchestrationV2LinkOrigin,
+  type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  RuntimeRequestId,
   type RuntimeMode,
   type ServerProvider,
   ThreadId,
+  TurnItemId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -28,8 +32,10 @@ import { McpSchema } from "effect/ai";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
+import { CONTINUE_PROMPT } from "../orchestration-v2/RestartContinuation.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -88,6 +94,9 @@ const harness = (
   /** The link each thread's work was started from. */
   const linkOf = new Map<ThreadId, OrchestrationV2LinkOrigin>();
   const added: Array<ReadonlyArray<string>> = [];
+  /** What a thread's shell says beyond a turn that runs, and the items open in that turn. */
+  const shellOf = new Map<ThreadId, Partial<OrchestrationV2ThreadShell>>();
+  const openItems = new Map<ThreadId, ReadonlyArray<string>>();
   /** The message that started each thread's current turn: a reply delivered there wakes it. */
   const turnMessage = new Map<ThreadId, string>();
   const gone = new Set<ThreadId>();
@@ -129,6 +138,7 @@ const harness = (
                 archivedAt: archived.has(id) ? DateTime.makeUnsafe(0) : null,
                 ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
                 ...(linkOf.has(id) ? { linkOrigin: linkOf.get(id) } : {}),
+                ...shellOf.get(id),
               },
         ),
       sendToThread: (input) =>
@@ -145,6 +155,7 @@ const harness = (
       getThreadRecords: (threadId) =>
         Effect.succeed({
           messages: [{ text: lastAnswer.get(threadId) ?? "" }],
+          turnItems: (openItems.get(threadId) ?? []).map((type) => ({ type })),
           runs: [
             {
               id: latestRunId.get(threadId) ?? "run:1",
@@ -198,6 +209,8 @@ const harness = (
     latestRun,
     latestRunId,
     threadMode,
+    shellOf,
+    openItems,
     linkOf,
     added,
     gone,
@@ -1155,5 +1168,273 @@ it.effect("lets work of a link below full access answer only that link's own mes
     const asked = yield* mail.send({ ...handoff, fromThreadId: linkedArthur });
     assert.equal((yield* answer("reply", asked.message.id)).message.status, "delivered");
     assert.equal(test.sends[0]?.threadId, linkedArthur);
+  }).pipe(Effect.provide(test.layer));
+});
+
+/** Stores an event of a thread as a running app does: what a silence is measured from. */
+const storeEvent = (threadId: ThreadId, type = "turn-item.updated") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+    const occurredAt = yield* DateTime.now;
+    const at = DateTime.formatIso(occurredAt);
+    const id = EventId.make(`${threadId}:${type}:${at}`);
+    const item = {
+      id: TurnItemId.make("reasoning"),
+      type: "reasoning" as const,
+      threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "running" as const,
+      title: null,
+      text: "",
+      streaming: true,
+      startedAt: occurredAt,
+      completedAt: null,
+      updatedAt: occurredAt,
+    };
+    yield* store.appendAgentEvents({
+      events: [{ id, type: "turn-item.updated", threadId, occurredAt, payload: item }],
+    });
+    yield* sql`UPDATE orchestration_events SET event_type = ${type} WHERE event_id = ${id}`;
+    return at;
+  }).pipe(Effect.provide(OrchestrationEventStore.layer));
+/** The messages the server sent, as its store keeps them. */
+const storeSent = (test: ReturnType<typeof harness>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (const { messageId, threadId } of test.sends) {
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_messages
+          (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+        VALUES (${messageId}, ${threadId}, 'user', 0, '', '', '{}') ON CONFLICT DO NOTHING
+      `;
+    }
+  });
+/** Time passes with the server awake: it checks as often as it does for real. */
+const wait = (mail: BotMail.BotMail["Service"], minutes: number) =>
+  Effect.forEach(
+    Array.from({ length: minutes }),
+    () => TestClock.adjust("1 minute").pipe(Effect.andThen(mail.checkSilence)),
+    { discard: true },
+  );
+const silenceOf = (mail: BotMail.BotMail["Service"], id: BotMessageId) =>
+  Stream.runHead(mail.events).pipe(
+    Effect.map((first) =>
+      first._tag === "Some" && first.value.type === "snapshot"
+        ? (first.value.messages.find((message) => message.id === id)?.silentSince ?? null)
+        : null,
+    ),
+  );
+/** Camille's task, open for Arthur, whose last sign of life was twelve minutes ago. */
+const silentTask = (test: ReturnType<typeof harness>) =>
+  Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const task = message.toThreadId ?? ThreadId.make("missing");
+    yield* wait(mail, 1);
+    const lastSign = yield* storeEvent(task);
+    yield* wait(mail, 12);
+    return { mail, message, task, lastSign };
+  });
+
+it.effect("finds a task silent ten minutes after its last sign of life, until it moves", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const task = message.toThreadId ?? ThreadId.make("missing");
+    yield* wait(mail, 4);
+    const lastSign = yield* storeEvent(task);
+    yield* wait(mail, 9);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    // The owner reads the task, and a checkpoint is taken: the bot said nothing.
+    yield* storeEvent(task, "thread.visit-recorded");
+    yield* storeEvent(task, "checkpoint.captured");
+    const news = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 3)));
+    yield* Effect.yieldNow;
+    yield* wait(mail, 1);
+    assert.equal(yield* silenceOf(mail, message.id), lastSign);
+    yield* mail.handle({ type: "thread.visit-recorded", threadId: task } as never);
+    assert.equal(yield* silenceOf(mail, message.id), lastSign);
+    yield* storeEvent(task);
+    yield* mail.handle({ type: "turn-item.updated", threadId: task } as never);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    assert.deepStrictEqual(
+      Array.from(yield* Fiber.join(news)).map((event) =>
+        event.type === "upserted" ? (event.message.silentSince ?? null) : event.type,
+      ),
+      ["snapshot", lastSign, null],
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("does not call silent a task whose signs of life are unknown", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    yield* wait(mail, 30);
+    assert.isNull(yield* silenceOf(mail, message.id));
+  }).pipe(Effect.provide(test.layer));
+});
+
+const AT_WORK: ReadonlyArray<{
+  readonly what: string;
+  readonly shell?: Partial<OrchestrationV2ThreadShell>;
+  readonly items?: ReadonlyArray<string>;
+}> = [
+  { what: "a long command", items: ["assistant_message", "command_execution"] },
+  { what: "a tool", items: ["dynamic_tool"] },
+  { what: "a subagent in its turn", items: ["subagent"] },
+  { what: "a compaction", items: ["compaction"] },
+  { what: "a provider that tries again", items: ["error"] },
+  { what: "a subagent", shell: { runningSubagentCount: 1 } },
+  {
+    what: "a question or an approval",
+    shell: {
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("request:1"),
+        kind: "command",
+        createdAt: DateTime.makeUnsafe(0),
+      },
+    },
+  },
+  { what: "another task it waits for", shell: { blockedOnThreadWait: true } },
+  { what: "a turn that waits", shell: { status: "waiting" } },
+  { what: "a turn that is queued", shell: { status: "idle", activeRunId: null } },
+  { what: "a stop under way", shell: { latestRunStopRequested: true } },
+  { what: "an archive", shell: { archivedAt: DateTime.makeUnsafe(0) } },
+  {
+    what: "background work it waits for",
+    shell: {
+      pendingBackgroundTasks: [{ taskId: "task", kind: "command", awaited: true }],
+    },
+  },
+];
+it.effect.each(AT_WORK)("does not call silent a task held by $what", ({ shell, items }) => {
+  const test = harness();
+  return Effect.gen(function* () {
+    test.shellOf.set(ThreadId.make("task:1"), shell ?? {});
+    test.openItems.set(ThreadId.make("task:1"), items ?? []);
+    const { mail, message, lastSign } = yield* silentTask(test);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    test.shellOf.clear();
+    test.openItems.set(ThreadId.make("task:1"), ["reasoning"]);
+    yield* wait(mail, 1);
+    assert.equal(yield* silenceOf(mail, message.id), lastSign);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("starts the wait over after a restart or a machine asleep", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { message, lastSign, mail } = yield* silentTask(test);
+    assert.equal(yield* silenceOf(mail, message.id), lastSign);
+    yield* TestClock.adjust("3 hours");
+    yield* mail.checkSilence;
+    assert.isNull(yield* silenceOf(mail, message.id));
+    yield* wait(mail, 9);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    yield* wait(mail, 1);
+    assert.isNotNull(yield* silenceOf(mail, message.id));
+
+    const restarted = yield* test.boot;
+    yield* restarted.catchUp;
+    yield* wait(restarted, 9);
+    assert.isNull(yield* silenceOf(restarted, message.id));
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("relaunches a silent task once, without what was asked", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, message, task, lastSign } = yield* silentTask(test);
+    const relaunch = mail.handleSilentTask({
+      action: "relaunch",
+      messageId: message.id,
+      silentSince: lastSign,
+    });
+    yield* relaunch;
+    assert.isNull(yield* silenceOf(mail, message.id));
+    yield* storeSent(test);
+    yield* storeEvent(task);
+    yield* relaunch;
+    yield* (yield* test.boot).handleSilentTask({
+      action: "relaunch",
+      messageId: message.id,
+      silentSince: lastSign,
+    });
+    assert.lengthOf(test.sends, 1);
+    assert.include(test.sends[0], { threadId: task, mode: "restart", text: CONTINUE_PROMPT });
+    assert.notInclude(test.sends[0]?.text, handoff.body);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("does nothing about a silence that ended, or a message that was answered", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, message, task, lastSign } = yield* silentTask(test);
+    const inputs = [
+      { action: "relaunch", messageId: message.id, silentSince: lastSign },
+      {
+        action: "continue-without",
+        messageId: message.id,
+        silentSince: lastSign,
+        text: "Go on without Camille",
+      },
+    ] as const;
+    yield* storeEvent(task);
+    for (const input of inputs) {
+      assert.equal((yield* Effect.flip(mail.handleSilentTask(input))).reason, "not-silent");
+    }
+    test.lastAnswer.set(task, "All good");
+    yield* mail.handle(runCompleted(task));
+    const answers = test.sends.length;
+    for (const input of inputs) {
+      assert.equal((yield* Effect.flip(mail.handleSilentTask(input))).reason, "answered");
+    }
+    assert.lengthOf(test.sends, answers);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("goes on without a silent bot once, and still delivers its late answer", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, message, task, lastSign } = yield* silentTask(test);
+    const goOn = {
+      action: "continue-without",
+      messageId: message.id,
+      silentSince: lastSign,
+      text: "Go on without Camille",
+    } as const;
+    test.unreachable.add(arthurThread);
+    assert.equal((yield* Effect.flip(mail.handleSilentTask(goOn))).reason, "failed");
+    test.unreachable.delete(arthurThread);
+    yield* mail.handleSilentTask(goOn);
+    yield* storeSent(test);
+    yield* mail.handleSilentTask(goOn);
+    assert.lengthOf(test.sends, 1);
+    assert.include(test.sends[0], {
+      threadId: arthurThread,
+      mode: "auto",
+      text: "Go on without Camille",
+      createdBy: "user",
+      creationSource: "server",
+    });
+    assert.isTrue((yield* mail.get(message.id))?.continuedWithout);
+    // It still works, and is no longer said to be silent.
+    yield* wait(mail, 1);
+    assert.isNull(yield* silenceOf(mail, message.id));
+    test.lastAnswer.set(task, "Here it is, late");
+    yield* mail.handle(runCompleted(task));
+    assert.lengthOf(test.sends, 2);
+    assert.equal(test.sends[1]?.threadId, arthurThread);
+    assert.include(test.sends[1]?.text, "Here it is, late");
   }).pipe(Effect.provide(test.layer));
 });

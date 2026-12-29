@@ -13,12 +13,14 @@ import {
   threadBotMail,
   type TrackedBotRequest,
 } from "@yunoo/client-runtime/state/botRequests";
-import type { ScopedThreadRef } from "@yunoo/contracts";
+import type { InboxQuestionItem, RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState } from "react";
 
 import { rememberBotMail, useRememberedBotMail } from "../botWaitPanelStore";
 import { botEnvironment, botMailEnvironment } from "./bots";
+import { inboxEnvironment } from "./inbox";
 import { environmentQueryDataAtom } from "./query";
 import { environmentShell } from "./shell";
 import { environmentThreadShells } from "./threads";
@@ -60,8 +62,11 @@ export function useBotMailLoading(threadRef: ScopedThreadRef | null): boolean {
       : botMailEnvironment.list({ environmentId: threadRef.environmentId, input: {} }),
     AsyncResult.isInitial,
   );
+  return useWithinLoadGrace(threadRef !== null && initial);
+}
+
+function useWithinLoadGrace(loading: boolean): boolean {
   const [late, setLate] = useState(false);
-  const loading = threadRef !== null && initial;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer, held while the mail loads
   useEffect(() => {
     if (!loading) return;
@@ -91,7 +96,15 @@ export function useThreadBotMail(threadRef: ScopedThreadRef | null): ThreadBotMa
 export interface OpenBotRequest extends TrackedBotRequest {
   /** What its bot asks the person, while it does: a new request has a new key. */
   readonly needsYou: string | null;
+  /** When it asked, to keep the question on screen in its place when another bot asks. */
+  readonly askedAt: number | null;
+  /** The request its task waits on, when it is a question the person may answer from here. */
+  readonly questionId: RuntimeRequestId | null;
+  /** The last sign of life of its task, once the server finds it went quiet. */
+  readonly silentSince: string | null;
 }
+
+const NOTHING_ASKED = { needsYou: null, askedAt: null, questionId: null, silentSince: null };
 
 const NO_REQUESTS: ReadonlyArray<OpenBotRequest> = [];
 
@@ -110,6 +123,7 @@ const sameRequests = (left: ReadonlyArray<OpenBotRequest>, right: ReadonlyArray<
       request.reply === other.reply &&
       request.outcome === other.outcome &&
       request.needsYou === other.needsYou &&
+      request.silentSince === other.silentSince &&
       sameTask(request.task, other.task)
     );
   });
@@ -128,11 +142,15 @@ const botRequestsAtom = Atom.family((key: string) =>
     const now = Date.now();
     let recheckAt = Infinity;
     const tracked = requests.map((request): OpenBotRequest => {
-      if (request.outcome !== "waiting") return { ...request, task: null, needsYou: null };
+      if (request.outcome !== "waiting") return { ...request, task: null, ...NOTHING_ASKED };
       const { message } = request;
       // The server sends no reply to a bot that is gone.
       if (bots !== null && !bots.some((bot) => bot.id === message.fromBotId)) {
-        return { ...request, task: { kind: "closed", at: message.createdAt }, needsYou: null };
+        return {
+          ...request,
+          task: { kind: "closed", at: message.createdAt },
+          ...NOTHING_ASKED,
+        };
       }
       const shell =
         message.toThreadId === null
@@ -145,12 +163,15 @@ const botRequestsAtom = Atom.family((key: string) =>
       const task = botTaskState(message, shell, live, now);
       if (task.kind === "ending") recheckAt = Math.min(recheckAt, task.until);
       const asks = task.kind === "approval" || task.kind === "input";
+      const pending = asks ? (shell?.source.pendingRuntimeRequest ?? null) : null;
       return {
         ...request,
         task,
-        needsYou: asks
-          ? `${message.id}:${shell?.source.pendingRuntimeRequest?.id ?? task.kind}`
-          : null,
+        needsYou: asks ? `${message.id}:${pending?.id ?? task.kind}` : null,
+        askedAt: pending === null ? null : DateTime.toEpochMillis(pending.createdAt),
+        questionId: task.kind === "input" ? (pending?.id ?? null) : null,
+        // What a screen cut off from the server last heard says nothing of the task now.
+        silentSince: live && task.kind === "working" ? (message.silentSince ?? null) : null,
       };
     });
     if (recheckAt !== Infinity) {
@@ -170,4 +191,47 @@ export function useBotRequests(threadRef: ScopedThreadRef | null): ReadonlyArray
   return useAtomValue(
     threadRef === null ? NO_REQUESTS_ATOM : botRequestsAtom(scopedThreadKey(threadRef)),
   );
+}
+
+const NO_QUESTION_ATOM = Atom.make<InboxQuestionItem | null>(null);
+const botQuestionAtom = Atom.family((key: string) =>
+  Atom.make((get): InboxQuestionItem | null => {
+    const [environmentId, requestId] = JSON.parse(key) as [
+      ScopedThreadRef["environmentId"],
+      RuntimeRequestId,
+    ];
+    const inbox = get(
+      environmentQueryDataAtom(inboxEnvironment.list({ environmentId, input: {} })),
+    );
+    const item = [...(inbox?.items ?? []), ...(inbox?.hidden ?? [])].find(
+      (candidate) => candidate.kind === "question" && candidate.requestId === requestId,
+    );
+    return item?.kind === "question" && item.responseCapability === "live" ? item : null;
+  }).pipe(Atom.withLabel(`web-bot-question:${key}`)),
+);
+
+/** The question a bot's task waits on, as the inbox has it; null for one only its task can show. */
+export function useBotQuestion(
+  environmentId: ScopedThreadRef["environmentId"],
+  requestId: RuntimeRequestId | null,
+): InboxQuestionItem | null {
+  return useAtomValue(
+    requestId === null
+      ? NO_QUESTION_ATOM
+      : botQuestionAtom(JSON.stringify([environmentId, requestId])),
+  );
+}
+
+const NO_INBOX_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false));
+
+/** Whether the inbox, which has the bots' questions, is about to come. */
+export function useBotQuestionsLoading(
+  environmentId: ScopedThreadRef["environmentId"],
+  wanted: boolean,
+): boolean {
+  const initial = useAtomValue(
+    wanted ? inboxEnvironment.list({ environmentId, input: {} }) : NO_INBOX_RESULT_ATOM,
+    AsyncResult.isInitial,
+  );
+  return useWithinLoadGrace(wanted && initial);
 }

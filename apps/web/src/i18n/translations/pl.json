@@ -12900,6 +12900,18 @@
       }
     ]
   ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przestali odpowiadać: ", ["names"]],
+        "many": ["Przestali odpowiadać: ", ["names"]],
+        "one": [["names"], " przestał odpowiadać"],
+        "other": ["Przestali odpowiadać: ", ["names"]]
+      }
+    ]
+  ],
   "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
   "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
   "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
@@ -12940,6 +12952,27 @@
       }
     ]
   ],
+  "c80cc4f1a88177d6": [["name"], " nie musi już odpowiadać"],
+  "93c8f1b882c278b7": ["Są nowe wieści od: ", ["name"]],
+  "60f2681ac069c95e": ["Nie wznowiono: ", ["name"]],
+  "9048022a56d6109e": "Nic nie wysłano",
+  "99b73cdaef7928d7": [["name"], " nie zostaje zatrzymany: późna odpowiedź i tak tu dotrze"],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak wieści od ", ["count"], " min"],
+        "many": ["Brak wieści od ", ["count"], " min"],
+        "one": ["Brak wieści od ", ["count"], " min"],
+        "other": ["Brak wieści od ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c3984379d666373b": ["Wznowiono: ", ["name"]],
+  "ee9d759f5a1d54a6": "Wznów",
+  "8f80085ed15f035d": ["Kontynuuj bez: ", ["name"]],
+  "42c173252dd453b3": "Kontynuuj bez niego",
   "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
   "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
   "17f925b37b929c9f": "Czeka na Twoją zgodę",
@@ -13241,6 +13274,7 @@
   "90fb00d7799dd2a1": "Prześlij",
   "41f80cd5e5ee9ff2": "Dalej",
   "5df4ae7aee07f400": "Następne pytanie",
+  "a26d6014a02d2283": "Wróć do proponowanych odpowiedzi",
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "2e34de0062311a6e": "Prześlij odpowiedź",
   "3f3fb47cac945d51": "Zatrzymywanie",
@@ -13248,6 +13282,7 @@
   "5274e0fdc6fa45c5": "Zatrzymywanie…",
   "54ecd49e45235577": "Przerwij",
   "b81daff902d87761": "Poprzednie pytanie",
+  "8f370de93bb74052": "Kontynuowano bez tej odpowiedzi. Jeśli nadejdzie później, pojawi się tutaj",
   "786e36352b17e2bf": "Poprzednie",
   "1c536540feb64924": "Zaktualizuj wiadomość w kolejce",
   "1649ccefd902d891": "Skompaktuj i wyślij",
@@ -16301,6 +16336,10 @@
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
+  "ca96203107244d9d": ["Odpowiedzi dla: ", ["name"], ": ", ["question"]],
+  "88ac0b8ff5a06eac": ["Twoja odpowiedź dla: ", ["name"]],
+  "2809aeaf6482b9b8": "Twoja odpowiedź",
+  "0efe255f0b681e79": ["Wyślij odpowiedź do: ", ["name"]],
   "4b572219b313cbf6": ["Uruchomiona przez ", ["item"]],
   "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
@@ -16608,6 +16647,7 @@
     "?"
   ],
   "e72fde0355deef79": "Wyślij odpowiedź",
+  "709c1330fdb69056": "Inna odpowiedź",
   "d7d74ac6a9f96f6a": "Zatrzymaj",
   "25f457f910ba96b7": "Zalecane",
   "7d40793b2ec54d9a": "Na to pytanie nie można już odpowiedzieć tutaj. Otwórz wątek, aby kontynuować.",
