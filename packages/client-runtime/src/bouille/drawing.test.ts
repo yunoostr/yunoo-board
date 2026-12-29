@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  ACCESSORY_SHAPES,
   BADGE_CIRCLE,
   BADGE_COUNT,
-  BADGE_CUTOUT,
   BADGE_SYMBOLS,
   badgeCount,
   SYMBOL_MIN_SIZE,
 } from "./drawing.ts";
+import { figureBadge } from "./figure.ts";
 
 const inBadge = (x: number, y: number) =>
   Math.hypot(x - BADGE_CIRCLE.cx, y - BADGE_CIRCLE.cy) < BADGE_CIRCLE.r;
@@ -16,7 +15,7 @@ const inBadge = (x: number, y: number) =>
 describe("bouille badge", () => {
   it("sits at the bottom right, cut out of the face by a 6-unit gap", () => {
     expect(BADGE_CIRCLE).toEqual({ cx: 79, cy: 79, r: 21 });
-    expect(BADGE_CUTOUT.circle).toEqual({ cx: 79, cy: 79, r: 27 });
+    expect(figureBadge(40).cutout).toEqual({ cx: 79, cy: 79, r: 27 });
     expect(SYMBOL_MIN_SIZE).toBe(20);
   });
 
@@ -47,10 +46,5 @@ describe("bouille badge", () => {
     expect(badgeCount("working", 3)).toBeNull();
     expect(badgeCount("error", 2)).toBe("2");
     expect(badgeCount("error", 0)).toBeNull();
-  });
-
-  it("holds the magnifier on the left, clear of the badge", () => {
-    expect(ACCESSORY_SHAPES.magnifier[0].props.d).toBe("M20 80 L8 92");
-    expect(ACCESSORY_SHAPES.magnifier[1].props).toMatchObject({ cx: 27, cy: 73 });
   });
 });
