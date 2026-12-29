@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage, providerFailureMessage } from "@yunoo/client-runtime/errors";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -38,6 +38,7 @@ import {
   turnItemOutputText,
 } from "@yunoo/client-runtime/work-log/item-detail";
 import {
+  feedRowOutcome,
   formatItemFullDetail,
   isContextCompactionActivityGroup,
   isContextHandoffActivityGroup,
@@ -83,7 +84,7 @@ import { Text, View } from "nitro-ui-renderer";
 import type { View as NativeView } from "nitro-ui-renderer/hybrids";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { copyText, openUrl } from "../../platform/native.ts";
+import { copyText } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { orchestrationEnvironment } from "../../state/orchestration.ts";
 import { projectEnvironment } from "../../state/projects.ts";
@@ -101,6 +102,9 @@ import {
 } from "./AssistantCitationSheet.tsx";
 import { ForkButton } from "./ForkButton.tsx";
 import { MessageMarkdown, useThreadLinkPress } from "./MessageMarkdown.tsx";
+import { answeredQuestion, QuestionExchange } from "./QuestionExchange.tsx";
+import { ReplyDeliverables, replyPartsOf } from "./ReplyDeliverables.tsx";
+import { RunOutcomeRow } from "./RunOutcomeRow.tsx";
 import { useLinkedThreadReach } from "./ThreadAgentsScreen.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { userMessageMarkdown } from "./userMessageText.ts";
@@ -127,6 +131,8 @@ import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSe
 export interface TimelineActions {
   readonly threadRef: ScopedThreadRef;
   readonly workspaceRoot: string | null;
+  /** Where replies name files from; null while files stay links, as on an older server. */
+  readonly deliverablesCwd: string | null;
   readonly canQuote: boolean;
   readonly onQuote: (citation: AssistantCitation) => void;
   readonly copyWorkRow: (
@@ -360,7 +366,12 @@ const WORK_READ_OUTER = { flexDirection: "row", alignItems: "center" } as const;
 const WORK_READ_ROW = { ...WORK_TOGGLE_ROW, flex: 1 } as const;
 const ACTIVITY_GROUP_CONT = { paddingLeft: 20, paddingRight: 16, paddingBottom: 0 } as const;
 const ACTIVITY_GROUP_END = { paddingLeft: 20, paddingRight: 16, paddingBottom: 4 } as const;
-const SENT_MESSAGE_OUTER = { paddingLeft: 16, paddingRight: 16, paddingBottom: 4 } as const;
+const SENT_MESSAGE_OUTER = {
+  paddingLeft: 16,
+  paddingRight: 16,
+  paddingBottom: 4,
+  gap: 8,
+} as const;
 
 interface TimelineThemeStyles {
   readonly userBubble: { readonly background: string; readonly cornerRadius: 20 };
@@ -613,7 +624,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   readonly foldLoadFailed: boolean | undefined;
 }) {
   const theme = useTheme();
-  const { threadRef, canQuote, onQuote } = useActions();
+  const { threadRef, canQuote, deliverablesCwd, onQuote } = useActions();
   const { message } = props.entry;
   const embedWidth = useTimelineEmbedWidth();
   const views = useState(() => new Map<string, NativeView>())[0];
@@ -627,6 +638,9 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   const attachments = message.attachments ?? [];
   const hasText = text.trim().length > 0;
   if (!hasText && attachments.length === 0) return null;
+  // Copying and quoting keep the whole reply.
+  const parts = replyPartsOf(message, text, message.streaming ? null : deliverablesCwd);
+  const reply = message.projectedItem;
   const { workFold } = props.entry;
   return (
     <View
@@ -634,12 +648,24 @@ const AssistantMessage = memo(function AssistantMessage(props: {
         props.showMeta || workFold !== undefined ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT
       }
     >
-      {hasText ? (
+      {parts.body.trim().length > 0 ? (
         <MessageMarkdown
           threadRef={threadRef}
-          text={text}
+          text={parts.body}
           streaming={message.streaming}
           variant="reply"
+        />
+      ) : null}
+      {parts.deliverables.length > 0 && deliverablesCwd !== null ? (
+        <ReplyDeliverables
+          threadRef={threadRef}
+          cwd={deliverablesCwd}
+          deliverables={parts.deliverables}
+          reply={
+            reply === undefined
+              ? null
+              : { sourceThreadId: reply.sourceThreadId, sourceItemId: reply.sourceItemId }
+          }
         />
       ) : null}
       {attachments.map((attachment) =>
@@ -1065,65 +1091,6 @@ function WorkRowDetail(props: {
   );
 }
 
-function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
-  const theme = useTheme();
-  const m = useMessages();
-  const { copyWorkRow } = useActions();
-  const item = props.row.projectedItem.item;
-  if (item.type !== "error") return null;
-  const warning = item.failure.class === "usage_limit";
-  const resetAt = item.failure.resetAt;
-  const resetTime = resetAt
-    ? `${shortDateTimeFormat().format(new Date(resetAt))} (${shortDateTimeFormat().resolvedOptions().timeZone})`
-    : null;
-  const label = warning
-    ? resetTime
-      ? m(msg`Usage limit reached. Retry after ${{ resetTime }}.`)
-      : m(msg("Usage limit reached."))
-    : props.row.summary;
-  const color = warning ? theme.warningForeground : theme.danger;
-  const verificationUrl = item.failure.verificationUrl;
-  const errorRow = (
-    <Pressable
-      onPress={() => {}}
-      onLongPress={() => copyWorkRow({ row: props.row, fetchedItem: null, isRead: false })}
-      layout={{ paddingTop: 4, paddingBottom: 4, gap: 2 }}
-    >
-      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View layout={{ width: 20 }}>
-          <Icon name="exclamationmark.circle" size={14} color={color} />
-        </View>
-        <Text fontSize={14} fontWeight="medium" color={color} layout={{ flex: 1 }}>
-          {label}
-        </Text>
-        <Text fontSize={12} color={theme.muted}>
-          {shortDateTimeFormat().format(new Date(props.row.createdAt))}
-        </Text>
-      </View>
-      {warning ? null : (
-        <Text fontSize={14} color={theme.foreground} layout={{ marginLeft: 26 }}>
-          {providerFailureMessage(item.failure, m)}
-        </Text>
-      )}
-    </Pressable>
-  );
-  return verificationUrl === undefined ? (
-    errorRow
-  ) : (
-    <View>
-      {errorRow}
-      <View layout={{ flexDirection: "row", marginLeft: 26, paddingTop: 6, paddingBottom: 4 }}>
-        <Button
-          label={m(msg("Verify Google account"))}
-          tone="secondary"
-          compact
-          onPress={() => openUrl(verificationUrl)}
-        />
-      </View>
-    </View>
-  );
-}
-
 /** Opens an agent's thread as its rows do: in the inspector where the layout has one, else pushed. */
 function useOpenAgentThread() {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
@@ -1184,7 +1151,6 @@ const WorkRow = memo(function WorkRow(props: {
   const item = row.projectedItem.item;
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
-  if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
   const tool = resolveWorkEntryToolPresentation(row.workEntry);
   // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
   const readTarget = threadReadTarget(item, threadRef.environmentId);
@@ -1570,10 +1536,35 @@ const ActivityGroup = memo(function ActivityGroup(props: {
 }) {
   const { entry } = props;
   const m = useMessages();
-  const { threadRef } = useActions();
+  const { copyWorkRow, threadRef, toggleRow } = useActions();
   const first = entry.activities[0];
   if (first === undefined) return null;
   const expanded = new Set(props.row.expandedRowIds);
+  const outcome = feedRowOutcome(entry);
+  if (outcome !== null) {
+    return (
+      <RunOutcomeRow
+        threadRef={threadRef}
+        activity={outcome}
+        nothingAbove={"nothingAbove" in entry && entry.nothingAbove === true}
+        expanded={expanded.has(outcome.id)}
+        formatTime={(iso) => shortDateTimeFormat().format(new Date(iso))}
+        onToggle={() => toggleRow(outcome.id)}
+        onCopy={() => copyWorkRow({ row: outcome, fetchedItem: null, isRead: false })}
+      />
+    );
+  }
+  const question = answeredQuestion(first);
+  if (question !== null) {
+    return (
+      <QuestionExchange
+        threadRef={threadRef}
+        item={question.item}
+        answer={question.answer}
+        time={formatMessageTime(question.activity.createdAt)}
+      />
+    );
+  }
   const item = first.projectedItem.item;
   if (isContextHandoffActivityGroup(entry)) {
     return (
@@ -1672,7 +1663,7 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
     case "activity-group":
       return <ActivityGroup row={props.row} entry={entry} />;
     case "sent-message":
-      return <SentMessageEntry text={entry.text} />;
+      return <SentMessageEntry entry={entry} />;
     case "viewed-images":
       return <ViewedImagesEntry images={entry.images} />;
     case "html-render":
@@ -1682,11 +1673,24 @@ function TimelineEntryContent(props: { readonly row: TimelineRow }) {
   }
 }
 
-function SentMessageEntry(props: { readonly text: string }) {
-  const { threadRef } = useActions();
+function SentMessageEntry(props: {
+  readonly entry: Extract<ArrangedFeedEntry, { type: "sent-message" }>;
+}) {
+  const { deliverablesCwd, threadRef } = useActions();
+  const parts = replyPartsOf(props.entry, props.entry.text, deliverablesCwd);
   return (
     <View layout={SENT_MESSAGE_OUTER}>
-      <MessageMarkdown threadRef={threadRef} text={props.text} variant="reply" />
+      {parts.body === "" ? null : (
+        <MessageMarkdown threadRef={threadRef} text={parts.body} variant="reply" />
+      )}
+      {parts.deliverables.length > 0 && deliverablesCwd !== null ? (
+        <ReplyDeliverables
+          threadRef={threadRef}
+          cwd={deliverablesCwd}
+          deliverables={parts.deliverables}
+          reply={null}
+        />
+      ) : null}
     </View>
   );
 }

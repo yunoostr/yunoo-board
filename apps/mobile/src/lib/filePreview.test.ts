@@ -357,7 +357,18 @@ vi.mock("../features/layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: false } }),
 }));
 vi.mock("../features/threads/thread-workflow-opening", () => ({ useWorkflowOpening: () => null }));
-vi.mock("../features/threads/useFileChipShare", () => ({ useFileChipShare: () => vi.fn() }));
+vi.mock("../features/threads/useFileChipShare", () => ({
+  useFileChipShare: () => vi.fn(),
+  useFileShare: () => vi.fn(),
+}));
+vi.mock("../features/threads/ThreadReplyDeliverables", () => ({
+  replyPartsOf: (_row: object, text: string) => ({ body: text, deliverables: [] }),
+  ThreadReplyDeliverables: () => null,
+}));
+vi.mock("../features/threads/ThreadOutcomeRow", () => ({
+  NO_RESUME: { runId: null, busy: false, onResume: () => {} },
+  ThreadOutcomeRow: () => null,
+}));
 vi.mock("../features/threads/ZoomableImagePressable", async () => {
   const { Pressable } = await import("react-native");
   return { ZoomableImagePressable: Pressable };

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import { isPendingUserInputOptionSelected } from "@yunoo/client-runtime/state/pending-user-input";
 import {
   approvalTextParts,
@@ -8,11 +9,13 @@ import {
   pushHooksApprovalRows,
   type ThreadPendingApproval,
   type ThreadPendingUserInput,
+  type ThreadUserInputQuestion,
 } from "@yunoo/client-runtime/state/thread-requests";
 import { buildPendingUserInputAnswers } from "@yunoo/client-runtime/state/pending-user-input";
 import type { ProviderApprovalOption, ScopedThreadRef } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { msg, plural, part as gtPart } from "gt-i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, ScrollViewContent, Text, TextInput, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -279,9 +282,12 @@ function ApprovalTextScroll(props: { readonly text: string }) {
   );
 }
 
+/** Long enough to see which option took the tap, as on web. */
+const OPTION_SEND_DELAY_MS = 200;
+
 /**
- * apps/mobile's PendingUserInputCard: the agent's questions with their options and a written
- * answer, collapsible to a bar so the thread stays readable while the user thinks.
+ * apps/mobile's PendingUserInputCard: what the agent asks, over the composer. A single choice goes
+ * with one tap. It folds to a bar so the thread stays readable while the user thinks.
  */
 export function PendingUserInputCard(props: {
   readonly threadRef: ScopedThreadRef;
@@ -292,14 +298,51 @@ export function PendingUserInputCard(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const { request } = props;
+  const { request, threadRef } = props;
+  const { questions } = request;
   const [collapsed, setCollapsed] = useState(false);
-  const drafts = userInputDrafts(useAtomValue(userInputDraftsAtom), props.threadRef, request);
+  const drafts = userInputDrafts(useAtomValue(userInputDraftsAtom), threadRef, request);
   const responding = useAtomValue(respondingRequestsAtom)[request.requestId] === true;
-  const answers = buildPendingUserInputAnswers(request.questions, drafts);
+  const answers = buildPendingUserInputAnswers(questions, drafts);
   const canRespond = request.responseCapability !== "not_resumable";
   const disabled = !canRespond || responding;
-  const count = request.questions.length;
+  const canSubmit = props.canOperate && !disabled;
+  const parts = userInputQuestionParts(questions);
+  const onlyQuestion = questions.length === 1 ? questions[0] : undefined;
+  // One choice among several is the whole answer: the tap sends it.
+  const tapSends =
+    onlyQuestion !== undefined &&
+    onlyQuestion.multiSelect !== true &&
+    onlyQuestion.options.length > 0;
+  // The user's own words go with the button beside them, unless choices have to go with them.
+  const fieldSends =
+    onlyQuestion !== undefined &&
+    onlyQuestion.multiSelect !== true &&
+    onlyQuestion.allowCustomAnswer !== false;
+  const showsSubmit = !fieldSends && !(tapSends && onlyQuestion?.required !== false);
+  const optionSend = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelOptionSend = () => {
+    if (optionSend.current !== null) clearTimeout(optionSend.current);
+    optionSend.current = null;
+  };
+  // Drops a tapped option's pending send when its question goes away; the card is keyed by request.
+  useEffect(
+    () => () => {
+      if (optionSend.current !== null) clearTimeout(optionSend.current);
+      optionSend.current = null;
+    },
+    [],
+  );
+  const submit = () => {
+    cancelOptionSend();
+    void submitUserInput(threadRef, request);
+  };
+  const selectOption = (question: ThreadUserInputQuestion, value: string) => {
+    if (disabled) return;
+    cancelOptionSend();
+    selectUserInputOption(threadRef, request, question, value);
+    if (tapSends && canSubmit) optionSend.current = setTimeout(submit, OPTION_SEND_DELAY_MS);
+  };
   const stop =
     props.onStop === null ? null : (
       <Pressable
@@ -332,13 +375,15 @@ export function PendingUserInputCard(props: {
           onPress={() => setCollapsed(false)}
           layout={{ flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8 }}
         >
-          <Eyebrow>{m(msg("User input needed"))}</Eyebrow>
-          <Text fontSize={12} color={theme.muted}>
-            {m(
-              msg`${plural({ count }, { one: gtPart`${{ count }} question`, other: gtPart`${{ count }} questions` })}`,
-            )}
+          <Text
+            fontSize={14}
+            fontWeight="medium"
+            color={theme.foreground}
+            numberOfLines={1}
+            layout={{ flex: 1 }}
+          >
+            {markdownExcerpt(parts.questions[0]?.title ?? "")}
           </Text>
-          <View layout={{ flex: 1 }} />
           <Icon name="chevron.up" size={12} color={theme.iconSubtle} />
         </Pressable>
         {stop}
@@ -348,39 +393,47 @@ export function PendingUserInputCard(props: {
 
   return (
     <Card>
-      <View layout={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-        <Pressable
-          onPress={() => setCollapsed(true)}
-          layout={{ flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 8 }}
-        >
-          <View layout={{ flex: 1, gap: 10 }}>
-            <Eyebrow>{m(msg("User input needed"))}</Eyebrow>
-            <Text fontSize={18} fontWeight="bold" color={theme.foreground}>
-              {m(msg("Fill in the pending answers"))}
-            </Text>
-          </View>
-          <View
-            layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
-            style={{ background: theme.subtleStrong, cornerRadius: 16 }}
-          >
-            <Icon name="chevron.down" size={13} color={theme.iconSubtle} />
-          </View>
-        </Pressable>
-        {stop}
-      </View>
       {canRespond ? null : (
         <Text fontSize={14} lineHeight={20} color={theme.muted}>
           {m(NO_LONGER_AVAILABLE)}
         </Text>
       )}
-      {request.questions.map((question) => {
+      {questions.map((question, index) => {
         const draft = drafts[question.id];
+        // As in the inbox: the question in large type, the context before it small, once.
+        const part = parts.questions[index];
+        const contexts = [index === 0 ? parts.context : null, part?.context ?? null];
         return (
-          <View key={question.id} layout={{ gap: 8, paddingTop: 4 }}>
-            <Text fontSize={12} fontWeight="bold" color={theme.muted}>
-              {question.header.toUpperCase()}
-            </Text>
-            <MessageMarkdown threadRef={props.threadRef} text={question.question} />
+          <View key={question.id} layout={{ gap: 10, paddingTop: index === 0 ? 0 : 8 }}>
+            <View layout={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+              <View layout={{ flex: 1, minWidth: 0, gap: 4 }}>
+                {contexts.map((context) =>
+                  context === null ? null : (
+                    <MessageMarkdown
+                      key={context}
+                      threadRef={threadRef}
+                      text={context}
+                      variant="context"
+                    />
+                  ),
+                )}
+                <MessageMarkdown
+                  threadRef={threadRef}
+                  text={part?.title ?? question.question}
+                  variant="title"
+                />
+              </View>
+              {index === 0 ? (
+                <Pressable
+                  onPress={() => setCollapsed(true)}
+                  layout={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
+                  style={{ background: theme.subtleStrong, cornerRadius: 18 }}
+                >
+                  <Icon name="chevron.down" size={13} color={theme.iconSubtle} />
+                </Pressable>
+              ) : null}
+              {index === 0 ? stop : null}
+            </View>
             <View layout={{ gap: 8 }}>
               {question.options.map((option) => {
                 const value = option.value ?? option.label.trim();
@@ -390,41 +443,59 @@ export function PendingUserInputCard(props: {
                 return (
                   <View key={value} layout={{ gap: 6 }}>
                     <Pressable
-                      onPress={() => {
-                        if (!disabled)
-                          selectUserInputOption(props.threadRef, request, question, value);
-                      }}
+                      onPress={() => selectOption(question, value)}
                       layout={{
                         minHeight: 48,
-                        gap: 2,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
                         paddingLeft: 14,
                         paddingRight: 14,
-                        paddingTop: 12,
-                        paddingBottom: 12,
+                        paddingTop: 10,
+                        paddingBottom: 10,
                         borderWidth: 1,
                       }}
                       style={{
                         background: selected ? `${theme.primary}1a` : theme.inputBackground,
                         cornerRadius: 16,
                         borderColor: selected ? theme.primary : theme.border,
+                        opacity: responding ? 0.5 : 1,
                       }}
                     >
-                      <Text
-                        fontSize={14}
-                        fontWeight="bold"
-                        color={selected ? theme.foreground : theme.secondary}
-                      >
-                        {option.label}
-                      </Text>
-                      {description ? (
-                        <Text fontSize={14} lineHeight={20} color={theme.muted}>
-                          {description}
-                        </Text>
+                      {question.multiSelect ? (
+                        <View
+                          layout={{
+                            width: 20,
+                            height: 20,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            borderWidth: 1,
+                          }}
+                          style={{
+                            cornerRadius: 6,
+                            borderColor: selected ? theme.primary : theme.tertiary,
+                            ...(selected ? { background: theme.primary } : {}),
+                          }}
+                        >
+                          {selected ? (
+                            <Icon name="checkmark" size={12} color={theme.primaryForeground} />
+                          ) : null}
+                        </View>
                       ) : null}
+                      <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text fontSize={16} fontWeight="medium" color={theme.foreground}>
+                          {option.label}
+                        </Text>
+                        {description ? (
+                          <Text fontSize={14} lineHeight={20} color={theme.muted}>
+                            {description}
+                          </Text>
+                        ) : null}
+                      </View>
                     </Pressable>
                     {option.preview ? (
                       <View layout={{ paddingLeft: 14, paddingRight: 14 }}>
-                        <MessageMarkdown threadRef={props.threadRef} text={option.preview} />
+                        <MessageMarkdown threadRef={threadRef} text={option.preview} />
                       </View>
                     ) : null}
                   </View>
@@ -432,47 +503,83 @@ export function PendingUserInputCard(props: {
               })}
             </View>
             {question.allowCustomAnswer !== false ? (
-              <TextInput
-                multiline
-                defaultValue={draft?.customAnswer ?? ""}
-                placeholder={m(msg("Or type a custom answer"))}
-                onTextChanged={(change) =>
-                  setUserInputCustomAnswer(props.threadRef, request, question, change.text)
-                }
-                layout={{
-                  minHeight: 48,
-                  maxHeight: 140,
-                  height: undefined,
-                  paddingLeft: 14,
-                  paddingRight: 14,
-                  paddingTop: 12,
-                  paddingBottom: 12,
-                  borderWidth: 1,
-                }}
-                style={{
-                  background: theme.inputBackground,
-                  cornerRadius: 16,
-                  borderColor: theme.inputBorder,
-                }}
-              />
+              <View layout={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
+                <TextInput
+                  multiline
+                  defaultValue={draft?.customAnswer ?? ""}
+                  placeholder={
+                    question.options.length > 0
+                      ? m(msg("Or answer in your own words"))
+                      : m(msg("Type your answer"))
+                  }
+                  onTextChanged={(change) => {
+                    cancelOptionSend();
+                    setUserInputCustomAnswer(threadRef, request, question, change.text);
+                  }}
+                  layout={{
+                    flex: 1,
+                    minHeight: 48,
+                    maxHeight: 140,
+                    height: undefined,
+                    paddingLeft: 14,
+                    paddingRight: 14,
+                    paddingTop: 12,
+                    paddingBottom: 12,
+                    borderWidth: 1,
+                  }}
+                  style={{
+                    background: theme.inputBackground,
+                    cornerRadius: 16,
+                    borderColor: theme.inputBorder,
+                  }}
+                />
+                {fieldSends ? (
+                  <Pressable
+                    onPress={() => {
+                      if (canSubmit && answers !== null) submit();
+                    }}
+                    layout={{
+                      width: 48,
+                      height: 48,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                    style={{
+                      background:
+                        canSubmit && answers !== null ? theme.primary : theme.subtleStrong,
+                      cornerRadius: 24,
+                    }}
+                  >
+                    <Icon
+                      name="arrow.up"
+                      size={18}
+                      color={
+                        canSubmit && answers !== null ? theme.primaryForeground : theme.iconSubtle
+                      }
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
         );
       })}
-      <Button
-        label={m(msg("Submit answers"))}
-        fullWidth
-        tone={answers ? "primary" : "secondary"}
-        disabled={!props.canOperate || disabled || answers === null}
-        onPress={() => void submitUserInput(props.threadRef, request)}
-      />
+      {showsSubmit ? (
+        <Button
+          label={questions.length > 1 ? m(msg("Submit answers")) : m(msg("Submit answer"))}
+          fullWidth
+          tone={answers ? "primary" : "secondary"}
+          disabled={!canSubmit || answers === null}
+          onPress={submit}
+        />
+      ) : null}
       {request.dismissible ? (
         <Button
-          label={m(msg("Dismiss without answering"))}
+          label={m(msg("Dismiss question without answering"))}
           tone="text"
           fullWidth
           disabled={responding}
-          onPress={() => void dismissUserInput(props.threadRef, request)}
+          onPress={() => void dismissUserInput(threadRef, request)}
         />
       ) : null}
       {props.canOperate ? null : (

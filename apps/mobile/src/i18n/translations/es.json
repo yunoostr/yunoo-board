@@ -3497,6 +3497,7 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Se ejecuta por sí solo"],
   "5de8bd442d1af980": "Trabajo",
   "43d4ed1d0f0b2b36": "Abrir el principal",
+  "eaf3beb8101eccd9": "Nada seleccionado",
   "79439ef13d052933": "Cola en pausa",
   "9df6e76c54408bf3": "Reanudar la cola",
   "5ac735f4140f3a07": ["No se pudo enviar el mensaje en cola. ", ["reason"]],
@@ -3520,6 +3521,40 @@
       }
     ]
   ],
+  "6f86d724a774c65b": "Este dispositivo no tiene permiso para leer archivos",
+  "9f6c627aabca2197": "Archivo no encontrado",
+  "dd1a34acb69c9739": "Está fuera del proyecto, por lo que no se puede abrir desde aquí",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
+  "6d55f7af5d5b5d2c": "Abrir",
+  "6c21fae5090b910a": "comprobaciones superadas",
+  "f68f4552c9fb80dc": "comprobaciones fallidas",
+  "a06eaf5986e223f2": "comprobaciones en curso",
+  "2071e8853f14eb31": "abierta",
+  "e05d21c55f164198": "borrador",
+  "f2f39aa9e6e2816d": "fusionada",
+  "7677de21a6966d57": "cerrada",
+  "097873d204a07603": [
+    [
+      "term",
+      "select",
+      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"]
+  ],
+  "4bb41c5c2ba63eee": [
+    [
+      "term",
+      "select",
+      { "cr": "Solicitud de cambios", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"],
+    ", ",
+    ["state"]
+  ],
+  "0082887708dcd391": "Revisar",
+  "1b641f2cae80d86a": "Abrir",
   "00c7d74fcc606d43": "El proceso del proveedor de esta solicitud ya no está disponible. Interrumpe o reinicia la ejecución para continuar.",
   "47e42d183b693f86": "Permitir una vez",
   "24f078c46b1fd531": "Permitir en la sesión",
@@ -3537,21 +3572,11 @@
     " El texto termina con:"
   ],
   "1da0581ed9634ac7": "Esta conexión no puede responder a aprobaciones.",
-  "c7fbdfe4a3bb4ac9": "Se necesita una respuesta del usuario",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " pregunta"],
-        "other": [["count"], " preguntas"]
-      }
-    ]
-  ],
-  "dbee4a379a014b98": "Completa las respuestas pendientes",
-  "ae12c2b2be63ee1b": "O escribe una respuesta personalizada",
+  "6537e5361e1a3b8b": "O responde con tus propias palabras",
+  "f0974c4ebb196184": "Escribe tu respuesta",
   "3e6dabf84db3ba18": "Enviar respuestas",
-  "fab1b6c87b210073": "Descartar sin responder",
+  "2e34de0062311a6e": "Enviar respuesta",
+  "2b5e43938bc6c7cf": "Descartar la pregunta sin responder",
   "c6fddc4b4b84daae": "Esta conexión no puede enviar respuestas.",
   "2cbc00fbd0a5f4eb": "¿Detener el flujo de trabajo?",
   "db2eeccf47a34fa3": "¿Detener el agente?",
@@ -3750,6 +3775,8 @@
   ],
   "1879b8ed43369156": "Se alcanzó el límite de uso.",
   "8657b4fbc05cc08e": "Verificar cuenta de Google",
+  "9fa95c01db322e2c": "Ocultar el detalle",
+  "1f525c10b7bb9745": "Ver el detalle",
   "6000c9d9d237a5f1": "Introduce una ruta del espacio de trabajo",
   "0cd7bc65f49511c7": "Plan guardado en el espacio de trabajo",
   "63dd1b5421a581ed": "No se pudo guardar el plan",
@@ -4662,6 +4689,17 @@
   "fdd298e5952bda51": "Responde a la pregunta para editar los mensajes en cola",
   "efe351f7ec99eea8": "No se pudo leer esta respuesta.",
   "15dd6ee655517763": "No se pudo reanudar la lectura.",
+  "49c0b3dbdb117aa1": "Texto",
+  "51e81f3498050b5e": "Documento",
+  "d11e7e7945d53843": "Hoja de cálculo",
+  "d9ee6bc55737dc8f": "Presentación",
+  "19a62b09a683d309": "Imagen",
+  "b81295fea9233ab2": "Vídeo",
+  "49e6829e0b44c180": "Audio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Página web",
+  "b2eb9d6b9208a206": "Archivo comprimido",
+  "eade691ca9025c33": "Archivo",
   "84207cfdd492fd97": "Contexto, sin código",
   "ea21c65daf87e2cb": "Escribe un nombre para esta vista.",
   "e904762129dd1de6": ["Usa ", ["max"], " caracteres como máximo."],
@@ -7254,6 +7292,8 @@
   "f1b60a28c714227b": "Este navegador no puede decodificar la transmisión de Android (WebCodecs no disponible).",
   "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
   "b23b0ab12fb065a9": "Esta pregunta ya se ha respondido.",
+  "cf08e690c050c0af": "No se pudo enviar la respuesta del usuario.",
+  "23461ee9ffbb6b52": "No se pudo descartar la pregunta.",
   "bf4ef3248071d711": "Esta pregunta ya no espera respuesta.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
@@ -8178,6 +8218,23 @@
       }
     ]
   ],
+  "8127882f7c3499e4": "No se pudo preparar el espacio de trabajo.",
+  "ccfe28d433fd45e1": "El agente no recibió el mensaje.",
+  "b150e1209f088631": "Yunoo no pudo confirmar tu respuesta.",
+  "352659bd08f0e96c": "Es posible que no haya llegado al agente. Si el trabajo sigue bloqueado, detenlo y da tu respuesta en un mensaje.",
+  "cee8f362dea21749": "Es posible que el agente ya haya recibido el mensaje. Comprueba qué está hecho antes de volver a pedirlo.",
+  "9eed48a3c839f614": "Lo anterior se conserva.",
+  "270eda326d025891": "El agente no pudo iniciarse.",
+  "3d2c6947e78e3511": "El mensaje es demasiado largo.",
+  "dcc491762da46352": "El agente no lo recibió. Acórtalo y vuelve a enviarlo.",
+  "14c0cbb3e2ce388d": "Es posible que algunas acciones ya se hayan realizado: compruébalas antes de volver a pedirlo.",
+  "a5f7dd80d97fed26": "Lo anterior se conserva. Es posible que algunas acciones ya se hayan realizado: compruébalas antes de volver a pedirlo.",
+  "00cf11df248a5b30": "El trabajo se detuvo por un error.",
+  "a26bb6198c530a8c": "Se produjo un error durante el trabajo.",
+  "16a2f951f7665fe3": "Trabajo detenido a petición tuya",
+  "3ff74838baf5ae82": "Trabajo detenido por el proveedor",
+  "589434ff20ec4bc5": "Trabajo detenido antes de empezar",
+  "e4f46012f240c38b": "Trabajo detenido",
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
@@ -13878,46 +13935,8 @@
   "a5060e6a344b5097": "El proceso del proveedor de esta solicitud ya no está disponible. Interrumpe o reinicia la ejecución para continuar.",
   "72eea7fa7943b0d7": "Esta conexión no puede responder a aprobaciones.",
   "87b0fa38f9b4a6f9": "Detener",
-  "6f4adb92c63e4dd7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Expandir la entrada del usuario, ", ["count"], " pregunta"],
-        "other": ["Expandir la entrada del usuario, ", ["count"], " preguntas"]
-      }
-    ]
-  ],
-  "14e81fc5c0d311d9": "Contraer la entrada del usuario",
-  "4a498d0b15b91d52": "Se necesita una respuesta del usuario",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " pregunta"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " preguntas"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Completa las respuestas pendientes",
+  "6c11f1262e9345cf": "Mostrar la pregunta y sus opciones",
+  "8d81f55316b149aa": "Ocultar la pregunta y sus opciones",
   "545e67cafc32dc6b": "Esta conexión no puede enviar respuestas.",
   "24072b0c95f5549b": [
     "Clonando ",
@@ -14073,6 +14092,8 @@
   "2ef0a0cae25e2ffd": "Cola en pausa",
   "62180f6d3648fd2f": "No hay mensajes esperando en esta cola.",
   "d506b798402041ab": "Enviar ahora",
+  "85d2ab5b7dcc911f": ["Compartir ", ["name"]],
+  "e990e77c26149ed6": ["Revisar ", ["title"]],
   "93588122692ad0be": "Abriendo hilo…",
   "8f8642c009bcb299": [["environment"], " está desactivado"],
   "25d88defe97b83fd": "Actívalo para abrir este hilo.",
@@ -14301,8 +14322,9 @@
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agente gestionado por el proveedor",
   "dcdf040dcbb09692": "Reintentar la preparación del espacio de trabajo",
-  "63023e9894d35df8": [["summary"], ": ", ["message"]],
   "7d74a624fd65f8a2": "Mantén pulsado para copiar.",
+  "a6d47df469ab9603": "Ocultar el detalle",
+  "9f633753d8a31220": "Ver el detalle",
   "5bc8a1e94c73fec7": [["preview"], ", falló la llamada a la herramienta"],
   "8c619cae0c6c6a08": [["preview"], ", sesión iniciada"],
   "366f45c9a43941f7": "Abre el hilo de este agente. Mantén pulsado para copiar.",

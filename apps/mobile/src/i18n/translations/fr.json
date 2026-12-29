@@ -3507,6 +3507,7 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · S’exécute de manière autonome"],
   "5de8bd442d1af980": "Travail",
   "43d4ed1d0f0b2b36": "Ouvrir le parent",
+  "eaf3beb8101eccd9": "Aucun choix",
   "79439ef13d052933": "File d’attente en pause",
   "9df6e76c54408bf3": "Reprendre la file d’attente",
   "5ac735f4140f3a07": ["Impossible d’envoyer le message en file d’attente. ", ["reason"]],
@@ -3530,6 +3531,40 @@
       }
     ]
   ],
+  "6f86d724a774c65b": "Cet appareil n’a pas le droit de lire les fichiers",
+  "9f6c627aabca2197": "Fichier introuvable",
+  "dd1a34acb69c9739": "Hors du projet : ce fichier ne peut pas être ouvert d’ici",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
+  "6d55f7af5d5b5d2c": "Ouvrir",
+  "6c21fae5090b910a": "vérifications réussies",
+  "f68f4552c9fb80dc": "vérifications en échec",
+  "a06eaf5986e223f2": "vérifications en cours",
+  "2071e8853f14eb31": "ouverte",
+  "e05d21c55f164198": "brouillon",
+  "f2f39aa9e6e2816d": "fusionnée",
+  "7677de21a6966d57": "fermée",
+  "097873d204a07603": [
+    [
+      "term",
+      "select",
+      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"]
+  ],
+  "4bb41c5c2ba63eee": [
+    [
+      "term",
+      "select",
+      { "cr": "Demande de modification", "mr": "Merge request", "other": "Pull request" }
+    ],
+    " #",
+    ["number"],
+    ", ",
+    ["state"]
+  ],
+  "0082887708dcd391": "Relire",
+  "1b641f2cae80d86a": "Ouvrir",
   "00c7d74fcc606d43": "Le processus du fournisseur pour cette demande n’est plus disponible. Interrompez ou redémarrez l’exécution pour continuer.",
   "47e42d183b693f86": "Autoriser une fois",
   "24f078c46b1fd531": "Autoriser pour la session",
@@ -3547,21 +3582,11 @@
     " Le texte se termine par :"
   ],
   "1da0581ed9634ac7": "Cette connexion ne peut pas répondre aux approbations.",
-  "c7fbdfe4a3bb4ac9": "Réponse requise",
-  "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " question"],
-        "other": [["count"], " questions"]
-      }
-    ]
-  ],
-  "dbee4a379a014b98": "Complétez les réponses en attente",
-  "ae12c2b2be63ee1b": "Ou saisissez une réponse personnalisée",
+  "6537e5361e1a3b8b": "Ou répondez avec vos mots",
+  "f0974c4ebb196184": "Saisissez votre réponse",
   "3e6dabf84db3ba18": "Envoyer les réponses",
-  "fab1b6c87b210073": "Ignorer sans répondre",
+  "2e34de0062311a6e": "Envoyer la réponse",
+  "2b5e43938bc6c7cf": "Ignorer la question sans répondre",
   "c6fddc4b4b84daae": "Cette connexion ne peut pas envoyer de réponses.",
   "2cbc00fbd0a5f4eb": "Arrêter le workflow ?",
   "db2eeccf47a34fa3": "Arrêter l’agent ?",
@@ -3756,6 +3781,8 @@
   "6c7a46304d5a10a9": ["Limite d’utilisation atteinte. Réessayez après ", ["resetTime"], "."],
   "1879b8ed43369156": "Limite d’utilisation atteinte.",
   "8657b4fbc05cc08e": "Vérifier le compte Google",
+  "9fa95c01db322e2c": "Masquer le détail",
+  "1f525c10b7bb9745": "Voir le détail",
   "6000c9d9d237a5f1": "Saisissez un chemin d’espace de travail",
   "0cd7bc65f49511c7": "Plan enregistré dans l’espace de travail",
   "63dd1b5421a581ed": "Impossible d’enregistrer le plan",
@@ -4681,6 +4708,17 @@
   "fdd298e5952bda51": "Répondez à la question pour modifier les messages en file d’attente",
   "efe351f7ec99eea8": "Impossible de lire cette réponse.",
   "15dd6ee655517763": "Impossible de reprendre la lecture.",
+  "49c0b3dbdb117aa1": "Texte",
+  "51e81f3498050b5e": "Document",
+  "d11e7e7945d53843": "Tableur",
+  "d9ee6bc55737dc8f": "Présentation",
+  "19a62b09a683d309": "Image",
+  "b81295fea9233ab2": "Vidéo",
+  "49e6829e0b44c180": "Son",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Page web",
+  "b2eb9d6b9208a206": "Fichier compressé",
+  "eade691ca9025c33": "Fichier",
   "84207cfdd492fd97": "Contexte, sans code",
   "ea21c65daf87e2cb": "Saisissez un nom pour cette vue.",
   "e904762129dd1de6": ["Utilisez ", ["max"], " caractères au maximum."],
@@ -7273,6 +7311,8 @@
   "f1b60a28c714227b": "Ce navigateur ne peut pas décoder le flux Android (WebCodecs indisponible).",
   "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "b23b0ab12fb065a9": "Cette question a déjà reçu une réponse.",
+  "cf08e690c050c0af": "Échec de l’envoi de la réponse.",
+  "23461ee9ffbb6b52": "Échec de l’abandon de la question.",
   "bf4ef3248071d711": "Cette question n’attend plus de réponse.",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
@@ -8197,6 +8237,23 @@
       }
     ]
   ],
+  "8127882f7c3499e4": "L’espace de travail n’a pas pu être préparé.",
+  "ccfe28d433fd45e1": "L’agent n’a pas reçu le message.",
+  "b150e1209f088631": "Yunoo n’a pas pu confirmer votre réponse.",
+  "352659bd08f0e96c": "Elle n’est peut-être pas arrivée à l’agent. Si le travail reste bloqué, arrêtez-le et donnez votre réponse dans un message.",
+  "cee8f362dea21749": "L’agent a peut-être déjà reçu le message. Vérifiez ce qui est fait avant de redemander.",
+  "9eed48a3c839f614": "Ce qui est au-dessus est conservé.",
+  "270eda326d025891": "L’agent n’a pas pu démarrer.",
+  "3d2c6947e78e3511": "Le message est trop long.",
+  "dcc491762da46352": "L’agent ne l’a pas reçu. Raccourcissez-le et renvoyez-le.",
+  "14c0cbb3e2ce388d": "Certaines actions sont peut-être déjà faites : vérifiez-les avant de redemander.",
+  "a5f7dd80d97fed26": "Ce qui est au-dessus est conservé. Certaines actions sont peut-être déjà faites : vérifiez-les avant de redemander.",
+  "00cf11df248a5b30": "Le travail s’est arrêté à cause d’une erreur.",
+  "a26bb6198c530a8c": "Une erreur est survenue pendant le travail.",
+  "16a2f951f7665fe3": "Travail arrêté à votre demande",
+  "3ff74838baf5ae82": "Travail arrêté par le fournisseur",
+  "589434ff20ec4bc5": "Travail arrêté avant d’avoir commencé",
+  "e4f46012f240c38b": "Travail arrêté",
   "e9425ec49c42b470": "Réflexion",
   "547f96861c267f10": "Fichier lu",
   "7e2c9d593ebbeb07": [["path"], " et ", ["count"], " de plus"],
@@ -13933,46 +13990,8 @@
   "a5060e6a344b5097": "Le processus du fournisseur pour cette demande n’est plus disponible. Interrompez ou redémarrez l’exécution pour continuer.",
   "72eea7fa7943b0d7": "Cette connexion ne peut pas répondre aux approbations.",
   "87b0fa38f9b4a6f9": "Arrêter",
-  "6f4adb92c63e4dd7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Développer la saisie demandée, ", ["count"], " question"],
-        "other": ["Développer la saisie demandée, ", ["count"], " questions"]
-      }
-    ]
-  ],
-  "14e81fc5c0d311d9": "Réduire la saisie demandée",
-  "4a498d0b15b91d52": "Réponse requise",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " question"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " questions"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Complétez les réponses en attente",
+  "6c11f1262e9345cf": "Afficher la question et ses options",
+  "8d81f55316b149aa": "Masquer la question et ses options",
   "545e67cafc32dc6b": "Cette connexion ne peut pas envoyer de réponses.",
   "24072b0c95f5549b": [
     "Clonage de ",
@@ -14128,6 +14147,8 @@
   "2ef0a0cae25e2ffd": "File d’attente en pause",
   "62180f6d3648fd2f": "Aucun message en attente dans cette file.",
   "d506b798402041ab": "Envoyer maintenant",
+  "85d2ab5b7dcc911f": ["Partager ", ["name"]],
+  "e990e77c26149ed6": ["Relire ", ["title"]],
   "93588122692ad0be": "Ouverture du fil…",
   "8f8642c009bcb299": [["environment"], " est désactivé"],
   "25d88defe97b83fd": "Activez-le pour ouvrir ce fil.",
@@ -14359,8 +14380,9 @@
   "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agent géré par le fournisseur",
   "dcdf040dcbb09692": "Relancer la préparation de l’espace de travail",
-  "63023e9894d35df8": [["summary"], " : ", ["message"]],
   "7d74a624fd65f8a2": "Appuyez longuement pour copier.",
+  "a6d47df469ab9603": "Masquer le détail",
+  "9f633753d8a31220": "Voir le détail",
   "5bc8a1e94c73fec7": [["preview"], ", échec de l’appel d’outil"],
   "8c619cae0c6c6a08": [["preview"], ", connecté"],
   "366f45c9a43941f7": "Ouvre le fil de cet agent. Appuyez longuement pour copier.",

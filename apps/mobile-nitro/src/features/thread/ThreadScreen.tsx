@@ -56,7 +56,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import {
@@ -162,6 +162,8 @@ import {
   isRunFoldLoadFailed,
 } from "./runFoldExpansion.ts";
 import { threadStreamHaptics } from "./threadStreamHaptics.ts";
+import { replyPartsOf } from "./ReplyDeliverables.tsx";
+import { ThreadResumeContext } from "./RunOutcomeRow.tsx";
 import {
   LoadEarlier,
   type TimelineActions,
@@ -342,6 +344,7 @@ function useSyncingMessages(threadRef: ScopedThreadRef, hasDetail: boolean) {
 
 export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspectorPreviewProps }) {
   const theme = useTheme();
+  const m = useMessages();
   const insets = useSafeArea("bottom");
   const contentSides = useThreadContentInsets();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
@@ -444,11 +447,30 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const missingWorkspace = useMissingWorkspace(shell);
   const resume = async () => {
     if (missingWorkspace !== null) return;
-    await resumeThreadRun(
+    const result = await resumeThreadRun(
       threadRef,
       appAtomRegistry.get(composerSettingsAtom(threadRef)).modelSelection ?? null,
     );
+    if (result?._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    void showAlert(
+      m(msg("Could not resume thread")),
+      errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
+    );
   };
+  const resumeRef = useRef(resume);
+  useLayoutEffect(() => {
+    resumeRef.current = resume;
+  });
+  const resumableRunId =
+    runControls.canResume && missingWorkspace === null ? runControls.resumableRunId : null;
+  const threadResume = useMemo(
+    () => ({
+      runId: resumableRunId,
+      busy: runControls.resuming,
+      onResume: () => void resumeRef.current(),
+    }),
+    [resumableRunId, runControls.resuming],
+  );
 
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const projectId = shell?.projectId ?? thread?.projection.thread.projectId ?? null;
@@ -508,6 +530,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const hostPressure = useThreadHostPressureNote(environmentId, threadId);
 
   const { cwd } = useThreadWorkspace(threadRef);
+  // Until the server has said what it can do, take it that it can: a reopened conversation would
+  // otherwise show links first and move once the rows replace them.
+  const listsReplyFiles = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config === null || config.environment.capabilities.workspaceFileDownloads === true,
+  );
+  const deliverablesCwd = listsReplyFiles ? cwd : null;
   const activeInspectorMode: ThreadInspectorMode = (() => {
     if (chosenInspectorMode !== null) {
       if (chosenInspectorMode === "files" && cwd === null) return "git";
@@ -614,7 +643,6 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     if (canUseInspectorColumn) toggleInspectorMode("agents");
     else navigation.push("ThreadAgents", threadRef);
   };
-  const m = useMessages();
   const hasDevin = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.availableEditors.includes("devin") === true,
@@ -1281,14 +1309,16 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           !entry.message.streaming &&
           entry.message.text.trim().length > 0
         ) {
-          prewarmMarkdown(entry.message.text, theme, m, {
+          const { body } = replyPartsOf(entry.message, entry.message.text, deliverablesCwd);
+          prewarmMarkdown(body, theme, m, {
             splitImages: true,
             width: embedWidth,
             variant: "reply",
           });
           prewarmed += 1;
         } else if (entry.type === "sent-message" && entry.text.trim().length > 0) {
-          prewarmMarkdown(entry.text, theme, m, {
+          const { body } = replyPartsOf(entry, entry.text, deliverablesCwd);
+          prewarmMarkdown(body, theme, m, {
             splitImages: true,
             width: embedWidth,
             variant: "reply",
@@ -1300,6 +1330,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   }, [
     activeWorkStartedAt,
     awaitingUser,
+    deliverablesCwd,
     embedWidth,
     expandedGroups,
     expandedRows,
@@ -1338,6 +1369,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     () => ({
       threadRef,
       workspaceRoot: cwd,
+      deliverablesCwd,
       canQuote,
       onQuote: (citation) => insertComposerCitation(threadRef, citation),
       copyWorkRow: (request, onCopied) => {
@@ -1377,7 +1409,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           input: { threadId },
         }),
     }),
-    [canQuote, cwd, environmentId, foldExpansion, threadId, threadRef],
+    [canQuote, cwd, deliverablesCwd, environmentId, foldExpansion, threadId, threadRef],
   );
 
   const timeline = useMemo(
@@ -1416,212 +1448,214 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       value={canUseInspectorColumn ? openInspectorPreview : null}
     >
       <TimelineContext.Provider value={actions}>
-        {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
-        {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
-        <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
-          <NavigationBar
-            minimization="automatic"
-            title={{
-              text: shell?.title ?? params.title,
-              // A running git action shows here, like apps/mobile's progress toast.
-              subtitle:
-                gitMenu.busy ??
-                (syncingMessages
-                  ? m(msg("Syncing messages…"))
-                  : environmentLabel !== undefined
-                    ? `${projectTitle} · ${environmentLabel}`
-                    : projectTitle),
-            }}
-            {...(inspectorPreview !== undefined
-              ? {}
-              : {
-                  menus: [
-                    {
-                      id: "git",
-                      title: gitMenu.title,
-                      icon: "point.topleft.down.curvedto.point.bottomright.up",
-                      items: [...gitMenu.items, ...threadMenuItems],
-                    },
-                    ...(terminalMenuItems.length === 0
-                      ? []
-                      : [
-                          {
-                            id: "terminal",
-                            title: m(msg("Terminal")),
-                            icon: "terminal",
-                            items: terminalMenuItems,
-                          },
-                        ]),
-                  ],
-                })}
-            {...(headerActions.length === 0
-              ? {}
-              : {
-                  actions: {
-                    items: headerActions,
-                    onSelect: (id) => {
-                      if (id === "back-to-agents") {
-                        inspectorPreview?.onBackToAgents?.();
-                      } else if (id === "maximize") {
-                        inspectorPreview?.onMaximize();
-                      } else if (id === "agents") {
-                        openAgents();
-                      } else if (id === "host-pressure" && hostPressure !== null) {
-                        showThreadHostPressureNote(hostPressure);
-                      } else if (id === "devices") {
-                        openDevicePreview();
-                      } else if (id === "browser") {
-                        openBrowserPreview();
-                      } else if (id === "git") {
-                        if (canUseInspector) toggleInspectorMode("git");
-                        else navigation.push("GitOverview", { environmentId, threadId });
-                      } else if (id === "terminal") {
-                        if (canUseInspectorColumn) toggleInspectorMode("terminal");
-                        else navigation.push("ThreadTerminal", { environmentId, threadId });
-                      } else if (id === "inspector") {
-                        toggleInspectorMode(activeInspectorMode);
-                      } else if (canUseInspector) {
-                        toggleInspectorMode("files");
-                      } else {
-                        navigation.push("ThreadFiles", { environmentId, threadId });
-                      }
-                    },
-                  },
-                })}
-          />
-          {timeline}
-          {items.length === 0 &&
-          !preparingWorktree &&
-          worktreeSetupProps === null &&
-          activeWorkStartedAt === null &&
-          !historyLoading &&
-          !hasMoreHistory ? (
-            <EmptyThreadPlaceholder left={contentSides.left} right={contentSides.right} />
-          ) : null}
-          {inspectorPreview === undefined ? (
-            <ThreadBrowserFloat
-              environmentId={environmentId}
-              threadId={threadId}
-              enabled={serverBrowserEnabled}
-              onOpen={openBrowserPreview}
-            />
-          ) : null}
-          {isProviderSubagent && shell ? (
-            <View
-              layout={{
-                position: "absolute",
-                left: contentSides.left + 12,
-                right: contentSides.right + 12,
-                bottom: insets.bottom + 8,
-                gap: 6,
+        <ThreadResumeContext.Provider value={threadResume}>
+          {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
+          {/* Native keyboard avoidance: the composer (last child) rides the keyboard, the list gains inset. */}
+          <KeyboardInset anchorsToEnd layout={{ flex: 1 }} style={{ background: theme.screen }}>
+            <NavigationBar
+              minimization="automatic"
+              title={{
+                text: shell?.title ?? params.title,
+                // A running git action shows here, like apps/mobile's progress toast.
+                subtitle:
+                  gitMenu.busy ??
+                  (syncingMessages
+                    ? m(msg("Syncing messages…"))
+                    : environmentLabel !== undefined
+                      ? `${projectTitle} · ${environmentLabel}`
+                      : projectTitle),
               }}
-            >
-              <ThreadHandoffCard thread={shell} />
-              <ChildThreadApprovals threadRef={threadRef} />
-              <ProviderSubagentBar
-                provider={providerSubagentProvider}
-                modelLabel={
-                  providerSubagentModel?.name ?? formatModelSlugName(shell.modelSelection.model)
-                }
-                effortLabel={formatModelSelectionEffort(
-                  shell.modelSelection,
-                  providerSubagentProvider?.models,
-                )}
-                status={providerSubagentStatus}
-                inspect={
-                  providerSubagentProvider?.driver === "antigravity"
-                    ? { environmentId, threadId }
-                    : null
-                }
-                onOpenParent={
-                  shell.lineage.parentThreadId === null
-                    ? null
-                    : () =>
-                        navigation.push("Thread", {
-                          environmentId,
-                          threadId: shell.lineage.parentThreadId!,
-                          title: "",
-                          subtitle: "",
-                        })
+              {...(inspectorPreview !== undefined
+                ? {}
+                : {
+                    menus: [
+                      {
+                        id: "git",
+                        title: gitMenu.title,
+                        icon: "point.topleft.down.curvedto.point.bottomright.up",
+                        items: [...gitMenu.items, ...threadMenuItems],
+                      },
+                      ...(terminalMenuItems.length === 0
+                        ? []
+                        : [
+                            {
+                              id: "terminal",
+                              title: m(msg("Terminal")),
+                              icon: "terminal",
+                              items: terminalMenuItems,
+                            },
+                          ]),
+                    ],
+                  })}
+              {...(headerActions.length === 0
+                ? {}
+                : {
+                    actions: {
+                      items: headerActions,
+                      onSelect: (id) => {
+                        if (id === "back-to-agents") {
+                          inspectorPreview?.onBackToAgents?.();
+                        } else if (id === "maximize") {
+                          inspectorPreview?.onMaximize();
+                        } else if (id === "agents") {
+                          openAgents();
+                        } else if (id === "host-pressure" && hostPressure !== null) {
+                          showThreadHostPressureNote(hostPressure);
+                        } else if (id === "devices") {
+                          openDevicePreview();
+                        } else if (id === "browser") {
+                          openBrowserPreview();
+                        } else if (id === "git") {
+                          if (canUseInspector) toggleInspectorMode("git");
+                          else navigation.push("GitOverview", { environmentId, threadId });
+                        } else if (id === "terminal") {
+                          if (canUseInspectorColumn) toggleInspectorMode("terminal");
+                          else navigation.push("ThreadTerminal", { environmentId, threadId });
+                        } else if (id === "inspector") {
+                          toggleInspectorMode(activeInspectorMode);
+                        } else if (canUseInspector) {
+                          toggleInspectorMode("files");
+                        } else {
+                          navigation.push("ThreadFiles", { environmentId, threadId });
+                        }
+                      },
+                    },
+                  })}
+            />
+            {timeline}
+            {items.length === 0 &&
+            !preparingWorktree &&
+            worktreeSetupProps === null &&
+            activeWorkStartedAt === null &&
+            !historyLoading &&
+            !hasMoreHistory ? (
+              <EmptyThreadPlaceholder left={contentSides.left} right={contentSides.right} />
+            ) : null}
+            {inspectorPreview === undefined ? (
+              <ThreadBrowserFloat
+                environmentId={environmentId}
+                threadId={threadId}
+                enabled={serverBrowserEnabled}
+                onOpen={openBrowserPreview}
+              />
+            ) : null}
+            {isProviderSubagent && shell ? (
+              <View
+                layout={{
+                  position: "absolute",
+                  left: contentSides.left + 12,
+                  right: contentSides.right + 12,
+                  bottom: insets.bottom + 8,
+                  gap: 6,
+                }}
+              >
+                <ThreadHandoffCard thread={shell} />
+                <ChildThreadApprovals threadRef={threadRef} />
+                <ProviderSubagentBar
+                  provider={providerSubagentProvider}
+                  modelLabel={
+                    providerSubagentModel?.name ?? formatModelSlugName(shell.modelSelection.model)
+                  }
+                  effortLabel={formatModelSelectionEffort(
+                    shell.modelSelection,
+                    providerSubagentProvider?.models,
+                  )}
+                  status={providerSubagentStatus}
+                  inspect={
+                    providerSubagentProvider?.driver === "antigravity"
+                      ? { environmentId, threadId }
+                      : null
+                  }
+                  onOpenParent={
+                    shell.lineage.parentThreadId === null
+                      ? null
+                      : () =>
+                          navigation.push("Thread", {
+                            environmentId,
+                            threadId: shell.lineage.parentThreadId!,
+                            title: "",
+                            subtitle: "",
+                          })
+                  }
+                />
+              </View>
+            ) : handoffClosesComposer && shell ? (
+              <View
+                layout={{
+                  position: "absolute",
+                  left: contentSides.left + 12,
+                  right: contentSides.right + 12,
+                  bottom: insets.bottom + 8,
+                  gap: 6,
+                }}
+              >
+                <ThreadHandoffCard thread={shell} />
+              </View>
+            ) : (
+              <Composer
+                threadRef={threadRef}
+                bottomInset={insets.bottom}
+                workspaceMissing={missingWorkspace !== null}
+                run={{
+                  controls: runControls,
+                  approvals: userInput === null ? (requests?.approvals ?? []) : [],
+                  onStop: stop,
+                  onResume: resume,
+                }}
+                accessory={
+                  <>
+                    {shell && missingWorkspace ? (
+                      <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
+                    ) : null}
+                    {shell ? <ThreadHandoffCard thread={shell} /> : null}
+                    {shell ? (
+                      <UsageLimitRecoveryCard
+                        key={shell.latestRun?.runId}
+                        thread={shell}
+                        environmentId={environmentId}
+                      />
+                    ) : null}
+                    <ChildThreadApprovals threadRef={threadRef} />
+                    <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
+                    <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
+                    <ThreadInlineWorkflowCards threadRef={threadRef} />
+                    <ThreadStatusPills
+                      threadRef={threadRef}
+                      queuedCount={runControls.queuedCount}
+                      onOpenAgents={
+                        canUseInspectorColumn ? () => toggleInspectorMode("agents") : undefined
+                      }
+                    />
+                    <PendingReviewComments
+                      threadRef={threadRef}
+                      onOpenReview={() =>
+                        canUseInspectorColumn
+                          ? openInspectorMode("review")
+                          : navigation.push("ThreadReview", { environmentId, threadId })
+                      }
+                    />
+                    {approval ? (
+                      <PendingApprovalCard
+                        key={approval.requestId}
+                        threadRef={threadRef}
+                        approval={approval}
+                        canOperate={canOperate}
+                      />
+                    ) : userInput ? (
+                      <PendingUserInputCard
+                        key={userInput.requestId}
+                        threadRef={threadRef}
+                        request={userInput}
+                        canOperate={canOperate}
+                        onStop={runControls.interruptibleRunId === null ? null : stop}
+                      />
+                    ) : null}
+                  </>
                 }
               />
-            </View>
-          ) : handoffClosesComposer && shell ? (
-            <View
-              layout={{
-                position: "absolute",
-                left: contentSides.left + 12,
-                right: contentSides.right + 12,
-                bottom: insets.bottom + 8,
-                gap: 6,
-              }}
-            >
-              <ThreadHandoffCard thread={shell} />
-            </View>
-          ) : (
-            <Composer
-              threadRef={threadRef}
-              bottomInset={insets.bottom}
-              workspaceMissing={missingWorkspace !== null}
-              run={{
-                controls: runControls,
-                approvals: userInput === null ? (requests?.approvals ?? []) : [],
-                onStop: stop,
-                onResume: resume,
-              }}
-              accessory={
-                <>
-                  {shell && missingWorkspace ? (
-                    <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
-                  ) : null}
-                  {shell ? <ThreadHandoffCard thread={shell} /> : null}
-                  {shell ? (
-                    <UsageLimitRecoveryCard
-                      key={shell.latestRun?.runId}
-                      thread={shell}
-                      environmentId={environmentId}
-                    />
-                  ) : null}
-                  <ChildThreadApprovals threadRef={threadRef} />
-                  <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
-                  <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
-                  <ThreadInlineWorkflowCards threadRef={threadRef} />
-                  <ThreadStatusPills
-                    threadRef={threadRef}
-                    queuedCount={runControls.queuedCount}
-                    onOpenAgents={
-                      canUseInspectorColumn ? () => toggleInspectorMode("agents") : undefined
-                    }
-                  />
-                  <PendingReviewComments
-                    threadRef={threadRef}
-                    onOpenReview={() =>
-                      canUseInspectorColumn
-                        ? openInspectorMode("review")
-                        : navigation.push("ThreadReview", { environmentId, threadId })
-                    }
-                  />
-                  {approval ? (
-                    <PendingApprovalCard
-                      key={approval.requestId}
-                      threadRef={threadRef}
-                      approval={approval}
-                      canOperate={canOperate}
-                    />
-                  ) : userInput ? (
-                    <PendingUserInputCard
-                      key={userInput.requestId}
-                      threadRef={threadRef}
-                      request={userInput}
-                      canOperate={canOperate}
-                      onStop={runControls.interruptibleRunId === null ? null : stop}
-                    />
-                  ) : null}
-                </>
-              }
-            />
-          )}
-        </KeyboardInset>
+            )}
+          </KeyboardInset>
+        </ThreadResumeContext.Provider>
       </TimelineContext.Provider>
     </ThreadInspectorPreviewContext.Provider>
   );
