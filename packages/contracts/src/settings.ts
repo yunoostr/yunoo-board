@@ -1413,6 +1413,44 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+/** Why cleanup keeps a worktree, as a code so clients can say it in the user's language. */
+export const WorktreeKeptReason = Schema.Literals([
+  "unsent-work",
+  "unsaved-changes",
+  "unfinished-operation",
+  "in-use",
+  "unchecked",
+]);
+export type WorktreeKeptReason = typeof WorktreeKeptReason.Type;
+export const WorktreeUsage = Schema.Struct({
+  status: Schema.Literals(["measuring", "ready", "failed"]),
+  count: Schema.Number,
+  /** How many of them `bytes` covers so far. */
+  measuredCount: Schema.Number,
+  bytes: Schema.Number,
+  /** What turning on cleanup of merged pull requests would remove. */
+  reclaimable: Schema.Struct({ count: Schema.Number, bytes: Schema.Number }),
+  /** Finished worktrees cleanup leaves alone. One still being worked on is only in `count`. */
+  kept: Schema.Array(
+    Schema.Struct({
+      threadId: ThreadId,
+      threadTitle: Schema.String,
+      projectTitle: Schema.String,
+      reason: WorktreeKeptReason,
+      bytes: Schema.NullOr(Schema.Number),
+    }),
+  ),
+  /** The last cleanup that removed something. */
+  lastCleanup: Schema.NullOr(
+    Schema.Struct({
+      finishedAt: Schema.String,
+      removed: Schema.Number,
+      bytesFreed: Schema.Number,
+    }),
+  ),
+});
+export type WorktreeUsage = typeof WorktreeUsage.Type;
+
 export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
