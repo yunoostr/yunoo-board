@@ -3340,6 +3340,7 @@ export const layerWsRpc = (
         [WS_METHODS.appsSignIn]: (input) => appSignIns.start(input),
         [WS_METHODS.appsCancelSignIn]: ({ id }) => appSignIns.cancel(id),
         [WS_METHODS.appsDisconnect]: (input) => appSignIns.disconnect(input),
+        [WS_METHODS.appsOwnApp]: ({ app }) => appSignIns.ownApp(app),
         [WS_METHODS.composioStatus]: () => composioConnection.status,
         [WS_METHODS.composioSetKey]: (input) => composioConnection.setKey(input),
         [WS_METHODS.composioDisconnect]: () => composioConnection.disconnect,

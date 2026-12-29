@@ -60,5 +60,12 @@ export function createAppEnvironmentAtoms<R, E>(
       label: "environment-data:apps:disconnect",
       tag: WS_METHODS.appsDisconnect,
     }),
+    /** What the person's own app takes: read at each opening, as its codes may be given meanwhile. */
+    ownApp: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:own-app",
+      tag: WS_METHODS.appsOwnApp,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
+    }),
   };
 }

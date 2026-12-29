@@ -9,6 +9,7 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
+  AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
@@ -936,6 +937,7 @@ export const WS_METHODS = {
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
   appsDisconnect: "apps.disconnect",
+  appsOwnApp: "apps.ownApp",
   botsStartSkillDraft: "bots.startSkillDraft",
   composioStatus: "composio.status",
   composioSetKey: "composio.setKey",
@@ -3358,6 +3360,13 @@ const WsAppsCancelSignInRpc = Rpc.make(WS_METHODS.appsCancelSignIn, {
   error: EnvironmentAuthorizationError,
 });
 
+/** What an app that takes the person's own app at its provider asks for. */
+const WsAppsOwnAppRpc = Rpc.make(WS_METHODS.appsOwnApp, {
+  payload: AppActionsInput,
+  success: AppOwnApp,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
 const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
   payload: AppDisconnectInput,
   success: AppDisconnectResult,
@@ -3908,6 +3917,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,
   WsAppsDisconnectRpc,
+  WsAppsOwnAppRpc,
   WsBotsStartSkillDraftRpc,
   WsComposioStatusRpc,
   WsComposioSetKeyRpc,

@@ -27267,19 +27267,28 @@
   "d9bbae9c095891a3": "Sprawdź połączenie",
   "fc761c897452637a": "Co mogą robić Twoje boty",
   "62c129c37a743b9e": "Zapis",
-  "3af18e4767c8b47e": "Co Twoje boty będą mogły robić",
-  "a270238312017011": [
-    "Połączenie z ",
+  "51b3fb5e9bc904a2": "Zanim połączysz",
+  "4f7ed62079e62bf4": [
+    "Composio nie ma własnej aplikacji dla ",
     {
       "i": 1,
       "v": "v"
     },
-    " wymaga własnej aplikacji utworzonej w ",
+    ": potrzebna jest Twoja. Utwórz ją na stronie ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo jeszcze tego nie potrafi."
+    ", wklej tutaj jej kody, a potem połącz konto. Zajmie to około dziesięciu minut."
+  ],
+  "3af18e4767c8b47e": "Co Twoje boty będą mogły robić",
+  "e82e26d27d6c26b0": [
+    "Wymaga własnej aplikacji ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", około dziesięciu minut"
   ],
   "56a3cbd075436cae": [
     "Yunoo nie potrafi jeszcze połączyć ",
@@ -27298,6 +27307,7 @@
   "752419dfcabfdebf": "Połączenie",
   "19136c85ca51bb7a": "Przez Composio",
   "4becd79164b1033f": "W Yunoo",
+  "25f6548bb059cb8e": "Przez Composio, z własną aplikacją",
   "e07f60e53b10008d": "Dokąd trafiają dane",
   "d79c6ae094b8088e": ["Przez serwery Composio, a potem do ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Bezpośrednio do ", { "i": 1, "v": "v" }, "."],
@@ -27326,6 +27336,22 @@
   "7ffdac6a3cb79f02": "Dokończ w przeglądarce",
   "fc73a1b7a81a0aa6": "Sprawdzanie w Composio, czy logowanie zostało ukończone",
   "a93f44f6e6fec7c9": "Otwórz ponownie",
+  "0641f6cc4d790114": [
+    "Jeśli ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pokazuje błąd zamiast prosić o zgodę, prawdopodobnie Client ID lub adres powrotny jest nieprawidłowy."
+  ],
+  "7859d98da1c23347": [
+    "Composio nie udało się połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Jeśli wyrażono zgodę, prawdopodobnie Client secret jest nieprawidłowy: skopiuj go ponownie."
+  ],
   "fc1a663e4e087467": "Nie udało się anulować logowania. Spróbuj ponownie.",
   "a51671349f12b007": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie połączone, a żaden bot go nie otrzyma.",
   "45195b8a23b1ce46": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie ponownie połączone.",
@@ -27338,6 +27364,7 @@
     },
     ". Możesz zacząć od nowa."
   ],
+  "272b7a16efd349d0": "Zmień kody",
   "068e9c7ab3731e51": [
     "Połącz ",
     {
@@ -27350,6 +27377,7 @@
   "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
   "324157100f7c34d8": "Composio nie odpowiada: ta lista może być nieaktualna.",
   "f1455034c3e1204d": "Composio nie odpowiada, więc botom niczego nie odebrano. Spróbuj ponownie.",
+  "468be410e1c5517c": "Wraz z tym kontem usuwane są też kody Twojej aplikacji. Sprawdź ponownie, co tracisz, zanim potwierdzisz.",
   "3d546027d4f0d69c": "Boty używające tego konta się zmieniły. Sprawdź je ponownie przed potwierdzeniem.",
   "4154e8499dba3920": "Żaden bot nie używa tego konta.",
   "1a04dbd673096ad6": [
@@ -27393,6 +27421,79 @@
     },
     " może nadal pokazywać Composio wśród dozwolonych usług: możesz je tam usunąć."
   ],
+  "b20aced047127771": [
+    "Wraz z ostatnim kontem ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z Composio usuwane są też kody Twojej aplikacji: aby połączyć się ponownie, trzeba będzie je wkleić."
+  ],
+  "2c98e97f51566164": ["Wklej ", ["label"]],
+  "fd421a11e5acb8cd": ["To dwa razy ten sam kod. Skopiuj ponownie ", ["label"], "."],
+  "bac1679c01072315": "Skopiowano adres",
+  "b5d0749eb7ad2c12": "Kopiuj adres",
+  "2f07cd392188697e": "Nie udało się skopiować adresu. Zaznacz go i skopiuj samodzielnie.",
+  "d6441e1cc462d5d1": [
+    "Utwórz aplikację na stronie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", w części dla deweloperów."
+  ],
+  "5122c341c754a375": "Przewodnik Composio",
+  "6c36a9077f731544": [
+    "Utwórz aplikację w portalu deweloperskim ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Otwórz portal",
+  "84a003856d4abc51": "W ustawieniach logowania wybierz „Read and write” i typ „Web App”, a potem dodaj adres powrotny Composio:",
+  "eba3e47ab958b0ed": "W jej ustawieniach dodaj adres powrotny Composio:",
+  "8d053a924a58a270": [
+    "Twoja aplikacja ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio nadal ma kody Twojej aplikacji ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": nie trzeba ich ponownie wklejać."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce wiedzieć, kto prosi o dostęp: utwórz aplikację na swoje nazwisko, a potem wklej jej kody."
+  ],
+  "712a2b7ac0c81d23": [
+    "Odczytywanie, czego wymaga ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "661549e91ca9d974": [
+    "Nie udało się odczytać, czego wymaga ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "ea82c9406afca477": "Wklej inne kody",
+  "25e09cab9ed66d30": "Skopiuj tutaj jej kody.",
+  "e8805b0a1728fd00": "Composio przechowuje te kody, aby łączyć Twoje konto. Yunoo ich nie przechowuje i żaden bot ich nie widzi.",
   "e38e344d3e6c2a50": "Wiadomości i e-mail",
   "db4e678f89a1d5d1": "Dokumenty i pliki",
   "d938f3fa5039d3b3": "Sprzedaż i klienci",
@@ -27409,6 +27510,16 @@
   "1a9e42f5c5cf1962": "Konto jest znów połączone, a boty zachowały dostęp.",
   "cc44173ff59dec0f": "Aplikacje są wyłączone na tym komputerze.",
   "c56c3389a69caa51": ["Yunoo nie potrafi jeszcze połączyć ", ["name"], "."],
+  "e14751185248a7c7": [
+    "Composio nie ma już kodów Twojej aplikacji ",
+    ["name"],
+    ". Wklej je ponownie."
+  ],
+  "0187df066a7c447c": [
+    "Composio nie przyjmuje tych kodów. Skopiuj je ponownie w całości ze swojej aplikacji ",
+    ["name"],
+    "."
+  ],
   "45632f8265e765e3": "W międzyczasie to konto połączono ponownie lub rozłączono.",
   "d7c606d24d4c2c54": "Twoje zgłoszenia: czytanie, tworzenie, komentowanie",
   "62bde3cb0ea09086": "Twoje repozytoria, pull requesty i zgłoszenia",
