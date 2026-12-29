@@ -1,12 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { BotId, ThreadId } from "@yunoo/contracts";
+import { BotId } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -75,43 +73,3 @@ it.effect("lists every right, with those that wait for a bot that cannot be read
     ),
   );
 });
-
-it.effect("traces a call before it ends, keeps a month, and bounds the label", () =>
-  Effect.gen(function* () {
-    const access = yield* BotAppAccess.BotAppAccess;
-    const sql = yield* SqlClient.SqlClient;
-    const call = {
-      botId: HUGO,
-      threadId: ThreadId.make("thread-1"),
-      app: "gmail",
-      accountId: "ca_gmail_1",
-      tool: "GMAIL_FETCH_EMAILS",
-      kind: "read",
-      label: "x".repeat(200),
-    } satisfies BotAppAccess.AppCall;
-    const first = yield* access.begin(call);
-    const rows = yield* sql<{ result: string; label: string }>`SELECT result, label FROM app_calls`;
-    assert.deepStrictEqual(
-      rows.map((row) => row.result),
-      ["pending"],
-    );
-    assert.strictEqual(rows[0]?.label.length, 120);
-    yield* access.finish(first, "ok");
-
-    // On the last day of a long month, its first calls still count.
-    yield* TestClock.adjust("31 days");
-    yield* access.begin({ ...call, label: null });
-    assert.strictEqual(yield* access.callsSince(0), 2);
-
-    yield* TestClock.adjust("32 days");
-    yield* sql`DELETE FROM app_calls WHERE call_id <> ${first}`;
-    yield* access.begin({ ...call, label: null });
-    const left = yield* sql<{
-      call_id: string;
-      result: string;
-    }>`SELECT call_id, result FROM app_calls`;
-    assert.strictEqual(left.length, 1);
-    assert.notStrictEqual(left[0]?.call_id, first);
-    assert.strictEqual(left[0]?.result, "pending");
-  }).pipe(Effect.provide(layer)),
-);

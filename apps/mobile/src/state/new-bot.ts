@@ -1,11 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import type { BotLayout, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { useMessages } from "gt-react-native";
 import { useContext, useRef } from "react";
 
+import { isBotRefusal } from "./bot-refusal";
 import { botEnvironment } from "./bots";
 import {
   type BotCreationOption,
@@ -87,7 +86,6 @@ export function useBotGroups(environmentId: EnvironmentId | null): BotLayout["gr
  */
 export function useCreateBot(): (request: NewBotRequest) => Promise<NewBotOutcome> {
   const registry = useContext(RegistryContext);
-  const messages = useMessages();
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
   const setLayout = useAtomCommand(botEnvironment.setLayout, { reportFailure: false });
   const memory = useRef(newBotCreationMemory());
@@ -98,10 +96,7 @@ export function useCreateBot(): (request: NewBotRequest) => Promise<NewBotOutcom
           const created = await create({ environmentId, input });
           return created._tag === "Success"
             ? { status: "ok", id: created.value.id }
-            : {
-                status: "failed",
-                message: thrownErrorMessage(squashAtomCommandFailure(created), messages),
-              };
+            : { status: "failed", refused: isBotRefusal(squashAtomCommandFailure(created)) };
         },
         read: (environmentId) => registry.get(environmentBotsAtom(environmentId)),
         saveLayout: async (environmentId, layout) =>

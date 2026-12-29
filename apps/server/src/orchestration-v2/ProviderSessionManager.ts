@@ -72,6 +72,7 @@ import {
 } from "@yunoo/provider-core/server/mcpSession";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as McpGateway from "../mcp/McpGateway.ts";
+import { mcpServerHolder } from "../mcp/mcpServerAccess.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
   environmentReferenceNames,
@@ -696,6 +697,7 @@ export const layerWithOptions = (
           return yield* Effect.gen(function* () {
             const settings = yield* serverSettings.value.getSettings;
             const thread = yield* projectionStore.getThread(threadId);
+            const holder = yield* mcpServerHolder(settings, thread, bots);
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
@@ -717,7 +719,7 @@ export const layerWithOptions = (
                   // Project tool settings are keyed by id, so they apply without the project.
                   tools: yield* withEnvironmentReferences(
                     threadId,
-                    resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
+                    resolveAgentTools(settings, thread.projectId, holder, thread.toolOverrides),
                   ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools, skillsOff))),
                 };
             }
@@ -727,7 +729,7 @@ export const layerWithOptions = (
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
               tools: yield* withEnvironmentReferences(
                 threadId,
-                resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
+                resolveAgentTools(settings, thread.projectId, holder, thread.toolOverrides),
               ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools, skillsOff))),
             };
           }).pipe(

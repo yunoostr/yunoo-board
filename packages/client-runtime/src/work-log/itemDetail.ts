@@ -677,7 +677,8 @@ export function turnItemHasDetail(item: OrchestrationV2TurnItem): boolean {
     case "notification":
       return Boolean(item.detail?.trim()) || turnItemNeedsDetailFetch(item);
     case "system_notice":
-      return item.message.trim().length > 0;
+      // Its row says it all, in the app's language; the message is in the server's.
+      return !item.appCallChanged && item.message.trim().length > 0;
     case "error":
       return item.failure.message.trim().length > 0;
     case "proposed_plan":

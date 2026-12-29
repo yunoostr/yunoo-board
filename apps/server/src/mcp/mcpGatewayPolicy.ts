@@ -2,6 +2,7 @@ import type { ServerSettings, ThreadToolOverrides, ProjectId } from "@yunoo/cont
 
 import type { McpGatewayUpstream } from "./McpGateway.ts";
 import { REFERENCE } from "./mcpEnvironmentReferences.ts";
+import type { McpServerHolder } from "./mcpServerAccess.ts";
 import { resolveAgentTools } from "./resolveAgentTools.ts";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -60,12 +61,16 @@ export const gatewayStillAllows = (
     readonly projectId: ProjectId | null;
     readonly toolOverrides?: ThreadToolOverrides | undefined;
   } | null,
+  holder: McpServerHolder,
   upstream: McpGatewayUpstream,
 ): boolean => {
   if (!settings.mcpGatewayEnabled || thread === null) return false;
-  const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
-    (candidate) => candidate.name === upstream.name,
-  );
+  const server = resolveAgentTools(
+    settings,
+    thread.projectId,
+    holder,
+    thread.toolOverrides,
+  ).servers.find((candidate) => candidate.name === upstream.name);
   if (server?.transport.type !== "http") return false;
   // The whole effective configuration, secrets included: a rotated or removed header or client
   // secret ends the route just as a new address does, so a route never outlives its credentials.
@@ -81,12 +86,16 @@ export const gatewayStillAllows = (
 export const gatewayCandidate = (
   settings: ServerSettings,
   thread: Parameters<typeof gatewayStillAllows>[1],
+  holder: McpServerHolder,
   name: string,
 ): McpGatewayUpstream | undefined => {
   if (!settings.mcpGatewayEnabled || thread === null) return undefined;
-  const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
-    (candidate) => candidate.name === name,
-  );
+  const server = resolveAgentTools(
+    settings,
+    thread.projectId,
+    holder,
+    thread.toolOverrides,
+  ).servers.find((candidate) => candidate.name === name);
   return server?.transport.type === "http"
     ? { name: server.name, transport: server.transport }
     : undefined;

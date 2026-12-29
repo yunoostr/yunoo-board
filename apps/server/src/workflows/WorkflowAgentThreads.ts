@@ -31,6 +31,7 @@ import * as Schema from "effect/Schema";
 
 import { OrchestratorCommandRejectedError } from "../orchestration-v2/Orchestrator.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as AppCalls from "../composio/AppCalls.ts";
 import * as BotAppAccess from "../composio/BotAppAccess.ts";
 import * as ComposioClient from "../composio/ComposioClient.ts";
 import { botLaunch } from "../bots/botTask.ts";
@@ -236,6 +237,7 @@ export const makeUsesOf = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const bots = yield* Effect.serviceOption(Bots.Bots);
   const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
+  const appCalls = yield* Effect.serviceOption(AppCalls.AppCalls);
   const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
   const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
   const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
@@ -297,9 +299,9 @@ export const makeUsesOf = Effect.gen(function* () {
         turnItemTypes: ["dynamic_tool", "command_execution"],
       })
       .pipe(Effect.mapError(failed("Could not read the thread")));
-    const apps = Option.isNone(appAccess)
+    const apps = Option.isNone(appCalls)
       ? []
-      : yield* appAccess.value
+      : yield* appCalls.value
           .callsIn(threadId)
           .pipe(Effect.mapError(failed("Could not read the app calls")));
     const bot = Option.isNone(bots)

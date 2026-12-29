@@ -132,6 +132,7 @@ import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
 import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as SkillDrafts from "../src/bots/SkillDrafts.ts";
+import * as AppCalls from "../src/composio/AppCalls.ts";
 import * as AppSignIns from "../src/composio/AppSignIns.ts";
 import * as AtelierApps from "../src/composio/AtelierApps.ts";
 import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
@@ -141,6 +142,7 @@ import * as DesignFiles from "../src/design/DesignFiles.ts";
 import * as DesignGestures from "../src/design/DesignGestures.ts";
 import * as YunooIssues from "../src/issues/YunooIssues.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
+import * as McpServerTrial from "../src/mcp/McpServerTrial.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "../src/mcpApps/McpSignIn.ts";
 import * as OtlpEndpointCheck from "../src/observability/OtlpEndpointCheck.ts";
@@ -1115,6 +1117,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(ComposioConnection.ComposioConnection)({}),
         Layer.mock(SkillSync.SkillSync)({}),
         Layer.mock(AtelierApps.AtelierApps)({}),
+        Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
         Layer.mock(AppSignIns.AppSignIns)({}),
         Layer.mock(SkillGithub.SkillGithub)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
@@ -1411,6 +1414,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
         Layer.mock(IssueService.IssueService)({}),
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
+        Layer.mock(McpServerTrial.McpServerTrial)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
         Layer.mock(LinearWorkspaces.LinearWorkspaces)({}),

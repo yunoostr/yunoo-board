@@ -1495,7 +1495,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.equal(envVars(saved, "env")[0]?.value, "env-token");
         assert.equal(envVars(saved, "project")[0]?.value, "project-token");
 
-        // Neither the file nor a client sees them; plain values stay readable.
+        // Neither the file nor a client sees them, and no client sees a plain value either.
         const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
         assert.notInclude(raw, "env-token");
         assert.notInclude(raw, "project-token");
@@ -1504,7 +1504,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         });
         assert.deepEqual(envVars(forClient, "env"), [
           { name: "SUPABASE_ACCESS_TOKEN", value: "", sensitive: true, valueRedacted: true },
-          { name: "READ_ONLY", value: "true", sensitive: false },
+          { name: "READ_ONLY", value: "", sensitive: true, valueRedacted: true },
         ]);
         assert.equal(envVars(forClient, "project")[0]?.value, "");
 
@@ -1518,7 +1518,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             },
           },
         });
-        assert.equal(envVars(yield* serverSettings.getSettings, "env")[0]?.value, "env-token");
+        assert.deepEqual(envVars(yield* serverSettings.getSettings, "env"), [
+          {
+            name: "SUPABASE_ACCESS_TOKEN",
+            value: "env-token",
+            sensitive: true,
+            valueRedacted: true,
+          },
+          { name: "READ_ONLY", value: "true", sensitive: false },
+        ]);
 
         // Removing the environment server drops its secret, not the project's.
         const removed = yield* serverSettings.updateSettings({ mcpServers: { supabase: null } });

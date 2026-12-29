@@ -6,7 +6,9 @@ import {
   type ProjectId,
   type SecretRef,
   type ServerSettings,
+  type ServerSettingsError,
 } from "@yunoo/contracts";
+import { shownTransport } from "@yunoo/shared/shownMcpServer";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
@@ -45,48 +47,45 @@ export function preferences(settings: ServerSettings) {
 }
 type McpServerEntry = McpServerConfig | McpServerProjectOverride;
 
-/** MCP servers as `yunoo_mcp_servers_read` shows them: a secret only as `{ stored }`. */
+/** MCP servers as `yunoo_mcp_servers_read` shows them: with what may hold a secret hidden. */
 function mcpServersView(servers: { readonly [name: string]: McpServerEntry }) {
+  const shown = ({
+    sensitive,
+    value,
+    valueRedacted,
+  }: Pick<McpServerVariable, "sensitive" | "value" | "valueRedacted">) =>
+    sensitive || valueRedacted === true ? { stored: valueRedacted === true } : value;
   const values = (variables: ReadonlyArray<McpServerVariable>) =>
-    Object.fromEntries(
-      variables.map((variable) => [
-        variable.name,
-        variable.sensitive ? { stored: variable.value !== "" } : variable.value,
-      ]),
-    );
+    Object.fromEntries(variables.map((variable) => [variable.name, shown(variable)]));
   return {
     servers: Object.fromEntries(
-      Object.entries(servers).map(([name, { enabled, transport }]) => [
-        name,
-        transport === undefined
-          ? { enabled }
-          : transport.type === "stdio"
-            ? {
-                enabled,
-                command: transport.command,
-                args: transport.args,
-                env: values(transport.env),
-              }
-            : {
-                enabled,
-                url: transport.url,
-                headers: values(transport.headers),
-                ...(transport.oauth === undefined
-                  ? {}
-                  : {
-                      oauth: {
-                        clientId: transport.oauth.clientId,
-                        ...(transport.oauth.clientSecret === undefined
-                          ? {}
-                          : {
-                              clientSecret: transport.oauth.clientSecret.sensitive
-                                ? { stored: transport.oauth.clientSecret.value !== "" }
-                                : transport.oauth.clientSecret.value,
-                            }),
-                      },
-                    }),
-              },
-      ]),
+      Object.entries(servers).map(([name, { enabled, transport: saved }]) => {
+        if (saved === undefined) return [name, { enabled }];
+        const transport = shownTransport(saved);
+        if (transport.type === "stdio") {
+          const { args, command, env } = transport;
+          return [name, { enabled, command, args, env: values(env) }];
+        }
+        const { headers, oauth, url } = transport;
+        return [
+          name,
+          {
+            enabled,
+            url,
+            headers: values(headers),
+            ...(oauth === undefined
+              ? {}
+              : {
+                  oauth: {
+                    clientId: oauth.clientId,
+                    ...(oauth.clientSecret === undefined
+                      ? {}
+                      : { clientSecret: shown(oauth.clientSecret) }),
+                  },
+                }),
+          },
+        ];
+      }),
     ),
   };
 }
@@ -106,6 +105,12 @@ interface McpServerInput {
 }
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+/** `•••` came back where nothing saved goes there, as on a new server or another kind of address. */
+const notSaved = (error: ServerSettingsError) =>
+  error.operation === "write-hidden-value"
+    ? invalid("`•••` only stands for what is already saved there. Write this part in full.")
+    : unavailable();
 
 const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function* (
   server: McpServerInput,
@@ -133,7 +138,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
     transport !== undefined && (server.command !== undefined) === (transport.type === "stdio");
   const stored = new Set(
     (!sameTransport ? [] : transport.type === "stdio" ? transport.env : transport.headers).flatMap(
-      (variable) => (variable.sensitive && variable.value !== "" ? [variable.name] : []),
+      (variable) => (variable.value !== "" ? [variable.name] : []),
     ),
   );
   // Checked before any secretRef is used: each one is good for a single save.
@@ -148,9 +153,7 @@ const mcpServerConfig = Effect.fn("EnvironmentToolkit.mcpServerConfig")(function
   }
   const oauthSecret = server.oauth?.clientSecret;
   const storedOAuthSecret =
-    transport?.type === "http" &&
-    transport.oauth?.clientSecret?.sensitive === true &&
-    transport.oauth.clientSecret.value !== "";
+    transport?.type === "http" && (transport.oauth?.clientSecret?.value ?? "") !== "";
   if (oauthSecret !== undefined && typeof oauthSecret !== "string") {
     if ("stored" in oauthSecret && !storedOAuthSecret) {
       return yield* invalid("No OAuth client secret is stored for this server.");
@@ -359,7 +362,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
                 );
           const saved = yield* settings
             .updateProjectMcpServer(projectId, name, entry)
-            .pipe(Effect.mapError(unavailable));
+            .pipe(Effect.mapError(notSaved));
           return mcpServersView(saved.projectSettingsOverrides[projectId]?.mcpServers ?? {});
         }
         const config =
@@ -372,7 +375,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
             Effect.mapError((error) =>
               error._tag === "ProviderMcpSignInError"
                 ? new OrchestratorMcpFailure({ code: "orchestration_error", message: error.detail })
-                : unavailable(),
+                : notSaved(error),
             ),
           );
         return mcpServersView(saved.mcpServers);

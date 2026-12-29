@@ -4,13 +4,14 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { DraftInput } from "~/components/ui/draft-input";
+import { DraftInput, type DraftInputProps } from "~/components/ui/draft-input";
 import { Input } from "~/components/ui/input";
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";
 
 import { DESIGN_PRESETS } from "./designPresets";
 import { type DesignSize, rectOf } from "./designView";
 import { useDesignSize } from "./useDesignSize";
+import { useUnsentText } from "./useUnsentText";
 
 const LARGEST = 100_000;
 /** What was typed as a length, or null when it is none. Takes a decimal comma and spaces. */
@@ -117,6 +118,11 @@ function SideLetter({ side }: { readonly side: "width" | "height" }) {
   );
 }
 
+function FrameField({ onCommit, ...props }: Omit<DraftInputProps, "size">) {
+  const { field } = useUnsentText(onCommit);
+  return <DraftInput {...props} {...field} size="sm" onCommit={onCommit} />;
+}
+
 /** The name and the size of a frame. */
 export function FrameFields({
   frame,
@@ -133,14 +139,13 @@ export function FrameFields({
   return (
     // Another frame starts with fields of its own, never with what was being typed for this one.
     <div key={frame.id} className="flex flex-col gap-3 text-sm">
-      <DraftInput
-        size="sm"
+      <FrameField
         maxLength={200}
         disabled={disabled}
         aria-label={gt`Name`}
         value={typeof name === "string" ? name : ""}
         onCommit={(next) => {
-          if (next.trim() !== "") onChange({ name: next.trim() });
+          if (next.trim() !== "" && next.trim() !== name) onChange({ name: next.trim() });
         }}
       />
       <div className="flex items-center gap-2">
@@ -149,8 +154,7 @@ export function FrameFields({
             <InputGroupAddon>
               <SideLetter side={side} />
             </InputGroupAddon>
-            <DraftInput
-              size="sm"
+            <FrameField
               inputMode="decimal"
               disabled={disabled}
               aria-label={side === "width" ? gt`Width` : gt`Height`}
