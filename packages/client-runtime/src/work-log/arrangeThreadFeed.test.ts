@@ -182,6 +182,7 @@ function arrange(
     feed,
     latestRun,
     isWorking,
+    activeWorkStartedAt: isWorking ? at(0) : null,
     expandedRunIds,
     toolCallVisibility,
     hasBot: options.hasBot ?? false,
@@ -234,6 +235,13 @@ describe("a turn under way", () => {
       "live-status",
     ]);
     expect(live(rows).workExpanded).toBe(true);
+  });
+
+  it("keeps its timer in zen, until the turn ends", () => {
+    const zen = (latestRun: ThreadFeedLatestRun) =>
+      live(arrange(items, latestRun, { visibility: "zen" })).startedAt;
+    expect(zen(running("run-1"))).toBe(at(0));
+    expect(zen(running("run-1", { turnEnded: true }))).toBeNull();
   });
 
   it("offers nothing to open before the first step", () => {
@@ -386,6 +394,7 @@ describe("a settled turn", () => {
         feed,
         latestRun: done("run-1"),
         isWorking: false,
+        activeWorkStartedAt: null,
         expandedRunIds: new Set(),
         toolCallVisibility: "showAll",
         hasBot: false,
@@ -448,6 +457,31 @@ describe("a settled turn", () => {
       })),
     );
     expect(messageFoldRunId(feed, "answer", rows)).toBe("run-1:steer:steer");
+  });
+
+  it("carries its work on the reply of an imported turn, which has no run", () => {
+    const imported = [
+      ...items,
+      user("ask-2", 5, "run-1"),
+      command("third", 6, "run-1"),
+      reply("answer-2", 7, "run-1"),
+    ].map((item): OrchestrationV2TurnItem => ({ ...item, runId: null }));
+    const fold = RunId.make("runless:ask");
+    const rows = arrange(imported, done("run-9"));
+    expect(rows.map((row) => row.id)).toEqual(["ask", "answer", "ask-2", "answer-2"]);
+    expect(rows[1]).toMatchObject({ workFold: { runId: fold } });
+    expect(rows[3]).toMatchObject({ workFold: { runId: "runless:ask-2" } });
+    const opened = arrange(imported, done("run-9"), { expanded: [fold] });
+    expect(kinds(opened)).toEqual([
+      "message",
+      "message",
+      "activity-group",
+      "message",
+      "activity-group",
+      "message",
+      "message",
+    ]);
+    expect(opened[1]?.id).toBe("answer");
   });
 
   it("stays put while the next turn works", () => {

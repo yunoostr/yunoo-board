@@ -53,6 +53,7 @@ export interface ArrangeThreadFeedInput {
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly isWorking: boolean;
+  readonly activeWorkStartedAt: string | null;
   readonly expandedRunIds: ReadonlySet<RunId>;
   readonly toolCallVisibility: ToolCallVisibility;
   /** A bot's face keeps the last line even while a compaction's own divider says what runs. */
@@ -230,9 +231,14 @@ function arrangeLiveTurn(
   const { latestRun, toolCallVisibility } = input;
   const start = rows.findIndex((row) => row.type === "run-fold" && row.workingSince !== undefined);
   const working = rows[start];
-  const startedAt = working?.type === "run-fold" ? (working.workingSince ?? null) : null;
   const thinking = rows.find((row) => row.type === "thinking");
   const compaction = rows.find((row) => isRunningCompaction(row, latestRun?.runId));
+  // Zen has no working fold to read the start from, and its timer stops with the answer.
+  const zenStartedAt =
+    toolCallVisibility === "zen" && compaction === undefined && latestRun?.turnEnded !== true
+      ? input.activeWorkStartedAt
+      : null;
+  const startedAt = (working?.type === "run-fold" ? working.workingSince : null) ?? zenStartedAt;
   // A bare `/compact` turn is its own divider, which already says what runs.
   if (compaction !== undefined && working === undefined && !input.hasBot) return rows;
   const visible = (row: ArrangedFeedEntry) => row !== thinking && row !== compaction;
@@ -316,6 +322,13 @@ function attachFoldsToReplies(
     }
     const run = foldRun(fold);
     const workIds = new Set(fold.workRowIds);
+    // An imported turn has no run: its fold goes by its prompt, and its reply names none.
+    const isReply = ({ message }: MessageRow) =>
+      message.role === "assistant" &&
+      !message.streaming &&
+      (message.runId == null
+        ? run?.startsWith("runless:") === true
+        : message.runId === run && replyIds.has(message.id));
     const work: ThreadFeedEntry[] = [];
     const before: ThreadFeedEntry[] = [];
     let after: ThreadFeedEntry[] = [];
@@ -323,12 +336,7 @@ function attachFoldsToReplies(
     for (const row of rows.slice(index, end)) {
       if (workIds.has(row.id)) {
         work.push(row);
-      } else if (
-        row.type === "message" &&
-        !row.message.streaming &&
-        row.message.runId === run &&
-        replyIds.has(row.message.id)
-      ) {
+      } else if (row.type === "message" && isReply(row)) {
         if (reply !== undefined) before.push(reply, ...after);
         reply = row;
         after = [];

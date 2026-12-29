@@ -3078,6 +3078,7 @@ function useThreadFeedPresentation(
       feed: props.feed,
       latestRun: props.latestRun,
       isWorking: props.activeWorkStartedAt !== null && props.latestRun?.status !== "preparing",
+      activeWorkStartedAt: props.activeWorkStartedAt,
       expandedRunIds: expandedTurnIds,
       toolCallVisibility,
       hasBot: props.botId !== null,

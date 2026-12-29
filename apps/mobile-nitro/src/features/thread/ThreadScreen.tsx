@@ -1153,6 +1153,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       feed,
       latestRun,
       isWorking: workStartedAt !== null && latestRun?.status !== "preparing",
+      activeWorkStartedAt: workStartedAt,
       expandedRunIds: expandedRuns,
       toolCallVisibility,
       hasBot: false,
