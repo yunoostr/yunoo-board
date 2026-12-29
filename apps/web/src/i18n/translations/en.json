@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Start agent",
   "c3190af064a382a4": "Stopped by user",
   "0d152217ba893473": "Stopped by the provider",
+  "f06ea865c020f48e": "The work stopped because the server restarted.",
+  "dbb799c3a90dca4a": "The work stopped because the server shut down.",
   "85d9772349b69d25": "Connecting",
   "24356fad345e8d70": "Counting objects",
   "e737c118a8c08369": "Receiving objects",
@@ -2891,6 +2893,8 @@
   "4f334daae8d6f5fd": "This browser cannot receive the device's WebRTC stream.",
   "f1b60a28c714227b": "This browser cannot decode the Android stream (WebCodecs unavailable).",
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
+  "b23b0ab12fb065a9": "This question has already been answered.",
+  "bf4ef3248071d711": "This question is no longer waiting for an answer.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
@@ -3797,6 +3801,9 @@
   "e2927f34730718d0": "Interrupt requested",
   "bd4f319919f61b8c": "Run interrupted",
   "499d4cb718be8538": "Usage limit reached",
+  "100183e87c4804c4": "Workspace preparation failed",
+  "1924d4ae441eeda0": "Answer delivery not confirmed",
+  "8f902cf4bcc79908": "Work resumed",
   "257edec5a125ff6e": "Provider error",
   "dd4c9171aa1932db": "Context handed off",
   "93518930036bf744": "Thread forked",
@@ -11705,7 +11712,7 @@
   "071b8c1c6ac06f60": "Send a message to decline and redirect the agent",
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
-  "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
+  "6537e5361e1a3b8b": "Or answer in your own words",
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
@@ -13152,6 +13159,23 @@
   "2e428efbedf8ca48": "Previous turn",
   "97997b64983b4f64": "Next turn",
   "570979af44ad1b2d": "User message",
+  "8127882f7c3499e4": "The workspace could not be prepared.",
+  "ccfe28d433fd45e1": "The agent did not receive the message.",
+  "b150e1209f088631": "Yunoo could not confirm your answer.",
+  "352659bd08f0e96c": "It may not have reached the agent. If the work stays stuck, stop it and give your answer in a message.",
+  "cee8f362dea21749": "The agent may already have received the message. Check what is done before you ask again.",
+  "9eed48a3c839f614": "What is above is kept.",
+  "270eda326d025891": "The agent could not start.",
+  "3d2c6947e78e3511": "The message is too long.",
+  "dcc491762da46352": "The agent did not receive it. Shorten it and send it again.",
+  "14c0cbb3e2ce388d": "Some actions may already be done: check them before you ask again.",
+  "00cf11df248a5b30": "The work stopped because of an error.",
+  "a5f7dd80d97fed26": "What is above is kept. Some actions may already be done: check them before you ask again.",
+  "a26bb6198c530a8c": "An error happened during the work.",
+  "16a2f951f7665fe3": "Work stopped at your request",
+  "3ff74838baf5ae82": "Work stopped by the provider",
+  "589434ff20ec4bc5": "Work stopped before it started",
+  "e4f46012f240c38b": "Work stopped",
   "f7e17fa98210e03d": "Drop files to attach",
   "05d9e1b5134052c8": "Scroll to end",
   "c9abb1f1d73b02f5": "Command approval",
@@ -13165,6 +13189,7 @@
   "bc19acf16bc1916c": "App access request",
   "9c65d76ca030950f": "Waiting for approval",
   "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
+  "eaf3beb8101eccd9": "None selected",
   "d7dd8bda8962c48f": "Pasted text",
   "799ec087e40f686e": "File",
   "070389481f9e36c9": "Sending attachment",
@@ -13294,6 +13319,8 @@
     }
   ],
   "91aadfc843c600de": "Verify Google account",
+  "a6d47df469ab9603": "Hide the detail",
+  "9f633753d8a31220": "See the detail",
   "a2aaca7ff8310186": "Open chat",
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
@@ -25083,20 +25110,28 @@
   "d9bbae9c095891a3": "Check the connection",
   "fc761c897452637a": "What your bots can do",
   "62c129c37a743b9e": "Write",
-  "3af18e4767c8b47e": "What your bots will be able to do",
-  "a270238312017011": [
-    "Connecting ",
+  "51b3fb5e9bc904a2": "Before you connect",
+  "4f7ed62079e62bf4": [
+    "Composio has no app of its own for ",
     {
       "i": 1,
       "v": "v"
     },
-    " takes an app of your own, created at",
-    " ",
+    ": it takes yours. You create it on ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo cannot do it yet."
+    "’s site, paste its codes here, then connect your account. Allow about ten minutes."
+  ],
+  "3af18e4767c8b47e": "What your bots will be able to do",
+  "e82e26d27d6c26b0": [
+    "Takes your own ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app, about ten minutes"
   ],
   "56a3cbd075436cae": [
     "Yunoo cannot connect ",
@@ -25115,6 +25150,7 @@
   "752419dfcabfdebf": "Connection",
   "19136c85ca51bb7a": "Through Composio",
   "4becd79164b1033f": "In Yunoo",
+  "25f6548bb059cb8e": "Through Composio, with your own app",
   "e07f60e53b10008d": "Where the data goes",
   "d79c6ae094b8088e": ["Through Composio’s servers, then to ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Straight to ", { "i": 1, "v": "v" }, "."],
@@ -25143,6 +25179,22 @@
   "7ffdac6a3cb79f02": "Finish in your browser",
   "fc73a1b7a81a0aa6": "Checking with Composio whether you finished",
   "a93f44f6e6fec7c9": "Reopen",
+  "0641f6cc4d790114": [
+    "If ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " shows an error instead of asking for your agreement, the Client ID or the return address is probably wrong."
+  ],
+  "7859d98da1c23347": [
+    "Composio could not connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". If you gave your agreement, the Client secret is probably wrong: copy that one again."
+  ],
   "fc1a663e4e087467": "The sign-in could not be canceled. Try again.",
   "a51671349f12b007": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected, and no bot will have it.",
   "45195b8a23b1ce46": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected again.",
@@ -25155,6 +25207,7 @@
     },
     ". You can start again."
   ],
+  "272b7a16efd349d0": "Change the codes",
   "068e9c7ab3731e51": [
     "Connect ",
     {
@@ -25167,6 +25220,7 @@
   "1eb7a1558fd1087c": "Composio’s limit is reached: this list may be out of date.",
   "324157100f7c34d8": "Composio does not answer: this list may be out of date.",
   "f1455034c3e1204d": "Composio does not answer, so nothing was taken away from your bots. Try again.",
+  "468be410e1c5517c": "The codes of your app go with this account too. Read again what you lose before confirming.",
   "3d546027d4f0d69c": "The bots that use this account have changed. Read them again before confirming.",
   "4154e8499dba3920": "No bot uses this account.",
   "1a04dbd673096ad6": [
@@ -25208,6 +25262,81 @@
     },
     " may still list Composio among the services you allowed: you can remove it there."
   ],
+  "b20aced047127771": [
+    "With your last ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " account, the codes of your app are deleted from Composio too: you will have to paste them to connect again."
+  ],
+  "2c98e97f51566164": ["Paste the ", ["label"]],
+  "fd421a11e5acb8cd": ["This is the same code twice. Copy the ", ["label"], " again."],
+  "bac1679c01072315": "Address copied",
+  "b5d0749eb7ad2c12": "Copy the address",
+  "2f07cd392188697e": "The address could not be copied. Select it and copy it yourself.",
+  "d6441e1cc462d5d1": [
+    "Create an app on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s site, in the part for developers."
+  ],
+  "5122c341c754a375": "Composio’s guide",
+  "6c36a9077f731544": [
+    "Create an app on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s developer portal."
+  ],
+  "e514331308b840d2": "Open the portal",
+  "84a003856d4abc51": "In its sign-in settings, choose “Read and write” and the “Web App” type, then add Composio’s return address:",
+  "eba3e47ab958b0ed": "In its settings, add Composio’s return address:",
+  "8d053a924a58a270": [
+    "Your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app"
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio still has the codes of your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app: you do not have to paste them again."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to know who asks for access: create an app in your name, then paste its codes."
+  ],
+  "712a2b7ac0c81d23": [
+    "Reading what ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " asks for"
+  ],
+  "661549e91ca9d974": [
+    "What ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " asks for could not be read."
+  ],
+  "ea82c9406afca477": "Paste other codes",
+  "25e09cab9ed66d30": "Copy its codes here.",
+  "e8805b0a1728fd00": "Composio keeps these codes to connect your account. Yunoo does not keep them, and no bot sees them.",
   "e38e344d3e6c2a50": "Messages and email",
   "db4e678f89a1d5d1": "Docs and files",
   "d938f3fa5039d3b3": "Sales and customers",
@@ -25224,6 +25353,16 @@
   "1a9e42f5c5cf1962": "The account is connected again, and your bots kept their access.",
   "cc44173ff59dec0f": "Apps are turned off on this computer.",
   "c56c3389a69caa51": ["Yunoo cannot connect ", ["name"], " yet."],
+  "e14751185248a7c7": [
+    "Composio no longer has the codes of your ",
+    ["name"],
+    " app. Paste them again."
+  ],
+  "0187df066a7c447c": [
+    "Composio does not accept these codes. Copy them again from your ",
+    ["name"],
+    " app, in full."
+  ],
   "45632f8265e765e3": "This account was connected again or disconnected in the meantime.",
   "d7c606d24d4c2c54": "Your tickets: read, create, comment",
   "62bde3cb0ea09086": "Your repositories, pull requests and issues",

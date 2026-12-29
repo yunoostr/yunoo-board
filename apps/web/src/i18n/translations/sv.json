@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Starta agent",
   "c3190af064a382a4": "Stoppad av användaren",
   "0d152217ba893473": "Stoppad av leverantören",
+  "f06ea865c020f48e": "Arbetet stoppades eftersom servern startades om.",
+  "dbb799c3a90dca4a": "Arbetet stoppades eftersom servern stängdes av.",
   "85d9772349b69d25": "Ansluter",
   "24356fad345e8d70": "Räknar objekt",
   "e737c118a8c08369": "Tar emot objekt",
@@ -2946,6 +2948,8 @@
   "4f334daae8d6f5fd": "Den här webbläsaren kan inte ta emot enhetens WebRTC-ström.",
   "f1b60a28c714227b": "Den här webbläsaren kan inte avkoda Android-strömmen (WebCodecs är inte tillgängligt).",
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
+  "b23b0ab12fb065a9": "Den här frågan har redan besvarats.",
+  "bf4ef3248071d711": "Den här frågan väntar inte längre på ett svar.",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
@@ -3863,6 +3867,9 @@
   "e2927f34730718d0": "Avbrott begärt",
   "bd4f319919f61b8c": "Körningen avbröts",
   "499d4cb718be8538": "Användningsgränsen har nåtts",
+  "100183e87c4804c4": "Det gick inte att förbereda arbetsytan",
+  "1924d4ae441eeda0": "Leveransen av svaret är inte bekräftad",
+  "8f902cf4bcc79908": "Arbetet återupptogs",
   "257edec5a125ff6e": "Leverantörsfel",
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
@@ -11817,7 +11824,7 @@
   "071b8c1c6ac06f60": "Skicka ett meddelande för att avböja och styra om agenten",
   "a3bbbf319e38df99": "Välj ett alternativ ovan",
   "f0974c4ebb196184": "Skriv ditt svar",
-  "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
+  "6537e5361e1a3b8b": "Eller svara med egna ord",
   "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
@@ -13291,6 +13298,23 @@
   "2e428efbedf8ca48": "Föregående omgång",
   "97997b64983b4f64": "Nästa omgång",
   "570979af44ad1b2d": "Användarmeddelande",
+  "8127882f7c3499e4": "Arbetsytan kunde inte förberedas.",
+  "ccfe28d433fd45e1": "Agenten tog inte emot meddelandet.",
+  "b150e1209f088631": "Yunoo kunde inte bekräfta ditt svar.",
+  "352659bd08f0e96c": "Det kanske inte har nått agenten. Om arbetet inte kommer vidare stoppar du det och skriver ditt svar i ett meddelande.",
+  "cee8f362dea21749": "Agenten kan redan ha tagit emot meddelandet. Kontrollera vad som är gjort innan du ber igen.",
+  "9eed48a3c839f614": "Allt ovanför finns kvar.",
+  "270eda326d025891": "Agenten kunde inte starta.",
+  "3d2c6947e78e3511": "Meddelandet är för långt.",
+  "dcc491762da46352": "Agenten tog inte emot det. Korta ner det och skicka det igen.",
+  "14c0cbb3e2ce388d": "Vissa åtgärder kan redan vara gjorda: kontrollera dem innan du ber igen.",
+  "00cf11df248a5b30": "Arbetet stoppades på grund av ett fel.",
+  "a5f7dd80d97fed26": "Allt ovanför finns kvar. Vissa åtgärder kan redan vara gjorda: kontrollera dem innan du ber igen.",
+  "a26bb6198c530a8c": "Ett fel inträffade under arbetet.",
+  "16a2f951f7665fe3": "Arbetet stoppades på din begäran",
+  "3ff74838baf5ae82": "Arbetet stoppades av leverantören",
+  "589434ff20ec4bc5": "Arbetet stoppades innan det började",
+  "e4f46012f240c38b": "Arbetet stoppades",
   "f7e17fa98210e03d": "Släpp filer för att bifoga",
   "05d9e1b5134052c8": "Rulla till slutet",
   "c9abb1f1d73b02f5": "Godkännande av kommando",
@@ -13304,6 +13328,7 @@
   "bc19acf16bc1916c": "Begäran om appåtkomst",
   "9c65d76ca030950f": "Väntar på godkännande",
   "b7419ed1c775db7e": "Leverantörsprocessen finns inte längre. Avbryt eller starta om körningen för att svara.",
+  "eaf3beb8101eccd9": "Inget valt",
   "d7dd8bda8962c48f": "Inklistrad text",
   "799ec087e40f686e": "Fil",
   "070389481f9e36c9": "Skickar bilaga",
@@ -13433,6 +13458,8 @@
     }
   ],
   "91aadfc843c600de": "Verifiera Google-konto",
+  "a6d47df469ab9603": "Dölj detaljerna",
+  "9f633753d8a31220": "Visa detaljerna",
   "a2aaca7ff8310186": "Öppna chatt",
   "3a02a2fef4bc8115": "Aktivitet",
   "2e3883e61e916493": "bild",
@@ -25276,19 +25303,28 @@
   "d9bbae9c095891a3": "Kontrollera anslutningen",
   "fc761c897452637a": "Vad dina bottar kan göra",
   "62c129c37a743b9e": "Skriva",
-  "3af18e4767c8b47e": "Vad dina bottar kommer att kunna göra",
-  "a270238312017011": [
-    "För att ansluta ",
+  "51b3fb5e9bc904a2": "Innan du ansluter",
+  "4f7ed62079e62bf4": [
+    "Composio har ingen egen app för ",
     {
       "i": 1,
       "v": "v"
     },
-    " krävs en egen app, skapad hos ",
+    ": den behöver din. Du skapar den på webbplatsen för ",
     {
       "i": 2,
       "v": "v"
     },
-    ". Yunoo kan inte göra det ännu."
+    ", klistrar in koderna här och ansluter sedan ditt konto. Räkna med ungefär tio minuter."
+  ],
+  "3af18e4767c8b47e": "Vad dina bottar kommer att kunna göra",
+  "e82e26d27d6c26b0": [
+    "Kräver din egen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app, ungefär tio minuter"
   ],
   "56a3cbd075436cae": [
     "Yunoo kan inte ansluta ",
@@ -25307,6 +25343,7 @@
   "752419dfcabfdebf": "Anslutning",
   "19136c85ca51bb7a": "Via Composio",
   "4becd79164b1033f": "I Yunoo",
+  "25f6548bb059cb8e": "Via Composio, med din egen app",
   "e07f60e53b10008d": "Vart data skickas",
   "d79c6ae094b8088e": ["Via Composios servrar, sedan till ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Direkt till ", { "i": 1, "v": "v" }, "."],
@@ -25335,6 +25372,22 @@
   "7ffdac6a3cb79f02": "Slutför i din webbläsare",
   "fc73a1b7a81a0aa6": "Kontrollerar med Composio om du blev klar",
   "a93f44f6e6fec7c9": "Öppna igen",
+  "0641f6cc4d790114": [
+    "Om ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " visar ett fel i stället för att be om ditt godkännande är troligen Client ID eller returadressen fel."
+  ],
+  "7859d98da1c23347": [
+    "Composio kunde inte ansluta ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Om du gav ditt godkännande är troligen Client secret fel: kopiera den igen."
+  ],
   "fc1a663e4e087467": "Inloggningen kunde inte avbrytas. Försök igen.",
   "a51671349f12b007": "Avbrutet, men Composio svarade inte: om du ändå slutför i webbläsaren ansluts kontot, och ingen bot får det.",
   "45195b8a23b1ce46": "Avbrutet, men Composio svarade inte: om du ändå slutför i webbläsaren ansluts kontot igen.",
@@ -25347,6 +25400,7 @@
     },
     ". Du kan börja om."
   ],
+  "272b7a16efd349d0": "Ändra koderna",
   "068e9c7ab3731e51": [
     "Anslut ",
     {
@@ -25359,6 +25413,7 @@
   "1eb7a1558fd1087c": "Composios gräns är nådd: listan kan vara inaktuell.",
   "324157100f7c34d8": "Composio svarar inte: listan kan vara inaktuell.",
   "f1455034c3e1204d": "Composio svarar inte, så inget togs ifrån dina botar. Försök igen.",
+  "468be410e1c5517c": "Med det här kontot raderas även appens koder. Läs igenom vad du förlorar igen innan du bekräftar.",
   "3d546027d4f0d69c": "Bottarna som använder kontot har ändrats. Läs igenom dem igen innan du bekräftar.",
   "4154e8499dba3920": "Ingen bot använder det här kontot.",
   "1a04dbd673096ad6": [
@@ -25400,6 +25455,81 @@
     },
     " kan fortfarande lista Composio bland tjänsterna du har godkänt: du kan ta bort den där."
   ],
+  "b20aced047127771": [
+    "Med ditt sista ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-konto raderas även appens koder från Composio: du måste klistra in dem för att ansluta igen."
+  ],
+  "2c98e97f51566164": ["Klistra in ", ["label"]],
+  "fd421a11e5acb8cd": ["Det är samma kod två gånger. Kopiera ", ["label"], " igen."],
+  "bac1679c01072315": "Adressen har kopierats",
+  "b5d0749eb7ad2c12": "Kopiera adressen",
+  "2f07cd392188697e": "Adressen kunde inte kopieras. Markera den och kopiera den själv.",
+  "d6441e1cc462d5d1": [
+    "Skapa en app på webbplatsen för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", i delen för utvecklare."
+  ],
+  "5122c341c754a375": "Composios guide",
+  "6c36a9077f731544": [
+    "Skapa en app på utvecklarportalen för ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Öppna portalen",
+  "84a003856d4abc51": "Välj ”Read and write” och typen ”Web App” i inloggningsinställningarna och lägg sedan till Composios returadress:",
+  "eba3e47ab958b0ed": "Lägg till Composios returadress i appens inställningar:",
+  "8d053a924a58a270": [
+    "Din ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app"
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio har kvar koderna till din ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "-app: du behöver inte klistra in dem igen."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill veta vem som ber om åtkomst: skapa en app i ditt namn och klistra sedan in koderna."
+  ],
+  "712a2b7ac0c81d23": [
+    "Läser vad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kräver"
+  ],
+  "661549e91ca9d974": [
+    "Det gick inte att läsa vad ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kräver."
+  ],
+  "ea82c9406afca477": "Klistra in andra koder",
+  "25e09cab9ed66d30": "Kopiera appens koder hit.",
+  "e8805b0a1728fd00": "Composio sparar koderna för att ansluta ditt konto. Yunoo sparar dem inte, och ingen bot ser dem.",
   "e38e344d3e6c2a50": "Meddelanden och e-post",
   "db4e678f89a1d5d1": "Dokument och filer",
   "d938f3fa5039d3b3": "Försäljning och kunder",
@@ -25416,6 +25546,16 @@
   "1a9e42f5c5cf1962": "Kontot är anslutet igen, och dina bottar behöll sin åtkomst.",
   "cc44173ff59dec0f": "Appar är avstängda på den här datorn.",
   "c56c3389a69caa51": ["Yunoo kan inte ansluta ", ["name"], " ännu."],
+  "e14751185248a7c7": [
+    "Composio har inte längre koderna till din ",
+    ["name"],
+    "-app. Klistra in dem igen."
+  ],
+  "0187df066a7c447c": [
+    "Composio godtar inte koderna. Kopiera dem igen i sin helhet från din ",
+    ["name"],
+    "-app."
+  ],
   "45632f8265e765e3": "Kontot har under tiden anslutits igen eller kopplats från.",
   "d7c606d24d4c2c54": "Dina ärenden: läsa, skapa, kommentera",
   "62bde3cb0ea09086": "Dina repon, pull requests och issues",

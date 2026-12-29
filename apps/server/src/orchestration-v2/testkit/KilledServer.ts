@@ -26,6 +26,7 @@ export const layerServer = (input: {
   readonly databasePath: string;
   readonly modelSelection: ModelSelection;
   readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
+  readonly refuseSessions?: boolean;
   readonly cut?: { readonly at: Cut; readonly stall: Effect.Effect<void> };
 }) => {
   const layerDatabase = SqlitePersistence.layerFromPath(input.databasePath).pipe(
@@ -37,6 +38,7 @@ export const layerServer = (input: {
       response: "Done.",
       modelSelection,
       ...(cut === undefined || cut.at === "before-send" ? {} : { beforeTurnReported: cut.stall }),
+      refuseSessions: input.refuseSessions === true,
       loseNativeSessions: cut?.at === "after-resend",
     }),
   ]);

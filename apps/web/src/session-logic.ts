@@ -1,6 +1,7 @@
 import { appCallCard } from "@yunoo/client-runtime/state/app-call-approval";
 import type { ThreadStructure, ThreadStructureRuntime } from "@yunoo/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
+import { notificationSummary, providerErrorTitle } from "@yunoo/client-runtime/errors";
 import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/models";
 import {
   type AssetResource,
@@ -98,6 +99,8 @@ export interface WorkLogEntry {
   readonly structuredPayload?: OrchestrationV2TurnItem;
   readonly sourceItemType?: OrchestrationV2TurnItem["type"];
   readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
+  /** An error right under the message, with nothing from its run in between. */
+  readonly nothingAbove?: true;
 }
 
 export type PendingApproval = ThreadPendingApproval;
@@ -334,7 +337,7 @@ function providerErrorPresentation(
       label:
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
-          : item.title?.trim() || resolve(msg("Provider error")),
+          : providerErrorTitle(item.title, resolve),
       detail: item.failure.message,
     };
   }
@@ -649,7 +652,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: notificationSummary(item.summary, input.resolve ?? m),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,

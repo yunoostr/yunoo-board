@@ -250,6 +250,30 @@ describe("a turn under way", () => {
     expect(kinds(rows)).toEqual(["message", "message", "work", "live-status"]);
   });
 
+  it("lets the error that ends the conversation carry the bot's face, unless a message follows", () => {
+    const broken = work("broken", 5, "run-1", {
+      tone: "error",
+      itemType: "error",
+      toolLifecycleStatus: "failed",
+      projectedItem: {
+        position: 5,
+        visibility: "local",
+        sourceThreadId: ThreadId.make("thread"),
+        sourceItemId: TurnItemId.make("broken"),
+        item: { id: "broken", type: "error", status: "failed", ordinal: 5 },
+      } as never,
+    });
+    const rows = arrange([...entries, broken], { botId: BOT });
+    expect(rows.at(-1)?.id).toBe("broken");
+    // The reply above keeps its actions, and the work opens under it.
+    expect(rows.at(-2)).toMatchObject({ kind: "message", showAssistantMeta: true });
+    expect(
+      kinds(arrange([...entries, broken, message("again", "user", 6, "run-2")], { botId: BOT })).at(
+        -1,
+      ),
+    ).toBe("live-status");
+  });
+
   it("never hides an approval request that waits", () => {
     const requestId = RuntimeRequestId.make("request-1");
     const approval = work("approval", 5, "run-1", {
@@ -632,5 +656,55 @@ describe("what the agent asked other bots", () => {
       "said",
     ]);
     expect(shape(arrange(entries, settled("run-1")))).toEqual(["ask", "said"]);
+  });
+});
+
+describe("an error card", () => {
+  const error = work("error", 9, "run-1", {
+    tone: "error",
+    itemType: "error",
+    toolLifecycleStatus: "failed",
+    projectedItem: {
+      visibility: "local",
+      item: { id: "error", type: "error", status: "failed", runId: "run-1", parentItemId: null },
+    } as never,
+  });
+  const failed: Partial<MessagesTimelineRowsInput> = {
+    latestRun: {
+      runId: RunId.make("run-1"),
+      status: "failed",
+      startedAt: at(0),
+      completedAt: at(9),
+    },
+  };
+  const nothingAbove = (entries: TimelineEntry[]) =>
+    arrange(entries, failed).flatMap((row) =>
+      row.kind === "work" ? row.groupedEntries.map((entry) => entry.nothingAbove === true) : [],
+    );
+  const ask = message("ask", "user", 0, "run-1");
+
+  it("knows when it directly follows the message", () => {
+    expect(nothingAbove([ask, error])).toEqual([true]);
+    const earlier = [
+      message("old-ask", "user", 0, "run-0"),
+      message("old", "assistant", 0, "run-0"),
+    ];
+    expect(nothingAbove([...earlier, ask, error])).toEqual([true]);
+  });
+
+  it("counts a reply, a hidden step, a subagent and the work before a steer", () => {
+    const steer = message("steer", "user", 8, "run-1");
+    for (const done of [
+      message("reply", "assistant", 1, "run-1"),
+      work("step", 1, "run-1"),
+      subagent("helper", 1, "run-1", "completed"),
+    ]) {
+      expect(nothingAbove([ask, done, error]).at(-1)).toBe(false);
+      expect(nothingAbove([ask, done, steer, error]).at(-1)).toBe(false);
+    }
+  });
+
+  it("does not guess when the message is not loaded", () => {
+    expect(nothingAbove([error])).toEqual([false]);
   });
 });

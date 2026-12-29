@@ -7,6 +7,11 @@ import {
   markdownWithTableBreaks,
   markdownWithTextDirection,
 } from "../lib/markdownDocument";
+import {
+  leadingHeadingGap,
+  mobileReplyTypography,
+  type MobileReplyTypography,
+} from "@yunoo/shared/mobileReplyTypography";
 import { useGT } from "gt-react-native";
 import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -49,12 +54,15 @@ function enrichedStyle(
   fontScale: number,
 ): MarkdownStyle {
   const monospace = style.monoFontFamily;
+  const { reply } = style;
+  const rhythm = reply ? mobileReplyTypography(style.fontSize) : null;
+  const inlineCodeSize = rhythm?.inlineCodeSize ?? style.fontSize * 0.9;
   // The system family bolds only by weight, and Android bolds fallback glyphs only at a bold weight (app.config.ts).
   const boldFontWeight = "bold";
   // Keep the radius modest: iOS clips square table-cell borders without stroking the corner arcs.
   const block = {
-    marginTop: 4,
-    marginBottom: 12,
+    marginTop: rhythm?.blockGapAbove ?? 4,
+    marginBottom: rhythm?.paragraphGap ?? 12,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: style.dividerColor,
@@ -63,12 +71,15 @@ function enrichedStyle(
     color: style.color,
     fontFamily: style.fontFamily,
     fontSize: style.fontSize,
-    lineHeight: style.lineHeight,
+    lineHeight: rhythm?.lineHeight ?? style.lineHeight,
     marginTop: 0,
-    marginBottom: 8,
+    marginBottom: rhythm?.paragraphGap ?? 8,
   };
   const heading = (level: number) => {
-    const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
+    const fontSize =
+      rhythm?.headingSizes[level - 1] ??
+      style.headingFontSizes?.[level - 1] ??
+      style.fontSize * (1.6 - level * 0.1);
     return {
       ...body,
       color: style.strongColor,
@@ -76,7 +87,8 @@ function enrichedStyle(
       fontWeight: boldFontWeight,
       fontSize,
       lineHeight: fontSize * 1.35,
-      marginTop: 8,
+      marginTop: rhythm ? replyHeadingMarginTop(rhythm) : 8,
+      marginBottom: rhythm?.headingGap ?? body.marginBottom,
     };
   };
   return {
@@ -86,8 +98,8 @@ function enrichedStyle(
       color: style.color,
       backgroundColor: "transparent",
       padding: 8,
-      marginTop: 4,
-      marginBottom: 12,
+      marginTop: block.marginTop,
+      marginBottom: block.marginBottom,
     },
     inlineMath: { color: style.color },
     h1: heading(1),
@@ -107,7 +119,7 @@ function enrichedStyle(
       color: style.inlineCodeColor,
       backgroundColor: "transparent",
       borderColor: "transparent",
-      fontSize: style.fontSize * 0.9,
+      fontSize: inlineCodeSize,
     },
     codeBlock: {
       ...body,
@@ -153,8 +165,9 @@ function enrichedStyle(
     },
     list: {
       ...body,
-      bulletColor: style.mutedColor,
-      markerColor: style.mutedColor,
+      bulletColor: reply?.quietColor ?? style.mutedColor,
+      markerColor: reply?.quietColor ?? style.mutedColor,
+      itemSpacing: rhythm?.listItemGap ?? 0,
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
       gapWidth: 12 * fontScale,
     },
@@ -162,9 +175,9 @@ function enrichedStyle(
     table: {
       ...body,
       ...block,
-      headerFontFamily: style.boldFontFamily,
-      headerTextColor: style.strongColor,
-      headerBackgroundColor: style.codeBlockBackgroundColor,
+      headerFontFamily: reply?.quietFontFamily ?? style.boldFontFamily,
+      headerTextColor: reply?.quietColor ?? style.strongColor,
+      headerBackgroundColor: reply ? "transparent" : style.codeBlockBackgroundColor,
       rowEvenBackgroundColor: "transparent",
       rowOddBackgroundColor: "transparent",
       cellPaddingHorizontal: 10,
@@ -176,7 +189,21 @@ function enrichedStyle(
       borderColor: style.mutedColor,
       checkedStrikethrough: false,
     },
+    ...(rhythm
+      ? {
+          image: {
+            borderRadius: rhythm.mediaRadius,
+            marginTop: rhythm.blockGapAbove,
+            marginBottom: rhythm.paragraphGap,
+          },
+        }
+      : {}),
   };
+}
+
+/** iOS keeps the larger of two neighbouring margins; Android adds them up. */
+function replyHeadingMarginTop(rhythm: MobileReplyTypography): number {
+  return Platform.OS === "android" ? rhythm.sectionGap - rhythm.paragraphGap : rhythm.sectionGap;
 }
 
 /**
@@ -423,6 +450,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         selectionMenuConfig,
       ),
   };
+  const leadingGap = props.textStyle.reply
+    ? leadingHeadingGap(
+        markdown,
+        replyHeadingMarginTop(mobileReplyTypography(props.textStyle.fontSize)),
+      )
+    : 0;
   const resolveNativeImageSource = useRetryingImageSource(resolveImageSource);
   const renderMarkdown = (openAndroidMenu?: () => void) => {
     const onLinkLongPress =
@@ -446,7 +479,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         style={{
           flexShrink: 1,
           minWidth: 0,
-          marginTop: props.marginTop,
+          marginTop: leadingGap > 0 ? (props.marginTop ?? 0) - leadingGap : props.marginTop,
           marginBottom: props.marginBottom,
         }}
       >

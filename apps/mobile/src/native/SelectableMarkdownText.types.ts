@@ -20,6 +20,8 @@ export interface NativeMarkdownTextStyle {
   readonly boldFontFamily: string;
   readonly monoFontFamily: string;
   readonly headingFontSizes?: ReadonlyArray<number>;
+  /** Sets the text as an agent's reply: roomier, with quiet markers and table headers. */
+  readonly reply?: { readonly quietColor: string; readonly quietFontFamily: string };
 }
 
 export interface SelectableMarkdownSkill {
