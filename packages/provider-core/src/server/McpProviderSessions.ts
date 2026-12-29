@@ -1,6 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type { ProviderApprovalPushHooks, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
+import type {
+  AppCallApproval,
+  ProviderApprovalPushHooks,
+  ProviderInstanceId,
+  ThreadId,
+} from "@yunoo/contracts";
 import type { HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import { stableStringify } from "@yunoo/shared/stableStringify";
 import { resolveYunooMcpToolId } from "@yunoo/shared/yunooMcpToolPresentation";
@@ -47,6 +52,7 @@ export interface YunooApprovalRequest {
   /** The whole question, as the provider's client hands it on. */
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks | undefined;
+  readonly appCall?: AppCallApproval | undefined;
   /** What an answer is given for; an answer to another state does not count for this request. */
   readonly state?: string | undefined;
 }

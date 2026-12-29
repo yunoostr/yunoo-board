@@ -219,6 +219,8 @@ import { matchInlineSkills } from "@yunoo/shared/inlineSkills";
 import { collectComposerModelMentions } from "@yunoo/client-runtime/composer-model-mentions";
 import { collectComposerBotMentions } from "../composer-bot-mentions";
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
+import { MarkdownChart } from "./chat/MarkdownChart";
+import { CHART_FENCE_LANGUAGE } from "./chat/MarkdownChart.logic";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";
 import { MarkdownTable } from "./chat/MarkdownTable";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
@@ -1958,7 +1960,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </PreviewableMarkdownFence>
       );
     }
-    return (
+    const plainBlock = (
       <MarkdownCodeBlock
         code={codeBlock.code}
         language={language}
@@ -1974,6 +1976,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
         {highlightedCode}
       </MarkdownCodeBlock>
     );
+    // An unclosed fence, still being written or cut short, could end in half a number.
+    if (language === CHART_FENCE_LANGUAGE && isClosedCodeFence(node, text, codeBlock.code)) {
+      return <MarkdownChart code={codeBlock.code}>{plainBlock}</MarkdownChart>;
+    }
+    return plainBlock;
   },
 } satisfies MarkdownComponents;
 
