@@ -15,8 +15,11 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Automations from "../automations/Automations.ts";
+import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapters from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
@@ -27,6 +30,7 @@ import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Projects from "../project/ProjectService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Schedules from "../scheduledTasks/ScheduledTaskService.ts";
 import { scheduledTaskLayer } from "../scheduledTasks/testing/scheduledTaskLayer.ts";
@@ -124,7 +128,10 @@ const dependencies = Layer.mergeAll(
         : Effect.succeed(found);
     },
   }),
-  Layer.mock(Launch.ThreadLaunchService)({}),
+  Layer.mock(Launch.ThreadLaunchService)({
+    botsWorkspace: () => Effect.succeedNone,
+    isNonGitProject: () => Effect.succeed(false),
+  }),
   Layer.mock(ThreadQueue.ThreadQueue)({}),
   Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),
@@ -571,6 +578,168 @@ describe("scheduled task tools in a thread opened from a bot's work", () => {
       yield* seed({ title: "Camille's", botId: "camille" });
       const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(inThread("deep"), {}));
       expect(tasks.map((task) => task.title)).toEqual(["Camille's"]);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("scheduled task tools of a bot under protection", () => {
+  const hourly = { type: "interval", everyMs: 3_600_000 } as const;
+  const refusedBase = new BotAccount.BotAccountError({ reason: "Protection is on: no such base." });
+  /** As with protection on: Arthur works in `threadProject`, and only local branches are bases. */
+  const withProtection = <A, E>(
+    use: (mcp: Mcp.OrchestratorMcpService["Service"]) => Effect.Effect<A, E>,
+    options: { readonly projects?: ReadonlyArray<ProjectId>; readonly asker?: string } = {},
+  ) =>
+    Mcp.OrchestratorMcpService.pipe(
+      Effect.flatMap(use),
+      Effect.provide(
+        Mcp.layer.pipe(
+          Layer.provide(
+            Layer.mock(BotMail.BotMail)({
+              sendersInto: () =>
+                Effect.succeed(
+                  options.asker === undefined
+                    ? []
+                    : [{ botId: options.asker, threadId: ThreadId.make("thread:gone") }],
+                ),
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(Launch.ThreadLaunchService)({
+              botsWorkspace: ({ workspaceStrategy }) =>
+                workspaceStrategy?.type === "worktree" &&
+                workspaceStrategy.baseRef.startsWith("origin/")
+                  ? Effect.fail(refusedBase)
+                  : Effect.succeedSome({ type: "worktree", baseRef: "release" }),
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(Git.GitVcsDriver)({
+              resolvePrimaryRemoteName: () => Effect.succeed("origin"),
+              resolveDefaultBranchName: () => Effect.succeed("main"),
+              resolveCommit: () => Effect.succeed({ commitSha: "a".repeat(40) }),
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(Bots.Bots)({
+              get: (id) =>
+                Effect.succeed({
+                  ...bot(id, "Arthur"),
+                  projects: options.projects ?? [threadProject],
+                }),
+            }),
+          ),
+          Layer.merge(
+            Layer.mock(BotAccount.BotAccount)({
+              bound: () => true,
+              runsAsOwner: () => false,
+              launch: () => undefined,
+              release: () => {},
+              isOn: Effect.succeed(true),
+            }),
+          ),
+        ),
+      ),
+    );
+  const elsewhere = { prompt: "Sort the issues", schedule: hourly, bindToCurrentThread: false };
+  const storedTask = (id: string) =>
+    Schedules.ScheduledTaskService.pipe(
+      Effect.flatMap((schedules) => schedules.list()),
+      Effect.map(({ tasks }) => Option.fromNullishOr(tasks.find((task) => task.id === id))),
+    );
+
+  it.effect("a new thread's task gets a worktree from a branch the bots' copy has", () =>
+    Effect.gen(function* () {
+      const created = yield* withProtection((mcp) => mcp.scheduleTask(arthur, elsewhere));
+      const task = Option.getOrThrow(yield* storedTask(created.scheduledTaskId));
+      expect(task.workspaceStrategy).toEqual({ type: "worktree", baseRef: "release" });
+      expect([task.botId, task.threadId]).toEqual(["arthur", null]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a prompt a bot writes is noted as that bot's, at creation and at a change", () =>
+    Effect.gen(function* () {
+      const inItself = { prompt: "Look again", schedule: hourly };
+      const { scheduledTaskId } = yield* withProtection((mcp) =>
+        mcp.scheduleTask(arthur, inItself),
+      );
+      // A thread opened from a bot's work writes for that bot too.
+      yield* withProtection((mcp) =>
+        mcp.scheduleTask(inThread("from-arthur"), { ...inItself, prompt: "For Arthur" }),
+      );
+      const owners = yield* seed({ title: "The owner's", botId: "arthur" });
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: owners, title: "Renamed" }),
+      );
+      const written = SqlClient.SqlClient.pipe(
+        Effect.flatMap(
+          (sql) =>
+            sql<{ readonly prompt: string }>`
+              SELECT prompt, bot_id AS bot FROM automation_bot_prompts ORDER BY prompt
+            `,
+        ),
+      );
+      const both = [
+        { prompt: "For Arthur", bot: "arthur" },
+        { prompt: "Look again", bot: "arthur" },
+      ];
+      expect(yield* written).toEqual(both);
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: owners, prompt: "Another" }),
+      );
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId, prompt: "Once more" }),
+      );
+      expect(yield* written).toEqual([
+        { prompt: "Another", bot: "arthur" },
+        ...both,
+        { prompt: "Once more", bot: "arthur" },
+      ]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a project that isn't the bot's is refused, at creation and at a change", () =>
+    Effect.gen(function* () {
+      const refused = yield* withProtection((mcp) => mcp.scheduleTask(arthur, elsewhere), {
+        projects: [],
+      }).pipe(Effect.flip);
+      expect(refused.message).toContain("only in its own projects");
+      const own = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const edited = yield* withProtection(
+        (mcp) => mcp.updateScheduledTask(arthur, { scheduledTaskId: own, prompt: "More" }),
+        { projects: [] },
+      ).pipe(Effect.flip);
+      expect(edited.message).toContain("only in its own projects");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a thread that may do less than its bot schedules in itself only", () =>
+    Effect.gen(function* () {
+      const inItself = { prompt: "Look again", schedule: hourly };
+      for (const [caller, options] of [
+        // Opened from a bot's work, and one another bot wrote to.
+        [inThread("from-arthur"), {}],
+        [arthur, { asker: "camille" }],
+      ] as const) {
+        const refused = yield* withProtection(
+          (mcp) => mcp.scheduleTask(caller, elsewhere),
+          options,
+        ).pipe(Effect.flip);
+        expect(refused.message).toContain("must run in it");
+        const kept = yield* withProtection((mcp) => mcp.scheduleTask(caller, inItself), options);
+        const task = Option.getOrThrow(yield* storedTask(kept.scheduledTaskId));
+        expect(task.threadId).toBe(caller.thread?.threadId);
+        // Nor by unbinding it afterwards.
+        const unbound = yield* withProtection(
+          (mcp) =>
+            mcp.updateScheduledTask(caller, {
+              scheduledTaskId: kept.scheduledTaskId,
+              bindToCurrentThread: false,
+            }),
+          options,
+        ).pipe(Effect.flip);
+        expect(unbound.message).toContain("must run in it");
+      }
     }).pipe(Effect.provide(layer)),
   );
 });

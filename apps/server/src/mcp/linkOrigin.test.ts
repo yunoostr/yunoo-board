@@ -303,6 +303,7 @@ const layerLaunches = Layer.effect(
   Effect.gen(function* () {
     const threads = yield* ThreadManagement.ThreadManagementService;
     return ThreadLaunch.ThreadLaunchService.of({
+      botsWorkspace: () => Effect.succeedNone,
       resolveClientWorkspaceStrategy: (
         input: Pick<ThreadLaunch.ThreadLaunchInput, "workspaceStrategy">,
       ) => Effect.succeed(input.workspaceStrategy),

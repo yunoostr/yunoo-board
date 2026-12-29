@@ -180,15 +180,17 @@ export class ComposioClient extends Context.Service<
     /**
      * Runs one tool on one of this environment's accounts, in a Composio session limited to that
      * app and account, and, for `read`, to tools that change nothing: a second barrier behind
-     * Yunoo's own check.
+     * Yunoo's own check. That check is `stillAllowed`, run once the session is open, right before
+     * the tool is sent: when it fails, nothing is sent and the session is closed.
      */
-    readonly execute: (input: {
+    readonly execute: <E, R>(input: {
       readonly accountId: string;
       readonly app: string;
       readonly tool: string;
       readonly arguments: Schema.Json;
       readonly access: "read" | "write";
-    }) => Effect.Effect<Schema.Json, ComposioError>;
+      readonly stillAllowed: Effect.Effect<void, E, R>;
+    }) => Effect.Effect<Schema.Json, ComposioError | E, R>;
     /**
      * Whether a Composio key works here, as last seen. Synchronous, for tool listing: bots see the
      * app tools only then, so a user without Composio pays nothing for them.
@@ -886,12 +888,13 @@ const make = Effect.gen(function* () {
     return fresh;
   });
 
-  const execute = Effect.fn("ComposioClient.execute")(function* (input: {
+  const execute = Effect.fn("ComposioClient.execute")(function* <E, R>(input: {
     readonly accountId: string;
     readonly app: string;
     readonly tool: string;
     readonly arguments: Schema.Json;
     readonly access: "read" | "write";
+    readonly stillAllowed: Effect.Effect<void, E, R>;
   }) {
     if (FORBIDDEN_TOOL.test(input.tool)) return yield* new ComposioError({ reason: "refused" });
     const account = yield* ours(input.accountId);
@@ -914,11 +917,14 @@ const make = Effect.gen(function* () {
     );
     const sessionUrl = `${BASE_URL}/tool_router/session/${encodeURIComponent(session.session_id)}`;
     // The answer is read only up to the limit, as it arrives: an app cannot flood the server.
-    const received = yield* send(
-      HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
+    const received = yield* input.stillAllowed.pipe(
+      Effect.andThen(
+        send(
+          HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
+          ),
+        ),
       ),
-    ).pipe(
       Effect.flatMap((response) => {
         const parts: Array<Uint8Array> = [];
         let size = 0;

@@ -2,8 +2,13 @@ import {
   type BotId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  type OrchestrationV2ThreadShell,
+  type ProjectId,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Bots from "../bots/Bots.ts";
+import type * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 
 /**
@@ -108,3 +113,57 @@ export const withStartFromOrigin = (
   strategy?.type === "worktree" && strategy.startFromOrigin === undefined
     ? { ...strategy, startFromOrigin }
     : strategy;
+
+const protectedRefusal = (reason: string) =>
+  new OrchestratorMcpFailure({
+    code: "invalid_request",
+    message: `${reason} Nothing was started.`,
+  });
+
+/** The bot a thread works for, one of this environment's, if it has any. */
+const localBotOf = ({
+  botId,
+  originBot,
+}: Pick<OrchestrationV2ThreadShell, "botId" | "originBot">) =>
+  botId ?? (originBot?.linkSessionId === undefined ? originBot?.botId : undefined);
+
+/** Under protection a bot opens threads only in the projects its owner gave it. */
+export const requireBotsProject = Effect.fn("mcp.requireBotsProject")(function* (
+  bots: Option.Option<Bots.Bots["Service"]>,
+  caller: Pick<OrchestrationV2ThreadShell, "botId" | "originBot">,
+  projectId: ProjectId,
+) {
+  const botId = localBotOf(caller);
+  const bot =
+    botId === undefined || Option.isNone(bots)
+      ? Option.none()
+      : yield* bots.value.get(botId).pipe(Effect.option);
+  if (Option.isNone(bot) || !Bots.worksIn(bot.value, projectId))
+    return yield* protectedRefusal(
+      "Protection is on: a bot opens threads only in its own projects, and this one isn't. Pick one of yours, or ask the user to add it.",
+    );
+});
+
+/**
+ * Where a thread a bot opens works while protection is on: a worktree of the bots' copy, in the
+ * caller's project or one of its bot's. None with protection off, when the rules above apply.
+ * `caller` is undefined for a linked environment, whose link says what it may reach.
+ */
+export const protectedPlacement = Effect.fn("mcp.protectedPlacement")(function* (input: {
+  readonly launches: Pick<ThreadLaunch.ThreadLaunchService["Service"], "botsWorkspace">;
+  readonly bots: Option.Option<Bots.Bots["Service"]>;
+  readonly caller:
+    | Pick<OrchestrationV2ThreadShell, "projectId" | "botId" | "originBot">
+    | undefined;
+  readonly projectId: ProjectId;
+  readonly workspaceStrategy?: ThreadLaunch.ThreadLaunchWorkspaceStrategy | undefined;
+  readonly from?: string | null | undefined;
+}) {
+  const { launches, bots, caller, projectId, workspaceStrategy, from } = input;
+  const placement = yield* launches
+    .botsWorkspace({ projectId, workspaceStrategy, from })
+    .pipe(Effect.mapError(({ message }) => protectedRefusal(message)));
+  if (Option.isSome(placement) && caller !== undefined && caller.projectId !== projectId)
+    yield* requireBotsProject(bots, caller, projectId);
+  return placement;
+});

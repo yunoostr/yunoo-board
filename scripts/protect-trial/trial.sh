@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/chat.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /work/commit.sh /work/chat.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -274,6 +274,13 @@ check "the bots can't write in the owner's repository" "! su yunoo-bots -s /bin/
 check "the owner's folder is unchanged: files, modes, config" "[ \"\$(state)\" = \"$before\" ]"
 # A bot's work: one branch pushed, one commit not, a changed file and a stash.
 su yunoo-bots -s /bin/sh -c "git init -q --bare /var/lib/yunoo-bots/work/remote.git && git -C $copy remote set-url origin /var/lib/yunoo-bots/work/remote.git && cd /var/lib/yunoo-bots/work/demo-tasks/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m pushed && git push -q origin yunoo/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m kept && echo w >work.txt && echo s >stashed.txt && git add stashed.txt && git stash -q && echo c >changed.txt"
+# Another task goes on from a commit that is in the copy only, named by its hash, as the bots.
+commit() { su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/commit.sh)\" yunoo-bot $1 $2"; }
+kept=$(commit /var/lib/yunoo-bots/work/demo-tasks/t1 HEAD)
+su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/worktree.sh)\" yunoo-worktree $copy /var/lib/yunoo-bots/work/demo-tasks/t3 yunoo/t3 $kept"
+check "a task goes on from another's commit, in a worktree of the bots'" "in_copy '/var/lib/yunoo-bots/work/demo-tasks/t3 log --format=%s -1' | grep -qx kept && [ \"\$(stat -c %U /var/lib/yunoo-bots/work/demo-tasks/t3)\" = yunoo-bots ]"
+check "a commit is looked for in the bots' work folder only" "[ -z \"\$(commit $copy no-such-branch)\" ] && ! commit $repo HEAD && ! commit $copy/../../../../..$repo HEAD"
+in_copy "$copy worktree remove --force /var/lib/yunoo-bots/work/demo-tasks/t3" && in_copy "$copy branch -q -D yunoo/t3"
 # With work in it, the copy set aside stays and says so.
 su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
 check "a copy set aside with work on no remote is kept, and said" "bring && grep -qE \"\$(printf '^unpushed=demo-aside-[0-9TZ-]+[.]git\\t1\\t0\\t2\\t1$')\" /tmp/aside.out && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
@@ -388,5 +395,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 119 || echo 108)
+expected=$([ "$mode" = plain ] && echo 121 || echo 110)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

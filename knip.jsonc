@@ -60,6 +60,7 @@
         // scripts/protect-trial runs them with plain node.
         "scripts/protect-scripts.ts",
         "scripts/protect-trial-server.ts",
+        "scripts/protect-trial-team.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",

@@ -17,6 +17,7 @@ import {
   isAutomationStartedByOthers,
   isAutomationTextPart,
   AutomationPromptResult,
+  BotId,
   ThreadId,
   TRIGGER_BODY,
   usesTriggerBody,
@@ -206,10 +207,11 @@ const isRunInput = Schema.is(AutomationRunInput);
 const firedOf = (payload: AutomationRunInput | Fired): Fired =>
   isRunInput(payload) ? payload.trigger : payload;
 
-const isFilledIn = Schema.is(Schema.Struct({ prompt: Schema.String }));
-/** The prompt of a task as its scheduler filled it in with a call. */
-const filledInOf = (fired: Schema.Json | undefined) =>
-  isFilledIn(fired) ? fired.prompt : undefined;
+const isFilledIn = Schema.is(
+  Schema.Struct({ prompt: Schema.String, promptBy: Schema.optionalKey(BotId) }),
+);
+/** The prompt of a task as its scheduler filled it in with a call, and the bot that wrote it. */
+const filledInOf = (fired: Schema.Json | undefined) => (isFilledIn(fired) ? fired : undefined);
 
 /** What a step that writes to a tracker knows of its run. */
 interface Writing {

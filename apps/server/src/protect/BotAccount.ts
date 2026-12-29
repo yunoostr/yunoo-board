@@ -30,6 +30,7 @@ import {
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
   BOT_ASIDE_SCRIPT,
+  BOT_COMMIT_SCRIPT,
   BOT_ASIDES_MAX,
   BOT_CHAT_SCRIPT,
   BOT_COPY_SCRIPT,
@@ -166,13 +167,18 @@ export class BotAccount extends Context.Service<
       /** How long one send may take; 15 minutes unless a trial says otherwise. */
       readonly timeout?: Duration.Input;
     }) => Effect.Effect<BotCopy, BotAccountError>;
-    /** A task's worktree of the bots' copy, on a new branch from the owner's `base`. */
+    /** A task's worktree of the bots' copy, on a new branch from `base`: the owner's branch, or a commit's hash. */
     readonly addWorktree: (input: {
       readonly copy: string;
       readonly path: string;
       readonly branch: string;
       readonly base: string;
     }) => Effect.Effect<void, BotAccountError>;
+    /** The commit `ref` names in a bots' copy or one of its worktrees, asked as the bots. */
+    readonly commitOf: (input: {
+      readonly folder: string;
+      readonly ref: string;
+    }) => Effect.Effect<Option.Option<string>, BotAccountError>;
     /** A file a bot's thread names, read as the bots' account, at most `maxBytes`. */
     readonly read: (
       threadId: string,
@@ -240,7 +246,7 @@ export const withoutCredentials = (url: string) => {
     return "";
   }
 };
-const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
+export const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
 /** A project's copy: keyed by its id, so two projects never share one. */
 export interface BotCopy {
   readonly path: string;
@@ -260,6 +266,9 @@ export const ownersFolderRefusal = (folder?: string) =>
 
 export const copyPath = (projectId: string) =>
   `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
+
+/** Where the copy's tasks have their worktrees, one folder per thread. */
+export const tasksFolder = (copy: string) => `${copy.replace(/\.git$/, "")}-tasks`;
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 /** What the spawn writes on BOT_INPUT_FD for the launch script: the variables, then the files. */
@@ -827,6 +836,17 @@ export const make = Effect.gen(function* () {
           reason: `The bots' worktree at ${at} could not be made.`,
         });
       }
+    }),
+    commitOf: Effect.fn("BotAccount.commitOf")(function* ({ folder, ref }) {
+      const state = yield* readState;
+      if (Option.isNone(state)) {
+        return yield* new BotAccountError({ reason: "Protection is off." });
+      }
+      const found = yield* asAccount(state.value, BOT_COMMIT_SCRIPT, [folder, ref]);
+      if (Option.isNone(found) || found.value.code !== 0) {
+        return yield* new BotAccountError({ reason: `${folder} could not be read.` });
+      }
+      return Option.liftPredicate(isSha)(found.value.stdout.trim());
     }),
     read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
       const state = botsState(threadId);

@@ -831,6 +831,50 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
   );
 });
 
+it.layer(layerTest)("ThreadSearch.searchThreads for a caller that sees some threads", (it) => {
+  it.effect("ranks and counts only those, by title and by message", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:visible");
+      yield* createProject(project);
+      const mine = ThreadId.make("thread:heron-mine");
+      const mineByMessage = ThreadId.make("thread:heron-mine-message");
+      const hidden = Array.from({ length: 60 }, (_, index) =>
+        ThreadId.make(`thread:heron-hidden-${index}`),
+      );
+      yield* Effect.forEach(
+        [
+          thread(mine, project, { title: "Heron notes" }),
+          thread(mineByMessage, project, { title: "Unrelated" }),
+          message(mineByMessage, "heron-mine", "user", "a heron flew by"),
+          // More hidden hits than a page holds, by title for some and by message for all.
+          ...hidden.flatMap((id, index) => [
+            thread(id, project, { title: index % 2 === 0 ? "Heron" : "Private" }),
+            message(id, `heron-hidden-${index}`, "user", "heron heron heron"),
+          ]),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const seen = new Set([mine, mineByMessage]);
+      const { matches } = yield* search.searchThreads({
+        query: "heron",
+        projectId: project,
+        limit: 5,
+        visible: ({ id }) => seen.has(id),
+      });
+      assert.deepEqual(
+        matches.map((match) => [match.threadId, match.source]),
+        [
+          [mine, "title"],
+          [mineByMessage, "user"],
+        ],
+      );
+    }),
+  );
+});
+
 it.effect("starts snippets a few words before the match so one line shows it", () =>
   Effect.sync(() => {
     const snippet = (text: string, word: string) =>

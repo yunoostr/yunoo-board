@@ -188,6 +188,19 @@ tree2=$(printf '%s' "$out" | sed -n 's/^ok //p')
 check "a skill's trial reads its draft and works in the bots' copy" "printf '%s' \"\$out\" | grep -qx 'draft skill' && runuser -u yunoo-bots -- test -e \$tree2/agent.txt"
 check "and the owner's folder has not changed" "[ \"\$(sums)\" = \"$before\" ] && [ ! -e $repo2/agent.txt ]"
 runuser -u yunoo-bots -- sh -c "git -C ${tree2%-tasks/*}.git worktree remove --force $tree2 && git -C ${tree2%-tasks/*}.git branch -q -D trial-task"
+# Bots that hand work on, with Yunoo's own launches, mail and scheduled tasks: each thread opens in a
+# folder of the bots', under their account, from the commit it goes on from.
+team() { as_shell "/usr/local/bin/node apps/server/scripts/protect-trial-team.ts $1 /home/trialowner/.yunoo $repo2" 2>&1; }
+line() { printf '%s\n' "$out" | grep "^$1 "; }
+of_bots() { tree3=$(line "$1" | cut -d' ' -f2); case "$tree3" in /var/lib/yunoo-bots/work/*-tasks/*) [ "$(stat -c %U "$tree3")" = yunoo-bots ] ;; *) false ;; esac; }
+before=$(sums)
+out=$(team team)
+check "a thread a protected bot opens works in the bots' copy, as the bots" "of_bots gojo && line gojo | grep -q ' one auto-accept-edits as-bots$'"
+check "its mail opens the other bot's thread there, from the commit it was sent from" "of_bots megumi && line megumi | grep -q ' from-gojo auto-accept-edits as-bots$'"
+out=$(team fire)
+check "a task it schedules runs there too, no freer than the bot" "of_bots saved-now && line saved-now | grep -q ' one auto-accept-edits as-bots$'"
+check "and the owner's folder has not changed by any of it" "[ \"\$(sums)\" = \"$before\" ] && ! as_shell \"git -C $repo2 log --all --format=%s\" | grep -qx from-gojo"
+runuser -u yunoo-bots -- sh -c "rm -rf /var/lib/yunoo-bots/work/trial-team-*"
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -200,6 +213,13 @@ check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-
 check "and its memory is still there" "grep -qx 'green notebook' $bot/memory/n2.md && [ ! -e /var/lib/yunoo-bots.given ]"
 out=$(as_owner status)
 check "status then says it is off" "printf '%s' \"\$out\" | grep -q 'Protection is off'"
+# The task saved under protection, run once it is off, then on again: always the account of the day.
+out=$(team fire)
+check "with protection off, a task saved under it runs in the owner's own worktree, as the owner" "line saved-before | grep -q ' /home/trialowner/.*as-owner$' && [ ! -e /var/lib/yunoo-bots/work/trial-team-* ]"
+on >/dev/null
+out=$(team fire)
+check "with protection on again, it runs in the bots' copy, as the bots" "of_bots saved-before && line saved-before | grep -q 'as-bots$'"
+runuser -u yunoo-bots -- sh -c "rm -rf /var/lib/yunoo-bots/work/trial-team-*"
 # A chat that can't come back, then on again, a turn, and off with delete: its work is not lost.
 on >/dev/null
 server chat gojo >/dev/null
@@ -220,4 +240,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 46 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 46 checks passed"; exit 1; fi
+if [ "$passed" -eq 52 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 52 checks passed"; exit 1; fi

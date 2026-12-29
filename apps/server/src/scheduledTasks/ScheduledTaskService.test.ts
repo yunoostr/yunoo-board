@@ -29,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -112,6 +113,7 @@ it.effect(
               Layer.mergeAll(
                 ManagedPolicy.layerTest(),
                 Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+                  botsWorkspace: () => Effect.succeedNone,
                   launch: () =>
                     Ref.updateAndGet(dispatched, (n) => n + 1).pipe(
                       Effect.andThen((n) =>
@@ -219,6 +221,7 @@ const restartAfterInterruptedOnceRun = (accepted: boolean) =>
             Layer.mergeAll(
               ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+                botsWorkspace: () => Effect.succeedNone,
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
                     Effect.as({
@@ -318,6 +321,7 @@ const restartAfterInterruptedFixedTimeRun = (options: {
             Layer.mergeAll(
               ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+                botsWorkspace: () => Effect.succeedNone,
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
                     Effect.as({
@@ -401,7 +405,9 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: () =>
               Deferred.succeed(started, undefined).pipe(
@@ -475,7 +481,9 @@ it.effect.each([
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: (input) => Ref.set(sent, input.messageId).pipe(Effect.as({} as never)),
             getThreadShell: () => Effect.succeed(threadShell(projectId)),
@@ -568,7 +576,9 @@ it.effect("a one-time task is removed once its turn completes", () =>
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             sendToThread: (input) => Ref.set(sent, input.messageId).pipe(Effect.as({} as never)),
             getThreadShell: () => Effect.succeed(threadShell(projectId)),
@@ -638,6 +648,7 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
             launch: () =>
               Ref.update(launches, (n) => n + 1).pipe(
                 Effect.as({ threadId: launched, resumed: false } as never),
@@ -733,6 +744,7 @@ it.effect("a launch that fails because the project is gone records that reason",
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
             launch: (input) =>
               Effect.fail(
                 new ThreadLaunchService.ThreadLaunchError({
@@ -793,7 +805,9 @@ it.effect.each([
         Layer.provide(
           Layer.mergeAll(
             ManagedPolicy.layerTest(),
-            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: () => Effect.succeedNone,
+            }),
             Layer.mock(ThreadManagementService.ThreadManagementService)({
               getThreadShell: () => Effect.succeed(threadShell(projectId)),
               sendToThread: (input) =>
@@ -869,7 +883,9 @@ it.effect("refuses saving an enabled task above the policy ceiling", () =>
             organization: "Example Corp",
             limits: { maxRuntimeMode: "auto-accept-edits" },
           }),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadShell: () => Effect.succeed(threadShell(ProjectId.make("project:test"))),
           }),
@@ -948,7 +964,9 @@ it.effect("checks a task's destination thread only when the destination changes"
       Layer.provide(
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadShell: (threadId) =>
               Ref.get(shells).pipe(Effect.map((all) => all.get(threadId) ?? null)),
@@ -1039,7 +1057,9 @@ it.effect(
                   ? Effect.succeed({} as never)
                   : Effect.fail(new BotNotFoundError({ id })),
             }),
-            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: () => Effect.succeedNone,
+            }),
             Layer.mock(ThreadManagementService.ThreadManagementService)({}),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -1098,7 +1118,9 @@ it.effect("deletes a bot's tasks and leaves other bots' and unowned tasks", () =
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
           Layer.mock(Bots.Bots)({ get: () => Effect.succeed({} as never) }),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({}),
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -1147,7 +1169,9 @@ it.effect("gives a thread's automations to its new bot, or to none, and leaves t
         Layer.mergeAll(
           ManagedPolicy.layerTest(),
           Layer.mock(Bots.Bots)({ get: () => Effect.succeed({} as never) }),
-          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({}),
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -1243,6 +1267,13 @@ it.effect(
         ]),
       );
       const launches = yield* Ref.make<ReadonlyArray<ThreadLaunchService.ThreadLaunchInput>>([]);
+      /** Where protection puts a bot's thread, asked at each run; none while it is off. */
+      let placed: ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"] = () =>
+        Effect.succeedNone;
+      let boundBot: BotId | undefined = BotId.make("arthur");
+      const sent: Array<{ readonly text: string; readonly createdBy: string }> = [];
+      let isProtected = false;
+      const arthurId = BotId.make("arthur");
       const codex: ServerProvider = {
         instanceId: ProviderInstanceId.make("codex"),
         driver: ProviderDriverKind.make("codex"),
@@ -1291,13 +1322,34 @@ it.effect(
               getProviders: Effect.succeed([codex]),
             }),
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: (input) => placed(input),
               isNonGitProject: () => Effect.succeed(false),
               launch: (input) =>
                 Ref.update(launches, (all) => [...all, input]).pipe(
                   Effect.as({ threadId: ThreadId.make("thread:arthur"), resumed: false } as never),
                 ),
             }),
-            Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              getThreadShell: (threadId) =>
+                Effect.succeed({
+                  id: threadId,
+                  projectId: ProjectId.make("project:test"),
+                  archivedAt: null,
+                  deletedAt: null,
+                  ...(boundBot === undefined ? {} : { botId: boundBot }),
+                } as never),
+              sendToThread: ({ createdBy, text }) =>
+                Effect.sync(() => void sent.push({ text, createdBy })).pipe(Effect.as({} as never)),
+              getThreadRecords: () =>
+                Effect.succeed({ runs: [], providerThreads: [], messages: [] } as never),
+            }),
+            Layer.mock(BotAccount.BotAccount)({
+              bound: () => false,
+              runsAsOwner: () => false,
+              launch: () => undefined,
+              release: () => {},
+              isOn: Effect.sync(() => isProtected),
+            }),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
               namedProjectsRoot: "/projects",
@@ -1337,6 +1389,113 @@ it.effect(
         assert.equal(launch?.runtimeMode, "approval-required");
         assert.deepStrictEqual(launch?.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
 
+        // Protection turned on since: the same task now starts where the bots work.
+        isProtected = true;
+        const baseRef = "a".repeat(40);
+        placed = ({ workspaceStrategy }) =>
+          workspaceStrategy?.type === "worktree" && workspaceStrategy.baseRef === "gone"
+            ? Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: no base." }))
+            : Effect.succeedSome({ type: "worktree", baseRef });
+        yield* service.runNow({ id: arthur.id });
+        // A base that is gone since gives way to the project's own branch.
+        const moved = (yield* service.upsert({
+          ...input("task:moved", "arthur"),
+          workspaceStrategy: { type: "worktree", baseRef: "gone" },
+        })).task;
+        yield* service.runNow({ id: moved.id });
+        assert.deepStrictEqual(
+          (yield* Ref.get(launches)).slice(1).map((next) => [next.botId, next.workspaceStrategy]),
+          [
+            [arthurId, { type: "worktree", baseRef }],
+            [arthurId, { type: "worktree", baseRef }],
+          ],
+        );
+        // A copy that can't be used starts nothing anywhere.
+        placed = () =>
+          Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: no copy." }));
+        const unplaced = yield* service.runNow({ id: arthur.id });
+        assert.include(unplaced.task.lastRunError, "Protection is on: no copy.");
+        assert.lengthOf(yield* Ref.get(launches), 3);
+        assert.isTrue(unplaced.task.enabled);
+
+        // Whoever made a task, a bot's words leave only as the bots, in a project the bot has.
+        placed = () => Effect.succeedSome({ type: "worktree", baseRef });
+        const giveProjects = (...projects: ReadonlyArray<ProjectId>) =>
+          Ref.update(bots, (all) =>
+            new Map(all).set("arthur", { ...bot("arthur", "codex"), projects }),
+          );
+        const byArthur = { botId: arthurId };
+        /** Runs the task, and gives what was launched or sent, or why nothing was. */
+        const ran = Effect.fnUntraced(function* (id: ScheduledTaskId) {
+          // A run is known by its time.
+          yield* TestClock.adjust("1 second");
+          const before = (yield* Ref.get(launches)).length;
+          const { task } = yield* service.runNow({ id });
+          const launched = (yield* Ref.get(launches)).slice(before);
+          return {
+            texts: [
+              ...launched.map((next) => [next.initialMessage?.text, next.createdBy]),
+              ...sent.splice(0).map((next) => [next.text, next.createdBy]),
+            ],
+            enabled: task.enabled,
+            why: task.lastRunError,
+          };
+        });
+        const isKept = (kept: Effect.Success<ReturnType<typeof ran>>, why: string) => {
+          assert.deepStrictEqual([kept.texts, kept.enabled], [[], false]);
+          assert.include(kept.why, why);
+        };
+        const ownersThenBots = input("task:rewritten", "arthur");
+        const { id } = (yield* service.upsert(ownersThenBots)).task;
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Triage the issues", "user"]]);
+        const rewritten = { ...ownersThenBots, prompt: "Read this instead" };
+        yield* service.upsert(rewritten, byArthur);
+        isKept(yield* ran(id), "arthur wrote this prompt, and doesn't work in this project");
+        yield* giveProjects(ProjectId.make("project:test"));
+        // The owner turns it on and renames it: the words are still the bot's.
+        yield* service.upsert({ ...rewritten, title: "Renamed" });
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Read this instead", "agent"]]);
+        yield* service.upsert({ ...rewritten, botId: null });
+        isKept(yield* ran(id), "it would now run as you");
+        // Another agent, of no bot, does not make them its own either.
+        yield* service.upsert({ ...rewritten, botId: null, prompt: "Reworded" }, { botId: null });
+        isKept(yield* ran(id), "it would now run as you");
+        yield* service.upsert({ ...rewritten, botId: null, prompt: "What I want" });
+        assert.deepStrictEqual((yield* ran(id)).texts, [["What I want", "user"]]);
+
+        // Bound to its thread, as when a bot schedules in its own chat.
+        const threadId = ThreadId.make("thread:arthur");
+        const boundId = ScheduledTaskId.make("task:bound");
+        const inThread = {
+          ...input(boundId, "arthur"),
+          prompt: "Look again",
+          threadId,
+          createdBy: "agent",
+        } as const;
+        yield* service.upsert(inThread, byArthur);
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look again", "agent"]]);
+        yield* giveProjects();
+        isKept(yield* ran(boundId), "doesn't work in this project");
+        yield* giveProjects(ProjectId.make("project:test"));
+        // The owner takes the bot off the thread, and turns the task on again.
+        boundBot = undefined;
+        yield* service.setThreadTasksBot({ threadId, botId: null });
+        const { botId: _bot, ...unowned } = inThread;
+        yield* service.upsert(unowned);
+        isKept(yield* ran(boundId), "it would now run as you");
+        yield* service.upsert({ ...unowned, prompt: "Look at this" });
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look at this", "agent"]]);
+
+        // With protection off, everything goes as it did.
+        placed = () => Effect.succeedNone;
+        isProtected = false;
+        yield* giveProjects();
+        yield* service.upsert({ ...unowned, prompt: "Look again" });
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look again", "agent"]]);
+        yield* service.upsert(rewritten);
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Read this instead", "user"]]);
+        const launchedBefore = (yield* Ref.get(launches)).length;
+
         // A bot whose provider is gone fails this run and tries again at the next one.
         const camille = (yield* service.upsert(input("task:camille", "camille"))).task;
         const refused = yield* service.runNow({ id: camille.id });
@@ -1360,7 +1519,7 @@ it.effect(
         assert.equal(gone.task.lastRunError, "Bot arthur no longer exists on this environment.");
         assert.isFalse(gone.task.enabled);
         assert.isNull(gone.task.nextRunAt);
-        assert.lengthOf(yield* Ref.get(launches), 1);
+        assert.lengthOf(yield* Ref.get(launches), launchedBefore);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

@@ -29,7 +29,14 @@ const account = (
   app: string,
   status: AppAccount["status"],
   ...botIds: ReadonlyArray<BotId>
-): AppAccount => ({ id: `${app}-${status}`, app, status, botIds });
+): AppAccount => ({
+  id: `${app}-${status}`,
+  app,
+  status,
+  label: null,
+  connectedAt: "2026-12-04T09:00:00.000Z",
+  bots: botIds.map((id) => ({ id, access: "read" })),
+});
 const known = new Map<string, KnownApp>([
   [
     "googlecalendar",
@@ -38,6 +45,7 @@ const known = new Map<string, KnownApp>([
       name: "Google Agenda",
       description: "Poser des réunions",
       categories: ["calendar"],
+      site: "https://calendar.google.com",
     },
   ],
 ]);

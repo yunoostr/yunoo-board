@@ -1,4 +1,9 @@
-import { type AutomationGraph, type AutomationId, AUTOMATION_LIMITS } from "@yunoo/contracts";
+import {
+  type AutomationGraph,
+  type AutomationId,
+  AUTOMATION_LIMITS,
+  BotId,
+} from "@yunoo/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -413,6 +418,50 @@ describe("scheduled tasks held by automations", () => {
             next_run_at: later,
           });
           assert.lengthOf((yield* automations.list).automations, 5);
+        }),
+      );
+    }).pipe(onDatabase),
+  );
+
+  it.effect("keeps who wrote a prompt with its words, in every version and across versions", () =>
+    Effect.gen(function* () {
+      const arthur = BotId.make("arthur");
+      yield* oldTask({ task_id: "legacy", bot_id: "arthur", prompt: "Before" });
+      yield* oldTask({ task_id: "mine", prompt: "Mine" });
+      const who = Effect.fnUntraced(function* (
+        { tasks }: Automations.Automations["Service"],
+        task: string,
+        prompt: string,
+      ) {
+        return yield* tasks.writerOf((yield* tasks.get(task))!.automationId, prompt);
+      });
+      const write = (
+        { tasks }: Automations.Automations["Service"],
+        prompt: string,
+        agent?: { readonly botId: BotId | null },
+      ) => tasks.change("mine", (task) => Effect.succeed({ ...task!.row, prompt }), agent);
+      yield* started((automations) =>
+        Effect.gen(function* () {
+          // Nothing said who wrote it: a bot was to send it.
+          assert.strictEqual(yield* who(automations, "legacy", "Before"), arthur);
+          assert.isNull(yield* who(automations, "mine", "Mine"));
+          yield* write(automations, "Mine", { botId: arthur });
+          assert.isNull(yield* who(automations, "mine", "Mine"));
+          yield* write(automations, "Arthur's", { botId: arthur });
+          yield* write(automations, "Reworded", { botId: null });
+          yield* write(automations, "Mine again");
+          assert.strictEqual(yield* who(automations, "mine", "Arthur's"), arthur);
+          assert.strictEqual(yield* who(automations, "mine", "Reworded"), arthur);
+          assert.isNull(yield* who(automations, "mine", "Mine again"));
+        }),
+      );
+      // An earlier Yunoo keeps no trace of who changes what.
+      yield* oldChange("legacy", { prompt: "Changed there", bot_id: null });
+      yield* oldChange("mine", { prompt: "Changed there too" });
+      yield* started((automations) =>
+        Effect.gen(function* () {
+          assert.strictEqual(yield* who(automations, "legacy", "Changed there"), arthur);
+          assert.isNull(yield* who(automations, "mine", "Changed there too"));
         }),
       );
     }).pipe(onDatabase),

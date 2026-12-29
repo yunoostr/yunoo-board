@@ -5,6 +5,7 @@ import {
 import {
   type ComposioApps,
   ComposioKeyError,
+  type ComposioSetKeyInput,
   type ComposioSetKeyResult,
   type EnvironmentId,
 } from "@yunoo/contracts";
@@ -112,7 +113,7 @@ export function ConnectComposioDialog(props: {
       });
     }
   };
-  const verify = async (confirmedLosing: ReadonlyArray<string>) => {
+  const verify = async (confirmedLosing: ComposioSetKeyInput["confirmedLosing"]) => {
     const controller = new AbortController();
     running.current = controller;
     setStep({ kind: "checking", stopping: false });
@@ -190,7 +191,13 @@ export function ConnectComposioDialog(props: {
             <ConfirmStep
               ask={step.ask}
               onCancel={close}
-              onConfirm={() => void verify(step.ask.accountIds)}
+              onConfirm={() =>
+                void verify(
+                  step.ask.bots.flatMap((bot) =>
+                    bot.accountIds.map((accountId) => ({ botId: bot.id, accountId })),
+                  ),
+                )
+              }
             />
           ) : step.kind === "saved-anyway" ? (
             <SavedAnywayStep onOpenApps={openApps} />

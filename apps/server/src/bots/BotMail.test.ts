@@ -31,6 +31,7 @@ import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as BotMail from "./BotMail.ts";
 import * as Bots from "./Bots.ts";
@@ -94,6 +95,12 @@ const harness = (
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const archived = new Set<ThreadId>();
   const goneBots = new Set<BotId>();
+  /** What protection answers for a new thread, and what it was asked. */
+  const protection: {
+    answer: ReturnType<ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"]>;
+    asked: Array<unknown>;
+    isOn: boolean;
+  } = { answer: Effect.succeedNone, asked: [], isOn: false };
   const services = Layer.mergeAll(
     Layer.mock(Bots.Bots)({
       list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),
@@ -116,6 +123,7 @@ const harness = (
                 }),
                 projectId: project,
                 branch: "feature",
+                worktreePath: `/tasks/${id}`,
                 archivedAt: archived.has(id) ? DateTime.makeUnsafe(0) : null,
                 ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
                 ...(linkOf.has(id) ? { linkOrigin: linkOf.get(id) } : {}),
@@ -139,6 +147,10 @@ const harness = (
         } as never),
     }),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+      botsWorkspace: (input) => {
+        protection.asked.push(input);
+        return protection.answer;
+      },
       resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
       checkWorktreeBase: () => Effect.void,
       launch: (input) =>
@@ -152,6 +164,13 @@ const harness = (
     }),
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
     SecureRandom.layerWebCrypto,
+    Layer.mock(BotAccount.BotAccount)({
+      bound: () => false,
+      runsAsOwner: () => false,
+      release: () => {},
+      launch: () => undefined,
+      isOn: Effect.sync(() => protection.isOn),
+    }),
   );
   /** A new BotMail on the same store, as after a restart. */
   const boot = Layer.build(BotMail.layer).pipe(
@@ -165,6 +184,7 @@ const harness = (
     sends,
     archived,
     goneBots,
+    protection,
     lastAnswer,
     latestRun,
     latestRunId,
@@ -235,6 +255,54 @@ it.effect("opens a task at the recipient for a handoff and a question", () => {
     assert.equal(asked.message.toThreadId, "task:2");
     assert.include(test.launches[1]?.initialMessage?.text, "Question from Arthur");
     assert.isEmpty(test.sends);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("under protection an answer waits while the thread that asked has no bot", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const task = (yield* mail.send(handoff)).message.toThreadId!;
+    test.protection.isOn = true;
+    test.botOf.delete(arthurThread);
+    // The task ends: its last words are the answer.
+    test.lastAnswer.set(task, "All good");
+    test.latestRun.set(task, "completed");
+    yield* mail.handle(runCompleted(task)).pipe(Effect.exit);
+    yield* (yield* test.boot).catchUp;
+    assert.isEmpty(test.sends);
+    test.botOf.set(arthurThread, arthur.id);
+    yield* (yield* test.boot).catchUp;
+    assert.lengthOf(test.sends, 1);
+    assert.include(test.sends[0]?.text, "All good");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("under protection the recipient goes on from the sender's worktree", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const workspaceStrategy = { type: "worktree", baseRef: "a".repeat(40) } as const;
+    test.protection.answer = Effect.succeedSome(workspaceStrategy);
+    const sent = yield* mail.send(handoff);
+    assert.equal(sent.message.status, "delivered");
+    assert.deepStrictEqual(test.launches[0]?.workspaceStrategy, workspaceStrategy);
+    assert.equal(test.launches[0]?.botId, camille.id);
+    assert.deepStrictEqual(test.protection.asked, [
+      {
+        projectId: project,
+        workspaceStrategy: { type: "root", branch: "feature" },
+        from: `/tasks/${arthurThread}`,
+      },
+    ]);
+
+    // A refusal says why, and opens nothing.
+    test.protection.answer = Effect.fail(
+      new BotAccount.BotAccountError({ reason: "Protection is on: no single repository." }),
+    );
+    const refused = yield* Effect.flip(mail.send({ ...handoff, subject: "Another" }));
+    assert.include(refused.message, "Protection is on: no single repository.");
+    assert.lengthOf(test.launches, 1);
   }).pipe(Effect.provide(test.layer));
 });
 

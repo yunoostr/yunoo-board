@@ -198,13 +198,25 @@ fetches the logos ([`AppLogos.ts`](../../apps/server/src/composio/AppLogos.ts)),
 only from Composio's hosts, keeps them 30 days in `userdata/app-logos` and serves them under a signed
 address. The Atelier shows all this only when the `appsEnabled` setting is on; it is off by default.
 
+A bot's right on an account is read, or read and write. `apps.setAccess` gives, changes or removes it
+and needs the right to change settings, as do `apps.actions` and the address of the logos. No tool
+does it: a bot's credentials are accepted on `/mcp` only, so a bot changes neither its own rights nor
+another's. The app tools read the rights at each call, and one last time right before it is sent, so a
+change holds in a session already open; a call Composio has already received is not recalled. Giving a right checks that the account belongs to
+this environment and that `appsEnabled` is on; removing one never waits for Composio, and a grant
+that comes back late never undoes it. What each level allows is decided in one place, `allows` in
+[`BotAppAccess.ts`](../../apps/server/src/composio/BotAppAccess.ts): it checks every call and makes the
+lists of the app's page. The right of a bot whose file cannot be read waits for it, shown and
+removable.
+
 The key goes in and never comes out
 ([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
 right to manage providers sends it in a redacted field; the server refuses a Composio Connect key
 (`ck_`) without sending it anywhere, asks Composio about the others, and saves only a key that
 worked. Clients then get a state, the linked apps and the date it was saved. When a key takes
-accounts away from bots, nothing is saved until the client confirms those very accounts, and a right
-given meanwhile is asked about again. Everything that waits on Composio, app names included, is read
+accounts away from bots, nothing is saved until the client confirms what each bot loses, account by
+account, and a right given meanwhile is asked about again. Bots whose file cannot be read are named
+too, since they keep their rights. Everything that waits on Composio, app names included, is read
 with the new key before it is saved, so a cancellation until then changes nothing. The save itself
 is never interrupted halfway, and whoever asks for the state during it gets the outcome: a client
 that canceled asks again and says which key is in use. Disconnecting removes the
@@ -277,8 +289,25 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in
-  this environment, and can't have Yunoo run git where bots write, use the browser or devices, or
-  change settings. A test fails when a tool has no rule.
+  this environment, and can't handle worktrees or pull requests from Yunoo, use the browser or
+  devices, or change settings. A test fails when a tool has no rule. Thread lists and searches leave
+  the other threads out before anything is ranked or counted (`protectedCaller`).
+- **Threads a protected bot opens** (`yunoo_thread_launch`, `create_threads`, `delegate_task` in a
+  worktree, `send_to_bot`, scheduled tasks): `ThreadLaunchService.botsWorkspace` says where each
+  works, always a new worktree of the bots' copy, from the owner's local branch, or from a branch or
+  commit of that copy: a child or a bot written to goes on from its parent's commit. It refuses
+  rather than guess: a remote branch, an existing worktree, a project that isn't one Git repository
+  (so a main chat, which has none, names a project). `protectedPlacement` adds that a bot opens
+  threads only in its own projects. A scheduled task asks again where it works each time it runs.
+  What counts then is who wrote its prompt, not who made the task or which bot it has now
+  (`automation_bot_prompts`, one row per prompt a bot wrote, set with the save): a bot's words leave
+  only for a bot's thread, in a project the bot that wrote them still has, or the task is paused and
+  says why. Only the owner's own rewriting makes a prompt theirs. The same goes for what else leaves
+  later: a call that waited, a failed start tried again, an answer between bots and the resume after
+  a usage limit never go on as the owner in a thread that lost its bot. A task that opens a new thread runs with the bot's own
+  rights and no word of who asked, so a thread working for another bot, or with fewer tools than its
+  bot, schedules only in itself. A model names a protected bot's branch only from what
+  the owner typed, as that model runs under the owner's account.
 - **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
   `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
   work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`, keyed by the
@@ -295,7 +324,8 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   the owner no longer has going first. The copy tracks `origin`, so a bot's push counts as
   pushed. Never sent: untracked files, the stash, a submodule's contents (the copy keeps its
   pointer), Git LFS files (their pointers come, not the files). A partial clone is refused with
-  what to fetch. A task's worktree starts from the owner's branch. The bots never write in the
+  what to fetch. A task's worktree starts from the owner's branch, or from a commit the
+  bots made there. The bots never write in the
   owner's `.git`, and git's refusal to act in another account's repository stays.
   Updates of one copy go one at a time, under a lock in Yunoo that the bots can't hold. A send
   gets 15 minutes; past that it ends on both sides (the bots' processes are stopped by the run
