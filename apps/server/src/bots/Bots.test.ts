@@ -11,7 +11,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@yunoo/contracts";
-import { botLookOf } from "@yunoo/shared/botLook";
+import { botLookOf, botPictureOf } from "@yunoo/shared/botLook";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
@@ -335,6 +335,66 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       const yunoo = { kind: "yunoo", color: "#e5534b", accessory: "hardhat" } as const;
       assert.deepStrictEqual((yield* bots.setPicture({ id, picture: yunoo })).picture, yunoo);
       assert.isFalse(yield* fs.exists(avatar));
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps the photo a bot had when the new one cannot be saved", () => {
+    let full = false;
+    const failing = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        rename: (from: string, to: string) =>
+          full && to.endsWith("bot.json") ? fs.rename(`${from}.gone`, to) : fs.rename(from, to),
+      })),
+    );
+    return Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Lila" });
+      const photo = (size: number) =>
+        bots.setPicture({ id, picture: { kind: "image", dataUrl: pngDataUrl(size) } });
+      const before = yield* photo(100);
+      full = true;
+      assert.strictEqual((yield* photo(200).pipe(Effect.flip))._tag, "BotStorageError");
+      full = false;
+      const dir = yield* botFolder(id);
+      assert.strictEqual(Number((yield* fs.stat(path.join(dir, "avatar.png"))).size), 100);
+      const { instructions: _instructions, folder: _folder, ...after } = yield* bots.get(id);
+      assert.deepStrictEqual(after, before);
+    }).pipe(Effect.provide(layerBots().pipe(Layer.provide(failing))));
+  });
+
+  it.effect("changes the face of a bot and nothing else", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const { id } = yield* bots.create({
+        name: "Zoé",
+        role: "English lessons",
+        instructions: "Teach.",
+        skills: ["grill-me"],
+        permissions: "approval-required",
+      });
+      // Another device renames the bot while its face is being composed here.
+      yield* bots.update({ id, name: "Zoë", role: "Spanish lessons", instructions: "Listen." });
+      const { picture: _picture, updatedAt: _updatedAt, ...before } = yield* bots.get(id);
+      const look = { shape: "hand", color: "#f3cb3e", accessory: "cap" } as const;
+      for (const next of [
+        { ...botPictureOf(look), look },
+        { kind: "image", dataUrl: pngDataUrl(100) } as const,
+        { ...botPictureOf(look), look },
+      ]) {
+        yield* bots.setPicture({ id, picture: next });
+        const { picture: saved, updatedAt: _savedAt, ...after } = yield* bots.get(id);
+        assert.deepStrictEqual(after, before);
+        assert.deepStrictEqual(
+          saved,
+          next.kind === "image"
+            ? { kind: "image", file: "avatar.png" }
+            : { kind: "yunoo", color: "#f08a3c", accessory: "hardhat", look },
+        );
+      }
     }).pipe(Effect.provide(layerBots())),
   );
 

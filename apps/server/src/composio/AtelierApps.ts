@@ -84,6 +84,9 @@ const STATUS = {
   failed: null,
 } as const satisfies Record<ComposioClient.ComposioAccountStatus, string | null>;
 
+/** Whether the Atelier lists the account. */
+export const isShown = ({ status }: ComposioClient.ComposioAccount) => STATUS[status] !== null;
+
 const make = Effect.gen(function* () {
   const composio = yield* ComposioClient.ComposioClient;
   const access = yield* BotAppAccess.BotAppAccess;
@@ -170,7 +173,7 @@ const make = Effect.gen(function* () {
   /** Only an account of this environment: another project's says nothing of who may use it. */
   const checkAccount = Effect.fn("AtelierApps.checkAccount")(function* (accountId: string) {
     const isIt = (account: ComposioClient.ComposioAccount) =>
-      account.id === accountId && STATUS[account.status] !== null;
+      account.id === accountId && isShown(account);
     const known = yield* composio.lastKnown.pipe(
       Effect.map((last) => last.accounts.some(isIt)),
       Effect.orElseSucceed(() => false),

@@ -1,10 +1,11 @@
 import type { BotMood } from "@yunoo/client-runtime/state/botStatus";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { EnvironmentId } from "@yunoo/contracts";
+import { botLookOf } from "@yunoo/shared/botLook";
 import { View } from "react-native";
 
 import { useBotPhotoUrl } from "../state/assets";
-import { Bouille } from "./Bouille";
+import { BadgedPhoto, Bouille } from "./Bouille";
 
 /**
  * A bot's face: its bouille, or its photo, or an empty disc while the photo loads. At rest unless
@@ -21,35 +22,23 @@ export function BotFace(props: {
   readonly tappable?: boolean;
 }) {
   const { bot, mood, size, still = true, visible, tappable } = props;
-  const motion = {
-    still,
-    ...(visible === undefined ? {} : { visible }),
-    ...(tappable === undefined ? {} : { tappable }),
-  };
   const { picture } = bot;
   const photo = useBotPhotoUrl(props.environmentId, bot);
   if (picture.kind === "yunoo") {
     return (
       <Bouille
-        color={picture.color}
-        accessory={picture.accessory}
+        {...botLookOf(picture)}
         identity={bot.id}
         state={mood}
         size={size}
-        {...motion}
+        still={still}
+        {...(visible === undefined ? {} : { visible })}
+        {...(tappable === undefined ? {} : { tappable })}
       />
     );
   }
   return photo !== null ? (
-    <Bouille
-      color="#000000"
-      accessory="glasses"
-      identity={bot.id}
-      state={mood}
-      size={size}
-      imageUri={photo}
-      {...motion}
-    />
+    <BadgedPhoto uri={photo} identity={bot.id} state={mood} size={size} />
   ) : (
     <View
       className="rounded-full bg-subtle"

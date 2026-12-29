@@ -1,4 +1,4 @@
-import { type AccessoryDrawing, drawAccessory } from "./accessories.ts";
+import { type AccessoryDrawing, drawAccessory, HAT_SINK } from "./accessories.ts";
 import { blend, desaturate, mix, paleEdge, unlessClose } from "./color.ts";
 import {
   BADGE_CIRCLE,
@@ -7,7 +7,7 @@ import {
   type BouilleState,
   INK,
 } from "./drawing.ts";
-import { type BouilleForm, FORM_POSES } from "./forms.ts";
+import { type BouilleForm, FORM_POSES, type FormPose } from "./forms.ts";
 
 /**
  * A bot's sculpted figure: a body with a shadow, a light and a gleam, its face, and its accessory.
@@ -139,7 +139,10 @@ export const blendedBody = (form: BouilleForm, weights: PoseWeights): BodyPaths 
 
 type Offset = { x: number; y: number };
 
-/** How far the eyes and the hat's place are from where the drawing of `state` puts them. */
+/**
+ * How far the eyes and the hat's place are from where the drawing of `state` puts them, and how many
+ * degrees the head has turned around the hat's place in that drawing, `pivot`.
+ */
 export const blendedAnchors = (form: BouilleForm, weights: PoseWeights, state: BouilleState) => {
   const poses = FORM_POSES[form];
   const offset = (anchor: "eyes" | "head"): Offset => {
@@ -152,7 +155,15 @@ export const blendedAnchors = (form: BouilleForm, weights: PoseWeights, state: B
     });
     return { x: tenth(x), y: tenth(y) };
   };
-  return { eyes: offset("eyes"), head: offset("head") };
+  const home = poses[state].head;
+  const tilt = BOUILLE_STATES.reduce(
+    (sum, other, i) => sum + (poses[other].head.tilt - home.tilt) * weights[i]!,
+    0,
+  );
+  return {
+    eyes: offset("eyes"),
+    head: { ...offset("head"), tilt: tenth(tilt), pivot: { x: home.x, y: home.y + HAT_SINK } },
+  };
 };
 
 const EYE_GAP = 14;
@@ -183,7 +194,7 @@ export const FIGURE_GLEAM_STROKE = {
   strokeLinecap: "round",
 } as const;
 
-/** The status badge of a figure: smaller on a large one, still against the bottom right corner. */
+/** The status badge of a figure or a photo: smaller on a large one, still in the bottom right corner. */
 export const figureBadge = (size: number) => {
   const scale = size >= LARGE_SIZE ? 0.72 : 1;
   const gap = size >= LARGE_SIZE ? 4.5 : 6;
@@ -197,10 +208,17 @@ export const figureBadge = (size: number) => {
   };
 };
 
-/** The face steps aside for the badge. */
-const faceOffset = (state: BouilleState, size: number): Offset => {
+/** Past this point the right eye of a small figure would be mostly behind the badge. */
+const SMALL_FACE_LIMIT = { x: 45, y: 59.2 };
+
+/** The face steps aside for the badge, further when the form wears it low or to the right. */
+const faceOffset = (eyes: FormPose["eyes"], state: BouilleState, size: number): Offset => {
   if (state === "idle") return { x: 0, y: 0 };
-  return size >= LARGE_SIZE ? { x: -2, y: -1 } : { x: -6, y: -3 };
+  if (size >= LARGE_SIZE) return { x: -2, y: -1 };
+  return {
+    x: Math.min(-6, SMALL_FACE_LIMIT.x - eyes.x),
+    y: Math.min(-3, SMALL_FACE_LIMIT.y - eyes.y),
+  };
 };
 
 type FigureInput = {
@@ -213,9 +231,17 @@ type FigureInput = {
 
 const eye = (side: "l" | "r", state: BouilleState, x: number, y: number, scale: number) => {
   const mood = EYE_MOODS[state];
+  /** Where the open eye goes: its centre, which a blink closes on, and its scale. */
+  const place = {
+    x,
+    y: y + mood.lift,
+    scaleX: scale,
+    scaleY: Math.round(scale * mood.scaleY * 100) / 100,
+  };
   return {
     side,
-    open: `translate(${x} ${y + mood.lift}) scale(${scale} ${Math.round(scale * mood.scaleY * 100) / 100})`,
+    place,
+    open: `translate(${place.x} ${place.y}) scale(${place.scaleX} ${place.scaleY})`,
     shut: `M${x - 6} ${y + 2.5}Q${x} ${y - 6.5} ${x + 6} ${y + 2.5}`,
   };
 };
@@ -223,9 +249,9 @@ const eye = (side: "l" | "r", state: BouilleState, x: number, y: number, scale: 
 const draw = ({ form, accessory, state, size, ...input }: FigureInput) => {
   const color = state === "error" ? desaturate(input.color, 0.4) : input.color;
   const pose = FORM_POSES[form][state];
-  const aside = faceOffset(state, size);
-  const x = pose.eyes.x + aside.x;
-  const y = pose.eyes.y + aside.y;
+  const aside = faceOffset(pose.eyes, state, size);
+  const x = tenth(pose.eyes.x + aside.x);
+  const y = tenth(pose.eyes.y + aside.y);
   const worn = drawAccessory(accessory, color, pose, { x, y });
   const fine = size >= FINE_MIN_SIZE;
   return {

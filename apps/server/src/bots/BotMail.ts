@@ -178,7 +178,8 @@ export class BotMail extends Context.Service<
     }) => Effect.Effect<void, BotMailError>;
     /**
      * The threads that wrote into a thread since a person last wrote there, with the bot of each
-     * bot mail: who asked this thread to act, for the rights a thread's bot may use on an app.
+     * bot mail: who asked this thread to act, for the rights a thread's bot may use on an app. A
+     * copy has those of its original.
      */
     readonly sendersInto: (
       threadId: ThreadId,
@@ -586,41 +587,82 @@ const make = Effect.gen(function* () {
     } satisfies Chain;
   });
 
-  // What wrote into a thread counts until a person writes there after it: from then on, the
-  // person leads. A mail not yet in the thread counts. Besides bot mail, any agent's message names
-  // the thread it came from; one from another environment names a thread not found here.
-  const sendersInto: BotMail["Service"]["sendersInto"] = (threadId) =>
-    sql<{ readonly botId: string | null; readonly threadId: ThreadId }>`
-      WITH person AS (
-        SELECT COALESCE(MAX(created_at), '') AS at FROM orchestration_v2_projection_messages
-        WHERE thread_id = ${threadId}
-          AND role = 'user'
-          AND json_valid(payload_json)
-          AND COALESCE(json_extract(payload_json, '$.createdBy'), 'user') = 'user'
-          AND json_extract(payload_json, '$.creationSource') IN ('web', 'mobile')
-          AND json_extract(payload_json, '$.scheduledTaskId') IS NULL
+  // What wrote into a thread counts until a person writes there after it, also a mail not there yet.
+  // One from another environment names a thread not found here. Until a person writes in a copy, its
+  // original counts as it was at the turn copied, or, for a side chat, told what its parent did
+  // since, at its first message.
+  const sendersInto: BotMail["Service"]["sendersInto"] = (threadId) => {
+    const now = "9999";
+    const typed = sql`
+      COALESCE(json_extract(message.payload_json, '$.createdBy'), 'user') = 'user'
+        AND json_extract(message.payload_json, '$.creationSource') IN ('web', 'mobile')
+        AND json_extract(message.payload_json, '$.scheduledTaskId') IS NULL
+    `;
+    /** The messages of a `talk`, whose turn had taken them by then. */
+    const messages = sql`
+      orchestration_v2_projection_messages AS message
+      LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
+      WHERE message.thread_id = talk.thread_id
+        AND message.role = 'user'
+        AND json_valid(message.payload_json)
+        AND (talk.until = ${now} OR (
+          MAX(message.created_at,
+            COALESCE(json_extract(run.payload_json, '$.startedAt'), message.created_at)
+          ) <= talk.until
+          AND NOT (COALESCE(run.status, '') IN ('queued', 'cancelled')
+            AND json_extract(run.payload_json, '$.startedAt') IS NULL)
+        ))
+    `;
+    return sql<{ readonly botId: string | null; readonly threadId: ThreadId }>`
+      WITH RECURSIVE talk (thread_id, until) AS (
+        VALUES (${threadId}, ${now})
+        UNION
+        SELECT json_extract(copy.payload_json, '$.lineage.parentThreadId'),
+          CASE WHEN json_extract(copy.payload_json, '$.lineage.sideChat') THEN COALESCE((
+            SELECT MIN(created_at) FROM orchestration_v2_projection_messages
+            WHERE thread_id = copy.thread_id AND role = 'user'
+          ), ${now}) ELSE COALESCE((
+            SELECT json_extract(payload_json, '$.completedAt')
+            FROM orchestration_v2_projection_runs
+            WHERE run_id = json_extract(copy.payload_json, '$.forkedFrom.runId')
+          ), copy.created_at) END
+        FROM talk
+        JOIN orchestration_v2_projection_threads AS copy ON copy.thread_id = talk.thread_id
+        WHERE json_extract(copy.payload_json, '$.lineage.relationshipToParent') = 'fork'
+          AND NOT EXISTS (SELECT 1 FROM ${messages} AND ${typed})
+      ),
+      led AS (
+        SELECT thread_id, until, COALESCE(
+          (SELECT MAX(message.created_at) FROM ${messages} AND ${typed}), ''
+        ) AS at FROM talk
       )
       SELECT mail.from_bot_id AS "botId", mail.from_thread_id AS "threadId"
-      FROM bot_messages AS mail
+      FROM led AS talk
+      JOIN bot_messages AS mail ON mail.to_thread_id = talk.thread_id
       LEFT JOIN orchestration_v2_projection_messages AS delivered
         ON delivered.message_id = ${BOT_MAIL_THREAD_MESSAGE_PREFIX} || mail.message_id
-      WHERE mail.to_thread_id = ${threadId}
-        AND (delivered.created_at IS NULL OR delivered.created_at >= (SELECT at FROM person))
+      WHERE CASE WHEN delivered.message_id IS NULL THEN talk.until = ${now}
+        ELSE delivered.created_at BETWEEN talk.at AND talk.until END
       UNION
-      SELECT NULL AS "botId", COALESCE(
-        json_extract(payload_json, '$.senderThreadId'),
-        json_extract(payload_json, '$.linkedSender.threadId')
-      ) AS "threadId"
-      FROM orchestration_v2_projection_messages
-      WHERE thread_id = ${threadId}
-        AND role = 'user'
-        AND json_valid(payload_json)
+      SELECT NULL, COALESCE(
+        json_extract(message.payload_json, '$.senderThreadId'),
+        json_extract(message.payload_json, '$.linkedSender.threadId')
+      )
+      FROM led AS talk JOIN ${messages}
+        AND message.created_at >= talk.at
         AND (
-          json_extract(payload_json, '$.senderThreadId') IS NOT NULL
-          OR json_extract(payload_json, '$.linkedSender') IS NOT NULL
+          json_extract(message.payload_json, '$.senderThreadId') IS NOT NULL
+          OR json_extract(message.payload_json, '$.linkedSender') IS NOT NULL
         )
-        AND created_at >= (SELECT at FROM person)
+      -- An original that is gone cannot say who wrote there.
+      UNION
+      SELECT NULL, talk.thread_id FROM talk
+      WHERE talk.thread_id <> ${threadId} AND NOT EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_threads AS original
+        WHERE original.thread_id = talk.thread_id
+      )
     `.pipe(Effect.mapError(storageError));
+  };
 
   const inheritChain: BotMail["Service"]["inheritChain"] = Effect.fn("BotMail.inheritChain")(
     function* ({ parentThreadId, threadId }) {

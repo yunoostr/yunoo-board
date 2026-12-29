@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
+import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -379,11 +380,19 @@ function MyBots(props: {
           aria-label={gt`Accounts`}
           className="flex gap-6 overflow-x-auto border-b [scrollbar-width:none]"
         >
-          {accounts.map((account, index) => (
-            <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
-              {account.label ?? gt`Account ${{ number: index + 1 }}`}
-            </Tabs.Tab>
-          ))}
+          {accounts.map((account, index) => {
+            const name = appAccountName(account.id, accounts);
+            const number = name?.number ?? index + 1;
+            return (
+              <Tabs.Tab key={account.id} value={account.id} className={TAB_CLASS}>
+                {name?.label == null
+                  ? gt`Account ${{ number }}`
+                  : name.number === undefined
+                    ? name.label
+                    : `${name.label} (${number})`}
+              </Tabs.Tab>
+            );
+          })}
         </Tabs.List>
         <Tabs.Panel value={selected.id} className="outline-none">
           {list(selected)}
@@ -720,7 +729,9 @@ function AppBody(props: {
   const { name, yunoo } = app;
   const access = useAppAccess(environmentId, view);
   const { connections } = useAppEntryPoints();
-  const accounts = view.accounts.filter((account) => account.app === app.slug);
+  const accounts = view.accounts
+    .filter((account) => account.app === app.slug)
+    .toSorted(appAccountOrder);
   // The account just connected is the one to show, once.
   const [arrived, setArrived] = useState<string | null>(null);
   const latest = connections?.signIns.findLast(

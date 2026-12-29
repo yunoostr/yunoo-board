@@ -156,6 +156,8 @@ export class Workflows extends Context.Service<
         readonly version?: number;
         /** What a new run is about. A start that finds its run already there leaves it be. */
         readonly subject?: WorkflowStore.ReferenceInput;
+        /** Where the input comes from. Left out, who may read the run counts as not known. */
+        readonly from?: WorkflowStore.RunSource;
       },
     ) => Effect.Effect<{ readonly runId: string }, WorkflowError>;
     /**
@@ -169,6 +171,8 @@ export class Workflows extends Context.Service<
       options: {
         readonly id: string;
         readonly ttl?: Duration.Input;
+        /** Where the value comes from. Left out, who may read the run counts as not known. */
+        readonly from?: WorkflowStore.RunSource | undefined;
         /** Who sent it, kept with an answer to a question. */
         readonly answeredBy?: string | undefined;
         /** The client session that sent it, where one did. A name is shared; this is not. */
@@ -209,11 +213,14 @@ export class Workflows extends Context.Service<
         readonly along?: Effect.Effect<void> | undefined;
       },
     ) => Effect.Effect<boolean, WorkflowError | WorkflowDoubtError>;
-    /** Stop a run for good: false when it had ended, or went on from the pause `at`. */
+    /**
+     * Stop a run for good: false when it had ended, or went on from the pause `at`. `from` is
+     * where the reason comes from, when neither the server nor its owner gives it.
+     */
     readonly cancel: (
       runId: string,
       reason?: string,
-      at?: AtPause,
+      at?: AtPause & { readonly from?: WorkflowStore.RunSource },
     ) => Effect.Effect<boolean, WorkflowError>;
     /**
      * Take its owner's word that the agent of a cancelled run's step has stopped: the step closes,
@@ -230,12 +237,17 @@ export class Workflows extends Context.Service<
     readonly cancelQueued: (runId: string, reason: string) => Effect.Effect<boolean, WorkflowError>;
     /**
      * End a run's open question unanswered, as its timeout would: its `ask` returns `None` and the
-     * run goes on. `not_open` when the question was answered, timed out or never asked.
+     * run goes on. `not_open` when the question was answered, timed out or never asked. `from` is
+     * where the reason comes from, when neither the server nor its owner gives it.
      */
     readonly withdraw: (
       runId: string,
       name: string,
-      options: { readonly by: string; readonly reason?: string | undefined },
+      options: {
+        readonly by: string;
+        readonly reason?: string | undefined;
+        readonly from?: WorkflowStore.RunSource;
+      },
     ) => Effect.Effect<"withdrawn" | "not_open", WorkflowError>;
     readonly get: (runId: string) => Effect.Effect<
       {
