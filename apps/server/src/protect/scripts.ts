@@ -220,15 +220,16 @@ const quoted = (script: string) => `'${script.replaceAll("'", `'\\''`)}'`;
 
 /**
  * As the bots' account: fills the main chat folder `$1` from the owner's, a tar on stdin, once per
- * activation `$2`. Without the date `$3` it only looks: exits 3 when the files must come. A folder
- * kept from an earlier activation is set aside whole as `<folder>.aside-<$3>` when it differs.
+ * activation `$2`, and again once `<folder>.returned` says an off brought it back. Without the date
+ * `$3` it only looks: exits 3 when the files must come. A folder already there that differs is set
+ * aside whole as `<folder>.aside-<$3>`, with its mark if it has one: without, off brings it back.
  */
 export const BOT_CHAT_SCRIPT = `umask 077
 chat="$1"
 since="$2"
 stamp="$3"
 case "$chat" in *..*) exit 2 ;; "${BOTS_CHATS}"/*/*) ;; *) exit 2 ;; esac
-[ -d "$chat" ] && [ ! -L "$chat" ] && [ "$(cat "$chat.since" 2>/dev/null)" = "$since" ] && exit 0
+[ -d "$chat" ] && [ ! -L "$chat" ] && [ "$(cat "$chat.since" 2>/dev/null)" = "$since" ] && [ ! -e "$chat.returned" ] && exit 0
 case "$stamp" in '') exit 3 ;; *[!0-9TZ]*) exit 2 ;; esac
 fresh="$chat.new"
 rm -rf "$fresh"
@@ -238,7 +239,8 @@ if [ -e "$chat" ] || [ -L "$chat" ]; then
   if diff -r --no-dereference "$chat" "$fresh" >/dev/null 2>&1; then
     rm -rf "$chat" || exit 1
   else
-    mv "$chat" "$chat.aside-$stamp" || exit 1
+    [ ! -e "$chat.aside-$stamp" ] && mv "$chat" "$chat.aside-$stamp" || exit 1
+    if [ -e "$chat.returned" ]; then mv -f "$chat.returned" "$chat.aside-$stamp.returned" || exit 1; fi
   fi
 fi
 rm -f "$chat.returned"
@@ -248,47 +250,88 @@ mv "$fresh" "$chat" && printf '%s\\n' "$since" >"$chat.since"
 /**
  * What never comes back from a bot's chat folder to the owner's, as find's tests: what a program
  * run there by the owner would obey by itself. Hidden files (git's, the shell's, editors' and
- * agents' settings), a `HEAD`, without which a folder is no repository, and agents' instructions.
+ * agents' settings), a `HEAD`, and agents' and their runtimes' instructions and settings.
  */
 const NEVER_BACK = `-name ".*" -o -name HEAD ${[
   "AGENT.md",
   "AGENTS.md",
   "AGENTS.*.md",
+  "bunfig.toml",
   "CLAUDE.md",
   "CLAUDE.*.md",
+  "CONTEXT.md",
+  "crush.json",
+  "CRUSH.md",
   "GEMINI.md",
   "opencode.json",
   "opencode.jsonc",
+  "QWEN.md",
 ]
   .map((name) => `-o -iname "${name}"`)
   .join(" ")}`;
 
-/** As the bots, in their chat folder `$1`: how many entries NEVER_BACK or their type keeps there. */
-export const CHAT_STAYS = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" || exit 1
-find . -mindepth 1 \\( ${NEVER_BACK} \\) -prune -print0 -o ! -type d ! -type f -print0 | tr -dc '\\000' | wc -c`;
+/** The same, and every folder that holds a `HEAD`: a repository stays whole where it is. */
+const STAYS_THERE = `\\( ${NEVER_BACK} -o -type d -exec test -e {}/HEAD -o -L {}/HEAD \\; \\) -prune`;
 
-/** As the bots: their chat folder `$1`'s plain files, as a tar. A link is never followed. */
-export const CHAT_SEND = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" && chmod -R u+rwX . || exit 1
-find . -mindepth 1 \\( ${NEVER_BACK} \\) -prune -o -type f -print0 |
-  tar --null --no-recursion --hard-dereference --mode=0600 -cf - -T -`;
+/** As the bots, in their chat folder `$1`: how many entries STAYS_THERE or their type keeps there. */
+export const CHAT_STAYS = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" || exit 1
+if [ -e HEAD ] || [ -L HEAD ]; then echo all; exit 0; fi
+find . -mindepth 1 ${STAYS_THERE} -print0 -o ! -type d ! -type f -print0 | tr -dc '\\000' | wc -c`;
 
 /**
- * As the owner: takes that tar into the bot's own chat folder `$1`, dated `$2`. It checks again
- * what it got, in a folder of its own, then places each file: a new one under its name; for one
- * that differs, the owner's is kept beside as `<name>.before-<$2>` (`-2` if taken); one whose place is a link or a
- * folder goes under `from-protection-<$2>`. Nothing is overwritten.
+ * As the bots: their chat folder `$1`'s plain files, as a tar, or their names alone when `$2` is
+ * `names`. A link is never followed.
  */
+export const CHAT_SEND = `[ "$(realpath -e -- "$1")" = "$1" ] && cd -- "$1" && chmod -R u+rwX . || exit 1
+list() {
+  [ -e HEAD ] || [ -L HEAD ] || find . -mindepth 1 ${STAYS_THERE} -o -type f -print0
+}
+if [ "\${2-}" = names ]; then
+  list
+else
+  list | tar --null --no-recursion --hard-dereference --mode=0600 -cf - -T -
+fi`;
+
+/** Whether the owner's `$chat`, or a folder in it on the way to the file `$1`, holds a `$2`. */
+const UNDER = `under() {
+  at="$chat"
+  left="$1"
+  while :; do
+    if [ -e "$at/$2" ] || [ -L "$at/$2" ]; then return 0; fi
+    case "$left" in */*) ;; *) return 1 ;; esac
+    at="$at/\${left%%/*}"
+    left="\${left#*/}"
+  done
+}`;
+
+/** As the owner: how many of the files named on stdin their chat folder `$1` can't take. */
+export const CHAT_HELD = `export chat="$1"
+xargs -0r sh -c '${UNDER}
+for file do
+  if under "\${file#./}" HEAD; then printf x; fi
+done' yunoo-held | wc -c`;
+
+/**
+ * As the owner: takes that tar into the bot's own chat folder `$1`, dated `$2`, after checking
+ * again what it got. A repository of the owner's is left as it is. A new file goes under its name;
+ * for one that differs, the owner's is kept beside as `<name>.before-<$2>` (`-2` if taken).
+ */
+// Under `from-protection-<$2>`, printed as `apart=<folder>`: a file whose place is a link or a
+// folder, or which a program started there could take for its own; all of them when `$3` is `aside`.
 export const CHAT_RECEIVE = `umask 077
 chat="$1"
 stamp="$2"
+aside="\${3-}"
+[ -e "$chat" ] || [ -L "$chat" ] || mkdir -- "$chat" || exit 1
 [ "$(realpath -e -- "$chat")" = "$(realpath -e -- "\${chat%/*}")/chat" ] || exit 1
 fresh=$(mktemp -d "\${chat%/*}/chat.back.XXXXXX") || exit 1
 trap 'rm -rf "$fresh"' EXIT
 tar --no-same-owner --no-same-permissions -xf - -C "$fresh" || exit 1
 cd "$fresh" || exit 1
 [ -z "$(find . -mindepth 1 \\( ${NEVER_BACK} -o ! -type d ! -type f \\) -print | head -n 1)" ] || exit 1
-export chat stamp
+export chat stamp aside
 find . -type f -exec sh -c '
+  ${UNDER}
   # The folder a file goes in, made as needed; fails when a link or a file is on the way.
   into() {
     at="$1"
@@ -301,30 +344,54 @@ find . -type f -exec sh -c '
       [ -d "$at" ] || mkdir "$at" 2>/dev/null || return 1
     done
   }
+  # Whether the file $1 can go under its own name. Programs look for their code and their
+  # settings in the folder they start in, which is the chat for its agent.
+  fits() {
+    [ -z "$aside" ] || return 1
+    case "$1" in
+      */*/*) ;;
+      */__init__.*) return 1 ;;
+      */*) ;;
+      package.json | *.py | *.pyc | *.so) return 1 ;;
+    esac
+    under "$1" .git && return 1
+    into "$chat" "$1" || return 1
+    [ ! -L "$chat/$1" ] && { [ ! -e "$chat/$1" ] || [ -f "$chat/$1" ]; }
+  }
   bad=0
   for file do
     name="\${file#./}"
+    under "$name" HEAD && continue
+    [ -f "$chat/$name" ] && cmp -s "$file" "$chat/$name" && continue
     root="$chat"
-    if ! into "$root" "$name" || [ -L "$root/$name" ] || { [ -e "$root/$name" ] && [ ! -f "$root/$name" ]; }; then
+    if ! fits "$name"; then
       root="$chat/from-protection-$stamp"
       [ ! -L "$root" ] && mkdir -p "$root" && into "$root" "$name" || { bad=1; continue; }
     fi
     to="$root/$name"
     if [ -e "$to" ]; then
       cmp -s "$file" "$to" && continue
+      # A long name is cut, for the date to fit.
+      base="\${to##*/}"
+      if [ "$(printf %s "$base" | wc -c)" -gt 200 ]; then
+        base=$(printf %s "$base" | head -c 200 | LC_ALL=C tr -d "\\200-\\377")
+        [ -n "$base" ] || base=file
+      fi
+      kept="\${to%/*}/$base.before-$stamp"
       # Its two names for a moment, so a stop in between loses neither version.
-      old="$to.before-$stamp"
+      old="$kept"
       n=1
       while [ -e "$old" ] || [ -L "$old" ]; do
         n=$((n + 1))
-        old="$to.before-$stamp-$n"
+        old="$kept-$n"
       done
       ln "$to" "$old" 2>/dev/null || cp -p "$to" "$old" || { bad=1; continue; }
     fi
     mv -f "$file" "$to" || bad=1
   done
   exit $bad
-' yunoo-back {} +`;
+' yunoo-back {} + || exit 1
+if [ -d "$chat/from-protection-$stamp" ]; then printf 'apart=%s\\n' "$chat/from-protection-$stamp"; fi`;
 
 const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
 /** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
@@ -448,7 +515,8 @@ exit 0
  * only this run's steps. The owner's files change only as the owner, in a bot's chat folder.
  */
 // Prints `systemd=yes|no`; on off, `kept=<sign-in not removed>`, `stays=<entries|all>\t<folder>` for
-// what doesn't come back (count says it too), `unreturned=<chat>`, and then nothing is erased.
+// what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does, and
+// `unreturned=<chat>`, and then nothing is erased.
 export const ROOT_SCRIPT = `set -u
 action="$1"
 owner="$2"
@@ -498,51 +566,64 @@ as_owner() {
   ouid=$(id -u "$owner" 2>/dev/null) && ogid=$(id -g "$owner") || return 1
   setsid setpriv --reuid "$ouid" --regid "$ogid" --clear-groups env -i PATH=/usr/bin:/bin "$@"
 }
-# Calls "$1" for each main chat folder of the bots': $dir, with $back the owner's folder for it,
-# and $state: \`here\`, \`returned\` by an earlier off, \`gone\` (no such bot any more), \`lost\` (no
-# record of the owner's folder) or \`aside\` (kept from an earlier activation).
+# Calls "$1" for each main chat folder of the bots': $dir, $shown to print, $back the owner's
+# folder for it, $aside when it was set aside, and $state: \`here\`, \`returned\` by an earlier off,
+# \`gone\` (no such bot any more) or \`lost\` (no record of the owner's folder).
 each_chat() {
   real=$(realpath -e "$home") || return 0
   for dir in "$real/chats"/*/*; do
+    shown=$(printf '%s' "$dir" | tr -d '\\000-\\037\\177')
     bot=\${dir##*/}
     server=\${dir%/*}
     server=\${server##*/}
-    state=here
-    case "$bot" in *.aside-*) state=aside ;; esac
-    case "$server\${bot%.aside-*}" in *[!a-z0-9-]*) continue ;; esac
+    aside=""
+    case "$bot" in *.aside-*) aside=aside ;; esac
+    bot=\${bot%%.aside-*}
+    case "$server$bot" in *[!a-z0-9-]*) continue ;; esac
     as_bots test -d "$dir" || continue
-    if [ "$state" = here ]; then
-      back=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
-      if as_bots test -e "$dir.returned"; then state=returned
-      elif [ -z "$back" ]; then state=lost
-      elif ! as_owner test -d "$back/$bot/chat"; then state=gone
-      fi
-      back="$back/$bot/chat"
+    bots=$(as_owner cat "$given/$server/bots-dir" 2>/dev/null)
+    back="$bots/$bot/chat"
+    state=here
+    if as_bots test -e "$dir.returned"; then state=returned
+    elif [ -z "$bots" ] || ! as_owner test -d "$bots"; then state=lost
+    elif ! as_owner test -d "$bots/$bot"; then state=gone
     fi
     "$1"
   done
 }
+# What doesn't come back: $stays in all, $held of it because of what the owner's folder holds.
 chat_stays() {
-  case "$state" in here | returned) stays=$(as_bots sh -c ${quoted(CHAT_STAYS)} yunoo-chat "$dir" 2>/dev/null) ;; *) stays=all ;; esac
-  case "$stays" in
-    0) return 0 ;;
-    '' | *[!0-9]*) stays=all ;;
+  stays=all
+  held=all
+  case "$state" in
+    here) held=$(as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" names 2>/dev/null | as_owner sh -c ${quoted(CHAT_HELD)} yunoo-chat "$back") ;;
+    returned) held=$(as_bots sh -c '[ -f "$1" ] && head -c 12 -- "$1"' yunoo-chat "$dir.returned") ;;
   esac
-  printf 'stays=%s\\t%s\\n' "$stays" "$dir"
+  case "$held" in
+    '' | *[!0-9]* | 0?* | ??????????*) held=all ;;
+    *)
+      stays=$(as_bots sh -c ${quoted(CHAT_STAYS)} yunoo-chat "$dir" 2>/dev/null)
+      case "$stays" in
+        '' | *[!0-9]*) stays=all ;;
+        *) stays=$((stays + held)) ;;
+      esac
+      ;;
+  esac
+  [ "$stays" = 0 ] || printf 'stays=%s\\t%s\\n' "$stays" "$shown"
 }
-# The chat's plain files go back to the bot's folder, once.
+# The chat's plain files go back to the bot's folder, once: $held is noted for a later count.
 chat_back() {
   chat_stays
-  case "$state" in returned | gone | aside) return 0 ;; esac
+  [ "$state" != returned ] || return 0
   : >"$sent"
-  if [ "$state" = here ] && {
+  if [ "$state" = gone ] || { [ "$state" = here ] && {
     as_bots sh -c ${quoted(CHAT_SEND)} yunoo-chat "$dir" && echo ok >"$sent"
-  } | as_owner sh -c ${quoted(CHAT_RECEIVE)} yunoo-chat "$back" "$stamp" && [ -s "$sent" ]; then
-    as_bots touch "$dir.returned"
+  } | as_owner sh -c ${quoted(CHAT_RECEIVE)} yunoo-chat "$back" "$stamp" "$aside" && [ -s "$sent" ]; }; then
+    as_bots sh -c 'rm -f -- "$1" && echo "$2" >"$1"' yunoo-chat "$dir.returned" "$held"
     return 0
   fi
   unreturned=1
-  printf 'unreturned=%s\\n' "$dir"
+  printf 'unreturned=%s\\n' "$shown"
 }
 # Work in the bots' copies not pushed anywhere: commits, work off any branch, changed files and
 # stashes; and what stays of their chats. It changes nothing.

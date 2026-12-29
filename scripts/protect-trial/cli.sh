@@ -131,6 +131,12 @@ runuser -u yunoo-bots -- sh -c "echo bots-own >$chat/own.txt"
 yunoo --user trialowner >/dev/null
 out=$(server chat gojo)
 check "turning protection on again while it is on leaves the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt"
+# An off cut short at the password, then on again: the same activation goes on.
+out=$(as_owner --off)
+check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && [ ! -e $state ] && id yunoo-bots >/dev/null 2>&1"
+yunoo --user trialowner >/dev/null
+out=$(server chat gojo)
+check "and on again after it keeps the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt && [ -z \"\$(runuser -u yunoo-bots -- sh -c 'ls -d $chat.aside-* 2>/dev/null')\" ]"
 # A skill's trial: in the bots' copy, reading the draft; nothing changes in the owner's folder.
 as_shell "mkdir -p $bot/skill-drafts/d1 && echo 'draft skill' >$bot/skill-drafts/d1/SKILL.md && echo mine >$repo2/untracked.txt"
 sums() { (cd $repo2 && find . ! -name . -printf '%p %m %u %s %T@\n' | sort; git --no-optional-locks -c safe.directory=$repo2 -C $repo2 status --porcelain) | sha256sum; }
@@ -152,6 +158,18 @@ check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-
 check "and its memory is still there" "grep -qx 'green notebook' $bot/memory/n2.md && [ ! -e /var/lib/yunoo-bots.given ]"
 out=$(as_owner status)
 check "status then says it is off" "printf '%s' \"\$out\" | grep -q 'Protection is off'"
+# A chat that can't come back, then on again, a turn, and off with delete: its work is not lost.
+yunoo --user trialowner >/dev/null
+server chat gojo >/dev/null
+runuser -u yunoo-bots -- sh -c "echo unsaved >$chat/late.md"
+as_shell "mv $bot/chat $bot/away && ln -s $bot/away $bot/chat"
+out=$(yunoo --off --delete --yes --user trialowner)
+check "off with delete says which chat can't come back, and erases nothing" "printf '%s' \"\$out\" | grep -qx -- '- $chat' && grep -qx unsaved $chat/late.md"
+as_shell "rm $bot/chat && mv $bot/away $bot/chat"
+yunoo --user trialowner >/dev/null
+server chat gojo >/dev/null
+out=$(yunoo --off --delete --yes --user trialowner)
+check "and brings its work back once it can, before it erases" "printf '%s' \"\$out\" | grep -q 'are gone' && grep -qx unsaved $bot/chat/late.md && [ ! -e /var/lib/yunoo-bots ]"
 yunoo --user trialowner >/dev/null
 out=$(yunoo --off --delete --user trialowner)
 check "off with delete erases the bots' files" "printf '%s' \"\$out\" | grep -q 'are gone' && [ ! -e /var/lib/yunoo-bots ]"
@@ -160,4 +178,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 33 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 33 checks passed"; exit 1; fi
+if [ "$passed" -eq 37 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 37 checks passed"; exit 1; fi

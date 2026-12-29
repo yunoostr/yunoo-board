@@ -10,6 +10,7 @@ import { afterEach, assert, beforeEach, describe, it } from "vite-plus/test";
 import {
   BOT_CHAT_SCRIPT,
   BOTS_CHATS,
+  CHAT_HELD,
   CHAT_RECEIVE,
   CHAT_SEND,
   CHAT_STAYS,
@@ -43,12 +44,17 @@ const files = (dir: string) =>
   NodeFS.readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter((name) => !NodeFS.lstatSync(`${dir}/${name}`).isDirectory())
     .toSorted();
-const receive = (archive: Buffer) => sh(CHAT_RECEIVE, [owners, STAMP], archive).status;
-const back = () => {
+const receive = (archive: Buffer, aside = "") =>
+  sh(CHAT_RECEIVE, [owners, STAMP, aside], archive).status;
+const back = (aside = "") => {
   const sent = sh(CHAT_SEND, [bots]);
   assert.strictEqual(sent.status, 0, sent.stderr.toString());
-  return receive(sent.stdout);
+  return receive(sent.stdout, aside);
 };
+/** The files the owner's folder can't take, as root's script counts them. */
+const held = () =>
+  Number(sh(CHAT_HELD, [owners], sh(CHAT_SEND, [bots, "names"]).stdout).stdout.toString());
+const apart = () => `${owners}/from-protection-${STAMP}`;
 
 describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
   it("brings new files, and leaves what is the same as it is", () => {
@@ -91,6 +97,95 @@ describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
     assert.strictEqual(read(`${owners}/plan.md.before-${STAMP}-2`), "two");
   });
 
+  it("brings back a file with a very long name, and keeps the owner's", () => {
+    for (const name of ["n".repeat(240), "é".repeat(120)]) {
+      write(`${bots}/${name}`, "the bot's");
+      write(`${owners}/${name}`, "the owner's");
+    }
+    assert.strictEqual(back(), 0);
+    assert.strictEqual(read(`${owners}/${"n".repeat(240)}`), "the bot's");
+    assert.strictEqual(read(`${owners}/${"é".repeat(120)}`), "the bot's");
+    const kept = files(owners).filter((name) => name.includes(".before-"));
+    assert.deepStrictEqual(kept, [`file.before-${STAMP}`, `${"n".repeat(200)}.before-${STAMP}`]);
+    for (const name of kept) assert.strictEqual(read(`${owners}/${name}`), "the owner's");
+  });
+
+  it("leaves a repository of the owner's as it is, and counts what it doesn't take", () => {
+    for (const name of ["store", "a/b/store"]) {
+      write(`${owners}/${name}/HEAD`, "ref: refs/heads/main");
+      write(`${owners}/${name}/config`, "the owner's");
+      write(`${bots}/${name}/config`, "the bot's");
+      write(`${bots}/${name}/deep/er/new`, "new");
+    }
+    NodeFS.mkdirSync(`${owners}/linked`);
+    NodeFS.symlinkSync("refs/heads/none", `${owners}/linked/HEAD`);
+    write(`${bots}/linked/config`, "the bot's");
+    write(`${bots}/a/plain.md`, "plain");
+    assert.strictEqual(held(), 5);
+    assert.strictEqual(back(), 0);
+    assert.deepStrictEqual(files(owners), [
+      "a/b/store/HEAD",
+      "a/b/store/config",
+      "a/plain.md",
+      "linked/HEAD",
+      "store/HEAD",
+      "store/config",
+    ]);
+    assert.strictEqual(read(`${owners}/store/config`), "the owner's");
+    assert.strictEqual(read(`${owners}/a/b/store/config`), "the owner's");
+  });
+
+  it("takes nothing when either chat folder is a repository itself", () => {
+    write(`${bots}/config`, "the bot's");
+    write(`${owners}/HEAD`, "ref: refs/heads/main");
+    assert.strictEqual(held(), 1);
+    assert.strictEqual(back(), 0);
+    assert.deepStrictEqual(files(owners), ["HEAD"]);
+    NodeFS.rmSync(`${owners}/HEAD`);
+    write(`${bots}/HEAD`, "ref: refs/heads/main");
+    assert.strictEqual(sh(CHAT_STAYS, [bots]).stdout.toString().trim(), "all");
+    assert.strictEqual(back(), 0);
+    assert.deepStrictEqual(files(owners), []);
+  });
+
+  it("puts apart what the owner should look at first", () => {
+    write(`${owners}/project/.git/HEAD`, "ref: refs/heads/main");
+    write(`${owners}/project/same.md`, "same");
+    write(`${owners}/project/sub/a.md`, "the owner's");
+    write(`${bots}/project/same.md`, "same");
+    write(`${bots}/project/sub/a.md`, "the bot's");
+    for (const file of ["package.json", "tool.py", "pack/__init__.py", "app/src/main.py"]) {
+      write(`${bots}/${file}`, "x");
+    }
+    assert.strictEqual(back(), 0);
+    assert.strictEqual(read(`${owners}/project/sub/a.md`), "the owner's");
+    assert.deepStrictEqual(files(apart()), [
+      "pack/__init__.py",
+      "package.json",
+      "project/sub/a.md",
+      "tool.py",
+    ]);
+    assert.isTrue(NodeFS.existsSync(`${owners}/app/src/main.py`));
+  });
+
+  it("puts all that differs of a folder set aside apart, over nothing newer", () => {
+    write(`${owners}/plan.md`, "newer");
+    write(`${owners}/same.md`, "same");
+    write(`${bots}/plan.md`, "older");
+    write(`${bots}/same.md`, "same");
+    write(`${bots}/late.md`, "late");
+    assert.strictEqual(back("aside"), 0);
+    assert.strictEqual(read(`${owners}/plan.md`), "newer");
+    assert.deepStrictEqual(files(apart()), ["late.md", "plan.md"]);
+  });
+
+  it("makes the owner's chat folder again when it is gone", () => {
+    write(`${bots}/a.md`, "a");
+    NodeFS.rmSync(owners, { recursive: true });
+    assert.strictEqual(back(), 0);
+    assert.deepStrictEqual(files(owners), ["a.md"]);
+  });
+
   it("never brings a link, nor what one leads to", () => {
     write(`${root}/secret`, "secret");
     NodeFS.symlinkSync(`${root}/secret`, `${bots}/link`);
@@ -121,7 +216,7 @@ describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
       write(`${bots}/bare/${file}`, "x");
     }
     assert.strictEqual(back(), 0);
-    assert.deepStrictEqual(files(owners), ["bare/config", "bare/objects/x", "bare/refs/heads/x"]);
+    assert.deepStrictEqual(files(owners), []);
     assert.strictEqual(sh(CHAT_STAYS, [bots]).stdout.toString().trim(), "10");
   });
 
@@ -137,8 +232,7 @@ describe.skipIf(!isLinux)("a bot's chat folder, back to the owner's", () => {
     assert.strictEqual(back(), 0);
     assert.deepStrictEqual(NodeFS.readdirSync(`${root}/elsewhere`), []);
     assert.strictEqual(read(`${root}/target`), "untouched");
-    const apart = `${owners}/from-protection-${STAMP}`;
-    assert.deepStrictEqual(files(apart), ["docs/a.md", "folder", "todo.md"]);
+    assert.deepStrictEqual(files(apart()), ["docs/a.md", "folder", "todo.md"]);
     // A chat folder that is itself a link takes nothing.
     NodeFS.renameSync(owners, `${root}/moved`);
     NodeFS.symlinkSync(`${root}/moved`, owners);
@@ -193,6 +287,24 @@ describe.skipIf(!isLinux)("a bot's chat folder, filled from the owner's", () => 
     // Nothing differs: nothing more is kept.
     assert.strictEqual(run("third", "20261231T000000Z"), 0);
     assert.isFalse(NodeFS.existsSync(`${chat()}.aside-20261231T000000Z`));
+  });
+
+  it("comes again once an off brought it back, and says what is set aside came back", () => {
+    const next = "20261230T000000Z";
+    write(`${owners}/plan.md`, "one");
+    assert.strictEqual(run("first", STAMP), 0);
+    write(`${chat()}/plan.md`, "the bot's");
+    write(`${chat()}.returned`, "0\n");
+    assert.strictEqual(run("first", ""), 3);
+    assert.strictEqual(run("first", next), 0);
+    assert.strictEqual(read(`${chat()}/plan.md`), "one");
+    assert.isFalse(NodeFS.existsSync(`${chat()}.returned`));
+    assert.isTrue(NodeFS.existsSync(`${chat()}.aside-${next}.returned`));
+    // Without an off in between, nothing says so, and off has it to bring back.
+    write(`${chat()}/plan.md`, "unsaved");
+    assert.strictEqual(run("second", "20261231T000000Z"), 0);
+    assert.strictEqual(read(`${chat()}.aside-20261231T000000Z/plan.md`), "unsaved");
+    assert.isFalse(NodeFS.existsSync(`${chat()}.aside-20261231T000000Z.returned`));
   });
 
   it("changes nothing when the files don't come whole", () => {

@@ -40,6 +40,8 @@ import {
 
 /** In the server's state folder: present while protection is on. */
 export const PROTECT_FILE = "protect.json";
+/** What it said, kept while an off hasn't brought every chat back: on again is that activation. */
+export const PROTECT_OFF_FILE = "protect.off.json";
 
 export const ProtectState = Schema.Struct({
   account: Schema.String,

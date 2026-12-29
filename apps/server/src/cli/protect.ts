@@ -18,6 +18,7 @@ import {
   botsAccountExists,
   decodeProtectState,
   PROTECT_FILE,
+  PROTECT_OFF_FILE,
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
@@ -305,6 +306,7 @@ export const protectCommand = Command.make("protect", {
       const target = yield* resolveTarget(flags);
       const files = yield* ownerFiles(target);
       const stateFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_FILE));
+      const offFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_OFF_FILE));
       if (flags.delete && !flags.off) {
         return yield* userError("--delete goes with --off: yunoo protect --off --delete.");
       }
@@ -339,7 +341,7 @@ export const protectCommand = Command.make("protect", {
             ...(chats.length === 0
               ? []
               : [
-                  "In the bots' chat folders, links, hidden files and agents' instructions don't come back to yours:",
+                  "In the bots' chat folders, links, hidden files, git repositories and agents' instructions don't come back to yours:",
                   ...chats,
                 ]),
           ];
@@ -360,13 +362,24 @@ export const protectCommand = Command.make("protect", {
       }
       if (flags.off) {
         // The server stops sending bots to the account before the account goes.
-        if (Option.isSome(stateFile)) yield* files.remove(stateFile.value);
+        if (Option.isSome(stateFile) && Option.isSome(offFile)) {
+          const text = yield* files.read(stateFile.value);
+          // Without it, a chat set aside later still comes back, only apart.
+          if (Option.isSome(text)) {
+            yield* files.write(offFile.value, text.value).pipe(Effect.ignore);
+          }
+          yield* files.remove(stateFile.value);
+        }
         const out = yield* runAsRoot(target.root, "off", target.owner, flags.delete);
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
         const unreturned = [...out.matchAll(/^unreturned=(.+)$/gm)].map(
           (match) => `- ${match[1]!}`,
         );
+        if (unreturned.length === 0 && Option.isSome(offFile)) {
+          yield* files.remove(offFile.value).pipe(Effect.ignore);
+        }
         const chats = chatsKept(out);
+        const apart = [...new Set([...out.matchAll(/^apart=(.+)$/gm)].map((match) => match[1]!))];
         const isErased =
           flags.delete && !(yield* fs.exists(BOTS_HOME).pipe(Effect.orElseSucceed(() => true)));
         return yield* Console.log(
@@ -381,8 +394,14 @@ export const protectCommand = Command.make("protect", {
             ...(isErased || chats.length === 0
               ? []
               : [
-                  "What the bots wrote in their chats is back in your bots' folders, but links, hidden files and agents' instructions, which stay here:",
+                  "What the bots wrote in their chats is back in your bots' folders, but links, hidden files, git repositories and agents' instructions, which stay here:",
                   ...chats,
+                ]),
+            ...(apart.length === 0
+              ? []
+              : [
+                  "Some of their files are in a folder of their own, to look at before you use them:",
+                  ...apart.map((folder) => `- ${folder}`),
                 ]),
             ...(isErased
               ? [`Their account and its files in ${BOTS_HOME} are gone.`]
@@ -397,7 +416,7 @@ export const protectCommand = Command.make("protect", {
       }
 
       // Only --off goes on without the owner's account.
-      if (Option.isNone(stateFile) || Option.isNone(target.stateDir)) {
+      if (Option.isNone(stateFile) || Option.isNone(offFile) || Option.isNone(target.stateDir)) {
         return yield* userError(`There is no account named ${target.owner}.`);
       }
       // Nothing changes unless the bots' account can start the agents.
@@ -437,8 +456,10 @@ export const protectCommand = Command.make("protect", {
         );
       }
 
-      // Run again while on, it is the same activation: the bots' chats already have their files.
+      // Run again while on, or after an off that didn't bring every chat back, it is the same
+      // activation: the bots' chats already have their files.
       const earlier = yield* files.read(stateFile.value).pipe(
+        Effect.filterOrElse(Option.isSome, () => files.read(offFile.value)),
         Effect.flatMap((text) =>
           Option.isSome(text)
             ? decodeProtectState(text.value).pipe(Effect.option)
@@ -456,6 +477,7 @@ export const protectCommand = Command.make("protect", {
           : DateTime.formatIso(yield* DateTime.now),
       };
       yield* files.write(stateFile.value, protectStateJson(state));
+      yield* files.remove(offFile.value).pipe(Effect.ignore);
       yield* Console.log(
         [
           `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,

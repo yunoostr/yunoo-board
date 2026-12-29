@@ -283,14 +283,20 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   The thread still names the owner's `bots/<bot>/chat`; only its turns are sent elsewhere, so the
   same chat goes on when protection goes off. The owner's files come once per activation
   (`BOT_CHAT_SCRIPT`), and a folder kept from an earlier one is set aside whole as
-  `<bot>.aside-<date>`. `--off` brings back what the bot wrote (`CHAT_SEND`, `CHAT_RECEIVE`), once no
+  `<bot>.aside-<date>`. An `--off` cut short, or that couldn't bring every chat back, keeps what
+  `protect.json` said in `protect.off.json`, so on again is the same activation. `--off` brings back what the bot wrote (`CHAT_SEND`, `CHAT_RECEIVE`), once no
   process of the bots' is left: read as the bots, written as the owner, into the bot's `chat` folder
-  only. Regular files alone, never executable. Hidden files, links, a file named `HEAD` (a folder
-  without one is no repository) and agents' instructions or settings stay, as a program the owner
-  runs there would obey them; the command says how many and where. A file that differs is brought
+  only. Regular files alone, never executable. Hidden files, links and agents' instructions or
+  settings stay, as a program the owner runs there would obey them, and so does every folder that
+  holds a `HEAD` on either side, with all below it; the command says how many and where. A file that differs is brought
   back and the owner's kept beside it as `<name>.before-<date>`; one whose place is a link or a
-  folder goes under `from-protection-<date>`. A chat that can't come back is named, and then
-  `--delete` erases nothing.
+  folder goes under `from-protection-<date>`, as do changes to a repository of the owner's, code or
+  a package file at the top of the chat, and all that differs of a folder set aside before it came
+  back; the command names that folder. `<chat>.returned` marks what came back. A chat, set aside or
+  not, that can't come back is named, and then `--delete` erases nothing.
+- **Known limit: the bots share one account.** Protection keeps bots from the owner's files, not
+  from each other's: a bot can read what is laid out for another one. One account for all of them
+  is the choice made here.
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
   when a folder it opens is theirs, on real paths: in their home or owned by their account
