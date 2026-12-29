@@ -18,7 +18,6 @@ import {
   updateComposerDraftSettings,
 } from "../../state/use-composer-drafts";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { botFaceIsStale } from "./bots-list.logic";
 import { type NewChatBotTile, newChatBotTiles } from "./new-chat.logic";
 import { SheetPickerRow } from "./SheetPickerRow";
 import { useNewChatSelection } from "./useNewChatSelection";
@@ -52,13 +51,7 @@ function BotTile(props: { readonly tile: NewChatBotTile; readonly onPress: () =>
       className={cn("w-1/4 items-center gap-2 py-2 active:opacity-70", disabled && "opacity-45")}
       onPress={props.onPress}
     >
-      <BotFace
-        environmentId={entry.environmentId}
-        bot={entry.bot}
-        mood="idle"
-        size={FACE_SIZE}
-        still={botFaceIsStale(entry) || disabled}
-      />
+      <BotFace environmentId={entry.environmentId} bot={entry.bot} mood="idle" size={FACE_SIZE} />
       <Text numberOfLines={1} className="max-w-full px-1 text-base text-foreground">
         {name}
       </Text>
