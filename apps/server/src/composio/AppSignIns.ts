@@ -325,7 +325,24 @@ const make = Effect.gen(function* () {
     starting.withPermits(1),
   );
 
-  const ownApp = (app: string) => composio.ownApp(app).pipe(Effect.mapError(fromComposio));
+  /** Whether this app has no other account here, connected or about to be. */
+  const isLast = Effect.fnUntraced(function* (app: string, accountId: string) {
+    const { accounts } = yield* composio.lastKnown;
+    const pending = yield* composio.pending;
+    return (
+      !accounts.some((account) => account.app === app && account.id !== accountId) &&
+      !pending.some((entry) => entry.app === app && entry.accountId !== accountId)
+    );
+  });
+
+  const ownApp = Effect.fn("AppSignIns.ownApp")(function* (app: string) {
+    const needs = yield* composio.ownApp(app);
+    const { accounts } = yield* composio.lastKnown;
+    const id = accounts.find((account) => account.app === app)?.id;
+    const isLosing =
+      id !== undefined && (yield* isLast(app, id)) && (yield* composio.codesGoWith(app, id));
+    return isLosing ? { ...needs, codesGoWith: id } : needs;
+  }, Effect.mapError(fromComposio));
 
   const cancel = Effect.fn("AppSignIns.cancel")(function* (id: string) {
     const isConnected = () => over.get(id)?.signIn.state === "connected";
@@ -380,14 +397,11 @@ const make = Effect.gen(function* () {
       );
       if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
       const { accounts } = yield* composio.lastKnown.pipe(Effect.mapError(fromComposio));
-      const pending = yield* composio.pending;
       // One just connected may not be settled yet.
       const app =
-        accounts.find((account) => account.id === accountId)?.app ??
-        pending.find((entry) => entry.accountId === accountId)?.app;
-      const isLast =
-        !accounts.some((account) => account.app === app && account.id !== accountId) &&
-        !pending.some((entry) => entry.app === app && entry.accountId !== accountId);
+        accounts.find((account) => account.id === accountId)?.app ?? (yield* find(accountId))?.app;
+      const isLastOfApp =
+        app !== undefined && (yield* isLast(app, accountId).pipe(Effect.mapError(fromComposio)));
       yield* composio.disconnect(accountId).pipe(
         Effect.mapError(fromComposio),
         // Said to be done once no bot has a right on it, not before. A sign-in that was still to
@@ -413,7 +427,7 @@ const make = Effect.gen(function* () {
             ),
         ),
         // The codes of the person's own app go with its last account.
-        Effect.andThen(app !== undefined && isLast ? composio.forgetOwnApp(app) : Effect.void),
+        Effect.andThen(isLastOfApp ? composio.forgetOwnApp(app, accountId) : Effect.void),
         Effect.uninterruptible,
       );
       return { _tag: "disconnected" as const };

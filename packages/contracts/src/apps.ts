@@ -191,6 +191,8 @@ export const AppOwnApp = Schema.Struct({
   callbackUrl: Schema.String,
   /** The codes were given before, and Composio still has them. They are never sent back. */
   ready: Schema.Boolean,
+  /** The app's only account, when disconnecting it deletes the codes from Composio. */
+  codesGoWith: Schema.optionalKey(Schema.String),
 });
 export type AppOwnApp = typeof AppOwnApp.Type;
 

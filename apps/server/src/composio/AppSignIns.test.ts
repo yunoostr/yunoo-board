@@ -441,6 +441,124 @@ it.effect("replaces wrong codes, and keeps the bots of an account signed in with
   }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
 });
 
+/** An account of the same Composio project that Yunoo did not connect here. */
+const elsewhere = (id: string, config: string, more: { readonly shared?: true } = {}) => ({
+  id,
+  status: "ACTIVE",
+  user_id: "env-b",
+  toolkit: { slug: "twitter" },
+  auth_config: { id: config, is_disabled: false },
+  ...more,
+});
+/** Connects an account with codes given here, and answers with what the page then says of them. */
+const connectWithCodes = Effect.fn(function* (fake: FakeComposio, given: string) {
+  const signIns = yield* AppSignIns.AppSignIns;
+  const { id } = yield* signIns.start({ app: "twitter", codes: codes("id", given) });
+  status(fake, id, "ACTIVE");
+  yield* pass("2 seconds");
+  return id;
+});
+const readAgain = Effect.gen(function* () {
+  const client = yield* ComposioClient.ComposioClient;
+  return { accounts: yield* client.check(KEY), apps: yield* client.checkApps(KEY) };
+});
+const promised = Effect.gen(function* () {
+  yield* accounts;
+  return (yield* (yield* AppSignIns.AppSignIns).ownApp("twitter")).codesGoWith;
+});
+
+it.effect("never deletes codes it did not give to Composio", () => {
+  const fake = composio();
+  fake.ownConfigs.set("ac_elsewhere", { client_id: "id", client_secret: "theirs" });
+  // Even when no one else seems to use them.
+  fake.accounts = [{ ...elsewhere("ca_mine", "ac_elsewhere"), user_id: "env-a" }];
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    // Codes given here, and never used: they go, but not those of the account.
+    const { id } = yield* signIns.start({ app: "twitter", codes: codes("id", "s3cret") });
+    yield* signIns.cancel(id);
+    assert.strictEqual(yield* promised, undefined);
+    yield* signIns.disconnect({ accountId: "ca_mine", confirmedBots: [] });
+    assert.deepStrictEqual(fake.accounts, []);
+    assert.deepStrictEqual(configs(fake), [["ac_elsewhere", "id", "theirs"]]);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect.each([
+  [
+    "another environment uses",
+    (fake) => fake.accounts.push(elsewhere("ca_other", "ac_own1")),
+    (fake) => (fake.accounts = fake.accounts.filter(({ id }) => id !== "ca_other")),
+  ],
+  [
+    "a shared account uses",
+    (fake) => fake.accounts.push(elsewhere("ca_other", "ac_own1", { shared: true })),
+    (fake) => (fake.accounts = fake.accounts.filter(({ id }) => id !== "ca_other")),
+  ],
+  [
+    "Composio did not list all the users of",
+    (fake) => (fake.moreUsers = "next"),
+    (fake) => (fake.moreUsers = null),
+  ],
+  [
+    "Composio cannot name the users of",
+    (fake) =>
+      (fake.before = (route) => {
+        fake.failure = route === "GET /connected_accounts" ? { status: 503, code: 0 } : null;
+      }),
+    (fake) => {
+      fake.before = () => {};
+      fake.failure = null;
+    },
+  ],
+] satisfies ReadonlyArray<
+  readonly [string, (fake: FakeComposio) => void, (fake: FakeComposio) => void]
+>)("keeps codes that %s, and deletes them once it is sure", ([, use, free]) => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    const signIns = yield* AppSignIns.AppSignIns;
+    const first = yield* connectWithCodes(fake, "s3cret");
+    assert.strictEqual(yield* promised, first);
+    use(fake);
+    assert.strictEqual(yield* promised, undefined);
+    yield* signIns.disconnect({ accountId: first, confirmedBots: [] });
+    assert.deepStrictEqual(configs(fake), [["ac_own1", "id", "s3cret"]]);
+    free(fake);
+    // They serve the next account, and go with it.
+    const { id } = yield* signIns.start({ app: "twitter" });
+    status(fake, id, "ACTIVE");
+    yield* pass("2 seconds");
+    assert.strictEqual(yield* promised, id);
+    yield* signIns.disconnect({ accountId: id, confirmedBots: [] });
+    assert.deepStrictEqual(configs(fake), []);
+  }).pipe(Effect.provide(server().pipe(Layer.provideMerge(lasting(fake)))));
+});
+
+it.effect("deletes former codes with the last account that uses them, after a restart too", () => {
+  const fake = composio();
+  return Effect.gen(function* () {
+    const [first, second] = yield* Effect.gen(function* () {
+      const ids = [yield* connectWithCodes(fake, "former"), yield* connectWithCodes(fake, "new")];
+      // The first account still uses the former ones.
+      assert.strictEqual(fake.ownConfigs.size, 2);
+      assert.strictEqual(yield* promised, undefined);
+      return ids;
+    }).pipe(Effect.provide(server()));
+    yield* Effect.gen(function* () {
+      const signIns = yield* AppSignIns.AppSignIns;
+      yield* signIns.disconnect({ accountId: first!, confirmedBots: [] });
+      assert.deepStrictEqual(configs(fake), [["ac_own2", "id", "new"]]);
+      // The key goes and comes back: the codes made here are still known.
+      const client = yield* ComposioClient.ComposioClient;
+      yield* client.forget;
+      yield* client.adopt(KEY, yield* readAgain);
+      assert.strictEqual(yield* promised, second);
+      yield* signIns.disconnect({ accountId: second!, confirmedBots: [] });
+      assert.deepStrictEqual(configs(fake), []);
+    }).pipe(Effect.provide(server()));
+  }).pipe(Effect.provide(lasting(fake)));
+});
+
 it.effect("asks for the codes again once they are gone from Composio", () => {
   const fake = composio();
   return Effect.gen(function* () {

@@ -34,6 +34,8 @@ interface RemoteAccount {
   readonly user_id: string;
   readonly toolkit: { readonly slug: string };
   auth_config?: { readonly id: string; readonly is_disabled: boolean };
+  /** Left out of a list that does not ask for shared accounts. */
+  readonly shared?: true;
 }
 
 /** A Composio that answers from the recorded responses, and records what it was asked. */
@@ -54,6 +56,8 @@ export class FakeComposio {
   linkedWith: Array<string> = [];
   /** The codes given with each auth config of the user's own app. */
   ownConfigs = new Map<string, Record<string, string>>();
+  /** Where the accounts that use an auth config go on, past the first page. */
+  moreUsers: string | null = null;
   /** Each link starts an account of its own, still to finish. */
   opensAccounts = false;
   /** Runs right before a call is answered. */
@@ -109,11 +113,18 @@ export class FakeComposio {
         return reply(200, json(toolkits));
       }
       if (route === "GET /connected_accounts") {
-        const users = url.searchParams.get("user_ids")?.split(",") ?? [];
+        const users = url.searchParams.get("user_ids")?.split(",");
+        const configs = url.searchParams.get("auth_config_ids")?.split(",");
+        const all = url.searchParams.get("account_type") === "ALL";
         const items = this.accounts
-          .filter((account) => users.includes(account.user_id))
+          .filter(
+            (account) =>
+              (users?.includes(account.user_id) ?? true) &&
+              (configs?.includes(account.auth_config?.id ?? "") ?? true) &&
+              (all || account.shared !== true),
+          )
           .map((account) => this.account(account.id));
-        return reply(200, json({ items, next_cursor: null }));
+        return reply(200, json({ items, next_cursor: configs ? this.moreUsers : null }));
       }
       if (route === "GET /toolkits/twitter") return reply(200, recorded("toolkit-twitter"));
       if (route === "GET /auth_configs") {

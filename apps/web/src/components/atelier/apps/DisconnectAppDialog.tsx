@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { appEnvironment } from "~/state/apps";
 import { useBotsOf } from "~/state/bots";
+import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   AlertDialog,
@@ -34,6 +35,11 @@ export function DisconnectAppDialog(props: {
   const disconnect = useAtomCommand(appEnvironment.disconnect, { reportFailure: false });
   const known = useBotsOf(props.environmentId).bots;
   const { account, name } = props;
+  const ownApp = useEnvironmentQuery(
+    props.ownApp
+      ? appEnvironment.ownApp({ environmentId: props.environmentId, input: { app: account.app } })
+      : null,
+  );
   const [bots, setBots] = useState<ReadonlyArray<AppAccountBot>>(account.bots);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -102,7 +108,7 @@ export function DisconnectAppDialog(props: {
               among the services you allowed: you can remove it there.
             </T>
           </p>
-          {props.ownApp ? (
+          {!ownApp.isPending && ownApp.data?.codesGoWith === account.id ? (
             <p className="text-sm text-muted-foreground">
               <T>
                 With your last <Var>{name}</Var> account, the codes of your app are deleted from
@@ -120,7 +126,12 @@ export function DisconnectAppDialog(props: {
           <AlertDialogClose render={<Button variant="outline" disabled={running} />}>
             <T>Cancel</T>
           </AlertDialogClose>
-          <Button variant="destructive" disabled={running} onClick={() => void confirm()}>
+          <Button
+            variant="destructive"
+            // Nobody confirms before what goes with the account is said.
+            disabled={running || ownApp.isPending}
+            onClick={() => void confirm()}
+          >
             <T>Disconnect</T>
           </Button>
         </AlertDialogFooter>

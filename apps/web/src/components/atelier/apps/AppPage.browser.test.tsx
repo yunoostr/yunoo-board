@@ -460,6 +460,21 @@ it("names the bots that lose an account, and asks again when there are others", 
   await expect.element(screen.getByRole("button", { name: "Connect Gmail" })).toBeVisible();
 });
 
+it("says that the codes go with an account only when the server says they do", async () => {
+  const x = (id: string): AppAccount => ({ ...gmail(id), app: "twitter" });
+  const gone = /the codes of your app are deleted/;
+  for (const codesGoWith of [undefined, "ca_other", "ca_1"]) {
+    await using screen = await open([x("ca_1")], "twitter");
+    state.ownApp = { ...ownApp(true), codesGoWith };
+    await userEvent.click(screen.getByRole("button", { name: "More" }).first());
+    await userEvent.click(page.getByRole("menuitem", { name: "Disconnect…" }));
+    const dialog = page.getByRole("alertdialog");
+    await expect.element(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+    if (codesGoWith === "ca_1") await expect.element(dialog.getByText(gone)).toBeVisible();
+    else await expect.element(dialog.getByText(gone)).not.toBeInTheDocument();
+  }
+});
+
 it("says before any click that an app needs one of the person's own", async () => {
   await using screen = await open([], "twitter");
   await expect.element(screen.getByText("Takes your own X app, about ten minutes")).toBeVisible();

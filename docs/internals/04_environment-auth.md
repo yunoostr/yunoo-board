@@ -215,7 +215,9 @@ sign-in. The server gives them to Composio as an auth config and keeps only its 
 `composio.json`, so a sign-in given up on does not ask for them again. They follow the key's rules:
 redacted on the way, never sent back, and left out of errors, whose cause is dropped because the
 request holds them. Other codes replace the former ones once no account uses those, and the last
-account to go takes them along.
+account to go takes them along. A deletion cannot be undone, so only the sets made here are deleted,
+whose ids are all kept, and only once Composio lists no other account that uses them in the whole
+project. In doubt they stay. The confirmation speaks of the codes only when they go (`codesGoWith`).
 
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
