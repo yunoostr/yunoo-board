@@ -1,6 +1,7 @@
 import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import type { BotId } from "@yunoo/contracts";
+import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
@@ -44,13 +45,19 @@ export function useStableHandoffRuns(
   return project(runs);
 }
 
-type TimelineRowsInput = MessagesTimelineRowsInput & { readonly botId: BotId | null };
+type TimelineRowsInput = MessagesTimelineRowsInput & {
+  readonly botId: BotId | null;
+  readonly botMail: ThreadBotMail | null;
+  readonly foundMessageId: string | null;
+};
 
 interface TimelineRowsEntry {
   readonly identity: string;
   readonly locale: string;
   readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
   readonly botId: BotId | null;
+  readonly botMail: ThreadBotMail | null;
+  readonly foundMessageId: string | null;
   readonly arranged: MessagesTimelineRow[];
 }
 
@@ -64,7 +71,7 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    { botId, ...input }: TimelineRowsInput,
+    { botId, botMail, foundMessageId, ...input }: TimelineRowsInput,
     resolve: MessageResolver,
   ) => {
     if (current?.identity !== identity) {
@@ -76,12 +83,24 @@ function createRowsProjector() {
     const previous =
       current?.identity === identity && current.locale === locale ? current.projection : null;
     const unchanged = previous !== null && sameRowsInput(previous.input, input);
-    if (unchanged && current?.botId === botId) return current.arranged;
+    if (
+      unchanged &&
+      current?.botId === botId &&
+      current.botMail === botMail &&
+      current.foundMessageId === foundMessageId
+    ) {
+      return current.arranged;
+    }
     const projection = unchanged
       ? previous
       : deriveMessagesTimelineRowsWithState(input, previous, resolve);
-    const arranged = arrangeTimelineRows(projection.rows, { ...input, botId });
-    current = { identity, locale, projection, botId, arranged };
+    const arranged = arrangeTimelineRows(projection.rows, {
+      ...input,
+      botId,
+      botMail,
+      foundMessageId,
+    });
+    current = { identity, locale, projection, botId, botMail, foundMessageId, arranged };
     return arranged;
   };
 }

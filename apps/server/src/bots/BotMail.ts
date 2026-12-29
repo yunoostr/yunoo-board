@@ -7,6 +7,8 @@ import {
   type BotMessageDropReason,
   type BotMessageType,
   BOT_MAIL_THREAD_MESSAGE_PREFIX,
+  BOT_TASK_ENDED_WITHOUT_REPLY,
+  botMailEndReplyId,
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
   type BotMailEvent,
@@ -107,14 +109,9 @@ const linkLines = (links: BotMessageLinks) => [
 const CYCLE_SEPARATOR = "+";
 const OWNER_DECISION_PREFIX = `${OWN_MESSAGE.ownerDecision}between-bots:`;
 
-const FINISHED_WITHOUT_REPLY = {
-  completed: "(The task ended without a message.)",
-  failed: "(The task failed before it could reply.)",
-  cancelled: "(The task was cancelled before it could reply.)",
-  interrupted: "(The task was interrupted before it could reply.)",
-} as const;
-type FinishedStatus = keyof typeof FINISHED_WITHOUT_REPLY;
-const isFinished = (status: string): status is FinishedStatus => status in FINISHED_WITHOUT_REPLY;
+type FinishedStatus = keyof typeof BOT_TASK_ENDED_WITHOUT_REPLY;
+const isFinished = (status: string): status is FinishedStatus =>
+  status in BOT_TASK_ENDED_WITHOUT_REPLY;
 
 /** What the recipient reads: who wrote, the message, and how to answer it. */
 function botMessageText(
@@ -338,6 +335,9 @@ const make = Effect.gen(function* () {
       ) {
         return yield* failed("protection is on, and the thread to reply to runs as the owner");
       }
+      // Clients learn of the reply before its message enters the thread, so they never show that
+      // message as an unknown one.
+      yield* publish(message);
       yield* threads
         .sendToThread({
           projectId: shell.projectId,
@@ -669,7 +669,15 @@ const make = Effect.gen(function* () {
           fresh
             ? deliver(stored).pipe(
                 Effect.tapError(() =>
-                  sql`DELETE FROM bot_messages WHERE message_id = ${stored.id}`.pipe(Effect.ignore),
+                  sql`DELETE FROM bot_messages WHERE message_id = ${stored.id}`.pipe(
+                    Effect.ignore,
+                    // Clients may already know of a reply that then reached no one.
+                    Effect.andThen(
+                      stored.type === "reply"
+                        ? publish({ ...stored, status: "dropped" })
+                        : Effect.void,
+                    ),
+                  ),
                 ),
               )
             : Effect.succeed(stored),
@@ -787,12 +795,14 @@ const make = Effect.gen(function* () {
           const body =
             status === "completed" && answer !== ""
               ? answer
-              : [FINISHED_WITHOUT_REPLY[status], ...(answer === "" ? [] : ["", answer])].join("\n");
+              : [BOT_TASK_ENDED_WITHOUT_REPLY[status], ...(answer === "" ? [] : ["", answer])].join(
+                  "\n",
+                );
           for (const original of waiting) {
             // The answer would wake a task that no bot reads any more.
             if (!(yield* botExists(original.fromBotId))) continue;
             yield* post({
-              id: BotMessageId.make(`${original.id}-reply`),
+              id: BotMessageId.make(botMailEndReplyId(original.id)),
               type: "reply",
               fromBotId: original.toBotId,
               fromThreadId: threadId,

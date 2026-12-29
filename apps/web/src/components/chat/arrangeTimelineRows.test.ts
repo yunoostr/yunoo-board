@@ -10,6 +10,7 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItemStatus,
 } from "@yunoo/contracts";
+import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
@@ -128,8 +129,14 @@ function arrange(
   timelineEntries: TimelineEntry[],
   {
     botId = null,
+    botMail = null,
+    foundMessageId = null,
     ...input
-  }: Partial<MessagesTimelineRowsInput> & { readonly botId?: BotId | null } = {},
+  }: Partial<MessagesTimelineRowsInput> & {
+    readonly botId?: BotId | null;
+    readonly botMail?: ThreadBotMail | null;
+    readonly foundMessageId?: string | null;
+  } = {},
 ): MessagesTimelineRow[] {
   const full: MessagesTimelineRowsInput = {
     timelineEntries,
@@ -139,7 +146,12 @@ function arrange(
     supportsConversationRollback: false,
     ...input,
   };
-  return arrangeTimelineRows(deriveMessagesTimelineRows(full), { ...full, botId });
+  return arrangeTimelineRows(deriveMessagesTimelineRows(full), {
+    ...full,
+    botId,
+    botMail,
+    foundMessageId,
+  });
 }
 
 const live = (runId: string): Partial<MessagesTimelineRowsInput> => ({
@@ -465,5 +477,102 @@ describe("the bot's face between turns", () => {
   it("is not invented for a thread without a bot, nor for an empty one", () => {
     expect(kinds(arrange(entries, settled("run-1")))).toEqual(["message", "message"]);
     expect(arrange([], { botId: BOT })).toEqual([]);
+  });
+});
+
+describe("what the agent asked other bots", () => {
+  const asks = (
+    id: string,
+    second: number,
+    runId: string,
+    type: "question" | null = "question",
+  ): TimelineEntry[] => [
+    work(`call-${id}`, second, runId, { label: "Wrote to a bot", itemType: "dynamic_tool" }),
+    {
+      id: `bot-request:call-${id}`,
+      kind: "bot-request",
+      createdAt: at(second),
+      runId: RunId.make(runId),
+      mail: { messageId: id, to: id, type },
+    },
+  ];
+  const mail = (...replies: ReadonlyArray<string>): ThreadBotMail => ({
+    requestIds: new Set(["felix", "nour"]),
+    requestByReply: new Map(replies.map((id) => [`${id}-reply`, id])),
+  });
+  const shape = (rows: ReadonlyArray<MessagesTimelineRow>) =>
+    rows.map((row) =>
+      row.kind === "bot-requests" ? row.requests.map((sent) => sent.messageId).join("+") : row.id,
+    );
+  const asked = [
+    message("ask", "user", 0, "run-1"),
+    ...asks("felix", 1, "run-1"),
+    ...asks("nour", 2, "run-1"),
+    message("said", "assistant", 3, "run-1"),
+  ];
+
+  it("gathers bots asked in a row on one line, outside the fold", () => {
+    expect(shape(arrange(asked, { ...settled("run-1"), botMail: mail() }))).toEqual([
+      "ask",
+      "felix+nour",
+      "said",
+    ]);
+  });
+
+  it("keeps the line in place while the turn goes on, and starts another after some words", () => {
+    const entries = [...asked, ...asks("marin", 4, "run-1")];
+    const rows = shape(arrange(entries, { ...live("run-1"), botMail: mail() }));
+    expect(rows.slice(0, 4)).toEqual(["ask", "felix+nour", "said", "marin"]);
+  });
+
+  it("reads the replies from the line, not from messages of their own", () => {
+    const entries = [
+      ...asked,
+      message("bot-mail:felix-reply", "user", 10, "run-2"),
+      message("said-2", "assistant", 12, "run-2"),
+    ];
+    const settledTwice = settled("run-2");
+    expect(shape(arrange(entries, { ...settledTwice, botMail: mail("felix") }))).toEqual([
+      "ask",
+      "felix+nour",
+      "said",
+      "said-2",
+    ]);
+    // Find still reaches the reply it found.
+    expect(
+      shape(
+        arrange(entries, {
+          ...settledTwice,
+          botMail: mail("felix"),
+          foundMessageId: "bot-mail:felix-reply",
+        }),
+      ),
+    ).toContain("bot-mail:felix-reply");
+  });
+
+  it("keeps a reply whose request is not on screen, as in an older conversation", () => {
+    const entries = [
+      message("bot-mail:felix-reply", "user", 10, "run-2"),
+      message("said-2", "assistant", 12, "run-2"),
+    ];
+    expect(shape(arrange(entries, { ...settled("run-2"), botMail: mail("felix") }))).toEqual([
+      "bot-mail:felix-reply",
+      "said-2",
+    ]);
+  });
+
+  it("does not take a reply the agent sent for a request once its call lost its input", () => {
+    const entries = [
+      message("ask", "user", 0, "run-1"),
+      ...asks("nour", 1, "run-1", null),
+      ...asks("own-reply", 2, "run-1", null),
+      message("said", "assistant", 3, "run-1"),
+    ];
+    expect(shape(arrange(entries, { ...settled("run-1"), botMail: mail() }))).toEqual([
+      "ask",
+      "nour",
+      "said",
+    ]);
+    expect(shape(arrange(entries, settled("run-1")))).toEqual(["ask", "said"]);
   });
 });
