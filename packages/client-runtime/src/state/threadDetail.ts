@@ -1,4 +1,6 @@
 import type {
+  MessageId,
+  MessageReaction,
   OrchestrationV2ConversationMessage,
   OrchestrationV2ThreadProjection,
   ScopedThreadRef,
@@ -49,6 +51,9 @@ const EMPTY_VISIBLE_TURN_ITEMS: OrchestrationV2ThreadProjection["visibleTurnItem
 const EMPTY_THREAD_STRUCTURE_TURN_ITEMS: ReadonlyArray<ThreadStructureVisibleTurnItem> =
   Object.freeze([]);
 const EMPTY_CHECKPOINT_SUMMARIES: ReadonlyArray<ThreadCheckpointSummary> = Object.freeze([]);
+/** By message; one without a reaction is not listed. */
+type ThreadMessageReactions = ReadonlyMap<MessageId, ReadonlyArray<MessageReaction>>;
+const EMPTY_MESSAGE_REACTIONS: ThreadMessageReactions = new Map();
 
 /**
  * Changes when the agent may have changed the workspace, so file views and host images refresh.
@@ -420,6 +425,26 @@ export function createEnvironmentThreadDetailAtoms<E>(
     }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-assistant-message-text:${key}`));
   });
 
+  // Holds while no reaction changes, so a streaming reply re-renders none of the other messages.
+  const messageReactionsAtomFamily = Atom.family((key: string) => {
+    let previous = EMPTY_MESSAGE_REACTIONS;
+    return Atom.make((get): ThreadMessageReactions => {
+      const messages = Option.getOrNull(get(threadStateValueAtomFamily(key)).data)?.messages ?? [];
+      const next = new Map(
+        messages.flatMap(({ id, reactions }) =>
+          reactions === undefined || reactions.length === 0 ? [] : [[id, reactions] as const],
+        ),
+      );
+      if (
+        next.size !== previous.size ||
+        [...next].some(([id, reactions]) => previous.get(id) !== reactions)
+      ) {
+        previous = next;
+      }
+      return previous;
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-thread-message-reactions:${key}`));
+  });
+
   const queueWorkflowAtomFamily = Atom.family((key: string) => {
     let previous: Pick<
       OrchestrationV2ThreadProjection,
@@ -680,6 +705,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
       timelineVisibleTurnItemsAtomFamily(threadKey(ref)),
     assistantMessageTextAtom: (ref: ScopedThreadRef, itemId: string) =>
       assistantMessageTextAtomFamily(`${threadKey(ref)}\u0000${itemId}`),
+    messageReactionsAtom: (ref: ScopedThreadRef) => messageReactionsAtomFamily(threadKey(ref)),
     statusAtom: (ref: ScopedThreadRef) => statusAtomFamily(threadKey(ref)),
     sequenceAtom: (ref: ScopedThreadRef) => sequenceAtomFamily(threadKey(ref)),
     errorAtom: (ref: ScopedThreadRef) => errorAtomFamily(threadKey(ref)),
