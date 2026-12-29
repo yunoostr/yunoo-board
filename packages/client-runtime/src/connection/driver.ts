@@ -110,6 +110,8 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   // Kept when `transient` is set aside below.
   let firstTransient: ConnectionAttemptError | undefined;
   let blocked: ConnectionAttemptError | undefined;
+  // Decides only when nothing else does: another access may be good and just out of reach.
+  let ended: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   const endedCredentials = new Set<string>();
   // An incompatible server is the same server on every route, and so is one that ended the
@@ -132,11 +134,12 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
       if (result.failure._tag === "ConnectionTransientError") {
         transient ??= result.failure;
         firstTransient ??= result.failure;
+      } else if (endedSessionCause(result.failure) !== null) {
+        ended ??= result.failure;
+        endedCredentials.add(credentialConnectionId(connectionRouteId(route.target)));
       } else blocked ??= result.failure;
       if (isHostCredentialRefusal(result.failure))
         refusedRouteIds.push(connectionRouteId(route.target));
-      if (endedSessionCause(result.failure) !== null)
-        endedCredentials.add(credentialConnectionId(connectionRouteId(route.target)));
     }
     return result;
   });
@@ -198,6 +201,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     transient ??
     blocked ??
     firstTransient ??
+    ended ??
     new ConnectionTransientError({
       reason: "endpoint-unavailable",
       ...translatableDetail(

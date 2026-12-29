@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -55,6 +56,9 @@ import * as ConnectionProfileStore from "./profileStore.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
+import { createEnvironmentShellAtoms, EMPTY_SHELL_STATE } from "../state/shell.ts";
+import * as ShellSnapshotLoader from "../state/shellSnapshotHttp.ts";
+import { isEnvironmentShellPending } from "../state/workspace.ts";
 
 const LAPTOP = EnvironmentId.make("ended-laptop");
 const DESK = EnvironmentId.make("ended-desk");
@@ -119,7 +123,7 @@ const tokens = (disk: Disk) => disk.document.credentials.map(({ credential }) =>
 interface Server {
   /** The answer to a ticket request, which is where a session is checked. */
   readonly ticket: (token: string, host: string) => Response | Promise<Response>;
-  readonly descriptor?: (host: string) => Response | Promise<Response>;
+  readonly descriptor?: (host: string) => Response | Promise<Response> | undefined;
 }
 const accepting = (...accepted: ReadonlyArray<string>): Server => ({
   ticket: (token) => (accepted.includes(token) ? Response.json(TICKET) : ended("session_revoked")),
@@ -556,10 +560,10 @@ describe("access ended by the server", () => {
           }),
       }).run((registry) =>
         Effect.gen(function* () {
-          const blocked = yield* Effect.forkChild(until(registry, "blocked"));
+          const retrying = yield* Effect.forkChild(until(registry, "backoff"));
           yield* settle;
           yield* TestClock.adjust("10 seconds");
-          yield* Fiber.join(blocked);
+          yield* Fiber.join(retrying);
           yield* settle;
         }),
       );
@@ -573,6 +577,47 @@ describe("access ended by the server", () => {
       expect(disk.shells.has(LAPTOP)).toBe(false);
       expect(tokens(disk)).toEqual(["", ""]);
     }),
+  );
+
+  it.effect.each(["ended first", "ended last"])(
+    "a machine that was off comes back over its good access (%s)",
+    (order) =>
+      Effect.gen(function* () {
+        const pairings = [pairing("lan-token", "lan.example.test"), pairing("new-token")];
+        const disk = makeDisk(...(order === "ended first" ? pairings : pairings.toReversed()));
+        disk.document = {
+          ...disk.document,
+          credentials: disk.document.credentials.map((saved) =>
+            saved.credential.token === "lan-token"
+              ? {
+                  ...saved,
+                  credential: new BearerConnectionCredential({
+                    token: "lan-token",
+                    ended: "session_expired",
+                  }),
+                }
+              : saved,
+          ),
+        };
+        let on = false;
+        const app = launch(disk, {
+          ...accepting("new-token"),
+          descriptor: () => (on ? undefined : Promise.reject(new TypeError("off"))),
+        });
+        yield* app.run((registry) =>
+          Effect.gen(function* () {
+            yield* settle;
+            yield* TestClock.adjust("10 minutes");
+            expect((yield* registry.state(LAPTOP)).phase).not.toBe("connected");
+            on = true;
+            yield* TestClock.adjust("1 hour");
+            yield* settle;
+            expect((yield* registry.state(LAPTOP)).phase).toBe("connected");
+          }),
+        );
+        expect(disk.shells.has(LAPTOP)).toBe(true);
+        expect(tokens(disk).toSorted()).toEqual(["lan-token", "new-token"]);
+      }),
   );
 
   it.effect("an SSH machine that pairs again by itself loses nothing", () =>
@@ -651,5 +696,37 @@ describe("access ended by the server", () => {
       setEnvironmentAccessEnded(LAPTOP, false);
       expect(yield* Queue.take(seen)).toBe("cached threads");
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("the emptied shell does not read as one that is still loading", () =>
+    Effect.gen(function* () {
+      const app = launch(makeDisk(pairing("old-token")), accepting());
+      yield* app.run((registry) =>
+        Effect.gen(function* () {
+          yield* until(registry, "blocked");
+          yield* settle;
+          const shell = createEnvironmentShellAtoms(
+            Atom.runtime(
+              Layer.mergeAll(
+                Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry),
+                Layer.succeed(Persistence.EnvironmentCacheStore, app.cache),
+                Layer.succeed(ShellSnapshotLoader.ShellSnapshotLoader, {
+                  load: () => Effect.succeedNone,
+                }),
+              ),
+            ),
+          );
+          const atoms = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (atoms) =>
+            Effect.sync(() => atoms.dispose()),
+          );
+          const state = shell.stateValueAtom(LAPTOP);
+          atoms.mount(state);
+          expect(isEnvironmentShellPending(atoms.get(state))).toBe(true);
+          yield* settle;
+          expect(isEnvironmentShellPending(atoms.get(state))).toBe(false);
+          expect(atoms.get(state)).toEqual(EMPTY_SHELL_STATE);
+        }).pipe(Effect.scoped),
+      );
+    }),
   );
 });

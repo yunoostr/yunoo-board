@@ -1289,11 +1289,14 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   return state;
 });
 
+// A new object: EMPTY_SHELL_STATE itself means that the cache is still to be read.
+const ENDED_SHELL_STATE: EnvironmentShellState = { ...EMPTY_SHELL_STATE };
+
 function shellStateChanges(environmentId: EnvironmentId) {
   return followStreamInEnvironment(
     environmentId,
     Stream.unwrap(makeEnvironmentShellState().pipe(Effect.map(SubscriptionRef.changes))),
-  ).pipe(emptyWhileAccessEnded(environmentId, EMPTY_SHELL_STATE));
+  ).pipe(emptyWhileAccessEnded(environmentId, ENDED_SHELL_STATE));
 }
 
 export interface EnvironmentShellSummary {

@@ -63,6 +63,37 @@ describe("ConnectionStorage.makeCatalogStore", () => {
     }),
   );
 
+  it.effect("an update that changes nothing writes nothing over another tab's pairing", () =>
+    Effect.gen(function* () {
+      let stored = encodeCatalog(emptyCatalog);
+      const paired = encodeCatalog({
+        ...emptyCatalog,
+        pinnedEnvironmentIds: [EnvironmentId.make("paired")],
+      });
+      const writes: string[] = [];
+      const store = yield* ConnectionStorage.makeCatalogStore({
+        read: Effect.sync(() => stored),
+        write: (raw) =>
+          Effect.sync(() => {
+            writes.push(raw);
+            stored = raw;
+          }),
+      });
+
+      yield* store.update((document) => {
+        // The other tab pairs right after this one has read.
+        stored = paired;
+        return document;
+      });
+      expect(stored).toBe(paired);
+      expect(writes).toEqual([]);
+
+      // A tunnel claim is still handed over, even with the same document.
+      yield* store.update((document) => document, "claim");
+      expect(writes).toHaveLength(1);
+    }),
+  );
+
   it.effect("a write keeps what another tab stored after this tab last read", () =>
     Effect.gen(function* () {
       let stored = encodeCatalog(emptyCatalog);

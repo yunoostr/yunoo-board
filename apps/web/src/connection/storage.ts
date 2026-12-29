@@ -656,7 +656,10 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
     function* (transform, sshTunnelClaim) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
-          const next = transform(yield* loadUnlocked(true));
+          const current = yield* loadUnlocked(true);
+          const next = transform(current);
+          // Another tab can have written since the read. A claim still has to reach the desktop.
+          if (next === current && sshTunnelClaim === undefined) return;
           yield* backend.write(yield* encodeCatalog(next), sshTunnelClaim);
           yield* Ref.set(state, Option.some(next));
         }),
