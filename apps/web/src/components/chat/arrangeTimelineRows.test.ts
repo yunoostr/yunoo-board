@@ -1,0 +1,355 @@
+import { BotId, MessageId, RunId, RuntimeRequestId, ThreadId, TurnItemId } from "@yunoo/contracts";
+import { describe, expect, it } from "vite-plus/test";
+import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
+import {
+  arrangeTimelineRows,
+  LIVE_STATUS_ROW_ID,
+  LIVE_WORK_KEY,
+  liveActivity,
+  shortThought,
+} from "./arrangeTimelineRows";
+import {
+  deriveMessagesTimelineRows,
+  type MessagesTimelineRow,
+  type MessagesTimelineRowsInput,
+} from "./MessagesTimeline.logic";
+
+const BOT = BotId.make("colette");
+const at = (second: number) => new Date(Date.UTC(2026, 11, 29, 10, 0, second)).toISOString();
+
+const message = (
+  id: string,
+  role: "user" | "assistant",
+  second: number,
+  runId: string,
+  streaming = false,
+): TimelineEntry => ({
+  id,
+  kind: "message",
+  createdAt: at(second),
+  message: {
+    id: MessageId.make(id),
+    role,
+    text: `Text of ${id}`,
+    runId: RunId.make(runId),
+    createdAt: at(second),
+    updatedAt: at(second),
+    streaming,
+  },
+});
+
+const work = (
+  id: string,
+  second: number,
+  runId: string,
+  entry: Partial<WorkLogEntry> = {},
+): TimelineEntry => ({
+  id,
+  kind: "work",
+  createdAt: at(second),
+  entry: {
+    id,
+    createdAt: at(second),
+    runId: RunId.make(runId),
+    label: "Ran command",
+    tone: "tool",
+    itemType: "command_execution",
+    toolLifecycleStatus: "completed",
+    ...entry,
+  },
+});
+
+const thought = (id: string, second: number, runId: string, detail: string, finished = true) =>
+  work(id, second, runId, {
+    label: "Thinking",
+    tone: "thinking",
+    itemType: "reasoning",
+    detail,
+    toolLifecycleStatus: finished ? "completed" : "inProgress",
+  });
+
+function arrange(
+  timelineEntries: TimelineEntry[],
+  {
+    botId = null,
+    ...input
+  }: Partial<MessagesTimelineRowsInput> & { readonly botId?: BotId | null } = {},
+): MessagesTimelineRow[] {
+  const full: MessagesTimelineRowsInput = {
+    timelineEntries,
+    isWorking: false,
+    activeTurnStartedAt: null,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+    ...input,
+  };
+  return arrangeTimelineRows(deriveMessagesTimelineRows(full), { ...full, botId });
+}
+
+const live = (runId: string): Partial<MessagesTimelineRowsInput> => ({
+  isWorking: true,
+  runningRunId: RunId.make(runId),
+  activeTurnStartedAt: at(0),
+  latestRun: {
+    runId: RunId.make(runId),
+    status: "running",
+    startedAt: at(0),
+    completedAt: null,
+  },
+});
+
+const settled = (runId: string): Partial<MessagesTimelineRowsInput> => ({
+  latestRun: {
+    runId: RunId.make(runId),
+    status: "completed",
+    startedAt: at(0),
+    completedAt: at(30),
+  },
+});
+
+const kinds = (rows: ReadonlyArray<MessagesTimelineRow>) => rows.map((row) => row.kind);
+
+describe("a turn under way", () => {
+  const entries = [
+    message("ask", "user", 0, "run-1"),
+    work("first", 1, "run-1"),
+    message("note", "assistant", 2, "run-1"),
+    work("second", 3, "run-1", { toolLifecycleStatus: "inProgress" }),
+  ];
+
+  it("shows messages and one last line, without the steps", () => {
+    const rows = arrange(entries, live("run-1"));
+    expect(kinds(rows)).toEqual(["message", "message", "live-status"]);
+    expect(rows.at(-1)).toMatchObject({
+      id: LIVE_STATUS_ROW_ID,
+      createdAt: at(0),
+      workExpanded: false,
+      activity: { step: { id: "second" } },
+    });
+  });
+
+  it("keeps one line, with the same id, while steps follow each other", () => {
+    for (const extra of [0, 1, 2, 3]) {
+      const steps = Array.from({ length: extra }, (_, index) =>
+        work(`more-${index}`, 4 + index, "run-1"),
+      );
+      const rows = arrange([...entries, ...steps], live("run-1"));
+      expect(rows.filter((row) => row.kind === "live-status")).toHaveLength(1);
+      expect(rows).toHaveLength(3);
+      expect(rows.at(-1)?.id).toBe(LIVE_STATUS_ROW_ID);
+    }
+  });
+
+  it("gives every step back in one click", () => {
+    const rows = arrange(entries, { ...live("run-1"), expandedRunIds: new Set([LIVE_WORK_KEY]) });
+    expect(rows.at(-1)).toMatchObject({ kind: "live-status", workExpanded: true });
+    const collapsed = deriveMessagesTimelineRows({
+      timelineEntries: entries,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      isWorking: true,
+      runningRunId: RunId.make("run-1"),
+      activeTurnStartedAt: at(0),
+    });
+    const steps = (list: ReadonlyArray<MessagesTimelineRow>) =>
+      list
+        .filter((row) => row.kind !== "working" && row.kind !== "live-status")
+        .map(({ id }) => id);
+    expect(steps(rows)).toEqual(steps(collapsed));
+  });
+
+  it("never hides an error", () => {
+    const rows = arrange(
+      [
+        ...entries,
+        work("broken", 5, "run-1", {
+          tone: "error",
+          itemType: "error",
+          toolLifecycleStatus: "failed",
+          label: "Provider error",
+        }),
+      ],
+      live("run-1"),
+    );
+    expect(kinds(rows)).toEqual(["message", "message", "work", "live-status"]);
+  });
+
+  it("never hides an approval request that waits", () => {
+    const requestId = RuntimeRequestId.make("request-1");
+    const approval = work("approval", 5, "run-1", {
+      itemType: "approval_request",
+      toolLifecycleStatus: "inProgress",
+      projectedItem: {
+        position: 5,
+        visibility: "local",
+        sourceThreadId: ThreadId.make("thread"),
+        sourceItemId: TurnItemId.make("approval"),
+        item: { type: "approval_request", requestId, ordinal: 5 },
+      } as never,
+    });
+    const rows = arrange([...entries, approval], {
+      ...live("run-1"),
+      pendingApprovalRequestIds: new Set([requestId]),
+    });
+    expect(rows.some((row) => row.id === "approval")).toBe(true);
+  });
+
+  it("offers nothing to open before the first step", () => {
+    const rows = arrange([message("ask", "user", 0, "run-1")], live("run-1"));
+    expect(rows.at(-1)).toMatchObject({ kind: "live-status", workExpanded: null, activity: {} });
+  });
+});
+
+describe("what the last line says", () => {
+  const ask = message("ask", "user", 0, "run-1");
+
+  it("prefers the newest short thought to the step under way", () => {
+    expect(
+      liveActivity([
+        ask,
+        thought("t1", 1, "run-1", "I look at the requests. Then I compare."),
+        work("step", 2, "run-1"),
+      ]),
+    ).toEqual({ thought: "I look at the requests" });
+  });
+
+  it("waits for a sentence to end before it shows it", () => {
+    expect(
+      liveActivity([
+        ask,
+        thought("t1", 1, "run-1", "I look at the requests."),
+        thought("t2", 2, "run-1", "Now I comp", false),
+      ]),
+    ).toEqual({ thought: "I look at the requests" });
+  });
+
+  it("falls back to the step when the thought is too long for a line", () => {
+    const step = work("step", 2, "run-1");
+    const activity = liveActivity([ask, thought("t1", 1, "run-1", "word ".repeat(60)), step]);
+    expect(activity.step?.id).toBe("step");
+  });
+
+  it("does not name a step to a reader who hides tool calls", () => {
+    const rows = arrange([ask, work("step", 2, "run-1")], {
+      ...live("run-1"),
+      toolCallVisibility: "hideAll",
+    });
+    expect(rows.at(-1)).toMatchObject({ kind: "live-status", workExpanded: null, activity: {} });
+  });
+
+  it("does not repeat a thought older than the last message", () => {
+    expect(
+      liveActivity([
+        ask,
+        thought("t1", 1, "run-1", "I look at the requests."),
+        message("note", "assistant", 2, "run-1"),
+      ]),
+    ).toEqual({});
+  });
+
+  it("leaves the floor to the reply while it is written", () => {
+    expect(liveActivity([ask, message("reply", "assistant", 2, "run-1", true)])).toEqual({
+      replying: true,
+    });
+  });
+
+  it("does not claim a thought once the turn ended with work still running", () => {
+    const rows = arrange([ask, thought("t1", 1, "run-1", "I look at the requests.")], {
+      ...live("run-1"),
+      latestRun: {
+        runId: RunId.make("run-1"),
+        status: "running",
+        startedAt: at(0),
+        completedAt: null,
+        turnEnded: true,
+      },
+    });
+    expect(rows.at(-1)).toMatchObject({ kind: "live-status", activity: { ended: true } });
+  });
+
+  it("reads the newest title of a titled thought", () => {
+    expect(
+      shortThought("**Reading the plan**\n\nSome text.\n\n**Comparing dates**\n\nMore", false),
+    ).toBe("Comparing dates");
+  });
+});
+
+describe("a finished turn", () => {
+  const entries = [
+    message("ask", "user", 0, "run-1"),
+    work("first", 1, "run-1"),
+    message("note", "assistant", 2, "run-1"),
+    work("second", 3, "run-1"),
+    message("reply", "assistant", 4, "run-1"),
+  ];
+
+  it("puts the work behind the reply", () => {
+    const rows = arrange(entries, settled("run-1"));
+    expect(rows.map(({ id }) => id)).toEqual(["ask", "reply"]);
+    expect(rows[1]).toMatchObject({
+      latestReply: true,
+      workFold: { runId: "run-1", expanded: false },
+    });
+  });
+
+  it("opens the work under the reply, in the order it happened", () => {
+    const rows = arrange(entries, {
+      ...settled("run-1"),
+      expandedRunIds: new Set([RunId.make("run-1")]),
+    });
+    expect(rows.slice(0, 2).map(({ id }) => id)).toEqual(["ask", "reply"]);
+    const opened = rows.slice(2);
+    expect(opened.map(({ id }) => id)).toEqual(["first", "note", "second"]);
+    expect(opened.every((row) => row.foldRunId === "run-1")).toBe(true);
+  });
+
+  it("keeps each turn's work with its own reply", () => {
+    const rows = arrange(
+      [
+        ...entries,
+        message("ask-2", "user", 10, "run-2"),
+        work("third", 11, "run-2"),
+        message("reply-2", "assistant", 12, "run-2"),
+      ],
+      settled("run-2"),
+    );
+    expect(
+      rows.flatMap((row) =>
+        row.kind === "message" && row.workFold ? [[row.id, row.workFold.runId]] : [],
+      ),
+    ).toEqual([
+      ["reply", "run-1"],
+      ["reply-2", "run-2"],
+    ]);
+  });
+
+  it("keeps the fold in place when the turn left no reply", () => {
+    const rows = arrange(
+      [
+        message("ask", "user", 0, "run-1"),
+        work("first", 1, "run-1"),
+        message("ask-2", "user", 10, "run-2"),
+        message("reply-2", "assistant", 12, "run-2"),
+      ],
+      settled("run-2"),
+    );
+    expect(kinds(rows)).toEqual(["message", "turn-fold", "message", "message"]);
+  });
+});
+
+describe("the bot's face between turns", () => {
+  const entries = [message("ask", "user", 0, "run-1"), message("reply", "assistant", 4, "run-1")];
+
+  it("stays on the last line of a bot's thread", () => {
+    expect(arrange(entries, { ...settled("run-1"), botId: BOT }).at(-1)).toMatchObject({
+      kind: "live-status",
+      id: LIVE_STATUS_ROW_ID,
+      activity: null,
+    });
+  });
+
+  it("is not invented for a thread without a bot, nor for an empty one", () => {
+    expect(kinds(arrange(entries, settled("run-1")))).toEqual(["message", "message"]);
+    expect(arrange([], { botId: BOT })).toEqual([]);
+  });
+});

@@ -7656,26 +7656,6 @@
   "fc5ec44f21b286c8": "Excluir automaticamente",
   "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " subagente iniciado"],
-        "other": [["count"], " subagentes iniciados"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " subagente executado"],
-        "other": [["count"], " subagentes executados"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " trabalhando"],
   "5cd31e4a180d5252": [["count"], " concluídos"],
   "b68af0dcf56ec1c2": [["count"], " com falha"],

@@ -7652,26 +7652,6 @@
   "fc5ec44f21b286c8": "Automatisch löschen",
   "2720cb865209d41a": "Die zu löschenden Threads konnten nicht gezählt werden. Versuche es erneut.",
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Subagent gestartet"],
-        "other": [["count"], " Subagenten gestartet"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Subagent ausgeführt"],
-        "other": [["count"], " Subagenten ausgeführt"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " arbeiten"],
   "5cd31e4a180d5252": [["count"], " fertig"],
   "b68af0dcf56ec1c2": [["count"], " fehlgeschlagen"],

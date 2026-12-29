@@ -7606,26 +7606,6 @@
   "fc5ec44f21b286c8": "Ta bort automatiskt",
   "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Startade ", ["count"], " subagent"],
-        "other": ["Startade ", ["count"], " subagenter"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Körde ", ["count"], " subagent"],
-        "other": ["Körde ", ["count"], " subagenter"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " arbetar"],
   "5cd31e4a180d5252": [["count"], " klara"],
   "b68af0dcf56ec1c2": [["count"], " misslyckades"],
