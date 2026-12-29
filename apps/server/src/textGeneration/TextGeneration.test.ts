@@ -13,6 +13,7 @@ import {
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import type { DeepPartial } from "@yunoo/shared/Struct";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 
@@ -184,6 +185,18 @@ it.effect("writes with Claude's light model when only Claude is installed", () =
     yield* service.generateBranchName(branchName);
     expect(writers()).toEqual([claudeHaiku]);
   }),
+);
+
+it.effect("starts the owner's agent at the project's own path, a link included", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-text-link-" });
+    yield* fs.makeDirectory(`${root}/project`);
+    yield* fs.symlink(`${root}/project`, `${root}/link`);
+    const { service, folders } = yield* setup({ claude: "ready" });
+    yield* service.generateBranchName({ ...branchName, cwd: `${root}/link` });
+    expect(new Set(folders)).toEqual(new Set([`${root}/link`]));
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("never starts the owner's agent in a folder of the protected bots", () =>

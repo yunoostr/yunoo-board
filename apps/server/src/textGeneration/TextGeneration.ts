@@ -138,8 +138,7 @@ export const make = Effect.gen(function* () {
    */
   const startIn = Effect.fn("TextGeneration.startIn")(
     function* (operation: TextGenerationOp, cwd: string) {
-      const owners = yield* ownersFolder(cwd);
-      if (Option.isSome(owners)) return owners.value;
+      if (Option.isSome(yield* ownersFolder(cwd))) return cwd;
       if (operation === "generateReviewGuide") {
         return yield* new TextGenerationError({
           operation,

@@ -2534,6 +2534,25 @@ it.layer(
       }),
     );
 
+    it.effect("rescans a project opened through a link when its instance reports a change", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-rescan-link-" });
+        yield* fs.makeDirectory(`${root}/project`);
+        const link = `${root}/link`;
+        yield* fs.symlink(`${root}/project`, link);
+        const h = yield* makeWorkspaceRescanHarness;
+        yield* h.seed("/barrier");
+        // An instance reports a change under the path it scanned, so it must be the project's own.
+        yield* h.seed(link);
+        yield* Queue.offer(h.first.rescans, link);
+        const complete = yield* h.nextScan(link);
+        yield* complete("hook");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf(link), ["hook"]);
+      }),
+    );
+
     it.effect("scans scanCwd and keys the workspace snapshot by cwd", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");

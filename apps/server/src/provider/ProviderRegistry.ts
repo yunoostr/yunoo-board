@@ -1382,8 +1382,9 @@ export const layer = Layer.effect(
           ownersFolder(input.scanCwd ?? input.cwd).pipe(
             Effect.provideService(FileSystem.FileSystem, fileSystem),
             Effect.provideService(Path.Path, path),
-            Effect.flatMap((scanCwd) =>
-              Option.isNone(scanCwd) ? Effect.undefined : snapshotForCwd(scanCwd.value),
+            Effect.flatMap((owners) =>
+              // By the project's own path: an instance reports its changes under the path it scanned.
+              Option.isNone(owners) ? Effect.undefined : snapshotForCwd(input.scanCwd ?? input.cwd),
             ),
             Effect.map((scopedSnapshot) => ({ scanBase, scopedSnapshot })),
           ),
