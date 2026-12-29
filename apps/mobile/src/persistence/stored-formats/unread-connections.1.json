@@ -1,0 +1,1 @@
+{"dialect":"draft-2020-12","schema":{"type":"object","properties":{"targets":{"type":"array","items":{"type":"object"}},"profiles":{"type":"array","items":{"type":"object"}},"credentials":{"type":"array","items":{"type":"object"}}},"additionalProperties":true},"definitions":{}}
