@@ -22740,6 +22740,7 @@
   "9a404d6602d0d807": "Ta bort arbetskopior med sina trådar",
   "9dc76de6b9a40b5a": "Tar bort en arbetskopia när dess tråd tas bort, arkiverad eller inte. Arbete som inte skickats behålls.",
   "b56e53355a6f79d5": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort. Worktrees med lokala ändringar behålls.",
+  "60782a898850159a": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort.",
   "1691b6a5e3ff102a": "Ta bort mergade arbetskopior",
   "5548f6d728f3dbf1": "Tar bort arbetskopior vars pull request är mergad. Arbete som inte skickats behålls.",
   "a13c935d29f2427f": "Ta bort worktrees vars pull request är mergad och vars commits ingår i standardgrenen.",

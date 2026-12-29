@@ -22911,6 +22911,7 @@
   "9a404d6602d0d807": "Eliminar las copias de trabajo con sus hilos",
   "9dc76de6b9a40b5a": "Elimina una copia de trabajo cuando se elimina su hilo, archivado o no. Se conserva el trabajo no enviado.",
   "b56e53355a6f79d5": "Quita los worktrees sin uso cuando se eliminan hilos activos o archivados. Se conservan los worktrees con cambios locales.",
+  "60782a898850159a": "Quita los worktrees sin uso cuando se eliminan hilos activos o archivados.",
   "1691b6a5e3ff102a": "Eliminar las copias de trabajo fusionadas",
   "5548f6d728f3dbf1": "Elimina las copias de trabajo cuya pull request está fusionada. Se conserva el trabajo no enviado.",
   "a13c935d29f2427f": "Quita los worktrees cuya pull request se ha fusionado y cuyos commits están incluidos en la rama predeterminada.",

@@ -195,6 +195,8 @@ function mergeRuleTurnedOn(settings: ServerSettings, projectId: ProjectId): Work
   };
 }
 
+const NESTED_REPOSITORY = "contains a nested Git repository";
+
 const IN_USE_REASONS: ReadonlySet<string> = new Set([
   RUNNING_THREAD,
   OPEN_TERMINAL,
@@ -232,6 +234,12 @@ function anyWorktreePolicy(
     )
   );
 }
+
+/** Whether both ask the same of every cleanup. */
+export const sameCleanupRules = (left: ServerSettings, right: ServerSettings): boolean =>
+  Equal.equals(left.storageCleanup, right.storageCleanup) &&
+  Equal.equals(left.worktreeCleanup, right.worktreeCleanup) &&
+  sameProjectWorktreePolicies(left, right);
 
 function sameProjectWorktreePolicies(left: ServerSettings, right: ServerSettings): boolean {
   return [
@@ -419,10 +427,18 @@ export interface ThreadWorktree {
   readonly running: boolean;
 }
 
-export interface RemovableWorktree {
-  readonly key: string;
-  readonly activityAt: number;
-  readonly bytes: number;
+/** What turning on cleanup of merged pull requests would remove. Cut short, it goes on from there. */
+export interface MergedCleanupPreview {
+  /** By worktree key: whether cleanup would remove it, and its thread's activity at that time. */
+  readonly checked: Map<string, { readonly removable: boolean; readonly activityAt: number }>;
+  checking: string | null;
+}
+
+export interface MeasuredFolder {
+  /** Allocated bytes that deleting this folder would free, or null when it can't be read. */
+  readonly bytes: number | null;
+  /** It may hold a repository of its own, which cleanup keeps. */
+  readonly holdsRepository: boolean;
 }
 
 export interface WorktreeCleanupState extends Pick<WorktreeUsage, "cleaning" | "lastCleanup"> {
@@ -439,13 +455,13 @@ export class StorageCleanup extends Context.Service<
     readonly worktreeStates: Stream.Stream<WorktreeCleanupState>;
     /** The managed worktrees of every thread, deleted ones included, that are still on disk. */
     readonly listWorktrees: Effect.Effect<ReadonlyArray<ThreadWorktree>, Cause.UnknownError>;
-    /** Allocated bytes that deleting this folder would free, or null when it can't be read. */
-    readonly measureFolder: (folder: string) => Effect.Effect<number | null>;
+    readonly measureFolder: (folder: string) => Effect.Effect<MeasuredFolder>;
     /**
-     * What turning on cleanup of merged pull requests would remove, by the same checks and
-     * without deleting anything. Null when a cleanup is running: it goes first.
+     * Checks the worktrees the preview has not checked yet, as cleanup would and without deleting
+     * anything. It walks no folder: whether one holds a repository is for `measureFolder` to say.
+     * False when it stopped before the last one, for a cleanup that deletes.
      */
-    readonly previewMergedCleanup: Effect.Effect<ReadonlyArray<RemovableWorktree> | null>;
+    readonly previewMergedCleanup: (preview: MergedCleanupPreview) => Effect.Effect<boolean>;
   }
 >()("yunoo/storageCleanup") {}
 
@@ -527,7 +543,8 @@ const make = Effect.gen(function* () {
   const measureWorktree = Effect.fn("storageCleanup.measureWorktree")(
     function* (
       worktreePath: string,
-      inspectRepositories: boolean | "plain-folder" = false,
+      /** "note" says a repository is there and still counts everything. */
+      inspectRepositories: boolean | "plain-folder" | "note" = false,
       /** Relative paths of checkouts inspected and measured on their own; the walk skips them. */
       nestedCheckouts: ReadonlySet<string> = new Set(),
     ) {
@@ -540,8 +557,13 @@ const make = Effect.gen(function* () {
         Array.from(nestedCheckouts, (checkout) => pathKey(path.join(root, checkout))),
       );
       const moduleStores: string[] = [];
-      if (inspectRepositories === true && (yield* fs.exists(path.join(root, ".gitmodules")))) {
-        const submodules = yield* git.execute({
+      const noting = inspectRepositories === "note";
+      let holdsRepository = false;
+      if (
+        (noting || inspectRepositories === true) &&
+        (yield* fs.exists(path.join(root, ".gitmodules")))
+      ) {
+        const listed = git.execute({
           operation: "StorageCleanup.nestedRepositories",
           cwd: root,
           args: [
@@ -553,8 +575,12 @@ const make = Effect.gen(function* () {
           ],
           maxOutputBytes: 64 * 1024,
         });
-        if (submodules.stdoutTruncated || submodules.stderrTruncated) return incomplete;
-        for (const submodule of submodules.stdout.split("\0").filter(Boolean)) {
+        const submodules = yield* noting ? Effect.orElseSucceed(listed, () => null) : listed;
+        const unknown =
+          submodules === null || submodules.stdoutTruncated || submodules.stderrTruncated;
+        if (unknown && !noting) return incomplete;
+        holdsRepository = unknown;
+        for (const submodule of submodules?.stdout.split("\0").filter(Boolean) ?? []) {
           repositories.add(pathKey(path.resolve(submodule)));
           repositories.add(pathKey(path.resolve(submodule, ".git")));
           moduleStores.push(pathKey(path.resolve(submodule, ".git", "modules")));
@@ -601,7 +627,7 @@ const make = Effect.gen(function* () {
           Effect.fnUntraced(function* (target) {
             const empty = { target, bytes: 0, names: [], children: [] };
             const inStore = skipped !== null && (target === skipped || inside(skipped, target));
-            if (inStore && !inspectRepositories) return empty;
+            if (inStore && (noting || !inspectRepositories)) return empty;
             const stat = yield* fs.lstat(target);
             if (stat.type === "SymbolicLink") return empty;
             if ((yield* fs.realPath(target)) !== target) return null;
@@ -634,14 +660,20 @@ const make = Effect.gen(function* () {
         );
         for (const result of inspected) {
           if (result === null) return incomplete;
-          if (inspectRepositories && isNestedRepository(result.target, result.names)) {
+          if (
+            inspectRepositories &&
+            !holdsRepository &&
+            isNestedRepository(result.target, result.names)
+          ) {
             const names = yield* Effect.filter(result.names, (name) =>
               name.toLowerCase() === ".git"
                 ? Effect.map(isDanglingGitfile(result.target, name), (dangling) => !dangling)
                 : Effect.succeed(true),
             );
-            if (isNestedRepository(result.target, names))
-              return { bytes: null, reason: "contains a nested Git repository" };
+            if (isNestedRepository(result.target, names)) {
+              if (!noting) return { bytes: null, reason: NESTED_REPOSITORY };
+              holdsRepository = true;
+            }
           }
           bytes += result.bytes;
           entries += result.names.length;
@@ -653,7 +685,7 @@ const make = Effect.gen(function* () {
           }
         }
       }
-      return { bytes, reason: null };
+      return { bytes, reason: holdsRepository ? NESTED_REPOSITORY : null };
     },
     // No time limit: the entry cap bounds the walk, and a removal that timed out would
     // repeat the whole walk on every sweep without ever deleting the worktree.
@@ -1609,6 +1641,23 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** What hosts and remotes said. A cleanup asks again each time; a preview only once a day. */
+  const newHostAnswers = () => ({
+    // Failures are cached too, so one broken repository costs one fetch per sweep.
+    refreshedDefaultRefs: new Map<string, Map<string, Exit.Exit<void, GitCommandError>>>(),
+    defaultBranches: new Map<string, string | null>(),
+    // A failure is kept for the sweep too, or every worktree would wait for the same silent host.
+    pullRequestHeads: new Map<
+      string,
+      Exit.Exit<ReadonlyMap<string, ReadonlyArray<number>>, GitManagerServiceError>
+    >(),
+    // Pull requests found not merged. One merged since is seen by the next sweep.
+    notMerged: new Set<string>(),
+    // Commits a merged pull request was found to hold: it cannot stop holding them.
+    mergedCommits: new Set<string>(),
+    /** By repository, branch and commit. */
+    branchPullRequests: new Map<string, GitManager.GitBranchPullRequest | null>(),
+  });
   const cleanWorktrees = Effect.fn("StorageCleanup.cleanWorktrees")(function* (
     serverSettings: ServerSettings,
     now: number,
@@ -1617,10 +1666,13 @@ const make = Effect.gen(function* () {
     /** Finished worktrees this cleanup leaves. */
     finishedKept: Array<WorktreeCleanupState["kept"][number]>,
     /** Given, nothing is deleted or written: it collects what the merge rule would remove. */
-    preview?: RemovableWorktree[],
+    preview?: MergedCleanupPreview,
+    answers: ReturnType<typeof newHostAnswers> = newHostAnswers(),
   ) {
     if (preview === undefined && !anyWorktreePolicy(serverSettings, worktreeCleanupEnabled))
       return { waiting: false, kept: [] };
+    const { refreshedDefaultRefs, defaultBranches, pullRequestHeads, notMerged } = answers;
+    const { mergedCommits, branchPullRequests } = answers;
     let waiting = false;
     const kept: string[] = [];
     const roots = yield* managedRoots(serverSettings);
@@ -1658,9 +1710,6 @@ const make = Effect.gen(function* () {
       if (!linked) return "not a linked worktree";
       return null;
     });
-    // Failures are cached too, so one broken repository costs one fetch per sweep.
-    const refreshedDefaultRefs = new Map<string, Map<string, Exit.Exit<void, GitCommandError>>>();
-    const defaultBranches = new Map<string, string | null>();
     /** What a repository's work lands on: its remote's default branch, freshly fetched, or
      * without a remote the branch its own checkout is on. */
     const landingBranch = Effect.fn("StorageCleanup.landingBranch")(function* (
@@ -1749,15 +1798,22 @@ const make = Effect.gen(function* () {
       });
       return missing.exitCode === 0 && trimAsciiWhitespace(missing.stdout) === "";
     });
-    // A failure is kept for the sweep too, or every worktree would wait for the same silent host.
-    const pullRequestHeads = new Map<
-      string,
-      Exit.Exit<ReadonlyMap<string, ReadonlyArray<number>>, GitManagerServiceError>
-    >();
-    // Pull requests found not merged. One merged since is seen by the next sweep.
-    const notMerged = new Set<string>();
-    // Commits a merged pull request was found to hold: it cannot stop holding them.
-    const mergedCommits = new Set<string>();
+    const branchPullRequest = Effect.fnUntraced(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string,
+      commit: string,
+    ) {
+      const key = [checkout.repositoryPath, branch, commit].join("\0");
+      const known = branchPullRequests.get(key);
+      // Only a preview may go by an earlier answer.
+      if (preview !== undefined && known !== undefined) return known;
+      const pullRequest = yield* gitManager.branchPullRequest(
+        { cwd: checkout.worktreePath, branch },
+        { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
+      );
+      branchPullRequests.set(key, pullRequest);
+      return pullRequest;
+    });
     /**
      * Whether a pull request merged into the default branch holds this commit: its head on the
      * host is the commit or descends from it. Names and titles prove nothing.
@@ -1915,6 +1971,11 @@ const make = Effect.gen(function* () {
           yield* restorePartialRemoval(checkoutPath, activityAt, nestedCheckouts);
         const changes = yield* localChangesReason(checkoutPath, rules, nestedCheckouts);
         if (changes !== null) return stay(changes);
+        // Nothing gets deleted, so nothing is read twice, and measuring has walked the folder.
+        if (phase === "preview") {
+          const { reason, force } = yield* submoduleRemoval(checkoutPath, rules);
+          return { keep: reason, force, bytes: null };
+        }
         const { bytes, reason: measureReason } = yield* measureWorktreeBounded(
           checkoutPath,
           true,
@@ -2026,6 +2087,9 @@ const make = Effect.gen(function* () {
       if (!worktreeCleanupEnabled(settings) || isWslSharePath(thread.worktreePath!)) continue;
       const worktreePath = path.resolve(thread.worktreePath!);
       const worktreeKey = yield* canonical(worktreePath);
+      if (preview?.checked.has(worktreeKey)) continue;
+      if (preview !== undefined) preview.checking = worktreeKey;
+      let removable = false;
       const worktreePaths = [worktreePath, worktreeKey];
       const group = groups.get(worktreeKey) ?? [];
       // No project threads have no branch; their folders sit directly in the scratch root.
@@ -2444,10 +2508,7 @@ const make = Effect.gen(function* () {
             removalReason = "work is on the default branch";
           }
           if (!eligible && branch !== null && settings.worktreeOnMerge && thread.branch !== null) {
-            const pullRequest = yield* gitManager.branchPullRequest(
-              { cwd: worktreePath, branch: thread.branch },
-              { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-            );
+            const pullRequest = yield* branchPullRequest(checkout, thread.branch, head.commitSha);
             const checkedOut =
               pullRequest?.state === "merged" &&
               pullRequest.headRef !== thread.branch &&
@@ -2494,10 +2555,7 @@ const make = Effect.gen(function* () {
               seen.add(parent.id);
               child = parent;
               if (parent.branch === null || parent.branch === thread.branch) continue;
-              const pullRequest = yield* gitManager.branchPullRequest(
-                { cwd: worktreePath, branch: parent.branch },
-                { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-              );
+              const pullRequest = yield* branchPullRequest(checkout, parent.branch, head.commitSha);
               const headSha = pullRequest?.headSha;
               if (
                 pullRequest?.state !== "merged" ||
@@ -2544,8 +2602,7 @@ const make = Effect.gen(function* () {
             head.commitSha,
             activityAt,
           );
-          if (inspection.keep === null)
-            preview.push({ key: worktreeKey, activityAt, bytes: inspection.bytes ?? 0 });
+          removable = inspection.keep === null;
           return;
         }
         if (taskFolder !== null) return yield* removeTaskFolder(taskFolder, head.commitSha);
@@ -2634,6 +2691,7 @@ const make = Effect.gen(function* () {
           }),
         ),
       );
+      preview?.checked.set(worktreeKey, { removable, activityAt });
     }
     if (preview !== undefined) return { waiting, kept };
     yield* reportOrphanWorktrees(
@@ -2842,6 +2900,8 @@ const make = Effect.gen(function* () {
   let keptDeletedWorktrees: ReadonlyArray<string> = [];
   let deletions = 0;
   let sweptDeletions = 0;
+  let deleting = false;
+  let previewing: Fiber.Fiber<boolean> | null = null;
   const runSweep = Effect.fn("StorageCleanup.sweep")(function* (
     trigger: StorageCleanupReport["trigger"],
   ) {
@@ -2852,7 +2912,12 @@ const make = Effect.gen(function* () {
     const entries: StorageCleanupReportEntry[] = [];
     const finishedKept: Array<WorktreeCleanupState["kept"][number]> = [];
     const cleaning = anyWorktreePolicy(serverSettings, worktreeCleanupEnabled);
-    if (cleaning) yield* SubscriptionRef.update(stateRef, (state) => ({ ...state, cleaning }));
+    if (cleaning) {
+      // It may delete what a preview is reading. Without a rule to apply, both can run.
+      deleting = true;
+      if (previewing !== null) yield* Fiber.interrupt(previewing);
+      yield* SubscriptionRef.update(stateRef, (state) => ({ ...state, cleaning }));
+    }
     yield* cleanCheckpointRefs().pipe(
       Effect.catch((cause) => Effect.logWarning("checkpoint ref cleanup failed", { cause })),
     );
@@ -3009,51 +3074,55 @@ const make = Effect.gen(function* () {
     yield* SubscriptionRef.set(stateRef, { cleaning: false, kept: finishedKept, lastCleanup });
     return latestReport;
   });
-  let sweeping = false;
-  let previewing: Fiber.Fiber<ReadonlyArray<RemovableWorktree> | null> | null = null;
   const sweep = (trigger: StorageCleanupReport["trigger"]) =>
-    Effect.suspend(() => {
-      sweeping = true;
-      return previewing === null ? Effect.void : Fiber.interrupt(previewing);
-    }).pipe(
-      Effect.andThen(runSweep(trigger)),
+    runSweep(trigger).pipe(
       Effect.ensuring(
         Effect.gen(function* () {
-          sweeping = false;
+          deleting = false;
           const state = yield* SubscriptionRef.get(stateRef);
           if (state.cleaning) yield* SubscriptionRef.set(stateRef, { ...state, cleaning: false });
         }),
       ),
     );
-  const runPreview = Effect.gen(function* () {
-    const removable: RemovableWorktree[] = [];
-    yield* cleanWorktrees(
-      yield* settingsService.getSettings,
-      yield* Clock.currentTimeMillis,
-      [],
-      "automatic",
-      [],
-      removable,
-    );
-    return removable;
-  }).pipe(
+  let previewAnswers = { since: Number.NEGATIVE_INFINITY, answers: newHostAnswers() };
+  const runPreview = Effect.fnUntraced(
+    function* (preview: MergedCleanupPreview) {
+      const now = yield* Clock.currentTimeMillis;
+      if (now - previewAnswers.since >= DAY_MS)
+        previewAnswers = { since: now, answers: newHostAnswers() };
+      yield* cleanWorktrees(
+        yield* settingsService.getSettings,
+        now,
+        [],
+        "automatic",
+        [],
+        preview,
+        previewAnswers.answers,
+      );
+      return true;
+    },
     Effect.catch((error) =>
-      Effect.logWarning("storage cleanup preview failed", { error }).pipe(Effect.as(null)),
+      Effect.logWarning("storage cleanup preview failed", { error }).pipe(Effect.as(false)),
     ),
   );
-  const previewMergedCleanup = Effect.gen(function* () {
-    if (sweeping || previewing !== null) return null;
-    const fiber = yield* Effect.forkChild(runPreview);
-    previewing = fiber;
-    const exit = yield* Fiber.await(fiber).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          previewing = null;
-        }),
-      ),
-    );
-    return Exit.isSuccess(exit) ? exit.value : null;
-  }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provideService(Path.Path, path));
+  const previewMergedCleanup = Effect.fn("StorageCleanup.previewMergedCleanup")(
+    function* (preview: MergedCleanupPreview) {
+      if (deleting || previewing !== null) return false;
+      const fiber = yield* Effect.forkChild(runPreview(preview));
+      previewing = fiber;
+      const exit = yield* Fiber.await(fiber).pipe(
+        Effect.onInterrupt(() => Fiber.interrupt(fiber)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            previewing = null;
+          }),
+        ),
+      );
+      return Exit.isSuccess(exit) && exit.value;
+    },
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+  );
   const listWorktrees = Effect.gen(function* () {
     const roots = yield* managedRoots(yield* settingsService.getSettings);
     const { threads } = yield* readThreads();
@@ -3095,7 +3164,8 @@ const make = Effect.gen(function* () {
     Effect.provideService(Path.Path, path),
   );
   const measureFolder = Effect.fn("StorageCleanup.measureFolder")(function* (folder: string) {
-    return (yield* measureWorktree(folder)).bytes;
+    const { bytes, reason } = yield* measureWorktree(folder, "note");
+    return { bytes, holdsRepository: reason === NESTED_REPOSITORY };
   });
   const automaticSweepQueued = yield* Ref.make(false);
   const worker = yield* makeDrainableWorker(
@@ -3137,12 +3207,7 @@ const make = Effect.gen(function* () {
     );
     yield* forkParked(
       Stream.runForEach(changes, (settings) => {
-        if (
-          Equal.equals(settings.storageCleanup, lastSettings.storageCleanup) &&
-          Equal.equals(settings.worktreeCleanup, lastSettings.worktreeCleanup) &&
-          sameProjectWorktreePolicies(settings, lastSettings)
-        )
-          return Effect.void;
+        if (sameCleanupRules(settings, lastSettings)) return Effect.void;
         lastSettings = settings;
         return requestSweep;
       }),

@@ -23043,6 +23043,7 @@
   "9a404d6602d0d807": "Supprimer les copies de travail avec leurs fils",
   "9dc76de6b9a40b5a": "Supprime une copie de travail quand son fil est supprimé, archivé ou non. Le travail non envoyé est gardé.",
   "b56e53355a6f79d5": "Supprime les worktrees inutilisés quand des fils actifs ou archivés sont supprimés. Les worktrees avec des modifications locales sont conservés.",
+  "60782a898850159a": "Supprime les worktrees inutilisés quand des fils actifs ou archivés sont supprimés.",
   "1691b6a5e3ff102a": "Supprimer les copies de travail fusionnées",
   "5548f6d728f3dbf1": "Supprime les copies de travail dont la pull request est fusionnée. Le travail non envoyé est gardé.",
   "a13c935d29f2427f": "Supprime les worktrees dont la pull request est fusionnée et dont les commits sont inclus dans la branche par défaut.",

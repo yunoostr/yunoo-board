@@ -367,6 +367,8 @@ const cleanupFixture = (
     let branchPullRequests: Record<string, GitManager.GitBranchPullRequest> = {};
     let hostAnswers = true;
     const hostCalls: string[] = [];
+    const askedBranches: string[] = [];
+    let onBranchAsked = (_branch: string): Effect.Effect<void> => Effect.void;
     let fullStatusCalls = 0;
     let statusCommands = 0;
     let gitInspections = 0;
@@ -528,7 +530,10 @@ const cleanupFixture = (
       Effect.provideService(GitManager.GitManager, {
         invalidateStatus: () => Effect.void,
         branchPullRequest: (input: { branch: string }) =>
-          Effect.sync(() => branchPullRequests[input.branch] ?? null),
+          Effect.suspend(() => {
+            askedBranches.push(input.branch);
+            return Effect.as(onBranchAsked(input.branch), branchPullRequests[input.branch] ?? null);
+          }),
         pullRequestHeads: () =>
           Effect.suspend(() => {
             hostCalls.push("heads");
@@ -622,6 +627,10 @@ const cleanupFixture = (
         threads = next;
       },
       hostCalls,
+      askedBranches,
+      setOnBranchAsked: (hook: typeof onBranchAsked) => {
+        onBranchAsked = hook;
+      },
       stopHost: () => {
         hostAnswers = false;
       },
@@ -4182,6 +4191,17 @@ describe("unsent work guard", () => {
     });
     const stateOf = ({ service }: Fixture) =>
       Stream.runHead(service.worktreeStates).pipe(Effect.map(Option.getOrThrow));
+    const newPreview = (): StorageCleanup.MergedCleanupPreview => ({
+      checked: new Map(),
+      checking: null,
+    });
+    const removableOf = ({ checked }: StorageCleanup.MergedCleanupPreview) =>
+      [...checked].flatMap(([key, { removable }]) => (removable ? [key] : []));
+    const previewOf = Effect.fnUntraced(function* ({ service }: Fixture) {
+      const preview = newPreview();
+      expect(yield* service.previewMergedCleanup(preview)).toBe(true);
+      return removableOf(preview);
+    });
     /** Everything a cleanup could touch: files, refs, logs and the notes kept beside them. */
     const snapshotOf = Effect.fnUntraced(function* ({ fs, repo, worktree, command }: Fixture) {
       const files = Effect.fnUntraced(function* (root: string) {
@@ -4211,17 +4231,15 @@ describe("unsent work guard", () => {
         Effect.gen(function* () {
           const { fixture } = yield* mergedFixture();
           const before = yield* snapshotOf(fixture);
-          const preview = yield* fixture.service.previewMergedCleanup;
+          const preview = newPreview();
+          expect(yield* fixture.service.previewMergedCleanup(preview)).toBe(true);
+          const measured = yield* fixture.service.measureFolder(fixture.worktree);
           expect(yield* snapshotOf(fixture)).toEqual(before);
-          expect(preview).toEqual([
-            {
-              key: yield* fixture.fs.realPath(fixture.worktree),
-              activityAt: at(-30 * DAY_MS).epochMilliseconds,
-              bytes: expect.any(Number),
-            },
-          ]);
+          const key = yield* fixture.fs.realPath(fixture.worktree);
+          const activityAt = at(-30 * DAY_MS).epochMilliseconds;
+          expect([...preview.checked]).toEqual([[key, { removable: true, activityAt }]]);
           expect(yield* fixture.service.listWorktrees).toMatchObject([
-            { key: preview![0]!.key, activityAt: preview![0]!.activityAt, running: false },
+            { key, activityAt, running: false },
           ]);
 
           expect((yield* fixture.service.runNow).counts.removed).toBe(0);
@@ -4229,7 +4247,7 @@ describe("unsent work guard", () => {
           fixture.setSettings(mergedOn);
           const report = yield* fixture.service.runNow;
           expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
-          expect(report.bytesFreed).toBe(preview![0]!.bytes);
+          expect(measured).toEqual({ bytes: report.bytesFreed, holdsRepository: false });
           expect(yield* fixture.service.listWorktrees).toEqual([]);
         }),
       ),
@@ -4288,7 +4306,7 @@ describe("unsent work guard", () => {
               "not a log\n",
             );
           const before = yield* snapshotOf(fixture);
-          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(yield* previewOf(fixture)).toEqual([]);
           expect(yield* snapshotOf(fixture)).toEqual(before);
 
           fixture.setSettings({
@@ -4349,7 +4367,7 @@ describe("unsent work guard", () => {
                 },
               },
             });
-          expect(yield* fixture.service.previewMergedCleanup).toHaveLength(count);
+          expect(yield* previewOf(fixture)).toHaveLength(count);
         }),
       ),
     );
@@ -4371,29 +4389,118 @@ describe("unsent work guard", () => {
           });
           yield* fs.writeFileString(`${adminDir}/${NOTE}`, note);
           yield* fs.remove(`${worktree}/tracked.txt`);
-          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(yield* previewOf(fixture)).toEqual([]);
           expect(yield* fs.exists(`${worktree}/tracked.txt`)).toBe(false);
           expect(yield* fs.readFileString(`${adminDir}/${NOTE}`)).toBe(note);
 
           yield* command(worktree, ["checkout", "-f", "-b", "other"]);
-          expect(yield* fixture.service.previewMergedCleanup).toEqual([]);
+          expect(yield* previewOf(fixture)).toEqual([]);
           expect(fixture.threadBranches()).toEqual(["feature"]);
         }),
       ),
     );
 
-    it.effect("stops a preview as soon as a cleanup starts", () =>
+    it.effect("measures a copy holding another repository, and says that cleanup keeps it", () =>
       runCleanupTest(
         Effect.gen(function* () {
-          yield* TestClock.setTime(NOW_MS);
-          const fixture = yield* pausedMeasurementFixture(DEFAULT_SERVER_SETTINGS.storageCleanup);
-          const { second } = yield* squashMerged(fixture);
-          fixture.setBranchPullRequests({ feature: pullRequest(second, { headRef: "feature" }) });
-          const preview = yield* fixture.service.previewMergedCleanup.pipe(Effect.forkChild);
-          yield* Deferred.await(fixture.measuring);
+          const { fixture } = yield* mergedFixture();
+          const { fs, service, worktree, command } = fixture;
+          const before = yield* service.measureFolder(worktree);
+          expect(before.holdsRepository).toBe(false);
+          yield* fs.makeDirectory(`${worktree}/dist/own`, { recursive: true });
+          yield* command(`${worktree}/dist/own`, ["init"]);
+          yield* fs.writeFileString(`${worktree}/dist/own/large.txt`, "x".repeat(100_000));
+          const after = yield* service.measureFolder(worktree);
+          expect(after.holdsRepository).toBe(true);
+          expect(after.bytes).toBeGreaterThan(before.bytes! + 100_000);
+          fixture.setSettings(mergedOn);
+          yield* service.runNow;
+          expect(yield* fs.exists(`${worktree}/dist/own/large.txt`)).toBe(true);
+        }),
+      ),
+    );
+
+    /** Two merged copies, and a preview held on the second. */
+    const heldPreview = Effect.fnUntraced(function* () {
+      const { fixture, second } = yield* mergedFixture();
+      const other = `${fixture.config.worktreesDir}/other`;
+      yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "other", other, second]);
+      fixture.setThreads([
+        shell({ branch: "feature", worktreePath: fixture.worktree }),
+        shell({ id: ThreadId.make("thread-2"), branch: "other", worktreePath: other }),
+      ]);
+      fixture.setBranchPullRequests({
+        feature: pullRequest(second, { headRef: "feature" }),
+        other: pullRequest(second, { headRef: "other", number: 8 }),
+      });
+      const held = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      fixture.setOnBranchAsked((branch) =>
+        branch === "other"
+          ? Deferred.succeed(held, undefined).pipe(Effect.andThen(Deferred.await(resume)))
+          : Effect.void,
+      );
+      const preview = newPreview();
+      const fiber = yield* fixture.service.previewMergedCleanup(preview).pipe(Effect.forkChild);
+      yield* Deferred.await(held);
+      const keys = yield* Effect.forEach([fixture.worktree, other], (folder) =>
+        fixture.fs.realPath(folder),
+      );
+      return { fixture, preview, fiber, resume, keys };
+    });
+
+    it.effect("goes on with a preview while a cleanup without a rule runs", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture, preview, fiber, resume, keys } = yield* heldPreview();
+          yield* fixture.service.runNow;
+          yield* Deferred.succeed(resume, undefined);
+          expect(yield* Fiber.join(fiber)).toBe(true);
+          expect(removableOf(preview)).toEqual(keys);
+          expect(fixture.askedBranches).toEqual(["feature", "other"]);
+        }),
+      ),
+    );
+
+    it.effect("stops a preview for a cleanup that deletes, then goes on from there", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture, preview, fiber, resume, keys } = yield* heldPreview();
+          fixture.setSettings({
+            storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup, worktreeAfterDays: 3650 },
+          });
           // Never resumed, so this only ends if the preview gives way.
           yield* fixture.service.runNow;
-          expect(yield* Fiber.join(preview)).toBeNull();
+          expect(yield* Fiber.join(fiber)).toBe(false);
+          expect(removableOf(preview)).toEqual(keys.slice(0, 1));
+          // Would keep the first one if it were checked again.
+          yield* fixture.fs.writeFileString(`${fixture.worktree}/new.txt`, "x");
+          yield* Deferred.succeed(resume, undefined);
+          expect(yield* fixture.service.previewMergedCleanup(preview)).toBe(true);
+          expect(removableOf(preview)).toEqual(keys);
+          expect(fixture.askedBranches).toEqual(["feature", "other", "other"]);
+        }),
+      ),
+    );
+
+    it.effect("asks the host about a commit once a day to preview, and each time to delete", () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { fixture } = yield* mergedFixture();
+          expect(yield* previewOf(fixture)).toHaveLength(1);
+          yield* TestClock.adjust("23 hours");
+          expect(yield* previewOf(fixture)).toHaveLength(1);
+          expect(fixture.askedBranches).toEqual(["feature"]);
+          yield* TestClock.adjust("1 hour");
+          expect(yield* previewOf(fixture)).toHaveLength(1);
+          expect(fixture.askedBranches).toHaveLength(2);
+          // Another commit is another question.
+          yield* commit(fixture, "later");
+          expect(yield* previewOf(fixture)).toEqual([]);
+          expect(fixture.askedBranches).toHaveLength(3);
+          fixture.setSettings(mergedOn);
+          yield* fixture.service.runNow;
+          expect(fixture.askedBranches).toHaveLength(4);
         }),
       ),
     );

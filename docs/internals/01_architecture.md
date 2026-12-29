@@ -108,13 +108,21 @@ machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the wor
 
 A new server turns cleanup of merged pull requests on
 ([serverSettings](../../apps/server/src/serverSettings.ts)). A server with any earlier database,
-settings file or environment id counts as existing, and its settings do not change.
+settings file or environment id counts as existing, and its settings do not change. That is
+settled before the first start creates anything, and written before a startup step can save a setting.
 
 [WorktreeUsage](../../apps/server/src/worktreeUsage.ts) measures the space worktrees take, and only
-while a client is subscribed: one worktree at a time, at most 30 seconds of disk reading a minute.
-The space it says can be freed comes from a preview, which runs the cleanup loop itself without
-deleting or writing anything, so it goes through the same checks. A real cleanup interrupts a
-preview.
+while a client is subscribed. The space it says can be freed comes from a preview, which runs the
+cleanup loop itself without deleting or writing anything, so it goes through the same checks. The
+figure is approximate; reading the disk without a pause is not allowed.
+
+- Measuring and previewing share one limit: one worktree at a time, at most 30 seconds in any minute.
+- A preview keeps what it found for each worktree and goes on from there when the limit, or a cleanup
+  with a rule to apply, stops it. A cleanup without one lets it run.
+- It walks no folder: the size, and whether the folder holds another repository, come from measuring.
+  It asks the host about a pull request once a day for the same branch and commit. A real cleanup asks
+  every time.
+- A change to any cleanup rule, of the server or of a project, drops the figure at once.
 
 ## Desktop process isolation
 

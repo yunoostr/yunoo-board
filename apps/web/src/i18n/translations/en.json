@@ -22591,6 +22591,7 @@
   "9a404d6602d0d807": "Delete working copies with their threads",
   "9dc76de6b9a40b5a": "Deletes a working copy when its thread is deleted, archived or not. Unsent work is kept.",
   "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
+  "60782a898850159a": "Remove unused worktrees when active or archived threads are deleted.",
   "1691b6a5e3ff102a": "Delete merged working copies",
   "5548f6d728f3dbf1": "Deletes working copies whose pull request is merged. Unsent work is kept.",
   "a13c935d29f2427f": "Remove worktrees whose pull request is merged and whose commits are included in the default branch.",

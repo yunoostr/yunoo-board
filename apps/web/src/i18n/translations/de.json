@@ -23036,6 +23036,7 @@
   "9a404d6602d0d807": "Arbeitskopien mit ihren Threads löschen",
   "9dc76de6b9a40b5a": "Löscht eine Arbeitskopie, wenn ihr Thread gelöscht wird, archiviert oder nicht. Nicht gesendete Arbeit bleibt erhalten.",
   "b56e53355a6f79d5": "Ungenutzte Worktrees entfernen, wenn aktive oder archivierte Threads gelöscht werden. Worktrees mit lokalen Änderungen bleiben erhalten.",
+  "60782a898850159a": "Ungenutzte Worktrees entfernen, wenn aktive oder archivierte Threads gelöscht werden.",
   "1691b6a5e3ff102a": "Gemergte Arbeitskopien löschen",
   "5548f6d728f3dbf1": "Löscht Arbeitskopien, deren Pull Request gemergt ist. Nicht gesendete Arbeit bleibt erhalten.",
   "a13c935d29f2427f": "Worktrees entfernen, deren Pull Request gemergt ist und deren Commits im Standard-Branch enthalten sind.",

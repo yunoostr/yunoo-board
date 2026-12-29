@@ -1,4 +1,8 @@
-import { type WorktreeUsage as Usage, worktreesFillDisk } from "@yunoo/contracts";
+import {
+  type ServerSettings,
+  type WorktreeUsage as Usage,
+  worktreesFillDisk,
+} from "@yunoo/contracts";
 import { makeDrainableWorker } from "@yunoo/shared/DrainableWorker";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import * as Clock from "effect/Clock";
@@ -15,7 +19,10 @@ import * as Settings from "./serverSettings.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 
 const MINUTE_MS = 60_000;
-/** One pass reads the disk this long at most; the next one, a minute later, goes on from there. */
+/**
+ * One pass, measuring and previewing together, reads the disk this long at most. Nothing then reads
+ * for as long as it took, and the next pass goes on from there.
+ */
 const PASS_MS = 30_000;
 const LIST_AGAIN_MS = 10 * MINUTE_MS;
 /** A thread at work changes its worktree all the time, so its size may lag by this much. */
@@ -33,9 +40,8 @@ export class WorktreeUsage extends Context.Service<
   }
 >()("yunoo/worktreeUsage") {}
 
-interface Measured {
-  /** Null when the folder could not be read within a whole pass. */
-  readonly bytes: number | null;
+/** Without a size when the folder could not be read within a whole pass. */
+interface Measured extends StorageCleanup.MeasuredFolder {
   readonly activityAt: number;
   readonly measuredAt: number;
 }
@@ -47,13 +53,15 @@ const make = Effect.gen(function* () {
   const sizes = new Map<string, Measured>();
   let readers = 0;
   let passedAt = Number.NEGATIVE_INFINITY;
+  let restsUntil = Number.NEGATIVE_INFINITY;
   let state: StorageCleanup.WorktreeCleanupState = { cleaning: false, kept: [], lastCleanup: null };
   let worktrees: ReadonlyArray<StorageCleanup.ThreadWorktree> = [];
   let listed: { readonly at: number; readonly failed: boolean } | null = null;
-  let preview: {
-    readonly at: number;
-    readonly removable: ReadonlyArray<StorageCleanup.RemovableWorktree>;
-  } | null = null;
+  let rules: ServerSettings | null = null;
+  let preview: (StorageCleanup.MergedCleanupPreview & { readonly startedAt: number }) | null = null;
+  /** The last preview that checked every worktree. */
+  let previewed: StorageCleanup.MergedCleanupPreview["checked"] | null = null;
+  let previewedAt = Number.NEGATIVE_INFINITY;
 
   const due = (now: number) =>
     worktrees.filter((worktree) => {
@@ -70,10 +78,14 @@ const make = Effect.gen(function* () {
     const measured = worktrees.flatMap(({ key }) => sizes.get(key)?.bytes ?? []);
     const pending = worktrees.some(({ key }) => !sizes.has(key));
     const current = new Map(worktrees.map((worktree) => [worktree.key, worktree]));
-    // Work done since the preview may keep its worktree, so it no longer counts.
-    const removable = preview?.removable.filter(
-      ({ key, activityAt }) => current.get(key)?.activityAt === activityAt,
-    );
+    const removable = worktrees.flatMap(({ key, activityAt }) => {
+      const found = previewed?.get(key);
+      const size = sizes.get(key);
+      // Work done since the preview may keep its worktree, so it no longer counts.
+      return found?.removable && found.activityAt === activityAt && size?.holdsRepository === false
+        ? (size.bytes ?? [])
+        : [];
+    });
     return SubscriptionRef.set(usageRef, {
       status:
         listed.failed || (worktrees.length > 0 && measured.length === 0 && !pending)
@@ -86,11 +98,11 @@ const make = Effect.gen(function* () {
       measuredCount: measured.length,
       bytes: measured.reduce((total, bytes) => total + bytes, 0),
       reclaimable:
-        removable === undefined
+        previewed === null
           ? null
           : {
               count: removable.length,
-              bytes: removable.reduce((total, { bytes }) => total + bytes, 0),
+              bytes: removable.reduce((total, bytes) => total + bytes, 0),
             },
       kept: state.kept
         .filter(({ key }) => current.has(key))
@@ -118,57 +130,96 @@ const make = Effect.gen(function* () {
     yield* publish;
   });
 
-  const measurePass = Effect.gen(function* () {
-    const startedAt = yield* Clock.currentTimeMillis;
-    let first = true;
+  /** Whether it read the disk. */
+  const measurePass = Effect.fnUntraced(function* (deadline: number) {
+    let read = false;
     // One at a time: measuring must never slow the agents down.
-    for (const worktree of due(startedAt)) {
-      const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
-      if (elapsed >= PASS_MS || state.cleaning) return;
-      const size = yield* cleanup
-        .measureFolder(worktree.folder)
-        .pipe(Effect.timeoutOption(PASS_MS - elapsed));
+    for (const worktree of due(yield* Clock.currentTimeMillis)) {
+      const left = deadline - (yield* Clock.currentTimeMillis);
+      if (left <= 0 || state.cleaning) break;
+      const size = yield* cleanup.measureFolder(worktree.folder).pipe(Effect.timeoutOption(left));
       // Cut short by the ones before it: it goes first next time.
-      if (Option.isNone(size) && !first) return;
-      first = false;
+      if (Option.isNone(size) && read) break;
+      read = true;
       sizes.set(worktree.key, {
-        bytes: Option.getOrNull(size),
+        ...Option.getOrElse(size, () => ({ bytes: null, holdsRepository: false })),
         activityAt: worktree.activityAt,
         measuredAt: yield* Clock.currentTimeMillis,
       });
       yield* publish;
     }
+    return read;
   });
 
-  const previewPass = Effect.gen(function* () {
+  /** What other rules would free says nothing about these. */
+  const followRules = (settings: ServerSettings) =>
+    Effect.suspend(() => {
+      const same = rules !== null && StorageCleanup.sameCleanupRules(rules, settings);
+      rules = settings;
+      if (same || (preview === null && previewed === null)) return Effect.void;
+      preview = null;
+      previewed = null;
+      previewedAt = Number.NEGATIVE_INFINITY;
+      return publish;
+    });
+
+  const previewPass = Effect.fnUntraced(function* (deadline: number, wholePass: boolean) {
     const now = yield* Clock.currentTimeMillis;
     const settings = yield* settingsService.getSettings;
-    if (resolveWorktreeCleanup(settings, null).worktreeOnMerge) {
-      preview = null;
-      return yield* publish;
+    yield* followRules(settings);
+    if (now >= deadline || resolveWorktreeCleanup(settings, null).worktreeOnMerge) return;
+    if (now - previewedAt < PREVIEW_AGAIN_MS) return;
+    if (preview === null || now - preview.startedAt >= PREVIEW_AGAIN_MS) {
+      const usage = yield* SubscriptionRef.get(usageRef);
+      if (usage?.status !== "ready" || !worktreesFillDisk(usage)) return;
+      preview = { startedAt: now, checked: new Map(), checking: null };
     }
-    if (preview !== null && now - preview.at < PREVIEW_AGAIN_MS) return;
-    const usage = yield* SubscriptionRef.get(usageRef);
-    if (usage?.status !== "ready" || !worktreesFillDisk(usage)) return;
-    const removable = yield* cleanup.previewMergedCleanup;
-    if (removable === null) return;
-    preview = { at: now, removable };
+    const current = preview;
+    const checkedBefore = current.checked.size;
+    const finished = yield* cleanup
+      .previewMergedCleanup(current)
+      .pipe(Effect.timeoutOption(deadline - now));
+    // The rules changed meanwhile.
+    if (preview !== current) return;
+    if (Option.isNone(finished)) {
+      // A whole pass was not enough for this one, and the others must get their turn.
+      const stuck = current.checking;
+      const moved = current.checked.size > checkedBefore;
+      if (wholePass && !moved && stuck !== null && !current.checked.has(stuck))
+        current.checked.set(stuck, { removable: false, activityAt: 0 });
+      return;
+    }
+    if (!finished.value) return;
+    preview = null;
+    previewed = current.checked;
+    previewedAt = current.startedAt;
     yield* publish;
+  });
+
+  const readDisk = Effect.fnUntraced(function* (request: "list" | "tick") {
+    const startedAt = yield* Clock.currentTimeMillis;
+    // Every client that connects asks, and so does every cleanup that ends: passes in a row would
+    // keep the disk busy.
+    if (startedAt < restsUntil || (request === "tick" && startedAt - passedAt < MINUTE_MS)) return;
+    passedAt = startedAt;
+    const deadline = startedAt + PASS_MS;
+    const measured = yield* measurePass(deadline);
+    yield* previewPass(deadline, !measured);
+    const endedAt = yield* Clock.currentTimeMillis;
+    restsUntil = endedAt + (endedAt - startedAt);
   });
 
   const worker = yield* makeDrainableWorker((request: "list" | "tick") =>
     Effect.gen(function* () {
       if (readers === 0) return;
       const now = yield* Clock.currentTimeMillis;
-      // Every client that connects asks, and passes in a row would keep the disk busy.
-      if (request === "tick" && now - passedAt < MINUTE_MS) return;
-      passedAt = now;
       if (request === "list" || listed === null || now - listed.at >= LIST_AGAIN_MS) yield* list;
-      yield* measurePass;
-      yield* previewPass;
+      yield* readDisk(request);
     }),
   );
 
+  const settingsChanges = yield* settingsService.subscribeChanges;
+  yield* forkParked(Stream.runForEach(settingsChanges, followRules));
   yield* forkParked(
     Stream.runForEach(cleanup.worktreeStates, (next) =>
       Effect.suspend(() => {
@@ -179,13 +230,12 @@ const make = Effect.gen(function* () {
     ),
   );
   yield* forkParked(
-    worker
-      .enqueue("tick")
-      .pipe(
-        Effect.andThen(worker.drain),
-        Effect.repeat(Schedule.spaced("1 minute")),
-        Effect.asVoid,
-      ),
+    worker.enqueue("tick").pipe(
+      Effect.andThen(worker.drain),
+      // As long as the longest rest.
+      Effect.repeat(Schedule.spaced("30 seconds")),
+      Effect.asVoid,
+    ),
   );
 
   return WorktreeUsage.of({

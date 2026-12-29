@@ -232,6 +232,8 @@ it("saves a stepped first age only once it is committed", async () => {
 
 const keepingUnsentWork = "Unsent work is kept.";
 const deletingUntracked = "Deletes untracked and ignored files, including .env.";
+const deletingWithThreads = "Remove unused worktrees when active or archived threads are deleted.";
+const keepingLocalChanges = "Worktrees with local changes are kept.";
 const cleanupRules = async () => {
   const screen = await render(
     <RegistryProvider>
@@ -264,11 +266,22 @@ it("never says an older server keeps what it deletes, and lets its rule be chang
   expect(text).not.toContain(keepingUnsentWork);
   expect(text).toContain("Remove worktrees whose pull request is merged and whose commits");
   expect(text).toContain(deletingUntracked);
+  expect(text).toContain(deletingWithThreads);
+  expect(text).not.toContain(keepingLocalChanges);
   const choice = screen.getByRole("combobox", { name: "Keep working copies with local changes" });
   await expect.element(choice).toHaveTextContent("Edited tracked files");
   await userEvent.click(choice);
   await userEvent.click(page.getByRole("option", { name: "Uncommitted changes" }));
   expect(saves()).toEqual([{ worktreeKeepWhen: "uncommitted-changes" }]);
+});
+
+it("still says what an older server does keep", async () => {
+  setup();
+  state.settings = keepWhen("uncommitted-changes");
+  state.targets = [{ environmentId: "env-a", settings: state.settings }];
+  state.oldServers.add("env-a");
+  await using screen = await cleanupRules();
+  expect(screen.container.textContent).toContain(`${deletingWithThreads} ${keepingLocalChanges}`);
 });
 
 it("says what the least careful of several machines does", async () => {
@@ -281,5 +294,6 @@ it("says what the least careful of several machines does", async () => {
   await using screen = await cleanupRules();
   expect(screen.container.textContent).not.toContain(keepingUnsentWork);
   expect(screen.container.textContent).not.toContain("Keeps edits and untracked files.");
+  expect(screen.container.textContent).not.toContain(keepingLocalChanges);
   expect(screen.container.textContent).toContain(deletingUntracked);
 });

@@ -24547,6 +24547,7 @@
   "9a404d6602d0d807": "Usuwaj kopie robocze razem z ich wątkami",
   "9dc76de6b9a40b5a": "Usuwa kopię roboczą po usunięciu jej wątku, zarchiwizowanego lub nie. Niewysłana praca zostaje.",
   "b56e53355a6f79d5": "Usuwaj nieużywane worktree po usunięciu aktywnych lub zarchiwizowanych wątków. Worktree z lokalnymi zmianami są zachowywane.",
+  "60782a898850159a": "Usuwaj nieużywane worktree po usunięciu aktywnych lub zarchiwizowanych wątków.",
   "1691b6a5e3ff102a": "Usuwaj scalone kopie robocze",
   "5548f6d728f3dbf1": "Usuwa kopie robocze, których pull request został scalony. Niewysłana praca zostaje.",
   "a13c935d29f2427f": "Usuwaj worktree, których pull request został scalony, a commity weszły do domyślnej gałęzi.",

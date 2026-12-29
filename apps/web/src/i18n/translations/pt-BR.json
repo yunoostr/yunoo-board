@@ -22919,6 +22919,7 @@
   "9a404d6602d0d807": "Excluir cópias de trabalho com suas threads",
   "9dc76de6b9a40b5a": "Exclui uma cópia de trabalho quando a thread dela é excluída, arquivada ou não. O trabalho não enviado é mantido.",
   "b56e53355a6f79d5": "Remove worktrees sem uso quando threads ativas ou arquivadas são excluídas. Worktrees com alterações locais são mantidos.",
+  "60782a898850159a": "Remove worktrees sem uso quando threads ativas ou arquivadas são excluídas.",
   "1691b6a5e3ff102a": "Excluir cópias de trabalho mescladas",
   "5548f6d728f3dbf1": "Exclui cópias de trabalho cujo pull request foi mesclado. O trabalho não enviado é mantido.",
   "a13c935d29f2427f": "Remove worktrees cujo pull request foi mesclado e cujos commits estão incluídos no branch padrão.",

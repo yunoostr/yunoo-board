@@ -183,16 +183,16 @@ export interface SettingsClient {
  * This server keeps untracked files for "tracked-changes" too, so it says "uncommitted-changes". A
  * client that still reads the old value talks to an older server, which deletes them.
  */
+const saidRules = <Rules extends { readonly worktreeKeepWhen: WorktreeKeepWhen }>(rules: Rules) =>
+  rules.worktreeKeepWhen === "tracked-changes"
+    ? { ...rules, worktreeKeepWhen: "uncommitted-changes" as const }
+    : rules;
+const saidCleanup = (cleanup: WorktreeCleanup): WorktreeCleanup =>
+  cleanup?.mode === "custom" ? { ...cleanup, rules: saidRules(cleanup.rules) } : cleanup;
 function withKeptFilesSaid(settings: ServerSettings): ServerSettings {
-  const said = <Rules extends { readonly worktreeKeepWhen: WorktreeKeepWhen }>(rules: Rules) =>
-    rules.worktreeKeepWhen === "tracked-changes"
-      ? { ...rules, worktreeKeepWhen: "uncommitted-changes" as const }
-      : rules;
-  const saidCleanup = (cleanup: WorktreeCleanup): WorktreeCleanup =>
-    cleanup?.mode === "custom" ? { ...cleanup, rules: said(cleanup.rules) } : cleanup;
   return {
     ...settings,
-    storageCleanup: said(settings.storageCleanup),
+    storageCleanup: saidRules(settings.storageCleanup),
     worktreeCleanup: saidCleanup(settings.worktreeCleanup),
     projectSettingsOverrides: Object.fromEntries(
       Object.entries(settings.projectSettingsOverrides).map(([projectId, overrides]) => [
@@ -201,6 +201,33 @@ function withKeptFilesSaid(settings: ServerSettings): ServerSettings {
           ? overrides
           : { ...overrides, worktreeCleanup: saidCleanup(overrides.worktreeCleanup) },
       ]),
+    ),
+  };
+}
+
+/**
+ * Clients send a project's whole entry to change one setting in it. Cleanup rules that come back as
+ * they were told are not a change, and a lock on the saved ones must not refuse the rest.
+ */
+function withEchoedCleanupRules(
+  shown: ServerSettings,
+  patch: ServerSettingsPatch,
+): ServerSettingsPatch {
+  if (patch.projectSettingsOverrides === undefined) return patch;
+  return {
+    ...patch,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(patch.projectSettingsOverrides).map(([projectId, sent]) => {
+        const saved = shown.projectSettingsOverrides[projectId as ProjectId]?.worktreeCleanup;
+        return [
+          projectId,
+          saved != null &&
+          sent?.worktreeCleanup !== undefined &&
+          Equal.equals(sent.worktreeCleanup, saidCleanup(saved))
+            ? { ...sent, worktreeCleanup: saved }
+            : sent,
+        ];
+      }),
     ),
   };
 }
@@ -1536,8 +1563,11 @@ const make = Effect.gen(function* () {
   };
 
   const updateAndPersistSettings = (
-    patch: ServerSettingsPatch,
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    sent: ServerSettingsPatch,
+    update: (
+      current: ServerSettings,
+      patch: ServerSettingsPatch,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -1549,6 +1579,7 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
+        const patch = withEchoedCleanupRules(managed.applyLocks(current), sent);
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withThreadGroups(
@@ -1556,7 +1587,7 @@ const make = Effect.gen(function* () {
             current,
             withEchoedObservabilityUrls(
               current,
-              withEchoedSecretReferences(current, yield* update(current)),
+              withEchoedSecretReferences(current, yield* update(current, patch)),
             ),
           ),
         );
@@ -1796,14 +1827,14 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
-    updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateSettings: (sent) =>
+      updateAndPersistSettings(sent, (current, patch) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
           Effect.as(applyServerSettingsPatch(current, patch)),
         ),
       ),
-    updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
+    updateProviderInstance: (mutation, sent = {}) =>
+      updateAndPersistSettings(sent, (current, patch) =>
         Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);

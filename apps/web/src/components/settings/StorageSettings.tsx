@@ -755,7 +755,9 @@ export function WorktreeCleanupSection() {
               description={
                 keepsUnsentWork
                   ? gt`Deletes a working copy when its thread is deleted, archived or not. Unsent work is kept.`
-                  : gt`Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.`
+                  : keptFiles.includes("tracked-changes")
+                    ? gt`Remove unused worktrees when active or archived threads are deleted.`
+                    : gt`Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.`
               }
               serverScoped={!isProjectScope}
               control={
