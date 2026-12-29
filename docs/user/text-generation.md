@@ -2,7 +2,7 @@
 
 Yunoo uses an LLM for lightweight background text tasks: thread titles, branch names, commit messages, PR titles/descriptions, and voice transcript cleanup. Configure the default in **Settings → Threads → Text generation model** (overridable separately in **Settings → Source control & issues** and **Settings → Voice**).
 
-Until you pick a model, Yunoo uses Codex with a light model. If Codex isn't installed, signed in, or has reached its limit, Yunoo uses the text generation model of another provider that is ready (Claude Haiku for Claude), starting with the thread's own provider, then your default one. OhMyPi is only used when it lists Claude Haiku 5.5 or GPT-6 Luna, since its default model can be a large one. If no provider qualifies, new worktree branches keep their temporary name.
+Until you pick a model, Yunoo uses Codex with a light model. If Codex isn't installed, signed in, or has reached its limit, Yunoo uses the text generation model of another provider that is ready (Claude Haiku for Claude), starting with the thread's own provider, then your default one. OhMyPi is only used when it offers Claude Haiku 5.5 or GPT-6 Luna (its `enabledModels` setting can leave them out), since its default model can be a large one. If no provider qualifies, new worktree branches keep their temporary name.
 
 A model you pick is never replaced this way. If it can't run, Yunoo says so and names the setting to change.
 

@@ -63,7 +63,9 @@ const PROVIDER_REFUSAL = /\b(?:40[13]|forbidden|unauthori[sz]ed|quota|usage limi
 const isRetryableFailure = (error: unknown) =>
   !(
     isTextGenerationError(error) &&
-    (error.noProviderReady === true || PROVIDER_REFUSAL.test(error.detail))
+    (error.noProviderReady === true ||
+      error.modelNotOffered === true ||
+      PROVIDER_REFUSAL.test(error.detail))
   );
 
 function failureMessage(cause: Cause.Cause<unknown>): string {

@@ -30,7 +30,7 @@ const ompEnabled = { [omp]: { driver: ProviderDriverKind.make("omp"), enabled: t
 const claudeHaiku = { instanceId: claude, model: "claude-haiku-5-5" };
 const ompHaiku = { instanceId: omp, model: "anthropic/claude-haiku-5-5" };
 
-type State = "ready" | "missing" | "signed out" | "first check";
+type State = "ready" | "missing" | "signed out" | "first check" | "model not offered";
 
 const snapshotFor = (
   instanceId: ProviderInstanceId,
@@ -40,8 +40,13 @@ const snapshotFor = (
   instanceId,
   driver: ProviderDriverKind.make(instanceId),
   enabled: true,
-  installed: state === "ready" || state === "signed out",
-  status: state === "ready" ? "ready" : state === "first check" ? "warning" : "error",
+  installed: state !== "missing" && state !== "first check",
+  status:
+    state === "ready" || state === "model not offered"
+      ? "ready"
+      : state === "first check"
+        ? "warning"
+        : "error",
   auth: { status: state === "signed out" ? "unauthenticated" : "unknown" },
   version: null,
   checkedAt: "1970-01-01T00:00:00Z",
@@ -79,11 +84,19 @@ const setup = Effect.fn("setup")(function* (input: {
                   }),
                 }),
               )
-            : state === "signed out"
+            : state === "model not offered"
               ? Effect.fail(
-                  new TextGenerationError({ operation: "test", detail: "Please sign in." }),
+                  new TextGenerationError({
+                    operation: "test",
+                    detail: `The agent does not offer the model "${selection.model}".`,
+                    modelNotOffered: true,
+                  }),
                 )
-              : Effect.void,
+              : state === "signed out"
+                ? Effect.fail(
+                    new TextGenerationError({ operation: "test", detail: "Please sign in." }),
+                  )
+                : Effect.void,
         ),
       );
     return {
@@ -244,6 +257,41 @@ it.effect.each([
     expect(error.noProviderReady).toBe(true);
     expect(error.detail).not.toContain("codex");
     expect(writers()).toEqual([]);
+  }),
+);
+
+it.effect("moves on when OhMyPi lists a light model its sessions do not offer", () =>
+  Effect.gen(function* () {
+    const settings = {
+      providerInstances: ompEnabled,
+      defaultModelSelection: { instanceId: omp, model: "default" },
+    };
+    const both = yield* setup({ claude: "ready", omp: "model not offered", settings });
+    yield* both.service.generateBranchName(branchName);
+    expect(both.writers()).toEqual([ompHaiku, claudeHaiku]);
+
+    const alone = yield* setup({ omp: "model not offered", settings });
+    const error = yield* Effect.flip(alone.service.generateBranchName(branchName));
+    expect(alone.writers()).toEqual([ompHaiku]);
+    expect(error.noProviderReady).toBe(true);
+  }),
+);
+
+it.effect("names the setting when the picked OhMyPi model is not offered", () =>
+  Effect.gen(function* () {
+    const picked = { ...branchName.modelSelection, ...ompHaiku };
+    const { service, calls } = yield* setup({
+      claude: "ready",
+      omp: "model not offered",
+      settings: { providerInstances: ompEnabled, textGenerationModelSelection: picked },
+    });
+    const error = yield* Effect.flip(
+      service.generateBranchName({ ...branchName, modelSelection: picked }),
+    );
+    expect(calls).toEqual([picked]);
+    expect(error.noProviderReady).toBeUndefined();
+    expect(error.detail).toContain("does not offer the model");
+    expect(error.detail).toContain("Settings → Threads");
   }),
 );
 

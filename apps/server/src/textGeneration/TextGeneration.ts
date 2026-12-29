@@ -113,6 +113,10 @@ const settingsNaming = (operation: TextGenerationOp) => {
   }
 };
 
+/** The provider cannot run this model at all, so another one can take over. */
+const cannotRun = (error: TextGenerationError) =>
+  isCommandMissingCause(error.cause) || error.modelNotOffered === true;
+
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -275,7 +279,7 @@ export const make = Effect.gen(function* () {
       // A model somebody picked is never replaced; the error says where to change it.
       return yield* run(selection).pipe(
         Effect.mapError((error) =>
-          unusable || isCommandMissingCause(error.cause)
+          unusable || cannotRun(error)
             ? new TextGenerationError({
                 operation: error.operation,
                 detail: `${error.detail} You can pick another model in ${pickedIn}.`,
@@ -288,7 +292,7 @@ export const make = Effect.gen(function* () {
     const noProviderReady = (error: TextGenerationError) =>
       new TextGenerationError({
         operation,
-        detail: isCommandMissingCause(error.cause)
+        detail: cannotRun(error)
           ? "No installed provider can write this text on its own. Set one up in Settings → Providers, or pick a model in Settings → Threads → Text generation model."
           : error.detail,
         noProviderReady: true,
@@ -299,21 +303,20 @@ export const make = Effect.gen(function* () {
       rejected: ReadonlyArray<ModelSelection>,
     ): ReturnType<typeof run> =>
       run(target).pipe(
-        // A first probe still pending, or a binary removed since the last one, only shows up here.
-        Effect.catchIf(
-          (error) => isCommandMissingCause(error.cause),
-          (error) =>
-            fallbackFrom([...rejected, target], false).pipe(
-              Effect.flatMap((fallback) =>
-                fallback === null
-                  ? Effect.fail(noProviderReady(error))
-                  : Effect.logWarning("text generation provider binary is missing; retrying", {
-                      operation,
-                      from: target.instanceId,
-                      to: fallback.instanceId,
-                    }).pipe(Effect.andThen(attempt(fallback, [...rejected, target]))),
-              ),
+        // A first probe still pending, a binary removed since the last one, or a listed model that
+        // the agent's sessions do not offer only shows up here.
+        Effect.catchIf(cannotRun, (error) =>
+          fallbackFrom([...rejected, target], false).pipe(
+            Effect.flatMap((fallback) =>
+              fallback === null
+                ? Effect.fail(noProviderReady(error))
+                : Effect.logWarning("text generation provider cannot run the model; retrying", {
+                    operation,
+                    from: target.instanceId,
+                    to: fallback.instanceId,
+                  }).pipe(Effect.andThen(attempt(fallback, [...rejected, target]))),
             ),
+          ),
         ),
       );
     return yield* isLastResort
