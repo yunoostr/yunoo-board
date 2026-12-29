@@ -58,7 +58,7 @@ export function NewFrameChoices({
               <Icon className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{messages(label)}</span>
               <span className="shrink-0 text-muted-foreground tabular-nums">
-                {paper ?? sizeText(preset)}
+                {paper ?? sizeText.size(preset)}
               </span>
             </button>
           ))}

@@ -14644,19 +14644,10 @@
   "878dcb18b94a11d9": ["Página ", ["number"]],
   "9c774c025c34022c": "Sin título",
   "d98ffca2edceb79c": ["¿Eliminar la página «", ["name"], "»?"],
-  "ae0a15dafdb0d2de": [
+  "350a8010ead953f1": [
     "¿Eliminar la página «",
     ["name"],
-    "» y ",
-    [
-      "count",
-      "plural",
-      {
-        "one": "el marco que contiene",
-        "other": ["los ", ["count"], " marcos que contiene"]
-      }
-    ],
-    "? Aún no se puede deshacer."
+    "» y todo lo que contiene? Aún no se puede deshacer."
   ],
   "b6aa3756b11f326f": ["Tamaño y nombre, ", ["size"]],
   "aef8f2a18c4bf4ff": "Este diseño se hizo con una versión más reciente de Yunoo. Actualiza este servidor para modificarlo.",
@@ -21131,6 +21122,18 @@
   "dd731bad0fdc5094": "Envía un primer mensaje para dibujar aquí",
   "0ac9ff43edb5bfe0": "Sin proyecto, un diseño pertenece a su hilo, que empieza con tu primer mensaje.",
   "620f6679c27bf4a0": "No se pudo abrir el diseño",
+  "effd38f94f9c4f95": "Rectángulo",
+  "0252fbd84ab98099": "Elipse",
+  "9e7a5298428f009b": "Línea",
+  "a77e742aef3391d5": "Flecha",
+  "6673eeb805e9cfe7": "Polígono",
+  "0be24cb4f1e9d2db": "Estrella",
+  "1d67e846ad6f0d5f": "Texto",
+  "e864974db486dc5c": "Grupo",
+  "dba35dd6a7858219": "Trazado",
+  "a2abf7c762846f68": "Imagen",
+  "f72598ea3e1c3139": "Elemento",
+  "5ce0a9e744bc0d05": "Formas",
   "2d065735e85ada42": "Pantallas",
   "93f76407039a3709": "Ordenador",
   "be9e1d1b01fe53b5": "Tableta",
@@ -24118,11 +24121,11 @@
   "6d094f19f872ffda": "Herramientas",
   "bcb7cbc467d9b90a": "Seleccionar",
   "aab3e0581ca98d98": "Mano",
+  "fe677d9e944d0a37": "Texto",
   "f752e317bfa1bf09": "Formatos de marco",
   "1a9590ebb85e14d2": ["Zoom, ", ["zoom"]],
   "2a30fc2634766ea1": "Conversación",
   "4d5bdf24fb3efdeb": "Esta página está vacía. Dibuja un marco o elige un formato.",
-  "ff06fcfacc7b51ef": "Marco",
   "636d69aee2b302b1": "Acercar",
   "3a6de41c50e8e873": "Alejar",
   "f368d73438dbf23d": "Tamaño real",

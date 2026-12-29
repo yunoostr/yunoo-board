@@ -1,7 +1,9 @@
-import type { DesignElement } from "@yunoo/contracts";
+import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
+import type { DesignOperation, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import {
   createElement,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -12,11 +14,37 @@ import {
 } from "react";
 
 import { observeResize } from "~/lib/observeResize";
-import { cn } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 
 import type { DesignCameraStore } from "./designCameras";
-import { DesignFrame } from "./DesignFrame";
+import { type DesignDrawTool, draw, newText, placeAt, resize } from "./designChanges";
+import {
+  type DesignPlace,
+  lineEndAt,
+  lineEnds,
+  linePlace,
+  minus,
+  movedPlace,
+  PAGE_SPACE,
+  placeIn,
+  turnedPlace,
+  uprightAround,
+} from "./designGeometry";
 import { presetIcon } from "./designPresets";
+import { type DesignGrip, DesignSelection, gripAt, zoomed } from "./DesignSelection";
+import { DesignShape } from "./DesignShape";
+import { DesignTextEditor } from "./DesignTextEditor";
+import {
+  type DesignNode,
+  type DesignTree,
+  designTree,
+  holderAt,
+  isLocked,
+  nodesAt,
+  pickedNode,
+  placeOf,
+  spaceOf,
+} from "./designTree";
 import {
   boundsOf,
   contains,
@@ -24,24 +52,22 @@ import {
   type DesignPoint,
   type DesignRect,
   type DesignSize,
-  drawnRect,
   fitted,
   grown,
   panned,
   pointAt,
-  rectOf,
   touches,
   visibleRect,
   zoomedAt,
 } from "./designView";
 import { useDesignSize } from "./useDesignSize";
 
-export type DesignTool = "select" | "hand" | "frame";
+export type DesignTool = "select" | "hand" | DesignDrawTool;
 
 /** How far a finger or a click may slip and still count as one, in pixels. */
 const SLIP = 4;
-/** What a click with the frame tool draws. */
-const CLICKED_SIDE = 100;
+/** How far from a thin or tiny element a click still takes it, in pixels. */
+const REACH = 5;
 /** A narrower frame shows no name: there is no room to read it. In pixels on screen. */
 const NAMED_WIDTH = 48;
 /** The view zooms this much before what is drawn is chosen again. */
@@ -49,37 +75,84 @@ const ZOOM_SLACK = 1.5;
 /** One turn of a mouse wheel zooms no more than this, whatever the mouse says. */
 const WHEEL_STEP = 25;
 
+/** Where the pointer is. */
+interface Aim {
+  readonly at: DesignPoint;
+  readonly point: DesignPoint;
+  readonly shift: boolean;
+}
+type Operations = ReadonlyArray<DesignOperation>;
+
 type Gesture =
   /** Not known yet: a tap selects, a movement pans. */
   | { readonly type: "touch"; readonly from: DesignPoint }
   | { readonly type: "pan" }
-  | { readonly type: "draw"; readonly from: DesignPoint; readonly at: DesignPoint };
+  /** A change of the drawing, shown as it goes and sent once, at the end. */
+  | {
+      readonly type: "change";
+      /** The element it draws or changes. */
+      readonly id: string;
+      readonly isNew: boolean;
+      readonly from: DesignPoint;
+      /** A click that slips a little changes nothing. */
+      readonly hasLeft: boolean;
+      /** Worked out on the elements as they are by then: someone else may change them meanwhile. */
+      readonly change: (tree: DesignTree, aim: Aim) => Operations;
+    }
+  | { readonly type: "write"; readonly from: DesignPoint };
 
-interface DesignCanvasProps {
+/** A text being typed. */
+interface Writing {
+  /** Null for a new one, which is not in the file yet. */
+  readonly id: string | null;
+  readonly holder: string;
+  readonly props: DesignProps;
+}
+
+export interface DesignCanvasProps {
   readonly ref: RefObject<HTMLDivElement | null>;
   /** Null until the file is there. */
   readonly camera: DesignCameraStore | null;
-  readonly frames: ReadonlyArray<DesignElement>;
-  readonly selected: DesignElement | null;
+  readonly elements: DesignElements;
+  /** What the shown page holds. Null until the file is there. */
+  readonly tree: DesignTree | null;
+  readonly selectedId: string | null;
   readonly tool: DesignTool;
+  readonly canEdit: boolean;
   readonly size: DesignSize | null;
   readonly onResize: (size: DesignSize) => void;
   readonly onSelect: (id: string | null) => void;
-  readonly onDraw: (rect: DesignRect) => void;
-  /** Wraps the size shown under the selected frame. */
+  readonly onChange: (operations: Operations) => void;
+  /** A tool has drawn its element, which is selected. */
+  readonly onDrawn: () => void;
+  readonly onWrite: (written: {
+    readonly holder: string;
+    readonly id: string | null;
+    readonly props: DesignProps;
+    readonly text: string;
+    /** Finished with a key, so it stays selected. */
+    readonly isKept: boolean;
+  }) => void;
+  readonly frameName: string;
+  /** Wraps the size shown under the selected element. */
   readonly renderSize: (size: string) => ReactNode;
 }
 
 export function DesignCanvas({
   ref,
   camera,
-  frames,
-  selected,
+  elements,
+  tree,
+  selectedId,
   tool,
+  canEdit,
   size,
   onResize,
   onSelect,
-  onDraw,
+  onChange,
+  onDrawn,
+  onWrite,
+  frameName,
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
@@ -90,7 +163,10 @@ export function DesignCanvas({
   const gesture = useRef<Gesture | null>(null);
   /** The part of the page whose frames are in the DOM: more than is seen, so a pan finds them. */
   const [region, setRegion] = useState<(DesignRect & { readonly zoom: number }) | null>(null);
-  const [drawing, setDrawing] = useState<DesignRect | null>(null);
+  const aim = useRef<Aim | null>(null);
+  /** What the gesture has changed so far, on this screen only. */
+  const [draft, setDraft] = useState<{ readonly id: string; readonly operations: Operations }>();
+  const [writing, setWriting] = useState<Writing | null>(null);
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
   /** Reached with Tab. Its shortcuts are keys too, so `focus-visible` would outline it all along. */
@@ -110,10 +186,10 @@ export function DesignCanvas({
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- gives the page's camera, which outlives this canvas, its first view once the size is measured
   useLayoutEffect(() => {
-    if (camera === null || size === null || camera.get() !== null) return;
-    const bounds = boundsOf(frames.map(rectOf));
+    if (camera === null || tree === null || size === null || camera.get() !== null) return;
+    const bounds = boundsOf(tree.top.map(({ extent }) => extent));
     camera.set(bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, size), { saved: false });
-  }, [camera, size, frames]);
+  }, [camera, size, tree]);
 
   // Moves both layers without a render: only what comes into view is drawn by React.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the layers' styles in step with the camera, which moves outside React
@@ -174,49 +250,155 @@ export function DesignCanvas({
     return () => viewport.removeEventListener("wheel", onWheel);
   }, [ref, camera]);
 
-  const frameUnder = (view: DesignCamera, event: PointerEvent): string | null => {
+  const under = (view: DesignCamera, point: DesignPoint) =>
+    tree === null ? [] : nodesAt(tree.top, point, REACH / view.zoom);
+  const picked = (view: DesignCamera, event: PointerEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");
-    if (label) return label.getAttribute("data-design-label");
-    const point = pointAt(view, fromMiddle(event.currentTarget, event));
-    const spot = { ...point, width: 0, height: 0 };
-    return frames.findLast((frame) => contains(rectOf(frame), spot))?.id ?? null;
+    if (tree === null) return null;
+    return label
+      ? (tree.nodes.get(label.getAttribute("data-design-label") ?? "") ?? null)
+      : pickedNode(tree, under(view, point), selectedId);
+  };
+
+  const begin = (id: string, from: Aim, change: (tree: DesignTree, aim: Aim) => Operations) => {
+    gesture.current = { type: "change", id, isNew: false, from: from.at, hasLeft: false, change };
+  };
+  const beginMove = (within: DesignTree, node: DesignNode, from: Aim) => {
+    const { id, type } = node.element;
+    const place = placeOf(within, node);
+    // A frame laid on the page stays there, so arranging frames never puts one into another.
+    const staysOnPage = type === "frame" && node.element.parentId === within.page;
+    begin(id, from, (now, { point, shift }) => {
+      const parentId = now.nodes.get(id)?.element.parentId ?? now.page;
+      const isInGroup = now.nodes.get(parentId)?.element.type === "group";
+      const holder = staysOnPage || isInGroup ? parentId : holderAt(now, point, id);
+      return placeAt(now, id, movedPlace(place, minus(point, from.point), shift), holder);
+    });
+  };
+  const beginGrip = (within: DesignTree, node: DesignNode, grip: DesignGrip, from: Aim) => {
+    const { id, parentId } = node.element;
+    const place = placeOf(within, node);
+    const holder = parentId ?? within.page;
+    if (grip.type === "resize") {
+      begin(id, from, (now, { point, shift }) =>
+        resize(now, id, place, grip.handle, minus(point, from.point), shift),
+      );
+    } else if (grip.type === "turn") {
+      begin(id, from, (now, { point, shift }) =>
+        placeAt(now, id, turnedPlace(place, from.point, point, shift), holder),
+      );
+    } else {
+      const ends = lineEnds(place);
+      const still = grip.type === "start" ? ends.end : ends.start;
+      begin(id, from, (now, { point, shift }) => {
+        const to = lineEndAt(still, point, shift);
+        const next = grip.type === "start" ? linePlace(to, still) : linePlace(still, to);
+        return next.width < 1 ? [] : placeAt(now, id, next, holder);
+      });
+    }
+  };
+  const beginDraw = (within: DesignTree, drawn: Exclude<DesignDrawTool, "text">, from: Aim) => {
+    const id = randomUUID();
+    const change = (now: DesignTree, { at, point, shift }: Aim) =>
+      draw(now, holderAt(now, from.point), {
+        tool: drawn,
+        id,
+        from: from.point,
+        to: distance(at, from.at) < SLIP ? null : point,
+        regular: shift,
+        name: frameName,
+      });
+    gesture.current = { type: "change", id, isNew: true, from: from.at, hasLeft: false, change };
+  };
+
+  /** Shows the change where the pointer is now. */
+  const showChange = (next: Aim) => {
+    aim.current = next;
+    const current = gesture.current;
+    if (tree === null || current?.type !== "change") return;
+    if (!current.hasLeft) {
+      if (distance(next.at, current.from) < SLIP) return;
+      gesture.current = { ...current, hasLeft: true };
+    }
+    setDraft({ id: current.id, operations: current.change(tree, next) });
+  };
+  const stopGesture = () => {
+    gesture.current = null;
+    aim.current = null;
+    setPanning(false);
+    setDraft(undefined);
+    ref.current?.style.removeProperty("cursor");
+  };
+
+  const aimOf = (view: DesignCamera, event: PointerEvent | MouseEvent): Aim => {
+    const at = fromMiddle(event.currentTarget, event);
+    return { at, point: pointAt(view, at), shift: event.shiftKey };
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const view = camera?.get() ?? null;
     if (view === null || event.button > 1) return;
-    // The size under a frame is a button of its own.
+    // The size under an element is a button of its own, and a text being typed a field.
     if (event.target instanceof Element && event.target.closest("[data-design-control]")) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setTabbedTo(false);
-    pointers.current.set(event.pointerId, fromMiddle(event.currentTarget, event));
+    const from = aimOf(view, event);
+    pointers.current.set(event.pointerId, from.at);
     if (pointers.current.size > 1) {
+      stopGesture();
       gesture.current = { type: "pan" };
-      setDrawing(null);
       return;
     }
-    const at = fromMiddle(event.currentTarget, event);
     if (event.button === 1 || tool === "hand" || spaceHeld) {
       // The middle button would start the browser's own scrolling.
       event.preventDefault();
       gesture.current = { type: "pan" };
       setPanning(true);
-    } else if (tool === "frame") {
-      const from = pointAt(view, at);
-      gesture.current = { type: "draw", from, at };
-      setDrawing(drawnRect(from, from, false));
-    } else if (event.pointerType === "mouse") {
-      onSelect(frameUnder(view, event));
-    } else {
-      gesture.current = { type: "touch", from: at };
+      return;
     }
+    if (tree === null) return;
+    if (tool !== "select") {
+      if (tool === "text") gesture.current = { type: "write", from: from.at };
+      else beginDraw(tree, tool, from);
+      aim.current = from;
+      return;
+    }
+    const selected = selectedId === null ? undefined : tree.nodes.get(selectedId);
+    const grip = gripAt(event.target);
+    if (grip !== null && selected !== undefined && event.target instanceof Element) {
+      // The handle goes while it is dragged, and the canvas has the pointer.
+      event.currentTarget.style.cursor = getComputedStyle(event.target).cursor;
+      beginGrip(tree, selected, grip, from);
+      return;
+    }
+    const node = picked(view, event, from.point);
+    const isTouch = event.pointerType !== "mouse";
+    // A finger moves the page, unless it starts on what is selected.
+    if (isTouch && (node === null || node !== selected)) {
+      gesture.current = { type: "touch", from: from.at };
+      return;
+    }
+    onSelect(node?.element.id ?? null);
+    if (node !== null && canEdit && !isLocked(tree, node.element.id)) beginMove(tree, node, from);
+  };
+
+  const endGesture = (event: PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    // After a pinch, the finger that stays goes on moving the page.
+    if (pointers.current.size === 0) stopGesture();
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const view = camera?.get() ?? null;
     const before = pointers.current.get(event.pointerId);
     if (camera === null || view === null || before === undefined) return;
-    const at = fromMiddle(event.currentTarget, event);
+    if (event.pointerType === "mouse" && event.buttons === 0) {
+      // Let go where the browser could not tell, as in another window: nothing was put down.
+      endGesture(event);
+      return;
+    }
+    const next = aimOf(view, event);
+    const { at } = next;
     pointers.current.set(event.pointerId, at);
     const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
     if (other !== undefined) {
@@ -234,45 +416,77 @@ export function DesignCanvas({
       camera.set(panned(view, at.x - current.from.x, at.y - current.from.y));
     } else if (current?.type === "pan") {
       camera.set(panned(view, at.x - before.x, at.y - before.y));
-    } else if (current?.type === "draw") {
-      setDrawing(drawnRect(current.from, pointAt(view, at), event.shiftKey));
+    } else {
+      showChange(next);
     }
-  };
-
-  const endGesture = (event: PointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId);
-    // After a pinch, the finger that stays goes on moving the page.
-    if (pointers.current.size > 0) return;
-    gesture.current = null;
-    setPanning(false);
-    setDrawing(null);
   };
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const view = camera?.get() ?? null;
     const current = gesture.current;
-    if (view !== null && pointers.current.has(event.pointerId)) {
-      if (current?.type === "touch") onSelect(frameUnder(view, event));
-      if (current?.type === "draw") {
-        const at = fromMiddle(event.currentTarget, event);
-        const rect = drawnRect(current.from, pointAt(view, at), event.shiftKey);
-        onDraw(
-          distance(at, current.at) < SLIP
-            ? { ...rect, width: CLICKED_SIDE, height: CLICKED_SIDE }
-            : { ...rect, width: Math.max(1, rect.width), height: Math.max(1, rect.height) },
-        );
+    if (view !== null && tree !== null && pointers.current.has(event.pointerId)) {
+      const to = aimOf(view, event);
+      if (current?.type === "touch") onSelect(picked(view, event, to.point)?.element.id ?? null);
+      if (current?.type === "write") {
+        const start = pointAt(view, current.from);
+        const isClick = distance(to.at, current.from) < SLIP;
+        const text = isClick ? under(view, start).at(-1) : undefined;
+        if (text?.element.type === "text") write(tree, text);
+        else {
+          const holder = holderAt(tree, start);
+          const props = newText(tree, holder, start, isClick ? null : to.point);
+          setWriting({ id: null, holder, props });
+          onSelect(null);
+        }
+        onDrawn();
+      }
+      if (current?.type === "change" && (current.isNew || current.hasLeft)) {
+        const operations = current.change(tree, to);
+        if (operations.length > 0) onChange(operations);
+        if (current.isNew) {
+          onSelect(current.id);
+          onDrawn();
+        }
       }
     }
     endGesture(event);
   };
 
+  const write = (within: DesignTree, { element }: DesignNode) => {
+    if (!canEdit || element.parentId === null || isLocked(within, element.id)) return;
+    onSelect(element.id);
+    setWriting({ id: element.id, holder: element.parentId, props: element.props });
+  };
+
+  const draftElements =
+    draft === undefined ? null : withDesignOperations(elements, draft.operations);
+  const drawnTree =
+    draftElements === null || tree === null
+      ? tree
+      : designTree(draftElements, tree.page, tree.fonts);
+  const top = drawnTree?.top ?? [];
+  const selected = drawnTree?.nodes.get(draft?.id ?? selectedId ?? "");
   const shown =
+    region === null ? [] : top.filter((node) => touches(region, node.extent) || node === selected);
+  const named =
     region === null
       ? []
-      : frames.filter((frame) => touches(region, rectOf(frame)) || frame.id === selected?.id);
-  const named =
-    region === null ? [] : shown.filter((f) => rectOf(f).width * region.zoom >= NAMED_WIDTH);
-  const outline = drawing ?? (selected === null ? null : rectOf(selected));
+      : shown.filter(
+          ({ element, box }) => element.type === "frame" && box.width * region.zoom >= NAMED_WIDTH,
+        );
+  const place = selected === undefined || drawnTree === null ? null : placeOf(drawnTree, selected);
+  const bounds = place === null ? null : uprightAround(place);
+  const isLine = selected?.element.type === "line";
+  const sizeShown =
+    place === null
+      ? ""
+      : isLine
+        ? sizeText.length(place.width)
+        : sizeText.size({ width: place.width, height: place.height });
+  // A text that someone deletes while it is typed is gone.
+  const isWritten =
+    writing !== null && (writing.id === null || drawnTree?.nodes.has(writing.id) === true);
+  const written = isWritten && drawnTree !== null ? writingPlace(drawnTree, writing) : null;
   return (
     // Focusable, so its keys work, and an application, so what is typed stays here.
     <div
@@ -288,20 +502,51 @@ export function DesignCanvas({
           ? "cursor-grabbing"
           : tool === "hand" || spaceHeld
             ? "cursor-grab"
-            : tool === "frame"
-              ? "cursor-crosshair"
-              : "cursor-default",
+            : tool === "text"
+              ? "cursor-text"
+              : tool === "select"
+                ? "cursor-default"
+                : "cursor-crosshair",
       )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={endGesture}
+      onDoubleClick={(event) => {
+        const view = camera?.get() ?? null;
+        if (view === null || tree === null || tool !== "select") return;
+        if (event.target instanceof Element && event.target.closest("[data-design-control]"))
+          return;
+        const node = under(view, aimOf(view, event).point).at(-1);
+        if (node?.element.type === "text") write(tree, node);
+        else if (node !== undefined) onSelect(node.element.id);
+      }}
       onKeyDown={(event) => {
-        if (event.code !== "Space" || event.target !== event.currentTarget) return;
+        if (gesture.current !== null && gesture.current.type !== "pan") {
+          // No shortcut acts on what is being dragged.
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === "Escape") stopGesture();
+          else if (event.key === "Shift" && aim.current !== null) {
+            showChange({ ...aim.current, shift: true });
+          }
+          return;
+        }
+        if (event.target !== event.currentTarget) return;
+        const node = selectedId === null ? undefined : tree?.nodes.get(selectedId);
+        if (event.key === "Enter" && tree !== null && node?.element.type === "text") {
+          event.preventDefault();
+          event.stopPropagation();
+          write(tree, node);
+          return;
+        }
+        if (event.code !== "Space") return;
         event.preventDefault();
         setSpaceHeld(true);
       }}
       onKeyUp={(event) => {
+        if (event.key === "Shift" && aim.current !== null)
+          showChange({ ...aim.current, shift: false });
         if (event.code === "Space") setSpaceHeld(false);
         if (event.code === "Tab" && event.target === event.currentTarget) setTabbedTo(true);
       }}
@@ -311,38 +556,65 @@ export function DesignCanvas({
       }}
     >
       <div ref={world} className="absolute top-0 left-0 size-0 origin-top-left">
-        {shown.map((frame) => (
-          <DesignFrame key={frame.id} element={frame} />
-        ))}
+        {/* What is under the pointer is worked out from the elements, so thin ones can be caught. */}
+        <div className="pointer-events-none">
+          {shown.map((node) => (
+            <DesignShape
+              key={node.element.id}
+              node={node}
+              isOnPage
+              writingId={writing?.id ?? null}
+            />
+          ))}
+        </div>
+        {writing === null || written === null ? null : (
+          <DesignTextEditor
+            key={writing.id ?? "new"}
+            props={writing.props}
+            place={written}
+            onDone={(text, how) => {
+              setWriting(null);
+              onWrite({ ...writing, text, isKept: how === "key" });
+              if (how === "key") ref.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
       </div>
       {/* In screen pixels at any zoom, so names and outlines stay sharp and of one size. */}
       <div ref={overlay} className="absolute top-0 left-0 size-0">
-        {named.map((frame) => (
+        {named.map((node) => (
           <FrameLabel
-            key={frame.id}
-            frame={frame}
-            isSelected={frame.id === selected?.id}
+            key={node.element.id}
+            node={node}
+            isSelected={node.element.id === selectedId}
             onSelect={onSelect}
           />
         ))}
-        {outline === null || region === null ? null : (
+        {place === null || bounds === null || region === null || writing !== null ? null : (
           <>
-            <div
-              data-design-selection
-              className="pointer-events-none absolute outline-2 outline-primary"
-              style={onScreen(outline)}
+            <DesignSelection
+              place={place}
+              isLine={isLine}
+              hasGrips={
+                draft === undefined &&
+                canEdit &&
+                tool === "select" &&
+                selected?.element.type !== "group" &&
+                drawnTree !== null &&
+                !isLocked(drawnTree, selected!.element.id)
+              }
             />
             <div
-              className="absolute mt-2 flex w-0 justify-center"
+              className="absolute mt-3 flex w-0 justify-center"
               style={{
-                left: zoomed(outline.x + outline.width / 2),
-                top: zoomed(outline.y + outline.height),
+                left: zoomed(bounds.x + bounds.width / 2),
+                top: zoomed(bounds.y + bounds.height),
               }}
             >
-              {drawing === null ? (
-                renderSize(sizeText(outline))
+              {draft === undefined ? (
+                renderSize(sizeShown)
               ) : (
-                <span className={DESIGN_SIZE_CLASS}>{sizeText(outline)}</span>
+                <span className={DESIGN_SIZE_CLASS}>{sizeShown}</span>
               )}
             </div>
           </>
@@ -355,18 +627,33 @@ export function DesignCanvas({
 export const DESIGN_SIZE_CLASS =
   "block shrink-0 whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-medium text-2xs text-primary-foreground tabular-nums";
 
+/** Where a text is typed: a new one starts as tall as one line. */
+const writingPlace = (tree: DesignTree, { id, holder, props }: Writing): DesignPlace => {
+  const known = id === null ? undefined : tree.nodes.get(id);
+  if (known !== undefined) return placeOf(tree, known);
+  const { x, y, width } = props;
+  const number = (value: DesignProps[string] | undefined) =>
+    typeof value === "number" ? value : 0;
+  return placeIn(holder === tree.page ? PAGE_SPACE : spaceOf(tree, holder), {
+    x: number(x),
+    y: number(y),
+    width: number(width),
+    height: 0,
+    rotation: 0,
+  });
+};
+
 function FrameLabel({
-  frame,
+  node: { element: frame, box },
   isSelected,
   onSelect,
 }: {
-  readonly frame: DesignElement;
+  readonly node: DesignNode;
   readonly isSelected: boolean;
   readonly onSelect: (id: string) => void;
 }) {
   const gt = useGT();
   const { name, preset, hidden } = frame.props;
-  const rect = rectOf(frame);
   if (hidden === true) return null;
   return (
     <button
@@ -379,21 +666,21 @@ function FrameLabel({
         "absolute flex items-center gap-1.5 rounded-sm pb-1.5 text-start text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         isSelected ? "text-primary" : "text-foreground/80",
       )}
-      style={{ left: zoomed(rect.x), bottom: zoomed(-rect.y), maxWidth: zoomed(rect.width) }}
+      style={{
+        left: zoomed(box.x),
+        bottom: zoomed(-box.y),
+        maxWidth: zoomed(box.width),
+        ...(box.rotation !== 0 && {
+          transform: `rotate(${box.rotation}deg)`,
+          transformOrigin: `${zoomed(box.width / 2)} calc(100% + ${zoomed(box.height / 2)})`,
+        }),
+      }}
     >
       {createElement(presetIcon(preset), { className: "size-3.5 shrink-0" })}
       <span className="truncate">{typeof name === "string" && name !== "" ? name : gt`Frame`}</span>
     </button>
   );
 }
-
-const zoomed = (length: number) => `calc(var(--design-zoom) * ${length}px)`;
-const onScreen = (rect: DesignRect) => ({
-  left: zoomed(rect.x),
-  top: zoomed(rect.y),
-  width: zoomed(rect.width),
-  height: zoomed(rect.height),
-});
 
 const fromMiddle = (
   viewport: Element,

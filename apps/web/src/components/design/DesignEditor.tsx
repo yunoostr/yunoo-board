@@ -3,24 +3,22 @@ import {
   DESIGN_FORMAT,
   type DesignElement,
   DesignElementId,
-  type DesignOperation,
   type DesignProps,
   type EnvironmentId,
 } from "@yunoo/contracts";
-import { type DesignSibling, placeDesignElements } from "@yunoo/shared/designOrder";
-import { part, plural, T, useGT } from "gt-react";
+import { placeDesignElements } from "@yunoo/shared/designOrder";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   FrameIcon,
   HandIcon,
-  type LucideIcon,
   MessageSquareTextIcon,
   MousePointer2Icon,
+  TypeIcon,
 } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Kbd } from "~/components/ui/kbd";
 import {
   Menu,
   MenuItem,
@@ -31,13 +29,27 @@ import {
 } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Separator } from "~/components/ui/separator";
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { randomUUID } from "~/lib/utils";
 
-import { DESIGN_SIZE_CLASS, DesignCanvas, type DesignTool } from "./DesignCanvas";
+import {
+  DESIGN_SIZE_CLASS,
+  DesignCanvas,
+  type DesignCanvasProps,
+  type DesignTool,
+} from "./DesignCanvas";
+import {
+  createIn,
+  deleteOf,
+  FRAME_FILLS,
+  makeRoom,
+  moveOf,
+  retype,
+  typedText,
+  updateOf,
+} from "./designChanges";
 import {
   type DesignCameraStore,
   designCamera,
@@ -46,19 +58,21 @@ import {
 } from "./designCameras";
 import { FrameFields, type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
+import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import { type DesignNode, designTree, placeOf } from "./designTree";
 import {
   boundsOf,
   type DesignCamera,
-  type DesignRect,
   type DesignSize,
   fitted,
   newFramePlace,
   nextZoom,
-  rectOf,
   revealed,
   zoomedAt,
 } from "./designView";
+import { uprightAround } from "./designGeometry";
 import type { useDesignFile } from "./useDesignFile";
+import { useDesignFonts } from "./useDesignFonts";
 
 export interface DesignEditorProps {
   readonly environmentId: EnvironmentId;
@@ -73,26 +87,17 @@ export interface DesignEditorProps {
   readonly onToggleMaximized: (() => void) | undefined;
 }
 
+const KEYS: ReadonlyArray<{ tool: DesignTool; key: string; shift?: boolean | undefined }> = [
+  { tool: "select", key: "v" },
+  { tool: "hand", key: "h" },
+  { tool: "frame", key: "f" },
+  { tool: "text", key: "t" },
+  ...SHAPE_TOOLS.flatMap(({ tool, key, shift }) =>
+    key === undefined ? [] : [{ tool, key, shift }],
+  ),
+];
 const MIDDLE = { x: 0, y: 0 };
 const NO_ELEMENTS = new Map<string, DesignElement>();
-const DRAWN_FILLS = { base: { order: "a0", kind: "solid", color: "#ffffff" } };
-
-/** The operations that give siblings the room `placeDesignElements` asks for. */
-const makeRoom = (
-  siblings: ReadonlyArray<DesignElement>,
-  moved: ReadonlyArray<DesignSibling>,
-): ReadonlyArray<DesignOperation> =>
-  moved.flatMap(({ id, order }) => {
-    const element = siblings.find((sibling) => sibling.id === id);
-    return element === undefined ? [] : [moveOf(element, order)];
-  });
-const moveOf = (element: DesignElement, order: string): DesignOperation => ({
-  type: "move",
-  id: element.id,
-  expectedVersion: element.version,
-  parentId: element.parentId,
-  order,
-});
 
 export function DesignEditor({
   environmentId,
@@ -113,9 +118,12 @@ export function DesignEditor({
   const elements = design?.elements ?? NO_ELEMENTS;
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
-  const frames =
-    page === null ? [] : designChildren(elements, page.id).filter(({ type }) => type === "frame");
-  const selected = frames.find(({ id }) => id === selectedId) ?? null;
+  const fonts = useDesignFonts();
+  const tree = page === null ? null : designTree(elements, page.id, fonts);
+  const top = tree?.top ?? [];
+  const extents = top.map(({ extent }) => extent);
+  const frameCount = top.filter(({ element }) => element.type === "frame").length;
+  const selected = tree?.nodes.get(selectedId ?? "") ?? null;
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const canEdit = design !== null && file !== null && !readOnly && !isNewer;
   // Before the file is there, the page it was last open on says where it was looked at.
@@ -124,7 +132,7 @@ export function DesignEditor({
 
   const focusCanvas = () => canvas.current?.focus({ preventScroll: true });
   const chooseTool = (next: DesignTool) => {
-    if (next !== "frame" || canEdit) setTool(next);
+    if (next === "select" || next === "hand" || canEdit) setTool(next);
     focusCanvas();
   };
   const move = (next: (view: DesignCamera, size: DesignSize) => DesignCamera) => {
@@ -135,41 +143,50 @@ export function DesignEditor({
   const zoomTo = (zoom: number) => move((view) => zoomedAt(view, zoom, MIDDLE));
   const showAll = () =>
     move((view, within) => {
-      const bounds = boundsOf(frames.map(rectOf));
+      const bounds = boundsOf(extents);
       return bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, within);
     });
   const showSelected = () => {
-    if (selected !== null) move((_, within) => fitted(rectOf(selected), within, 4));
+    if (tree === null || selected === null) return;
+    const bounds = uprightAround(placeOf(tree, selected));
+    move((_, within) => fitted(bounds, within, 4));
   };
 
-  const addFrame = (rect: DesignRect, name: string, preset?: string) => {
-    if (design === null || page === null || !canEdit) return;
+  const frameName = gt`Frame ${{ number: frameCount + 1 }}`;
+  const chooseFrame = ({ name, preset, ...wanted }: NewDesignFrame) => {
+    if (design === null || tree === null || !canEdit) return;
     const id = DesignElementId.make(randomUUID());
-    const siblings = designChildren(elements, page.id);
-    const { orders, moved } = placeDesignElements(siblings, siblings.length);
+    const rect = newFramePlace(extents, wanted, camera?.get() ?? MIDDLE);
     const props: DesignProps = {
-      name,
+      name: name ?? frameName,
       ...rect,
-      fills: DRAWN_FILLS,
+      fills: FRAME_FILLS,
       ...(preset === undefined ? {} : { preset }),
     };
-    design.change([
-      ...makeRoom(siblings, moved),
-      { type: "create", id, parentId: page.id, order: orders[0]!, elementType: "frame", props },
-    ]);
+    design.change(createIn(tree, tree.page, id, "frame", props));
     setSelectedId(id);
     setTool("select");
     move((view, within) => revealed(view, rect, within));
   };
-  const freeName = () => gt`Frame ${{ number: frames.length + 1 }}`;
-  const chooseFrame = ({ name, preset, ...wanted }: NewDesignFrame) => {
-    const view = camera?.get() ?? MIDDLE;
-    addFrame(newFramePlace(frames.map(rectOf), wanted, view), name ?? freeName(), preset);
+  const changeSelected = (props: DesignProps) => {
+    if (selected !== null) design?.change([updateOf(selected.element, props)]);
   };
-  const changeFrame = (props: DesignProps) => {
-    if (design === null || selected === null) return;
-    const { id, version: expectedVersion } = selected;
-    design.change([{ type: "update", id, expectedVersion, props }]);
+  const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, text, isKept }) => {
+    if (design === null || tree === null || file === null || !canEdit) return;
+    const isEmpty = text.trim() === "";
+    if (id === null) {
+      if (isEmpty) return;
+      const newId = randomUUID();
+      // A frame deleted while the text was typed does not take the text along.
+      const into = tree.nodes.has(holder) ? holder : tree.page;
+      design.change(createIn(tree, into, newId, "text", typedText(props, text)));
+      if (isKept) setSelectedId(newId);
+      return;
+    }
+    const element = tree.nodes.get(id)?.element;
+    if (element === undefined) return;
+    const operations = isEmpty ? [deleteOf(element, file.revision)] : retype(tree, id, text);
+    if (operations.length > 0) design.change(operations);
   };
 
   const pageActions: DesignPageActions = {
@@ -189,8 +206,7 @@ export function DesignEditor({
       showDesignPage(fileKey, id);
       setSelectedId(null);
     },
-    onRename: ({ id, version: expectedVersion }, name) =>
-      design?.change([{ type: "update", id, expectedVersion, props: { name } }]),
+    onRename: (renamed, name) => design?.change([updateOf(renamed, { name })]),
     onMove: (moving, index) => {
       const others = pages.filter(({ id }) => id !== moving.id);
       const { orders, moved } = placeDesignElements(others, index);
@@ -198,21 +214,21 @@ export function DesignEditor({
     },
     onDelete: async (leaving) => {
       if (design === null || file === null) return;
-      const count = designChildren(elements, leaving.id).length;
+      const isEmpty = designChildren(elements, leaving.id).length === 0;
       const name = pageName(leaving) ?? gt`Untitled`;
       const confirmed = await requestConfirmDialog(
-        count === 0
+        isEmpty
           ? gt`Delete the page “${{ name }}”?`
-          : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}? You cannot undo this yet.`,
+          : gt`Delete the page “${{ name }}” and everything on it? You cannot undo this yet.`,
         { variant: "destructive", confirmLabel: gt`Delete` },
       );
       if (confirmed !== true) return;
-      const { id, version: expectedVersion } = leaving;
+      const { id } = leaving;
       const at = pages.findIndex((each) => each.id === id);
       const neighbour = pages[at + 1] ?? pages[at - 1];
       if (page?.id === id && neighbour !== undefined) showDesignPage(fileKey, neighbour.id);
       // What it held when the question was asked: a change since then keeps the page.
-      design.change([{ type: "delete", id, expectedVersion, seenRevision: file.revision }]);
+      design.change([deleteOf(leaving, file.revision)]);
     },
   };
 
@@ -238,12 +254,10 @@ export function DesignEditor({
       if (tool !== "select") return () => setTool("select");
       return selected === null ? null : () => setSelectedId(null);
     }
-    if (shiftKey) return null;
-    const next = { v: "select", h: "hand", f: "frame" } as const;
-    const letter = key.toLowerCase();
-    return letter === "v" || letter === "h" || letter === "f"
-      ? () => chooseTool(next[letter])
-      : null;
+    const found = KEYS.find(
+      (each) => each.key === key.toLowerCase() && (each.shift ?? false) === shiftKey,
+    );
+    return found === undefined ? null : () => chooseTool(found.tool);
   };
 
   const pagesProps = { ...pageActions, pages, shownId: page?.id ?? null, disabled: !canEdit };
@@ -303,36 +317,47 @@ export function DesignEditor({
             key={page?.id ?? "loading"}
             ref={canvas}
             camera={page === null ? null : camera}
-            frames={frames}
-            selected={selected}
+            elements={elements}
+            tree={tree}
+            selectedId={selected?.element.id ?? null}
             tool={tool}
+            canEdit={canEdit}
             size={size}
             onResize={setSize}
             onSelect={setSelectedId}
-            onDraw={(rect) => addFrame(rect, freeName())}
-            renderSize={(text) => (
-              <Popover>
-                <PopoverTrigger
-                  render={
-                    <button
-                      type="button"
-                      data-design-control
-                      aria-label={gt`Size and name, ${{ size: text }}`}
-                      className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+            onChange={(operations) => design?.change(operations)}
+            onDrawn={() => setTool("select")}
+            onWrite={write}
+            frameName={frameName}
+            renderSize={(text) =>
+              selected?.element.type !== "frame" ? (
+                <span className={DESIGN_SIZE_CLASS}>{text}</span>
+              ) : (
+                <Popover>
+                  <PopoverTrigger
+                    render={
+                      <button
+                        type="button"
+                        data-design-control
+                        aria-label={gt`Size and name, ${{ size: text }}`}
+                        className="shrink-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+                      />
+                    }
+                  >
+                    <span className={DESIGN_SIZE_CLASS}>{text}</span>
+                  </PopoverTrigger>
+                  <PopoverPopup width="sm">
+                    <FrameFields
+                      frame={selected.element}
+                      disabled={!canEdit}
+                      onChange={changeSelected}
                     />
-                  }
-                >
-                  <span className={DESIGN_SIZE_CLASS}>{text}</span>
-                </PopoverTrigger>
-                <PopoverPopup width="sm">
-                  {selected === null ? null : (
-                    <FrameFields frame={selected} disabled={!canEdit} onChange={changeFrame} />
-                  )}
-                </PopoverPopup>
-              </Popover>
-            )}
+                  </PopoverPopup>
+                </Popover>
+              )
+            }
           />
-          {canEdit && frames.length === 0 && tool !== "frame" ? (
+          {canEdit && top.length === 0 && tool === "select" ? (
             <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm">
               <T>Nothing on this page yet. Draw a frame or pick a format.</T>
             </p>
@@ -374,6 +399,15 @@ export function DesignEditor({
                   onClick={() => chooseTool("frame")}
                 />
                 <FrameFormats disabled={!canEdit} onChoose={chooseFrame} />
+                <ShapeTools tool={tool} disabled={!canEdit} onChoose={chooseTool} />
+                <ToolButton
+                  icon={TypeIcon}
+                  label={gt({ context: "design tool, writes on the canvas" })`Text`}
+                  shortcut="T"
+                  active={tool === "text"}
+                  disabled={!canEdit}
+                  onClick={() => chooseTool("text")}
+                />
               </div>
             )}
           </div>
@@ -382,13 +416,7 @@ export function DesignEditor({
           {selected === null ? (
             <NewFrameChoices disabled={!canEdit} onChoose={chooseFrame} />
           ) : (
-            <section aria-label={gt`Frame`} className="flex flex-col gap-3 p-4">
-              <h2 className="flex items-center gap-2 font-medium text-sm">
-                <FrameIcon className="size-4 text-muted-foreground" />
-                <T>Frame</T>
-              </h2>
-              <FrameFields frame={selected} disabled={!canEdit} onChange={changeFrame} />
-            </section>
+            <SelectedElement node={selected} disabled={!canEdit} onChange={changeSelected} />
           )}
         </aside>
       </div>
@@ -426,43 +454,28 @@ function FrameFormats({
   );
 }
 
-function ToolButton({
-  icon: Icon,
-  label,
-  shortcut,
-  active,
-  disabled = false,
-  onClick,
+/** What is selected, in the side panel. */
+function SelectedElement({
+  node: { element },
+  disabled,
+  onChange,
 }: {
-  readonly icon: LucideIcon;
-  readonly label: string;
-  readonly shortcut: string;
-  readonly active: boolean;
-  readonly disabled?: boolean;
-  readonly onClick: () => void;
+  readonly node: DesignNode;
+  readonly disabled: boolean;
+  readonly onChange: (props: DesignProps) => void;
 }) {
+  const messages = useMessages();
+  const { icon: Icon, label } = elementKind(element);
   return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          size="icon"
-          variant={active ? "default" : "ghost"}
-          aria-label={label}
-          aria-pressed={active}
-          aria-keyshortcuts={shortcut}
-          disabled={disabled}
-          onClick={onClick}
-        />
-      }
-      label={
-        <span className="flex items-center gap-2">
-          {label}
-          <Kbd>{shortcut}</Kbd>
-        </span>
-      }
-    >
-      <Icon />
-    </SharedTooltipTrigger>
+    <section aria-label={messages(label)} className="flex flex-col gap-3 p-4">
+      <h2 className="flex items-center gap-2 font-medium text-sm">
+        <Icon className="size-4 text-muted-foreground" />
+        {messages(label)}
+      </h2>
+      {element.type === "frame" ? (
+        <FrameFields frame={element} disabled={disabled} onChange={onChange} />
+      ) : null}
+    </section>
   );
 }
 
