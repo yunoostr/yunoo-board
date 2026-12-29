@@ -4,9 +4,7 @@ import * as NodeOS from "node:os";
 import { Bot, BotId, type BotsSignIn, ServerSettings } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { fromLenientJson } from "@yunoo/shared/schemaJson";
-import { compareSemverVersions } from "@yunoo/shared/semver";
 import * as Console from "effect/Console";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -18,12 +16,8 @@ import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
 
 import * as ProcessRunner from "../processRunner.ts";
-import {
-  BOTS_AGENT_LIST,
-  BOTS_AGENT_NAMES,
-  lookupRelease,
-  stageRelease,
-} from "../protect/agentReleases.ts";
+import { activatedState, makeStagingFolder, stageAgents } from "../protect/activation.ts";
+import { BOTS_AGENT_LIST, BOTS_AGENT_NAMES } from "../protect/agentReleases.ts";
 import {
   botsAccountExists,
   decodeProtectState,
@@ -41,7 +35,7 @@ import {
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
-import { asBots, protects, releaseTargets } from "../protect/system.ts";
+import { asBots, protects } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
@@ -252,52 +246,6 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
             ...leftOut,
           ],
   };
-});
-
-/**
- * Downloads the agents bots will run into `folder`, where the machine doesn't have them or has
- * older ones. Returns whether there is anything to install. It fails before anything changed.
- */
-const downloadAgents = Effect.fn("cli.protect.downloadAgents")(function* (folder: string) {
-  const targets = yield* releaseTargets;
-  if (targets === undefined) {
-    return yield* userError(
-      "Claude Code and Codex are not published for this kind of machine, so nothing changed.",
-    );
-  }
-  let staged = false;
-  for (const agent of BOTS_AGENT_LIST) {
-    const name = BOTS_AGENT_NAMES[agent];
-    const installed = yield* installedVersion(agent);
-    yield* Effect.gen(function* () {
-      const release = yield* lookupRelease(agent, targets[agent]);
-      if (
-        Option.isSome(installed) &&
-        compareSemverVersions(release.version, installed.value) <= 0
-      ) {
-        return;
-      }
-      const size = release.bytes === null ? "" : ` (${Math.round(release.bytes / 1024 ** 2)} MB)`;
-      yield* Console.log(`Downloading ${name} ${release.version}${size} for the bots…`);
-      yield* stageRelease(release, folder);
-      staged = true;
-    }).pipe(
-      Effect.catchTags({
-        AgentReleaseError: (error) =>
-          Option.isSome(installed)
-            ? Effect.gen(function* () {
-                const fs = yield* FileSystem.FileSystem;
-                const path = yield* Path.Path;
-                yield* fs
-                  .remove(path.join(folder, agent), { recursive: true, force: true })
-                  .pipe(Effect.ignore);
-                yield* Console.log(`${error.reason} Bots keep ${name} ${installed.value}.`);
-              })
-            : userError(`${error.reason} Nothing changed: try again later.`),
-      }),
-    );
-  }
-  return staged;
 });
 
 /** The bots' chat folders that keep files off doesn't bring back, as the root script prints them. */
@@ -672,19 +620,19 @@ export const protectCommand = Command.make("protect", {
             ? decodeProtectState(text.value).pipe(Effect.option)
             : Effect.succeedNone,
         ),
-        Effect.map(Option.filter((state) => state.owner === target.owner)),
       );
       const out = yield* Effect.scoped(
         Effect.gen(function* () {
-          // Everything comes and is checked before the machine changes. Not /tmp, often in memory;
-          // open, for the owner to copy from when an administrator downloads.
-          const folder = yield* fs
-            .makeTempDirectoryScoped({ directory: "/var/tmp", prefix: "yunoo-agents-" })
-            .pipe(Effect.mapError((error) => userError(error.message)));
+          // Everything comes and is checked before the machine changes; open, for the owner to copy
+          // from when an administrator downloads.
+          const folder = yield* makeStagingFolder().pipe(
+            Effect.mapError((error) => userError(error.message)),
+          );
           // An account that can't go on learns it before a long download.
           yield* asRoot(target.root, target.owner, "/bin/true", []);
-          const staged = yield* downloadAgents(folder).pipe(
+          const staged = yield* stageAgents(folder, Console.log).pipe(
             Effect.provide([FetchHttpClient.layer, ProcessRunner.layer]),
+            Effect.mapError((error) => userError(error.message)),
           );
           if (staged && target.root) {
             const opened = yield* (yield* ProcessRunner.make())
@@ -696,14 +644,7 @@ export const protectCommand = Command.make("protect", {
         }),
       );
       const unrestored = [...out.matchAll(/^unrestored=(.+)$/gm)].map((match) => match[1]!);
-      const state = {
-        account: BOTS_ACCOUNT,
-        owner: target.owner,
-        systemd: /systemd=yes/.test(out),
-        since: Option.isSome(earlier)
-          ? earlier.value.since
-          : DateTime.formatIso(yield* DateTime.now),
-      };
+      const state = yield* activatedState(target.owner, out, earlier);
       yield* files.write(stateFile.value, protectStateJson(state));
       yield* files.remove(offFile.value).pipe(Effect.ignore);
       yield* Console.log(

@@ -251,6 +251,7 @@ import * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegi
 import * as AcpRegistryRuntimeCoordinator from "@yunoo/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import { botProtection, type BotProtectionServices } from "./protect/botProtection.ts";
+import * as ProtectionSetup from "./protect/ProtectionSetup.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -2119,6 +2120,7 @@ export const layerWsRpc = (
       const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
       const providerAuth = yield* ProviderAuthService.ProviderAuthService;
       const protection = yield* Effect.context<BotProtectionServices>();
+      const protectionSetup = yield* ProtectionSetup.ProtectionSetup;
       const providerInstallation = yield* ProviderInstallation.ProviderInstallation;
       const config = yield* ServerConfig.ServerConfig;
       const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
@@ -3868,6 +3870,8 @@ export const layerWsRpc = (
           providerAuth.subscribe(input, currentSessionId),
         [WS_METHODS.botProtectionSubscribe]: () =>
           botProtection.pipe(Stream.provideContext(protection)),
+        [WS_METHODS.botProtectionTurnOn]: () => protectionSetup.turnOn,
+        [WS_METHODS.botProtectionCancel]: () => protectionSetup.cancel,
         [WS_METHODS.providerInstallStart]: (input) => providerInstallation.start(input),
         [WS_METHODS.providerInstallCancel]: (input) => providerInstallation.cancel(input),
         [WS_METHODS.providerInstallSubscribe]: (input) => providerInstallation.subscribe(input),

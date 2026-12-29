@@ -22,19 +22,61 @@ export const BOTS_GITHUB_SIGN_IN_INSTANCE_ID = ProviderInstanceId.make("yunoo-bo
 /** `unknown`: protection is off, the agent is missing, or it did not answer. */
 export const BotsSignIn = Schema.Literals(["connected", "notConnected", "expired", "unknown"]);
 export type BotsSignIn = typeof BotsSignIn.Type;
+/** For a screen: `checking` until the first answer, which may take seconds. */
+const ShownSignIn = Schema.Literals([...BotsSignIn.literals, "checking"]);
+
+/** How protection goes on for this server, and where that is at. */
+const BotProtectionSetup = Schema.Struct({
+  /**
+   * `window`: `botProtection.turnOn` does it, once this machine's own window got the password.
+   * `command`: `command` does, in a terminal there. `none`: protection doesn't run on this machine.
+   */
+  turnOn: Schema.Literals(["window", "command", "none"]),
+  command: Schema.String,
+  /** `preparing` downloads the bots' agents; `password` waits for the person; then nothing stops it. */
+  step: Schema.NullOr(Schema.Literals(["preparing", "password", "applying"])),
+  /** Why the last try, since this server started, left protection off. */
+  failure: Schema.NullOr(
+    Schema.Struct({
+      /** `refused`: the person closed the window. `notAllowed`: the machine didn't accept them. */
+      reason: Schema.Literals(["refused", "notAllowed", "noAnswer", "download", "failed"]),
+      /** In English, for whoever helps. */
+      detail: Schema.String,
+      at: Schema.String,
+    }),
+  ),
+});
+export type BotProtectionSetup = typeof BotProtectionSetup.Type;
+
+export class BotProtectionError extends Schema.TaggedError<BotProtectionError>()(
+  "BotProtectionError",
+  {
+    /** `off`: apps are off in the settings. `unavailable`: see `setup.turnOn`. */
+    reason: Schema.Literals(["off", "unavailable"]),
+  },
+) {
+  override get message(): string {
+    return this.reason === "off"
+      ? "Apps are turned off on this server."
+      : "This server can't turn protection on by itself.";
+  }
+}
 
 const ProtectedBot = Schema.Struct({ id: BotId, name: Schema.String });
 
 /** What protection means for the bots now, or would mean once on. */
 export const BotProtectionState = Schema.Struct({
   isOn: Schema.Boolean,
+  /** When it went on, as an ISO date; null while it is off or when that can't be read. */
+  since: Schema.NullOr(Schema.String),
+  setup: BotProtectionSetup,
   agents: Schema.Array(
     Schema.Struct({
       agent: BotsAgent,
       signInInstanceId: ProviderInstanceId,
       /** Null while the bots don't have this agent. */
       version: Schema.NullOr(Schema.String),
-      signIn: BotsSignIn,
+      signIn: ShownSignIn,
       /** The bots that run on this agent, so need its sign-in. */
       bots: Schema.Array(ProtectedBot),
     }),
@@ -42,7 +84,7 @@ export const BotProtectionState = Schema.Struct({
   /** Bots start without it, but can't push, fetch or follow a pull request. */
   gitHub: Schema.Struct({
     signInInstanceId: ProviderInstanceId,
-    signIn: BotsSignIn,
+    signIn: ShownSignIn,
     /** The GitHub account, once connected. */
     login: Schema.NullOr(Schema.String),
   }),

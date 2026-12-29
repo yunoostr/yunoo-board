@@ -97,7 +97,7 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
-import { BotProtectionState } from "./botProtection.ts";
+import { BotProtectionError, BotProtectionState } from "./botProtection.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -753,6 +753,8 @@ export const WS_METHODS = {
   providerAuthLogout: "provider.auth.logout",
   providerAuthSubscribe: "provider.auth.subscribe",
   botProtectionSubscribe: "botProtection.subscribe",
+  botProtectionTurnOn: "botProtection.turnOn",
+  botProtectionCancel: "botProtection.cancel",
   providerInstallStart: "provider.install.start",
   providerInstallCancel: "provider.install.cancel",
   providerInstallSubscribe: "provider.install.subscribe",
@@ -3265,6 +3267,18 @@ const WsBotProtectionSubscribeRpc = Rpc.make(WS_METHODS.botProtectionSubscribe, 
   stream: true,
 });
 
+/** Answers once it started: `botProtection.subscribe` says how it goes. */
+const WsBotProtectionTurnOnRpc = Rpc.make(WS_METHODS.botProtectionTurnOn, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Gives up while nothing changed yet; does nothing once the password is given. */
+const WsBotProtectionCancelRpc = Rpc.make(WS_METHODS.botProtectionCancel, {
+  payload: Schema.Struct({}),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
   payload: Schema.Struct({}),
   success: BotList,
@@ -3858,6 +3872,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthLogoutRpc,
   WsProviderAuthSubscribeRpc,
   WsBotProtectionSubscribeRpc,
+  WsBotProtectionTurnOnRpc,
+  WsBotProtectionCancelRpc,
   WsProviderInstallStartRpc,
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,

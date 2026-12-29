@@ -90,6 +90,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.providerAuthLogout]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthSubscribe]: AuthProvidersManageScope,
   [WS_METHODS.botProtectionSubscribe]: AuthProvidersManageScope,
+  // No agent's session has this scope, whatever its access: a bot never changes its own protection.
+  [WS_METHODS.botProtectionTurnOn]: AuthProvidersManageScope,
+  [WS_METHODS.botProtectionCancel]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallStart]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallCancel]: AuthProvidersManageScope,
   [WS_METHODS.providerInstallSubscribe]: AuthOrchestrationReadScope,

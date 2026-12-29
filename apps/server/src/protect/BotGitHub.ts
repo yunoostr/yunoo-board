@@ -109,6 +109,8 @@ export const makeGitHubState = Effect.fn("protect.makeGitHubState")(function* (
         return answer;
       }),
     ),
+    /** The last answer however old, without asking; undefined before the first. */
+    last: Effect.sync(() => known?.answer),
     changed: Effect.sync(() => {
       known = undefined;
     }),
