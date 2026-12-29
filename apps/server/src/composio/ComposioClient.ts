@@ -510,6 +510,8 @@ const make = Effect.gen(function* () {
           ),
         ),
       ),
+      // An interrupted write goes on behind its caller, over the next one's file.
+      Effect.uninterruptible,
     );
   // Only a cache: a failed write keeps the memory copy.
   const save = (change: (current: Saved) => Saved) => write(change).pipe(Effect.ignore);

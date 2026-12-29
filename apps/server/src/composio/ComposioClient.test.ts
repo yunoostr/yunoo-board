@@ -1,6 +1,9 @@
 import { assert, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ComposioClient from "./ComposioClient.ts";
@@ -52,6 +55,42 @@ it.effect("shows the last known state without network, for the same key only", (
       return yield* (yield* ComposioClient.ComposioClient).accounts;
     }).pipe(Effect.provide(client()));
     assert.deepStrictEqual(other, { accounts: [], stale: true });
+  }).pipe(Effect.provide(services(fake)));
+});
+
+it.effect("ends the save under way when whoever asked for the accounts leaves", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const disk = yield* Deferred.make<void>();
+    const slowDisk = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (files) => ({
+        ...files,
+        writeFileString: (...write: Parameters<typeof files.writeFileString>) =>
+          Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Deferred.await(disk)),
+            Effect.andThen(files.writeFileString(...write)),
+          ),
+      })),
+    );
+    yield* Effect.gen(function* () {
+      const { accounts } = yield* ComposioClient.ComposioClient;
+      const reading = yield* Effect.forkChild(accounts);
+      yield* Deferred.await(started);
+      const leaving = yield* Effect.forkChild(Fiber.interrupt(reading), {
+        startImmediately: true,
+      });
+      yield* Deferred.succeed(disk, undefined);
+      yield* Fiber.join(leaving);
+    }).pipe(Effect.provide(client().pipe(Layer.provide(slowDisk))));
+
+    // A new server, offline, finds what was being saved.
+    fake.online = false;
+    const { accounts } = yield* Effect.gen(function* () {
+      return yield* (yield* ComposioClient.ComposioClient).accounts;
+    }).pipe(Effect.provide(client()));
+    assert.lengthOf(accounts, 2);
   }).pipe(Effect.provide(services(fake)));
 });
 
