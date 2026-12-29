@@ -200,10 +200,14 @@ opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A ne
 bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
 bots' rights, then the old one is deleted. Which one took whose place is kept for good, whatever the
 key: on a page that still shows the former account, less access applies to the new one, and more is
-refused. Canceling deletes an unfinished connection; an account
+refused. When two sign-ins of the same account both end, the first one takes its place, and the
+second is one more account, with no bot. Canceling deletes an unfinished connection; an account
 connected before that stays, and the person is told. Disconnecting names the bots that lose the
 account, and the server refuses when it knows another one, or when it cannot tell whether a new
-sign-in of that account is over. No right moves off an account while it is being disconnected.
+sign-in of that account is over. No right moves off an account, nor to it, while it is being
+disconnected. [`AppSignIns.sequences.test.ts`](../../apps/server/src/composio/AppSignIns.sequences.test.ts)
+plays every short sequence of these actions: an access taken away is left nowhere, and no bot loses
+one without having been named.
 
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change

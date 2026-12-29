@@ -148,32 +148,40 @@ const make = Effect.gen(function* () {
     yield* composio.forgetPending(entry.accountId);
   });
 
-  /** The account being disconnected: its rights stay where they are until that is over. */
+  /** The account being disconnected: no right goes to it, nor leaves it, until that is over. */
   let leaving: string | undefined;
-  /** False when it has to wait for that. */
-  const connected = Effect.fn("AppSignIns.connected")(function* (
-    entry: Pending,
-    account: ComposioClient.ComposioAccount,
-  ) {
-    // Each step can be done again: a server that stops in between takes them from the start.
-    const { replaces } = entry;
-    if (replaces !== undefined) {
-      const isMoved = yield* access.exclusive(
-        Effect.gen(function* () {
-          if (leaving === replaces) return false;
+  /**
+   * Settles a connected account. The one place where bots go from an account to the one connected
+   * in its stead. Answers with the sign-in as it ended, or nothing when there is none to end now.
+   */
+  const connected = Effect.fn("AppSignIns.connected")(
+    function* (id: string, account: ComposioClient.ComposioAccount) {
+      const entry = yield* find(id);
+      // Disconnected while Composio's answer was on its way, or about to be: nothing moves.
+      if (entry === undefined || leaving === id) return undefined;
+      const { replaces, ...alone } = entry;
+      let settled = entry;
+      if (replaces !== undefined) {
+        if (leaving === replaces) return undefined;
+        const [, heir] = yield* composio.successors(replaces);
+        if (heir === undefined || heir === id) {
+          // Each step can be done again: a server that stops in between takes them from the start.
           // Noted first: from then on, what is taken away on the former account is on this one.
-          yield* composio.replace(replaces, account.id);
-          yield* access.move(replaces, account.id);
-          return true;
-        }),
-      );
-      if (!isMoved) return false;
-    }
-    yield* composio.settlePending(account);
-    yield* end(entry, "connected");
-    yield* publish;
-    return true;
-  }, Effect.uninterruptible);
+          yield* composio.replace(replaces, id);
+          yield* access.move(replaces, id);
+        } else {
+          // Another sign-in took its place first, and has its bots: this is one more account.
+          settled = alone;
+        }
+      }
+      yield* composio.settlePending(settled, account);
+      yield* end(settled, "connected");
+      yield* publish;
+      return settled;
+    },
+    access.exclusive,
+    Effect.uninterruptible,
+  );
 
   const locks = new Map<string, Semaphore.Semaphore>();
   /** Asks Composio where a sign-in stands and acts on it. Fails, changing nothing, with no answer. */
@@ -186,11 +194,16 @@ const make = Effect.gen(function* () {
         if (first === undefined) return;
         if (first.done === true) return yield* finish(first);
         const account = yield* composio.look(id);
-        // Read again: it may have been given up on while Composio answered.
-        const entry = (yield* find(id)) ?? first;
-        if (Option.isSome(account) && account.value.status === "connected") {
-          return (yield* connected(entry, account.value)) ? yield* finish(entry) : undefined;
+        // One that expired since it took another's place, before a stop, has its bots all the same.
+        const isHeir =
+          first.replaces !== undefined && (yield* composio.successors(first.replaces)).at(1) === id;
+        if (Option.isSome(account) && (account.value.status === "connected" || isHeir)) {
+          const settled = yield* connected(id, account.value);
+          return settled === undefined ? undefined : yield* finish(settled);
         }
+        // Read again: it may have been given up on, or disconnected, while Composio answered.
+        const entry = yield* find(id);
+        if (entry === undefined || leaving === id) return;
         const live = isLive(entry, yield* Clock.currentTimeMillis);
         const pending = Option.isSome(account) && account.value.status === "connecting";
         if (pending && live) return;
@@ -359,16 +372,27 @@ const make = Effect.gen(function* () {
       if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
       yield* composio.disconnect(accountId).pipe(
         Effect.mapError(fromComposio),
-        // Said to be done once no bot has a right on it, not before.
+        // Said to be done once no bot has a right on it, not before. A sign-in that was still to
+        // settle this account ends with it; a settled one has the former account to delete first.
         Effect.andThen(
-          access.exclusive(access.forgetAccount(accountId)).pipe(
-            Effect.tapError((cause) =>
-              Effect.logWarning("Could not take a disconnected account away from its bots.", {
-                cause,
+          access
+            .exclusive(
+              Effect.gen(function* () {
+                yield* access.forgetAccount(accountId);
+                const entry = yield* find(accountId);
+                if (entry !== undefined && entry.done !== true) {
+                  yield* composio.forgetPending(accountId);
+                }
               }),
+            )
+            .pipe(
+              Effect.tapError((cause) =>
+                Effect.logWarning("Could not take a disconnected account away from its bots.", {
+                  cause,
+                }),
+              ),
+              Effect.mapError(() => refuse("storage")),
             ),
-            Effect.mapError(() => refuse("storage")),
-          ),
         ),
         Effect.uninterruptible,
       );

@@ -186,8 +186,11 @@ export class ComposioClient extends Context.Service<
       accountId: string,
     ) => Effect.Effect<Option.Option<ComposioAccount>, ComposioError>;
     readonly cancelPending: (accountId: string) => Effect.Effect<void>;
-    /** The account is connected: it shows from now on in place of the one it replaces. */
-    readonly settlePending: (account: ComposioAccount) => Effect.Effect<void>;
+    /**
+     * The account is connected: it shows from now on, in place of the one `entry` still says it
+     * replaces.
+     */
+    readonly settlePending: (entry: PendingSignIn, account: ComposioAccount) => Effect.Effect<void>;
     readonly forgetPending: (accountId: string) => Effect.Effect<void>;
     /**
      * Notes for good that an account takes the place of another, and fails when that could not be
@@ -784,18 +787,19 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const markPending =
-    (accountId: string, mark: { readonly canceled: true } | { readonly done: true }) =>
-    (current: Saved): Saved => ({
+  const cancelPending = (accountId: string) =>
+    save((current) => ({
       ...current,
       pending: current.pending.map((entry) =>
-        entry.accountId === accountId ? { ...entry, ...mark } : entry,
+        entry.accountId === accountId ? { ...entry, canceled: true as const } : entry,
       ),
-    });
-  const cancelPending = (accountId: string) => save(markPending(accountId, { canceled: true }));
-  const settlePending = (account: ComposioAccount) =>
+    }));
+  const settlePending = (settled: PendingSignIn, account: ComposioAccount) =>
     save((current) => ({
-      ...markPending(account.id, { done: true })(current),
+      ...current,
+      pending: current.pending.map((entry) =>
+        entry.accountId === account.id ? { ...settled, done: true as const } : entry,
+      ),
       accounts: [...current.accounts.filter((each) => each.id !== account.id), account],
     }));
   const forgetPending = (accountId: string) =>

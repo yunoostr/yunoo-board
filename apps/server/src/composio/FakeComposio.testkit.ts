@@ -14,8 +14,14 @@ import * as ComposioClient from "./ComposioClient.ts";
 import * as ComposioKeyStore from "./ComposioKeyStore.ts";
 
 // Responses recorded from a test project on 23 December 2026, ids and links replaced.
-const recorded = (name: string) =>
-  NodeFS.readFileSync(new URL(`./testdata/${name}.json`, import.meta.url), "utf8");
+const files = new Map<string, string>();
+const recorded = (name: string) => {
+  const text =
+    files.get(name) ??
+    NodeFS.readFileSync(new URL(`./testdata/${name}.json`, import.meta.url), "utf8");
+  files.set(name, text);
+  return text;
+};
 // Outside of Effect code: a fake that cannot read its own recordings is a broken test.
 const parse = (text: string) => JSON.parse(text);
 const json = (value: object) => JSON.stringify(value);
@@ -50,6 +56,11 @@ export class FakeComposio {
   opensAccounts = false;
   /** Runs right before a call is answered. */
   before: (route: string) => void = () => {};
+  /** Holds a call back before it reaches Composio, or its answer on the way back. */
+  through: <A, E>(route: string, answer: Effect.Effect<A, E>) => Effect.Effect<A, E> = (
+    _route,
+    answer,
+  ) => answer;
   deleted: Array<string> = [];
   sessions: Array<object> = [];
   accounts: Array<RemoteAccount> = [
@@ -64,9 +75,9 @@ export class FakeComposio {
     return remote && { ...parse(recorded("account-initializing")), ...remote };
   }
 
-  readonly client = HttpClient.make((request, url) =>
-    Effect.suspend(() => {
-      const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
+  readonly client = HttpClient.make((request, url) => {
+    const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
+    const answer = Effect.suspend(() => {
       this.requests.push(`${route}${url.search}`);
       if (this.hang === true || (typeof this.hang === "string" && route.startsWith(this.hang))) {
         return Effect.never;
@@ -160,8 +171,9 @@ export class FakeComposio {
         return reply(200, json({ success: true }));
       }
       return reply(404, recorded("error-not-found"));
-    }),
-  );
+    });
+    return this.through(route, answer);
+  });
 
   readonly keys = ComposioKeyStore.ComposioKeyStore.of({
     read: Effect.sync(() => Option.fromNullishOr(this.key)),
