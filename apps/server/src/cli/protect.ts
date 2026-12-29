@@ -317,7 +317,8 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   const result = yield* runner
     .run({
       ...(root ? { command, args } : { command: "sudo", args: [command, ...args] }),
-      // The person may take their time.
+      // sudo asks for the password on the terminal, and the person may take their time.
+      keepTerminal: true,
       timeout: "10 minutes",
     })
     .pipe(Effect.mapError((error) => userError(`Could not run sudo: ${error.message}`)));

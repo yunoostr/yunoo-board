@@ -74,7 +74,8 @@ script_install() {
 }
 # In a terminal: `person_installs <account> <version> [<question>=<answer>...]`. Each answer is typed
 # once its question shows, for the nth time when it comes n times. The log starts with the command
-# itself, so what marks the end is computed: it can't be read there.
+# itself, so what marks the end is computed: it can't be read there. The trap stands for a session's
+# own shell, which Ctrl-C doesn't end.
 person_installs() {
   account="$1"
   version="$2"
@@ -100,7 +101,7 @@ person_installs() {
       grep -q TRIAL-2 "$log" && break
       sleep 0.1
     done
-  } | as "$account" env VERSION="$version" timeout 600 script -qfec "$line; echo TRIAL-\$((1 + 1))" "$log" >/dev/null 2>&1
+  } | as "$account" env VERSION="$version" timeout 600 script -qfec "trap : INT; $line; echo TRIAL-\$((1 + 1))" "$log" >/dev/null 2>&1
   out=$(tr -d '\r' <"$log")
 }
 again() { rm -rf /home/trialsudo/.yunoo /home/trialsudo/.local; }
@@ -113,7 +114,9 @@ stand_ins() {
   printf '#!/bin/sh\nexit 0\n' >$agents/codex/99.0.0/bin/codex
   printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\necho "account=$(id -un)"\n' >$agents/claude/99.0.0/claude
   ln -sfn 99.0.0 $agents/claude/current && ln -sfn 99.0.0 $agents/codex/current
-  chmod 755 $agents/claude/99.0.0/claude $agents/codex/99.0.0/bin/codex && chown -hR "$1:$1" $agents
+  chmod 755 $agents/claude/99.0.0/claude $agents/codex/99.0.0/bin/codex && chown -hR "$1:$1" $agents/claude $agents/codex
+  # Left as it is when it is already theirs: the bots' group reads it.
+  [ "$(stat -c %U $agents)" = "$1" ] || chown "$1:$1" $agents
 }
 create='Create a user named yunoo and install Yunoo there?'
 protect='Protect your apps? [Y/n]'
