@@ -498,7 +498,11 @@ it.effect("dates a lost account once, through a restart, until it works again or
       fake.before = (route) => {
         if (route.endsWith("/execute")) lost.status = "EXPIRED";
       };
-      assert.strictEqual(yield* failure, "signed-out");
+      assert.deepStrictEqual(yield* composio.execute(listLabels), {
+        data: { error: "401", data: {} },
+        failed: true,
+        accountLost: true,
+      });
       fake.before = () => {};
       assert.deepStrictEqual((yield* now).lost, [{ id: "ca_gmail", seenAt: 60_000 }]);
       // From then on nothing is sent.

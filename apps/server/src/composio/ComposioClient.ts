@@ -139,6 +139,8 @@ export interface ComposioTool {
 export interface ComposioAnswer {
   readonly data: Schema.Json;
   readonly failed: boolean;
+  /** The call did not work, and the account then asked for a new sign-in, or was stopped. */
+  readonly accountLost?: true;
 }
 
 /** A sign-in the server started and has not seen the end of. It survives a restart. */
@@ -169,7 +171,7 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "limit",
     /** The plan has no calls left. */
     "used-up",
-    /** The account asks for a new sign-in, or was stopped. */
+    /** The account asks for a new sign-in, or was stopped: nothing was sent. */
     "signed-out",
     "not-found",
     "not-ours",
@@ -181,6 +183,8 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "unavailable",
   ]),
   status: Schema.optional(Schema.Number),
+  /** As a `ComposioAnswer`'s. */
+  accountLost: Schema.optionalKey(Schema.Literal(true)),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -1458,11 +1462,14 @@ const make = Effect.gen(function* () {
       }),
     );
     const account = yield* accountNow;
-    /** Composio often learns that a sign-in is over from the call itself. */
-    const orSignedOut = accountNow.pipe(
-      Effect.catchIf(
-        (error) => error.reason !== "signed-out",
-        () => Effect.void,
+    /**
+     * Composio often learns that a sign-in is over from the call itself. The call has left by then:
+     * this is told next to its answer, never in place of it.
+     */
+    const lostSince = accountNow.pipe(
+      Effect.as({}),
+      Effect.catch(({ reason }) =>
+        Effect.succeed(reason === "signed-out" ? { accountLost: true as const } : {}),
       ),
     );
     if (account.toolkit.slug !== input.app) return yield* new ComposioError({ reason: "not-ours" });
@@ -1502,11 +1509,14 @@ const make = Effect.gen(function* () {
         Effect.succeed(key),
       ).pipe(
         Effect.tap(() => resumeDuring(turn)),
-        Effect.tapError(({ reason, status = 0 }) =>
-          reason === "refused" || (reason === "unavailable" && status >= 400 && status < 500)
-            ? orSignedOut
-            : Effect.void,
-        ),
+        Effect.catch((error) => {
+          const { cause, reason, status = 0 } = error;
+          return reason === "refused" || (reason === "unavailable" && status >= 400 && status < 500)
+            ? Effect.flatMap(lostSince, (lost) =>
+                Effect.fail(new ComposioError({ reason, status, cause, ...lost })),
+              )
+            : Effect.fail(error);
+        }),
       );
     }).pipe(
       Effect.flatMap((response) => {
@@ -1543,8 +1553,7 @@ const make = Effect.gen(function* () {
         failed: false,
       })),
     );
-    if (answer.failed) yield* orSignedOut;
-    return answer;
+    return answer.failed ? { ...answer, ...(yield* lostSince) } : answer;
   });
 
   return ComposioClient.of({

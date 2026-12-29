@@ -1298,20 +1298,72 @@ describe("apps toolkit", () => {
       http.answers.clear();
       yield* call("thread-hugo", "apps_call", send);
       assert.isUndefined((yield* call("thread-hugo", "apps_tools", {})).note);
+    }).pipe(Effect.provide(servicesOverHttp)),
+  );
+
+  it.effect("keeps the app's answer when its account is lost during a call", () =>
+    Effect.gen(function* () {
+      const { call, calls, grant, lines, outcome } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo");
+      const sends = () => http.requests.filter((route) => route === SEND_TOOL).length;
+      const again = "only the user can sign in again";
+      const maybe = "may have done it all the same";
+      const told = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
+        Effect.map(Effect.flip(effect), (error) => error.message);
+      const account = (status: string) => {
+        const now = { ...HTTP_ACCOUNT, status };
+        http.answers.set(READ_ACCOUNT, [200, now]);
+        http.answers.set("GET /connected_accounts", [200, { items: [now], next_cursor: null }]);
+      };
+      const losing = (status: number, body: object, lost: string) => {
+        account("ACTIVE");
+        http.answers.set(SEND_TOOL, [status, body]);
+        http.during.set(
+          SEND_TOOL,
+          Effect.sync(() => account(lost)),
+        );
+        return call("thread-hugo", "apps_call", send);
+      };
+
+      const { result } = yield* losing(
+        200,
+        { data: { sent: 1 }, successful: false, error: "401" },
+        "EXPIRED",
+      );
+      const { warning, ...answer } = result as { readonly warning: string };
+      assert.deepInclude(answer, { failed: true, data: { error: "401", data: { sent: 1 } } });
+      assert.include(warning, maybe);
+      assert.include(warning, again);
+
+      // The history says it left, and it counts as a call; what the bot tries next stays here.
+      assert.include(yield* told(call("thread-hugo", "apps_call", send)), again);
+      yield* told(call("thread-hugo", "apps_call", send));
+      assert.strictEqual(sends(), 1);
+      assert.deepStrictEqual(
+        (yield* lines)
+          .map(({ reason, result, times }) => ({ reason, result, times }))
+          .toSorted((left, right) => left.times - right.times),
+        [
+          { reason: undefined, result: "failed", times: 1 },
+          { reason: "not-connected", result: "refused", times: 2 },
+        ],
+      );
+      assert.strictEqual(yield* calls.callsSince(0), 1);
       yield* outcome;
 
-      // The sign-in ends with the call: the app says no, then Composio says why.
-      http.answers.set(SEND_TOOL, [200, { data: {}, successful: false, error: "401" }]);
-      http.during.set(
-        SEND_TOOL,
-        Effect.sync(() =>
-          http.answers.set(READ_ACCOUNT, [200, { ...HTTP_ACCOUNT, status: "EXPIRED" }]),
-        ),
-      );
-      const lost = yield* attempt;
-      assert.include(lost, "only the user can sign in again");
-      assert.include(lost, "Do not try again");
-      assert.deepStrictEqual(yield* outcome, ["refused: not-connected"]);
+      // An error in place of an answer leaves the same doubt, whichever way the account was lost.
+      for (const lost of ["EXPIRED", "REVOKED", "INACTIVE"]) {
+        const said = yield* told(losing(400, { error: { code: 1, status: 400 } }, lost));
+        assert.include(said, maybe);
+        assert.include(said, again);
+        assert.deepStrictEqual(yield* outcome, ["failed"]);
+      }
+      // Composio refused the tool itself: that one never reached the app.
+      const refused = yield* told(losing(403, { error: { code: 4328, status: 403 } }, "EXPIRED"));
+      assert.notInclude(refused, maybe);
+      assert.include(refused, again);
+      assert.deepStrictEqual(yield* outcome, ["refused: app-refused"]);
     }).pipe(Effect.provide(servicesOverHttp)),
   );
 
