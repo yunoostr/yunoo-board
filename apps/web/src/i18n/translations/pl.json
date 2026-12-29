@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Uruchamianie agenta",
   "c3190af064a382a4": "Zatrzymane przez użytkownika",
   "0d152217ba893473": "Zatrzymane przez dostawcę",
+  "f06ea865c020f48e": "Praca została zatrzymana, ponieważ serwer uruchomił się ponownie.",
+  "dbb799c3a90dca4a": "Praca została zatrzymana, ponieważ serwer został wyłączony.",
   "85d9772349b69d25": "Łączenie",
   "24356fad345e8d70": "Zliczanie obiektów",
   "e737c118a8c08369": "Pobieranie obiektów",
@@ -3599,6 +3601,8 @@
   "4f334daae8d6f5fd": "Ta przeglądarka nie może odbierać strumienia WebRTC tego urządzenia.",
   "f1b60a28c714227b": "Ta przeglądarka nie może dekodować strumienia Android (WebCodecs niedostępne).",
   "65dacd78e64ee408": "Ta przeglądarka nie może dekodować strumienia tego urządzenia (WebCodecs niedostępne).",
+  "b23b0ab12fb065a9": "Na to pytanie już udzielono odpowiedzi.",
+  "bf4ef3248071d711": "To pytanie nie czeka już na odpowiedź.",
   "6fe2a1d2cdd2b639": "Może być przeciążony, uśpiony lub poza siecią.",
   "94bf1f38fc8b649e": [["host"], " nie potwierdził wiadomości w ciągu 60 sekund."],
   "43f8b64a91308514": "Adres URL gita",
@@ -4592,6 +4596,9 @@
   "e2927f34730718d0": "Zażądano przerwania",
   "bd4f319919f61b8c": "Uruchomienie przerwane",
   "499d4cb718be8538": "Osiągnięto limit użycia",
+  "100183e87c4804c4": "Nie udało się przygotować workspace",
+  "1924d4ae441eeda0": "Nie potwierdzono dostarczenia odpowiedzi",
+  "8f902cf4bcc79908": "Praca wznowiona",
   "257edec5a125ff6e": "Błąd dostawcy",
   "dd4c9171aa1932db": "Kontekst przekazany",
   "93518930036bf744": "Wątek sforkowany",
@@ -9856,6 +9863,14 @@
   "4f30e398c456ae43": "Żaden komputer nie jest połączony.",
   "e33cc030fe668516": "Wczytywanie skilli…",
   "60a6f1be00413083": "Jego aplikacje",
+  "53f324024adc06ba": "Pozostałe aplikacje",
+  "e438d87b5c0da7e0": [["name"], " nie ma jeszcze żadnej aplikacji."],
+  "ee545dc4dbc139dc": "Wczytywanie jego aplikacji…",
+  "baa01b147265cdc2": "Nie udało się wczytać jego aplikacji.",
+  "642d75aa46baf053": "Ta lista może być nieaktualna.",
+  "a5c6881995ca1395": "To urządzenie nie ma uprawnień do wyświetlania aplikacji Twoich botów.",
+  "58bd53673434bd5b": "Aplikacje",
+  "bf6fa5fc1e152264": "Daj aplikację",
   "e22e8a1dda9750b8": "Na tym komputerze nie ma jeszcze skilli.",
   "8226de43090dfb4c": "Żaden skill nie pasuje.",
   "dbd3ef8b36ad1390": "Wyniki",
@@ -12707,13 +12722,6 @@
   "d50f50f996a58cfc": "Lupa",
   "22bce906cfb793b2": "Nowy bot",
   "72cf0ab29a45c884": "nieznany błąd",
-  "4cd18deed3a01f36": [
-    "Bot został utworzony, ale nie udało się dodać umiejętności ",
-    ["skill"],
-    ": ",
-    ["reason"],
-    ". Otwórz bota, aby ją dodać."
-  ],
   "86b415033575912d": "Nie udało się utworzyć.",
   "712210c2da0cba5e": "Twój pierwszy bot",
   "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
@@ -12733,11 +12741,53 @@
   "c2c167358f4f235e": "Utwórz bota",
   "12e31d2d0bf2d466": ["Utwórz ", ["name"]],
   "15803be23a4fc975": "Nowy bot",
-  "714ce74e38454800": "Imię i rola. Yunoo proponuje postać, możesz ją zmienić.",
-  "882899ce03a4baa3": "Rola",
+  "5ae89ef9f46cbcc1": "Jego kształt",
+  "2ead875d3f75b2fc": "Jego kolor",
+  "784c52efde7ff425": [["color"], ", już używany przez: ", ["bots"]],
+  "bcbe3b62ac5463d6": "Jego akcesorium",
+  "557513842d9ea405": "Bezczynny",
+  "86663e37c3052cb8": "Pracuje",
+  "2402174e24f9b4b8": "Czeka",
+  "d9a648c13fe02771": "Gotowe",
+  "e8c2f5ef6d200f7c": "Błąd",
+  "f70196626c356fc6": "Tego pliku nie można odczytać jako obrazu. Wybierz obraz PNG, JPEG lub WebP.",
+  "e9cb1b4bf87bf05b": "Zaimportowano zdjęcie",
+  "5efce82ab3b4bd5c": ["Utworzono bota ", ["bot"], " bez zdjęcia"],
+  "c257733f3f2367e8": ["Utworzono bota ", ["bot"], " bez umiejętności ", ["skill"]],
+  "8096494f881b8dc7": "Na przykład: ekspert SEO",
+  "b003c7aaa7d9cc40": "Zobacz jego nastroje",
+  "eddae624c2e82f98": "Importuj zdjęcie",
+  "2eccbe7e23b8cee9": "Nadaj mu nazwę i rolę, a potem wybierz jego twarz.",
+  "d32f7558cb7a7910": "Jego rola",
+  "aae266e082dc11df": "Obok twojego zespołu",
+  "b0ad61f8425cc096": "Losowo",
+  "11a2eef5a8333f19": "Usuń zdjęcie",
+  "c8b6c7ca81ee7d34": "Okrągły",
+  "52da9a8983508ef9": "Kropla",
+  "34d3f1ee989c0285": "Uszy",
+  "120a52be17038172": "Dłoń",
+  "30082544e4a19e8f": "Kucyki",
+  "9620291fff8b8049": "Kwiat",
+  "e1d99526bbf15817": "Poduszka",
+  "2bcf7f3b8eaad58e": "Kciuk",
+  "6b26a7a234c51d93": "Niebo",
+  "7f05b5a1a24b1a27": "Laguna",
+  "bdd6803c306fc431": "Mandarynka",
+  "ab40b171b4116b6f": "Róż",
+  "999952dc4d91d466": "Fiolet",
+  "53bcd94d25d18606": "Łąka",
+  "50d7b857e4735089": "Koral",
+  "c5014b86cce31a6b": "Kreda",
+  "cf766a60fd711ea9": "Cytryna",
+  "369f2a5a5db6d603": "Anyż",
+  "f7e84e462521d51e": "Mięta",
+  "a09aa39e1b788039": "Liliowy",
+  "448fdfcbddee88fa": "Brzoskwinia",
+  "4c633cc33f458239": "Ziemia",
+  "d19a0c655fe3a76a": "Indygo",
+  "dfc1bee56ac11a66": "Łupek",
   "cc5d2f5ce8ee576e": "Środowisko",
   "b0cbc9acb4698e63": "Kolor",
-  "468771be00d576b1": "Akcesorium",
   "70a7c9b4643e082b": "Szukaj bota",
   "c2ef4a183defd679": ["Boty: ", ["names"]],
   "ecb78de0a1d317b6": "Brak bota",
@@ -12811,7 +12861,133 @@
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
-  "cc955b466c8bc687": ["Oczekiwanie na odpowiedź od ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "Nie ma już na jakie odpowiedzi czekać",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "many": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "one": ["Odpowiedzi: ", ["count"], " z ", ["total"]],
+        "other": ["Odpowiedzi: ", ["count"], " z ", ["total"]]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ca1617e803595643": "Oczekiwanie na boty",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " Cię potrzebują"],
+        "many": [["names"], " Cię potrzebują"],
+        "one": [["names"], " Cię potrzebuje"],
+        "other": [["names"], " Cię potrzebują"]
+      }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Czekam na odpowiedź: ", ["names"]],
+  "5db288e4fb08ece9": ["Czekam na boty: ", ["count"]],
+  "2b5aead14cc337e1": ["Wciąż czekam na odpowiedź: ", ["names"]],
+  "ee72ee04b1719f6c": ["Wciąż czekam na boty: ", ["count"]],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "many": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "one": ["Oczekiwane kolejne odpowiedzi: ", ["count"]],
+        "other": ["Oczekiwane kolejne odpowiedzi: ", ["count"]]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odpowiedzi od innych botów: ", ["count"]],
+        "many": ["Odpowiedzi od innych botów: ", ["count"]],
+        "one": ["Odpowiedzi od innych botów: ", ["count"]],
+        "other": ["Odpowiedzi od innych botów: ", ["count"]]
+      }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Inne prośby: ", ["count"]],
+        "many": ["Inne prośby: ", ["count"]],
+        "one": ["Inne prośby: ", ["count"]],
+        "other": ["Inne prośby: ", ["count"]]
+      }
+    ]
+  ],
+  "07b62455020483b0": "Praca zatrzymana przed odpowiedzią",
+  "3ba515343c0e5a36": "To zadanie zamknięto przed odpowiedzią",
+  "17f925b37b929c9f": "Czeka na Twoją zgodę",
+  "4e6eeb790936d49e": "Zadaje Ci pytanie",
+  "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
+  "91cbb611f89667db": "Zadanie skończyło się bez odpowiedzi",
+  "14b0d64e6a8b8f26": "Treść tej odpowiedzi nie jest już dostępna",
+  "ec282b0a7e659c72": ["Pytanie do botów: ", ["count"]],
+  "555e91a8f6abe251": ["Pytanie do: ", ["names"]],
+  "8c7a607308f2052a": ["Odpowiedzi od botów: ", ["count"]],
+  "a6eee2f176fb1758": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"]],
+        "many": ["Jest odpowiedź: ", ["names"]],
+        "one": ["Jest odpowiedź: ", ["names"]],
+        "other": ["Jest odpowiedź: ", ["names"]]
+      }
+    ]
+  ],
+  "955f2db752a0f42c": ["Boty bez odpowiedzi: ", ["count"]],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak odpowiedzi: ", ["names"]],
+        "many": ["Brak odpowiedzi: ", ["names"]],
+        "one": ["Brak odpowiedzi: ", ["names"]],
+        "other": ["Brak odpowiedzi: ", ["names"]]
+      }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": ["Prośby z odpowiedzią: ", ["answered"], " z ", ["count"]],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "many": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "one": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "other": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
@@ -12868,7 +13044,7 @@
   "071b8c1c6ac06f60": "Wyślij wiadomość, aby odrzucić żądanie i przekierować agenta",
   "a3bbbf319e38df99": "Wybierz opcję powyżej",
   "f0974c4ebb196184": "Wpisz swoją odpowiedź",
-  "5ab6871c01dee1db": "Wpisz własną odpowiedź albo zostaw puste, aby użyć wybranej opcji",
+  "6537e5361e1a3b8b": "Lub odpowiedz własnymi słowami",
   "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
@@ -13783,6 +13959,17 @@
   "3156457de567e2e3": "Szybkość czytania na głos",
   "88e63f144acff25e": "Zatrzymaj czytanie",
   "912fdb97fe4427d7": "Anuluj generowanie mowy",
+  "49c0b3dbdb117aa1": "Tekst",
+  "51e81f3498050b5e": "Dokument",
+  "d11e7e7945d53843": "Arkusz",
+  "d9ee6bc55737dc8f": "Prezentacja",
+  "19a62b09a683d309": "Obraz",
+  "eade691ca9025c33": "Plik",
+  "b81295fea9233ab2": "Wideo",
+  "49e6829e0b44c180": "Dźwięk",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Strona internetowa",
+  "b2eb9d6b9208a206": "Archiwum",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
   "3f647270f681ba63": "Zaktualizuj serwer Yunoo tego środowiska, aby przeglądać pull requesty.",
   "9d4dd7d1d3c2c1bf": "Zgłoszenia niedostępne",
@@ -13896,6 +14083,9 @@
   "78807d2cfb173b59": "Automatyzacje",
   "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
   "8ecb601325fea12b": ["Otwórz ", ["title"]],
+  "6c21fae5090b910a": "testy zaliczone",
+  "f68f4552c9fb80dc": "testy niezaliczone",
+  "a06eaf5986e223f2": "testy w toku",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
   "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
@@ -14031,6 +14221,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Sprawdź ", ["title"]],
+  "0082887708dcd391": "Sprawdź",
+  "1b641f2cae80d86a": "Otwórz",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -14356,6 +14549,23 @@
   "2e428efbedf8ca48": "Poprzednia tura",
   "97997b64983b4f64": "Następna tura",
   "570979af44ad1b2d": "Wiadomość użytkownika",
+  "8127882f7c3499e4": "Nie udało się przygotować workspace.",
+  "ccfe28d433fd45e1": "Agent nie otrzymał wiadomości.",
+  "b150e1209f088631": "Yunoo nie może potwierdzić Twojej odpowiedzi.",
+  "352659bd08f0e96c": "Mogła nie dotrzeć do agenta. Jeśli praca nadal stoi, zatrzymaj ją i podaj odpowiedź w wiadomości.",
+  "cee8f362dea21749": "Agent mógł już otrzymać wiadomość. Sprawdź, co zostało zrobione, zanim poprosisz ponownie.",
+  "9eed48a3c839f614": "Wszystko powyżej zostało zachowane.",
+  "270eda326d025891": "Nie udało się uruchomić agenta.",
+  "3d2c6947e78e3511": "Wiadomość jest za długa.",
+  "dcc491762da46352": "Agent jej nie otrzymał. Skróć ją i wyślij ponownie.",
+  "14c0cbb3e2ce388d": "Niektóre działania mogły już zostać wykonane: sprawdź je, zanim poprosisz ponownie.",
+  "00cf11df248a5b30": "Praca została przerwana z powodu błędu.",
+  "a5f7dd80d97fed26": "Wszystko powyżej zostało zachowane. Niektóre działania mogły już zostać wykonane: sprawdź je, zanim poprosisz ponownie.",
+  "a26bb6198c530a8c": "Podczas pracy wystąpił błąd.",
+  "16a2f951f7665fe3": "Praca zatrzymana na Twoją prośbę",
+  "3ff74838baf5ae82": "Praca zatrzymana przez dostawcę",
+  "589434ff20ec4bc5": "Praca zatrzymana przed rozpoczęciem",
+  "e4f46012f240c38b": "Praca zatrzymana",
   "f7e17fa98210e03d": "Upuść pliki, aby załączyć",
   "05d9e1b5134052c8": "Przewiń na koniec",
   "c9abb1f1d73b02f5": "Zatwierdzenie polecenia",
@@ -14369,6 +14579,7 @@
   "bc19acf16bc1916c": "Prośba o dostęp aplikacji",
   "9c65d76ca030950f": "Oczekiwanie na zatwierdzenie",
   "b7419ed1c775db7e": "Proces dostawcy nie istnieje. Przerwij lub zrestartuj uruchomienie, aby odpowiedzieć.",
+  "eaf3beb8101eccd9": "Nic nie wybrano",
   "d7dd8bda8962c48f": "Wklejony tekst",
   "799ec087e40f686e": "Plik",
   "070389481f9e36c9": "Wysyłanie załącznika",
@@ -14498,6 +14709,8 @@
     }
   ],
   "91aadfc843c600de": "Zweryfikuj konto Google",
+  "a6d47df469ab9603": "Ukryj szczegóły",
+  "9f633753d8a31220": "Pokaż szczegóły",
   "a2aaca7ff8310186": "Otwórz czat",
   "3a02a2fef4bc8115": "Aktywność",
   "2e3883e61e916493": "obraz",
@@ -15415,6 +15628,9 @@
   "17152036324b3d69": "Nie udało się wczytać pliku. Spróbuj ponownie.",
   "844e7289a3f27db4": "Nie udało się zapisać pliku",
   "6c987c36a20ce867": "Spróbuj ponownie.",
+  "6f86d724a774c65b": "To urządzenie nie ma uprawnień do odczytu plików",
+  "9f6c627aabca2197": "Nie znaleziono pliku",
+  "dd1a34acb69c9739": "Poza projektem, więc nie można otworzyć stąd tego pliku",
   "e274c08be3f8a92b": "Nie udało się wczytać pliku audio.",
   "54e576947cb7f528": "Nie udało się wczytać wideo.",
   "516b62bc2668a2d5": "Załącznik",
@@ -15452,6 +15668,7 @@
   "f1b86aebe2e914c8": "Podgląd tego pliku trwał zbyt długo. Zamknij go i spróbuj ponownie.",
   "2b332e4dfe7a1c02": "Nie udało się wczytać przeglądarki plików. Zamknij ją i spróbuj ponownie.",
   "083d5ea0ddfdc86c": "Nie udało się odczytać tego pliku.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Wewnątrz archiwum można otwierać tylko tekst UTF-8 i obrazy.",
   "2bee8f4618e777e8": "Powrót do archiwum",
   "f22992613247c387": "Folder nadrzędny",
@@ -19889,12 +20106,12 @@
   "784b49560c5d717d": "Brak projektów",
   "7dba2e8402ab1450": "Dodaj folder…",
   "80401603a8db0099": "Obraz jest większy niż 2 MB.",
-  "b1d30b485dc7fa69": "Obraz",
-  "5fdaf53e4581dd63": "Wbudowana postać albo własny obraz.",
-  "34f7c634da0c8b1b": "Postacie",
-  "247268b9a94fcd32": "Prześlij obraz",
-  "744276ad953bc878": "Postać",
-  "4ee715e23769da8b": "Zmiana roli zachowuje tę postać.",
+  "18cbbfcdac8c0c40": "Ustawienia bota",
+  "233ea7dacf431bb0": ["Edytuj wygląd: ", ["name"]],
+  "9ac9c5272035fcbd": "Zmienia się tylko jego twarz, nie rola, instrukcje ani wątki.",
+  "e2323a46795a45e4": "Nie udało się zapisać. Nic się nie zmieniło.",
+  "418b319790539d66": "Wygląd",
+  "b37b2f8c74a190df": "Kształt, kolor i akcesorium albo zdjęcie.",
   "293ec09a36549ea3": "Model i wysiłek dla głównego czatu bota i jego nowych zadań.",
   "147afff1a6eba96e": "Claude, Codex i OhMyPi nie są skonfigurowane.",
   "385b8dd75c6d4c5d": "Ile bot może zrobić bez pytania.",
@@ -21815,7 +22032,7 @@
   "95afbf76479b6ceb": "Agenci łączą się z serwerami HTTP MCP przez Yunoo, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
-  "988ddba91e972876": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala połączyć Composio. Wciąż w budowie: nowych aplikacji nie można jeszcze stamtąd połączyć. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
+  "6ae92c50fe76f20d": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala łączyć je przez Composio. Wciąż w budowie. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
   "587287703ea1df84": "Aplikacje w Atelier",
   "812caeae93029258": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
@@ -26946,6 +27163,7 @@
   "4f28246a9b6ab1cd": "A także tworzenie, zmienianie, wysyłanie i usuwanie",
   "b87887f78a0ff8b4": "Odbierz",
   "5909f13f3ca851ea": "Nie można odczytać jego pliku: brak dostępu do czasu naprawy",
+  "5cf6311742b2c683": "Zaloguj się na to samo konto: boty zachowają dostęp.",
   "1b1515bee7b9b9fd": "To konto wymaga ponownego zalogowania: do tego czasu żaden bot nie może go używać.",
   "7f10f258730cb2e6": "To konto zostało odłączone: żaden bot nie może go używać.",
   "44e00ea6bb6adace": [
@@ -27049,6 +27267,37 @@
   "d9bbae9c095891a3": "Sprawdź połączenie",
   "fc761c897452637a": "Co mogą robić Twoje boty",
   "62c129c37a743b9e": "Zapis",
+  "51b3fb5e9bc904a2": "Zanim połączysz",
+  "4f7ed62079e62bf4": [
+    "Composio nie ma własnej aplikacji dla ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": potrzebna jest Twoja. Utwórz ją na stronie ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", wklej tutaj jej kody, a potem połącz konto. Zajmie to około dziesięciu minut."
+  ],
+  "3af18e4767c8b47e": "Co Twoje boty będą mogły robić",
+  "e82e26d27d6c26b0": [
+    "Wymaga własnej aplikacji ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", około dziesięciu minut"
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo nie potrafi jeszcze połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": ta aplikacja nie używa strony logowania."
+  ],
   "cab64f000d35c834": "Z poziomem Odczyt Twoje boty szukają i czytają, niczego nie zmieniając. Z poziomem Odczyt i zapis także tworzą, zmieniają, wysyłają i usuwają. Bot bez pełnego dostępu nadal pyta Cię przed każdym zapisem.",
   "012373527df0cce5": [
     "Yunoo samo łączy się z ",
@@ -27058,6 +27307,7 @@
   "752419dfcabfdebf": "Połączenie",
   "19136c85ca51bb7a": "Przez Composio",
   "4becd79164b1033f": "W Yunoo",
+  "25f6548bb059cb8e": "Przez Composio, z własną aplikacją",
   "e07f60e53b10008d": "Dokąd trafiają dane",
   "d79c6ae094b8088e": ["Przez serwery Composio, a potem do ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Bezpośrednio do ", { "i": 1, "v": "v" }, "."],
@@ -27081,8 +27331,169 @@
   "ddf5806c85f90128": "Niektóre aplikacje mogą się nie pojawiać, dopóki to nie zostanie naprawione.",
   "2f4b6c75c17eaf79": "Wczytywanie aplikacji…",
   "ef86ca0fbfcce9d5": ["Nie ma tu aplikacji o nazwie ", { "i": 1, "v": "v" }, "."],
+  "1169c7b1e8bea9b6": "Rozłącz…",
+  "321aabe084aaaa04": ["Rozłącz ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Dokończ w przeglądarce",
+  "fc73a1b7a81a0aa6": "Sprawdzanie w Composio, czy logowanie zostało ukończone",
+  "a93f44f6e6fec7c9": "Otwórz ponownie",
+  "0641f6cc4d790114": [
+    "Jeśli ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pokazuje błąd zamiast prosić o zgodę, prawdopodobnie Client ID lub adres powrotny jest nieprawidłowy."
+  ],
+  "7859d98da1c23347": [
+    "Composio nie udało się połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Jeśli wyrażono zgodę, prawdopodobnie Client secret jest nieprawidłowy: skopiuj go ponownie."
+  ],
+  "fc1a663e4e087467": "Nie udało się anulować logowania. Spróbuj ponownie.",
+  "a51671349f12b007": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie połączone, a żaden bot go nie otrzyma.",
+  "45195b8a23b1ce46": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie ponownie połączone.",
+  "415e00ff5ca3e018": "Logowanie nie zostało ukończone. Możesz zacząć od nowa.",
+  "7ed04d6efc9ffa8c": [
+    "Composio nie udało się połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Możesz zacząć od nowa."
+  ],
+  "272b7a16efd349d0": "Zmień kody",
+  "068e9c7ab3731e51": [
+    "Połącz ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Dodaj konto",
+  "ff36948237583c00": "Ustawienia Composio",
   "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
   "324157100f7c34d8": "Composio nie odpowiada: ta lista może być nieaktualna.",
+  "f1455034c3e1204d": "Composio nie odpowiada, więc botom niczego nie odebrano. Spróbuj ponownie.",
+  "468be410e1c5517c": "Wraz z tym kontem usuwane są też kody Twojej aplikacji. Sprawdź ponownie, co tracisz, zanim potwierdzisz.",
+  "3d546027d4f0d69c": "Boty używające tego konta się zmieniły. Sprawdź je ponownie przed potwierdzeniem.",
+  "4154e8499dba3920": "Żaden bot nie używa tego konta.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " tracą dostęp do tego konta."],
+        "many": [["names"], " tracą dostęp do tego konta."],
+        "one": [["names"], " traci dostęp do tego konta."],
+        "other": [["names"], " tracą dostęp do tego konta."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "Rozłączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "b7e8dde201437e0f": [
+    "Rozłączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "?"
+  ],
+  "5e78129986697905": [
+    "Yunoo usuwa połączenie w Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " może nadal pokazywać Composio wśród dozwolonych usług: możesz je tam usunąć."
+  ],
+  "b20aced047127771": [
+    "Wraz z ostatnim kontem ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z Composio usuwane są też kody Twojej aplikacji: aby połączyć się ponownie, trzeba będzie je wkleić."
+  ],
+  "2c98e97f51566164": ["Wklej ", ["label"]],
+  "fd421a11e5acb8cd": ["To dwa razy ten sam kod. Skopiuj ponownie ", ["label"], "."],
+  "bac1679c01072315": "Skopiowano adres",
+  "b5d0749eb7ad2c12": "Kopiuj adres",
+  "2f07cd392188697e": "Nie udało się skopiować adresu. Zaznacz go i skopiuj samodzielnie.",
+  "d6441e1cc462d5d1": [
+    "Utwórz aplikację na stronie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", w części dla deweloperów."
+  ],
+  "5122c341c754a375": "Przewodnik Composio",
+  "6c36a9077f731544": [
+    "Utwórz aplikację w portalu deweloperskim ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Otwórz portal",
+  "84a003856d4abc51": "W ustawieniach logowania wybierz „Read and write” i typ „Web App”, a potem dodaj adres powrotny Composio:",
+  "eba3e47ab958b0ed": "W jej ustawieniach dodaj adres powrotny Composio:",
+  "8d053a924a58a270": [
+    "Twoja aplikacja ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio nadal ma kody Twojej aplikacji ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": nie trzeba ich ponownie wklejać."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce wiedzieć, kto prosi o dostęp: utwórz aplikację na swoje nazwisko, a potem wklej jej kody."
+  ],
+  "712a2b7ac0c81d23": [
+    "Odczytywanie, czego wymaga ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "661549e91ca9d974": [
+    "Nie udało się odczytać, czego wymaga ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "ea82c9406afca477": "Wklej inne kody",
+  "25e09cab9ed66d30": "Skopiuj tutaj jej kody.",
+  "e8805b0a1728fd00": "Composio przechowuje te kody, aby łączyć Twoje konto. Yunoo ich nie przechowuje i żaden bot ich nie widzi.",
   "e38e344d3e6c2a50": "Wiadomości i e-mail",
   "db4e678f89a1d5d1": "Dokumenty i pliki",
   "d938f3fa5039d3b3": "Sprzedaż i klienci",
@@ -27091,8 +27502,25 @@
   "af4c0f3e47267303": "Kalendarz",
   "f5a6bc04a682471b": "AI i agenci",
   "ecb107d506998f40": "Automatyzacje",
-  "5b811fe10c8da6b8": "Jeszcze niedostępne",
-  "1f9e6d36e77cde0e": "Łączenie aplikacji z poziomu Atelier jest jeszcze w budowie.",
+  "689baf309a6fc45a": "Strona logowania się nie otworzyła",
+  "6573eecc76e8bb7a": "Przeglądarka mogła ją zablokować. Użyj opcji „Otwórz ponownie” na stronie aplikacji.",
+  "a89d430ac7d6ed44": ["Nie połączono ", ["name"]],
+  "a9a3c898a288427d": "Logowanie było już ukończone",
+  "439df7b1891176f0": "Konto jest połączone i żaden bot go nie ma.",
+  "1a9e42f5c5cf1962": "Konto jest znów połączone, a boty zachowały dostęp.",
+  "cc44173ff59dec0f": "Aplikacje są wyłączone na tym komputerze.",
+  "c56c3389a69caa51": ["Yunoo nie potrafi jeszcze połączyć ", ["name"], "."],
+  "e14751185248a7c7": [
+    "Composio nie ma już kodów Twojej aplikacji ",
+    ["name"],
+    ". Wklej je ponownie."
+  ],
+  "0187df066a7c447c": [
+    "Composio nie przyjmuje tych kodów. Skopiuj je ponownie w całości ze swojej aplikacji ",
+    ["name"],
+    "."
+  ],
+  "45632f8265e765e3": "W międzyczasie to konto połączono ponownie lub rozłączono.",
   "d7c606d24d4c2c54": "Twoje zgłoszenia: czytanie, tworzenie, komentowanie",
   "62bde3cb0ea09086": "Twoje repozytoria, pull requesty i zgłoszenia",
   "54148eccb9b2ae8a": "Zgłoszenia Twoich zespołów",
@@ -27113,7 +27541,14 @@
   "f5ee41cdeeaabead": "Odczyt plików, komponentów i stylów",
   "8aca781c3e4660eb": "Czytanie i publikowanie postów",
   "adad8a8238f9841d": "Aplikacje są wyłączone na tym komputerze: botowi można tylko odebrać dostęp.",
-  "dc3d97447a13e235": "To konto nie jest już połączone.",
+  "231eddb21fce81e1": "W międzyczasie to konto połączono ponownie lub rozłączono: nie przyznano żadnego dostępu.",
+  "d292311e2f4117b3": "Composio nie jest połączone na tym komputerze.",
+  "c26a8ece39c8f3ac": "Composio nie akceptuje Twojego klucza.",
+  "d5dc8348d3b985ee": "Twojemu kluczowi Composio brakuje uprawnienia.",
+  "6b04156c1d459bb5": "Osiągnięto limit Composio. Spróbuj ponownie później.",
+  "f0fcc9efd9f34a06": "Composio nie odpowiada. Spróbuj ponownie.",
+  "a684f31fec6cbb72": "Połączenie zostało przerwane: sprawdź swoje konta, zanim spróbujesz ponownie.",
+  "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "4b35574a296d8848": "Ten bot już nie istnieje albo nie można odczytać jego pliku.",
   "ab34f53be408bacc": "Composio nie odpowiada, więc niczego nie przyznano. Spróbuj ponownie.",
   "22d04c5f5cde5529": "Połączenie zostało przerwane: sprawdź, co mają Twoje boty.",
@@ -27818,5 +28253,123 @@
   "b6bb8608005a77a2": "Metka",
   "b7a369bd90dbb793": "Ołówek",
   "e9c653d39be29470": "Czapka",
-  "b45ee32b0cbdc39e": "Brak"
+  "b45ee32b0cbdc39e": "Brak",
+  "58ed033cca5d7eb0": "Od",
+  "b2f269b1a9b7d4af": "Do",
+  "db43238f0144b840": "DW",
+  "9f174b73369abe15": "UDW",
+  "f585fd5328ae76b1": "Temat",
+  "718a9a9a65b95543": "temat",
+  "0ddd7a5471dc6676": "załącznik",
+  "d41ded17b6e901f1": "Wiadomość",
+  "5480604f3866a658": "wiadomość",
+  "4f06608410c84593": "Tytuł",
+  "18001126ce90671c": "tytuł",
+  "94beedcdbfd2c203": "Początek",
+  "f4e7f020c66228a1": "Koniec",
+  "833fb176baa58b78": "Miejsce",
+  "b808c93e449cce89": "miejsce",
+  "5cf1a658924eef6c": "Goście",
+  "1ec95d923d911901": "goście",
+  "ddcfd82d4e70c263": "Kanał",
+  "33c0029e6b9c6202": "Treść",
+  "dfef834c53cbf927": "treść",
+  "cdac87c737cb21ef": [["bot"], " chce wysłać e-mail"],
+  "07d4b886035cc07a": [["bot"], " chce napisać wersję roboczą e-maila"],
+  "ed41afae9fddd257": [["bot"], " chce wysłać wersję roboczą e-maila"],
+  "e5e10344227aae4a": [
+    "Yunoo nie może pokazać, co zawiera ta wersja robocza ani do kogo trafi. Przeczytaj ją w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "08ff0db192c7653f": [["bot"], " chce dodać wydarzenie do kalendarza"],
+  "10903d8cfa377706": [
+    "Yunoo nie może pokazać, które to wydarzenie. Sprawdź je w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " chce wysłać wiadomość"],
+  "82b10706e303df02": [
+    "Yunoo nie może pokazać, która to strona. Sprawdź ją w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " chce dodać treść do strony"],
+  "b6d52a92a542fdf1": [["bot"], " chce odpowiedzieć na e-mail"],
+  "6391534b1c14ddaa": [
+    "Yunoo nie może pokazać rozmowy, której dotyczy odpowiedź, ani wszystkich jej uczestników. Sprawdź ją w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "9fe554634675bf95": [["bot"], " chce przekazać dalej e-mail"],
+  "7df26178a34d2050": [
+    "Yunoo nie może pokazać przekazywanego e-maila. Przeczytaj go w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "4d505b4f44d9988a": [["bot"], " chce zmienić wydarzenie w kalendarzu"],
+  "e6e3985794fe12c7": [["bot"], " chce zastąpić wydarzenie w kalendarzu"],
+  "692d264ec52d8516": [
+    "Yunoo nie może pokazać, które to wydarzenie, a to, czego nie ma na tej karcie, może zostać z niego usunięte. Sprawdź je w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "dd43de4a05f2a904": [["bot"], " chce usunąć wydarzenie z kalendarza"],
+  "c4a73b015afcdd73": [["bot"], " chce usunąć wiadomość"],
+  "de0a64b5b79b82c6": [
+    "Yunoo nie może pokazać, która to wiadomość. Sprawdź ją w ",
+    ["app"],
+    ", zanim odpowiesz."
+  ],
+  "f34145007f5c43ab": [["bot"], " chce utworzyć stronę"],
+  "eb379c989e0e6b94": "Tytuł",
+  "88d606e6d183c2e4": "tytuł",
+  "28706793daa5ccb3": [["bot"], " chce opublikować komentarz"],
+  "b8f916164f59c1a5": "Komentarz",
+  "bebf2755903b912a": "(pusta lista)",
+  "26c0809759cb684f": [["app"], ", konto ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", konto ", ["account"], ", numer ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", z ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", konto ", ["account"]],
+  "5a1ba0c7748380e1": [["asker"], " prosi o to ", ["bot"], "."],
+  "658488e8518e3a5f": [["asker"], " stoi za tą prośbą."],
+  "848d19102656c534": [["asker"], " nie może pisać z użyciem tego konta."],
+  "75a12c77d87272b3": [["asker"], " nie może czytać tego konta."],
+  "48809f3d1e36e7f9": "Odmów",
+  "db0f11e47810189c": "Zezwól",
+  "b615f2cdc2b7e239": "Wyślij",
+  "0cf5e40a5215b300": "Tylko dla tego e-maila.",
+  "3d96802a6b2b11a7": "Tylko dla tej wiadomości.",
+  "d4008fb9aa5f9e34": "Tylko dla tego wywołania.",
+  "b67625a776b2c185": ["Wysłane puste: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " chce użyć „", ["tool"], "”"],
+  "85067ce1fde1c594": ["Pozostawione puste: ", ["names"]],
+  "0981421ee7f42042": "niewidoczny znak",
+  "aaff29fb43963845": "podział wiersza",
+  "4e6638f85d253173": "tabulator",
+  "f7e7b05e22ab6943": ["Pozwolić ", ["bot"], " używać ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tekst skrócony: jeszcze ", ["hidden"], " znak."],
+        "few": ["Tekst skrócony: jeszcze ", ["hidden"], " znaki."],
+        "many": ["Tekst skrócony: jeszcze ", ["hidden"], " znaków."],
+        "other": ["Tekst skrócony: jeszcze ", ["hidden"], " znaku."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Pokaż mniej: ", ["field"]],
+  "0f9d046324b36603": ["Pokaż całość: ", ["field"]],
+  "6bc7d41e095831d3": "Pokaż całość",
+  "75e87e457829b007": "Litera w tym adresie przypomina inną: to może nie być właściwa osoba. Jest pokazana ze swoim kodem.",
+  "737fa84a6424c2e6": "Wysyłane do aplikacji także to, jej własnymi słowami",
+  "8d5d552617fb2d40": [
+    "Yunoo nie może stwierdzić z pewnością, którego z twoich kont ",
+    ["app"],
+    " to używa."
+  ],
+  "5e66bd513bb7d3f9": "Wysyłane do aplikacji, jej własnymi słowami",
+  "17861e61f88936a8": "Nic nie zostało wysłane: to, co pokazywała karta, nie jest już aktualne."
 }

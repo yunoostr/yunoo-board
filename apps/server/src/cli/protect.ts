@@ -8,11 +8,12 @@ import { compareSemverVersions } from "@yunoo/shared/semver";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import { Command, Flag, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
 
@@ -32,6 +33,12 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
+import {
+  GITHUB_KEYS_FILE,
+  GITHUB_NOT_ASKED,
+  makeGitHubKeys,
+  signOutOfGitHub,
+} from "../protect/BotGitHub.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
 import {
   BOT_ASIDES_SCRIPT,
@@ -43,7 +50,8 @@ import {
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import { loginCommand } from "./protectLogin.ts";
+import { confirm } from "./confirm.ts";
+import { loginCommand, logoutCommand } from "./protectLogin.ts";
 
 const userError = (userMessage: string) =>
   new CliError.UserError({ cause: userMessage, userMessage });
@@ -171,6 +179,15 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
 
 type OwnerFiles = Effect.Success<ReturnType<typeof ownerFiles>>;
 
+/** A file's text, `null` when there is none, nothing when it is there and can't be read. */
+const savedText = Effect.fn("cli.protect.savedText")(function* (files: OwnerFiles, file: string) {
+  const path = yield* Path.Path;
+  const text = yield* files.read(file);
+  if (Option.isSome(text)) return text;
+  const there = (yield* files.list(path.dirname(file))).includes(path.basename(file));
+  return there ? Option.none() : Option.some(null);
+});
+
 /**
  * What to say of the bots before turning protection on: `blocked`, those that won't start under
  * it, and `leftOut`, the settings of their providers they go without. And each bot's name and
@@ -183,13 +200,6 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
   const path = yield* Path.Path;
   const bots = [];
   const unread: Array<string> = [];
-  /** A file's text, `null` when there is none, nothing when it is there and can't be read. */
-  const saved = Effect.fnUntraced(function* (file: string) {
-    const text = yield* files.read(file);
-    if (Option.isSome(text)) return text;
-    const there = (yield* files.list(path.dirname(file))).includes(path.basename(file));
-    return there ? Option.none() : Option.some(null);
-  });
   for (const id of (yield* files.list(dirs.bots)).toSorted()) {
     if (!isBotId(id)) continue;
     const profile = yield* files.read(path.join(dirs.bots, id, "bot.json"));
@@ -198,7 +208,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
     const { name } = yield* decodeBotName(profile.value).pipe(
       Effect.orElseSucceed(() => ({ name: id })),
     );
-    const text = yield* saved(path.join(dirs.state, "bot-settings", `${id}.json`));
+    const text = yield* savedText(files, path.join(dirs.state, "bot-settings", `${id}.json`));
     // Without settings a bot runs on the default model, as the server has it.
     const model = yield* Effect.fromOption(text).pipe(
       Effect.flatMap((json) =>
@@ -212,7 +222,7 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
     else unread.push(name);
   }
   const settings = yield* Effect.fromOption(
-    yield* saved(path.join(dirs.state, "settings.json")),
+    yield* savedText(files, path.join(dirs.state, "settings.json")),
   ).pipe(
     Effect.flatMap((json) => decodeSettings(json ?? "{}")),
     Effect.option,
@@ -337,10 +347,38 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
 });
 
+/**
+ * Takes the bots' GitHub key back before their account goes, and says at once how it went: what
+ * follows may fail. Whether their account has no key any more.
+ */
+const leaveGitHub = Effect.fn("cli.protect.leaveGitHub")(function* (
+  files: OwnerFiles,
+  dirs: Target["dirs"],
+) {
+  const path = yield* Path.Path;
+  const runner = yield* ProcessRunner.make();
+  if (!(yield* botsAccountExists(runner))) return false;
+  const file = Option.map(dirs, ({ state }) => path.join(state, GITHUB_KEYS_FILE));
+  const keys = makeGitHubKeys({
+    read: Effect.fromOption(file).pipe(
+      Effect.flatMap((name) => savedText(files, name)),
+      Effect.flatMap(Effect.fromOption),
+      Effect.provideService(Path.Path, path),
+    ),
+    write: (text) =>
+      Effect.fromOption(file).pipe(Effect.flatMap((name) => files.write(name, text))),
+  });
+  const said = yield* signOutOfGitHub(runner, BOTS_ACCOUNT, keys).pipe(
+    Effect.provide(FetchHttpClient.layer),
+  );
+  yield* Console.log(Option.getOrElse(said, () => GITHUB_NOT_ASKED));
+  return Option.isSome(said);
+});
+
 /** Runs the root script once. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
-  action: "on" | "off" | "count",
+  action: "on" | "off" | "check" | "count",
   owner: string,
   /** `delete` for off, the folder of agents to install for on. */
   extra = "",
@@ -439,6 +477,16 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         if (works && Option.isSome(version)) {
           signedIn.push(`${BOTS_AGENT_NAMES[agent]} ${SIGN_IN_TEXT[yield* signIns.state(agent)]}`);
         }
+      }
+      if (works) {
+        const { signIn, login } = yield* signIns.gitHub;
+        signedIn.push(
+          signIn === "connected"
+            ? `GitHub connected as ${login}`
+            : signIn === "unknown"
+              ? "GitHub unknown (it did not answer, or GitHub CLI is missing)"
+              : `GitHub ${SIGN_IN_TEXT[signIn]}`,
+        );
       }
       yield* Console.log(
         [
@@ -545,27 +593,56 @@ export const protectCommand = Command.make("protect", {
             );
           }
           yield* Console.log(report.join("\n"));
-          const erase = yield* Prompt.run(
-            Prompt.Confirm({ message: "Erase it anyway?", initial: false }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const erase = yield* confirm("Erase it anyway?", false);
           if (!erase) return yield* Console.log("Nothing changed.");
         }
       }
       if (flags.off) {
+        const before = Option.isSome(stateFile)
+          ? yield* files.read(stateFile.value)
+          : Option.none<string>();
+        const stillOn = (error: CliError.UserError) =>
+          Option.isSome(before)
+            ? userError(
+                `${error.userMessage}\nProtection is still on. Run this again to turn it off.`,
+              )
+            : error;
+        // The password first, with what would refuse to go on: until then nothing changes.
+        yield* runAsRoot(target.root, "check", target.owner).pipe(Effect.mapError(stillOn));
         // The server stops sending bots to the account before the account goes.
         if (Option.isSome(stateFile) && Option.isSome(offFile)) {
-          const text = yield* files.read(stateFile.value);
           // Without it, a chat set aside later still comes back, only apart.
-          if (Option.isSome(text)) {
-            yield* files.write(offFile.value, text.value).pipe(Effect.ignore);
+          if (Option.isSome(before)) {
+            yield* files.write(offFile.value, before.value).pipe(Effect.ignore);
           }
           yield* files.remove(stateFile.value);
         }
-        const out = yield* runAsRoot(
-          target.root,
-          "off",
-          target.owner,
-          flags.delete ? "delete" : "",
+        // An off that stops while the account is still there leaves protection on, as it was.
+        let restored = false;
+        const restore = Effect.gen(function* () {
+          if (Option.isNone(before) || Option.isNone(stateFile) || Option.isNone(offFile)) return;
+          if (!(yield* botsAccountExists(yield* ProcessRunner.make()))) return;
+          yield* files.write(stateFile.value, before.value);
+          restored = true;
+          yield* files.remove(offFile.value).pipe(Effect.ignore);
+        }).pipe(Effect.ignore);
+        let hasLeftGitHub = false;
+        const out = yield* Effect.gen(function* () {
+          // What GitHub answers never stops it.
+          hasLeftGitHub = yield* leaveGitHub(files, target.dirs);
+          return yield* runAsRoot(target.root, "off", target.owner, flags.delete ? "delete" : "");
+        }).pipe(
+          Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : restore)),
+          Effect.mapError((error) => {
+            const next = restored
+              ? stillOn(error)
+              : userError(`${error.userMessage}\nRun this again to finish turning protection off.`);
+            return hasLeftGitHub
+              ? userError(
+                  `${next.userMessage}\nThe bots are already signed out of GitHub, as said above.`,
+                )
+              : next;
+          }),
         );
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
         const lost = [...out.matchAll(/^lost=(.+)$/gm)].map((match) => match[1]!);
@@ -624,9 +701,7 @@ export const protectCommand = Command.make("protect", {
       if (report.blocked.length > 0) {
         yield* Console.log(report.blocked.join("\n"));
         if (!flags.yes && process.stdin.isTTY && process.stdout.isTTY) {
-          const goesOn = yield* Prompt.run(
-            Prompt.Confirm({ message: "Turn protection on anyway?", initial: true }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const goesOn = yield* confirm("Turn protection on anyway?", true);
           if (!goesOn) return yield* Console.log("Nothing changed.");
         }
       }
@@ -687,6 +762,11 @@ export const protectCommand = Command.make("protect", {
           `  ${BOTS_AGENT_NAMES[agent].padEnd(13)}yunoo protect login ${agent}${note === "" ? "" : ` (${note})`}`,
         );
       }
+      if ((yield* signIns.gitHub).signIn !== "connected") {
+        logins.push(
+          `  ${"GitHub".padEnd(13)}yunoo protect login github (to push, fetch and follow pull requests)`,
+        );
+      }
       yield* Console.log(
         [
           `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
@@ -697,15 +777,17 @@ export const protectCommand = Command.make("protect", {
               ]),
           `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
           ...(logins.length === 0
-            ? ["The bots are still signed in to Claude Code and Codex, with their own sign-in."]
+            ? [
+                "The bots are still signed in to Claude Code, Codex and GitHub, with their own sign-in.",
+              ]
             : [
                 "",
-                `Log your bots in${target.root ? `, as ${target.owner}` : ""}, one agent at a time:`,
+                `Log your bots in${target.root ? `, as ${target.owner}` : ""}, one at a time:`,
                 ...logins,
               ]),
         ].join("\n"),
       );
     }),
   ),
-  Command.withSubcommands([statusCommand, loginCommand]),
+  Command.withSubcommands([statusCommand, loginCommand, logoutCommand]),
 );

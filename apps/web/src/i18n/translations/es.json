@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Iniciar agente",
   "c3190af064a382a4": "Detenido por el usuario",
   "0d152217ba893473": "Detenido por el proveedor",
+  "f06ea865c020f48e": "El trabajo se detuvo porque el servidor se reinició.",
+  "dbb799c3a90dca4a": "El trabajo se detuvo porque el servidor se apagó.",
   "85d9772349b69d25": "Conectando",
   "24356fad345e8d70": "Contando objetos",
   "e737c118a8c08369": "Recibiendo objetos",
@@ -2961,6 +2963,8 @@
   "4f334daae8d6f5fd": "Este navegador no puede recibir la transmisión WebRTC del dispositivo.",
   "f1b60a28c714227b": "Este navegador no puede decodificar la transmisión de Android (WebCodecs no disponible).",
   "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
+  "b23b0ab12fb065a9": "Esta pregunta ya se ha respondido.",
+  "bf4ef3248071d711": "Esta pregunta ya no espera respuesta.",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
   "43f8b64a91308514": "URL de Git",
@@ -3900,6 +3904,9 @@
   "e2927f34730718d0": "Interrupción solicitada",
   "bd4f319919f61b8c": "Ejecución interrumpida",
   "499d4cb718be8538": "Límite de uso alcanzado",
+  "100183e87c4804c4": "Error al preparar el espacio de trabajo",
+  "1924d4ae441eeda0": "Entrega de la respuesta sin confirmar",
+  "8f902cf4bcc79908": "Trabajo reanudado",
   "257edec5a125ff6e": "Error del proveedor",
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
@@ -8919,6 +8926,14 @@
   "4f30e398c456ae43": "Ningún ordenador está conectado.",
   "e33cc030fe668516": "Leyendo los skills…",
   "60a6f1be00413083": "Sus apps",
+  "53f324024adc06ba": "Las demás apps",
+  "e438d87b5c0da7e0": [["name"], " aún no tiene ninguna app."],
+  "ee545dc4dbc139dc": "Leyendo sus apps…",
+  "baa01b147265cdc2": "No se pudieron leer sus apps.",
+  "642d75aa46baf053": "Es posible que esta lista no esté actualizada.",
+  "a5c6881995ca1395": "Este dispositivo no tiene permiso para ver las apps de sus bots.",
+  "58bd53673434bd5b": "Apps",
+  "bf6fa5fc1e152264": "Dar una app",
   "e22e8a1dda9750b8": "Todavía no hay ningún skill en esta máquina.",
   "8226de43090dfb4c": "Ningún skill coincide.",
   "dbd3ef8b36ad1390": "Resultados",
@@ -11605,13 +11620,6 @@
   "d50f50f996a58cfc": "Lupa",
   "22bce906cfb793b2": "Nuevo bot",
   "72cf0ab29a45c884": "error desconocido",
-  "4cd18deed3a01f36": [
-    "El bot se creó, pero no se pudo añadir la skill ",
-    ["skill"],
-    ": ",
-    ["reason"],
-    ". Abre el bot para añadirla."
-  ],
   "86b415033575912d": "No se pudo crear.",
   "712210c2da0cba5e": "Tu primer bot",
   "a611745974723093": ["No puedes crear bots en ", ["environment"], "."],
@@ -11627,11 +11635,53 @@
   "c2c167358f4f235e": "Crear el bot",
   "12e31d2d0bf2d466": ["Crear ", ["name"]],
   "15803be23a4fc975": "Nuevo bot",
-  "714ce74e38454800": "Un nombre y un rol. Yunoo sugiere el personaje, puedes cambiarlo.",
-  "882899ce03a4baa3": "Rol",
+  "5ae89ef9f46cbcc1": "Su forma",
+  "2ead875d3f75b2fc": "Su color",
+  "784c52efde7ff425": [["color"], ", ya lo lleva ", ["bots"]],
+  "bcbe3b62ac5463d6": "Su accesorio",
+  "557513842d9ea405": "En reposo",
+  "86663e37c3052cb8": "Trabaja",
+  "2402174e24f9b4b8": "Espera",
+  "d9a648c13fe02771": "Terminado",
+  "e8c2f5ef6d200f7c": "Error",
+  "f70196626c356fc6": "Este archivo no se puede leer como imagen. Elige una imagen PNG, JPEG o WebP.",
+  "e9cb1b4bf87bf05b": "Foto importada",
+  "5efce82ab3b4bd5c": [["bot"], " se creó sin su foto"],
+  "c257733f3f2367e8": [["bot"], " se creó sin la skill ", ["skill"]],
+  "8096494f881b8dc7": "Por ejemplo: experto en SEO",
+  "b003c7aaa7d9cc40": "Ver sus estados de ánimo",
+  "eddae624c2e82f98": "Importar una foto",
+  "2eccbe7e23b8cee9": "Ponle un nombre y un rol, y luego elige su cara.",
+  "d32f7558cb7a7910": "Su rol",
+  "aae266e082dc11df": "Junto a tu equipo",
+  "b0ad61f8425cc096": "Al azar",
+  "11a2eef5a8333f19": "Quitar la foto",
+  "c8b6c7ca81ee7d34": "Redonda",
+  "52da9a8983508ef9": "Gota",
+  "34d3f1ee989c0285": "Orejas",
+  "120a52be17038172": "Mano",
+  "30082544e4a19e8f": "Coletas",
+  "9620291fff8b8049": "Flor",
+  "e1d99526bbf15817": "Cojín",
+  "2bcf7f3b8eaad58e": "Pulgar",
+  "6b26a7a234c51d93": "Cielo",
+  "7f05b5a1a24b1a27": "Laguna",
+  "bdd6803c306fc431": "Mandarina",
+  "ab40b171b4116b6f": "Rosa",
+  "999952dc4d91d466": "Violeta",
+  "53bcd94d25d18606": "Prado",
+  "50d7b857e4735089": "Coral",
+  "c5014b86cce31a6b": "Tiza",
+  "cf766a60fd711ea9": "Limón",
+  "369f2a5a5db6d603": "Anís",
+  "f7e84e462521d51e": "Menta",
+  "a09aa39e1b788039": "Lila",
+  "448fdfcbddee88fa": "Melocotón",
+  "4c633cc33f458239": "Tierra",
+  "d19a0c655fe3a76a": "Índigo",
+  "dfc1bee56ac11a66": "Pizarra",
   "cc5d2f5ce8ee576e": "Entorno",
   "b0cbc9acb4698e63": "Color",
-  "468771be00d576b1": "Accesorio",
   "70a7c9b4643e082b": "Buscar un bot",
   "c2ef4a183defd679": ["Bots: ", ["names"]],
   "ecb78de0a1d317b6": "Ningún bot",
@@ -11703,7 +11753,93 @@
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", no por ti"],
   "f09166916b051c7d": ["Abrir la tarea de ", ["name"]],
   "6f850a2d501c9b19": "Abrir el hilo vinculado",
-  "cc955b466c8bc687": ["Esperando la respuesta de ", ["name"]],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "No quedan respuestas por esperar",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de ", ["total"], " respuestas"],
+        "other": [["count"], " de ", ["total"], " respuestas"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " respuesta esperada"], "other": [["count"], " respuestas esperadas"] }
+    ]
+  ],
+  "ca1617e803595643": "Espera de los bots",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " te necesita"], "other": [["names"], " te necesitan"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Espero a ", ["names"]],
+  "5db288e4fb08ece9": ["Espero a ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["Todavía espero a ", ["names"]],
+  "ee72ee04b1719f6c": ["Todavía espero a ", ["count"], " bots"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falta ", ["count"], " respuesta más"],
+        "other": ["Faltan ", ["count"], " respuestas más"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot más respondió"], "other": [["count"], " bots más respondieron"] }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " petición más"], "other": [["count"], " peticiones más"] }
+    ]
+  ],
+  "07b62455020483b0": "Se detuvo antes de responder",
+  "3ba515343c0e5a36": "Esta tarea se cerró antes de una respuesta",
+  "17f925b37b929c9f": "Espera tu aprobación",
+  "4e6eeb790936d49e": "Te hace una pregunta",
+  "9bb3271397ec7649": ["Empieza pronto: ", ["subject"]],
+  "91cbb611f89667db": "Su tarea terminó sin respuesta",
+  "14b0d64e6a8b8f26": "El texto de esta respuesta ya no está disponible",
+  "ec282b0a7e659c72": ["Pregunté a ", ["count"], " bots"],
+  "555e91a8f6abe251": ["Pregunté a ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots respondieron"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " respondió"], "other": [["names"], " respondieron"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots no respondieron"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " no respondió"], "other": [["names"], " no respondieron"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " de ", ["count"], " peticiones recibieron respuesta"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " respondió, pero no ", ["silent"]],
+        "other": [["names"], " respondieron, pero no ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Proyecto ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",
@@ -11758,7 +11894,7 @@
   "071b8c1c6ac06f60": "Envía un mensaje para rechazar y redirigir al agente",
   "a3bbbf319e38df99": "Elige una opción de arriba",
   "f0974c4ebb196184": "Escribe tu respuesta",
-  "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
+  "6537e5361e1a3b8b": "O responde con tus propias palabras",
   "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
@@ -12643,6 +12779,17 @@
   "3156457de567e2e3": "Velocidad de lectura en voz alta",
   "88e63f144acff25e": "Dejar de leer",
   "912fdb97fe4427d7": "Cancelar la generación de voz",
+  "49c0b3dbdb117aa1": "Texto",
+  "51e81f3498050b5e": "Documento",
+  "d11e7e7945d53843": "Hoja de cálculo",
+  "d9ee6bc55737dc8f": "Presentación",
+  "19a62b09a683d309": "Imagen",
+  "eade691ca9025c33": "Archivo",
+  "b81295fea9233ab2": "Vídeo",
+  "49e6829e0b44c180": "Audio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Página web",
+  "b2eb9d6b9208a206": "Archivo comprimido",
   "6f0e108a57a89d78": "Pull requests no disponibles",
   "3f647270f681ba63": "Actualiza el servidor de Yunoo de este entorno para explorar pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues no disponibles",
@@ -12756,6 +12903,9 @@
   "78807d2cfb173b59": "Automatizaciones",
   "3077560fdab78024": "Gestionar tareas programadas",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
+  "6c21fae5090b910a": "comprobaciones superadas",
+  "f68f4552c9fb80dc": "comprobaciones fallidas",
+  "a06eaf5986e223f2": "comprobaciones en curso",
   "381a989d1c911bf6": ["Editar ", ["title"]],
   "c45431083208136c": ["Ejecutar ", ["title"], " ahora"],
   "f5c63577e3b049cb": ["Pausar ", ["title"]],
@@ -12885,6 +13035,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Revisar ", ["title"]],
+  "0082887708dcd391": "Revisar",
+  "1b641f2cae80d86a": "Abrir",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -13202,6 +13355,23 @@
   "2e428efbedf8ca48": "Turno anterior",
   "97997b64983b4f64": "Turno siguiente",
   "570979af44ad1b2d": "Mensaje del usuario",
+  "8127882f7c3499e4": "No se pudo preparar el espacio de trabajo.",
+  "ccfe28d433fd45e1": "El agente no recibió el mensaje.",
+  "b150e1209f088631": "Yunoo no pudo confirmar tu respuesta.",
+  "352659bd08f0e96c": "Es posible que no haya llegado al agente. Si el trabajo sigue bloqueado, detenlo y da tu respuesta en un mensaje.",
+  "cee8f362dea21749": "Es posible que el agente ya haya recibido el mensaje. Comprueba qué está hecho antes de volver a pedirlo.",
+  "9eed48a3c839f614": "Lo anterior se conserva.",
+  "270eda326d025891": "El agente no pudo iniciarse.",
+  "3d2c6947e78e3511": "El mensaje es demasiado largo.",
+  "dcc491762da46352": "El agente no lo recibió. Acórtalo y vuelve a enviarlo.",
+  "14c0cbb3e2ce388d": "Es posible que algunas acciones ya se hayan realizado: compruébalas antes de volver a pedirlo.",
+  "00cf11df248a5b30": "El trabajo se detuvo por un error.",
+  "a5f7dd80d97fed26": "Lo anterior se conserva. Es posible que algunas acciones ya se hayan realizado: compruébalas antes de volver a pedirlo.",
+  "a26bb6198c530a8c": "Se produjo un error durante el trabajo.",
+  "16a2f951f7665fe3": "Trabajo detenido a petición tuya",
+  "3ff74838baf5ae82": "Trabajo detenido por el proveedor",
+  "589434ff20ec4bc5": "Trabajo detenido antes de empezar",
+  "e4f46012f240c38b": "Trabajo detenido",
   "f7e17fa98210e03d": "Suelta archivos para adjuntarlos",
   "05d9e1b5134052c8": "Desplazarse al final",
   "c9abb1f1d73b02f5": "Aprobación de comando",
@@ -13215,6 +13385,7 @@
   "bc19acf16bc1916c": "Solicitud de acceso de app",
   "9c65d76ca030950f": "Esperando aprobación",
   "b7419ed1c775db7e": "El proceso del proveedor ya no existe. Interrumpe o reinicia la ejecución para responder.",
+  "eaf3beb8101eccd9": "Nada seleccionado",
   "d7dd8bda8962c48f": "Texto pegado",
   "799ec087e40f686e": "Archivo",
   "070389481f9e36c9": "Enviando adjunto",
@@ -13348,6 +13519,8 @@
     }
   ],
   "91aadfc843c600de": "Verificar cuenta de Google",
+  "a6d47df469ab9603": "Ocultar el detalle",
+  "9f633753d8a31220": "Ver el detalle",
   "a2aaca7ff8310186": "Abrir chat",
   "3a02a2fef4bc8115": "Actividad",
   "2e3883e61e916493": "imagen",
@@ -14228,6 +14401,9 @@
   "17152036324b3d69": "No se pudo cargar el archivo. Vuelve a intentarlo.",
   "844e7289a3f27db4": "No se pudo guardar el archivo",
   "6c987c36a20ce867": "Vuelve a intentarlo.",
+  "6f86d724a774c65b": "Este dispositivo no tiene permiso para leer archivos",
+  "9f6c627aabca2197": "Archivo no encontrado",
+  "dd1a34acb69c9739": "Está fuera del proyecto, por lo que no se puede abrir desde aquí",
   "e274c08be3f8a92b": "No se puede cargar el audio.",
   "54e576947cb7f528": "No se puede cargar el vídeo.",
   "516b62bc2668a2d5": "Adjunto",
@@ -14265,6 +14441,7 @@
   "f1b86aebe2e914c8": "La vista previa de este archivo tardó demasiado. Ciérralo y vuelve a intentarlo.",
   "2b332e4dfe7a1c02": "No se pudo cargar el visor de archivos. Ciérralo y vuelve a intentarlo.",
   "083d5ea0ddfdc86c": "No se pudo leer este archivo.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Dentro de un archivo comprimido solo se pueden abrir texto UTF-8 e imágenes.",
   "2bee8f4618e777e8": "Volver al archivo comprimido",
   "f22992613247c387": "Carpeta superior",
@@ -18400,12 +18577,12 @@
   "784b49560c5d717d": "Aún no hay proyectos",
   "7dba2e8402ab1450": "Añadir carpeta…",
   "80401603a8db0099": "La imagen supera los 2 MB.",
-  "b1d30b485dc7fa69": "Imagen",
-  "5fdaf53e4581dd63": "Un personaje integrado o tu propia imagen.",
-  "34f7c634da0c8b1b": "Personajes",
-  "247268b9a94fcd32": "Subir imagen",
-  "744276ad953bc878": "Personaje",
-  "4ee715e23769da8b": "Cambiar el rol conserva este personaje.",
+  "18cbbfcdac8c0c40": "Ajustes del bot",
+  "233ea7dacf431bb0": ["Editar el aspecto de ", ["name"]],
+  "9ac9c5272035fcbd": "Solo cambia su cara, no su rol, sus instrucciones ni sus hilos.",
+  "e2323a46795a45e4": "No se pudo guardar. No ha cambiado nada.",
+  "418b319790539d66": "Aspecto",
+  "b37b2f8c74a190df": "Su forma, su color y su accesorio, o una foto.",
   "293ec09a36549ea3": "Modelo y esfuerzo para el chat principal del bot y sus nuevas tareas.",
   "147afff1a6eba96e": "Claude, Codex y OhMyPi no están configurados.",
   "385b8dd75c6d4c5d": "Cuánto puede hacer el bot sin preguntar.",
@@ -20208,7 +20385,7 @@
   "95afbf76479b6ceb": "Los agentes acceden a los servidores MCP HTTP a través de Yunoo, que inicia sesión en ellos y mantiene la sesión fuera de la configuración del agente. Los servidores con sesión iniciada en otro lugar vuelven a iniciarla aquí. Los hilos abiertos cambian cuando su agente se reinicia.",
   "889c35cc22f62748": "Pasarela MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
-  "988ddba91e972876": "Muestra en el Atelier las apps que sus bots pueden usar, junto a sus skills, y permite conectar Composio. Aún en construcción: todavía no se pueden conectar apps nuevas desde ahí. Si se desactiva, los bots pierden las herramientas de apps y la clave de Composio sigue guardada.",
+  "6ae92c50fe76f20d": "Muestra en el Atelier las apps que sus bots pueden usar, junto a sus skills, y permite conectarlas mediante Composio. Aún en construcción. Si se desactiva, los bots pierden las herramientas de apps y la clave de Composio sigue guardada.",
   "587287703ea1df84": "Apps en el Atelier",
   "812caeae93029258": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de Yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
@@ -25141,6 +25318,7 @@
   "4f28246a9b6ab1cd": "Y también crear, modificar, enviar y eliminar",
   "b87887f78a0ff8b4": "Retirar",
   "5909f13f3ca851ea": "No se puede leer su archivo: sin acceso hasta que se repare",
+  "5cf6311742b2c683": "Inicie sesión con la misma cuenta: sus bots conservan su acceso.",
   "1b1515bee7b9b9fd": "Esta cuenta pide iniciar sesión de nuevo: hasta entonces, ningún bot puede usarla.",
   "7f10f258730cb2e6": "Esta cuenta se desconectó: ningún bot puede usarla.",
   "44e00ea6bb6adace": [
@@ -25236,6 +25414,37 @@
   "d9bbae9c095891a3": "Comprobar la conexión",
   "fc761c897452637a": "Lo que pueden hacer sus bots",
   "62c129c37a743b9e": "Escribir",
+  "51b3fb5e9bc904a2": "Antes de conectar",
+  "4f7ed62079e62bf4": [
+    "Composio no tiene una app propia para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": necesita la suya. La crea en el sitio de ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", pega aquí sus códigos y luego conecta su cuenta. Calcule unos diez minutos."
+  ],
+  "3af18e4767c8b47e": "Lo que sus bots podrán hacer",
+  "e82e26d27d6c26b0": [
+    "Requiere su propia app de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", unos diez minutos"
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo todavía no puede conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": no usa una página de inicio de sesión."
+  ],
   "cab64f000d35c834": "Con Leer, sus bots buscan y leen, sin cambiar nada. Con Leer y escribir, también crean, modifican, envían y eliminan. Un bot que no tiene acceso completo le sigue preguntando antes de cada escritura.",
   "012373527df0cce5": [
     "Yunoo conecta ",
@@ -25245,6 +25454,7 @@
   "752419dfcabfdebf": "Conexión",
   "19136c85ca51bb7a": "A través de Composio",
   "4becd79164b1033f": "En Yunoo",
+  "25f6548bb059cb8e": "A través de Composio, con su propia app",
   "e07f60e53b10008d": "Por dónde pasan los datos",
   "d79c6ae094b8088e": ["Por los servidores de Composio y luego a ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Directamente a ", { "i": 1, "v": "v" }, "."],
@@ -25268,8 +25478,167 @@
   "ddf5806c85f90128": "Es posible que algunas de sus apps no aparezcan hasta que se solucione.",
   "2f4b6c75c17eaf79": "Leyendo sus apps…",
   "ef86ca0fbfcce9d5": ["Aquí no hay ninguna app llamada ", { "i": 1, "v": "v" }, "."],
+  "1169c7b1e8bea9b6": "Desconectar…",
+  "321aabe084aaaa04": ["Desconectar ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Termine en su navegador",
+  "fc73a1b7a81a0aa6": "Preguntando a Composio si ha terminado",
+  "a93f44f6e6fec7c9": "Volver a abrir",
+  "0641f6cc4d790114": [
+    "Si ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " muestra un error en lugar de pedir su autorización, probablemente el Client ID o la dirección de retorno sean incorrectos."
+  ],
+  "7859d98da1c23347": [
+    "Composio no pudo conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Si dio su autorización, probablemente el Client secret sea incorrecto: vuelva a copiarlo."
+  ],
+  "fc1a663e4e087467": "No se pudo cancelar el inicio de sesión. Inténtelo de nuevo.",
+  "a51671349f12b007": "Cancelado, pero Composio no respondió: si aun así termina en su navegador, la cuenta quedará conectada y ningún bot la tendrá.",
+  "45195b8a23b1ce46": "Cancelado, pero Composio no respondió: si aun así termina en su navegador, la cuenta volverá a conectarse.",
+  "415e00ff5ca3e018": "El inicio de sesión no se terminó. Puede empezar de nuevo.",
+  "7ed04d6efc9ffa8c": [
+    "Composio no pudo conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Puede empezar de nuevo."
+  ],
+  "272b7a16efd349d0": "Cambiar los códigos",
+  "068e9c7ab3731e51": [
+    "Conectar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Añadir una cuenta",
+  "ff36948237583c00": "Ajustes de Composio",
   "1eb7a1558fd1087c": "Se alcanzó el límite de Composio: es posible que esta lista no esté actualizada.",
   "324157100f7c34d8": "Composio no responde: es posible que esta lista no esté actualizada.",
+  "f1455034c3e1204d": "Composio no responde, así que no se ha retirado nada a sus bots. Inténtelo de nuevo.",
+  "468be410e1c5517c": "Con esta cuenta también se eliminan los códigos de su app. Revise de nuevo lo que pierde antes de confirmar.",
+  "3d546027d4f0d69c": "Los bots que usan esta cuenta han cambiado. Revíselos de nuevo antes de confirmar.",
+  "4154e8499dba3920": "Ningún bot usa esta cuenta.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " pierde el acceso a esta cuenta."],
+        "other": [["names"], " pierden el acceso a esta cuenta."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "¿Desconectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "b7e8dde201437e0f": [
+    "¿Desconectar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "?"
+  ],
+  "5e78129986697905": [
+    "Yunoo elimina la conexión en Composio. Es posible que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " siga mostrando Composio entre los servicios que autorizó: puede quitarlo allí."
+  ],
+  "b20aced047127771": [
+    "Con su última cuenta de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " también se eliminan de Composio los códigos de su app: tendrá que pegarlos para volver a conectar."
+  ],
+  "2c98e97f51566164": ["Pegue el ", ["label"]],
+  "fd421a11e5acb8cd": ["Es el mismo código dos veces. Vuelva a copiar el ", ["label"], "."],
+  "bac1679c01072315": "Dirección copiada",
+  "b5d0749eb7ad2c12": "Copiar la dirección",
+  "2f07cd392188697e": "No se pudo copiar la dirección. Selecciónela y cópiela usted.",
+  "d6441e1cc462d5d1": [
+    "Cree una app en el sitio de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", en la sección para desarrolladores."
+  ],
+  "5122c341c754a375": "Guía de Composio",
+  "6c36a9077f731544": [
+    "Cree una app en el portal para desarrolladores de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "e514331308b840d2": "Abrir el portal",
+  "84a003856d4abc51": "En sus ajustes de inicio de sesión, elija «Read and write» y el tipo «Web App», y añada la dirección de retorno de Composio:",
+  "eba3e47ab958b0ed": "En sus ajustes, añada la dirección de retorno de Composio:",
+  "8d053a924a58a270": [
+    "Su app de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio aún tiene los códigos de su app de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": no necesita volver a pegarlos."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere saber quién pide acceso: cree una app a su nombre y pegue sus códigos."
+  ],
+  "712a2b7ac0c81d23": [
+    "Leyendo lo que pide ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "661549e91ca9d974": [
+    "No se pudo leer lo que pide ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "ea82c9406afca477": "Pegar otros códigos",
+  "25e09cab9ed66d30": "Copie aquí sus códigos.",
+  "e8805b0a1728fd00": "Composio guarda estos códigos para conectar su cuenta. Yunoo no los guarda y ningún bot los ve.",
   "e38e344d3e6c2a50": "Mensajes y correo",
   "db4e678f89a1d5d1": "Documentos y archivos",
   "d938f3fa5039d3b3": "Ventas y clientes",
@@ -25278,8 +25647,25 @@
   "af4c0f3e47267303": "Calendario",
   "f5a6bc04a682471b": "IA y agentes",
   "ecb107d506998f40": "Automatizaciones",
-  "5b811fe10c8da6b8": "Aún no disponible",
-  "1f9e6d36e77cde0e": "La conexión de apps desde el Atelier aún está en construcción.",
+  "689baf309a6fc45a": "La página de inicio de sesión no se abrió",
+  "6573eecc76e8bb7a": "Es posible que su navegador la haya bloqueado. Use «Volver a abrir» en la página de la app.",
+  "a89d430ac7d6ed44": ["No se conectó ", ["name"]],
+  "a9a3c898a288427d": "Ya había terminado de iniciar sesión",
+  "439df7b1891176f0": "La cuenta está conectada y ningún bot la tiene.",
+  "1a9e42f5c5cf1962": "La cuenta vuelve a estar conectada y sus bots conservaron su acceso.",
+  "cc44173ff59dec0f": "Las apps están desactivadas en este equipo.",
+  "c56c3389a69caa51": ["Yunoo todavía no puede conectar ", ["name"], "."],
+  "e14751185248a7c7": [
+    "Composio ya no tiene los códigos de su app de ",
+    ["name"],
+    ". Vuelva a pegarlos."
+  ],
+  "0187df066a7c447c": [
+    "Composio no acepta estos códigos. Vuelva a copiarlos completos desde su app de ",
+    ["name"],
+    "."
+  ],
+  "45632f8265e765e3": "Esta cuenta se ha vuelto a conectar o se ha desconectado entretanto.",
   "d7c606d24d4c2c54": "Sus tickets: leer, crear, comentar",
   "62bde3cb0ea09086": "Sus repositorios, pull requests e issues",
   "54148eccb9b2ae8a": "Los tickets de sus equipos",
@@ -25300,7 +25686,14 @@
   "f5ee41cdeeaabead": "Leer sus archivos, componentes y estilos",
   "8aca781c3e4660eb": "Leer y publicar posts",
   "adad8a8238f9841d": "Las apps están desactivadas en este equipo: a un bot solo se le puede quitar el acceso.",
-  "dc3d97447a13e235": "Esta cuenta ya no está conectada.",
+  "231eddb21fce81e1": "Esta cuenta se ha vuelto a conectar o se ha desconectado entretanto: no se ha dado ningún acceso.",
+  "d292311e2f4117b3": "Composio no está conectado en este equipo.",
+  "c26a8ece39c8f3ac": "Composio no acepta su clave.",
+  "d5dc8348d3b985ee": "A su clave de Composio le falta un permiso.",
+  "6b04156c1d459bb5": "Se alcanzó el límite de Composio. Inténtelo más tarde.",
+  "f0fcc9efd9f34a06": "Composio no responde. Inténtelo de nuevo.",
+  "a684f31fec6cbb72": "Se cortó la conexión: compruebe sus cuentas antes de volver a intentarlo.",
+  "0f6d03b1323bca27": "Algo salió mal. Inténtelo de nuevo.",
   "4b35574a296d8848": "Este bot ya no existe o no se puede leer su archivo.",
   "ab34f53be408bacc": "Composio no responde, así que no se ha dado nada. Inténtelo de nuevo.",
   "22d04c5f5cde5529": "Se cortó la conexión: compruebe lo que tienen sus bots.",
@@ -25939,5 +26332,121 @@
   "b6bb8608005a77a2": "Etiqueta",
   "b7a369bd90dbb793": "Lápiz",
   "e9c653d39be29470": "Gorra",
-  "b45ee32b0cbdc39e": "Ninguno"
+  "b45ee32b0cbdc39e": "Ninguno",
+  "58ed033cca5d7eb0": "De",
+  "b2f269b1a9b7d4af": "Para",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Cco",
+  "f585fd5328ae76b1": "Asunto",
+  "718a9a9a65b95543": "asunto",
+  "0ddd7a5471dc6676": "adjunto",
+  "d41ded17b6e901f1": "Mensaje",
+  "5480604f3866a658": "mensaje",
+  "4f06608410c84593": "Título",
+  "18001126ce90671c": "título",
+  "94beedcdbfd2c203": "Inicio",
+  "f4e7f020c66228a1": "Fin",
+  "833fb176baa58b78": "Lugar",
+  "b808c93e449cce89": "lugar",
+  "5cf1a658924eef6c": "Invitados",
+  "1ec95d923d911901": "invitados",
+  "ddcfd82d4e70c263": "Canal",
+  "33c0029e6b9c6202": "Contenido",
+  "dfef834c53cbf927": "contenido",
+  "cdac87c737cb21ef": [["bot"], " quiere enviar un correo"],
+  "07d4b886035cc07a": [["bot"], " quiere escribir un borrador de correo"],
+  "ed41afae9fddd257": [["bot"], " quiere enviar un borrador de correo"],
+  "e5e10344227aae4a": [
+    "Yunoo no puede mostrar qué dice este borrador ni a quién va dirigido. Léelo en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "08ff0db192c7653f": [["bot"], " quiere añadir un evento al calendario"],
+  "10903d8cfa377706": [
+    "Yunoo no puede mostrar qué evento es. Míralo en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " quiere enviar un mensaje"],
+  "82b10706e303df02": [
+    "Yunoo no puede mostrar qué página es. Mírala en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " quiere añadir contenido a una página"],
+  "b6d52a92a542fdf1": [["bot"], " quiere responder a un correo"],
+  "6391534b1c14ddaa": [
+    "Yunoo no puede mostrar la conversación a la que responde ni a todas las personas que están en ella. Mírala en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "9fe554634675bf95": [["bot"], " quiere reenviar un correo"],
+  "7df26178a34d2050": [
+    "Yunoo no puede mostrar el correo que se reenvía. Léelo en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "4d505b4f44d9988a": [["bot"], " quiere cambiar un evento del calendario"],
+  "e6e3985794fe12c7": [["bot"], " quiere reemplazar un evento del calendario"],
+  "692d264ec52d8516": [
+    "Yunoo no puede mostrar qué evento es, y lo que esta tarjeta no indica puede borrarse de él. Míralo en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "dd43de4a05f2a904": [["bot"], " quiere eliminar un evento del calendario"],
+  "c4a73b015afcdd73": [["bot"], " quiere eliminar un mensaje"],
+  "de0a64b5b79b82c6": [
+    "Yunoo no puede mostrar qué mensaje es. Míralo en ",
+    ["app"],
+    " antes de responder."
+  ],
+  "f34145007f5c43ab": [["bot"], " quiere crear una página"],
+  "eb379c989e0e6b94": "Título",
+  "88d606e6d183c2e4": "título",
+  "28706793daa5ccb3": [["bot"], " quiere publicar un comentario"],
+  "b8f916164f59c1a5": "Comentario",
+  "bebf2755903b912a": "(lista vacía)",
+  "26c0809759cb684f": [["app"], ", cuenta ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", cuenta ", ["account"], ", número ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", desde ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", cuenta ", ["account"]],
+  "5a1ba0c7748380e1": [["asker"], " se lo pidió a ", ["bot"], "."],
+  "658488e8518e3a5f": [["asker"], " está detrás de esta solicitud."],
+  "848d19102656c534": [["asker"], " no puede escribir con esta cuenta."],
+  "75a12c77d87272b3": [["asker"], " no puede leer esta cuenta."],
+  "48809f3d1e36e7f9": "Rechazar",
+  "db0f11e47810189c": "Permitir",
+  "b615f2cdc2b7e239": "Enviar",
+  "0cf5e40a5215b300": "Solo para este correo.",
+  "3d96802a6b2b11a7": "Solo para este mensaje.",
+  "d4008fb9aa5f9e34": "Solo para esta llamada.",
+  "b67625a776b2c185": ["Enviado vacío: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " quiere usar «", ["tool"], "»"],
+  "85067ce1fde1c594": ["Se deja vacío: ", ["names"]],
+  "0981421ee7f42042": "carácter invisible",
+  "aaff29fb43963845": "salto de línea",
+  "4e6638f85d253173": "tabulación",
+  "f7e7b05e22ab6943": ["¿Dejar que ", ["bot"], " use ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Texto cortado: ", ["hidden"], " carácter más."],
+        "other": ["Texto cortado: ", ["hidden"], " caracteres más."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Mostrar menos de ", ["field"]],
+  "0f9d046324b36603": ["Mostrar todo: ", ["field"]],
+  "6bc7d41e095831d3": "Mostrar todo",
+  "75e87e457829b007": "Una letra de esta dirección se parece a otra: puede que no sea la persona correcta. Se muestra con su código.",
+  "737fa84a6424c2e6": "También se envía a la app, con sus propias palabras",
+  "8d5d552617fb2d40": [
+    "Yunoo no puede saber con certeza cuál de tus cuentas de ",
+    ["app"],
+    " se usa."
+  ],
+  "5e66bd513bb7d3f9": "Se envía a la app, con sus propias palabras",
+  "17861e61f88936a8": "No se ha enviado nada: lo que mostraba la tarjeta ya no es cierto."
 }

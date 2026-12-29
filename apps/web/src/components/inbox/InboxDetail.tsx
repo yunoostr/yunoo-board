@@ -184,6 +184,8 @@ export function InboxDetail(props: {
   // A report's summary is its first line, cut by the server: the report below shows it whole.
   const showContext =
     !asksQuestions &&
+    // Its card shows all of it.
+    !(item.kind === "approval" && item.appCall !== undefined) &&
     item.doneAt === null &&
     !(item.kind === "task-done" && item.result.trim() !== "") &&
     context.trim() !== "" &&

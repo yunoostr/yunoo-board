@@ -141,6 +141,7 @@ import {
 } from "effect/http";
 import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
+import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
@@ -1995,6 +1996,7 @@ export const layerWsRpc = (
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
       const atelierApps = yield* AtelierApps.AtelierApps;
+      const appSignIns = yield* AppSignIns.AppSignIns;
       const composioConnection = yield* ComposioConnection.ComposioConnection;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
@@ -3334,6 +3336,11 @@ export const layerWsRpc = (
         [WS_METHODS.appsAccounts]: () => atelierApps.accounts,
         [WS_METHODS.appsActions]: ({ app }) => atelierApps.actions(app),
         [WS_METHODS.appsSetAccess]: (input) => atelierApps.setAccess(input),
+        [WS_METHODS.appsSignIns]: () => appSignIns.all,
+        [WS_METHODS.appsSignIn]: (input) => appSignIns.start(input),
+        [WS_METHODS.appsCancelSignIn]: ({ id }) => appSignIns.cancel(id),
+        [WS_METHODS.appsDisconnect]: (input) => appSignIns.disconnect(input),
+        [WS_METHODS.appsOwnApp]: ({ app }) => appSignIns.ownApp(app),
         [WS_METHODS.composioStatus]: () => composioConnection.status,
         [WS_METHODS.composioSetKey]: (input) => composioConnection.setKey(input),
         [WS_METHODS.composioDisconnect]: () => composioConnection.disconnect,

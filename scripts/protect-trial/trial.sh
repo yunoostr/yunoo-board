@@ -89,6 +89,20 @@ sleep 1
 sh /work/root.sh on owner /opt/agents >/tmp/lock.out 2>&1
 check "two activations at once: the second waits its turn" "[ $? -ne 0 ] && grep -q 'from another command' /tmp/lock.out"
 wait
+# An activation killed while an agent it tries still runs leaves protection free to change.
+stand_in /opt/hung claude 3.0.0 'sleep 20'
+sh /work/root.sh on owner /opt/hung >/dev/null 2>&1 &
+hung=$!
+for _ in $(seq 1 100); do [ "$(count)" -gt 0 ] && break; sleep 0.1; done
+held=$(flock -n /run/yunoo-protect.lock true && echo no || echo yes)
+kill -KILL $hung && wait $hung 2>/dev/null
+check "one that is killed doesn't keep the others waiting" "[ $held = yes ] && [ \"\$(count)\" -gt 0 ] && flock -n /run/yunoo-protect.lock true"
+pkill -u yunoo-bots sleep
+# And an agent that leaves a process behind doesn't either.
+stand_in /opt/leaves claude 3.0.0 'sleep 20 >/dev/null 2>&1 & exit 1'
+sh /work/root.sh on owner /opt/leaves >/dev/null 2>&1
+check "nor does what an agent leaves running" "[ \"\$(count)\" -gt 0 ] && flock -n /run/yunoo-protect.lock true"
+pkill -u yunoo-bots sleep
 
 # What the server writes on the launch's descriptor 5: the variables' values, then the files'.
 printf "yunoo_env_FOO='bar'\nyunoo_file_1='%s'\n" "$secret" >/tmp/input && chown owner /tmp/input && chmod 600 /tmp/input
@@ -106,7 +120,7 @@ launch yunoo-bot-abc-claude-11111111.scope setsid
 check "agent runs as yunoo-bots" "[ \"$(cat /tmp/agent-user)\" = yunoo-bots ]"
 check "chosen variable passes with the server's value" "[ \"$(cat /tmp/agent-foo)\" = bar ]"
 names=$(grep -vxE 'PWD|OLDPWD|SHLVL|_|XDG_RUNTIME_DIR|INVOCATION_ID' /tmp/agent-env | tr '\n' ' ')
-check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
+check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO GIT_CONFIG_SYSTEM HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
 check "agent has no terminal" "[ \"$(cat /tmp/agent-tty)\" = '?' ]"
 check "umask 002" "[ \"$(cat /tmp/agent-umask)\" = 0002 ]"
 check "secret value reaches the agent as a file" "[ \"$(cat /tmp/agent-file)\" = $secret ]"
@@ -312,7 +326,7 @@ home=/var/lib/yunoo-bots
 su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo claude-sign-in >$home/.claude/.credentials.json && echo codex-sign-in >$home/.codex/auth.json && echo t >$home/.git-credentials && ln -s /etc/shadow $home/.claude.json"
 # A link the account made must not lead the deletion to another file.
 mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
-su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
+su yunoo-bots -s /bin/sh -c "rm -rf $home/.config && ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner >/tmp/off.out
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
 check "off names the sign-in it could not remove" "grep -qx 'kept=$home/.config/gh/hosts.yml' /tmp/off.out && [ \"\$(grep -c '^kept=' /tmp/off.out)\" -eq 1 ]"
@@ -395,5 +409,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 121 || echo 110)
+expected=$([ "$mode" = plain ] && echo 123 || echo 112)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

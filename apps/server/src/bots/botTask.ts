@@ -151,6 +151,15 @@ const AUTOMATION_DRAFT_INSTRUCTIONS = [
   "</automation_draft>",
 ].join("\n");
 
+/** Model-facing: what git and gh can do for a bot under an account of its own. */
+const PROTECTED_GITHUB_INSTRUCTIONS = [
+  "<github>",
+  "Here, git and gh use the bots' own sign-in to GitHub, whatever the address of the remote. You can push, fetch and open or follow pull requests at github.com, in the repositories that sign-in reaches.",
+  "You can't push to any other host, nor push a change to a file in .github/workflows: bots don't have that right. When git or gh refuses for one of these reasons, or says there is no sign-in or that it no longer works, don't look for a way around it. Commit your work, then tell the user what you couldn't push, why, and that it is for them to push it or to sign the bots in.",
+  "Never print the sign-in's key, copy it or change it.",
+  "</github>",
+].join("\n");
+
 export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
@@ -168,6 +177,8 @@ export function botInstructions(
     readonly memoryReadOnly?: boolean;
     /** Own skills the thread's project has a version of, which it uses instead. */
     readonly replacedOwn?: ReadonlyArray<string>;
+    /** The bot runs under the bots' account, with their sign-in to GitHub instead of the user's. */
+    readonly isProtected?: boolean;
   } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
@@ -271,6 +282,7 @@ export function botInstructions(
             "</team>",
           ].join("\n"),
         ]),
+    ...(options.isProtected !== true ? [] : [PROTECTED_GITHUB_INSTRUCTIONS]),
     ...(options.skillDraft !== true ? [] : [SKILL_DRAFT_INSTRUCTIONS]),
     ...(options.automationDraft !== true ? [] : [AUTOMATION_DRAFT_INSTRUCTIONS]),
   ];

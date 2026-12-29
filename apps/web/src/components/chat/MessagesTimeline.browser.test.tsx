@@ -2,6 +2,7 @@ import { AudioPreview } from "../files/AudioPreview";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
 import {
+  BotId,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
@@ -2070,6 +2071,55 @@ it("shows yunoo's push hooks approval as its own question and another server's a
   expect(onRespondToApproval).toHaveBeenLastCalledWith(otherRequest, "decline");
 });
 
+it("shows a bot's call to an app as its card in the thread", async () => {
+  setup();
+  const fixture = makeStreamingTimelineFixture();
+  const requestId = RuntimeRequestId.make("app-approval");
+  const onRespondToApproval = vi.fn(async () => {});
+  const approval: PendingApproval = {
+    requestId,
+    requestKind: "mcp-elicitation",
+    createdAt: fixture.time(6),
+    detail: "The whole call in one text",
+    options: [
+      { decision: "cancel", label: "Cancel" },
+      { decision: "decline", label: "Decline" },
+      { decision: "accept", label: "Approve" },
+    ],
+    responseCapability: "live",
+    appCall: {
+      bot: { id: BotId.make("plume"), name: "Plume" },
+      askers: [],
+      app: { slug: "gmail", name: "Gmail" },
+      account: { label: "dana@example.com" },
+      tool: { name: "GMAIL_SEND_EMAIL", title: "Send Email", kind: "write" },
+      arguments: { recipient_email: "sophie@example.com" },
+    },
+  };
+  const timeline = (pendingApprovals: ReadonlyArray<PendingApproval>) => (
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={[]}
+      pendingApprovals={pendingApprovals}
+      canOperateThread
+      onRespondToApproval={onRespondToApproval}
+    />
+  );
+  await using screen = await renderElement(timeline([approval]));
+  const card = screen.getByRole("group", { name: "Plume wants to send an email" });
+  await expect.element(card.getByText("sophie@example.com")).toBeVisible();
+  // Its own two answers, and not the provider's.
+  expect(
+    [...card.element().querySelectorAll("button")].map((button) => button.textContent),
+  ).toEqual(["Refuse", "Send"]);
+  expect(screen.container.textContent).not.toContain("The whole call in one text");
+  await card.getByRole("button", { name: "Send" }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(requestId, "accept");
+  // Answered here or on another device, the request is no longer pending.
+  await screen.rerender(timeline([]));
+  await expect.element(card).not.toBeInTheDocument();
+});
+
 it("keeps concurrent approvals actionable outside collapsed work and restores settled rows", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();
@@ -2313,7 +2363,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
       isWorking={false}
     />,
   );
-  await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  await expect.element(screen.getByText("An error happened during the work.")).toBeVisible();
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
 
   await click(screen.button(/^Worked/));

@@ -1,0 +1,136 @@
+import { scopedThreadKey } from "@yunoo/client-runtime/environment";
+import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { ScopedThreadRef } from "@yunoo/contracts";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+import { resolveStorage, type StateStorage } from "./lib/storage";
+
+/** Threads whose panel stays collapsed; past this many, the ones collapsed first open again. */
+const MAX_COLLAPSED = 200;
+
+/** Threads whose last known mail is kept: those read last. */
+const MAX_REMEMBERED = 60;
+
+/** Requests remembered per thread, the latest: drafts share the browser's storage. */
+const MAX_REMEMBERED_REQUESTS = 200;
+
+/** What a thread showed of its mail, to lay it out the same after a reload while the mail loads. */
+interface RememberedBotMail {
+  readonly requestIds: ReadonlyArray<string>;
+  readonly requestByReply: ReadonlyArray<readonly [string, string]>;
+  /** How many requests the panel showed. */
+  readonly waits: number;
+}
+
+interface BotWaitPanelStore {
+  readonly remembered: Readonly<Record<string, RememberedBotMail>>;
+  readonly remember: (key: string, change: Partial<RememberedBotMail>) => void;
+  /**
+   * The threads whose panel the person collapsed, each with what its bots asked the person then.
+   * Anything asked since opens the panel again.
+   */
+  readonly collapsed: Readonly<Record<string, ReadonlyArray<string>>>;
+  readonly setCollapsed: (key: string, seen: ReadonlyArray<string> | null) => void;
+}
+
+/** The browser's storage, where a write that fails, as when it is full, is only a memory lost. */
+function optionalStorage(): StateStorage {
+  const storage = resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
+  return {
+    getItem: (name) => storage.getItem(name),
+    setItem: (name, value) => {
+      try {
+        storage.setItem(name, value);
+      } catch {
+        // The panel works without it: at worst the text moves once on the next reload.
+      }
+    },
+    removeItem: (name) => storage.removeItem(name),
+  };
+}
+
+const useBotWaitPanelStore = create<BotWaitPanelStore>()(
+  persist(
+    (set) => ({
+      remembered: {},
+      remember: (key, change) =>
+        set((state) => {
+          const { [key]: known, ...others } = state.remembered;
+          const next = { requestIds: [], requestByReply: [], waits: 0, ...known, ...change };
+          return {
+            remembered: Object.fromEntries(
+              [...Object.entries(others), [key, next] as const].slice(-MAX_REMEMBERED),
+            ),
+          };
+        }),
+      collapsed: {},
+      setCollapsed: (key, seen) =>
+        set((state) => {
+          const { [key]: _, ...others } = state.collapsed;
+          return {
+            collapsed:
+              seen === null
+                ? others
+                : Object.fromEntries(
+                    [...Object.entries(others), [key, seen] as const].slice(-MAX_COLLAPSED),
+                  ),
+          };
+        }),
+    }),
+    {
+      name: "yunoo:bot-wait-panel:v1",
+      storage: createJSONStorage(optionalStorage),
+    },
+  ),
+);
+
+/** What the bots asked the person when they collapsed this thread's panel; null while it is open. */
+export function useCollapsedBotWait(threadRef: ScopedThreadRef): ReadonlyArray<string> | null {
+  return useBotWaitPanelStore((state) => state.collapsed[scopedThreadKey(threadRef)] ?? null);
+}
+
+export function collapseBotWait(threadRef: ScopedThreadRef, seen: ReadonlyArray<string>): void {
+  useBotWaitPanelStore.getState().setCollapsed(scopedThreadKey(threadRef), seen);
+}
+
+export function expandBotWait(threadRef: ScopedThreadRef): void {
+  useBotWaitPanelStore.getState().setCollapsed(scopedThreadKey(threadRef), null);
+}
+
+/** What this thread last knew of its mail; null when it asked no bot. */
+export function useRememberedBotMail(threadRef: ScopedThreadRef | null): ThreadBotMail | null {
+  const known = useBotWaitPanelStore((state) =>
+    threadRef === null ? undefined : state.remembered[scopedThreadKey(threadRef)],
+  );
+  return known === undefined
+    ? null
+    : {
+        requestIds: new Set(known.requestIds),
+        requestByReply: new Map(known.requestByReply),
+      };
+}
+
+export function rememberBotMail(threadRef: ScopedThreadRef, mail: ThreadBotMail): void {
+  const { remembered, remember } = useBotWaitPanelStore.getState();
+  const key = scopedThreadKey(threadRef);
+  if (mail.requestIds.size === 0 && remembered[key] === undefined) return;
+  const requestIds = [...mail.requestIds].slice(-MAX_REMEMBERED_REQUESTS);
+  const kept = new Set(requestIds);
+  remember(key, {
+    requestIds,
+    requestByReply: [...mail.requestByReply].filter(([, requestId]) => kept.has(requestId)),
+  });
+}
+
+export function useRememberedWaits(threadRef: ScopedThreadRef | null): number {
+  return useBotWaitPanelStore((state) =>
+    threadRef === null ? 0 : (state.remembered[scopedThreadKey(threadRef)]?.waits ?? 0),
+  );
+}
+
+export function rememberWaits(threadRef: ScopedThreadRef, waits: number): void {
+  const { remembered, remember } = useBotWaitPanelStore.getState();
+  const key = scopedThreadKey(threadRef);
+  if ((remembered[key]?.waits ?? 0) !== waits) remember(key, { waits });
+}

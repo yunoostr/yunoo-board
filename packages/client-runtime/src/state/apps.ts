@@ -3,7 +3,11 @@ import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { composioKeyRevision } from "./composioKeyRevision.ts";
-import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
+} from "./runtime.ts";
 
 const CATALOG_KEPT_MS = 30 * 60_000;
 
@@ -38,6 +42,30 @@ export function createAppEnvironmentAtoms<R, E>(
     setAccess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:apps:set-access",
       tag: WS_METHODS.appsSetAccess,
+    }),
+    /** The accounts being connected, the same on every device; with the `appSignIn` capability. */
+    signIns: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:apps:sign-ins",
+      tag: WS_METHODS.appsSignIns,
+    }),
+    signIn: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:sign-in",
+      tag: WS_METHODS.appsSignIn,
+    }),
+    cancelSignIn: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:cancel-sign-in",
+      tag: WS_METHODS.appsCancelSignIn,
+    }),
+    disconnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:apps:disconnect",
+      tag: WS_METHODS.appsDisconnect,
+    }),
+    /** What the person's own app takes: read at each opening, as its codes may be given meanwhile. */
+    ownApp: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:apps:own-app",
+      tag: WS_METHODS.appsOwnApp,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => composioKeyRevision(environmentId),
     }),
   };
 }

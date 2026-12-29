@@ -1144,6 +1144,27 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
   return isBotMessageId(id) ? id : null;
 };
 
+/** What opens the reply sent for a task that ended before its bot answered, by how it ended. */
+export const BOT_TASK_ENDED_WITHOUT_REPLY = {
+  completed: "(The task ended without a message.)",
+  failed: "(The task failed before it could reply.)",
+  cancelled: "(The task was cancelled before it could reply.)",
+  interrupted: "(The task was interrupted before it could reply.)",
+} as const;
+
+const TASK_ENDED_NOTES: ReadonlyArray<string> = Object.values(BOT_TASK_ENDED_WITHOUT_REPLY);
+
+/** The id of the reply the server sends itself when a task ends: one per message it was opened for. */
+export const botMailEndReplyId = (id: BotMessageId) => `${id}-reply`;
+
+/** Whether a reply only says that the task ended, so its bot never answered. */
+export const isEndedWithoutReply = (
+  reply: Pick<BotMessage, "id" | "inReplyTo" | "body">,
+): boolean =>
+  reply.inReplyTo !== null &&
+  reply.id === botMailEndReplyId(reply.inReplyTo) &&
+  TASK_ENDED_NOTES.some((note) => reply.body.startsWith(note));
+
 /**
  * Messages one chain of tasks opened by mail may send in any hour, whatever the bots or threads:
  * past it, bots that loop are refused (owner decision). Nothing about it reaches the owner's inbox.

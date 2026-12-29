@@ -11,6 +11,8 @@
   "aeeabf2cdf4cabc9": "Start agent",
   "c3190af064a382a4": "Stopped by user",
   "0d152217ba893473": "Stopped by the provider",
+  "f06ea865c020f48e": "The work stopped because the server restarted.",
+  "dbb799c3a90dca4a": "The work stopped because the server shut down.",
   "85d9772349b69d25": "Connecting",
   "24356fad345e8d70": "Counting objects",
   "e737c118a8c08369": "Receiving objects",
@@ -2891,6 +2893,8 @@
   "4f334daae8d6f5fd": "This browser cannot receive the device's WebRTC stream.",
   "f1b60a28c714227b": "This browser cannot decode the Android stream (WebCodecs unavailable).",
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
+  "b23b0ab12fb065a9": "This question has already been answered.",
+  "bf4ef3248071d711": "This question is no longer waiting for an answer.",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
@@ -3797,6 +3801,9 @@
   "e2927f34730718d0": "Interrupt requested",
   "bd4f319919f61b8c": "Run interrupted",
   "499d4cb718be8538": "Usage limit reached",
+  "100183e87c4804c4": "Workspace preparation failed",
+  "1924d4ae441eeda0": "Answer delivery not confirmed",
+  "8f902cf4bcc79908": "Work resumed",
   "257edec5a125ff6e": "Provider error",
   "dd4c9171aa1932db": "Context handed off",
   "93518930036bf744": "Thread forked",
@@ -8791,6 +8798,14 @@
   "4f30e398c456ae43": "No computer is connected.",
   "e33cc030fe668516": "Reading the skills…",
   "60a6f1be00413083": "Their apps",
+  "53f324024adc06ba": "The other apps",
+  "e438d87b5c0da7e0": [["name"], " has no app yet."],
+  "ee545dc4dbc139dc": "Reading their apps…",
+  "baa01b147265cdc2": "Their apps could not be read.",
+  "642d75aa46baf053": "This list may be out of date.",
+  "a5c6881995ca1395": "This device is not allowed to see the apps of your bots.",
+  "58bd53673434bd5b": "Apps",
+  "bf6fa5fc1e152264": "Give an app",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
   "8226de43090dfb4c": "No skill matches.",
   "dbd3ef8b36ad1390": "Results",
@@ -11429,13 +11444,6 @@
   "d50f50f996a58cfc": "Magnifier",
   "22bce906cfb793b2": "New bot",
   "72cf0ab29a45c884": "unknown error",
-  "4cd18deed3a01f36": [
-    "The bot was created but the skill ",
-    ["skill"],
-    " could not be added: ",
-    ["reason"],
-    ". Open the bot to add it."
-  ],
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
   "a611745974723093": ["You can't create bots on ", ["environment"], "."],
@@ -11451,11 +11459,53 @@
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "15803be23a4fc975": "New bot",
-  "714ce74e38454800": "A name and a role. Yunoo suggests the character, you can change it.",
-  "882899ce03a4baa3": "Role",
+  "5ae89ef9f46cbcc1": "Its shape",
+  "2ead875d3f75b2fc": "Its color",
+  "784c52efde7ff425": [["color"], ", already worn by ", ["bots"]],
+  "bcbe3b62ac5463d6": "Its accessory",
+  "557513842d9ea405": "Idle",
+  "86663e37c3052cb8": "Working",
+  "2402174e24f9b4b8": "Waiting",
+  "d9a648c13fe02771": "Done",
+  "e8c2f5ef6d200f7c": "Error",
+  "f70196626c356fc6": "This file can't be read as a picture. Pick a PNG, JPEG or WebP image.",
+  "e9cb1b4bf87bf05b": "Photo imported",
+  "5efce82ab3b4bd5c": [["bot"], " was created without its photo"],
+  "c257733f3f2367e8": [["bot"], " was created without the skill ", ["skill"]],
+  "8096494f881b8dc7": "For example: SEO expert",
+  "b003c7aaa7d9cc40": "See its moods",
+  "eddae624c2e82f98": "Import a photo",
+  "2eccbe7e23b8cee9": "Give it a name and a role, then pick its face.",
+  "d32f7558cb7a7910": "Its role",
+  "aae266e082dc11df": "Next to your team",
+  "b0ad61f8425cc096": "Surprise me",
+  "11a2eef5a8333f19": "Remove the photo",
+  "c8b6c7ca81ee7d34": "Round",
+  "52da9a8983508ef9": "Drop",
+  "34d3f1ee989c0285": "Ears",
+  "120a52be17038172": "Hand",
+  "30082544e4a19e8f": "Pigtails",
+  "9620291fff8b8049": "Flower",
+  "e1d99526bbf15817": "Cushion",
+  "2bcf7f3b8eaad58e": "Thumb",
+  "6b26a7a234c51d93": "Sky",
+  "7f05b5a1a24b1a27": "Lagoon",
+  "bdd6803c306fc431": "Tangerine",
+  "ab40b171b4116b6f": "Pink",
+  "999952dc4d91d466": "Violet",
+  "53bcd94d25d18606": "Meadow",
+  "50d7b857e4735089": "Coral",
+  "c5014b86cce31a6b": "Chalk",
+  "cf766a60fd711ea9": "Lemon",
+  "369f2a5a5db6d603": "Anise",
+  "f7e84e462521d51e": "Mint",
+  "a09aa39e1b788039": "Lilac",
+  "448fdfcbddee88fa": "Peach",
+  "4c633cc33f458239": "Earth",
+  "d19a0c655fe3a76a": "Indigo",
+  "dfc1bee56ac11a66": "Slate",
   "cc5d2f5ce8ee576e": "Environment",
   "b0cbc9acb4698e63": "Color",
-  "468771be00d576b1": "Accessory",
   "70a7c9b4643e082b": "Search a bot",
   "c2ef4a183defd679": ["Bots: ", ["names"]],
   "ecb78de0a1d317b6": "No bot",
@@ -11527,7 +11577,86 @@
   "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
   "f09166916b051c7d": ["Open ", ["name"], "'s task"],
   "6f850a2d501c9b19": "Open linked thread",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "No more replies to wait for",
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " of ", ["total"], " replies"],
+        "other": [["count"], " of ", ["total"], " replies"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " reply expected"], "other": [["count"], " replies expected"] }
+    ]
+  ],
+  "ca1617e803595643": "Waiting for bots",
+  "9a19587375907c0b": [
+    ["count", "plural", { "one": [["names"], " needs you"], "other": [["names"], " need you"] }]
+  ],
+  "368b2184ebf5b6a5": ["I'm waiting for ", ["names"]],
+  "5db288e4fb08ece9": ["I'm waiting for ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["I'm still waiting for ", ["names"]],
+  "ee72ee04b1719f6c": ["I'm still waiting for ", ["count"], " bots"],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " more reply expected"], "other": [["count"], " more replies expected"] }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other bot replied"], "other": [["count"], " other bots replied"] }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " other request"], "other": [["count"], " other requests"] }
+    ]
+  ],
+  "07b62455020483b0": "Stopped before replying",
+  "3ba515343c0e5a36": "This task was closed before a reply",
+  "17f925b37b929c9f": "Waits for your approval",
+  "4e6eeb790936d49e": "Asks you a question",
+  "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
+  "91cbb611f89667db": "Its task ended without a reply",
+  "14b0d64e6a8b8f26": "The text of this reply is no longer available",
+  "ec282b0a7e659c72": ["I asked ", ["count"], " bots"],
+  "555e91a8f6abe251": ["I asked ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots replied"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " replied"], "other": [["names"], " replied"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots did not reply"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " did not reply"], "other": [["names"], " did not reply"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " of ", ["count"], " requests got a reply"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " replied, not ", ["silent"]],
+        "other": [["names"], " replied, not ", ["silent"]]
+      }
+    ]
+  ],
   "531322c965624581": ["Project ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
@@ -11582,7 +11711,7 @@
   "071b8c1c6ac06f60": "Send a message to decline and redirect the agent",
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
-  "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
+  "6537e5361e1a3b8b": "Or answer in your own words",
   "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
@@ -12453,6 +12582,17 @@
   "3156457de567e2e3": "Read-aloud speed",
   "88e63f144acff25e": "Stop reading",
   "912fdb97fe4427d7": "Cancel speech generation",
+  "49c0b3dbdb117aa1": "Text",
+  "51e81f3498050b5e": "Document",
+  "d11e7e7945d53843": "Spreadsheet",
+  "d9ee6bc55737dc8f": "Slides",
+  "19a62b09a683d309": "Image",
+  "eade691ca9025c33": "File",
+  "b81295fea9233ab2": "Video",
+  "49e6829e0b44c180": "Audio",
+  "4b9f21b77e0b6bd6": "PDF",
+  "26a1f3afd3aaaa11": "Web page",
+  "b2eb9d6b9208a206": "Archive",
   "6f0e108a57a89d78": "Pull requests unavailable",
   "3f647270f681ba63": "Update this environment's Yunoo server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
@@ -12566,6 +12706,9 @@
   "78807d2cfb173b59": "Automations",
   "3077560fdab78024": "Manage scheduled tasks",
   "8ecb601325fea12b": ["Open ", ["title"]],
+  "6c21fae5090b910a": "checks passed",
+  "f68f4552c9fb80dc": "checks failed",
+  "a06eaf5986e223f2": "checks running",
   "381a989d1c911bf6": ["Edit ", ["title"]],
   "c45431083208136c": ["Run ", ["title"], " now"],
   "f5c63577e3b049cb": ["Pause ", ["title"]],
@@ -12695,6 +12838,9 @@
     ", ",
     ["state"]
   ],
+  "e990e77c26149ed6": ["Review ", ["title"]],
+  "0082887708dcd391": "Review",
+  "1b641f2cae80d86a": "Open",
   "4c56b047f954c5f4": [
     [
       "term",
@@ -13012,6 +13158,23 @@
   "2e428efbedf8ca48": "Previous turn",
   "97997b64983b4f64": "Next turn",
   "570979af44ad1b2d": "User message",
+  "8127882f7c3499e4": "The workspace could not be prepared.",
+  "ccfe28d433fd45e1": "The agent did not receive the message.",
+  "b150e1209f088631": "Yunoo could not confirm your answer.",
+  "352659bd08f0e96c": "It may not have reached the agent. If the work stays stuck, stop it and give your answer in a message.",
+  "cee8f362dea21749": "The agent may already have received the message. Check what is done before you ask again.",
+  "9eed48a3c839f614": "What is above is kept.",
+  "270eda326d025891": "The agent could not start.",
+  "3d2c6947e78e3511": "The message is too long.",
+  "dcc491762da46352": "The agent did not receive it. Shorten it and send it again.",
+  "14c0cbb3e2ce388d": "Some actions may already be done: check them before you ask again.",
+  "00cf11df248a5b30": "The work stopped because of an error.",
+  "a5f7dd80d97fed26": "What is above is kept. Some actions may already be done: check them before you ask again.",
+  "a26bb6198c530a8c": "An error happened during the work.",
+  "16a2f951f7665fe3": "Work stopped at your request",
+  "3ff74838baf5ae82": "Work stopped by the provider",
+  "589434ff20ec4bc5": "Work stopped before it started",
+  "e4f46012f240c38b": "Work stopped",
   "f7e17fa98210e03d": "Drop files to attach",
   "05d9e1b5134052c8": "Scroll to end",
   "c9abb1f1d73b02f5": "Command approval",
@@ -13025,6 +13188,7 @@
   "bc19acf16bc1916c": "App access request",
   "9c65d76ca030950f": "Waiting for approval",
   "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
+  "eaf3beb8101eccd9": "None selected",
   "d7dd8bda8962c48f": "Pasted text",
   "799ec087e40f686e": "File",
   "070389481f9e36c9": "Sending attachment",
@@ -13154,6 +13318,8 @@
     }
   ],
   "91aadfc843c600de": "Verify Google account",
+  "a6d47df469ab9603": "Hide the detail",
+  "9f633753d8a31220": "See the detail",
   "a2aaca7ff8310186": "Open chat",
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
@@ -14003,6 +14169,9 @@
   "17152036324b3d69": "The file could not be loaded. Try again.",
   "844e7289a3f27db4": "Could not save file",
   "6c987c36a20ce867": "Please try again.",
+  "6f86d724a774c65b": "This device is not allowed to read files",
+  "9f6c627aabca2197": "File not found",
+  "dd1a34acb69c9739": "Outside the project, so it cannot be opened from here",
   "e274c08be3f8a92b": "Unable to load audio.",
   "54e576947cb7f528": "Unable to load video.",
   "516b62bc2668a2d5": "Attachment",
@@ -14040,6 +14209,7 @@
   "f1b86aebe2e914c8": "This file took too long to preview. Close it and try again.",
   "2b332e4dfe7a1c02": "Could not load the file viewer. Close it and try again.",
   "083d5ea0ddfdc86c": "Could not read this file.",
+  "0611c93fff892dc4": [["kind"], ", ", ["size"]],
   "c04fb5fe630921bd": "Only UTF-8 text and images can be opened inside an archive.",
   "2bee8f4618e777e8": "Back to archive",
   "f22992613247c387": "Parent folder",
@@ -18153,12 +18323,12 @@
   "784b49560c5d717d": "No projects yet",
   "7dba2e8402ab1450": "Add folder…",
   "80401603a8db0099": "The picture is larger than 2 MB.",
-  "b1d30b485dc7fa69": "Picture",
-  "5fdaf53e4581dd63": "A built-in character, or your own image.",
-  "34f7c634da0c8b1b": "Characters",
-  "247268b9a94fcd32": "Upload image",
-  "744276ad953bc878": "Character",
-  "4ee715e23769da8b": "Changing the role keeps this character.",
+  "18cbbfcdac8c0c40": "Bot settings",
+  "233ea7dacf431bb0": ["Edit ", ["name"], "'s look"],
+  "9ac9c5272035fcbd": "Only its face changes, not its role, its instructions or its threads.",
+  "e2323a46795a45e4": "Could not save. Nothing changed.",
+  "418b319790539d66": "Look",
+  "b37b2f8c74a190df": "Its shape, its color and its accessory, or a photo.",
   "293ec09a36549ea3": "Model and effort for the bot's main chat and new tasks.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
@@ -19927,7 +20097,7 @@
   "95afbf76479b6ceb": "Agents reach HTTP MCP servers through Yunoo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
-  "988ddba91e972876": "Show the apps your bots can use in the Atelier, next to their skills, and connect Composio. Still being built: new apps cannot be connected from there yet. Turned off, bots lose the app tools and the Composio key stays saved.",
+  "6ae92c50fe76f20d": "Show the apps your bots can use in the Atelier, next to their skills, and connect them through Composio. Still being built. Turned off, bots lose the app tools and the Composio key stays saved.",
   "587287703ea1df84": "Apps in the Atelier",
   "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -24768,6 +24938,7 @@
   "4f28246a9b6ab1cd": "And also create, change, send and delete",
   "b87887f78a0ff8b4": "Remove",
   "5909f13f3ca851ea": "Its file cannot be read: no access until it is repaired",
+  "5cf6311742b2c683": "Sign in with the same account: your bots keep their access.",
   "1b1515bee7b9b9fd": "This account asks for a new sign-in: until then, no bot can use it.",
   "7f10f258730cb2e6": "This account was disconnected: no bot can use it.",
   "44e00ea6bb6adace": [
@@ -24863,6 +25034,37 @@
   "d9bbae9c095891a3": "Check the connection",
   "fc761c897452637a": "What your bots can do",
   "62c129c37a743b9e": "Write",
+  "51b3fb5e9bc904a2": "Before you connect",
+  "4f7ed62079e62bf4": [
+    "Composio has no app of its own for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": it takes yours. You create it on ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "’s site, paste its codes here, then connect your account. Allow about ten minutes."
+  ],
+  "3af18e4767c8b47e": "What your bots will be able to do",
+  "e82e26d27d6c26b0": [
+    "Takes your own ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app, about ten minutes"
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo cannot connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " yet: it does not use a sign-in page."
+  ],
   "cab64f000d35c834": "With Read, your bots search and read, and change nothing. With Read and write, they also create, change, send and delete. A bot that is not in full access still asks you before each write.",
   "012373527df0cce5": [
     "Yunoo connects ",
@@ -24872,6 +25074,7 @@
   "752419dfcabfdebf": "Connection",
   "19136c85ca51bb7a": "Through Composio",
   "4becd79164b1033f": "In Yunoo",
+  "25f6548bb059cb8e": "Through Composio, with your own app",
   "e07f60e53b10008d": "Where the data goes",
   "d79c6ae094b8088e": ["Through Composio’s servers, then to ", { "i": 1, "v": "v" }, "."],
   "81f14911308c4717": ["Straight to ", { "i": 1, "v": "v" }, "."],
@@ -24895,8 +25098,169 @@
   "ddf5806c85f90128": "Some of your apps may not show until this is fixed.",
   "2f4b6c75c17eaf79": "Reading your apps…",
   "ef86ca0fbfcce9d5": ["No app is named ", { "i": 1, "v": "v" }, " here."],
+  "1169c7b1e8bea9b6": "Disconnect…",
+  "321aabe084aaaa04": ["Disconnect ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Finish in your browser",
+  "fc73a1b7a81a0aa6": "Checking with Composio whether you finished",
+  "a93f44f6e6fec7c9": "Reopen",
+  "0641f6cc4d790114": [
+    "If ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " shows an error instead of asking for your agreement, the Client ID or the return address is probably wrong."
+  ],
+  "7859d98da1c23347": [
+    "Composio could not connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". If you gave your agreement, the Client secret is probably wrong: copy that one again."
+  ],
+  "fc1a663e4e087467": "The sign-in could not be canceled. Try again.",
+  "a51671349f12b007": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected, and no bot will have it.",
+  "45195b8a23b1ce46": "Canceled, but Composio did not answer: if you finish in your browser anyway, the account will be connected again.",
+  "415e00ff5ca3e018": "The sign-in was not finished. You can start again.",
+  "7ed04d6efc9ffa8c": [
+    "Composio could not connect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". You can start again."
+  ],
+  "272b7a16efd349d0": "Change the codes",
+  "068e9c7ab3731e51": [
+    "Connect ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Add an account",
+  "ff36948237583c00": "Composio settings",
   "1eb7a1558fd1087c": "Composio’s limit is reached: this list may be out of date.",
   "324157100f7c34d8": "Composio does not answer: this list may be out of date.",
+  "f1455034c3e1204d": "Composio does not answer, so nothing was taken away from your bots. Try again.",
+  "468be410e1c5517c": "The codes of your app go with this account too. Read again what you lose before confirming.",
+  "3d546027d4f0d69c": "The bots that use this account have changed. Read them again before confirming.",
+  "4154e8499dba3920": "No bot uses this account.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " loses access to this account."],
+        "other": [["names"], " lose access to this account."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "Disconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "b7e8dde201437e0f": [
+    "Disconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " from ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "?"
+  ],
+  "5e78129986697905": [
+    "Yunoo deletes the connection at Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " may still list Composio among the services you allowed: you can remove it there."
+  ],
+  "b20aced047127771": [
+    "With your last ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " account, the codes of your app are deleted from Composio too: you will have to paste them to connect again."
+  ],
+  "2c98e97f51566164": ["Paste the ", ["label"]],
+  "fd421a11e5acb8cd": ["This is the same code twice. Copy the ", ["label"], " again."],
+  "bac1679c01072315": "Address copied",
+  "b5d0749eb7ad2c12": "Copy the address",
+  "2f07cd392188697e": "The address could not be copied. Select it and copy it yourself.",
+  "d6441e1cc462d5d1": [
+    "Create an app on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s site, in the part for developers."
+  ],
+  "5122c341c754a375": "Composio’s guide",
+  "6c36a9077f731544": [
+    "Create an app on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s developer portal."
+  ],
+  "e514331308b840d2": "Open the portal",
+  "84a003856d4abc51": "In its sign-in settings, choose “Read and write” and the “Web App” type, then add Composio’s return address:",
+  "eba3e47ab958b0ed": "In its settings, add Composio’s return address:",
+  "8d053a924a58a270": [
+    "Your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app"
+  ],
+  "ecb11f89c1a51e37": [
+    "Composio still has the codes of your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app: you do not have to paste them again."
+  ],
+  "4028de81f3d24c2a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to know who asks for access: create an app in your name, then paste its codes."
+  ],
+  "712a2b7ac0c81d23": [
+    "Reading what ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " asks for"
+  ],
+  "661549e91ca9d974": [
+    "What ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " asks for could not be read."
+  ],
+  "ea82c9406afca477": "Paste other codes",
+  "25e09cab9ed66d30": "Copy its codes here.",
+  "e8805b0a1728fd00": "Composio keeps these codes to connect your account. Yunoo does not keep them, and no bot sees them.",
   "e38e344d3e6c2a50": "Messages and email",
   "db4e678f89a1d5d1": "Docs and files",
   "d938f3fa5039d3b3": "Sales and customers",
@@ -24905,8 +25269,25 @@
   "af4c0f3e47267303": "Calendar",
   "f5a6bc04a682471b": "AI and agents",
   "ecb107d506998f40": "Automations",
-  "5b811fe10c8da6b8": "Not available yet",
-  "1f9e6d36e77cde0e": "Connecting apps from the Atelier is still being built.",
+  "689baf309a6fc45a": "The sign-in page did not open",
+  "6573eecc76e8bb7a": "Your browser may have blocked it. Use “Reopen” on the app’s page.",
+  "a89d430ac7d6ed44": [["name"], " was not connected"],
+  "a9a3c898a288427d": "You had already finished signing in",
+  "439df7b1891176f0": "The account is connected, and no bot has it.",
+  "1a9e42f5c5cf1962": "The account is connected again, and your bots kept their access.",
+  "cc44173ff59dec0f": "Apps are turned off on this computer.",
+  "c56c3389a69caa51": ["Yunoo cannot connect ", ["name"], " yet."],
+  "e14751185248a7c7": [
+    "Composio no longer has the codes of your ",
+    ["name"],
+    " app. Paste them again."
+  ],
+  "0187df066a7c447c": [
+    "Composio does not accept these codes. Copy them again from your ",
+    ["name"],
+    " app, in full."
+  ],
+  "45632f8265e765e3": "This account was connected again or disconnected in the meantime.",
   "d7c606d24d4c2c54": "Your tickets: read, create, comment",
   "62bde3cb0ea09086": "Your repositories, pull requests and issues",
   "54148eccb9b2ae8a": "Your teams’ tickets",
@@ -24927,7 +25308,14 @@
   "f5ee41cdeeaabead": "Read your files, components and styles",
   "8aca781c3e4660eb": "Read and publish posts",
   "adad8a8238f9841d": "Apps are turned off on this computer: a bot can only lose access.",
-  "dc3d97447a13e235": "This account is no longer connected.",
+  "231eddb21fce81e1": "This account was connected again or disconnected in the meantime: nothing was given.",
+  "d292311e2f4117b3": "Composio is not connected on this computer.",
+  "c26a8ece39c8f3ac": "Composio does not accept your key.",
+  "d5dc8348d3b985ee": "Your Composio key lacks a permission.",
+  "6b04156c1d459bb5": "Composio’s limit is reached. Try again later.",
+  "f0fcc9efd9f34a06": "Composio does not answer. Try again.",
+  "a684f31fec6cbb72": "The connection was cut: check your accounts before trying again.",
+  "0f6d03b1323bca27": "Something went wrong. Try again.",
   "4b35574a296d8848": "This bot no longer exists, or its file cannot be read.",
   "ab34f53be408bacc": "Composio does not answer, so nothing was given. Try again.",
   "22d04c5f5cde5529": "The connection was cut: check what your bots have.",
@@ -25511,5 +25899,121 @@
   "b6bb8608005a77a2": "Tag",
   "b7a369bd90dbb793": "Pencil",
   "e9c653d39be29470": "Cap",
-  "b45ee32b0cbdc39e": "None"
+  "b45ee32b0cbdc39e": "None",
+  "58ed033cca5d7eb0": "From",
+  "b2f269b1a9b7d4af": "To",
+  "db43238f0144b840": "Cc",
+  "9f174b73369abe15": "Bcc",
+  "f585fd5328ae76b1": "Subject",
+  "718a9a9a65b95543": "subject",
+  "0ddd7a5471dc6676": "attachment",
+  "d41ded17b6e901f1": "Message",
+  "5480604f3866a658": "message",
+  "4f06608410c84593": "Title",
+  "18001126ce90671c": "title",
+  "94beedcdbfd2c203": "Start",
+  "f4e7f020c66228a1": "End",
+  "833fb176baa58b78": "Place",
+  "b808c93e449cce89": "place",
+  "5cf1a658924eef6c": "Guests",
+  "1ec95d923d911901": "guests",
+  "ddcfd82d4e70c263": "Channel",
+  "33c0029e6b9c6202": "Content",
+  "dfef834c53cbf927": "content",
+  "cdac87c737cb21ef": [["bot"], " wants to send an email"],
+  "07d4b886035cc07a": [["bot"], " wants to write an email draft"],
+  "ed41afae9fddd257": [["bot"], " wants to send an email draft"],
+  "e5e10344227aae4a": [
+    "Yunoo cannot show what this draft says, nor who it goes to. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "08ff0db192c7653f": [["bot"], " wants to add a calendar event"],
+  "10903d8cfa377706": [
+    "Yunoo cannot show which event this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "a9a974dfc1916b3c": [["bot"], " wants to send a message"],
+  "82b10706e303df02": [
+    "Yunoo cannot show which page this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "5032bdaa8fd82a21": [["bot"], " wants to add to a page"],
+  "b6d52a92a542fdf1": [["bot"], " wants to reply to an email"],
+  "6391534b1c14ddaa": [
+    "Yunoo cannot show the conversation this replies to, nor everyone in it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "9fe554634675bf95": [["bot"], " wants to forward an email"],
+  "7df26178a34d2050": [
+    "Yunoo cannot show the email that is forwarded. Read it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "4d505b4f44d9988a": [["bot"], " wants to change a calendar event"],
+  "e6e3985794fe12c7": [["bot"], " wants to replace a calendar event"],
+  "692d264ec52d8516": [
+    "Yunoo cannot show which event this is, and what this card does not list may be erased from it. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "dd43de4a05f2a904": [["bot"], " wants to delete a calendar event"],
+  "c4a73b015afcdd73": [["bot"], " wants to delete a message"],
+  "de0a64b5b79b82c6": [
+    "Yunoo cannot show which message this is. Look at it in ",
+    ["app"],
+    " before you answer."
+  ],
+  "f34145007f5c43ab": [["bot"], " wants to create a page"],
+  "eb379c989e0e6b94": "Title",
+  "88d606e6d183c2e4": "title",
+  "28706793daa5ccb3": [["bot"], " wants to post a comment"],
+  "b8f916164f59c1a5": "Comment",
+  "bebf2755903b912a": "(empty list)",
+  "26c0809759cb684f": [["app"], ", account ", ["number"]],
+  "833cc040ba3056ae": [["app"], ", ", ["account"], " account, number ", ["number"]],
+  "84b9d6ddc13d3ded": [["app"], ", from ", ["account"]],
+  "2ec33c2dbf31df1f": [["app"], ", ", ["account"], " account"],
+  "5a1ba0c7748380e1": [["asker"], " asked ", ["bot"], " for this."],
+  "658488e8518e3a5f": [["asker"], " is behind this request."],
+  "848d19102656c534": [["asker"], " may not write with this account."],
+  "75a12c77d87272b3": [["asker"], " may not read this account."],
+  "48809f3d1e36e7f9": "Refuse",
+  "db0f11e47810189c": "Allow",
+  "b615f2cdc2b7e239": "Send",
+  "0cf5e40a5215b300": "For this email only.",
+  "3d96802a6b2b11a7": "For this message only.",
+  "d4008fb9aa5f9e34": "For this call only.",
+  "b67625a776b2c185": ["Sent empty: ", ["names"]],
+  "32e1a200153d439d": [["bot"], " wants to use “", ["tool"], "”"],
+  "85067ce1fde1c594": ["Left empty: ", ["names"]],
+  "0981421ee7f42042": "invisible character",
+  "aaff29fb43963845": "line break",
+  "4e6638f85d253173": "tab",
+  "f7e7b05e22ab6943": ["Let ", ["bot"], " use ", ["app"], "?"],
+  "4606f4a5f44adef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Text cut: ", ["hidden"], " more character."],
+        "other": ["Text cut: ", ["hidden"], " more characters."]
+      }
+    ]
+  ],
+  "1270c125b16d48bd": ["Show less of ", ["field"]],
+  "0f9d046324b36603": ["Show all of ", ["field"]],
+  "6bc7d41e095831d3": "Show all",
+  "75e87e457829b007": "A letter in this address looks like another one: it may not be the right person. It is shown with its code.",
+  "737fa84a6424c2e6": "Also sent to the app, in its own words",
+  "8d5d552617fb2d40": [
+    "Yunoo cannot tell for certain which of your ",
+    ["app"],
+    " accounts this uses."
+  ],
+  "5e66bd513bb7d3f9": "Sent to the app, in its own words",
+  "17861e61f88936a8": "Nothing was sent: what the card showed is no longer true."
 }

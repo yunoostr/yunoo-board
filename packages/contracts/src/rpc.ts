@@ -4,9 +4,17 @@ import {
   AppAccounts,
   AppActions,
   AppActionsInput,
+  AppCancelSignInInput,
+  AppCancelSignInResult,
+  AppConnectionError,
+  AppDisconnectInput,
+  AppDisconnectResult,
+  AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppSignIn,
+  AppSignInInput,
 } from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -925,6 +933,11 @@ export const WS_METHODS = {
   appsAccounts: "apps.accounts",
   appsActions: "apps.actions",
   appsSetAccess: "apps.setAccess",
+  appsSignIns: "apps.signIns",
+  appsSignIn: "apps.signIn",
+  appsCancelSignIn: "apps.cancelSignIn",
+  appsDisconnect: "apps.disconnect",
+  appsOwnApp: "apps.ownApp",
   botsStartSkillDraft: "bots.startSkillDraft",
   composioStatus: "composio.status",
   composioSetKey: "composio.setKey",
@@ -3326,6 +3339,40 @@ const WsAppsSetAccessRpc = Rpc.make(WS_METHODS.appsSetAccess, {
   error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
+/** The accounts being connected now, then again at each change. */
+const WsAppsSignInsRpc = Rpc.make(WS_METHODS.appsSignIns, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(AppSignIn),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/** Starts connecting an account, or answers with the sign-in already waiting for the same one. */
+const WsAppsSignInRpc = Rpc.make(WS_METHODS.appsSignIn, {
+  payload: AppSignInInput,
+  success: AppSignIn,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
+const WsAppsCancelSignInRpc = Rpc.make(WS_METHODS.appsCancelSignIn, {
+  payload: AppCancelSignInInput,
+  success: AppCancelSignInResult,
+  error: EnvironmentAuthorizationError,
+});
+
+/** What an app that takes the person's own app at its provider asks for. */
+const WsAppsOwnAppRpc = Rpc.make(WS_METHODS.appsOwnApp, {
+  payload: AppActionsInput,
+  success: AppOwnApp,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
+const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
+  payload: AppDisconnectInput,
+  success: AppDisconnectResult,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
   payload: Schema.Struct({}),
   success: ComposioStatus,
@@ -3866,6 +3913,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsAccountsRpc,
   WsAppsActionsRpc,
   WsAppsSetAccessRpc,
+  WsAppsSignInsRpc,
+  WsAppsSignInRpc,
+  WsAppsCancelSignInRpc,
+  WsAppsDisconnectRpc,
+  WsAppsOwnAppRpc,
   WsBotsStartSkillDraftRpc,
   WsComposioStatusRpc,
   WsComposioSetKeyRpc,

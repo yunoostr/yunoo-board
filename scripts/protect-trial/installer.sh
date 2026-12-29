@@ -144,7 +144,7 @@ again
 stand_ins trialsudo
 person_installs trialsudo 9.0.0 "$protect=" "$sudo_asks=$password" "$setup=n"
 check "Enter and the password turn protection on, asking for the password once" "said 'Protection is on' && [ \"\$(printf '%s' \"\$out\" | grep -c '$sudo_asks')\" -eq 1 ] && id yunoo-bots >/dev/null 2>&1"
-check "and it says how to log the bots in" "said 'Log your bots in, one agent at a time:' && said 'yunoo protect login claude' && said 'yunoo protect login codex'"
+check "and it says how to log the bots in" "said 'Log your bots in, one at a time:' && said 'yunoo protect login claude' && said 'yunoo protect login codex' && said 'yunoo protect login github'"
 out=$(yunoo trialsudo)
 check "their owner can start them" "said 'This account can start them'"
 
@@ -189,7 +189,7 @@ check "that account goes away too" "no_yunoo"
 rm -rf $agents
 # The agents themselves, from their publishers.
 person_installs root 9.0.0 "$create=y" "$protect=y" "$setup=n"
-check "root turns protection on for the account it just made" "said 'Protection is on' && said 'Log your bots in, as yunoo, one agent at a time:' && [ \"\$(stat -c %U /home/yunoo/.yunoo/userdata/protect.json)\" = yunoo ]"
+check "root turns protection on for the account it just made" "said 'Protection is on' && said 'Log your bots in, as yunoo, one at a time:' && [ \"\$(stat -c %U /home/yunoo/.yunoo/userdata/protect.json)\" = yunoo ]"
 check "and nothing in that account's home is root's" "[ -z \"\$(find /home/yunoo -user root)\" ]"
 out=$(yunoo yunoo)
 check "yunoo can start the bots, without any other right" "said 'This account can start them' && ! as yunoo sudo -n true 2>/dev/null"

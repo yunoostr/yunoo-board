@@ -21,6 +21,7 @@ import { resolveMediaSource } from "@yunoo/client-runtime/media-source";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { viewedImagePreviewPath } from "@yunoo/shared/mediaPreview";
 import { formatTokens } from "@yunoo/shared/usageFormat";
+import { serverNoticeLabel } from "../contractLabels.ts";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -76,6 +77,15 @@ export function contextCompactionTokenCounts(
   }
   return { before: formatTokens(item.beforeTokenCount), after: formatTokens(item.afterTokenCount) };
 }
+
+/** What yunoo's own notice says, in the app's language when the client knows its words. */
+export const systemNoticeText = (
+  item: Extract<OrchestrationV2TurnItem, { readonly type: "system_notice" }>,
+  resolve: M,
+) =>
+  item.appCallChanged
+    ? resolve(msg("Nothing was sent: what the card showed is no longer true."))
+    : serverNoticeLabel(item.message, resolve);
 
 export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
@@ -1070,6 +1080,6 @@ export function liveThoughtLine(markdown: string): string {
     .trim();
   if (heading !== undefined) return text;
   // CJK sentences end in full-width marks with no space after them.
-  const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
+  const end = /[.?!](?:["'”’)]| ?»)?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
   return end ? text.slice(0, end.index + end[0].length) : text;
 }

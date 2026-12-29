@@ -89,7 +89,10 @@ export function BundledLogo(props: { readonly slug: string; readonly className?:
  * An app's logo in a list. The server serves the ones Yunoo does not bring; the app's initial holds
  * the place until it is there, and stays when it never comes.
  */
-export function AppLogo(props: { readonly app: AtelierApp; readonly logos: string | null }) {
+export function AppLogo(props: {
+  readonly app: Pick<AtelierApp, "slug" | "name" | "darkLogo">;
+  readonly logos: string | null;
+}) {
   const { app } = props;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

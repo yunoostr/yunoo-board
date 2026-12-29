@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -82,6 +83,15 @@ export class BotAppAccess extends Context.Service<
       access: AppAccess | "none",
       createdAt?: string,
     ) => Effect.Effect<void, BotAppAccessError>;
+    /**
+     * One at a time: a change that first looks at which account took the place of which, and what
+     * makes an account take another's place.
+     */
+    readonly exclusive: <A, E, R>(change: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    /** Hands every right on an account to the one that takes its place. */
+    readonly move: (fromId: string, toId: string) => Effect.Effect<void, BotAppAccessError>;
+    /** Takes away every right on an account that is gone. */
+    readonly forgetAccount: (accountId: string) => Effect.Effect<void, BotAppAccessError>;
     /** Writes the trace before the call, so a stop in the middle still leaves one. */
     readonly begin: (call: AppCall) => Effect.Effect<string, BotAppAccessError>;
     readonly finish: (callId: string, result: AppCallResult) => Effect.Effect<void>;
@@ -243,6 +253,19 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.mapError(failed));
   });
 
+  const forgetAccount = (accountId: string) =>
+    sql`DELETE FROM bot_app_access WHERE account_id = ${accountId}`.pipe(
+      Effect.mapError(failed),
+      Effect.asVoid,
+    );
+  const move = (fromId: string, toId: string) =>
+    sql`
+      INSERT INTO bot_app_access (bot_id, generation, account_id, access, granted_at)
+      SELECT bot_id, generation, ${toId}, access, granted_at FROM bot_app_access
+      WHERE account_id = ${fromId}
+      ON CONFLICT (bot_id, account_id) DO NOTHING
+    `.pipe(Effect.andThen(forgetAccount(fromId)), sql.withTransaction, Effect.mapError(failed));
+
   const begin = Effect.fn("BotAppAccess.begin")(function* (call: AppCall) {
     const callId = yield* random.uuidV4().pipe(Effect.mapError(failed));
     const millis = yield* Clock.currentTimeMillis;
@@ -285,7 +308,18 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed),
     );
 
-  return BotAppAccess.of({ of, all, set, begin, finish, callsIn, callsSince });
+  return BotAppAccess.of({
+    of,
+    all,
+    set,
+    exclusive: (yield* Semaphore.make(1)).withPermits(1),
+    move,
+    forgetAccount,
+    begin,
+    finish,
+    callsIn,
+    callsSince,
+  });
 });
 
 export const layer = Layer.effect(BotAppAccess, make);

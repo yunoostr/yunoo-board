@@ -127,7 +127,7 @@ offer_protection() {
   printf '  %s\n' \
     'Your bots will run as a separate user, yunoo-bots. Even in full access,' \
     "they can't read the keys of your apps or act as you in Yunoo." \
-    "${needs}Your bots then log in to Claude and Codex on their own." >&2
+    "${needs}Your bots then log in to Claude, Codex and GitHub on their own." >&2
   printf '  You can turn it off later with %s%s --off%s.\n\n' "$bold" "$protect_command" "$reset" >&2
   if ! ask 'Protect your apps?'; then
     printf '  Skipped. Bots in full access can still use all your apps.\n' >&2
