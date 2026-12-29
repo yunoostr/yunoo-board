@@ -39,7 +39,9 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   only if it is still the saved one, so a refusal that is older than a new pairing ends nothing.
   Once every credential of the machine is marked, the registry stops writes
   ([endedAccess.ts](../../packages/client-runtime/src/connection/endedAccess.ts)), clears the
-  caches, then drops the token; a cleanup cut short finishes at the next start. The machine stays
+  caches, then drops the token; a cleanup cut short finishes at the next start. A tab judges by the
+  addresses it knows: one that has not seen an address added in another tab keeps clearing that
+  machine's cached copies until it is reloaded, and they download again. The machine stays
   listed with the reason, and settings, drafts and unsent work stay. SSH machines pair again by
   themselves first. Anything new that caches a machine's data outside `EnvironmentCacheStore` must
   check `isEnvironmentAccessEnded` before it writes.
