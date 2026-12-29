@@ -198,7 +198,7 @@ function useOutcome() {
           case "no-access":
             return gt`Refused: ${{ name }} does not have this account.`;
           case "not-connected":
-            return gt`Refused: this account has to be connected again.`;
+            return gt`Refused: the app was no longer connected.`;
           case "read-only":
             return gt`Refused: ${{ name }} only has Read.`;
           case "unknown-tool":
@@ -221,6 +221,10 @@ function useOutcome() {
             return gt`Refused: Yunoo could not tell who was asking.`;
           case "unavailable":
             return gt`Not sent: Composio or Yunoo had a problem.`;
+          case "paused":
+            return gt`Not sent: your Composio plan had no calls left.`;
+          case "busy":
+            return gt`Not sent: Composio was getting too many calls at once.`;
           case "app-refused":
             return gt`Refused by Composio for this account.`;
           default:

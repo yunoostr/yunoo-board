@@ -12,6 +12,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerConfig from "../config.ts";
@@ -31,6 +32,13 @@ const LINK_LIFETIME = Duration.minutes(10);
 const MAX_WAIT = Duration.minutes(15);
 // How long a name that another account has is tried again.
 const NAME_WAIT = Duration.hours(1);
+// Composio says neither when a used-up plan starts again nor that it did: while it is, one call goes
+// through this often to see. A plan counts by the month, so an older pause is over.
+const PAUSE_RETRY = Duration.minutes(15);
+const MAX_PAUSE = Duration.days(31);
+// Composio answers 402 when the plan has no calls left: the free ones are used up (5509), or the
+// spending limit is reached (5510). An empty prepaid balance stops only the tools it pays for.
+const EMPTY_BALANCE = 5508;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 20;
 // Where a provider sends the person back, when Composio names no other for the app.
@@ -101,8 +109,22 @@ export const ComposioAccount = Schema.Struct({
   /** The name Composio shows for the account, when it has one. Plain text. */
   label: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
+  /** When this server first saw it lost, in epoch milliseconds. Only on what this client returns. */
+  lostAt: Schema.optionalKey(Schema.Number),
 });
 export type ComposioAccount = typeof ComposioAccount.Type;
+
+/** Whether an account worked and no longer does, until someone signs in again. */
+export const isLost = ({ status }: Pick<ComposioAccount, "status">) =>
+  status === "expired" || status === "revoked" || status === "disabled";
+
+/** What stops bots from using accounts they have. It survives a restart. */
+export interface ComposioTroubles {
+  /** The accounts to sign in again, each with when this server first saw it (epoch milliseconds). */
+  readonly lost: ReadonlyArray<{ readonly id: string; readonly seenAt: number }>;
+  /** The plan has no calls left, since when, and whether the person put that message away. */
+  readonly pause: { readonly at: number; readonly seen: boolean } | null;
+}
 
 /** One tool of an app, as a bot sees it: whether it only reads, and the shape of its arguments. */
 export interface ComposioTool {
@@ -117,6 +139,8 @@ export interface ComposioTool {
 export interface ComposioAnswer {
   readonly data: Schema.Json;
   readonly failed: boolean;
+  /** The call did not work, and the account then asked for a new sign-in, or was stopped. */
+  readonly accountLost?: true;
 }
 
 /** A sign-in the server started and has not seen the end of. It survives a restart. */
@@ -143,7 +167,12 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "no-key",
     "rejected-key",
     "missing-permission",
+    /** Too many calls at once: it passes within a minute or so. */
     "limit",
+    /** The plan has no calls left. */
+    "used-up",
+    /** The account asks for a new sign-in, or was stopped: nothing was sent. */
+    "signed-out",
     "not-found",
     "not-ours",
     "not-connectable",
@@ -154,6 +183,8 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "unavailable",
   ]),
   status: Schema.optional(Schema.Number),
+  /** As a `ComposioAnswer`'s. */
+  accountLost: Schema.optionalKey(Schema.Literal(true)),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -165,7 +196,11 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
       case "missing-permission":
         return "The Composio key lacks a permission this needs.";
       case "limit":
-        return "Composio's limit is reached.";
+        return "Composio gets too many calls at once.";
+      case "used-up":
+        return "The Composio plan has no calls left.";
+      case "signed-out":
+        return "This account must be signed in again.";
       case "not-found":
         return "Composio has no such item.";
       case "not-ours":
@@ -265,7 +300,8 @@ export class ComposioClient extends Context.Service<
     /**
      * Runs one tool in a session limited to that app and account, and, for `read`, to tools that
      * change nothing. Yunoo's own check, `stillAllowed`, runs last: nothing waits between it and the
-     * request that sends the tool, and when it fails nothing is sent.
+     * request that sends the tool, and when it fails nothing is sent. Nothing is sent either while
+     * the plan is used up, but for one call now and then that finds out whether it still is.
      */
     readonly execute: <E, R>(input: {
       readonly accountId: string;
@@ -280,6 +316,13 @@ export class ComposioClient extends Context.Service<
      * app tools only then, so a user without Composio pays nothing for them.
      */
     readonly connected: () => boolean;
+    /** Now, then again after anything changed here; the same may come twice in a row. */
+    readonly troubles: Stream.Stream<ComposioTroubles>;
+    readonly pause: Effect.Effect<ComposioTroubles["pause"]>;
+    /** Whether a call would be refused here, unsent, because the plan is used up. */
+    readonly isPaused: Effect.Effect<boolean>;
+    /** The person read that the plan is used up, for the pause that began `at` that time. */
+    readonly dismissPause: (at: number) => Effect.Effect<void, ComposioError>;
     /** What was last read with the key in use, without asking Composio. */
     readonly lastKnown: Effect.Effect<
       {
@@ -408,6 +451,11 @@ const Saved = Schema.Struct({
   ownConfigs: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   /** The accounts connected again, each with the one that took its place, whatever the key. */
   replaced: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.String, Schema.String]))),
+  /** `ComposioTroubles`, for this key. */
+  lost: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: Schema.String, seenAt: Schema.Number })),
+  ),
+  pause: Schema.optionalKey(Schema.Struct({ at: Schema.Number, seen: Schema.Boolean })),
 });
 type Saved = typeof Saved.Type;
 const SavedJson = Schema.fromJsonString(Saved);
@@ -438,6 +486,24 @@ const withoutKey = ({ pending, ownConfigs, replaced }: Saved): Saved => ({
 /** The saved state for this key: another key's apps and accounts are dropped. */
 const forKey = (current: Saved, keyHash: string): Saved =>
   current.keyHash === keyHash ? current : { ...withoutKey(current), keyHash };
+
+/** Dates each account lost since the last change, and forgets the ones back or gone. */
+const withTroubles = ({ lost, pause, ...next }: Saved, now: number): Saved => {
+  const replaced = new Set(next.replaced?.map(([from]) => from));
+  const seen = new Map(lost?.map((entry) => [entry.id, entry.seenAt]));
+  const still = next.accounts
+    .filter((account) => isLost(account) && !replaced.has(account.id))
+    .map(({ id }) => ({ id, seenAt: seen.get(id) ?? now }));
+  return {
+    ...next,
+    ...(still.length === 0 ? {} : { lost: still }),
+    ...(pause === undefined || now - pause.at >= Duration.toMillis(MAX_PAUSE) ? {} : { pause }),
+  };
+};
+const troublesOf = ({ lost, pause }: Saved): ComposioTroubles => ({
+  lost: lost ?? [],
+  pause: pause ?? null,
+});
 
 // Verbs of effect. Nouns that are rarely verbs here (comment, post, report, draft) are left out;
 // the tools that start with a lookup and hold one of them were read by hand.
@@ -581,10 +647,13 @@ const make = Effect.gen(function* () {
   // One write at a time, of the latest state, under a temporary name then renamed: two saves
   // close together never cross, and a stop never leaves half a file.
   const writing = yield* Semaphore.make(1);
+  const troubled = yield* SubscriptionRef.make(troublesOf(saved));
   const write = (change: (current: Saved) => Saved) =>
-    Effect.sync(() => {
-      saved = change(saved);
-    }).pipe(
+    Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) => {
+        saved = withTroubles(change(saved), now);
+        return SubscriptionRef.set(troubled, troublesOf(saved));
+      }),
       Effect.andThen(
         writing.withPermits(1)(
           Effect.suspend(() => encodeSaved(saved)).pipe(
@@ -659,18 +728,47 @@ const make = Effect.gen(function* () {
       reason:
         response.status === 401 || code === 801
           ? "rejected-key"
-          : code === 4328
+          : code === 4328 || code === EMPTY_BALANCE
             ? "refused"
             : code === 812
               ? "missing-permission"
-              : response.status === 429
-                ? "limit"
-                : response.status === 404
-                  ? "not-found"
-                  : "unavailable",
+              : response.status === 402
+                ? "used-up"
+                : response.status === 429
+                  ? "limit"
+                  : response.status === 404
+                    ? "not-found"
+                    : "unavailable",
       status: response.status,
     });
   });
+
+  // When a call last found the plan used up, or was let through to see.
+  let pauseTriedAt = saved.pause?.at ?? 0;
+  const isHeld = (now: number) =>
+    saved.pause !== undefined && now - pauseTriedAt < Duration.toMillis(PAUSE_RETRY);
+  const isPaused = Effect.map(Clock.currentTimeMillis, isHeld);
+  const pauseDuring = (turn: number) =>
+    Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) => {
+        if (turn === keyTurn) pauseTriedAt = now;
+        return saveDuring(turn, (current) => ({
+          ...current,
+          pause: current.pause ?? { at: now, seen: false },
+        }));
+      }),
+    );
+  /** Composio ran a call: the plan has some again. */
+  const resumeDuring = (turn: number) =>
+    Effect.suspend(() =>
+      saved.pause === undefined
+        ? Effect.void
+        : saveDuring(turn, ({ pause: _, ...current }) => current),
+    );
+  const dismissPause = (at: number) =>
+    write((current) =>
+      current.pause?.at === at ? { ...current, pause: { at, seen: true } } : current,
+    ).pipe(Effect.mapError(unavailable));
 
   type Send = (
     request: HttpClientRequest.HttpClientRequest,
@@ -689,7 +787,13 @@ const make = Effect.gen(function* () {
         Effect.tapError(() => seen(false)),
         Effect.flatMap((key) => sendWith(key, request)),
         Effect.tap(() => seen(true)),
-        Effect.tapError((error) => (error.reason === "rejected-key" ? seen(false) : Effect.void)),
+        Effect.tapError((error) =>
+          error.reason === "rejected-key"
+            ? seen(false)
+            : error.reason === "used-up"
+              ? pauseDuring(turn)
+              : Effect.void,
+        ),
       );
     });
 
@@ -786,7 +890,7 @@ const make = Effect.gen(function* () {
 
   /**
    * Without the accounts another one took the place of, still to delete at Composio. That one has
-   * their name already.
+   * their name already. Each lost one says since when.
    */
   const withoutReplaced = (list: ReadonlyArray<ComposioAccount>) => {
     const done = saved.pending.filter((entry) => entry.done === true);
@@ -797,9 +901,17 @@ const make = Effect.gen(function* () {
       return labelOf(entry.alias) ?? former?.label ?? null;
     };
     const replaced = new Set(done.map((entry) => entry.replaces));
+    const lostAt = new Map(saved.lost?.map((entry) => [entry.id, entry.seenAt]));
     return list
       .filter((account) => !replaced.has(account.id))
-      .map((account) => ({ ...account, label: account.label ?? nameOf(account.id) }));
+      .map((account): ComposioAccount => {
+        const seenAt = isLost(account) ? lostAt.get(account.id) : undefined;
+        return {
+          ...account,
+          label: account.label ?? nameOf(account.id),
+          ...(seenAt === undefined ? {} : { lostAt: seenAt }),
+        };
+      });
   };
 
   const accounts = Effect.gen(function* () {
@@ -1336,7 +1448,30 @@ const make = Effect.gen(function* () {
     readonly stillAllowed: Effect.Effect<void, E, R>;
   }) {
     if (FORBIDDEN_TOOL.test(input.tool)) return yield* new ComposioError({ reason: "refused" });
-    const account = yield* ours(input.accountId);
+    if (yield* isPaused) return yield* new ComposioError({ reason: "used-up" });
+    const accountTurn = keyTurn;
+    /** The account as Composio has it now, noted for everyone when it must be signed in again. */
+    const accountNow = ours(input.accountId).pipe(
+      Effect.tap((remote) => {
+        const { id, status } = toAccount(remote);
+        if (!isLost({ status })) return Effect.void;
+        return saveDuring(accountTurn, (known) => ({
+          ...known,
+          accounts: known.accounts.map((each) => (each.id === id ? { ...each, status } : each)),
+        })).pipe(Effect.andThen(Effect.fail(new ComposioError({ reason: "signed-out" }))));
+      }),
+    );
+    const account = yield* accountNow;
+    /**
+     * Composio often learns that a sign-in is over from the call itself. The call has left by then:
+     * this is told next to its answer, never in place of it.
+     */
+    const lostSince = accountNow.pipe(
+      Effect.as({}),
+      Effect.catch(({ reason }) =>
+        Effect.succeed(reason === "signed-out" ? { accountLost: true as const } : {}),
+      ),
+    );
     if (account.toolkit.slug !== input.app) return yield* new ComposioError({ reason: "not-ours" });
     // Only this app, only this account; no workbench, no connection management, no search; and
     // for reading, Composio itself refuses anything tagged as a change.
@@ -1363,11 +1498,25 @@ const make = Effect.gen(function* () {
       const key = yield* currentKey;
       yield* input.stillAllowed;
       if (turn !== keyTurn) return yield* new ComposioError({ reason: "no-key" });
+      // Claimed here, without waiting, so that of several calls one alone tries a used-up plan.
+      const now = yield* Clock.currentTimeMillis;
+      if (isHeld(now)) return yield* new ComposioError({ reason: "used-up" });
+      if (saved.pause !== undefined) pauseTriedAt = now;
       return yield* send(
         HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
           HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
         ),
         Effect.succeed(key),
+      ).pipe(
+        Effect.tap(() => resumeDuring(turn)),
+        Effect.catch((error) => {
+          const { cause, reason, status = 0 } = error;
+          return reason === "refused" || (reason === "unavailable" && status >= 400 && status < 500)
+            ? Effect.flatMap(lostSince, (lost) =>
+                Effect.fail(new ComposioError({ reason, status, cause, ...lost })),
+              )
+            : Effect.fail(error);
+        }),
       );
     }).pipe(
       Effect.flatMap((response) => {
@@ -1392,7 +1541,7 @@ const make = Effect.gen(function* () {
     );
     const text = new TextDecoder().decode(received.bytes);
     if (received.cut) return { data: { truncated: true, text }, failed: false };
-    return yield* decodeExecuted(text).pipe(
+    const answer = yield* decodeExecuted(text).pipe(
       Effect.map(({ data = null, error = null, successful }): ComposioAnswer =>
         successful === false || (error !== null && error !== "")
           ? { data: { error, data }, failed: true }
@@ -1404,6 +1553,7 @@ const make = Effect.gen(function* () {
         failed: false,
       })),
     );
+    return answer.failed ? { ...answer, ...(yield* lostSince) } : answer;
   });
 
   return ComposioClient.of({
@@ -1425,6 +1575,10 @@ const make = Effect.gen(function* () {
     tools,
     execute,
     connected: () => connected,
+    troubles: SubscriptionRef.changes(troubled),
+    pause: Effect.sync(() => saved.pause ?? null),
+    isPaused,
+    dismissPause,
     lastKnown,
     check,
     checkApps,

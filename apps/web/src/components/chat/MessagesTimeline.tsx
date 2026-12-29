@@ -256,6 +256,8 @@ interface MessagesTimelineProps {
   heldApprovalRequestIds?: ReadonlySet<string> | undefined;
   respondingRequestIds?: TimelineRowSharedState["respondingRequestIds"];
   canOperateThread?: boolean;
+  canReact?: boolean;
+  canReplyToOwnMessages?: boolean;
   onRespondToApproval?: TimelineRowSharedState["onRespondToApproval"];
   citationRequest?: AssistantCitationRequest | null;
   citationHistory?: CitedHistory;
@@ -403,6 +405,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   heldApprovalRequestIds,
   respondingRequestIds = EMPTY_RESPONDING_REQUEST_IDS,
   canOperateThread = false,
+  canReact = false,
+  canReplyToOwnMessages = false,
   onRespondToApproval,
   citationRequest = null,
   citationHistory = CITED_HISTORY_LOADING,
@@ -684,9 +688,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     citationHistory._tag !== "failed"
       ? timelineEntries.find(
           (entry) =>
-            (entry.kind === "message" &&
-              entry.message.role === "assistant" &&
-              entry.message.id === citationRequest.citation.messageId) ||
+            (entry.kind === "message" && entry.message.id === citationRequest.citation.messageId) ||
             ((entry.kind === "sent-message" || entry.kind === "proposed-plan") &&
               entry.id === citationRequest.citation.messageId),
         )
@@ -1347,6 +1349,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     canOperateThread,
+    canReact,
+    canReplyToOwnMessages,
     onRespondToApproval,
     citationRequest: readyCitationRequest,
     onReplyToResponse,

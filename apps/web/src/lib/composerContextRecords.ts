@@ -384,7 +384,7 @@ function responseContextLabel(text: string): string {
 
 /** One record per response, so replying to it again reuses the same reference. */
 export function responseContextRecord(
-  input: Pick<ResponseContextRecord, "citation" | "itemId"> & {
+  input: Pick<ResponseContextRecord, "citation" | "itemId" | "role"> & {
     readonly subagents: ReadonlyArray<{
       readonly threadId: ThreadId;
       readonly title: string;
@@ -399,6 +399,7 @@ export function responseContextRecord(
     label: responseContextLabel(input.citation.text),
     citation: input.citation,
     itemId: input.itemId,
+    ...(input.role === undefined ? {} : { role: input.role }),
     ...(input.subagents.length > 0
       ? {
           subagents: input.subagents.slice(0, 20).map(({ title, ...subagent }) => ({

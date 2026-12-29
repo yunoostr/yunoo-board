@@ -91,6 +91,12 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
         ) : null}
       </span>
     );
+  } else if (connection.paused !== undefined) {
+    trailing = (
+      <span className="shrink-0 text-sm text-muted-foreground">
+        <T context="an app">Paused</T>
+      </span>
+    );
   } else if (connection.bots === "all") {
     trailing = (
       <span className="shrink-0 text-sm text-muted-foreground">
@@ -161,13 +167,16 @@ export function OwnApps(
     readonly apps: ReadonlyArray<AtelierApp>;
     readonly servers?: ReadonlyArray<AtelierServer>;
     readonly title?: ReactNode;
+    /** Above the rows, when something stops some of them. */
+    readonly notice?: ReactNode;
   },
 ) {
-  const { title, ...rows } = props;
+  const { notice, title, ...rows } = props;
   const count = props.apps.length + (props.servers?.length ?? 0);
   if (count === 0) return null;
   return (
     <CatalogSection title={title ?? <T>Your apps</T>} count={count}>
+      {notice}
       <AppRows {...rows} />
     </CatalogSection>
   );

@@ -259,6 +259,21 @@ history, cutting and restoring need the right to change settings; any device tha
 environment sees that the apps are cut (`apps.status`). Apps can be cut while `appsEnabled` is off,
 not restored.
 
+Two things stop bots while their rights stay as they are, and each is told once
+([`AppTroubles.ts`](../../apps/server/src/composio/AppTroubles.ts), `apps.troubles`). An account is
+lost when Composio says it is expired, revoked or disabled: the server learns it from any list it
+reads, from a look at the account after a call that failed, and from a read every hour while apps are
+on. The plan is used up when Composio answers 402 to a call; a 429 (too many calls at once) or an
+outage is neither. Composio gives no date for either, so clients say when this server first saw it,
+and never when the plan starts again. Both are kept in `composio.json`, so a restart tells nothing
+twice, and go with the key. A lost account leaves the list once it works again, is replaced or is
+gone; a pause ends with the first call that works, or after 31 days, longer than any plan's month.
+Until then calls are refused here, before any person is asked, except one every 15 minutes that finds
+out. `apps.dismissPause` puts the message away on every device, for that pause only. Any device that
+reads the environment sees both, with the bots concerned and never whose accounts they are; acting on
+them needs the same rights as elsewhere. Bots are told what happened, not to try again, and to say so
+in their answer.
+
 The key goes in and never comes out
 ([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
 right to manage providers sends it in a redacted field; the server refuses a Composio Connect key

@@ -101,7 +101,11 @@ const apps = (
   AtelierApps.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        Layer.mock(ComposioClient.ComposioClient)({ connected: () => true, ...composio }),
+        Layer.mock(ComposioClient.ComposioClient)({
+          connected: () => true,
+          pause: Effect.succeed(null),
+          ...composio,
+        }),
         ServerSettings.layerTest({ appsEnabled: true }),
         bots,
       ),
@@ -256,6 +260,53 @@ it.effect.each([
       apps({
         apps: Effect.fail(new ComposioClient.ComposioError({ reason })),
         accounts: Effect.fail(new ComposioClient.ComposioError({ reason })),
+        lastKnown: Effect.succeed({ apps: [], accounts: [], keySavedAt: null }),
+      }),
+    ),
+  ),
+);
+
+it.effect("keeps showing what a key had once Composio no longer accepts it", () =>
+  Effect.gen(function* () {
+    const { accounts } = yield* AtelierApps.AtelierApps;
+    assert.deepStrictEqual(yield* accounts, {
+      accounts: [{ ...shown("ca_1", "gmail", "connected"), bots: [{ id: LEA, access: "read" }] }],
+      problem: "rejected-key",
+    });
+  }).pipe(
+    Effect.provide(
+      apps(
+        {
+          accounts: Effect.fail(new ComposioClient.ComposioError({ reason: "rejected-key" })),
+          lastKnown: Effect.succeed({
+            apps: [],
+            accounts: [account("ca_1", "gmail")],
+            keySavedAt: null,
+          }),
+        },
+        people({ lea: { ca_1: "read" } }),
+      ),
+    ),
+  ),
+);
+
+it.effect("says since when the plan is used up, and since when an account is lost", () =>
+  Effect.gen(function* () {
+    const { accounts } = yield* AtelierApps.AtelierApps;
+    assert.deepStrictEqual(yield* accounts, {
+      accounts: [
+        { ...shown("ca_1", "gmail", "expired"), lostAt: "1970-01-01T00:01:00.000Z", bots: [] },
+      ],
+      pausedAt: "1970-01-01T00:00:00.000Z",
+    });
+  }).pipe(
+    Effect.provide(
+      apps({
+        accounts: Effect.succeed({
+          stale: false,
+          accounts: [{ ...account("ca_1", "gmail", "expired"), lostAt: 60_000 }],
+        }),
+        pause: Effect.succeed({ at: 0, seen: true }),
       }),
     ),
   ),

@@ -11847,7 +11847,6 @@
   "011b1ef726fa9928": "Scrolle in beiden Teilen, um alles zu lesen.",
   "6c6e16b9488f8b91": "Scrolle, um alles zu lesen.",
   "66d7c8b47243bc61": ["Zur zitierten Antwort: ", ["label"]],
-  "68022c0f55362724": ["Zur Antwort, auf die sich dies bezieht: ", ["label"]],
   "f0dee97ffafeeb7d": ["Zitierten Assistententext anzeigen: ", ["label"]],
   "df82478034ae69c6": "Zitatkommentar bearbeiten",
   "5eeb203080dd342c": "Kommentar zum Zitat hinzufügen",
@@ -11868,7 +11867,6 @@
   "3c8a9de1773bb67a": "Kommentar verwerfen?",
   "97585565390197f6": "Verwerfen",
   "abac141768d80661": "Weiter bearbeiten",
-  "4ba4497d44b69930": "Die zitierte Antwort konnte nicht geöffnet werden",
   "9589508432b3f913": "Klicke auf das Zitat, um es erneut zu versuchen.",
   "6d81f52fa8882a54": "Der zitierte Text hat sich geändert",
   "e6314752a98ebf43": "Die Quellantwort wird angezeigt. Das gespeicherte Zitat bleibt unverändert.",
@@ -12010,8 +12008,6 @@
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
   "3711f35d0ee40449": "Angehängter Kontext wird noch in diese Nachricht übernommen.",
   "1d6c2422201ab3f4": "Sende erneut, sobald der Chip aufgelöst ist.",
-  "62a79f2a27bb1017": ["Antwort auf ", ["titles"]],
-  "4735b9b3b4d00deb": "Antwort auf",
   "10f20fe7ed18a8e2": "Antwort abbrechen",
   "c2ed9fa66ed5d5c6": ["Der Pfad von „", ["name"], "“ konnte nicht ermittelt werden"],
   "b5971dabf86941ef": "Gib den Ordnerpfad stattdessen mit @ ein.",
@@ -13550,8 +13546,24 @@
   "2eb5dc55455e0d27": "(leere Antwort)",
   "afe99176d9110617": "Ab dieser Antwort forken",
   "11fc20f20336b19a": "Auf diese Antwort antworten",
+  "8976389b36d80ded": "Zitierte Nachricht konnte nicht geöffnet werden",
+  "e57403cf31560e7d": "Deine Antwort",
+  "12543a98dc52468b": ["Zur Nachricht, auf die geantwortet wird: ", ["label"]],
+  "4cc673a4ac420643": "Diese Nachricht ist nicht mehr hier",
+  "a8695ec3c7bc6318": "Aus einer anderen Unterhaltung",
+  "f4edc93b154d3800": "Daumen hoch",
+  "dd1b83ddc99d5efb": "Herz",
+  "1d7af2c14e0022d7": "Feier",
+  "b7ce6f3b526cf561": "Lachen",
+  "3a0acd923aa1781c": ["Reaktionen: ", ["names"]],
+  "01ec35fdbea477db": "Reaktion konnte nicht geändert werden",
+  "f1abde33ed49fefd": "Deine Reaktionen ändern",
+  "c5b6a80a935c74f0": "Auf diese Nachricht reagieren",
+  "936c4ae43772d524": "Auf diese Nachricht antworten",
+  "2dd118c854e9771f": "Zitierte Nachricht konnte nicht geladen werden",
+  "2715376094da8114": "Die zitierte Nachricht ist nicht verfügbar",
+  "83dac6aba42c1aed": "Sie wurde möglicherweise entfernt. Dein gespeichertes Zitat ist unverändert.",
   "f6958f38dc87c712": "Ab dieser Antwort forken",
-  "72f8e14b1246d224": "Auf diese Antwort antworten",
   "b4d65967585aebbc": ["Zur Nachricht springen: ", ["text"]],
   "2e428efbedf8ca48": "Vorherige Runde",
   "97997b64983b4f64": "Nächste Runde",
@@ -13925,12 +13937,7 @@
   "9148aa99d92e4736": "Thread-Zustand konnte nicht zurückgesetzt werden.",
   "c1432981b7df3abf": ["Der Anbieter für ", ["model"], " ist nicht verfügbar."],
   "bce2fc5cb332bb18": ["Anhang '", ["name"], "' konnte nicht hochgeladen werden."],
-  "bb01141792e41958": "Die zitierte Antwort konnte nicht geladen werden",
   "cc6576da11011395": "Lade frühere Runden und klicke dann erneut auf das Zitat. Dein gespeichertes Zitat bleibt unverändert.",
-  "19eaab0f8c742cb5": "Die zitierte Antwort ist nicht verfügbar",
-  "908cb49cd4195300": "Sie wurde möglicherweise entfernt. Der ausgewählte Text ist weiterhin in deinem Zitat gespeichert.",
-  "93df0db4a795b0c2": "Das Zitat bezieht sich nicht auf eine Antwort des Assistenten",
-  "8b12cec191057d09": "Der ausgewählte Text ist weiterhin in deinem Zitat gespeichert.",
   "0114626b2f60c7b9": ["Wird bei etwa ", ["tokens"], " Tokens automatisch komprimiert."],
   "6aa6204471bcf63b": "Der Kontext wird bei Bedarf automatisch komprimiert.",
   "599230b637e5b1a8": "Warte auf den Server, bevor Dateianhänge gesendet werden können",
@@ -19274,6 +19281,98 @@
     "."
   ],
   "c543e53f7fef2e1e": "Composio trennen?",
+  "66a51be3780f5d1c": "Dein Composio-Tarif hat keine Aufrufe mehr",
+  "aa5e71bf20f79910": ["Für alle deine Bots pausiert: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Eine deiner Verbindungen zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "34b1be04beb93da8": [
+    "Die Verbindung zu ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }]
+  ],
+  "3edbd2a160e9a371": "Dieses Gerät kann nur lesen. Verbinde neu von einem Gerät aus, das deine Verbindungen verwalten kann.",
+  "e41d4e748075541f": [["name"], " im Atelier ansehen"],
+  "f39a84c8b61c1985": "Was Yunoo selbst verbindet, läuft weiter: Linear, GitHub und Jira nutzen Composio nicht.",
+  "547786c0d7f32f82": "Deine Apps laufen wieder, sobald dein Tarif Aufrufe hat: bei der nächsten Verlängerung oder wenn du ihn wechselst. Composio nennt das Datum nicht.",
+  "b4ded5a71bee2ffa": "Sie behalten ihren Zugriff für die Zeit nach dem erneuten Verbinden.",
+  "b6f11f0648091a88": ["Festgestellt am ", ["date"], "."],
+  "9bcc89f38250d9a2": "Das ist erledigt: Es gibt nichts mehr zu tun.",
+  "f17e281f4b3b1f37": "Pausiert",
+  "ec506d1d8c1bd26b": [["names"], " und ", ["count"], " weitere Bots"],
+  "d011e408bb77e535": [["names"], " und ", ["count"], " weitere Apps"],
+  "a45dfb0cc13af038": "Kein Bot nutzt sie.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot kann sie nicht mehr nutzen."],
+        "other": [["count"], " Bots können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " kann sie nicht mehr nutzen."],
+        "other": [["names"], " können sie nicht mehr nutzen."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Melde dich mit demselben Konto an: Deine Bots behalten ihren Zugriff.",
+  "f4facb3e0bee5f18": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Die Verbindung ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "Die Verbindung von ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "ist abgelaufen", "other": "funktioniert nicht mehr" }],
+    ", festgestellt am ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr: Kein Bot kann ",
+    ["name"],
+    " nutzen, bis er wieder welche hat."
+  ],
+  "0fb71d7ccff07972": [{ "i": 1, "v": "v" }, " neu verbinden"],
+  "872628eeec497918": "Meinen Tarif ansehen",
+  "0c98d6c806016be6": [
+    "Dein Composio-Tarif hat keine Aufrufe mehr. Pausiert, bis er wieder welche hat: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio akzeptiert deinen Schlüssel nicht mehr. Pausiert, bis er wieder eingetragen ist: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Schlüssel wieder eintragen",
   "b4bd6f26f8ec8ed0": "Ihre Konten bleiben bei Composio: Yunoo löscht sie nicht. Mit einem Schlüssel für dasselbe Konto erhält jeder Bot seine Rechte zurück.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },
@@ -26681,7 +26780,7 @@
   "301690fe8d75e944": "Es hat nicht funktioniert, aber die App hat es vielleicht trotzdem ausgeführt.",
   "7a5c708161148d72": "Unterbrochen: Die App hat es vielleicht erhalten.",
   "6d6c1cd589331c5b": ["Abgelehnt: ", ["name"], " hat dieses Konto nicht."],
-  "02924fc8d675bc4b": "Abgelehnt: Dieses Konto muss neu verbunden werden.",
+  "bc5b9340ea5af4b8": "Abgelehnt: Die App war nicht mehr verbunden.",
   "42d9127cd8dfb975": ["Abgelehnt: ", ["name"], " hat nur Lesen."],
   "2c300031162b5d02": "Abgelehnt: Die App hat keine solche Aktion.",
   "5f8218142d73e8e9": "Nicht gesendet: Ihre Antwort stand noch aus.",
@@ -26693,6 +26792,8 @@
   "d56c8331b4151c84": "Abgelehnt: Apps waren auf diesem Computer deaktiviert.",
   "c0cda7e2309d1683": "Abgelehnt: Yunoo konnte nicht erkennen, wer darum bat.",
   "9cd6af6368f470db": "Nicht gesendet: Composio oder Yunoo hatte ein Problem.",
+  "f8c45940a3d16b59": "Nicht gesendet: Ihr Composio-Tarif hatte keine Aufrufe mehr.",
+  "01c292e8db19604b": "Nicht gesendet: Composio erhielt zu viele Aufrufe auf einmal.",
   "baeaa671bbaf493a": "Von Composio für dieses Konto abgelehnt.",
   "4250a53febadf171": "Abgelehnt.",
   "c1a318e7626aa219": ["auf Bitte von ", ["name"]],

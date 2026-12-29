@@ -262,9 +262,10 @@ const sentCodes = () => {
 const open = (
   accounts: ReadonlyArray<AppAccount>,
   slug = "gmail",
+  more: Omit<AppAccounts, "accounts"> = {},
   history: AppHistory | null = null,
 ) => {
-  state.accounts = { accounts } satisfies AppAccounts;
+  state.accounts = { accounts, ...more } satisfies AppAccounts;
   state.server += 1;
   state.changes = [];
   state.hold = null;
@@ -477,12 +478,12 @@ it("signs an expired account in again, in its own place", async () => {
   await using screen = await open([
     gmail("ca_1", { status: "expired", bots: [{ id: lea, access: "write" }] }),
   ]);
-  await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect Gmail" }));
   expect(state.changes).toEqual([{ app: "gmail", replaces: "ca_1" }]);
   await expect.element(screen.getByText(/your bots keep their access/)).toBeVisible();
   await expect.element(screen.getByText("Support")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await expect.element(screen.getByRole("button", { name: "Reconnect" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Reconnect Gmail" })).toBeEnabled();
 });
 
 it("names the bots that lose an account, and asks again when there are others", async () => {
@@ -692,7 +693,7 @@ it("asks for the codes when an account cannot be signed in again without them", 
     "twitter",
   );
   state.signInRefusal = "codes-needed";
-  await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect X" }));
   const dialog = page.getByRole("dialog", { name: "Your X app" });
   await userEvent.fill(dialog.getByLabelText("Client ID"), "my-id");
   await userEvent.fill(dialog.getByLabelText("Client secret"), "my-secret");
@@ -701,6 +702,71 @@ it("asks for the codes when an account cannot be signed in again without them", 
   await userEvent.click(dialog.getByRole("button", { name: "Connect X" }));
   await expect.element(dialog).not.toBeInTheDocument();
   expect(sentCodes()).toMatchObject({ app: "twitter", replaces: "ca_1" });
+});
+
+it("says under the name since when the app is lost, for which bots, and signs it in again", async () => {
+  using _tab = takeTab();
+  await using screen = await open([
+    gmail("ca_1", {
+      status: "expired",
+      lostAt: "2026-12-21T12:00:00.000Z",
+      bots: [
+        { id: hugo, access: "write" },
+        { id: plume, access: "read" },
+      ],
+    }),
+  ]);
+  await expect
+    .element(
+      screen.getByText(
+        "The connection has expired, seen on December 21. Hugo and Plume can no longer use it.",
+      ),
+    )
+    .toBeVisible();
+  // Their rights stay, to see and to change.
+  await expect.element(screen.getByText("Team lead")).toBeVisible();
+  // Said once: the only account is the one of the header.
+  expect(screen.getByRole("button", { name: /Reconnect/ }).elements()).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect Gmail" }));
+  expect(state.changes).toEqual([{ app: "gmail", replaces: "ca_1" }]);
+});
+
+it("names the lost account of several, and keeps its own button by its bots", async () => {
+  await using screen = await open([
+    gmail("ca_1", { label: "lea@example.com" }),
+    gmail("ca_2", {
+      label: "shop@example.com",
+      status: "stopped",
+      lostAt: "2026-12-21T12:00:00.000Z",
+      connectedAt: "2026-12-05T12:00:00.000Z",
+    }),
+  ]);
+  await expect
+    .element(
+      screen.getByText(
+        "The connection of shop@example.com has stopped, seen on December 21. No bot uses it.",
+      ),
+    )
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("tab", { name: "shop@example.com" }));
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect", exact: true }));
+  expect(state.changes).toEqual([{ app: "gmail", replaces: "ca_2" }]);
+});
+
+it("says an app is paused with the plan, and changes nothing else on its page", async () => {
+  await using screen = await open(
+    [gmail("ca_1", { bots: [{ id: lea, access: "read" }] })],
+    "gmail",
+    {
+      pausedAt: "2026-12-21T12:00:00.000Z",
+    },
+  );
+  await expect
+    .element(screen.getByText(/Your Composio plan has no calls left: no bot can use Gmail/))
+    .toBeVisible();
+  await expect.element(screen.getByText("Paused", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Connected", { exact: true })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Support")).toBeVisible();
 });
 
 it("shows the latest calls to the app, and that every app is cut", async () => {
@@ -722,7 +788,7 @@ it("shows the latest calls to the app, and that every app is cut", async () => {
     bots: [],
     apps: ["gmail"],
   };
-  await using screen = await open([gmail("ca_1")], "gmail", lines);
+  await using screen = await open([gmail("ca_1")], "gmail", {}, lines);
   await expect.element(screen.getByText("Refused: your apps were cut.")).toBeVisible();
   await expect.element(screen.getByText(/No bot can use them\./)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Restore" })).toBeVisible();
@@ -732,6 +798,6 @@ it("shows the latest calls to the app, and that every app is cut", async () => {
 
 it("says when the history has nothing about this app, whatever it holds of the others", async () => {
   const others: AppHistory = { calls: [], bots: [{ id: hugo, name: "Hugo" }], apps: ["slack"] };
-  await using screen = await open([gmail("ca_1")], "gmail", others);
+  await using screen = await open([gmail("ca_1")], "gmail", {}, others);
   await expect.element(screen.getByText("Nothing in the history for this app.")).toBeVisible();
 });
