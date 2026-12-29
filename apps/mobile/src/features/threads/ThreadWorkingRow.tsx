@@ -10,7 +10,7 @@ import { Pressable, View } from "react-native";
 import { Bouille } from "../../components/Bouille";
 import { AppText } from "../../components/ui/AppText";
 import { providerDisplayLabel } from "../../lib/modelOptions";
-import { useAssetUrl } from "../../state/assets";
+import { useBotPhotoUrl } from "../../state/assets";
 import { useBot } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { latestActivityLabel, workingRowTitle } from "./ThreadWorkingRow.logic";
@@ -52,10 +52,7 @@ function WorkingRow(props: ThreadWorkingRowProps & { readonly bot: DirectoryBot 
   const { environmentId, thread, bot } = props;
   const gt = useGT();
   const messages = useMessages();
-  const avatarUri = useAssetUrl(
-    environmentId,
-    bot?.bot.picture.kind === "image" ? { _tag: "bot-avatar", botId: bot.bot.id } : null,
-  );
+  const avatarUri = useBotPhotoUrl(environmentId, bot?.bot ?? null);
   const focused = useIsFocused();
   const nowMs = toServerClock(environmentId, useVisibleSecondClock(true));
 

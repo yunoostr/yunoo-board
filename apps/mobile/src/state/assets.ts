@@ -5,10 +5,12 @@ import {
   assetUrlStateFromResult,
   blockedAssetUrlState,
   createAssetEnvironmentAtoms,
+  createBotPhotoUrlAtomFamily,
   createProjectFaviconUrlAtomFamily,
   EMPTY_ASSET_URL_ATOM,
   makeRevisionedAssetUrlFamily,
 } from "@yunoo/client-runtime/state/assets";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { executeAtomQuery, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { msg, useMessages } from "gt-react-native";
 import { m } from "../i18n/messages";
@@ -39,6 +41,25 @@ export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
   preparedConnection: environmentSession.preparedConnectionValueAtom,
   projectClones: environmentProjectCloneListAtom,
 });
+
+const botPhotoUrlAtom = createBotPhotoUrlAtomFamily({
+  imageCache: projectFaviconDatabaseCache,
+  createUrl: assetEnvironment.createUrl,
+  preparedConnection: environmentSession.preparedConnectionValueAtom,
+});
+const noBotPhoto = Atom.make<string | null>(null);
+
+/** A bot's photo, from this device before the server answers; null without one to show. */
+export function useBotPhotoUrl(
+  environmentId: EnvironmentId,
+  bot: Pick<ShownBot, "id" | "picture" | "updatedAt"> | null,
+): string | null {
+  return useAtomValue(
+    bot?.picture.kind === "image"
+      ? botPhotoUrlAtom({ environmentId, botId: bot.id, updatedAt: bot.updatedAt })
+      : noBotPhoto,
+  );
+}
 
 const revisionedAssetUrl = makeRevisionedAssetUrlFamily(assetEnvironment.createUrl);
 

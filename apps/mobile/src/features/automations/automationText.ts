@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type AutomationSummary, type Bot, type EnvironmentId, WITHHELD } from "@yunoo/contracts";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
+import { type AutomationSummary, type EnvironmentId, WITHHELD } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react-native";
 
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -48,11 +49,11 @@ export function useConjunction() {
 }
 
 /** The bots of a machine, as last heard from it. */
-export function useAutomationBots(environmentId: EnvironmentId): ReadonlyArray<Bot> {
+export function useAutomationBots(environmentId: EnvironmentId): ReadonlyArray<ShownBot> {
   const environments = useAtomValue(botEnvironmentsAtom);
   return environments.find((each) => each.environmentId === environmentId)?.bots ?? NO_BOTS;
 }
-const NO_BOTS: ReadonlyArray<Bot> = [];
+const NO_BOTS: ReadonlyArray<ShownBot> = [];
 
 /** When, in words: "this morning at 9:59", "yesterday at 22:59", "tomorrow at 9:00". */
 export function useWhen() {
