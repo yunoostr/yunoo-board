@@ -175,7 +175,111 @@ export class AppAccessError extends Schema.TaggedError<AppAccessError>()("AppAcc
   }
 }
 
-/** Yunoo's own record of what bots may use could not be read. */
+/** Why a call was not sent. It travels as a plain string: a client may not know the latest ones. */
+export const AppCallReason = Schema.Literals([
+  /** The bot has no right on this account, or the account does not exist. */
+  "no-access",
+  /** The bot has the right, but the account asks for a new sign-in, or was stopped. */
+  "not-connected",
+  /** The bot may only read with this account. */
+  "read-only",
+  "unknown-tool",
+  /** A person was asked, and has not answered. */
+  "asked",
+  /** No person allowed it: they said no, did not answer, or nobody could be asked. */
+  "not-approved",
+  /** It held too much for a person to read before allowing it. */
+  "too-long",
+  /** The rights, or what the person was shown, changed meanwhile. */
+  "changed",
+  /** The bot was stopped before the call left. */
+  "stopped",
+  /** Every app was cut. */
+  "cut",
+  /** The server's apps setting was off. */
+  "off",
+  /** Who asked the bot to act could not be traced. */
+  "unknown-origin",
+  /** Composio did not answer before the call left, or the server could not read its own data. */
+  "unavailable",
+  /** Composio refused this tool for this account. */
+  "app-refused",
+]);
+export type AppCallReason = typeof AppCallReason.Type;
+
+const AppCallBot = Schema.Struct({ id: BotId, name: Schema.String });
+
+/** One call of a bot to an app. Never what was sent, nor what the app answered. */
+export const AppHistoryCall = Schema.Struct({
+  id: Schema.String,
+  /** When it started, as an ISO date. */
+  at: Schema.String,
+  /** The bot, with its name at the time. */
+  bot: AppCallBot,
+  /** The bot that asked for this call. Only when the server knows it for certain. */
+  askedBy: Schema.optionalKey(AppCallBot),
+  /** The app's slug; null when the refused call named no account of this server. */
+  app: Schema.NullOr(Schema.String),
+  accountId: Schema.NullOr(Schema.String),
+  /** Null when it is not a tool of the app, or could not be looked up. */
+  tool: Schema.NullOr(
+    Schema.Struct({
+      /** Composio's name for it, such as `GMAIL_SEND_EMAIL`. */
+      name: Schema.String,
+      title: Schema.String,
+      kind: AppAccess,
+    }),
+  ),
+  /** What it was about, in 120 characters at most. */
+  label: Schema.NullOr(
+    Schema.Struct({
+      /** `search`: the words looked for; `title`: what was made; `channel`: where it was written. */
+      kind: Schema.String,
+      text: Schema.String,
+    }),
+  ),
+  /**
+   * `pending` has no answer yet. `refused` was not sent. `failed` did not work, though the app may
+   * have received it. `unsure` was cut short: nobody can say whether the app received it.
+   */
+  result: Schema.Literals(["pending", "ok", "refused", "failed", "unsure"]),
+  /** An `AppCallReason`, on a refused call; an old one has none. */
+  reason: Schema.optionalKey(Schema.String),
+  /** How many times the bot made this refused call again within the hour, this one included. */
+  times: Schema.Int,
+});
+export type AppHistoryCall = typeof AppHistoryCall.Type;
+
+const AppHistoryPlace = Schema.Struct({ at: Schema.String, id: Schema.String });
+
+export const AppHistoryInput = Schema.Struct({
+  botId: Schema.optionalKey(BotId),
+  app: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  /** Older than this call: `next` of the page before. */
+  before: Schema.optionalKey(AppHistoryPlace),
+  limit: Schema.optionalKey(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(100)),
+  ),
+});
+export type AppHistoryInput = typeof AppHistoryInput.Type;
+
+/** What bots did in the apps these last 30 days, the latest first. */
+export const AppHistory = Schema.Struct({
+  calls: Schema.Array(AppHistoryCall),
+  next: Schema.optionalKey(AppHistoryPlace),
+  /** Every bot and app of the whole history, whatever the filters. */
+  bots: Schema.Array(AppCallBot),
+  apps: Schema.Array(Schema.String),
+});
+export type AppHistory = typeof AppHistory.Type;
+
+export const AppsStatus = Schema.Struct({
+  /** Since when every app is cut, as an ISO date; null when bots may use what they were given. */
+  cutAt: Schema.NullOr(Schema.String),
+});
+export type AppsStatus = typeof AppsStatus.Type;
+
+/** Yunoo's own record of what bots may use, or did, could not be read. */
 export class AppsError extends Schema.TaggedError<AppsError>()("AppsError", {
   message: Schema.String,
 }) {}

@@ -30,6 +30,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AppCalls from "./AppCalls.ts";
 import * as BotAppAccess from "./BotAppAccess.ts";
 import * as ComposioClient from "./ComposioClient.ts";
 import * as ComposioConnection from "./ComposioConnection.ts";
@@ -142,7 +143,7 @@ const setup = (
   const bot = (id: BotId, name: string) => ({ id, name, createdAt: "2026-12-23T00:00:00.000Z" });
   const people = [bot(HUGO, "Hugo"), bot(JUNO, "Juno")];
   return ComposioConnection.layer.pipe(
-    Layer.provideMerge(Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer)),
+    Layer.provideMerge(Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer, AppCalls.layer)),
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(Bots.Bots)({
@@ -389,7 +390,7 @@ it.effect("tells whoever asks during the save about the new key, once and whole"
   const written = Deferred.makeUnsafe<void>();
   return Effect.gen(function* () {
     const { status } = yield* ComposioConnection.ComposioConnection;
-    const access = yield* BotAppAccess.BotAppAccess;
+    const calls = yield* AppCalls.AppCalls;
     yield* TestClock.setTime(1_000_000);
     const saving = yield* Effect.forkScoped(setKey(FIRST));
     yield* Deferred.await(writing);
@@ -399,7 +400,7 @@ it.effect("tells whoever asks during the save about the new key, once and whole"
     // Time for a read that would not wait: it does the same work, twice.
     for (let turn = 0; turn < 2; turn++) {
       yield* savedKey;
-      yield* access.callsSince(0);
+      yield* calls.callsSince(0);
     }
     yield* Deferred.succeed(written, undefined);
     yield* Fiber.join(canceling);
@@ -663,20 +664,19 @@ it.effect("lets no call made with the old key change what the new one read", () 
 it.effect("counts the calls of the month in progress, without the refused ones", () => {
   const fake = new FakeComposio();
   return Effect.gen(function* () {
-    const access = yield* BotAppAccess.BotAppAccess;
+    const calls = yield* AppCalls.AppCalls;
     const sql = yield* SqlClient.SqlClient;
-    const call = (result: BotAppAccess.AppCallResult) =>
-      access
+    const call = (result: AppCalls.AppCallResult) =>
+      calls
         .begin({
           botId: HUGO,
           threadId: ThreadId.make("thread-1"),
           app: "gmail",
           accountId: "ca_gmail_1",
-          tool: "GMAIL_FETCH_EMAILS",
-          kind: "read",
+          tool: { name: "GMAIL_FETCH_EMAILS", title: "Fetch emails", kind: "read" },
           label: null,
         })
-        .pipe(Effect.flatMap((id) => access.finish(id, result)));
+        .pipe(Effect.flatMap((id) => calls.finish(id, result)));
     // 2 January 1970, whatever the zone of the machine.
     yield* TestClock.adjust("36 hours");
     yield* call("ok");
