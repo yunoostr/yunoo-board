@@ -265,6 +265,7 @@ import {
   feedEntryHistoryEndOrdinal,
   threadFeedCompactionLabels,
   failedFeedRunIds,
+  feedRowOutcome,
   deriveThreadFeedPresentation,
   threadFeedRunIsUnsettled,
   isContextCompactionActivityGroup,
@@ -321,6 +322,8 @@ import {
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { ThreadLiveStatusRow } from "./ThreadLiveStatusRow";
+import { NO_RESUME, ThreadOutcomeRow, type ThreadResume } from "./ThreadOutcomeRow";
+import { answeredQuestion, ThreadQuestionExchange } from "./ThreadQuestionExchange";
 import { ReplyWorkToggle, RunFoldButton } from "./ThreadWorkFold";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
@@ -469,6 +472,7 @@ export interface ThreadFeedProps {
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
+  readonly resume?: ThreadResume;
   readonly runlessWorkActive?: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
@@ -2013,6 +2017,7 @@ function renderFeedEntry(
     | "threadId"
     | "botId"
     | "awaitingUser"
+    | "resume"
     | "workspaceRoot"
     | "worktreeSetup"
   > & {
@@ -2022,6 +2027,8 @@ function renderFeedEntry(
     readonly onOpenSetupDetails: () => void;
     /** The sent message the live line speaks for. */
     readonly sendingMessageId: string | null;
+    /** The error or stop on the conversation's last line. */
+    readonly closingOutcomeId: string | null;
     readonly formatMessageTime: (input: string) => string;
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
@@ -2774,6 +2781,49 @@ function renderFeedEntry(
           <View className="mt-1 flex-row flex-wrap items-center gap-1">{workToggle}</View>
         ) : null}
       </Animated.View>
+    );
+  }
+
+  const outcome = feedRowOutcome(entry);
+  if (outcome !== null) {
+    return (
+      <ThreadOutcomeRow
+        key={outcome.id}
+        environmentId={props.environmentId}
+        activity={outcome}
+        botId={props.botId}
+        closing={props.closingOutcomeId === outcome.id}
+        nothingAbove={entry.nothingAbove === true}
+        resume={props.resume ?? NO_RESUME}
+        copied={props.copiedRowId === outcome.id}
+        expanded={props.expandedWorkRows[outcome.id] ?? false}
+        onToggle={() => props.onToggleToolRow(outcome.id, entry.id)}
+        onCopy={() =>
+          props.onCopyWorkRow({
+            row: outcome,
+            fetchedItem: null,
+            isRead: false,
+            fetchTurnItem: () => Promise.resolve(null),
+          })
+        }
+      />
+    );
+  }
+
+  const question = answeredQuestion(entry.activities[0]);
+  if (question !== null) {
+    return (
+      <ThreadQuestionExchange
+        key={question.activity.id}
+        environmentId={props.environmentId}
+        item={question.item}
+        answer={question.answer}
+        time={props.formatMessageTime(question.activity.createdAt)}
+        bubbleColor={userBubbleColor}
+        bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
+        textStyle={markdownStyles.assistant.nativeTextStyle}
+        onLinkPress={props.markdownLinkHandlers.onLinkPress}
+      />
     );
   }
 
@@ -4022,6 +4072,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const sendingMessageId =
     presentedFeed.findLast((entry) => entry.type === "live-status")?.sendingMessageId ?? null;
+  const lastRow = presentedFeed.at(-1);
+  const closingOutcomeId = lastRow === undefined ? null : (feedRowOutcome(lastRow)?.id ?? null);
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
@@ -4631,7 +4683,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         }
         return entry.activities.some(
           (activity) => activity.prominent || expandedWorkRows[activity.id],
-        )
+        ) ||
+          feedRowOutcome(entry) !== null ||
+          answeredQuestion(entry.activities[0]) !== null
           ? undefined
           : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
       default:
@@ -4759,6 +4813,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             setupChipRowId,
             botId: props.botId,
             awaitingUser: props.awaitingUser,
+            resume: props.resume,
+            closingOutcomeId,
             latestRunFailed: props.latestRun?.status === "failed",
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
@@ -4873,6 +4929,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             viewabilityConfig={THREAD_MEDIA_VIEWABILITY_CONFIG}
             keyExtractor={(entry) => entry.id}
             getItemType={(entry) => {
+              if (feedRowOutcome(entry) !== null) return "outcome";
+              if (entry.type === "activity-group" && answeredQuestion(entry.activities[0]) !== null)
+                return "question";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
               if (

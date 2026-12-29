@@ -467,6 +467,23 @@ export function isSecretRequestActivityGroup(entry: ThreadFeedActivityGroup): bo
   );
 }
 
+const isStopActivity = ({ projectedItem }: ThreadFeedActivity) =>
+  projectedItem.item.type === "run_interrupt_result";
+
+/** The error or stop a row shows, null for any other row. */
+export function feedRowOutcome(row: {
+  readonly type: string;
+  readonly activities?: ReadonlyArray<ThreadFeedActivity>;
+}): ThreadFeedActivity | null {
+  const activity =
+    row.type === "activity-group" && row.activities?.length === 1 ? row.activities[0] : undefined;
+  if (activity === undefined) return null;
+  const { item } = activity.projectedItem;
+  return isStopActivity(activity) || (item.type === "error" && item.status === "failed")
+    ? activity
+    : null;
+}
+
 export function isHandoffRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return (
     entry.activities.length === 1 &&
@@ -1248,7 +1265,8 @@ function groupAdjacentActivities(
       entry.activity.workEntry.questionAnswer !== undefined ||
       entry.activity.projectedItem.item.type === "compaction" ||
       entry.activity.projectedItem.item.type === "handoff" ||
-      entry.activity.projectedItem.item.type === "notification";
+      entry.activity.projectedItem.item.type === "notification" ||
+      isStopActivity(entry.activity);
     if (
       isStandaloneActivity ||
       entry.activity.prominent ||
@@ -1627,6 +1645,7 @@ function deriveThreadFeedRunFolds(
             entry.activities.every(
               (activity) =>
                 activity.projectedItem.item.type !== "subagent" &&
+                !isStopActivity(activity) &&
                 workEntryIsFoldableTrailingActivity(activity.workEntry),
             );
           if (!isCompaction && index > effectiveTerminalEntryIndex && !isFoldableTrailingActivity) {
@@ -1906,6 +1925,7 @@ function zenKeepsActivity(activity: ThreadFeedActivity): boolean {
     item.type === "compaction" ||
     item.type === "handoff" ||
     item.type === "notification" ||
+    isStopActivity(activity) ||
     (item.type === "error" && item.status !== "completed")
   );
 }
@@ -2508,7 +2528,8 @@ export function isWorkLogFeedRow(row: ThreadFeedEntry | undefined): boolean {
           (activity) =>
             !activity.prominent &&
             activity.projectedItem.item.type !== "notification" &&
-            activity.projectedItem.item.type !== "subagent",
+            activity.projectedItem.item.type !== "subagent" &&
+            !isStopActivity(activity),
         )))
   );
 }
@@ -2615,8 +2636,7 @@ function appendPresentedFeedEntry(
     entry.activities[0]?.projectedItem.item.type === "subagent" ||
     (singleActivity !== undefined &&
       (singleActivity.prominent ||
-        (singleActivity.projectedItem.item.type === "error" &&
-          singleActivity.projectedItem.item.status === "failed") ||
+        feedRowOutcome(entry) !== null ||
         singleActivity.projectedItem.item.type === "notification"))
   ) {
     result.push(entry);

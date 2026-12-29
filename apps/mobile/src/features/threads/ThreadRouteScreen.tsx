@@ -1184,8 +1184,20 @@ function ThreadRouteContent(
     });
   });
 
+  // The run whose continuation left. It stays claimed until another run takes over, so neither a
+  // second tap nor the composer's own Resume sends the message twice.
+  const resumeClaimRef = useRef<string | null>(null);
+  const [resumeClaim, setResumeClaim] = useState<string | null>(null);
+  const claimResume = (claim: string | null) => {
+    resumeClaimRef.current = claim;
+    setResumeClaim(claim);
+  };
+  const resumeKey = selectedThread
+    ? JSON.stringify([selectedThread.environmentId, selectedThread.id, composer.resumableRunId])
+    : null;
   const handleResumeQueue = async () => {
-    if (!selectedThread || missingWorkspace) return;
+    if (!selectedThread || missingWorkspace || resumeClaimRef.current === resumeKey) return;
+    claimResume(resumeKey);
     const result = await resumeThread({
       thread: selectedThread,
       resumableRunId: composer.resumableRunId,
@@ -1200,6 +1212,13 @@ function ThreadRouteContent(
       startTurn: continueThreadRun,
       resumeQueue: resumeThreadQueue,
     });
+    // A held queue has no run of its own to wait for.
+    if (
+      resumeClaimRef.current === resumeKey &&
+      (result._tag === "Failure" || composer.resumableRunId === null)
+    ) {
+      claimResume(null);
+    }
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
@@ -1708,6 +1727,10 @@ function ThreadRouteContent(
         onStopThread={handleRequestStopThread}
         missingWorkspace={missingWorkspace}
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
+        resumableRunId={
+          composer.canResume && missingWorkspace === null ? composer.resumableRunId : null
+        }
+        resuming={resumeClaim !== null && resumeClaim === resumeKey}
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}

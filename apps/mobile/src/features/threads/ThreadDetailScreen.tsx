@@ -341,6 +341,9 @@ export interface ThreadDetailScreenProps {
   readonly onStopThread: () => void;
   /** Present while the thread's queue is held. */
   readonly onResumeQueue: (() => Promise<void>) | null;
+  /** The stopped or failed run that resuming goes on with. */
+  readonly resumableRunId?: RunId | null;
+  readonly resuming?: boolean;
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
   /** The decision the thread waits on, at the end of the feed. */
   readonly inboxDecision?: React.ReactNode;
@@ -362,7 +365,7 @@ export interface ThreadDetailScreenProps {
     requestId: RuntimeRequestId,
     question: ThreadUserInputQuestion,
     value: string,
-  ) => void;
+  ) => boolean;
   readonly onChangeUserInputCustomAnswer: (
     requestId: RuntimeRequestId,
     questionId: string,
@@ -1758,6 +1761,11 @@ function ThreadDetailBody(
                     }
                     latestRun={props.activityRun}
                     activeWorkStartedAt={props.activeWorkStartedAt}
+                    resume={{
+                      runId: props.resumableRunId ?? null,
+                      busy: props.resuming === true,
+                      onResume: () => void props.onResumeQueue?.(),
+                    }}
                     runlessWorkActive={props.runlessWorkActive ?? false}
                     listRef={listRef}
                     freeze={freeze}
@@ -2072,7 +2080,9 @@ function ThreadDetailBody(
                         ) : null}
                         {props.activePendingUserInput ? (
                           <PendingUserInputCard
+                            key={props.activePendingUserInput.requestId}
                             environmentId={props.environmentId}
+                            botId={props.selectedThread.source.botId ?? null}
                             threadId={props.selectedThread.id}
                             workspaceRoot={props.threadCwd}
                             canOperateThread={props.canOperateThread}
