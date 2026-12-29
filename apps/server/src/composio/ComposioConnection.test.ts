@@ -188,6 +188,12 @@ const setup = (
   );
 };
 
+/** What the test leaves running, such as a page that follows, stops before its folder goes. */
+const withSetup =
+  (...options: Parameters<typeof setup>) =>
+  <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    test.pipe(Effect.scoped, Effect.provide(setup(...options)));
+
 /** What the person agreed to lose, as [bot, account] pairs. */
 type Confirmed = ReadonlyArray<readonly [BotId, string]>;
 const setKey = (key: string, confirmed: Confirmed = []) =>
@@ -248,7 +254,7 @@ it.effect("saves a key Composio accepts, and tells the page what it opens", () =
       linked: { ...linked, apps: linked.apps.map((app) => ({ ...app, label: null })) },
       callsThisMonth: 0,
     });
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("keeps the key in its secret file, out of everything the page or a log can hold", () => {
@@ -283,7 +289,7 @@ it.effect("keeps the key in its secret file, out of everything the page or a log
     }
     assert.strictEqual(holding.length, 1);
     assert.match(holding[0]!, /composio-api-key/);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("never sends what cannot be a project key", () => {
@@ -300,7 +306,7 @@ it.effect("never sends what cannot be a project key", () => {
       assert.strictEqual(yield* reasonOf(setKey(key)), "rejected-key");
     }
     assert.deepStrictEqual(fake.keysSeen, []);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("keeps the working key when the new one cannot be checked", () => {
@@ -325,7 +331,7 @@ it.effect("keeps the working key when the new one cannot be checked", () => {
     assert.strictEqual(yield* savedKey, FIRST);
     // The bots' tools stay: only the candidate was refused.
     assert.isTrue(composio.connected());
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("keeps the working key when the person cancels, names of the apps included", () => {
@@ -350,7 +356,7 @@ it.effect("keeps the working key when the person cancels, names of the apps incl
       assert.strictEqual(yield* savedKey, FIRST);
       assert.deepStrictEqual(yield* composio.lastKnown, before);
     }
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("saves a key whose apps' names do not come, under their short names", () => {
@@ -368,7 +374,7 @@ it.effect("saves a key whose apps' names do not come, under their short names", 
       "slack",
     ]);
     assert.strictEqual(yield* savedKey, FIRST);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("asks Composio for nothing more once the key is saved", () => {
@@ -380,7 +386,7 @@ it.effect("asks Composio for nothing more once the key is saved", () => {
     assert.strictEqual((yield* composio.lastKnown).apps.length, 3);
     yield* composio.apps;
     assert.strictEqual(fake.keysSeen.length, asked);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("tells whoever asks during the save about the new key, once and whole", () => {
@@ -427,7 +433,7 @@ it.effect("takes a key only while apps are on, and lets go of it at any time", (
     yield* (yield* ComposioKeyStore.ComposioKeyStore).write(FIRST);
     yield* (yield* ComposioConnection.ComposioConnection).disconnect;
     assert.strictEqual(yield* savedKey, null);
-  }).pipe(Effect.provide(setup(fake, { appsEnabled: false })));
+  }).pipe(withSetup(fake, { appsEnabled: false }));
 });
 
 it.effect("changes for a key of the same project without touching the bots' rights", () => {
@@ -440,7 +446,7 @@ it.effect("changes for a key of the same project without touching the bots' righ
     assert.strictEqual(changed._tag === "saved" && changed.botsHaveAccess, true);
     assert.strictEqual(yield* savedKey, SAME_PROJECT);
     assert.deepStrictEqual([...(yield* access.of(HUGO))], [["ca_gmail_1", "write"]]);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("asks before a key that takes apps from bots, and saves nothing until then", () => {
@@ -476,7 +482,7 @@ it.effect("asks before a key that takes apps from bots, and saves nothing until 
     // The first project's key gives the rights back.
     const back = yield* setKey(FIRST);
     assert.strictEqual(back._tag === "saved" && back.botsHaveAccess, true);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("names the bots that cannot be read too: they keep their rights", () => {
@@ -498,7 +504,7 @@ it.effect("names the bots that cannot be read too: they keep their rights", () =
       ],
     });
     assert.strictEqual(yield* savedKey, FIRST);
-  }).pipe(Effect.provide(setup(fake, { broken, unset })));
+  }).pipe(withSetup(fake, { broken, unset }));
 });
 
 it.effect("asks only once about apps a project without any took away", () => {
@@ -510,7 +516,7 @@ it.effect("asks only once about apps a project without any took away", () => {
     assert.strictEqual((yield* setKey(EMPTY_PROJECT))._tag, "confirm");
     assert.strictEqual((yield* setKey(EMPTY_PROJECT, [[HUGO, "ca_gmail_1"]]))._tag, "saved");
     assert.strictEqual((yield* setKey(OTHER))._tag, "saved");
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("disconnects at once, and finds the rights again with the key", () => {
@@ -537,7 +543,7 @@ it.effect("disconnects at once, and finds the rights again with the key", () => 
     assert.strictEqual((yield* setKey(OTHER))._tag, "confirm");
     const back = yield* setKey(FIRST);
     assert.strictEqual(back._tag === "saved" && back.botsHaveAccess, true);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("saves nothing when the bots' rights cannot be read", () => {
@@ -545,7 +551,7 @@ it.effect("saves nothing when the bots' rights cannot be read", () => {
   return Effect.gen(function* () {
     assert.strictEqual(yield* reasonOf(setKey(FIRST)), "storage");
     assert.strictEqual(yield* savedKey, null);
-  }).pipe(Effect.provide(setup(fake, { botsUnreadable: true })));
+  }).pipe(withSetup(fake, { botsUnreadable: true }));
 });
 
 it.effect("shows the last known apps through an outage, then recovers by itself", () => {
@@ -564,7 +570,7 @@ it.effect("shows the last known apps through an outage, then recovers by itself"
     fake.trouble = null;
     yield* TestClock.adjust("30 seconds");
     assert.strictEqual((yield* next).state, "connected");
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("answers for a Composio that never does", () => {
@@ -578,7 +584,7 @@ it.effect("answers for a Composio that never does", () => {
     yield* Queue.take(unanswered);
     yield* TestClock.adjust("31 seconds");
     assert.strictEqual((yield* next).state, "stale");
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("says when Composio no longer takes the saved key", () => {
@@ -591,7 +597,7 @@ it.effect("says when Composio no longer takes the saved key", () => {
     const refused = yield* next;
     assert.strictEqual(refused.state, "rejected-key");
     assert.strictEqual(refused.linked.apps.length, 2);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("tells a key file it cannot read from no key", () => {
@@ -607,7 +613,7 @@ it.effect("tells a key file it cannot read from no key", () => {
     yield* files.makeDirectory(`${secretsDir}/${file}`);
     const next = yield* follow;
     assert.strictEqual((yield* next).state, "unreadable");
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("leaves out accounts that need a new sign-in, and counts them", () => {
@@ -623,7 +629,7 @@ it.effect("leaves out accounts that need a new sign-in, and counts them", () => 
       linked: { apps: [], expired: 1 },
       botsHaveAccess: false,
     });
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("lets no call made with the old key change what the new one read", () => {
@@ -657,7 +663,7 @@ it.effect("lets no call made with the old key change what the new one read", () 
     yield* setKey(FIRST);
     // The old key was deleted at Composio meanwhile.
     yield* late(() => fake.projects.delete(FIRST));
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });
 
 it.effect("counts the calls of the month in progress, without the refused ones", () => {
@@ -686,5 +692,5 @@ it.effect("counts the calls of the month in progress, without the refused ones",
     yield* call("refused");
     const next = yield* follow;
     assert.strictEqual((yield* next).callsThisMonth, 2);
-  }).pipe(Effect.provide(setup(fake)));
+  }).pipe(withSetup(fake));
 });

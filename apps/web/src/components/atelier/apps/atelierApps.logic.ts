@@ -17,6 +17,8 @@ export interface AppConnection {
   readonly state: "connected" | "expired" | "stopped" | "unchecked";
   readonly accounts: number;
   readonly bots: ReadonlyArray<BotId> | "all";
+  /** Its accounts that ask for a new sign-in, or that stopped. */
+  readonly lost: ReadonlyArray<string>;
 }
 
 export interface AtelierApp {
@@ -27,6 +29,8 @@ export interface AtelierApp {
   /** Connected by Yunoo itself, in its settings. */
   readonly yunoo: YunooApp | null;
   readonly needsOwnApp: boolean;
+  /** Yunoo cannot connect it: it takes an API key, or needs no account. */
+  readonly noSignIn: boolean;
   readonly darkLogo: boolean;
   /** Its own website, for an app the Atelier knows. */
   readonly site: string | null;
@@ -52,6 +56,7 @@ const accountsConnection = (accounts: ReadonlyArray<AppAccount>): AppConnection 
       : "stopped",
   accounts: accounts.length,
   bots: [...new Set(accounts.flatMap((account) => account.bots.map((bot) => bot.id)))],
+  lost: accounts.filter((account) => account.status !== "connected").map((account) => account.id),
 });
 
 /** The accounts of the services Yunoo connects itself, as its settings know them. */
@@ -69,6 +74,7 @@ export function yunooConnections(input: {
       state: saved.every((each) => each.account !== null) ? "connected" : "unchecked",
       accounts: saved.length,
       bots: "all",
+      lost: [],
     });
   }
   const github = input.hosts?.sourceControlProviders.find((each) => each.kind === "github");
@@ -77,6 +83,7 @@ export function yunooConnections(input: {
       state: github.auth.status === "authenticated" ? "connected" : "unchecked",
       accounts: 1,
       bots: "all",
+      lost: [],
     });
   }
   return connections;
@@ -113,6 +120,7 @@ export function atelierApps(input: {
       categories: known?.categories ?? listed?.categories ?? [],
       yunoo,
       needsOwnApp: listed?.ownApp === true,
+      noSignIn: listed?.noSignIn === true,
       darkLogo: listed?.darkLogo === true,
       site: known?.site ?? null,
       connection:

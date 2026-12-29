@@ -56,6 +56,10 @@
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"
     },
+    "./mobileReplyTypography": {
+      "types": "./src/mobileReplyTypography.ts",
+      "import": "./src/mobileReplyTypography.ts"
+    },
     "./mobileTheme": {
       "types": "./src/mobileTheme.ts",
       "import": "./src/mobileTheme.ts"

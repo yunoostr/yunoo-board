@@ -16,6 +16,8 @@ import {
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
+  QUESTION_ALREADY_ANSWERED_MESSAGE,
+  QUESTION_NO_LONGER_OPEN_MESSAGE,
   RunAttemptId,
   RunId,
   RuntimeRequestId,
@@ -47,6 +49,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 
 declare module "node:sqlite" {
@@ -2999,6 +3002,39 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
     assert.isTrue(Result.isFailure(result));
     assert.equal((yield* projections.getRuntimeRequest(threadId, requestId))?.status, "pending");
     assert.deepEqual(yield* outbox.listByCommandId(commandId), []);
+
+    // Two windows show the question: the first answer wins and the second is told why, plainly.
+    const answer = (window: string, label: string) =>
+      orchestrator.dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make(`respond-from-${window}`),
+        threadId,
+        requestId,
+        answers: { [questionId]: label },
+      });
+    yield* answer("first-window", "Continue");
+    const late = yield* answer("second-window", "Stop").pipe(Effect.flip);
+    assert.equal(userFacingDispatchErrorMessage(late), QUESTION_ALREADY_ANSWERED_MESSAGE);
+    assert.deepEqual(
+      yield* outbox.listByCommandId(CommandId.make("respond-from-second-window")),
+      [],
+    );
+    const answered = yield* projections.getRuntimeRequest(threadId, requestId);
+    assert.deepEqual(answered?.answers, { [questionId]: "Continue" });
+    if (answered === undefined) return;
+    const { answers: _answers, ...dismissed } = answered;
+    yield* projections.apply({
+      id: EventId.make("unknown-answer-key:dismissed"),
+      type: "runtime-request.updated",
+      threadId,
+      nodeId,
+      occurredAt: now,
+      payload: { ...dismissed, decision: "cancel" },
+    });
+    assert.equal(
+      userFacingDispatchErrorMessage(yield* answer("third-window", "Stop").pipe(Effect.flip)),
+      QUESTION_NO_LONGER_OPEN_MESSAGE,
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

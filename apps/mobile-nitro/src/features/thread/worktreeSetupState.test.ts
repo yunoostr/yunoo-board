@@ -1,5 +1,6 @@
 import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
 import { ThreadId, type WorktreeSetupSnapshot } from "@yunoo/contracts";
+import { RESTING_STATUS_ROW } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
@@ -88,5 +89,12 @@ describe("resolveWorktreeSetupSnapshot", () => {
     expect(resolveWorktreeSetupAnchorIndex(feed, settled("2026-01-01T00:02:00.000Z"))).toBe(3);
     expect(resolveWorktreeSetupAnchorIndex(feed, settled("2026-01-01T00:00:30.000Z"))).toBe(0);
     expect(resolveWorktreeSetupAnchorIndex(feed, null)).toBe(0);
+    // The live line stays below the card.
+    expect(
+      resolveWorktreeSetupAnchorIndex(
+        [...feed, RESTING_STATUS_ROW],
+        settled("2026-01-01T00:02:00.000Z"),
+      ),
+    ).toBe(3);
   });
 });

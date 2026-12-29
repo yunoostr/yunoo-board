@@ -247,7 +247,7 @@ function AtelierAppsRow() {
       serverScoped
       {...searchableSetting("atelier-apps-beta")}
       settingKeys={["appsEnabled"]}
-      description={gt`Show the apps your bots can use in the Atelier, next to their skills, and connect Composio. Still being built: new apps cannot be connected from there yet. Turned off, bots lose the app tools and the Composio key stays saved.`}
+      description={gt`Show the apps your bots can use in the Atelier, next to their skills, and connect them through Composio. Still being built. Turned off, bots lose the app tools and the Composio key stays saved.`}
       control={
         <ScopedSwitch
           settingKeys={["appsEnabled"]}
