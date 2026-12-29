@@ -12,7 +12,10 @@ vi.mock("gt-react-native", async (importOriginal) => {
 });
 vi.mock("react-native", () => import("../automations/testing/nativeStubs"));
 vi.mock("../../components/ui/AppText", () => ({
-  AppText: ({ children }: { readonly children?: ReactNode }) => <span>{children}</span>,
+  // Like the real one: the font is set again on every text, also inside another.
+  AppText: (props: { readonly children?: ReactNode; readonly className?: string }) => (
+    <span className={cn("font-sans", props.className)}>{props.children}</span>
+  ),
 }));
 vi.mock("../../components/ui/Button", () => import("../automations/testing/nativeStubs"));
 vi.mock("../../components/ui/AppSymbol", () => import("../automations/testing/nativeStubs"));
@@ -24,6 +27,7 @@ vi.mock("../../state/bots", async () => {
   return { shownBotsAtom: () => none };
 });
 
+import { cn } from "../../lib/cn";
 import { PendingApprovalCard } from "./PendingApprovalCard";
 
 const email = (args: AppCallApproval["arguments"]): AppCallApproval => ({
@@ -73,6 +77,13 @@ const show = (
     /** What is read on the card, without the marks that keep each text's direction. */
     text: () => container.textContent.replace(/[\u2068\u2069]/g, ""),
     buttons: () => [...container.querySelectorAll("button")],
+    /** Each marked piece, with whether it and the text around it are in the code font. */
+    marks: () =>
+      [...container.querySelectorAll("span > span")].map((mark) => [
+        mark.textContent.replace(/[\u2068\u2069]/g, "").trim(),
+        mark.classList.contains("font-mono"),
+        mark.parentElement!.classList.contains("font-mono"),
+      ]),
     press: (name: string) =>
       act(async () =>
         [...container.querySelectorAll("button")]
@@ -176,6 +187,14 @@ it("ignores the second tap of a double tap that opens or shortens a text", async
   vi.advanceTimersByTime(1000);
   await card.press("Send");
   expect(card.onRespond.mock.calls).toEqual([["request", "accept"]]);
+});
+
+it("keeps one font in a text, marks included, so that Android draws its last lines", () => {
+  using card = show(email({ unknown: "one\ntwo\u200b", body: "Hello\u200b" }));
+  const marks = card.marks();
+  expect(marks.map(([, mark]) => mark)).toEqual(marks.map(([, , around]) => around));
+  expect(marks.filter(([, mono]) => mono).length).toBeGreaterThanOrEqual(2);
+  expect(marks).toContainEqual(["invisible character U+200B", false, false]);
 });
 
 it("warns about an address with a letter that passes for another", () => {

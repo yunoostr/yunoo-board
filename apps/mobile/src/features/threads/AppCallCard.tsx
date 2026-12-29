@@ -27,12 +27,20 @@ import { cn } from "../../lib/cn";
 import { shownBotsAtom } from "../../state/bots";
 
 /** Text from outside, each piece kept to itself so none reorders the next. */
-function Parts({ parts }: { readonly parts: ReadonlyArray<AppCallPart> }) {
+function Parts({
+  parts,
+  mono,
+}: {
+  readonly parts: ReadonlyArray<AppCallPart>;
+  /** Whether the text around them is in the code font. */
+  readonly mono: boolean;
+}) {
   return parts.map((piece, index) =>
     piece.mark ? (
-      // Tinted only: a second font inside wrapped lines makes Android cut off the last ones.
+      // Tinted, in the font of the text around it: a second font inside wrapped lines makes
+      // Android cut off the last ones.
       // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
-      <Text key={index} className="bg-warning text-warning-foreground">
+      <Text key={index} className={cn("bg-warning text-warning-foreground", mono && "font-mono")}>
         {appCallIsolated(` ${piece.text} `)}
       </Text>
     ) : (
@@ -46,6 +54,7 @@ function CallText({ text, name }: { readonly text: AppCallText; readonly name: s
   const locale = useFormattingLocale();
   const [open, setOpen] = useState(false);
   const cut = text.start !== null && !open;
+  const mono = text.code || text.date !== null;
   return (
     <>
       {text.date === null ? null : (
@@ -61,10 +70,10 @@ function CallText({ text, name }: { readonly text: AppCallText; readonly name: s
         className={cn(
           "leading-normal",
           text.date === null ? "text-base text-foreground" : "text-xs text-foreground-muted",
-          (text.code || text.date !== null) && "font-mono text-xs",
+          mono && "font-mono text-xs",
         )}
       >
-        <Parts parts={cut ? text.start : text.parts} />
+        <Parts parts={cut ? text.start : text.parts} mono={mono} />
         {cut ? " …" : null}
       </Text>
       {text.start === null ? null : (

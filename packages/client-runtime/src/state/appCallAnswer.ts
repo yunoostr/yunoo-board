@@ -23,7 +23,7 @@ export function appCallAnswers() {
       given = false;
       throw cause;
     } finally {
-      // A failure is said beside the card.
+      // Where the screen says the failure beside the card, the card moves.
       if (!given) appCallCardMoved();
     }
     return given;
