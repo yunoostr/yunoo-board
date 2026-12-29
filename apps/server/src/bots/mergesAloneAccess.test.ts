@@ -12,7 +12,9 @@ import { requiredScopeForRpcMethod } from "../auth/RpcAuthorization.ts";
 // read its soul, memory and skills, and nothing else in its folder" covers the files.
 
 it("changes a bot only with settings:write, which no sandboxed agent session carries", () => {
-  assert.strictEqual(requiredScopeForRpcMethod(WS_METHODS.botsUpdate), AuthSettingsWriteScope);
+  for (const method of [WS_METHODS.botsUpdate, WS_METHODS.botsSetPicture]) {
+    assert.strictEqual(requiredScopeForRpcMethod(method), AuthSettingsWriteScope, method);
+  }
   for (const access of ["read-only", "approval-required", "auto-accept-edits", "auto"] as const) {
     assert.notInclude(mcpClientScopes(access), AuthSettingsWriteScope, access);
   }
