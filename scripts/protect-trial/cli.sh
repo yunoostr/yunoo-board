@@ -294,7 +294,8 @@ port=$(cat /tmp/github-port)
 chmod 644 $hub/cert.pem
 runuser -u yunoo-bots -- sh -c "echo $port >~/github-port && printf '[http \"https://github.com/\"]\n\tproxy = http://127.0.0.1:$port\n\tsslCAInfo = $hub/cert.pem\n' >~/.gitconfig"
 as_shell "git -C $repo2 remote add origin git@github.com:trial/repo.git && printf 'OWNERS-KEY' >/home/trialowner/.git-credentials && git config --global user.email owners@example.invalid"
-owners() { (cd /home/trialowner && find . -path ./.yunoo -prune -o -type f -exec sha256sum {} + | sort -k 2); }
+# Not what Yunoo itself keeps there: its state and its compiled code.
+owners() { (cd /home/trialowner && find . \( -path ./.yunoo -o -path ./.cache/yunoo \) -prune -o -type f -exec sha256sum {} + | sort -k 2); }
 turn() {
   printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\nexec 2>&1\n%s\n' "$1" >$agents/claude/99.0.0/claude
   server task "$repo2"
