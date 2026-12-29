@@ -234,9 +234,16 @@ Slack messages and Notion pages have their own layout, chosen by the exact name 
 layout does not know, or whose value it does not expect, is listed under its own name: none is left
 out. The account is named by one rule, `appAccountName` in
 [`appAccountName.ts`](../../packages/shared/src/appAccountName.ts), on the accounts the Atelier
-lists, so its number is the one of the app's page; when they cannot be read, the card says so. Text from a bot or an app is shown as text, with its invisible and direction characters named.
+lists, from the oldest to the newest, so its number is the one of the app's page; when they cannot be
+read, the card says so. Text from a bot or an app is shown as text, with its invisible and direction
+characters named.
 The message of the request says the same in English, for clients and providers that do not read
 `appCall`; a call too large for that message is refused.
+
+A yes holds only for the card that was shown. Right before the call is sent, everything the card names
+is read again: the bots up the chain and their rights, the app, the account and the tool. When any of
+it changed, nothing is sent, the thread says so (`appCallChanged` on a system notice), and the bot may
+ask again with a new card.
 
 A bot's calls are held to its own rights and to those of every bot that asked it to act
 ([`threadChain.ts`](../../apps/server/src/bots/threadChain.ts)). A copy of a thread, a side chat and

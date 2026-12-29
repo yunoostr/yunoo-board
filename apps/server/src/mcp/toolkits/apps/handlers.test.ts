@@ -62,12 +62,16 @@ const tool = (name: string, kind: "read" | "write") => ({
   parameters: { type: "object" },
 });
 
-/** Threads by id: each with its bot, mode, and the thread that opened it. */
+/** Threads by id: each with its bot, mode, and the thread that opened or delegated it. */
 const threads = new Map<string, OrchestrationV2ThreadShell>();
 const thread = (
   id: string,
   botId: string | undefined,
-  more: { readonly runtimeMode?: RuntimeMode; readonly spawnedBy?: string } = {},
+  more: {
+    readonly runtimeMode?: RuntimeMode;
+    readonly spawnedBy?: string;
+    readonly delegatedBy?: string;
+  } = {},
 ) =>
   threads.set(id, {
     ...liveThreadShell(ThreadId.make(id), { runtimeMode: more.runtimeMode ?? "full-access" }),
@@ -75,6 +79,15 @@ const thread = (
     ...(more.spawnedBy === undefined
       ? {}
       : { spawnedBy: { threadId: ThreadId.make(more.spawnedBy) } }),
+    ...(more.delegatedBy === undefined
+      ? {}
+      : {
+          lineage: {
+            rootThreadId: ThreadId.make(more.delegatedBy),
+            parentThreadId: ThreadId.make(more.delegatedBy),
+            relationshipToParent: "subagent" as const,
+          },
+        }),
   });
 
 const executed: Array<{ readonly tool: string; readonly access: string }> = [];
@@ -855,6 +868,41 @@ describe("apps toolkit", () => {
         assert.deepStrictEqual(told, ["thread-hugo"], what);
       }
     }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("names the bots behind a delegated task, and asks again once one more is", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, traced } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      yield* grant("plume", "ca_gmail_1", "write");
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo");
+      thread("thread-juno", "juno");
+      thread("thread-task", "plume", { delegatedBy: "thread-juno" });
+      // Hugo writes to the thread that delegated the task: he is behind it too from then on.
+      const hugoWrites = Effect.orDie(sql`
+        INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+          to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+        VALUES ('m1', 'm1', 'ask', 'hugo', 'thread-hugo', 'juno', 'thread-juno', 'Send it',
+          '', '[]', 'delivered', '2026-12-23T00:00:00.000Z')
+      `);
+      const asked: Array<McpProviderSessions.YunooApprovalRequest> = [];
+      const allowed = (meanwhile: Effect.Effect<unknown>) =>
+        call("thread-task", "apps_call", send).pipe(approving(meanwhile), recording(asked));
+      assert.strictEqual(yield* refusal(allowed(hugoWrites)), "capability_denied");
+      assert.deepStrictEqual(executed, []);
+      assert.deepStrictEqual(told, ["thread-task"]);
+
+      yield* allowed(Effect.void);
+      const juno = { id: BotId.make("juno"), name: "Juno", allowed: false };
+      const hugo = { id: BotId.make("hugo"), name: "Hugo", allowed: true };
+      assert.deepStrictEqual(
+        asked.map(({ appCall }) => appCall!.askers),
+        [[juno], [juno, hugo]],
+      );
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_SEND_EMAIL", access: "write" }]);
+      assert.deepStrictEqual((yield* traced).map((row) => row.result).sort(), ["ok", "refused"]);
+    }).pipe(Effect.provide(Layer.merge(services, McpProviderSessions.layer))),
   );
 
   it.effect("reads the card again once the session is open, right before the tool is sent", () =>
