@@ -720,6 +720,7 @@ function AppBody(props: {
   const locale = useLocale();
   const navigate = useNavigate();
   const categoryLabels = useAppCategoryLabels();
+  const accountText = useAppAccountText();
   const { bots } = useBotsOf(props.environmentId);
   const [accountId, setAccountId] = useState<string | null>(null);
   const { app, environmentId, view } = props;
@@ -739,6 +740,8 @@ function AppBody(props: {
     setAccountId(latest.id);
   }
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
+  const selectedName = selected === undefined ? null : appAccountName(selected.id, accounts);
+  const selectedText = selectedName === null ? null : accountText(selectedName);
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {
     const label = Object.entries(categoryLabels).find(([each]) => each === id)?.[1];
@@ -826,9 +829,9 @@ function AppBody(props: {
               </T>
             )}
           </Fact>
-          {selected?.label == null ? null : (
+          {selectedText === null ? null : (
             <Fact label={<T>Account</T>}>
-              <span className="break-words">{selected.label}</span>
+              <span className="break-words">{selectedText}</span>
             </Fact>
           )}
           {connectedAt === null || Number.isNaN(connectedAt.getTime()) ? null : (
@@ -892,6 +895,7 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
   return (
     <AppEntryPoints
       environmentId={shown ? environmentId : null}
+      accounts={view.accounts}
       refreshAccounts={view.refreshAccounts}
     >
       <CatalogPage

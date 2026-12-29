@@ -148,6 +148,7 @@ function useAppConnections(
  */
 export function AppEntryPoints(props: {
   readonly environmentId: EnvironmentId | null;
+  readonly accounts: ReadonlyArray<AppAccount>;
   readonly refreshAccounts: () => void;
   readonly children: ReactNode;
 }) {
@@ -188,6 +189,7 @@ export function AppEntryPoints(props: {
           environmentId={environmentId}
           name={leaving.app.name}
           account={leaving.account}
+          siblings={props.accounts.filter((account) => account.app === leaving.app.slug)}
           onChanged={refreshAccounts}
           onClose={() => setLeaving(null)}
         />

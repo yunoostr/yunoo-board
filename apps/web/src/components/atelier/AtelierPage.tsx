@@ -716,6 +716,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
       )}
       <AppEntryPoints
         environmentId={appsShown ? environmentId : null}
+        accounts={apps.accounts}
         refreshAccounts={apps.refreshAccounts}
       >
         {body}
