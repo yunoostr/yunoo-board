@@ -1,11 +1,19 @@
 import {
+  BOT_PHOTO_FIT,
   createProjectFaviconCache as createSharedProjectFaviconCache,
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
   PROJECT_FAVICON_THUMBNAIL_SIZE,
   type ProjectFaviconEntry,
+  type ThumbnailFit,
+  thumbnailSizes,
 } from "@yunoo/client-runtime/project-favicon-cache";
+import { readImageDimensions } from "@yunoo/shared/imageDimensions";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
 import * as MobileDatabase from "../persistence/mobile-database";
 
@@ -18,12 +26,58 @@ export function attachProjectFaviconDatabase(service: MobileDatabase.MobileDatab
   database = service;
 }
 
+interface SourceImage {
+  readonly url: string;
+  readonly mimeType: string;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
 const runDatabase = <A, E>(
   use: (database: MobileDatabase.MobileDatabase["Service"]) => Effect.Effect<A, E>,
 ) =>
   database
     ? Effect.runPromise(use(database))
     : Promise.reject(new Error("Project icon storage is not attached."));
+
+/**
+ * Shrinks a photo from the bytes already here: loading it by its URL would leave copies in the
+ * image cache, which outlive the machine. WebP keeps a see-through photo light on both systems.
+ */
+async function downscaleBotPhoto(image: SourceImage, signal: AbortSignal) {
+  const [{ ImageManipulator, SaveFormat }, { File }] = await Promise.all([
+    import("expo-image-manipulator"),
+    import("expo-file-system"),
+  ]);
+  const source = `data:${image.mimeType};base64,${Base64.encode(image.bytes)}`;
+  const photo = await ImageManipulator.manipulate(source).renderAsync();
+  try {
+    const isTall = photo.width < photo.height;
+    for (const size of thumbnailSizes(BOT_PHOTO_FIT, isTall ? photo.width : photo.height)) {
+      signal.throwIfAborted();
+      const small = await ImageManipulator.manipulate(photo)
+        .resize(isTall ? { width: size } : { height: size })
+        .renderAsync();
+      try {
+        const saved = await small.saveAsync({
+          format: SaveFormat.WEBP,
+          compress: 0.85,
+          base64: true,
+        });
+        new File(saved.uri).delete();
+        const dataUrl = `data:image/webp;base64,${saved.base64 ?? ""}`;
+        if (saved.base64 && dataUrl.length <= PROJECT_FAVICON_MAX_DATA_URL_LENGTH) return dataUrl;
+      } finally {
+        small.release();
+      }
+    }
+  } finally {
+    photo.release();
+  }
+  throw new Error("Bot photo thumbnail exceeds the cache limit.");
+}
+
+const downscale = (image: SourceImage, signal: AbortSignal, fit: ThumbnailFit) =>
+  fit === BOT_PHOTO_FIT ? downscaleBotPhoto(image, signal) : downscaleProjectFavicon(image, signal);
 
 /** expo-image encodes only through disk cache; remove the temporary frame after reading bytes. */
 export async function downscaleProjectFavicon(
@@ -69,6 +123,19 @@ export async function downscaleProjectFavicon(
   throw new Error("Project icon thumbnail exceeds the cache limit.");
 }
 
+const decodeKeptPhoto = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ botId: Schema.String, dataUrl: Schema.String })),
+);
+
+/** A kept photo that is no image would show a hole for good: without it, it downloads again. */
+function isDamagedPhoto(payload: string) {
+  const photo = decodeKeptPhoto(payload);
+  if (Option.isNone(photo)) return false;
+  const { dataUrl } = photo.value;
+  const bytes = Base64.decode(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  return Result.isFailure(bytes) || readImageDimensions(bytes.success) === null;
+}
+
 export const projectFaviconDatabaseCache = createSharedProjectFaviconCache({
   storage: {
     list: () =>
@@ -77,7 +144,7 @@ export const projectFaviconDatabaseCache = createSharedProjectFaviconCache({
           Effect.map((payloads) =>
             payloads.flatMap((payload): Array<unknown> => {
               try {
-                return [JSON.parse(payload)];
+                return isDamagedPhoto(payload) ? [] : [JSON.parse(payload)];
               } catch {
                 return [];
               }
@@ -98,5 +165,5 @@ export const projectFaviconDatabaseCache = createSharedProjectFaviconCache({
     remove: (key, entry) =>
       runDatabase((database) => database.removeCache(entry.environmentId, CACHE_KIND, key)),
   },
-  load: createProjectFaviconImageLoader({ downscale: downscaleProjectFavicon }),
+  load: createProjectFaviconImageLoader({ downscale }),
 });

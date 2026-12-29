@@ -23,6 +23,15 @@ const PROJECT_FAVICON_FIT: ThumbnailFit = { size: PROJECT_FAVICON_THUMBNAIL_SIZE
  * is filled by the short side.
  */
 export const BOT_PHOTO_FIT: ThumbnailFit = { size: 192, side: "short" };
+/** An icon is tried at two sizes. A photo gets smaller until it fits. */
+export function* thumbnailSizes(fit: ThumbnailFit, side: number) {
+  if (fit.side === "long") {
+    yield fit.size;
+    yield fit.size / 2;
+    return;
+  }
+  for (let size = Math.min(fit.size, side); size >= 1; size = Math.floor(size * 0.75)) yield size;
+}
 export const PROJECT_FAVICON_MAX_DATA_URL_LENGTH = 32 * 1024;
 const PROJECT_FAVICON_MAX_SOURCE_BYTES = 4 * 1024 * 1024;
 export const PROJECT_FAVICON_CACHE_MAX_BYTES = 1024 * 1024;

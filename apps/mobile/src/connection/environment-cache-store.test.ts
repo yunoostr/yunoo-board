@@ -4,6 +4,8 @@ import {
   type ConnectionPersistenceError,
   StoredOrchestrationThreadSnapshot,
 } from "@yunoo/client-runtime/platform";
+import { EnvironmentQueryStore } from "@yunoo/client-runtime/state/query-persistence";
+import { queryPersistenceKey } from "@yunoo/client-runtime/state/runtime";
 import {
   CommandId,
   EnvironmentId,
@@ -27,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as MobileDatabase from "../persistence/mobile-database";
 import { setListScrolling } from "../lib/list-scroll-activity";
 import { make } from "./environment-cache-store";
+import * as PullRequestCacheStore from "./pull-request-cache-store";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const PROJECT_ID = ProjectId.make("project-1");
@@ -290,6 +293,34 @@ function makeDatabase() {
 }
 
 describe("mobile SQLite environment cache store", () => {
+  it.effect("keeps the bots apart from pull requests, and erases them with their machine", () =>
+    Effect.gen(function* () {
+      const memory = makeDatabase();
+      const provideDatabase = Effect.provideService(MobileDatabase.MobileDatabase, memory.database);
+      const store = yield* make().pipe(provideDatabase);
+      const queries = yield* EnvironmentQueryStore.pipe(
+        Effect.provide(PullRequestCacheStore.layer),
+        provideDatabase,
+      );
+      const other = EnvironmentId.make("environment-2");
+      const bots = queryPersistenceKey("environment-data:bots:list", {});
+      const pullRequests = queryPersistenceKey("environment-data:pull-requests:list", {});
+      yield* queries!.save(ENVIRONMENT_ID, bots, "bots");
+      yield* queries!.save(ENVIRONMENT_ID, pullRequests, "pull requests");
+      yield* queries!.save(other, bots, "other bots");
+      expect([...memory.values.keys()].map((key) => key.split(":")[1])).toEqual([
+        "bots",
+        "pull-request",
+        "bots",
+      ]);
+      expect(yield* queries!.load(ENVIRONMENT_ID, bots)).toEqual(Option.some("bots"));
+
+      yield* store.clear(ENVIRONMENT_ID);
+      expect(yield* queries!.load(ENVIRONMENT_ID, bots)).toEqual(Option.none());
+      expect([...memory.values.values()]).toEqual(["other bots"]);
+    }),
+  );
+
   it.effect("loads a full record and saves it compact without losing items", () =>
     Effect.gen(function* () {
       const memory = makeDatabase();

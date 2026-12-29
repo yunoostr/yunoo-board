@@ -3,6 +3,7 @@ import {
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
   type ThumbnailFit,
+  thumbnailSizes,
 } from "@yunoo/client-runtime/project-favicon-cache";
 
 import { readSignedOutEnvironmentId } from "../signedOut";
@@ -80,16 +81,6 @@ async function withStore<A>(
   const request = use(transaction.objectStore(STORE_NAME));
   await completed(transaction);
   return request?.result;
-}
-
-/** An icon is tried at two sizes. A photo gets smaller until it fits. */
-function* thumbnailSizes(fit: ThumbnailFit, side: number) {
-  if (fit.side === "long") {
-    yield fit.size;
-    yield fit.size / 2;
-    return;
-  }
-  for (let size = Math.min(fit.size, side); size >= 1; size = Math.floor(size * 0.75)) yield size;
 }
 
 function isOpaque(context: CanvasRenderingContext2D) {
