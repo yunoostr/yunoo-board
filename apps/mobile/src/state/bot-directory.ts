@@ -152,7 +152,7 @@ export function useBot(environmentId: EnvironmentId, botId: BotId): DirectoryBot
 const NO_BOTS: ReadonlyArray<ShownBot> = [];
 
 /** One environment's bots, live or saved; none until they are here. */
-export function useEnvironmentBots(environmentId: EnvironmentId): ReadonlyArray<ShownBot> {
+export function useEnvironmentBots(environmentId: EnvironmentId | null): ReadonlyArray<ShownBot> {
   const environments = useAtomValue(botEnvironmentsAtom);
   return environments.find((entry) => entry.environmentId === environmentId)?.bots ?? NO_BOTS;
 }
