@@ -71,7 +71,7 @@ const isShownVariable = ({ sensitive, value }: Pick<McpServerVariable, "sensitiv
   !sensitive && (value.length === 0 || ONLY_REFERENCES.test(value));
 
 /** A variable or header as a client gets it: its value stays behind, sensitive or not. */
-export function shownVariable(variable: McpServerVariable): McpServerVariable {
+function shownVariable(variable: McpServerVariable): McpServerVariable {
   const { valueRedacted, ...rest } = variable;
   if (isShownVariable(variable)) return rest;
   return {

@@ -60,7 +60,7 @@ function StateMark(props: { readonly state: ServerState }) {
   );
 }
 
-export function ServerStateText(props: { readonly state: ServerState }) {
+function ServerStateText(props: { readonly state: ServerState }) {
   switch (props.state) {
     case "off":
       return <T context="MCP server status">Turned off</T>;
