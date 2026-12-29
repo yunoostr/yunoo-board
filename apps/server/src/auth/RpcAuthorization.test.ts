@@ -49,6 +49,8 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.botsSkillDrafts)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsCatalog)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsAccounts)).toBe(AuthSettingsWriteScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsActions)).toBe(AuthSettingsWriteScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsSetAccess)).toBe(AuthSettingsWriteScope);
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
@@ -872,6 +874,11 @@ it.effect("separates host file URLs from readable attachment URLs", () =>
         requiredPermission: AuthFilesystemReadScope,
       });
     }
+    expect(
+      yield* client[WS_METHODS.assetsCreateUrl]({ resource: { _tag: "app-logos" } }).pipe(
+        Effect.flip,
+      ),
+    ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
     expect(handled).toBe(2);
   }),
 );

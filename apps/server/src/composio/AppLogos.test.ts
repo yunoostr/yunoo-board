@@ -158,6 +158,44 @@ it.effect("waits before asking again for a logo that did not come", () => {
   );
 });
 
+it.effect("asks for the catalog once for all the logos of a page while Composio is down", () => {
+  let asked = 0;
+  let reason: "unavailable" | "no-key" = "unavailable";
+  const down = Layer.mock(ComposioClient.ComposioClient)({
+    connected: () => true,
+    apps: Effect.suspend(() => {
+      asked++;
+      return Effect.fail(new ComposioClient.ComposioError({ reason }));
+    }),
+  });
+  return Effect.gen(function* () {
+    const logos = yield* AppLogos.AppLogos;
+    const page = Effect.forEach(["notion", "gmail", "slack", "figma"], (slug) => logos.read(slug), {
+      concurrency: "unbounded",
+    });
+    assert.deepStrictEqual(yield* page, [null, null, null, null]);
+    assert.strictEqual(asked, 1);
+    yield* TestClock.adjust("2 minutes");
+    yield* page;
+    assert.strictEqual(asked, 2);
+
+    // Without a key nothing is waited for, and the next logo finds one that was just saved.
+    reason = "no-key";
+    yield* TestClock.adjust("2 minutes");
+    yield* page;
+    assert.strictEqual(asked, 6);
+  }).pipe(
+    Effect.provide(
+      AppLogos.layer.pipe(
+        Layer.provide(
+          Layer.merge(down, Layer.succeed(HttpClient.HttpClient, new FakeHosts().client)),
+        ),
+        Layer.provide(services),
+      ),
+    ),
+  );
+});
+
 it("tells an image by its first bytes", () => {
   const bytes = (...head: ReadonlyArray<number>) => Uint8Array.from([...head, 0, 0, 0, 0, 0, 0]);
   assert.strictEqual(AppLogos.logoMimeType(bytes(0x89, 0x50, 0x4e, 0x47)), "image/png");

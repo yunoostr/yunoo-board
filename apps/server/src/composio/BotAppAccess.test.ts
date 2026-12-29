@@ -38,6 +38,44 @@ it.effect("keeps a bot's rights per account, at the level last set", () =>
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("lists every right, with those that wait for a bot that cannot be read", () => {
+  const at = "2026-12-23T00:00:00.000Z";
+  const ids = ["broken", "gone", "hugo", "remade", "unset"].map((id) => BotId.make(id));
+  const later = Layer.mock(Bots.Bots)({
+    get: (id) => Effect.succeed({ id, createdAt: at } as never),
+    list: Effect.succeed({
+      bots: [
+        { id: "hugo", createdAt: at },
+        { id: "remade", createdAt: "2026-12-24T00:00:00.000Z" },
+        { id: "unset", createdAt: "2026-12-25T00:00:00.000Z", settingsNotice: "unreadable" },
+      ],
+      broken: [{ id: "broken" }],
+    } as never),
+    events: Stream.empty,
+  });
+  return Effect.gen(function* () {
+    const access = yield* BotAppAccess.BotAppAccess;
+    for (const id of ids) yield* access.set(id, "ca_1", "read");
+    assert.deepStrictEqual(
+      (yield* access.all).map((right) => [right.botId, right.waiting]),
+      [
+        ["broken", true],
+        ["hugo", false],
+        ["unset", true],
+      ],
+    );
+  }).pipe(
+    Effect.provide(
+      BotAppAccess.layer.pipe(
+        Layer.provide(later),
+        Layer.provide(SecureRandom.layerWebCrypto),
+        Layer.provideMerge(SqlitePersistence.layerMemory),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
+  );
+});
+
 it.effect("traces a call before it ends, keeps a month, and bounds the label", () =>
   Effect.gen(function* () {
     const access = yield* BotAppAccess.BotAppAccess;

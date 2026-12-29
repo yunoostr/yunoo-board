@@ -54,14 +54,30 @@ export const AppsCatalog = Schema.Struct({
 });
 export type AppsCatalog = typeof AppsCatalog.Type;
 
+/** What a bot may do on one account: read only, or read and write. */
+export const AppAccess = Schema.Literals(["read", "write"]);
+export type AppAccess = typeof AppAccess.Type;
+
+/** A bot that has a right on an account. */
+export const AppAccountBot = Schema.Struct({
+  id: BotId,
+  access: AppAccess,
+  /** Its file or its settings cannot be read: it has no access now, and gets it back with them. */
+  waiting: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AppAccountBot = typeof AppAccountBot.Type;
+
 export const AppAccount = Schema.Struct({
   id: Schema.String,
   /** The app's slug. */
   app: Schema.String,
   /** `expired` asks for a new sign-in; `stopped` was revoked or disabled. */
   status: Schema.Literals(["connected", "expired", "stopped"]),
-  /** The bots that may use it, to read or to write. */
-  botIds: Schema.Array(BotId),
+  /** The name Composio shows for it, such as an address; null when it has none. */
+  label: Schema.NullOr(Schema.String),
+  /** When it was connected, as an ISO date. */
+  connectedAt: Schema.String,
+  bots: Schema.Array(AppAccountBot),
 });
 export type AppAccount = typeof AppAccount.Type;
 
@@ -71,6 +87,58 @@ export const AppAccounts = Schema.Struct({
   problem: Schema.optionalKey(AppsProblem),
 });
 export type AppAccounts = typeof AppAccounts.Type;
+
+/** One action of an app, by Composio's name for it and its title, in English. */
+export const AppAction = Schema.Struct({ name: Schema.String, title: Schema.String });
+export type AppAction = typeof AppAction.Type;
+
+/** What each level lets a bot do on an app, by the rule the server checks before every call. */
+export const AppActions = Schema.Struct({
+  read: Schema.Array(AppAction),
+  /** What reading and writing adds. */
+  write: Schema.Array(AppAction),
+  problem: Schema.optionalKey(AppsProblem),
+});
+export type AppActions = typeof AppActions.Type;
+
+export const AppActionsInput = Schema.Struct({
+  app: Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,100}$/)),
+});
+export type AppActionsInput = typeof AppActionsInput.Type;
+
+export const AppSetAccessInput = Schema.Struct({
+  accountId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  botId: BotId,
+  access: Schema.Literals(["read", "write", "none"]),
+});
+export type AppSetAccessInput = typeof AppSetAccessInput.Type;
+
+export class AppAccessError extends Schema.TaggedError<AppAccessError>()("AppAccessError", {
+  reason: Schema.Literals([
+    /** The server's apps setting is off: nothing can be given, only taken away. */
+    "off",
+    "unknown-account",
+    "unknown-bot",
+    /** Composio did not say whether the account is one of this server's. */
+    "unavailable",
+    "storage",
+  ]),
+}) {
+  override get message(): string {
+    switch (this.reason) {
+      case "off":
+        return "Apps are turned off on this server.";
+      case "unknown-account":
+        return "This account is no longer connected here.";
+      case "unknown-bot":
+        return "This bot no longer exists, or its file cannot be read.";
+      case "unavailable":
+        return "Composio could not be reached.";
+      case "storage":
+        return "The server could not read or save what bots may use.";
+    }
+  }
+}
 
 /** Yunoo's own record of what bots may use could not be read. */
 export class AppsError extends Schema.TaggedError<AppsError>()("AppsError", {

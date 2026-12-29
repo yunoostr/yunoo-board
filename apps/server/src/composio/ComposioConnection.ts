@@ -46,7 +46,7 @@ export class ComposioConnection extends Context.Service<
     readonly status: Stream.Stream<ComposioStatus>;
     /**
      * Asks Composio about the key, then saves it. A key that takes apps from bots is saved only
-     * once `confirmedLosing` names every account they lose.
+     * once `confirmedLosing` names every account each of them loses.
      */
     readonly setKey: (
       input: ComposioSetKeyInput,
@@ -197,23 +197,23 @@ const make = Effect.gen(function* () {
     })),
   );
 
-  /** Every bot with a right on an app account, under this key or an earlier one. */
+  /**
+   * Every bot with a right on an app account, under this key or an earlier one. One whose file or
+   * settings cannot be read keeps its rights, so it counts too.
+   */
   const rights = Effect.gen(function* () {
-    const { bots: list } = yield* bots.list;
-    const all = yield* Effect.forEach(list, (bot) =>
-      Effect.map(access.of(bot.id), (accounts) => ({
-        id: bot.id,
-        name: bot.name,
-        accountIds: [...accounts.keys()],
-      })),
-    );
-    return all.filter((bot) => bot.accountIds.length > 0);
+    const names = new Map((yield* bots.list).bots.map((bot) => [bot.id, bot.name]));
+    const held = new Map<BotId, Array<string>>();
+    for (const { botId, accountId } of yield* access.all) {
+      held.set(botId, [...(held.get(botId) ?? []), accountId]);
+    }
+    return [...held].map(([id, accountIds]) => ({ id, name: names.get(id) ?? id, accountIds }));
   }).pipe(
     // Without the rights, nobody can say who loses what: nothing is saved.
     Effect.mapError(storage),
   );
 
-  /** The bots the key's accounts leave without an app they may use, and those accounts. */
+  /** The bots the key's accounts leave without an app they may use, each with those accounts. */
   const losses = Effect.fn("ComposioConnection.losses")(function* (
     held: ReadonlyArray<{
       readonly id: BotId;
@@ -234,11 +234,9 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
     const isLost = (id: string) => !kept.has(id) && (existing === null || existing.has(id));
-    const losing = held.filter((bot) => bot.accountIds.some(isLost));
-    return {
-      bots: losing.map(({ id, name }) => ({ id, name })),
-      accountIds: [...new Set(losing.flatMap((bot) => bot.accountIds.filter(isLost)))],
-    };
+    return held
+      .map((bot) => ({ ...bot, accountIds: bot.accountIds.filter(isLost) }))
+      .filter((bot) => bot.accountIds.length > 0);
   });
 
   const setKey = Effect.fn("ComposioConnection.setKey")(function* (input: ComposioSetKeyInput) {
@@ -264,9 +262,10 @@ const make = Effect.gen(function* () {
     const apps = yield* namesFor(accounts, composio.checkApps(key));
     const held = yield* rights;
     const lost = yield* losses(held, accounts);
-    const confirmed = new Set(input.confirmedLosing);
-    if (lost.accountIds.some((id) => !confirmed.has(id))) {
-      return { _tag: "confirm" as const, ...lost };
+    const isConfirmed = (botId: BotId, accountId: string) =>
+      input.confirmedLosing.some((each) => each.botId === botId && each.accountId === accountId);
+    if (lost.some((bot) => bot.accountIds.some((id) => !isConfirmed(bot.id, id)))) {
+      return { _tag: "confirm" as const, bots: lost };
     }
     yield* composio
       .adopt(key, { accounts, apps })

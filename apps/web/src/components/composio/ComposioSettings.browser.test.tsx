@@ -25,7 +25,7 @@ const server = vi.hoisted(() => ({
   appsEnabled: true,
   asked: [] as Array<{
     readonly key: string;
-    readonly confirmedLosing: ReadonlyArray<string>;
+    readonly confirmedLosing: ComposioSetKeyInput["confirmedLosing"];
     readonly signal: AbortSignal | undefined;
     readonly answer: (result: unknown) => void;
   }>,
@@ -212,10 +212,9 @@ it("names the bots that lose apps, and saves only once the person agrees", async
   const ask = {
     _tag: "confirm" as const,
     bots: [
-      { id: BotId.make("hugo"), name: "Hugo" },
-      { id: BotId.make("juno"), name: "Juno" },
+      { id: BotId.make("hugo"), name: "Hugo", accountIds: ["ca_1", "ca_2"] },
+      { id: BotId.make("juno"), name: "Juno", accountIds: ["ca_1"] },
     ],
-    accountIds: ["ca_1", "ca_2"],
   };
   await answer(AsyncResult.success(ask));
   const dialog = page.getByRole("dialog");
@@ -223,7 +222,14 @@ it("names the bots that lose apps, and saves only once the person agrees", async
   await shows(dialog, "Nothing has changed yet.");
   await expect.element(button("Cancel")).toHaveFocus();
   await userEvent.click(button("Use this key anyway"));
-  expect(server.asked.map((call) => call.confirmedLosing)).toEqual([[], ["ca_1", "ca_2"]]);
+  expect(server.asked.map((call) => call.confirmedLosing)).toEqual([
+    [],
+    [
+      { botId: "hugo", accountId: "ca_1" },
+      { botId: "hugo", accountId: "ca_2" },
+      { botId: "juno", accountId: "ca_1" },
+    ],
+  ]);
   await answer(AsyncResult.success({ _tag: "saved", linked: LINKED, botsHaveAccess: true }));
   await shows(dialog, "The bots you had allowed can use them.");
 });
@@ -253,8 +259,7 @@ it("stops the check when the person cancels or closes, and forgets the key once 
 
 const LOSING = {
   _tag: "confirm" as const,
-  bots: [{ id: BotId.make("hugo"), name: "Hugo" }],
-  accountIds: ["ca_1"],
+  bots: [{ id: BotId.make("hugo"), name: "Hugo", accountIds: ["ca_1"] }],
 };
 it.each([
   { stop: "Cancel", confirms: false },

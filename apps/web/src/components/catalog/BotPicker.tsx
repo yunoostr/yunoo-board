@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
 /** A search and the bots by group, in the owner's order; those of `has` are checked and not picked. */
@@ -82,11 +83,12 @@ export function BotPickerList(props: {
 }
 
 /**
- * "Give to another bot": a dashed plus that opens the bots. The popover stays open, so several bots
+ * "Give to another bot": a dashed plus, or the page's main button, that opens the bots. The popover stays open, so several bots
  * are given one after the other.
  */
 export function BotPicker(props: {
   readonly label: string;
+  readonly primary?: boolean;
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyArray<Bot>;
   readonly layout: BotLayout;
@@ -97,15 +99,23 @@ export function BotPicker(props: {
     <Popover>
       <PopoverTrigger
         render={
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 rounded-lg py-3 text-start text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          />
+          props.primary === true ? (
+            <Button />
+          ) : (
+            <button
+              type="button"
+              className="flex w-full items-center gap-3 rounded-lg py-3 text-start text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            />
+          )
         }
       >
-        <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-dashed">
-          <PlusIcon aria-hidden className="size-4" />
-        </span>
+        {props.primary === true ? (
+          <PlusIcon aria-hidden />
+        ) : (
+          <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-dashed">
+            <PlusIcon aria-hidden className="size-4" />
+          </span>
+        )}
         {props.label}
       </PopoverTrigger>
       <PopoverPopup align="start" aria-label={props.label}>
