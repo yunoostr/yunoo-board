@@ -19319,12 +19319,12 @@
   "01c5c33cc5d2ea62": [
     "Votre forfait Composio n’a plus d’appels : aucun bot ne peut utiliser ",
     ["name"],
-    " tant qu’il n’en a pas de nouveau."
+    " pour le moment."
   ],
   "0fb71d7ccff07972": ["Reconnecter ", { "i": 1, "v": "v" }],
   "872628eeec497918": "Voir mon forfait",
   "0c98d6c806016be6": [
-    "Votre forfait Composio n’a plus d’appels. En pause tant qu’il n’en a pas de nouveau : ",
+    "Votre forfait Composio n’a plus d’appels. En pause pour le moment : ",
     { "i": 1, "v": "v" },
     "."
   ],

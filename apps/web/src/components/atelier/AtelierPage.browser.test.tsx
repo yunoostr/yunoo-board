@@ -42,7 +42,8 @@ const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
   const atom = Atom.family((_server: number) =>
     Atom.make(() => {
       state.asked.push(name);
-      return AsyncResult.success(data());
+      const answer = data();
+      return answer === null ? AsyncResult.initial(true) : AsyncResult.success(answer);
     }),
   );
   return (() => atom(state.server)) as never;
@@ -295,6 +296,12 @@ it.each([
     }
   },
 );
+
+it("shows nothing that the person's apps would push down once they are read", async () => {
+  await using screen = await open({ accounts: null });
+  await expect.element(screen.getByText("Reading your apps…")).toBeVisible();
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+});
 
 it("offers to connect Composio in one line, without asking for its catalog", async () => {
   await using screen = await open({

@@ -155,6 +155,14 @@ export function AppsBody(props: {
       </>
     );
   }
+  // The person's apps, and what stops them, are above all the rest: shown late, they would push it.
+  if (!apps.ownLoaded) {
+    return (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading your apps…</T>
+      </p>
+    );
+  }
   const used = mostUsed(skills);
   const every = [...own, ...others];
   const categories: ReadonlyArray<{
