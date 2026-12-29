@@ -2621,6 +2621,13 @@ it.layer(
               ?.skills?.map((skill) => skill.path),
             ["/project/finalize"],
           );
+          // The owner's agent never looks around in a folder of the protected bots.
+          const theirs = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+          const unchanged = yield* registry.refreshWorkspaceSnapshot({ instanceId, cwd: theirs });
+          assert.deepStrictEqual(yield* Ref.get(scannedDirectories), ["/project"]);
+          assert.isFalse(
+            unchanged[0]?.workspaceSnapshots?.some((snapshot) => snapshot.cwd === theirs) ?? false,
+          );
         }).pipe(Effect.provide(runtimeServices));
       }),
     );

@@ -684,6 +684,16 @@ it.layer(
     }),
   );
 
+  it.effect("starts no shell of the owner's in a folder of the protected bots", () =>
+    Effect.gen(function* () {
+      const { manager, ptyAdapter } = yield* createManager();
+      const cwd = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+      const error = yield* Effect.flip(manager.open(openInput({ cwd })));
+      assert.include(error.message, "doesn't open in a folder of the protected bots");
+      expect(ptyAdapter.spawnInputs).toHaveLength(0);
+    }),
+  );
+
   it.effect("spawns lazily and reuses running terminal per thread", () =>
     Effect.gen(function* () {
       const { manager, ptyAdapter } = yield* createManager();

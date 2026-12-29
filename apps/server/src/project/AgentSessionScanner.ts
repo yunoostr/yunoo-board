@@ -42,6 +42,7 @@ import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.t
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
 import { mergeProviderInstanceEnvironment } from "@yunoo/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
+import { gitIn } from "../vcs/VcsProcess.ts";
 import { piHome, resolvePiSessionsDir } from "@yunoo/provider-pi/server/usage";
 import * as ServerSettings from "../serverSettings.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -2254,8 +2255,10 @@ export const make = Effect.gen(function* () {
         if (branch === ".invalid") {
           const result = yield* processRunner
             .run({
-              command: "git",
-              args: ["-C", resolved, "symbolic-ref", "--quiet", "HEAD"],
+              ...(yield* gitIn(resolved, ["symbolic-ref", "--quiet", "HEAD"]).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+              )),
               timeout: GIT_FILE_READ_DEADLINE,
               timeoutBehavior: "timedOutResult",
               maxOutputBytes: MAX_GIT_FILE_BYTES,

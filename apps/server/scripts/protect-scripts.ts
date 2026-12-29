@@ -12,6 +12,7 @@ import {
   BOT_COMMIT_SCRIPT,
   BOT_COPY_SCRIPT,
   BOT_LAUNCH_SCRIPT,
+  BOT_READ_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   ROOT_SCRIPT,
@@ -22,6 +23,7 @@ if (out === undefined) throw new Error("Usage: node protect-scripts.ts <folder>"
 NodeFS.mkdirSync(out, { recursive: true });
 NodeFS.writeFileSync(NodePath.join(out, "root.sh"), ROOT_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "launch.sh"), BOT_LAUNCH_SCRIPT);
+NodeFS.writeFileSync(NodePath.join(out, "read.sh"), BOT_READ_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "stop.sh"), BOT_STOP_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "copy.sh"), BOT_COPY_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "chat.sh"), BOT_CHAT_SCRIPT);

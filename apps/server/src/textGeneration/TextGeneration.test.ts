@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -15,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 
+import * as ServerConfig from "../config.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -29,6 +31,11 @@ const projectId = ProjectId.make("project-a");
 const ompEnabled = { [omp]: { driver: ProviderDriverKind.make("omp"), enabled: true } };
 const claudeHaiku = { instanceId: claude, model: "claude-haiku-5-5" };
 const ompHaiku = { instanceId: omp, model: "anthropic/claude-haiku-5-5" };
+
+/** Where a text is written: any folder, and the server's own when it is one of the bots'. */
+const layerFolders = ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-text-" }).pipe(
+  Layer.provideMerge(NodeServices.layer),
+);
 
 type State = "ready" | "missing" | "signed out" | "first check" | "model not offered";
 
@@ -63,6 +70,7 @@ const setup = Effect.fn("setup")(function* (input: {
   readonly settings?: DeepPartial<ServerSettingsValue>;
 }) {
   const calls: ModelSelection[] = [];
+  const folders: string[] = [];
   const instance = (
     instanceId: ProviderInstanceId,
     state: State,
@@ -118,8 +126,10 @@ const setup = Effect.fn("setup")(function* (input: {
         generateTranscriptionPostProcessing: () => Effect.die("unused"),
         generateCommitMessage: (request) =>
           answer(request.modelSelection).pipe(Effect.as({ subject: "Subject", body: "" })),
-        generateBranchName: (request) =>
-          answer(request.modelSelection).pipe(Effect.as({ branch: "generated" })),
+        generateBranchName: (request) => {
+          folders.push(request.cwd);
+          return answer(request.modelSelection).pipe(Effect.as({ branch: "generated" }));
+        },
         generateThreadTitle: (request) =>
           answer(request.modelSelection).pipe(Effect.as({ title: "Generated" })),
       }),
@@ -152,12 +162,13 @@ const setup = Effect.fn("setup")(function* (input: {
           resolveLink: () => Effect.die("unused"),
         }),
         ProviderInstallationGate.layer,
+        layerFolders,
       ),
     ),
   );
   /** The provider that wrote the text; Codex may be tried first while its check is pending. */
   const writers = () => calls.filter((selection) => selection.instanceId !== codex);
-  return { service, calls, writers };
+  return { service, calls, folders, writers };
 });
 
 const branchName = {
@@ -172,6 +183,34 @@ it.effect("writes with Claude's light model when only Claude is installed", () =
     const { service, writers } = yield* setup({ claude: "ready" });
     yield* service.generateBranchName(branchName);
     expect(writers()).toEqual([claudeHaiku]);
+  }),
+);
+
+it.effect("never starts the owner's agent in a folder of the protected bots", () =>
+  Effect.gen(function* () {
+    const { service, calls, folders } = yield* setup({ claude: "ready" });
+    const cwd = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+    yield* service.generateBranchName({ ...branchName, cwd });
+    expect(folders.length).toBeGreaterThan(0);
+    // The prompt holds what the text is about: an empty folder of the server's does.
+    for (const folder of folders) expect(folder).toMatch(/bots-text$/);
+    // A guide reads the checkout itself, so it says why there is none.
+    calls.length = 0;
+    const error = yield* Effect.flip(
+      service.generateReviewGuide({
+        cwd,
+        projectCwd: "/tmp",
+        number: 1,
+        title: "Title",
+        description: "",
+        baseBranch: "main",
+        baseCommit: "abc",
+        settledReview: "",
+        modelSelection: claudeHaiku,
+      }),
+    );
+    expect(error.detail).toContain("belongs to the protected bots");
+    expect(calls).toEqual([]);
   }),
 );
 

@@ -701,16 +701,39 @@ exit 0
 `;
 
 /**
+ * Opens the regular file `$named` on descriptor 3 as `$file`, its real path. What follows is about
+ * the file that is open, so a name that leads elsewhere since changes nothing. Exits 4 for what the
+ * bots' account keeps to itself: the hidden files of its home, sign-ins first, under any name.
+ */
+const OPEN_TO_READ = `[ -f "$named" ] || exit 5
+exec 3<"$named" || exit 1
+file=$(readlink /proc/self/fd/3) || exit 1
+[ -f "$file" ] && [ "$(stat -Lc %d:%i /proc/self/fd/3)" = "$(stat -c %d:%i -- "$file")" ] || exit 1
+home=$(realpath -e -- "${BOTS_HOME}") || home="${BOTS_HOME}"
+case "$file" in "$home"/.*) exit 4 ;; esac
+for secret in ${[...KEPT_SIGN_INS, ...SIGN_INS].join(" ")}; do
+  [ "$(stat -Lc %d:%i /proc/self/fd/3)" != "$(stat -Lc %d:%i -- "$home/$secret" 2>/dev/null)" ] || exit 4
+done`;
+
+/**
  * As the bots' account: the file `$2` of their folder `$1`, which must stay inside it, as its
  * size on a line then at most `$3` bytes. Exits 3 when it is missing, 4 when it leads out of the
- * folder, 5 when it isn't a regular file.
+ * folder or is theirs alone (see OPEN_TO_READ), 5 when it isn't a regular file.
  */
 export const BOT_READ_SCRIPT = `root=$(realpath -e -- "$1") || exit 3
-target=$(cd "$root" && realpath -e -- "$2") || exit 3
-case "$target" in "$root" | "$root"/*) ;; *) exit 4 ;; esac
-[ -f "$target" ] || exit 5
-stat -c %s -- "$target" || exit 1
-exec head -c "$3" -- "$target"
+named=$(cd "$root" && realpath -e -- "$2") || exit 3
+inside() { case "$1" in "$root" | "$root"/*) ;; *) exit 4 ;; esac; }
+inside "$named"
+${OPEN_TO_READ}
+inside "$file"
+stat -Lc %s /proc/self/fd/3 || exit 1
+exec head -c "$3" <&3
+`;
+
+/** The same for a file `$1` a bot names, in no folder in particular: at most `$2` bytes, no size. */
+export const BOT_READ_NAMED_SCRIPT = `named=$(realpath -e -- "$1") || exit 3
+${OPEN_TO_READ}
+exec head -c "$2" <&3
 `;
 
 /** As the bots' account: `<KiB>\t<path>` for each copy set aside. */

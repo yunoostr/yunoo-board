@@ -35,6 +35,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeStaleWhileRevalidate } from "../environment/staleWhileRevalidate.ts";
 import * as WindowsShellOpen from "./windowsShellOpen.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
+import { ownersFolder } from "../protect/botsCommand.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import { WindowsVerbatimSpawn } from "./windowsVerbatimSpawn.ts";
 export {
@@ -891,6 +892,15 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   const cwd = expandHomePath(input.cwd, home);
   const projectRoot =
     input.projectRoot === undefined ? undefined : expandHomePath(input.projectRoot, home);
+  // An editor runs what the folder it opens tells it to: never as the owner in one of the bots'.
+  for (const folder of projectRoot === undefined ? [cwd] : [cwd, projectRoot]) {
+    if (Option.isNone(yield* ownersFolder(folder))) {
+      return yield* new ExternalLauncherUnsupportedTargetError({
+        editor: input.editor,
+        botsFolder: true,
+      });
+    }
+  }
   const launch = yield* resolveEditorLaunch({ ...input, cwd, projectRoot });
   if (input.editor === "file-manager" && input.reveal === true) {
     const platform = yield* HostProcess.Platform;
