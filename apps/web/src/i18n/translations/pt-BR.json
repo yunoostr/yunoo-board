@@ -1,4 +1,16 @@
 {
+  "ef6c2af031bc1d5c": "O endereço dela será excluído: as chamadas a ele não iniciarão mais esta tarefa.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início está em espera: será descartado e nunca acontecerá."],
+        "other": [["count"], " inícios estão em espera: serão descartados e nunca acontecerão."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "O que chegou e ainda não foi lido não iniciará nada.",
   "58340a699c9ec941": "Chat paralelo",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread em ", ["machine"]],
@@ -500,6 +512,41 @@
     ["machine"],
     " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
   ],
+  "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
+  "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
+  "5910e3d8b2c6c044": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o agente recebeu as instruções."
+  ],
+  "e57ee016b72b18aa": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
+  ],
+  "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
+  "358b0e4fc863e253": [
+    "Verifique em ",
+    ["machine"],
+    " antes de retomar. Ao retomar, volta-se a esperar por ",
+    ["machine"],
+    "."
+  ],
+  "ec3dfc92e5d64016": [
+    "A thread desta etapa não está mais em ",
+    ["machine"],
+    ", então ela não pode continuar lá."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "A thread desta etapa em ",
+    ["machine"],
+    " teve outro turno desde a reinicialização, então o Yunoo não acrescentou nada a ela."
+  ],
+  "1a69931315a84b87": [
+    "Veja em ",
+    ["machine"],
+    " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
+  ],
   "62a330c41214d814": [
     "Esta etapa talvez ainda esteja em execução em ",
     ["machine"],
@@ -565,13 +612,14 @@
   "db288a3e41ae5691": "Enquanto isso, as novas execuções esperam.",
   "519787a8f6955151": "Enquanto isso, os novos inícios são ignorados.",
   "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
+  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
   "677848cdaca8362a": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão da automação que ela segue não pode ser executada. Se o Yunoo em que ela roda não estiver atualizado, atualize-o primeiro: isso pode bastar. Caso contrário, abra a execução para pará-la.",
   "7de68f22c8dcc0b9": "Sua resposta não foi aceita: a versão que esta execução segue ainda não foi carregada. Responda de novo daqui a pouco.",
   "567efb954f9823af": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão do workflow que ela segue não está carregada. O arquivo pode estar com erro ou ter sumido, ou os arquivos de workflow podem estar desativados. A pergunta continua aberta: responda quando o workflow voltar ou pare a execução.",
-  "1560a58bf4798312": "Esta execução está pausada: sua resposta fica guardada, e a execução continua quando também for retomada.",
+  "10256428c985af64": "A versão que esta execução segue não pôde ser carregada por um tempo, e a execução foi interrompida. Ela não continua sozinha. Se você a retomar, ela segue de onde estava, e uma etapa interrompida é refeita desde o início. Você também pode pará-la.",
   "87920397c2e5ad86": "interrompida",
   "bc846861972cf58a": "continua ao retomar",
-  "10256428c985af64": "A versão que esta execução segue não pôde ser carregada por um tempo, e a execução foi interrompida. Ela não continua sozinha. Se você a retomar, ela segue de onde estava, e uma etapa interrompida é refeita desde o início. Você também pode pará-la.",
+  "1560a58bf4798312": "Esta execução está pausada: sua resposta fica guardada, e a execução continua quando também for retomada.",
   "1d4e445866a39eca": ["Outra resposta a “", ["title"], "” já foi aceita, então a sua não foi."],
   "23eaf78cac5dfe48": [
     "A pergunta “",
@@ -579,6 +627,7 @@
     "” já está fechada e sua resposta não foi aceita."
   ],
   "5981ef597085937e": "Ainda não foi possível ler o que parou esta execução. Leia antes de retomar.",
+  "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
   "4eb868e7a22f2530": "A execução já tinha continuado, então não foi retomada daqui. Veja como ela está agora.",
   "425b7fcd586082d5": "A execução já tinha continuado, então não foi interrompida. Veja como ela está agora.",
   "714fc58594f960e9": [["seconds"], "s"],
@@ -2762,6 +2811,7 @@
     ["host"],
     " para se conectar."
   ],
+  "c168c9fffdde7ad8": "O ambiente não conseguiu autorizar a conexão.",
   "061db4286660c980": "Este dispositivo está offline",
   "74d8573a8543fd2f": [["host"], " usa uma versão antiga do Yunoo"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
@@ -2835,6 +2885,8 @@
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
+  "4e35f20768655e8d": "A sessão do ambiente expirou.",
+  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "543230cd5c955ce8": [
     "Este endereço agora executa outra instalação do Yunoo (",
     ["actual"],
@@ -2843,13 +2895,10 @@
     "). Remova esta conexão e adicione-a novamente."
   ],
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
-  "4e35f20768655e8d": "A sessão do ambiente expirou.",
-  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
   "db50d2b507e02eee": "Não foi possível encontrar o endpoint do ambiente.",
-  "c168c9fffdde7ad8": "O ambiente não conseguiu autorizar a conexão.",
   "306dc7a7b3d1ea18": [["host"], " travou por ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [
     "A CPU está sobrecarregada (carga ",
@@ -2940,6 +2989,7 @@
   "f1b60a28c714227b": "Este navegador não consegue decodificar o stream do Android (WebCodecs indisponível).",
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
+  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta.",
   "94bf1f38fc8b649e": [["host"], " não confirmou a mensagem em 60 segundos."],
   "43f8b64a91308514": "URL do Git",
   "6e7f53f8debf9323": "URL",
@@ -3017,6 +3067,104 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' excede o limite de anexo de ", ["size"], "."],
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automação está ativa: ", ["names"], "."],
+        "many": [["count"], " automações estão ativas: ", ["names"], "."],
+        "other": [["count"], " automações estão ativas: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução inacabada continua de onde parou."],
+        "many": [["count"], " execuções inacabadas continuam de onde pararam."],
+        "other": [["count"], " execuções inacabadas continuam de onde pararam."]
+      }
+    ]
+  ],
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução parou antes do fim: ela continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "many": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ],
+        "other": [
+          ["count"],
+          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
+        ]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que esperava a vez acontece."],
+        "many": [["count"], " inícios que esperavam a vez acontecem."],
+        "other": [["count"], " inícios que esperavam a vez acontecem."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automação está ativa, incluindo tarefas agendadas. Ela não inicia mais nada até você reativá-la."
+        ],
+        "many": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ],
+        "other": [
+          ["count"],
+          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Nenhuma execução está em andamento.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução está em andamento: ela vai até o fim."],
+        "many": [["count"], " execuções estão em andamento: elas vão até o fim."],
+        "other": [["count"], " execuções estão em andamento: elas vão até o fim."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início que espera a vez é descartado."],
+        "many": [["count"], " inícios que esperam a vez são descartados."],
+        "other": [["count"], " inícios que esperam a vez são descartados."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Os arquivos de workflow não são pausados: eles são parados na própria página.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
   "faf9a54c3da0cfa0": "Hub de dispositivos",
   "dd60f32ec278b01d": "Ferramentas do agente",
@@ -3346,9 +3494,103 @@
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",
   "21827046383a713a": "Não conseguiu começar",
   "b4d05a8f69b520c7": "Fora da fila",
+  "7fe5aba70155eded": "Concluído",
+  "96dbf65ec6b89f1e": "Na fila",
+  "5dd2b6fc2ff87e3f": "Ela não vai começar sozinha.",
+  "1bdda3557e6beae6": "Ela não vai começar sozinha: está arquivada.",
+  "b6413f018e34bc0b": "Ela não vai começar sozinha: está concluída.",
+  "8801581702bc8a3f": ["“", ["title"], "” aguarda a sua resposta."],
+  "cb80ed10c0faa80e": ["Ela não vai começar enquanto “", ["title"], "” estiver com falha."],
+  "c6ae124a277303a4": ["Ela não vai começar sozinha: “", ["title"], "” foi excluída."],
+  "503ca4f9310e3a9c": [
+    "Ela não vai começar sozinha: o pull request de “",
+    ["title"],
+    "” foi fechado sem merge."
+  ],
+  "3252d3d6c1c37fea": ["Ela não vai começar sozinha: “", ["title"], "” está fora da fila."],
+  "3c191e6656eed394": "Ela começa sozinha assim que houver uma vaga.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " thread."],
+        "other": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " threads."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Ela começa sozinha.",
+  "998820b1e263786a": ["Ela começa sozinha depois destas ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "Ela começa sozinha quando estas ",
+    ["count"],
+    " threads terminarem: pull request com merge feito ou, se não houver, thread concluída."
+  ],
+  "47b0970bc42e7973": ["Ela começa sozinha depois de “", ["title"], "”."],
+  "b9eb994f8b8859d1": ["Ela começa sozinha quando você concluir “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ela começa sozinha quando o merge do pull request de “",
+          ["title"],
+          "” for feito."
+        ],
+        "other": [
+          "Ela começa sozinha quando o merge dos pull requests de “",
+          ["title"],
+          "” for feito."
+        ]
+      }
+    ]
+  ],
+  "e76a49b86c75799f": "Falhou",
+  "1f42f237d92f5e2c": "Excluída",
+  "fc0d41e9fa5039e8": "Pull request fechado",
+  "e7381988a698b3e9": "Sua vez",
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
+  "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
+  "f9f3f5a213e56730": "Nunca",
+  "999562c318a5feab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dia"],
+        "other": [["count"], " dias"]
+      }
+    ]
+  ],
+  "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir threads concluídas após ", ["count"], " dia?"],
+        "other": ["Excluir threads concluídas após ", ["count"], " dias?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Nenhuma thread será excluída imediatamente.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread será excluída imediatamente."],
+        "other": [["count"], " threads serão excluídas imediatamente."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Depois disso, cada thread é excluída quando estiver concluída há esse tempo. Threads excluídas não podem ser recuperadas.",
+  "fc5ec44f21b286c8": "Excluir automaticamente",
+  "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -3407,6 +3649,16 @@
   "775c4a4f12684201": "Precisa da sua resposta",
   "0a85b907cb9dc873": "Concluído",
   "7648cd8201317d85": "Falhou",
+  "47dac3444d320d41": "Aguarda sua resposta",
+  "29e84417e605e8b7": "Trabalhando",
+  "9102cb28311fb590": "Em revisão",
+  "f12df4b987296293": "Parado",
+  "ee97df78d0ea255d": "Respondeu",
+  "b78caf7208c153bf": "Falhou: limite de uso atingido",
+  "74314e937c421c09": "Não iniciado",
+  "81637e5d81ca080e": "Conectando",
+  "290697130e4e1406": "Reconectando",
+  "63017a5a1c6eb4e8": "Offline",
   "914c456caa0095e0": ["Carregando plugins do ", ["provider"]],
   "51922e4821d3a5fd": ["Iniciando servidores MCP do ", ["provider"]],
   "c357fbf49a743a2a": ["Carregando hooks do ", ["provider"]],
@@ -6504,6 +6756,8 @@
   "62b66356b58cb841": "Abrir pull requests",
   "6e63446be265174c": "Abrir issues",
   "b965d3764623339a": "Abrir bots",
+  "19868a96e1b02400": "Abrir automações",
+  "3bfcca6adbe44e9f": "Abrir arquivos de workflow",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Focar a próxima área do workspace",
   "b67bb846c01caafa": "Focar a área anterior do workspace",
@@ -7559,9 +7813,6 @@
   "b94750dcbef2bb4d": ["Desafixar (", ["count"], ")"],
   "652b166e9c350086": "Aprovação pendente",
   "1fa6718f54a57470": "Aguardando resposta",
-  "81637e5d81ca080e": "Conectando",
-  "290697130e4e1406": "Reconectando",
-  "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plano pronto",
   "1afc6188772d29dd": "Não foi possível adiar a thread",
   "feb74aaaa671c005": "Esse horário já passou. Escolha outro horário.",
@@ -7584,7 +7835,6 @@
       }
     ]
   ],
-  "46a8363504dec33c": ["“", ["title"], "” ainda está trabalhando. Ela continua aberta."],
   "a2443e01cb5501bc": "Falha ao reabrir a thread",
   "99b72aeecee88e20": "Falha ao despertar a thread",
   "aaaf9d1c347e7d96": "Falha ao fixar a thread",
@@ -7721,26 +7971,12 @@
   "109d9b2e249f0b3b": "Não foi possível atualizar algumas threads",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
   "e383e5fef833243b": "Renomear grupo",
-  "06d824749013e56a": "Nova thread no grupo",
-  "11808094777900f8": "Reabrir grupo",
-  "6e8a03b314b28718": "Concluir grupo",
-  "215831c1ff3fa4da": "Só o grupo desaparece. As threads dele continuam existindo, e as que estão em andamento seguem trabalhando.",
-  "c3dde387a66c7a73": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Threads concluídas: ", ["done"], " de ", ["count"]],
-        "other": ["Threads concluídas: ", ["done"], " de ", ["count"]]
-      }
-    ]
-  ],
-  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
   "016a8894ec3445da": "Desagrupar threads",
   "3f6d72fd4277b411": "Adicionar ao grupo",
   "1d712cbfb1c36bc6": "Nome do grupo",
   "ab72d114d0d156a9": "Salvar",
   "17a26127d9e6c769": "Criar grupo",
+  "215831c1ff3fa4da": "Só o grupo desaparece. As threads dele continuam existindo, e as que estão em andamento seguem trabalhando.",
   "91dd9851247de1ac": "este ambiente",
   "02158996aa76f7f1": "Pesquisando…",
   "4fb8f22ba6bb3b31": "Falha na pesquisa",
@@ -8350,6 +8586,9 @@
   "acddde18cffaf642": "Mover para o grupo",
   "f5abe37d221769d7": "Novo grupo…",
   "78b96e6088c4cb45": "Remover do grupo",
+  "06d824749013e56a": "Nova thread no grupo",
+  "11808094777900f8": "Reabrir grupo",
+  "6e8a03b314b28718": "Concluir grupo",
   "99584b245039300c": "Switch bot",
   "f7cf45d496448443": "Once the work finishes",
   "f60b3ccfb68bb815": "Sem bot",
@@ -8636,12 +8875,12 @@
     ["environments"],
     "."
   ],
-  "8df2dbefb38f01e9": "Configuração não salva",
   "98fbae839ccbf26f": ["Não foi possível salvar em ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falha ao salvar. Tente reconectar e salvar novamente.",
-  "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "80d6f348b2263cd0": "Configuração salva em alguns ambientes",
+  "8df2dbefb38f01e9": "Configuração não salva",
   "e75521c17d51ef09": ["Salvo em ", ["environments"], "."],
+  "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "5ddd22b70b76ed3e": "Abrir no painel lateral",
   "8d739f39efade9eb": ["Não foi possível copiar. Digite ", ["command"], "."],
   "5d3ec9d6b326fe06": "Não foi possível iniciar a triagem",
@@ -8658,6 +8897,7 @@
   "26510fdbb3f18bcb": "Esta thread ainda não foi carregada.",
   "bc7f37aa902e403d": "Não é possível arquivar enquanto o provedor está ativo.",
   "00fd39155f15d018": "O servidor deste ambiente ainda não permite concluir threads. Atualize o servidor para usar Concluir.",
+  "46a8363504dec33c": ["“", ["title"], "” ainda está trabalhando. Ela continua aberta."],
   "2fe165f267edbf80": "O servidor deste ambiente ainda não permite adiar threads. Atualize o servidor para usar Adiar.",
   "57496b93966ad0f7": "Esta thread está aguardando você. Responda à solicitação pendente antes de adiá-la.",
   "c773f8ffc9995bd7": "O servidor deste ambiente ainda não permite desativar a conclusão automática por thread. Atualize o servidor para usar este recurso.",
@@ -8956,6 +9196,7 @@
   "77012cd2f125fca8": "O que o Atelier mostra",
   "549a59d72a25fcb7": "Tudo",
   "62d108a1c0910cf0": "Apps",
+  "3625049ca3119da9": "Skills",
   "25197516bf749b63": "Criar com um bot",
   "d7715e5da50c6184": "Escrever um skill à mão",
   "17cbe8c6de5fa470": ["Escrever um skill para ", ["name"]],
@@ -8969,9 +9210,9 @@
   "d5b1363fe2637879": "Todos os bots",
   "0762498c370df2ee": "Os skills dele",
   "308799282d90848b": "Os outros skills",
-  "4f30e398c456ae43": "Nenhum computador está conectado.",
   "e33cc030fe668516": "Lendo os skills…",
   "60a6f1be00413083": "Os apps dele",
+  "4f30e398c456ae43": "Nenhum computador está conectado.",
   "e22e8a1dda9750b8": "Ainda não há nenhum skill nesta máquina.",
   "8226de43090dfb4c": "Nenhum skill corresponde.",
   "dbd3ef8b36ad1390": "Resultados",
@@ -9591,11 +9832,31 @@
   "9ec4c157a2275d8e": [["kind"], ", pode ficar vazio"],
   "1576ca9943828f5c": "Sim",
   "8d237c21512045de": "Não",
+  "68e09080d6bb947a": "Este bot foi excluído",
+  "00bdc3753b28a62e": "A máquina dele não está vinculada",
+  "6f60cf2e408b7b07": ["A máquina ", ["machine"], " não está vinculada"],
+  "3b4b6126b94722e4": "O vínculo com a máquina deste bot expirou ou foi removido. Esta etapa falha até você vinculá-la novamente.",
+  "2ba4891d9023a196": [
+    "O vínculo com ",
+    ["machine"],
+    " expirou ou foi removido. Esta etapa falha até você vincular a máquina novamente."
+  ],
+  "3dbab5a4b894c88b": "A máquina dele está desligada",
+  "95cbe32b1799e0f1": ["A máquina ", ["machine"], " está desligada"],
+  "720f095c7420a9b2": "A máquina deste bot está desligada. Uma execução espera nesta etapa até ela voltar.",
+  "20de9284ef05a364": [
+    "A máquina ",
+    ["machine"],
+    " está desligada. Uma execução espera nesta etapa até ela voltar."
+  ],
+  "66bd5898a3ad733d": "Em outra máquina",
+  "53158875ff4da837": ["Em ", ["machine"]],
   "fdb07d6509f37d90": "Bot",
   "78da83a29696629a": "Bot excluído",
   "3a874a62e4aa1c94": "Você ainda não tem nenhum bot neste computador.",
   "3888550b6f06a08c": "Criar um bot",
   "d662023a222797a9": "Escolher um bot",
+  "8392ba1f230c98b2": "Um bot",
   "36eea8fec5fd5a92": "As opções, separadas por vírgulas",
   "0b14eff3c0f0efd2": "Nova resposta",
   "08a34c8dd2c5caf4": "O que ele responde",
@@ -9628,6 +9889,7 @@
   "153dca26049e2574": "Concluído",
   "408db7273eae4ad2": ["Concluído em ", ["duration"]],
   "188c4e93d9e671a7": [["name"], " aguarda sua resposta"],
+  "610b14aff6b51a02": ["Aguardando a máquina ", ["machine"], ", que está desligada"],
   "a422cbed7dd3f33b": [["name"], " está trabalhando"],
   "a1a71c00e5f3236f": [["name"], " não conseguiu terminar"],
   "5bdf97bd1b332553": "Ele não deixou resposta.",
@@ -9742,11 +10004,11 @@
   "54a91ff60df73f67": "Executa em",
   "9ef2272da426ccb8": [["machine"], ", que precisa ficar ligado"],
   "941dd83a524100d5": "Mudar o endereço",
-  "8392ba1f230c98b2": "Um bot",
   "e6e96903e27efb31": "Dois caminhos, por uma regra",
   "d9f1c0bf64d2b1a0": "Esperar",
   "76fe679c98d24810": "Pedir minha aprovação",
   "44e6df1b3af2c2df": "Me avisar no Yunoo",
+  "a3589cb1706f3f89": "Iniciar um workflow",
   "4873ecc83de00c1e": "Adicionar uma etapa",
   "f1e45105a1c43c7c": "Buscar uma etapa",
   "7595bc654b3737bb": "Mostrar todos os bots",
@@ -9820,7 +10082,6 @@
     ["names"],
     ":"
   ],
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "dc7e7191d4d0f65e": "nada mais é escrito",
   "4a22f0d1ddcf24d9": "Fazer de verdade?",
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
@@ -9873,13 +10134,13 @@
   "9dda7f717294f8d2": ["Adicionar uma etapa depois de “", ["name"], "”"],
   "9dd9256953274e02": ["Adicionar uma etapa no caminho “Sim” de “", ["name"], "”"],
   "83c3d51bd5425222": ["Adicionar uma etapa no caminho “Não” de “", ["name"], "”"],
+  "ebda38bf734e98b0": "Testar",
+  "bf4630b0adb59ac6": ["Teste com ", ["item"]],
+  "d46d7eee281b314f": ["O rascunho de ", ["name"]],
   "febd84e62be8d80e": "Este rascunho foi decidido em outro lugar nesse meio-tempo. O que você mudou aqui não está salvo.",
   "ee7c5973a5af3a62": "Trilha da automação",
   "9265f66f94ed4c66": "Nome da automação",
   "944e2e8c1bcfe80d": ["Renomear “", ["name"], "”"],
-  "ebda38bf734e98b0": "Testar",
-  "bf4630b0adb59ac6": ["Teste com ", ["item"]],
-  "d46d7eee281b314f": ["O rascunho de ", ["name"]],
   "2bf4139c9fadba38": [["name"], " alterou este rascunho desde que você o abriu."],
   "3310304df7775e18": "Ver como instalar",
   "54696ff0d5fe1b8e": "Conectar",
@@ -9911,7 +10172,6 @@
   "f7318dcfd940913d": "Esta automação não pode iniciar: a versão que estava em execução não pode mais ser lida.",
   "d4fd3a61a1912093": "Esta automação não pode iniciar. Publique-a de novo para que volte a funcionar.",
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
-  "2b2e413507cab41b": "A versão que estava em execução não pode mais ser lida. O rascunho na tela toma o lugar dela: ele pode ter alterações que você ainda não publicou.",
   "0ae0079e2f49c924": "Esta automação não pode iniciar, mesmo ativada, até você publicá-la de novo.",
   "eacca31652046dff": "Esta automação não pode iniciar, mesmo ativada, até você mudar as etapas e publicá-la.",
   "0fc1fa70560ac6aa": "Caso contrário, publique-a de novo: o rascunho na tela toma o lugar dela, com as alterações que você ainda não publicou.",
@@ -9960,11 +10220,11 @@
   "9136d176885f47ad": "Testar nele",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
+  "1634284963571239": "Histórico",
+  "16919c4ea289b112": "Testar",
   "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
   "3c23ca6d10f67270": "Aplicar as mudanças",
   "a3bf9c945c7318bb": "Automações",
-  "1634284963571239": "Histórico",
-  "16919c4ea289b112": "Testar",
   "f77d000c0710f066": "Ativar",
   "2543655df54b5176": "Ativa",
   "6e1cf7870eb5af9c": "Pausada",
@@ -9988,21 +10248,13 @@
   "8e4fa05dd7fb18e3": "Ativar e iniciá-los",
   "06e48a8df82c12a8": "Ver a execução",
   "a45c6be041fc9a8d": "Nada leva a estas etapas ainda",
-  "b743e5dd20ee0dc0": "Concluída",
-  "456b8387dd2ccfed": "Falhou",
-  "9408a96bae574366": "Não foi possível ler o histórico.",
-  "5c3b903582b26a75": "Não foi possível ler as mais antigas.",
-  "8f7e0c7b509557d1": "Não foi possível ler parte do que aconteceu aqui.",
   "6c9de16c15be7c81": "Esta automação foi excluída.",
   "b1e8f96532981e3d": [
     "Dos inícios que não aconteceram, só os últimos ",
     ["count"],
     " são guardados."
   ],
-  "297f415036fbc412": "Histórico",
   "525d322b7d640dc7": "Ela ainda não foi iniciada. Cada vez que isso acontecer, aparecerá aqui com o que ela fez.",
-  "72a60e13f5c8ce59": "Mostrar as mais antigas",
-  "5d6dcaba35aea90b": "Cada vez que ela foi iniciada",
   "ba7fb33240cf5cd5": [
     "O Yunoo abre o endereço com o Tailscale, que ",
     ["machine"],
@@ -10189,6 +10441,7 @@
   "15c64ce6d25d6acc": "Nenhuma issue ou pull request corresponde ainda ao que a inicia.",
   "90f46dbf8782cfde": "Conectar",
   "ab6c172bd6abeed7": "Este dispositivo pode ver as automações, não alterá-las.",
+  "8c27e836def9ab24": "Nenhuma resposta chegou. Veja em que ponto a execução está antes de tentar de novo.",
   "7b51f31cae89afa3": [
     "Parar esta execução aqui? ",
     ["lost"],
@@ -10201,9 +10454,24 @@
   "3dcec459d3ad20df": "Esta execução não pode ser retomada: a versão da automação que ela segue não está carregada.",
   "ca7135a674434d6e": "Não foi possível retomar a execução. Tente de novo.",
   "a72ff024fbe3da9f": "Não foi possível parar a execução. Tente de novo.",
+  "201d23b39a70d0df": "Retomar",
+  "622520d161141b28": [
+    "Parar esta execução agora? O bot dela talvez ainda esteja trabalhando em ",
+    ["machine"],
+    ", que está desligada. Uma execução parada não pode ser retomada."
+  ],
+  "b5429ebe8f76bb00": "Parar esta execução agora? O que ela está fazendo agora talvez seja feito mesmo assim. Uma execução parada não pode ser retomada.",
+  "5c9a6111b9bcfa95": "Parar esta execução agora? Uma execução parada não pode ser retomada.",
+  "d7d74ac6a9f96f6a": "Parar",
   "7d05f06c7dbd4e22": ["Ela parou de novo, e ", ["service"], " talvez já tenha feito esta etapa."],
   "05ef70dd3479a139": "Ela parou de novo.",
+  "defa206fa84fe475": [
+    "O bot dela talvez ainda esteja trabalhando em ",
+    ["machine"],
+    ", que está desligada."
+  ],
   "c43e3cb5b159ed10": "Ela está trabalhando, e o que está fazendo agora talvez seja feito mesmo assim.",
+  "93f18aba99da2d96": "Parar esta execução agora? Ela continuou enquanto você respondia, então não foi parada. Uma execução parada não pode ser retomada.",
   "1918ec175eb12fba": [
     "Parar esta execução agora? Ela continuou enquanto você respondia, então não foi parada. ",
     ["now"],
@@ -10214,6 +10482,12 @@
   "5462c0f5d9ebe8ac": "pronta para retomar",
   "a109a66fc8f40ba0": "Esta execução parou antes do fim.",
   "1ebf9c09bfdb2e61": ["Ela tenta de novo sozinha ", ["when"], "."],
+  "458d08077674d2a1": [
+    "Aguardando a máquina ",
+    ["machine"],
+    ", que está desligada. A execução continua sozinha quando ela voltar."
+  ],
+  "9a726dafca1759f6": "Responder",
   "92c6a06c0a215c51": "A execução já tinha terminado: não havia mais nada para parar.",
   "423d85d939871060": ["Retomada em “", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Retomada em “", ["step"], "”. As etapas anteriores não foram refeitas."],
@@ -10255,7 +10529,6 @@
   "ba78347364095189": ["Marcada como já feita ", ["when"]],
   "98f9fc309e01a7b5": ["Feita ", ["when"], ", após uma correção"],
   "f3f829fca9b78db4": ["Feita ", ["when"]],
-  "3bea54733b4283d6": "Abrir a execução do workflow",
   "d01855eb7e6dd326": "O que a execução fez aqui",
   "f636cd45757698e4": [["service"], " foi reconectado"],
   "16001dc86b606203": "O que aconteceu",
@@ -10298,6 +10571,12 @@
   "cdc79f89cc7f2c36": "Detalhes técnicos",
   "cb923db587a27ee4": "O que a iniciou",
   "2e30135cd716e0bc": "O que ela aguarda",
+  "526e330657719b79": [
+    "A máquina ",
+    ["machine"],
+    " está desligada. A execução continua sozinha quando ela voltar."
+  ],
+  "3bea54733b4283d6": "Abrir a execução do workflow",
   "d1b8c5b15869f551": [
     "O workflow “",
     ["workflow"],
@@ -10377,21 +10656,6 @@
   "09fcb908c10cf55d": "São Paulo, Nova York, Tóquio…",
   "f2a9f9fb8133013b": "Nenhum fuso horário corresponde.",
   "4c26900b7e4b9819": "Esta é uma tarefa agendada: altere-a em Configurações, em Tarefas agendadas.",
-  "0b2d5d327537bf58": "A execução mudou nesse meio-tempo, então não foi parada. Pare-a de novo se ainda quiser.",
-  "b5b7b65a9b57ffc6": "Abrir nas Configurações",
-  "2b028c697b0e7858": "Uma vez",
-  "0e3eec04d94fb300": ["No horário do servidor: ", ["zone"]],
-  "08f84137ff220fcd": "Data e hora",
-  "a865be967af4148c": "O endereço e o que é verificado nele são alterados em Configurações.",
-  "420715a83c9956e8": [
-    "Não foi possível ler o branch principal de ",
-    ["project"],
-    ", então nada foi alterado. Tente de novo ou faça essa alteração em Configurações."
-  ],
-  "6fd7810eac5963f1": "Ela continua nesta thread. Escolha outra em Configurações.",
-  "c71404e40a85ea90": "Depois de aplicar as alterações, ela sai desta thread e abre uma nova.",
-  "161e5c93c3b8db97": "A thread mantém o próprio modelo e as próprias permissões: altere-os nela.",
-  "b0287be6ec6a5c05": "O bot e o espaço de trabalho são alterados em Configurações.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modelo",
   "3595619162f4901e": "Quando eu a inicio",
@@ -10467,12 +10731,18 @@
   "ed6a3f34f69be54c": "Qual pull request",
   "c044598c6b5fffc0": "O que a iniciou",
   "0570a6e53e0bf1c0": "Os rótulos",
-  "acc5233c3676223a": "O workflow",
+  "b1edabd2bad7e45b": "O que ela dá ao workflow",
+  "0862364f2b7a1c60": "Deixe vazio se o workflow não precisar de nada. Um texto escrito em JSON é passado como JSON.",
   "b06dd434b24f196b": "Atualize o Yunoo para mudar esta etapa.",
+  "5ec039e41a963c25": "Nenhum workflow com este nome roda neste servidor.",
+  "5124a6556f19b167": "Não foi possível ler os workflows.",
+  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina.",
+  "acc5233c3676223a": "O workflow",
   "8fd8e0571b3130e7": "Escolha o que a inicia.",
   "7ed8e3ad5b3f5839": "Alguns ajustes ainda estão vazios.",
   "e5f7b7c60c653061": "O que a inicia não traz pull request: indique uma.",
   "2e9ddfc4108ef4c0": "O que a inicia não traz issue: indique uma.",
+  "ad5c83b638d8b5a2": "Ela ainda não pode ser ativada assim.",
   "dd321eec567ef63e": "Uma informação que ela usa não existe mais.",
   "1025561d8e340652": "Uma informação que ela usa vem de uma etapa que nem sempre roda antes.",
   "77ac740004f530dd": "Esta etapa volta para si mesma.",
@@ -10484,7 +10754,6 @@
   "8be783b7ab0ac33c": "Nada leva a esta etapa.",
   "3ef0f2fbb154377e": "Os dois caminhos precisam de uma etapa ou de nada, não de um simples link.",
   "d14860a637e874be": "Este servidor não conhece o fuso horário dela.",
-  "5ec039e41a963c25": "Nenhum workflow com este nome roda neste servidor.",
   "3bd1922c54179a2c": "Iniciar um workflow exige acesso ao terminal deste servidor.",
   "84a72f27fe4473de": "Uma fusão precisa da sua aprovação antes, em cada caminho.",
   "bb9b18f177d36ae2": "Uma resposta está incompleta: diga o que ela responde e, se for uma escolha, dê pelo menos duas opções.",
@@ -10502,7 +10771,7 @@
   "d1f2016813935ee7": "Ela pode iniciar no máximo uma vez por minuto.",
   "e65d38126fed2b8f": "Esta tarefa agendada não pode ser ativada por enquanto.",
   "5ea29d7e4ac2bbc2": "Precisa de uma versão mais recente do Yunoo.",
-  "ad5c83b638d8b5a2": "Ela ainda não pode ser ativada assim.",
+  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "29a3d216caff1f8d": [
     "O que a inicia nunca fornece ",
     ["infos"],
@@ -10525,6 +10794,21 @@
   "d356535efd6915eb": ["Vazio neste item: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Uma informação que ela usa vem de uma etapa que não existe mais: foi deixada de fora.",
   "b20ecb0c50fbe86d": "Testar a etapa",
+  "0b2d5d327537bf58": "A execução mudou nesse meio-tempo, então não foi parada. Pare-a de novo se ainda quiser.",
+  "b5b7b65a9b57ffc6": "Abrir nas Configurações",
+  "2b028c697b0e7858": "Uma vez",
+  "0e3eec04d94fb300": ["No horário do servidor: ", ["zone"]],
+  "08f84137ff220fcd": "Data e hora",
+  "a865be967af4148c": "O endereço e o que é verificado nele são alterados em Configurações.",
+  "420715a83c9956e8": [
+    "Não foi possível ler o branch principal de ",
+    ["project"],
+    ", então nada foi alterado. Tente de novo ou faça essa alteração em Configurações."
+  ],
+  "6fd7810eac5963f1": "Ela continua nesta thread. Escolha outra em Configurações.",
+  "c71404e40a85ea90": "Depois de aplicar as alterações, ela sai desta thread e abre uma nova.",
+  "161e5c93c3b8db97": "A thread mantém o próprio modelo e as próprias permissões: altere-os nela.",
+  "b0287be6ec6a5c05": "O bot e o espaço de trabalho são alterados em Configurações.",
   "14b670049af453a7": ["Automação preparada por ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " está trabalhando nela"],
   "979236529d974fd5": "Automação nova, ainda não ativada",
@@ -10570,7 +10854,6 @@
   "779e636a691a3427": "Ver",
   "42c83fa0806f7253": "Ela para aí.",
   "7b20edcf86001346": [["service"], " não está conectado"],
-  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Ativar “", ["name"], "”?"],
   "3890f6880b176409": "O que ela vai fazer",
   "d1e37949be64f38d": "Fechar",
@@ -10585,6 +10868,10 @@
   "340643e3e43bec76": ["Recomeçar “", ["name"], "” a partir da última versão que você aplicou?"],
   "aadab1f6c517e860": "Recomeçar",
   "dd4894bf3cc10310": "As etapas, as configurações e o histórico dela serão perdidos.",
+  "6c1f9e87864f3770": "Toda execução ainda em andamento para agora.",
+  "916cac37cfe13e64": "Isso não pode ser desfeito.",
+  "ad312e97c0b7a734": ["Excluir “", ["name"], "”?"],
+  "dda0b75fc5854fda": "Excluir",
   "c4759485b1f82dd5": "Caso contrário, você pode excluí-la e criá-la de novo.",
   "15f71f15fe810eb3": "Caso contrário, você pode recomeçar a partir da última versão que aplicou ou excluí-la.",
   "8bef9763453a8200": "Não foi possível recomeçar a partir dessa versão. Tente de novo.",
@@ -10631,6 +10918,16 @@
       "v": "v"
     }
   ],
+  "969e6adce536dcf0": "Suas automações",
+  "88d9b9e04912b63e": "Outras automações",
+  "695f89bf972df339": "As automações estão paradas",
+  "da4d9847b02e65ed": ["As automações estão paradas em ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " as mantém desligadas."],
+  "191317aaedf9f77c": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
+  "664744e00491ba3a": "Lendo o que continuaria…",
+  "895b89637c05da1b": "As que estão ativas voltam a funcionar, e as execuções inacabadas continuam.",
+  "b2d3c27dd55c4891": "Esta conexão não pode religá-las. Use um cliente que possa alterar as configurações.",
+  "1323d8dd40a37291": "Religar",
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "Um prompt",
   "6eefc4a4a2fea182": "Código",
@@ -10643,7 +10940,6 @@
   ],
   "94d4578e40007d82": ["Nova, preparada por ", ["name"], " ", ["when"]],
   "96e17f5d6aad12bc": ["Mudança proposta por ", ["name"], " ", ["when"]],
-  "9a726dafca1759f6": "Responder",
   "6debdd7680d1bcce": ["Responder (", ["count"], ")"],
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
   "12dc7827a7b3600c": ["Aguarda sua aprovação, com as palavras de um bot: ", ["question"]],
@@ -10693,12 +10989,11 @@
   "80bbda74ee500b82": "Máquina",
   "baaf07d893736ec8": "Criar",
   "88c3375158cba6e7": "Montar eu mesmo",
+  "eb5792e41b4d293c": "Nenhuma máquina está conectada.",
   "5d4a490ab1dd7891": "Lendo as automações…",
   "a52f1623085c446c": "Nada roda ainda",
   "ed8a7aa1fd5ebc9e": "Comece por um modelo abaixo ou crie a sua etapa por etapa.",
   "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
-  "969e6adce536dcf0": "Suas automações",
-  "88d9b9e04912b63e": "Outras automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "d26ab2b34291d5e5": "Para revisar",
   "dcd6ea8492b51eed": ["Não foi possível pausar as automações de ", ["machine"]],
@@ -10737,6 +11032,74 @@
   "6685da33b1d3bb25": "Pausar todas",
   "9ef358d2c7fe5e72": "As que já estavam pausadas continuam pausadas. O que estava previsto nesse meio-tempo não é recuperado.",
   "94a355dc1f572c1a": "Reativá-las",
+  "63b544ca065ab8d5": "Ocultar puladas",
+  "8ee0c7ef7b01eb58": ["Mostrar puladas (", ["count"], ")"],
+  "df319c2f329d9589": "A execução",
+  "c39d3d15fe08b066": "Esta execução não o lista mais.",
+  "584d37860ad122d0": "Este workflow não está carregado agora: nada o inicia.",
+  "fad9009ce729aae3": "O código não pode ser mostrado",
+  "eb70fb86f07d8766": [["name"], " não está conectado"],
+  "a8ad55c74697a4e9": "Os workflows voltam a aparecer quando ela se reconectar.",
+  "97c2f81dfd3f97c7": "Os workflows estão desativados",
+  "ea3d111669057a3d": "O arquivo foi excluído: a última versão continua até suas execuções terminarem",
+  "a9e10f6a22b5ba0b": "O arquivo tem um problema: a última alteração não é executada",
+  "5132cda6482adae6": "O que mostrar deste workflow",
+  "dac557517b79a01e": "Execuções mais antigas podem faltar aqui. Atualize o Yunoo na máquina em que ocorreram para ver todas.",
+  "0cb2e6208a171cce": "Sem arquivo",
+  "e982be78775838c8": "Nada mais inicia estes workflows. O histórico deles continua.",
+  "a769b1dc499b9331": "Esta conexão não pode ler os arquivos desta máquina.",
+  "f0a212aadfe1257b": "Carregando o editor…",
+  "f27f33e9c8bbe2e8": "Atualize o Yunoo nesta máquina para ler os arquivos de workflow dela e permiti-los.",
+  "97b552fa11999ee8": "Arquivos de workflow",
+  "0e7dfb53fab50744": "Execuções",
+  "f1a1d5bbe0c78854": "Código",
+  "e5d9c771846d7332": "escrito em código",
+  "ebe03b1a9b98ac2f": [
+    "Não foi possível ler os workflows escritos em código em ",
+    ["machine"],
+    "."
+  ],
+  "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
+  "b9d2fe8ea796544f": "Têm permissão para executar.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo, com permissão para executar."],
+        "many": [["count"], " arquivos, com permissão para executar."],
+        "other": [["count"], " arquivos, com permissão para executar."]
+      }
+    ]
+  ],
+  "5a6059f27f9b3d7d": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
+  "e59de754be1a0f64": "Não foi possível ler os arquivos de workflow",
+  "519eb91af49f4b60": [["organization"], " mantém os workflows desativados em ", ["name"], "."],
+  "8bb9e26cd9a19417": "Parados até que você os permita. Algumas de suas execuções podem estar inacabadas.",
+  "b68e5c453ec7ffe5": "Parados até que você os permita.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Parados até que você os permita, com ", ["count"], " execução inacabada."],
+        "many": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."],
+        "other": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."]
+      }
+    ]
+  ],
+  "fa04db605a873228": "Arquivos de workflow",
+  "0b89b2328246abfe": "Responder",
+  "1ffe9581ff6c8f4f": "Ver os arquivos",
+  "5b360fde63e58856": "Revisar arquivos",
+  "b743e5dd20ee0dc0": "Concluída",
+  "456b8387dd2ccfed": "Falhou",
+  "9408a96bae574366": "Não foi possível ler o histórico.",
+  "5c3b903582b26a75": "Não foi possível ler as mais antigas.",
+  "8f7e0c7b509557d1": "Não foi possível ler parte do que aconteceu aqui.",
+  "297f415036fbc412": "Histórico",
+  "72a60e13f5c8ce59": "Mostrar as mais antigas",
+  "5d6dcaba35aea90b": "Cada vez que ela foi iniciada",
   "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
   "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "bcc97e9d06af2733": [
@@ -10749,18 +11112,6 @@
       }
     ]
   ],
-  "ef6c2af031bc1d5c": "O endereço dela será excluído: as chamadas a ele não iniciarão mais esta tarefa.",
-  "f69af1154a023063": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início está em espera: será descartado e nunca acontecerá."],
-        "other": [["count"], " inícios estão em espera: serão descartados e nunca acontecerão."]
-      }
-    ]
-  ],
-  "7462418729bde5ae": "O que chegou e ainda não foi lido não iniciará nada.",
   "4379c75c7454a452": [["count"], " execuções esperam a vez, é o máximo."],
   "fcd46f3ceeff4934": [["count"], " execuções estão bloqueadas por um erro, é o máximo."],
   "aed2b9bef990155b": [["count"], " execuções estão em espera, é o máximo."],
@@ -10819,7 +11170,6 @@
   "9f97f8e6abb57837": "As instruções",
   "443c5a86ff52875b": "O texto",
   "d76edfe3e6e92218": "O título da issue",
-  "b1edabd2bad7e45b": "O que ela dá ao workflow",
   "3c7172ed87e080e2": "Sobre o que ela age",
   "a9472cb6e42df508": "O projeto",
   "4ae2dbb33278f4a5": "O bot",
@@ -10898,6 +11248,10 @@
   "202b350fb6d6f55c": ["a verificar em ", ["service"], " antes de retomar"],
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
   "55fdee55f7d2bcac": ["o bot talvez já esteja trabalhando em ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
+  "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
+  "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
+  "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
   "87f29839b965cde7": ["o bot talvez ainda esteja trabalhando em ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
   "089b55530c9397e7": [
@@ -10932,6 +11286,25 @@
     "O vínculo com ",
     ["machine"],
     " foi refeito antes de se saber se o bot começou, e o Yunoo não consegue descobrir: o bot talvez já esteja trabalhando lá."
+  ],
+  "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
+  "0764d5b3a7f114a6": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total, e não há confirmação de que o bot recebeu as instruções."
+  ],
+  "550f7f21a563e59d": [
+    "Não foi possível acessar ",
+    ["machine"],
+    " por mais de 7 dias no total. O bot talvez ainda esteja trabalhando lá."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele não está mais lá para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
   ],
   "21951c03b2eee137": [
     "A execução foi interrompida, mas o bot talvez ainda esteja trabalhando em ",
@@ -11038,36 +11411,8 @@
     ]
   ],
   "06ef6e83ed262ce3": [["bot"], " trabalhou"],
-  "c4e29c2e9cb5becc": "um bot está trabalhando",
-  "3dbab5a4b894c88b": "A máquina dele está desligada",
-  "95cbe32b1799e0f1": ["A máquina ", ["machine"], " está desligada"],
-  "720f095c7420a9b2": "A máquina deste bot está desligada. Uma execução espera nesta etapa até ela voltar.",
-  "20de9284ef05a364": [
-    "A máquina ",
-    ["machine"],
-    " está desligada. Uma execução espera nesta etapa até ela voltar."
-  ],
-  "66bd5898a3ad733d": "Em outra máquina",
-  "53158875ff4da837": ["Em ", ["machine"]],
-  "610b14aff6b51a02": ["Aguardando a máquina ", ["machine"], ", que está desligada"],
-  "622520d161141b28": [
-    "Parar esta execução agora? O bot dela talvez ainda esteja trabalhando em ",
-    ["machine"],
-    ", que está desligada. Uma execução parada não pode ser retomada."
-  ],
-  "5c9a6111b9bcfa95": "Parar esta execução agora? Uma execução parada não pode ser retomada.",
-  "b5429ebe8f76bb00": "Parar esta execução agora? O que ela está fazendo agora talvez seja feito mesmo assim. Uma execução parada não pode ser retomada.",
-  "458d08077674d2a1": [
-    "Aguardando a máquina ",
-    ["machine"],
-    ", que está desligada. A execução continua sozinha quando ela voltar."
-  ],
-  "526e330657719b79": [
-    "A máquina ",
-    ["machine"],
-    " está desligada. A execução continua sozinha quando ela voltar."
-  ],
   "6d7fffa28578a614": ["aguardando a máquina ", ["machine"], ", que está desligada"],
+  "c4e29c2e9cb5becc": "um bot está trabalhando",
   "e5edc6e20534ba24": "aguarda sua vez",
   "4ec6ceda1d2dd6f9": "interrompida antes do fim",
   "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
@@ -11374,11 +11719,9 @@
   "c6dcee5a1c3c8661": ["Por ", ["count"], " regras"],
   "40f2ad5cbc0eb10f": "Por uma regra",
   "45e52a58ff90d91d": ["Conforme a resposta de ", ["name"]],
-  "68e09080d6bb947a": "Este bot foi excluído",
   "3456a8c9209b6e0d": "Enviar um prompt",
   "2d23e3cbe98f810b": ["Esperar ", ["duration"]],
   "983c2125170a52a9": "Depois continua",
-  "a3589cb1706f3f89": "Iniciar um workflow",
   "9af4e11b37034e90": ["Executa o workflow ", ["workflow"]],
   "1aa02ff2993202dc": ["Passar a issue para ", ["state"]],
   "486bcea93407d44a": "Definir a prioridade da issue",
@@ -11525,10 +11868,13 @@
   "024c165c5a5e2b35": ["O teste parou em “", ["name"], "”. Nada foi escrito."],
   "8d0d65166709b71a": ["Teste em ", ["item"], ": nada foi escrito"],
   "a210f551f5854d43": "Teste: nada foi escrito",
+  "2b2e413507cab41b": "A versão que estava em execução não pode mais ser lida. O rascunho na tela toma o lugar dela: ele pode ter alterações que você ainda não publicou.",
   "c5980282a646a427": ["hoje de manhã às ", ["time"]],
   "fb2f1444dcfe5793": ["hoje à tarde às ", ["time"]],
   "7469ad6f8bd85920": ["hoje à noite às ", ["time"]],
   "a9b96db6e04c65f1": ["em ", ["date"]],
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Nenhuma execução recente",
   "9e1628fd93520797": "[oculto]",
   "16685b24ede965ef": ["É longo demais: no máximo ", ["count"], " caracteres."],
   "373d014ea900208d": "Qual bot?",
@@ -11674,8 +12020,6 @@
   ],
   "86b415033575912d": "Não foi possível criar.",
   "712210c2da0cba5e": "Seu primeiro bot",
-  "23669790293880e3": "Nenhum acessório sugerido: escolha um.",
-  "22c9f1fb0b452ee7": [["accessory"], " sugerido com base na função."],
   "a611745974723093": ["Você não pode criar bots em ", ["environment"], "."],
   "ce46b6108c889e99": ["A pasta, as tarefas e o e-mail dele ficam em ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -11948,7 +12292,6 @@
   "71d8b593668d2106": "Nenhuma linguagem correspondente.",
   "f7801b67d901b54d": "Arquivos e pastas",
   "a1959ad320a84f28": "Comandos",
-  "3625049ca3119da9": "Skills",
   "8f8e68974908693e": "Aplicativo",
   "1d6a28301430f480": "Skill do app",
   "5dbdd54325665f31": "Repo",
@@ -12697,6 +13040,12 @@
   "3cbe2c0085e80233": "Iniciar agora",
   "2d11c43556c2108b": "Colocar de volta na fila",
   "b195bb265ce51ca1": "Alterar",
+  "8b479a8cc85ec5d8": "Pesquisar threads",
+  "332189ae2033dfae": "Esta thread começa depois de",
+  "e2a3a4aa27b4d4d9": "Sem nenhuma thread escolhida, ela começa assim que houver uma vaga.",
+  "82199f16002511da": "Ela começa sozinha quando todas terminarem: pull request com merge feito ou, se não houver, thread concluída.",
+  "9dd339243a3740ae": "Não há outra thread para aguardar.",
+  "29c3ff141164c916": "Nenhuma thread corresponde.",
   "a5f0bcfda41e0b8c": "Retomar leitura",
   "945aec5c9eb93728": "Pausar a leitura",
   "e8390228d598643b": "Ler em voz alta",
@@ -13990,6 +14339,169 @@
   "b062b361b9407816": "Chave recusada",
   "0f157a9e19c86a01": "Chave sem as permissões necessárias",
   "606ca9562c0e94fc": "Chave ilegível",
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " apps"]
+      }
+    ]
+  ],
+  "91fbac7408bab7f2": "Conecte o Composio para que seus bots usem seus apps.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " não conseguiu ler o arquivo da chave, então seus bots não podem usar seus apps. Digite a chave novamente."
+  ],
+  "1bde046c8481f671": "O Composio não aceita mais esta chave: seus bots não poderão usar seus apps até você alterá-la.",
+  "dd242cf1e23711da": "O Composio não permite que esta chave leia seus apps. Troque-a por uma com todas as permissões.",
+  "b7a5b4174361ed7a": "O Yunoo não conseguiu ler seus apps agora. Ele tenta de novo a cada 30 segundos.",
+  "a37254d52dfdb71b": "O Yunoo está perguntando ao Composio sobre seus apps.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Nenhum app conectado ainda.",
+  "a6c371ad97cf5869": ["Chave salva em ", ["environment"], " em ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " outros apps"],
+  "737dcb057e9bdc07": "Chamadas dos seus bots neste mês",
+  "2402c1bfe66c792c": "Não foi possível contar",
+  "5c0aefa204348c14": "Seus bots não usarão mais apps pelo Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " sai do Atelier e das ferramentas dos seus bots."],
+        "other": [["apps"], " saem do Atelier e das ferramentas dos seus bots."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Liga seus apps ao Yunoo: Gmail, Slack, Notion e muitos outros.",
+  "11b54e2c9bdc1ab5": "Conecte um ambiente para gerenciar a chave do Composio dele.",
+  "05689d04e09876da": [
+    "Os apps estão desativados em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Ative-os em",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Labs"
+    },
+    "."
+  ],
+  "0d553ed502334a60": "Alterar a chave",
+  "d356add77d113720": "Desconectar",
+  "b02fc2f6eb31e3b3": "Conectar o Composio",
+  "45fa4b024c20c3e3": "Abrir o Atelier",
+  "4c97bfea6ee5dd32": "Quando um bot usa um app, a solicitação passa pelos servidores do Composio, que guardam um histórico das chamadas.",
+  "275595605f910ad6": "O que eles guardam",
+  "2421096a011ec2e8": [
+    "Contadas pelo Yunoo. O limite depende do seu plano do Composio:",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "ver os planos"
+    },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Desconectar o Composio?",
+  "b4bd6f26f8ec8ed0": "Suas contas continuam no Composio: o Yunoo não as exclui. Com uma chave da mesma conta, cada bot recupera seus direitos.",
+  "b792783fce6eeb0d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não confirmou. Verifique o estado nesta página antes de tentar novamente."
+  ],
+  "dcf0f35b04ad3cab": "Esta chave começa com ck_: é uma chave do Composio Connect. Use uma chave de projeto, que começa com ak_. No Composio, abra Settings e depois API Keys no seu projeto.",
+  "1decbcc7f343f267": "O Composio não reconhece esta chave. Copie-a de novo por inteiro.",
+  "90703cc8c5adcf1f": "Esta chave não permite que o Yunoo leia seus apps. No Composio, crie uma com todas as permissões.",
+  "532f44ced0dde09a": "O Composio não aceita mais solicitações desta conta por enquanto. A chave não foi salva. Tente novamente mais tarde.",
+  "78287aa1dc85a35a": "O Composio não conseguiu verificar a chave agora. Ela não foi salva. Tente novamente em instantes.",
+  "1f52622e1fe1cfa2": [
+    "Outro programa em ",
+    ["environment"],
+    " está usando o arquivo da chave. A chave não foi salva. Tente novamente em instantes."
+  ],
+  "1b1edf544e93cbdc": [
+    "Os apps estão desativados em ",
+    ["environment"],
+    ". Ative-os em Configurações, em Labs."
+  ],
+  "0434e104eb96eb74": [
+    "A conexão com ",
+    ["environment"],
+    " caiu antes da resposta. A chave pode ter sido salva: a página Composio das Configurações mostra isso."
+  ],
+  "dab088bd658b337e": [
+    ["environment"],
+    " não conseguiu salvar a chave. Tente novamente em instantes."
+  ],
+  "77716ff0f99dc7b0": "Chave do Composio",
+  "8541d93f8ab7c7fa": "A nova chave está salva",
+  "ee416b0c4d278551": "Ela foi salva pouco antes do cancelamento. Para trocá-la de novo, abra a página Composio das Configurações.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Seu app está aqui",
+        "other": ["Seus ", ["count"], " apps estão aqui"]
+      }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Uma conta precisa de um novo login.",
+        "other": [["count"], " contas precisam de um novo login."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Conecte seus apps com o Composio",
+  "906771fc585fd056": "O Composio liga os apps que você usa. Você conecta cada conta uma vez e depois escolhe aqui o que cada bot pode fazer com ela.",
+  "21d103a467ef8eb6": "Abrir o Composio",
+  "4224fabe44f12483": "Já tenho uma chave",
+  "5f6e2379f5bd959d": [
+    "Quando um bot usa um app, a solicitação passa pelos servidores do Composio.",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "O que eles guardam"
+    }
+  ],
+  "c9b77ffc7186c53a": "Cole sua chave",
+  "455a77ab1f521d53": "No Composio, abra Settings, depois API Keys no seu projeto, e crie uma chave.",
+  "8aba8292cc8d169a": "Você interrompeu a verificação. Nada mudou.",
+  "ab7bc7f495bf34d0": [
+    "Ela fica em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " e nunca é dada a um bot."
+  ],
+  "dd00e63bf44b60a3": "Verificar",
+  "a0c5f54cc093aa81": "Abrir o Composio de novo",
+  "2f5b0dd1448e31dd": "Verificação",
+  "d267bba9c9162f63": "O Yunoo está perguntando ao Composio quais apps esta chave abre.",
+  "eccbadd589bc08f7": "Alguns bots perdem seus apps",
+  "df60d309d2fb4432": "Esta chave não abre todas as contas que seus bots podem usar. Com ela, estes bots deixam de acessar alguns dos seus apps:",
+  "f0f08dc6c281b256": "Nada mudou ainda. Os direitos deles continuam no Yunoo: uma chave que abra essas contas os devolve.",
+  "6169cf49de489c6d": "Usar esta chave mesmo assim",
+  "0f312eb7beea8a07": "Ver meus apps",
+  "e2c1a36e91eabeea": "O Composio está conectado",
+  "36d84c72c7f9fd4b": "Agora conecte um primeiro app e depois escolha quais bots podem usá-lo.",
+  "f44118034771f02f": "Os bots que você tinha autorizado podem usá-los.",
+  "7565f78d897da9a7": "Nenhum bot tem acesso a eles ainda.",
+  "e0091de2b974fb0e": "Conectar um primeiro app",
   "98d972592024c01a": "Não foi possível abrir o link",
   "66c2203e8ec53f5e": "Não foi possível adicionar o backend",
   "54012076139dd46f": "Falha ao adicionar o backend.",
@@ -14867,6 +15379,7 @@
   "b49fd118a0456f5d": "Ver a execução",
   "ab4993bda49324a2": "Esta mensagem está arquivada: as execuções continuaram ou foram paradas, ou você a arquivou.",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
+  "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
   "5a82e9a79fe278f7": "Esta mensagem está arquivada.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
@@ -14880,12 +15393,25 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "f88372f272018497": [
+    "O bot da etapa “",
+    ["step"],
+    "” do workflow “",
+    ["workflow"],
+    "” talvez ainda esteja trabalhando em ",
+    ["machine"]
+  ],
   "a0860bb5ceacad51": ["Um bot talvez ainda esteja trabalhando em ", ["machine"]],
   "07f42b7869e3f59d": [
     "O bot da etapa “",
     ["step"],
     "” talvez ainda esteja trabalhando em ",
     ["machine"]
+  ],
+  "6fed4b9c37c93e09": [
+    "Uma execução esperava pela máquina ",
+    ["machine"],
+    ", que estava desligada."
   ],
   "5590d52563aeea73": [
     "O workflow “",
@@ -14945,6 +15471,7 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
+  "592bd9a142a6e2be": "O bot parou, fechar a etapa",
   "d27377e3d05dde53": "Arquivar",
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
@@ -15154,11 +15681,23 @@
     ["label"],
     " está desconectado. Os itens dele ficam ocultos até a reconexão."
   ],
-  "ac3d04e35a4eb28b": "Trilha de navegação da caixa de entrada",
-  "8373cd2c1243842a": "Abas da caixa de entrada",
   "f70caa5a11e2ad22": [
     ["label"],
     " está desconectado. Esta solicitação abrirá quando ele se reconectar."
+  ],
+  "ac3d04e35a4eb28b": "Trilha de navegação da caixa de entrada",
+  "8373cd2c1243842a": "Abas da caixa de entrada",
+  "705601744d5e9002": [
+    "Há execuções demais aguardando em ",
+    ["machine"],
+    " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
+  ],
+  "407444342de3e1d0": "Não foi possível ler o que os workflows perguntam. Você poderá responder assim que for lido.",
+  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…",
+  "91afc5d888dfc3b6": [
+    "Os arquivos de workflow estão parados em ",
+    ["label"],
+    ". Você poderá responder quando forem permitidos novamente."
   ],
   "696831f0c3ad11c7": [
     ["label"],
@@ -15243,9 +15782,9 @@
     "?"
   ],
   "e72fde0355deef79": "Enviar resposta",
-  "d7d74ac6a9f96f6a": "Parar",
   "25f457f910ba96b7": "Recomendado",
   "7d40793b2ec54d9a": "Esta pergunta não pode mais ser respondida aqui. Abra o thread para continuar.",
+  "62325f53a7a0fe6b": "O workflow aguarda sua resposta para continuar.",
   "bbb158c9f8808458": "Não foi possível publicar o comentário",
   "c0a2d58ea50122a3": "O rastreador recusou.",
   "687d9e0b04e5d23e": "Adicionar um comentário",
@@ -18476,8 +19015,6 @@
   "247268b9a94fcd32": "Enviar imagem",
   "744276ad953bc878": "Personagem",
   "4ee715e23769da8b": "Mudar a função mantém este personagem.",
-  "114f752343c9b127": [["_gt_1"], " (sugerido)"],
-  "e7c5095532619ab5": "Sugerido",
   "293ec09a36549ea3": "Modelo e esforço do chat principal do bot e das novas tarefas.",
   "147afff1a6eba96e": "Claude, Codex e OhMyPi não estão configurados.",
   "385b8dd75c6d4c5d": "O quanto o bot pode fazer sem perguntar.",
@@ -19011,94 +19548,6 @@
   "e29516e0de316fab": "Use o Yunoo para desktop para voltar automaticamente",
   "ee07cdc25d1562d0": "Atualizar o Codex",
   "c4e68ca143d1cb28": "Trocar de conta",
-  "d356add77d113720": "Desconectar",
-  "b02fc2f6eb31e3b3": "Conectar o Composio",
-  "45fa4b024c20c3e3": "Abrir o Atelier",
-  "4c97bfea6ee5dd32": "Quando um bot usa um app, a solicitação passa pelos servidores do Composio, que guardam um histórico das chamadas.",
-  "275595605f910ad6": "O que eles guardam",
-  "2421096a011ec2e8": [
-    "Contadas pelo Yunoo. O limite depende do seu plano do Composio:",
-    " ",
-    { "t": "a", "i": 1, "c": "ver os planos" },
-    "."
-  ],
-  "c543e53f7fef2e1e": "Desconectar o Composio?",
-  "b4bd6f26f8ec8ed0": "Suas contas continuam no Composio: o Yunoo não as exclui. Com uma chave da mesma conta, cada bot recupera seus direitos.",
-  "b792783fce6eeb0d": [
-    { "i": 1, "v": "v" },
-    " não confirmou. Verifique o estado nesta página antes de tentar novamente."
-  ],
-  "dcf0f35b04ad3cab": "Esta chave começa com ck_: é uma chave do Composio Connect. Use uma chave de projeto, que começa com ak_. No Composio, abra Settings e depois API Keys no seu projeto.",
-  "1decbcc7f343f267": "O Composio não reconhece esta chave. Copie-a de novo por inteiro.",
-  "90703cc8c5adcf1f": "Esta chave não permite que o Yunoo leia seus apps. No Composio, crie uma com todas as permissões.",
-  "532f44ced0dde09a": "O Composio não aceita mais solicitações desta conta por enquanto. A chave não foi salva. Tente novamente mais tarde.",
-  "78287aa1dc85a35a": "O Composio não conseguiu verificar a chave agora. Ela não foi salva. Tente novamente em instantes.",
-  "1f52622e1fe1cfa2": [
-    "Outro programa em ",
-    ["environment"],
-    " está usando o arquivo da chave. A chave não foi salva. Tente novamente em instantes."
-  ],
-  "1b1edf544e93cbdc": [
-    "Os apps estão desativados em ",
-    ["environment"],
-    ". Ative-os em Configurações, em Labs."
-  ],
-  "0434e104eb96eb74": [
-    "A conexão com ",
-    ["environment"],
-    " caiu antes da resposta. A chave pode ter sido salva: a página Composio das Configurações mostra isso."
-  ],
-  "dab088bd658b337e": [
-    ["environment"],
-    " não conseguiu salvar a chave. Tente novamente em instantes."
-  ],
-  "77716ff0f99dc7b0": "Chave do Composio",
-  "8541d93f8ab7c7fa": "A nova chave está salva",
-  "ee416b0c4d278551": "Ela foi salva pouco antes do cancelamento. Para trocá-la de novo, abra a página Composio das Configurações.",
-  "c2de6095ad341024": [
-    [
-      "count",
-      "plural",
-      { "one": "Seu app está aqui", "other": ["Seus ", ["count"], " apps estão aqui"] }
-    ]
-  ],
-  "db7df43ee58159cd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Uma conta precisa de um novo login.",
-        "other": [["count"], " contas precisam de um novo login."]
-      }
-    ]
-  ],
-  "ef6e660efcf738c7": "Conecte seus apps com o Composio",
-  "906771fc585fd056": "O Composio liga os apps que você usa. Você conecta cada conta uma vez e depois escolhe aqui o que cada bot pode fazer com ela.",
-  "21d103a467ef8eb6": "Abrir o Composio",
-  "4224fabe44f12483": "Já tenho uma chave",
-  "5f6e2379f5bd959d": [
-    "Quando um bot usa um app, a solicitação passa pelos servidores do Composio.",
-    " ",
-    { "t": "a", "i": 1, "c": "O que eles guardam" }
-  ],
-  "c9b77ffc7186c53a": "Cole sua chave",
-  "455a77ab1f521d53": "No Composio, abra Settings, depois API Keys no seu projeto, e crie uma chave.",
-  "8aba8292cc8d169a": "Você interrompeu a verificação. Nada mudou.",
-  "ab7bc7f495bf34d0": ["Ela fica em ", { "i": 1, "v": "v" }, " e nunca é dada a um bot."],
-  "dd00e63bf44b60a3": "Verificar",
-  "a0c5f54cc093aa81": "Abrir o Composio de novo",
-  "2f5b0dd1448e31dd": "Verificação",
-  "d267bba9c9162f63": "O Yunoo está perguntando ao Composio quais apps esta chave abre.",
-  "eccbadd589bc08f7": "Alguns bots perdem seus apps",
-  "df60d309d2fb4432": "Esta chave não abre todas as contas que seus bots podem usar. Com ela, estes bots deixam de acessar alguns dos seus apps:",
-  "f0f08dc6c281b256": "Nada mudou ainda. Os direitos deles continuam no Yunoo: uma chave que abra essas contas os devolve.",
-  "6169cf49de489c6d": "Usar esta chave mesmo assim",
-  "e2c1a36e91eabeea": "O Composio está conectado",
-  "36d84c72c7f9fd4b": "Agora conecte um primeiro app e depois escolha quais bots podem usá-lo.",
-  "f44118034771f02f": "Os bots que você tinha autorizado podem usá-los.",
-  "7565f78d897da9a7": "Nenhum bot tem acesso a eles ainda.",
-  "e0091de2b974fb0e": "Conectar um primeiro app",
-  "0f312eb7beea8a07": "Ver meus apps",
   "ad6392ce4488c5dc": "Usar o CLI existente",
   "4de11659532e840c": "Falhou",
   "1bd6cbce8aeaade3": "Não verificado",
@@ -20174,99 +20623,6 @@
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "1c1929d5704758d3": "Ambientes vinculados",
-  "a8db80235fa5f820": "Redefinir execuções ignoradas mantidas para o padrão",
-  "b02798098387a77e": "Execuções ignoradas mantidas",
-  "a95d2358f840b222": "Contém trabalho que nunca foi enviado. Envie ou mescle para liberar o espaço.",
-  "190596eb2e2752b9": "Contém alterações que nunca foram salvas no projeto.",
-  "a2408dd1eff639ca": "Uma operação do Git foi iniciada ali e nunca terminou.",
-  "aade4762d1a27232": "Um agente ou terminal ainda está usando. O Yunoo tentará de novo na próxima limpeza.",
-  "c1dabe64c6c51136": "O Yunoo não conseguiu verificar se o trabalho foi enviado. Tentará de novo na próxima limpeza.",
-  "db5125e5c8edcbc1": "Espaço em disco",
-  "ae863015a5bd03a1": ["Espaço em disco em ", ["machine"]],
-  "e9d6500acbb57a26": "Cópias de trabalho",
-  "57318d5bb461172c": "Nenhuma cópia de trabalho",
-  "cab781fab6aaf5f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cópia de trabalho"],
-        "other": [["count"], " cópias de trabalho"]
-      }
-    ]
-  ],
-  "9542565e183e5f16": "A limpeza está em andamento. O que ela excluir aparecerá aqui.",
-  "3b3c79a45306408c": "O Yunoo não conseguiu medir o espaço que elas ocupam.",
-  "2be7e1ae58dae214": "As threads que trabalham à parte do seu projeto aparecerão aqui.",
-  "c764e956d5d44286": ["Medindo… ", ["measured"], " de ", ["count"], ", ", ["size"], " até agora."],
-  "87cc1811a3baa398": ["Elas ocupam pelo menos ", ["size"], ". O Yunoo não conseguiu medir todas."],
-  "bf9e4331defd86f2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ela ocupa ", ["size"], "."],
-        "other": ["Elas ocupam ", ["size"], "."]
-      }
-    ]
-  ],
-  "9db636c03bd2e7af": ["Cerca de ", ["size"], " podem ser liberados"],
-  "2602e36655318959": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " cópia de trabalho não é mais necessária: o pull request dela foi mesclado. O trabalho não enviado nunca é excluído."
-        ],
-        "other": [
-          ["count"],
-          " cópias de trabalho não são mais necessárias: os pull requests delas foram mesclados. O trabalho não enviado nunca é excluído."
-        ]
-      }
-    ]
-  ],
-  "d606b361f740ba74": "Arquivos ignorados pelo Git, como .env, também são excluídos.",
-  "530776f7668b347a": "Última limpeza",
-  "bc07a55b026beb0d": "Nada foi excluído ainda.",
-  "09c230a0597b7b4e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " cópia de trabalho excluída, ",
-          ["size"],
-          " liberados, ",
-          ["when"],
-          "."
-        ],
-        "other": [
-          ["count"],
-          " cópias de trabalho excluídas, ",
-          ["size"],
-          " liberados, ",
-          ["when"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "04d01774687ef70c": "Mantidas",
-  "36061f7e068e0159": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cópia com o trabalho concluído"],
-        "other": [["count"], " cópias com o trabalho concluído"]
-      }
-    ]
-  ],
-  "aacfb96624fdfe8a": "Ativar a limpeza",
-  "bb45f1f3e73b1a88": "Misto",
   "1fdf38562bbcf86e": "Mostra uma próxima mensagem prevista no editor vazio após um turno do Claude ou do Codex. Tab a usa. Cada uma é uma requisição extra em cache no seu plano. Requer Codex 0.165+. As threads do Claude são atualizadas ao reiniciar.",
   "ab8c13ed56c1c28b": "Sugerir próximo prompt",
   "95afbf76479b6ceb": "Os agentes acessam servidores MCP HTTP pelo Yunoo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
@@ -21542,10 +21898,6 @@
   "fc29cdce9f0c7403": "Não foi possível carregar as tarefas agendadas",
   "cb7082b43eca91e3": "Carregando tarefas agendadas…",
   "5c31830a0107114a": ["Excluir \"", ["title"], "\"?"],
-  "6c1f9e87864f3770": "Toda execução ainda em andamento para agora.",
-  "916cac37cfe13e64": "Isso não pode ser desfeito.",
-  "ad312e97c0b7a734": ["Excluir “", ["name"], "”?"],
-  "dda0b75fc5854fda": "Excluir",
   "b0526919863fa87e": "Não foi possível atualizar a tarefa agendada",
   "1c4e8f979f5fe1f0": "Aguardando",
   "ee29435a561b86a5": "Não agendada",
@@ -21583,12 +21935,6 @@
   "245d7f75e82193d6": "Cada execução continua esta conversa, no workspace dela e com o modelo atual.",
   "a75a0689bcb3fae9": "Cada execução inicia uma sessão nova nesta thread, sem o contexto das execuções anteriores.",
   "5c4e7c23312b0d86": "Thread de destino",
-  "8b479a8cc85ec5d8": "Pesquisar threads",
-  "332189ae2033dfae": "Esta thread começa depois de",
-  "e2a3a4aa27b4d4d9": "Sem nenhuma thread escolhida, ela começa assim que houver uma vaga.",
-  "82199f16002511da": "Ela começa sozinha quando todas terminarem: pull request com merge feito ou, se não houver, thread concluída.",
-  "9dd339243a3740ae": "Não há outra thread para aguardar.",
-  "29c3ff141164c916": "Nenhuma thread corresponde.",
   "93b04434101c9bf1": "Pesquisar em todas as threads...",
   "541e21fa1e96b792": "A tarefa agendada está incompleta",
   "e27927a14d0cbb8a": "Adicione um título, um prompt, um projeto e um modelo.",
@@ -21836,22 +22182,11 @@
   "26fa470bd81ee396": "Estas permissões valem para a conexão atual deste cliente.",
   "1782dacf498be3dc": "Convenções do repositório",
   "06365705636b0fb8": "Conventional Commits",
-  "f9f3f5a213e56730": "Nunca",
   "747a2a601e144c99": "Modelo de geração de texto",
   "a0eb7688cfcce321": "Modelo de escrita para controle de versão",
   "efc2eb36edee473b": "Herdar",
   "2cceb4a0925c8b62": "Ativado",
   "a11352ac52199199": "Desativado",
-  "999562c318a5feab": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dia"],
-        "other": [["count"], " dias"]
-      }
-    ]
-  ],
   "414e3f6e0e5b0df9": "Vazio",
   "de3f2fa2c1500ee8": [
     [
@@ -21937,36 +22272,7 @@
   "2cbe9321e5d8acd4": "Concluir automaticamente threads inativas",
   "388f38e8ab00ab3f": "Manter threads com PR",
   "b30df6c651944a20": "Concluir automaticamente threads mescladas",
-  "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
-  "df44d887c79d3979": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Excluir threads concluídas após ", ["count"], " dia?"],
-        "other": ["Excluir threads concluídas após ", ["count"], " dias?"]
-      }
-    ]
-  ],
-  "c37b22fa5b87f680": "Nenhuma thread será excluída imediatamente.",
-  "99a78372b10815c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread será excluída imediatamente."],
-        "other": [["count"], " threads serão excluídas imediatamente."]
-      }
-    ]
-  ],
-  "ad194a129a15a77d": "Depois disso, cada thread é excluída quando estiver concluída há esse tempo. Threads excluídas não podem ser recuperadas.",
-  "fc5ec44f21b286c8": "Excluir automaticamente",
-  "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "536cc3fdf4d76317": "Excluir threads concluídas após",
-  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
-  "8d2eaeb622bbf1d6": "Redefinir a exclusão de threads concluídas para o padrão",
-  "b7aab3ed65ec3a78": "Contando threads…",
-  "7491cc58f654e0eb": "excluir remover fechadas concluídas antigas threads automaticamente dias limpeza permanente",
   "0b9bf3c26e587da8": "Retomar após limites de uso",
   "f969738f6417c716": "Adiar até os limites serem redefinidos",
   "d5110e041bd41b25": "Opções de adiamento",
@@ -22093,6 +22399,7 @@
   "04f0afcb696860e0": "Redefinir os painéis proativos para o padrão",
   "d0f59e3bd18a620a": "Quando compactar uma thread do Claude ociosa com mais de 200.000 tokens: depois que você voltar, logo antes de o cache do prompt expirar ou nunca. Cada provedor Claude pode substituir isso.",
   "c4187917b1a58a7f": "Redefinir a compactação de threads ociosas para o padrão",
+  "bb45f1f3e73b1a88": "Misto",
   "e4ca6af30278cfd4": "Novos projetos",
   "684552d8719c3a60": "Deixe vazio para usar \"~/\" quando o navegador de Adicionar projeto abrir.",
   "45d2bd7dfbb9f73a": "Redefinir o diretório base para adicionar projetos para o padrão",
@@ -22335,6 +22642,9 @@
   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
   "be82bbfef472ab44": "Nenhuma configuração encontrada",
+  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
+  "8d2eaeb622bbf1d6": "Redefinir a exclusão de threads concluídas para o padrão",
+  "b7aab3ed65ec3a78": "Contando threads…",
   "6dc60d2bf74253b3": "Mostrar todos os itens de navegação",
   "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
   "e164e8883d084536": "Escolha os links da barra lateral. Configurações fica sempre visível. Salvo neste dispositivo.",
@@ -22387,6 +22697,7 @@
   "6d49999f19231b80": "Redefinir",
   "5a0b65cefe9ba43f": "Disposição · arraste os itens para movê-los",
   "7a867ef413c4517b": "Espaçador",
+  "5e0ee7808bdc1b74": "O estado de um thread é o ponto antes do título. Um thread que voltou de um adiamento, ou com uma alteração ainda por sincronizar, mostra isso no lugar do tempo. Com o tempo oculto, isso fica no fim da linha de cima.",
   "53943fffe1a49f5a": "Solte um item aqui para ocultá-lo.",
   "a6fdb122dbfc803d": "espaço",
   "fa7abddc6635a0c7": "Pré-visualização",
@@ -23078,22 +23389,21 @@
   "7d8ffe2859155d11": "Personalizado",
   "9a404d6602d0d807": "Excluir cópias de trabalho com suas threads",
   "9dc76de6b9a40b5a": "Exclui uma cópia de trabalho quando a thread dela é excluída, arquivada ou não. O trabalho não enviado é mantido.",
-  "b56e53355a6f79d5": "Remove worktrees sem uso quando threads ativas ou arquivadas são excluídas. Worktrees com alterações locais são mantidos.",
   "60782a898850159a": "Remove worktrees sem uso quando threads ativas ou arquivadas são excluídas.",
+  "b56e53355a6f79d5": "Remove worktrees sem uso quando threads ativas ou arquivadas são excluídas. Worktrees com alterações locais são mantidos.",
   "1691b6a5e3ff102a": "Excluir cópias de trabalho mescladas",
   "5548f6d728f3dbf1": "Exclui cópias de trabalho cujo pull request foi mesclado. O trabalho não enviado é mantido.",
   "a13c935d29f2427f": "Remove worktrees cujo pull request foi mesclado e cujos commits estão incluídos no branch padrão.",
   "369e98777dd24719": "Excluir cópias de trabalho inativas",
   "4222b2b8a54a71de": "Exclui cópias de trabalho cuja thread está inativa há esta quantidade de dias. Os branches e o histórico das threads são mantidos.",
   "47e697845e64836a": "Excluir cópias de trabalho de threads concluídas",
-  "152b32038c047f5d": "Excluir worktrees de threads excluídas",
   "9ecd713745bf4623": "Máquinas offline não receberão esta configuração",
   "85612402a5d24ec6": "Exclui cópias de trabalho esta quantidade de dias após a thread delas ser concluída. Defina 0 dias para excluí-las na próxima limpeza. Os branches e o histórico das threads são mantidos.",
   "b96c992ecd2d08d1": "Excluir cópias de trabalho sem alterações",
   "c024ff49817a9c10": "Exclui cópias de trabalho que não acrescentam nada ao branch padrão.",
   "57b6da999c6ba69d": "Exclui arquivos não rastreados e ignorados, incluindo .env.",
-  "3a8efe91af5691da": "Inclui arquivos ignorados, exceto node_modules.",
   "1076a32182269155": "Mantém edições e arquivos não rastreados. Exclui arquivos ignorados, incluindo .env.",
+  "3a8efe91af5691da": "Inclui arquivos ignorados, exceto node_modules.",
   "bd38244b6f41a761": "Manter cópias de trabalho com alterações locais",
   "4c9d23857ae8ff93": "Artefatos e logs",
   "e065d797ff57c64b": "Excluir artefatos antigos do navegador",
@@ -23784,6 +24094,99 @@
   "1119a2b45988a069": "Neste Mac",
   "625f25278bc683ba": "Ambiente escolhido (indisponível)",
   "e69e34d4f44d4136": "Integrado",
+  "077336247a1da112": "Quantas execuções ignoradas cada automação e cada workflow escrito em código mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
+  "a8db80235fa5f820": "Redefinir execuções ignoradas mantidas para o padrão",
+  "b02798098387a77e": "Execuções ignoradas mantidas",
+  "a95d2358f840b222": "Contém trabalho que nunca foi enviado. Envie ou mescle para liberar o espaço.",
+  "190596eb2e2752b9": "Contém alterações que nunca foram salvas no projeto.",
+  "a2408dd1eff639ca": "Uma operação do Git foi iniciada ali e nunca terminou.",
+  "aade4762d1a27232": "Um agente ou terminal ainda está usando. O Yunoo tentará de novo na próxima limpeza.",
+  "c1dabe64c6c51136": "O Yunoo não conseguiu verificar se o trabalho foi enviado. Tentará de novo na próxima limpeza.",
+  "db5125e5c8edcbc1": "Espaço em disco",
+  "ae863015a5bd03a1": ["Espaço em disco em ", ["machine"]],
+  "e9d6500acbb57a26": "Cópias de trabalho",
+  "57318d5bb461172c": "Nenhuma cópia de trabalho",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia de trabalho"],
+        "other": [["count"], " cópias de trabalho"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "A limpeza está em andamento. O que ela excluir aparecerá aqui.",
+  "3b3c79a45306408c": "O Yunoo não conseguiu medir o espaço que elas ocupam.",
+  "2be7e1ae58dae214": "As threads que trabalham à parte do seu projeto aparecerão aqui.",
+  "c764e956d5d44286": ["Medindo… ", ["measured"], " de ", ["count"], ", ", ["size"], " até agora."],
+  "87cc1811a3baa398": ["Elas ocupam pelo menos ", ["size"], ". O Yunoo não conseguiu medir todas."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ela ocupa ", ["size"], "."],
+        "other": ["Elas ocupam ", ["size"], "."]
+      }
+    ]
+  ],
+  "9db636c03bd2e7af": ["Cerca de ", ["size"], " podem ser liberados"],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " cópia de trabalho não é mais necessária: o pull request dela foi mesclado. O trabalho não enviado nunca é excluído."
+        ],
+        "other": [
+          ["count"],
+          " cópias de trabalho não são mais necessárias: os pull requests delas foram mesclados. O trabalho não enviado nunca é excluído."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Arquivos ignorados pelo Git, como .env, também são excluídos.",
+  "530776f7668b347a": "Última limpeza",
+  "bc07a55b026beb0d": "Nada foi excluído ainda.",
+  "09c230a0597b7b4e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " cópia de trabalho excluída, ",
+          ["size"],
+          " liberados, ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          ["count"],
+          " cópias de trabalho excluídas, ",
+          ["size"],
+          " liberados, ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "04d01774687ef70c": "Mantidas",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cópia com o trabalho concluído"],
+        "other": [["count"], " cópias com o trabalho concluído"]
+      }
+    ]
+  ],
+  "aacfb96624fdfe8a": "Ativar a limpeza",
   "cddc988a3dec56bf": "Usa o commit mais recente do branch remoto rastreado pelo branch base, mesmo que o nome seja diferente. Caso contrário, usa o branch de mesmo nome no origin. Usa seu branch local se esse branch remoto não existir.",
   "16c4d5f3c37666d0": "Redefinir \"Novos worktrees começam a partir do remoto\" para o padrão",
   "d013fecdabd3c75f": "Iniciar novos worktrees do remoto por padrão",
@@ -23953,6 +24356,7 @@
   "803c1505dbda590c": "qualquer arquivo local alterações sem commit worktrees ignorados env saída de build limpeza",
   "12c1de79bb31a6e0": "armazenamento limpeza executar agora resultados relatório removidos mantidos com falha",
   "97338960aeefa5d8": "Limpeza de worktrees",
+  "152b32038c047f5d": "Excluir worktrees de threads excluídas",
   "28bd74dbcf420b82": "disco armazenamento automático excluir excluídas threads arquivadas antigas inativas mescladas concluídas worktrees inalterados retenção dias projeto herdar desativado personalizado",
   "f144f369ccedfeb3": "local do worktree pasta diretório caminho unidade disco externo",
   "4bd0a9f2670abf4d": "disco armazenamento excluir artefatos antigos do navegador capturas de tela logs rotacionados limpeza retenção",
@@ -24029,6 +24433,7 @@
   "3792d438dd71b999": "pull request merge mesclado fechado automaticamente barra lateral",
   "6481013eafb34fdb": "pull request inatividade conclusão automática merge fechar barra lateral",
   "f1c5283ef348ebb4": "thread tempo limite atividade barra lateral",
+  "7491cc58f654e0eb": "excluir remover fechadas concluídas antigas threads automaticamente dias limpeza permanente",
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
   "5ac8ffe5a0115823": "idioma localidade tradução inglês english deutsch alemão español espanhol français francês português portuguese brasil brasileiro chinês 中文 japonês 日本語 coreano 한국어 russo русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
@@ -24043,6 +24448,7 @@
   "6aa85bf2d9d5f5e1": "enter return command ctrl várias linhas prompt nova linha editor de mensagens",
   "f4746c09bca05263": "fila enfileirar direcionar turno em execução enviar comportamento padrão editor de mensagens",
   "638e14382e89a758": "subagente chat paralelo thread vinculada clique painel direito painel lateral visualização principal comando ctrl clique do meio",
+  "a21add40c58269fc": "automação workflow histórico retenção excluir antigas execuções ignoradas webhook automation history retention skipped runs",
   "dc537c6650e2c7b3": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
   "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
@@ -24189,8 +24595,20 @@
   "5d79960ab601b701": "Escolher atalho",
   "30926fb78ab7cdc4": ["Aguardando ", ["names"]],
   "4e7c2a355bae7758": ["Subagente de ", ["title"]],
+  "33db9717f03232b4": "Não lido",
   "0c87009eb7a34e58": ["Ocultar os threads sob ", ["title"]],
   "896fb9661bf29a60": ["Mostrar os threads sob ", ["title"]],
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Threads concluídas: ", ["done"], " de ", ["count"]],
+        "other": ["Threads concluídas: ", ["done"], " de ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " de ", ["count"]],
   "df477f3387ddf517": "Trabalhando",
   "c7ea26b0260c41e1": "Sua vez",
   "f28b7cfb26d035da": "Erro",
@@ -24233,8 +24651,6 @@
   ],
   "cc491b50d2ffddb6": ["Não foi possível carregar os bots de ", ["label"], "."],
   "1c7ee0c623d0ef8c": [["label"], " está desconectado. Estes são os últimos bots conhecidos."],
-  "bf69a6235dc348f5": "O servidor ainda não está respondendo.",
-  "003d9ce105b19e90": [["label"], " ainda não está respondendo."],
   "c5e6226412162d60": "Todos os bots",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
@@ -24267,14 +24683,18 @@
   "48fd5559566d388a": "Dispensar aviso",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
+  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
   "a7bebb258ce00a08": [["count"], " máquinas estão quase sem espaço em disco"],
   "363c45212a7c270b": [["count"], " máquinas estão sobrecarregadas"],
+  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
+  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
   "a5f1381358ff85c4": "Pouca memória",
   "17cd422cc04c96ad": [["name"], " está com pouca memória"],
   "ac73cf5a2fe2e009": [["name"], " está quase sem espaço em disco"],
   "d931ea4a823c5243": "Máquina sobrecarregada",
   "20de429f218cecde": [["name"], " está sobrecarregado"],
+  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas.",
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
   "1cdb3a7992e017f5": [
@@ -24309,6 +24729,8 @@
   "ed6d7d499e49f776": ", trabalhando",
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
+  "bf69a6235dc348f5": "O servidor ainda não está respondendo.",
+  "003d9ce105b19e90": [["label"], " ainda não está respondendo."],
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
   "fff4e0dabbb7668d": "Nova thread no grupo",
   "e63f39d2dec63ede": "Desafixar grupo",
@@ -24346,8 +24768,8 @@
   ],
   "5b43574dce682f85": "Ocorreu um erro",
   "f923e3ed6cf7fd31": "Adiar thread",
-  "615d2fdc0a93bb24": "Despertou",
   "915c92ecde05b381": "Pendente",
+  "615d2fdc0a93bb24": "Despertou",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
     [
@@ -24389,9 +24811,9 @@
   "5c3e33c17a1c7cf2": "Despertar",
   "f8fec76a8dea38d4": "Rascunho não enviado",
   "b0b811c800c8af57": "Desafixar thread",
+  "6bf3499c98fc67f2": "Despertou",
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
   "4fca00950ff1db87": "Regenerando título",
-  "6bf3499c98fc67f2": "Despertou",
   "467c8192b9726ba6": "Reabrir thread",
   "9e8470dfcf1004d6": "Concluir thread",
   "a50ebf873ed7e8af": [
@@ -24792,6 +25214,38 @@
   "31d67745f32ff01e": "7 dias",
   "034099202926ab1d": "30 dias",
   "c641e18bae73f231": "90 dias",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " execução inacabada de “",
+          ["workflow"],
+          "” ainda precisa da versão ",
+          ["version"],
+          ". Mantenha essa versão até a execução terminar ou pare-a primeiro."
+        ],
+        "other": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ],
+        "many": [
+          ["count"],
+          " execuções inacabadas de “",
+          ["workflow"],
+          "” ainda precisam da versão ",
+          ["version"],
+          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
+        ]
+      }
+    ]
+  ],
   "ce090394867122c2": "Sair sem salvar? Suas alterações neste arquivo serão perdidas.",
   "b2b0196ed100a298": "Alterações não salvas",
   "e2c568e32501dd8e": "Salvo e em execução",
@@ -24799,8 +25253,15 @@
   "9bede76932d0f612": "Salvo, mas ainda não está em execução.",
   "a452844ccad82afd": "Não salvo. Nada mudou no servidor.",
   "aa9de22e6979bf06": "Não foi possível salvar",
-  "eb70fb86f07d8766": [["name"], " não está conectado"],
   "a35e203303a6dbf6": "Não foi possível ler os arquivos de workflow",
+  "63116f18ff3fa547": ["Excluir ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Excluir ",
+    ["file"],
+    "? O que ele define não poderá mais ser iniciado: ",
+    ["workflows"],
+    "."
+  ],
   "a2ffa16af33852b3": [
     ["name"],
     " não está conectado. O que você escrever aqui fica guardado e pode ser salvo assim que ele voltar."
@@ -24808,6 +25269,8 @@
   "b84ceb271c31d4d2": "Excluído, mas o que está em execução ainda não foi atualizado.",
   "26fbf055c91139cc": "Não excluído. Nada mudou no servidor.",
   "975bae8637348e11": "Estes arquivos não são compatíveis entre si. O que rodava antes continua em execução.",
+  "4e8b2faf8be11df7": "Este arquivo não está mais aqui",
+  "3ad2b4a2c8623202": [["file"], " foi excluído da pasta de workflows ou renomeado."],
   "3a7cb50c01031bdc": "Não define nenhum workflow",
   "40fb3e84f3a54aca": [
     "Linha ",
@@ -24819,25 +25282,92 @@
   ],
   "d94eb9ab3201b641": "Excluir",
   "84c900d1ae72adc6": "Salvar",
+  "e311d2649269caaf": "Este arquivo foi excluído do disco ou renomeado. O texto dele continua aqui: salve para colocá-lo de volta.",
+  "d6aa329c9385cdfb": "Não salvo: o arquivo mudou no disco nesse meio-tempo. O que você escreveu continua aqui. Salvar de novo substitui essa alteração.",
   "5912d817be03247a": "O arquivo mudou no disco enquanto você editava. Salvar substitui essa alteração.",
   "0b1e6f5608826387": "Carregar o arquivo e descartar minhas alterações",
   "f47b4c06aeb77c1c": "Carregando os arquivos de workflow…",
+  "ceb603346ee6086f": [
+    "Cada arquivo em",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "define workflows. Uma alteração em qualquer um deles é aplicada sem reiniciar.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Leia o guia"
+    }
+  ],
   "0c165251a06f10f1": "Novo arquivo",
   "8e97cf734b4463e7": "Criar",
   "2ec0d5108fd6cebe": "Nenhum workflow ainda. Crie o primeiro arquivo aqui ou peça a um agente para escrever um nessa pasta.",
   "5601350626e8cfe9": "Não carrega",
-  "c39d3d15fe08b066": "Esta execução não o lista mais.",
-  "7f9ba1635ae9dda1": "Execuções de workflow",
-  "63b544ca065ab8d5": "Ocultar puladas",
-  "8ee0c7ef7b01eb58": ["Mostrar puladas (", ["count"], ")"],
-  "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
-  "df319c2f329d9589": "A execução",
+  "4b32b4b541f7fbb0": ["Deixar os arquivos de workflow serem executados em ", ["name"], "?"],
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução não concluída continua."],
+        "many": [["count"], " execuções não concluídas continuam."],
+        "other": [["count"], " execuções não concluídas continuam."]
+      }
+    ]
+  ],
+  "74e8832cc3fdb5a1": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
+  "253bfe21e6570b97": "Estes arquivos são código. Depois de permitidos, podem fazer tudo o que você pode fazer nesse computador: ler e alterar arquivos, usar a rede, iniciar agentes. Até lá, nenhum deles é executado.",
+  "1356656a5931468f": "Os arquivos mudaram desde que você os leu",
+  "e7210ef24fe3f63f": "Nada foi permitido. Aqui estão eles como são agora: leia-os de novo.",
+  "064c2ca5c5641c92": "Pasta:",
+  "2d63fb4779c9bec9": "Link para:",
+  "3d104a68db55b4da": "Não é possível ler esta pasta",
+  "c1f2d492bfd39ea0": "Ela não pode ser permitida até que seus arquivos possam ser mostrados aqui.",
+  "43a11d8d2395d91f": "Ainda não há nenhum arquivo de workflow.",
+  "f7ed9a0edd1c6810": "Se você permitir",
+  "a040e78a2ed20bce": "Todo arquivo adicionado a esta pasta ou alterado depois também é executado, sem perguntar de novo, mesmo que um agente o tenha escrito.",
+  "efd5bd4d73c47888": "Um arquivo pode carregar outro código desse computador, que não é mostrado aqui.",
+  "b83629296916bee7": "Os agendamentos destes arquivos começam. Um que venceu enquanto estavam desativados pode iniciar imediatamente.",
+  "e4bd04a6b04b38a4": "As execuções não concluídas continuam.",
+  "5329bcb8048ef2bf": "Você pode pará-los a qualquer momento nesta página.",
+  "62a5418abf797a2b": "Permitir esta pasta",
+  "cef1325e8426fc2e": "Permitir estes arquivos",
+  "fc85329d00b8a7af": "Ler a pasta de novo",
+  "59b61e6e807372cb": "Este arquivo não pode ser lido agora. Se você permitir a pasta, ele será executado assim que puder ser lido.",
+  "c3c3b9b206d61cd9": "Este arquivo é mais longo do que o que é mostrado. Abra-o nesse computador para ler o restante.",
+  "6059fdf879fbf31e": "Os workflows não foram parados",
+  "3f09830f031bb8ec": ["Parar os workflows em ", ["name"]],
+  "ca84e82984e39c3b": ["Parar os workflows em ", ["name"], "?"],
+  "332135eef2e0cf8e": "Parar…",
+  "34950cb28f0c648e": "As execuções em andamento param onde estão, e um agente que já está trabalhando termina o turno. Nenhum agendamento inicia outra, e uma execução que espera sua resposta não pode recebê-la. Nada é excluído: quando você permitir os arquivos de novo, as execuções continuam, e uma etapa interrompida recomeça do início.",
+  "95e5f5627f8b48e5": "Esta máquina tem um Yunoo mais antigo: atualize-o para permiti-los de novo.",
+  "11a0509575e7f5dd": "Parar os workflows",
   "e9fa2a9e07bc739a": "Abrir na própria página",
   "43940245d18474c4": "Abrir na web",
   "5b2d286c615193ef": "Item vinculado",
-  "c98009be9a273b31": "Abrir execução",
   "1513a15edb785f58": "Voltar para a execução",
   "a9daa49a2cea608e": "Voltar para a pergunta",
+  "cd3a5d96dda4cc72": "Não foi possível responder à pergunta",
+  "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
+  "b309ef79a47395cb": "O motivo, em uma frase. Ele acompanha a resposta que você escolher.",
+  "20abeaf3ebb5af61": "Esta conexão pode ler a pergunta, mas não respondê-la.",
+  "02dfe6c63fd0b8a1": "Adicionar um motivo",
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " precisa de um motivo."
+  ],
+  "d4d1d03b08642098": "Esta pergunta não espera mais por você.",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24868,6 +25398,8 @@
     "? Os agentes param e a execução não pode ser retomada."
   ],
   "74f297a7ce3240b7": "Não foi possível cancelar a execução",
+  "63efce655ee576e9": "Não foi possível fechar a etapa",
+  "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
   "99703b94c6899d04": "Concluída",
   "68bbd009a6d1b2d9": "Parada",
   "e7306bac986e531e": "Pulada",
@@ -24910,8 +25442,6 @@
   "394a8e237a31f40e": "prestes a tentar de novo sozinha",
   "00bca85ab38e38e2": "Por que pausou",
   "8c4411e98c9b2ba2": ["Pausada em ", ["step"]],
-  "cd3a5d96dda4cc72": "Não foi possível responder à pergunta",
-  "b309ef79a47395cb": "O motivo, em uma frase. Ele acompanha a resposta que você escolher.",
   "004c41aff9c97873": "Execuções",
   "2996e0b92cb5a68f": [
     "Parte de ",
@@ -25007,6 +25537,7 @@
       "v": "v"
     }
   ],
+  "c98009be9a273b31": "Abrir execução",
   "1c8fbdd3d75ac3ae": [
     "Thread em ",
     {
@@ -25027,19 +25558,10 @@
     " ",
     "· a execução aguarda você"
   ],
-  "02dfe6c63fd0b8a1": "Adicionar um motivo",
   "19abd94828a3bdbc": "Perguntar ao agente primeiro",
-  "15cf3d003cde7ed7": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " precisa de um motivo."
-  ],
+  "7f9ba1635ae9dda1": "Execuções de workflow",
   "16f1a3f1b6ae2035": "Esta thread não existe mais.",
   "4963c6955bddfb92": "Carregando a thread…",
-  "97c2f81dfd3f97c7": "Os workflows estão desativados",
-  "f0a212aadfe1257b": "Carregando o editor…",
   "1075dc3f4efb7632": "Nome da visualização",
   "ed593c35fd2a753a": "Salvar como visualização",
   "efbf3dbe0d24d041": "A visualização mantém os filtros e a exibição, e aparece com as visualizações padrão.",
@@ -25118,13 +25640,23 @@
   "6a259d67cee7f9a6": ["Acesso de ", ["name"], ": ", ["level"]],
   "99dc2bc33b72657d": "Contas",
   "42dda6495686f82c": [
-    ["count", "plural", { "one": [["count"], " ação"], "other": [["count"], " ações"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ação"],
+        "other": [["count"], " ações"]
+      }
+    ]
   ],
   "daeb41ba99685096": [
     [
       "count",
       "plural",
-      { "one": ["e mais ", ["count"], " ação"], "other": ["e mais ", ["count"], " ações"] }
+      {
+        "one": ["e mais ", ["count"], " ação"],
+        "other": ["e mais ", ["count"], " ações"]
+      }
     ]
   ],
   "d708b3612f544f86": "Abrir anexos",
@@ -25186,53 +25718,60 @@
   "5909f13f3ca851ea": "Não é possível ler o arquivo dele: sem acesso até ser reparado",
   "1b1515bee7b9b9fd": "Esta conta pede um novo login: até lá, nenhum bot pode usá-la.",
   "7f10f258730cb2e6": "Esta conta foi desconectada: nenhum bot pode usá-la.",
-  "44e00ea6bb6adace": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " app"],
-        "other": [["count"], " apps"]
-      }
-    ]
+  "d4a989229aeed8e3": "Reconectar",
+  "83a6cc7a3dd43785": "Meus bots, conta por conta",
+  "17fdb3bf013a45e2": "Nada",
+  "782dabe4d7d2d4a6": "Lendo o que este app pode fazer…",
+  "a9e281a17be0a51c": "Não foi possível ler o que este app pode fazer.",
+  "8943c41051e6c641": "Com Ler",
+  "9e5cb9451a2b585f": "Com Ler e escrever, além disso",
+  "5061277fe0bc30ae": "Todos os seus bots",
+  "8a86272ee819aefb": "Conectar nas configurações",
+  "d9bbae9c095891a3": "Verificar a conexão",
+  "fc761c897452637a": "O que seus bots podem fazer",
+  "62c129c37a743b9e": "Escrever",
+  "cab64f000d35c834": "Com Ler, seus bots buscam e leem, sem mudar nada. Com Ler e escrever, eles também criam, alteram, enviam e excluem. Um bot sem acesso total continua pedindo sua permissão antes de cada escrita.",
+  "012373527df0cce5": [
+    "O próprio Yunoo conecta ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": todos os seus bots têm acesso, e as páginas do Yunoo usam a mesma conexão."
   ],
-  "91fbac7408bab7f2": "Conecte o Composio para que seus bots usem seus apps.",
-  "a5418cc7b56fdd0d": [
-    ["environment"],
-    " não conseguiu ler o arquivo da chave, então seus bots não podem usar seus apps. Digite a chave novamente."
-  ],
-  "1bde046c8481f671": "O Composio não aceita mais esta chave: seus bots não poderão usar seus apps até você alterá-la.",
-  "dd242cf1e23711da": "O Composio não permite que esta chave leia seus apps. Troque-a por uma com todas as permissões.",
-  "b7a5b4174361ed7a": "O Yunoo não conseguiu ler seus apps agora. Ele tenta de novo a cada 30 segundos.",
-  "a37254d52dfdb71b": "O Yunoo está perguntando ao Composio sobre seus apps.",
-  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
-  "59969d85c33bf394": "Nenhum app conectado ainda.",
-  "a6c371ad97cf5869": ["Chave salva em ", ["environment"], " em ", ["date"], "."],
-  "07cd6a6a5744818e": [["count"], " outros apps"],
-  "737dcb057e9bdc07": "Chamadas dos seus bots neste mês",
-  "2402c1bfe66c792c": "Não foi possível contar",
-  "5c0aefa204348c14": "Seus bots não usarão mais apps pelo Composio.",
-  "5fc5a8be4543f631": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["apps"], " sai do Atelier e das ferramentas dos seus bots."],
-        "other": [["apps"], " saem do Atelier e das ferramentas dos seus bots."]
-      }
-    ]
-  ],
-  "0cb21a23b94d7676": "Liga seus apps ao Yunoo: Gmail, Slack, Notion e muitos outros.",
-  "11b54e2c9bdc1ab5": "Conecte um ambiente para gerenciar a chave do Composio dele.",
-  "05689d04e09876da": [
-    "Os apps estão desativados em ",
-    { "i": 1, "v": "v" },
-    ". Ative-os em",
-    " ",
-    { "t": "Link", "i": 2, "c": "Labs" },
+  "752419dfcabfdebf": "Conexão",
+  "19136c85ca51bb7a": "Pelo Composio",
+  "4becd79164b1033f": "No Yunoo",
+  "e07f60e53b10008d": "Por onde passam os dados",
+  "d79c6ae094b8088e": [
+    "Pelos servidores do Composio, depois para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
     "."
   ],
-  "0d553ed502334a60": "Alterar a chave",
+  "81f14911308c4717": [
+    "Direto para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3cac1112f7516434": "Conectado em",
+  "988aa861f1b7241d": "Mais informações",
+  "23b4f06604c29146": "Apps relacionados",
+  "b1bc42ebd3cccb7e": "Este computador não mostra apps.",
+  "2f4b6c75c17eaf79": "Lendo seus apps…",
+  "ef86ca0fbfcce9d5": [
+    "Nenhum app se chama ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aqui."
+  ],
   "de7f446026fe37da": [
     [
       "count",
@@ -25267,34 +25806,6 @@
   "49cd85918328bcee": [["count"], " ou mais"],
   "0bef5cc13b500084": "Conectar o Composio",
   "3bff0a2cfb1c981a": "Alterar a chave",
-  "d4a989229aeed8e3": "Reconectar",
-  "83a6cc7a3dd43785": "Meus bots, conta por conta",
-  "17fdb3bf013a45e2": "Nada",
-  "782dabe4d7d2d4a6": "Lendo o que este app pode fazer…",
-  "a9e281a17be0a51c": "Não foi possível ler o que este app pode fazer.",
-  "8943c41051e6c641": "Com Ler",
-  "9e5cb9451a2b585f": "Com Ler e escrever, além disso",
-  "5061277fe0bc30ae": "Todos os seus bots",
-  "8a86272ee819aefb": "Conectar nas configurações",
-  "d9bbae9c095891a3": "Verificar a conexão",
-  "fc761c897452637a": "O que seus bots podem fazer",
-  "62c129c37a743b9e": "Escrever",
-  "cab64f000d35c834": "Com Ler, seus bots buscam e leem, sem mudar nada. Com Ler e escrever, eles também criam, alteram, enviam e excluem. Um bot sem acesso total continua pedindo sua permissão antes de cada escrita.",
-  "012373527df0cce5": [
-    "O próprio Yunoo conecta ",
-    { "i": 1, "v": "v" },
-    ": todos os seus bots têm acesso, e as páginas do Yunoo usam a mesma conexão."
-  ],
-  "752419dfcabfdebf": "Conexão",
-  "19136c85ca51bb7a": "Pelo Composio",
-  "4becd79164b1033f": "No Yunoo",
-  "e07f60e53b10008d": "Por onde passam os dados",
-  "d79c6ae094b8088e": ["Pelos servidores do Composio, depois para ", { "i": 1, "v": "v" }, "."],
-  "81f14911308c4717": ["Direto para ", { "i": 1, "v": "v" }, "."],
-  "3cac1112f7516434": "Conectado em",
-  "988aa861f1b7241d": "Mais informações",
-  "23b4f06604c29146": "Apps relacionados",
-  "b1bc42ebd3cccb7e": "Este computador não mostra apps.",
   "58a56cb3f0905132": "Mostrar mais",
   "cd8174d063da0b41": "Seus apps",
   "1ffad035a097bd3c": [
@@ -25309,8 +25820,6 @@
   "467ea4af51911dc0": "Falta uma permissão à sua chave do Composio",
   "0a3d5f66260de68b": "e todos os outros, com uma só chave.",
   "ddf5806c85f90128": "Alguns dos seus apps podem não aparecer até que isso seja resolvido.",
-  "2f4b6c75c17eaf79": "Lendo seus apps…",
-  "ef86ca0fbfcce9d5": ["Nenhum app se chama ", { "i": 1, "v": "v" }, " aqui."],
   "1eb7a1558fd1087c": "O limite do Composio foi atingido: esta lista pode estar desatualizada.",
   "324157100f7c34d8": "O Composio não responde: esta lista pode estar desatualizada.",
   "e38e344d3e6c2a50": "Mensagens e e-mail",
@@ -25498,456 +26007,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
-  "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
-  "5910e3d8b2c6c044": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total, e não há confirmação de que o agente recebeu as instruções."
-  ],
-  "e57ee016b72b18aa": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total, e esta etapa talvez ainda esteja em execução lá."
-  ],
-  "c3624ddc409d3908": ["Ao retomar, volta-se a esperar por ", ["machine"], "."],
-  "358b0e4fc863e253": [
-    "Verifique em ",
-    ["machine"],
-    " antes de retomar. Ao retomar, volta-se a esperar por ",
-    ["machine"],
-    "."
-  ],
-  "ec3dfc92e5d64016": [
-    "A thread desta etapa não está mais em ",
-    ["machine"],
-    ", então ela não pode continuar lá."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "A thread desta etapa em ",
-    ["machine"],
-    " teve outro turno desde a reinicialização, então o Yunoo não acrescentou nada a ela."
-  ],
-  "1a69931315a84b87": [
-    "Veja em ",
-    ["machine"],
-    " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
-  ],
-  "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
-  "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
-  "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
-  "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
-  "f22ae03612a00bed": [["machine"], " reiniciou, e o bot foi interrompido."],
-  "0764d5b3a7f114a6": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total, e não há confirmação de que o bot recebeu as instruções."
-  ],
-  "550f7f21a563e59d": [
-    "Não foi possível acessar ",
-    ["machine"],
-    " por mais de 7 dias no total. O bot talvez ainda esteja trabalhando lá."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " reiniciou e interrompeu o bot, e a thread dele não está mais lá para continuar."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
-  ],
-  "f88372f272018497": [
-    "O bot da etapa “",
-    ["step"],
-    "” do workflow “",
-    ["workflow"],
-    "” talvez ainda esteja trabalhando em ",
-    ["machine"]
-  ],
-  "3f09830f031bb8ec": ["Parar os workflows em ", ["name"]],
-  "ca84e82984e39c3b": ["Parar os workflows em ", ["name"], "?"],
-  "5b360fde63e58856": "Revisar arquivos",
-  "332135eef2e0cf8e": "Parar…",
-  "34950cb28f0c648e": "As execuções em andamento param onde estão, e um agente que já está trabalhando termina o turno. Nenhum agendamento inicia outra, e uma execução que espera sua resposta não pode recebê-la. Nada é excluído: quando você permitir os arquivos de novo, as execuções continuam, e uma etapa interrompida recomeça do início.",
-  "11a0509575e7f5dd": "Parar os workflows",
-  "e59de754be1a0f64": "Não foi possível ler os arquivos de workflow",
-  "519eb91af49f4b60": [["organization"], " mantém os workflows desativados em ", ["name"], "."],
-  "4b32b4b541f7fbb0": ["Deixar os arquivos de workflow serem executados em ", ["name"], "?"],
-  "fa04db605a873228": "Arquivos de workflow",
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " execução não concluída continua."],
-        "many": [["count"], " execuções não concluídas continuam."],
-        "other": [["count"], " execuções não concluídas continuam."]
-      }
-    ]
-  ],
-  "253bfe21e6570b97": "Estes arquivos são código. Depois de permitidos, podem fazer tudo o que você pode fazer nesse computador: ler e alterar arquivos, usar a rede, iniciar agentes. Até lá, nenhum deles é executado.",
-  "1356656a5931468f": "Os arquivos mudaram desde que você os leu",
-  "e7210ef24fe3f63f": "Nada foi permitido. Aqui estão eles como são agora: leia-os de novo.",
-  "064c2ca5c5641c92": "Pasta:",
-  "2d63fb4779c9bec9": "Link para:",
-  "3d104a68db55b4da": "Não é possível ler esta pasta",
-  "c1f2d492bfd39ea0": "Ela não pode ser permitida até que seus arquivos possam ser mostrados aqui.",
-  "43a11d8d2395d91f": "Ainda não há nenhum arquivo de workflow.",
-  "f7ed9a0edd1c6810": "Se você permitir",
-  "a040e78a2ed20bce": "Todo arquivo adicionado a esta pasta ou alterado depois também é executado, sem perguntar de novo, mesmo que um agente o tenha escrito.",
-  "efd5bd4d73c47888": "Um arquivo pode carregar outro código desse computador, que não é mostrado aqui.",
-  "b83629296916bee7": "Os agendamentos destes arquivos começam. Um que venceu enquanto estavam desativados pode iniciar imediatamente.",
-  "e4bd04a6b04b38a4": "As execuções não concluídas continuam.",
-  "74e8832cc3fdb5a1": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
-  "62a5418abf797a2b": "Permitir esta pasta",
-  "cef1325e8426fc2e": "Permitir estes arquivos",
-  "fc85329d00b8a7af": "Ler a pasta de novo",
-  "59b61e6e807372cb": "Este arquivo não pode ser lido agora. Se você permitir a pasta, ele será executado assim que puder ser lido.",
-  "c3c3b9b206d61cd9": "Este arquivo é mais longo do que o que é mostrado. Abra-o nesse computador para ler o restante.",
-  "5124a6556f19b167": "Não foi possível ler os workflows.",
-  "584d37860ad122d0": "Este workflow não está carregado agora: nada o inicia.",
-  "fad9009ce729aae3": "O código não pode ser mostrado",
-  "a8ad55c74697a4e9": "Os workflows voltam a aparecer quando ela se reconectar.",
-  "a9e10f6a22b5ba0b": "O arquivo tem um problema: a última alteração não é executada",
-  "5132cda6482adae6": "O que mostrar deste workflow",
-  "dac557517b79a01e": "Execuções mais antigas podem faltar aqui. Atualize o Yunoo na máquina em que ocorreram para ver todas.",
-  "a769b1dc499b9331": "Esta conexão não pode ler os arquivos desta máquina.",
-  "97b552fa11999ee8": "Arquivos de workflow",
-  "0e7dfb53fab50744": "Execuções",
-  "f1a1d5bbe0c78854": "Código",
-  "e5d9c771846d7332": "escrito em código",
-  "ebe03b1a9b98ac2f": [
-    "Não foi possível ler os workflows escritos em código em ",
-    ["machine"],
-    "."
-  ],
-  "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
-  "5a6059f27f9b3d7d": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
-  "8bb9e26cd9a19417": "Parados até que você os permita. Algumas de suas execuções podem estar inacabadas.",
-  "b68e5c453ec7ffe5": "Parados até que você os permita.",
-  "691cc270a8f2a672": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Parados até que você os permita, com ", ["count"], " execução inacabada."],
-        "many": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."],
-        "other": ["Parados até que você os permita, com ", ["count"], " execuções inacabadas."]
-      }
-    ]
-  ],
-  "1ffe9581ff6c8f4f": "Ver os arquivos",
-  "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Nenhuma execução recente",
-  "ea3d111669057a3d": "O arquivo foi excluído: a última versão continua até suas execuções terminarem",
-  "0b89b2328246abfe": "Responder",
-  "91afc5d888dfc3b6": [
-    "Os arquivos de workflow estão parados em ",
-    ["label"],
-    ". Você poderá responder quando forem permitidos novamente."
-  ],
-  "62325f53a7a0fe6b": "O workflow aguarda sua resposta para continuar.",
-  "63116f18ff3fa547": ["Excluir ", ["file"], "?"],
-  "4e3f2f48d6310701": [
-    "Excluir ",
-    ["file"],
-    "? O que ele define não poderá mais ser iniciado: ",
-    ["workflows"],
-    "."
-  ],
-  "4e8b2faf8be11df7": "Este arquivo não está mais aqui",
-  "3ad2b4a2c8623202": [["file"], " foi excluído da pasta de workflows ou renomeado."],
-  "20abeaf3ebb5af61": "Esta conexão pode ler a pergunta, mas não respondê-la.",
-  "d4d1d03b08642098": "Esta pergunta não espera mais por você.",
-  "2589e8d816142b9d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " execução inacabada de “",
-          ["workflow"],
-          "” ainda precisa da versão ",
-          ["version"],
-          ". Mantenha essa versão até a execução terminar ou pare-a primeiro."
-        ],
-        "other": [
-          ["count"],
-          " execuções inacabadas de “",
-          ["workflow"],
-          "” ainda precisam da versão ",
-          ["version"],
-          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
-        ],
-        "many": [
-          ["count"],
-          " execuções inacabadas de “",
-          ["workflow"],
-          "” ainda precisam da versão ",
-          ["version"],
-          ". Mantenha essa versão até elas terminarem ou pare-as primeiro."
-        ]
-      }
-    ]
-  ],
-  "705601744d5e9002": [
-    "Há execuções demais aguardando em ",
-    ["machine"],
-    " para listar todas: as perguntas mais antigas dos workflows escritos em código podem não aparecer aqui. Elas aparecem conforme você responde às outras."
-  ],
-  "edba0d3120f30cf5": "Verificando se isto ainda espera por você…",
-  "f09ecd9d47a3b76d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " automação está ativa: ", ["names"], "."],
-        "many": [["count"], " automações estão ativas: ", ["names"], "."],
-        "other": [["count"], " automações estão ativas: ", ["names"], "."]
-      }
-    ]
-  ],
-  "c8c7050b6188103e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " execução inacabada continua de onde parou."],
-        "many": [["count"], " execuções inacabadas continuam de onde pararam."],
-        "other": [["count"], " execuções inacabadas continuam de onde pararam."]
-      }
-    ]
-  ],
-  "d722e7bb313b50e1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início que esperava a vez acontece."],
-        "many": [["count"], " inícios que esperavam a vez acontecem."],
-        "other": [["count"], " inícios que esperavam a vez acontecem."]
-      }
-    ]
-  ],
-  "7d8de0e6389c117d": "Nenhuma está ativa: religá-las não inicia nada.",
-  "c5b67ae64402c3c5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " automação está ativa, incluindo tarefas agendadas. Ela não inicia mais nada até você reativá-la."
-        ],
-        "many": [
-          ["count"],
-          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
-        ],
-        "other": [
-          ["count"],
-          " automações estão ativas, incluindo tarefas agendadas. Elas não iniciam mais nada até você reativá-las."
-        ]
-      }
-    ]
-  ],
-  "8a6efbee074f53c3": "Nenhuma execução está em andamento.",
-  "a4cd04485ad38923": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " execução está em andamento: ela vai até o fim."],
-        "many": [["count"], " execuções estão em andamento: elas vão até o fim."],
-        "other": [["count"], " execuções estão em andamento: elas vão até o fim."]
-      }
-    ]
-  ],
-  "d44d753cf15ff43e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início que espera a vez é descartado."],
-        "many": [["count"], " inícios que esperam a vez são descartados."],
-        "other": [["count"], " inícios que esperam a vez são descartados."]
-      }
-    ]
-  ],
-  "01e0d41be6d964b8": "Os arquivos de workflow não são pausados: eles são parados na própria página.",
-  "19868a96e1b02400": "Abrir automações",
-  "3bfcca6adbe44e9f": "Abrir arquivos de workflow",
-  "201d23b39a70d0df": "Retomar",
-  "695f89bf972df339": "As automações estão paradas",
-  "da4d9847b02e65ed": ["As automações estão paradas em ", ["machine"]],
-  "9f0a4ad5bc143426": [["organization"], " as mantém desligadas."],
-  "191317aaedf9f77c": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
-  "664744e00491ba3a": "Lendo o que continuaria…",
-  "895b89637c05da1b": "As que estão ativas voltam a funcionar, e as execuções inacabadas continuam.",
-  "b2d3c27dd55c4891": "Esta conexão não pode religá-las. Use um cliente que possa alterar as configurações.",
-  "1323d8dd40a37291": "Religar",
-  "eb5792e41b4d293c": "Nenhuma máquina está conectada.",
-  "0cb2e6208a171cce": "Sem arquivo",
-  "e982be78775838c8": "Nada mais inicia estes workflows. O histórico deles continua.",
-  "f27f33e9c8bbe2e8": "Atualize o Yunoo nesta máquina para ler os arquivos de workflow dela e permiti-los.",
-  "b9d2fe8ea796544f": "Têm permissão para executar.",
-  "4a06319b1732caf2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arquivo, com permissão para executar."],
-        "many": [["count"], " arquivos, com permissão para executar."],
-        "other": [["count"], " arquivos, com permissão para executar."]
-      }
-    ]
-  ],
-  "407444342de3e1d0": "Não foi possível ler o que os workflows perguntam. Você poderá responder assim que for lido.",
-  "077336247a1da112": "Quantas execuções ignoradas cada automação e cada workflow escrito em código mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
-  "a21add40c58269fc": "automação workflow histórico retenção excluir antigas execuções ignoradas webhook automation history retention skipped runs",
-  "d6aa329c9385cdfb": "Não salvo: o arquivo mudou no disco nesse meio-tempo. O que você escreveu continua aqui. Salvar de novo substitui essa alteração.",
-  "ceb603346ee6086f": [
-    "Cada arquivo em",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "define workflows. Uma alteração em qualquer um deles é aplicada sem reiniciar.",
-    " ",
-    {
-      "t": "a",
-      "i": 3,
-      "c": "Leia o guia"
-    }
-  ],
-  "5329bcb8048ef2bf": "Você pode pará-los a qualquer momento nesta página.",
-  "6059fdf879fbf31e": "Os workflows não foram parados",
-  "95e5f5627f8b48e5": "Esta máquina tem um Yunoo mais antigo: atualize-o para permiti-los de novo.",
-  "c0f898acf983d423": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " execução parou antes do fim: ela continua quando você a retomar, ou na próxima tentativa."
-        ],
-        "many": [
-          ["count"],
-          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
-        ],
-        "other": [
-          ["count"],
-          " execuções pararam antes do fim: cada uma continua quando você a retomar, ou na próxima tentativa."
-        ]
-      }
-    ]
-  ],
-  "e311d2649269caaf": "Este arquivo foi excluído do disco ou renomeado. O texto dele continua aqui: salve para colocá-lo de volta.",
-  "3db4dbfbb67b3ff2": "Esta etapa já estava fechada. Veja como a execução está agora.",
-  "00bdc3753b28a62e": "A máquina dele não está vinculada",
-  "6f60cf2e408b7b07": ["A máquina ", ["machine"], " não está vinculada"],
-  "3b4b6126b94722e4": "O vínculo com a máquina deste bot expirou ou foi removido. Esta etapa falha até você vinculá-la novamente.",
-  "2ba4891d9023a196": [
-    "O vínculo com ",
-    ["machine"],
-    " expirou ou foi removido. Esta etapa falha até você vincular a máquina novamente."
-  ],
-  "8c27e836def9ab24": "Nenhuma resposta chegou. Veja em que ponto a execução está antes de tentar de novo.",
-  "defa206fa84fe475": [
-    "O bot dela talvez ainda esteja trabalhando em ",
-    ["machine"],
-    ", que está desligada."
-  ],
-  "93f18aba99da2d96": "Parar esta execução agora? Ela continuou enquanto você respondia, então não foi parada. Uma execução parada não pode ser retomada.",
-  "adcac8eb5d307925": "A etapa está fechada: o bot parou, ou você disse que parou.",
-  "592bd9a142a6e2be": "O bot parou, fechar a etapa",
-  "63efce655ee576e9": "Não foi possível fechar a etapa",
-  "9c4f119bf34184d8": "O trabalho parou, fechar a etapa",
-  "6fed4b9c37c93e09": [
-    "Uma execução esperava pela máquina ",
-    ["machine"],
-    ", que estava desligada."
-  ],
-  "87a6032405b3794d": "O bot desta etapa pode estar iniciando lá agora mesmo, então a etapa não foi fechada. Tente de novo em um minuto.",
-  "0862364f2b7a1c60": "Deixe vazio se o workflow não precisar de nada. Um texto escrito em JSON é passado como JSON.",
-  "fb7f4b31e9699a56": "Nenhum workflow escrito em código é executado nesta máquina.",
-  "708b1dde6171c5ee": [["count"], " máquinas não conseguem salvar"],
-  "02a2c168c5ae3305": [["name"], " não consegue salvar"],
-  "4a2d1efa2d073d73": "O Yunoo não consegue salvar",
-  "b2e6af4d65881c73": "O Yunoo não consegue salvar nada novo, então as execuções esperam. Libere espaço em disco na máquina. Se houver espaço suficiente, verifique se o Yunoo pode gravar na pasta de dados dele. Depois, as execuções continuam sozinhas.",
-  "47dac3444d320d41": "Aguarda sua resposta",
-  "e76a49b86c75799f": "Falhou",
-  "1f42f237d92f5e2c": "Excluída",
-  "fc0d41e9fa5039e8": "Pull request fechado",
-  "e7381988a698b3e9": "Sua vez",
-  "29e84417e605e8b7": "Trabalhando",
-  "96dbf65ec6b89f1e": "Na fila",
-  "5dd2b6fc2ff87e3f": "Ela não vai começar sozinha.",
-  "1bdda3557e6beae6": "Ela não vai começar sozinha: está arquivada.",
-  "b6413f018e34bc0b": "Ela não vai começar sozinha: está concluída.",
-  "8801581702bc8a3f": ["“", ["title"], "” aguarda a sua resposta."],
-  "cb80ed10c0faa80e": ["Ela não vai começar enquanto “", ["title"], "” estiver com falha."],
-  "c6ae124a277303a4": ["Ela não vai começar sozinha: “", ["title"], "” foi excluída."],
-  "503ca4f9310e3a9c": [
-    "Ela não vai começar sozinha: o pull request de “",
-    ["title"],
-    "” foi fechado sem merge."
-  ],
-  "3252d3d6c1c37fea": ["Ela não vai começar sozinha: “", ["title"], "” está fora da fila."],
-  "3c191e6656eed394": "Ela começa sozinha assim que houver uma vaga.",
-  "b03b7f3c48fc1faa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " thread."],
-        "other": ["Ela aguarda uma vaga: ", ["name"], " já trabalha em ", ["count"], " threads."]
-      }
-    ]
-  ],
-  "d9c283284cecdf6e": "Ela começa sozinha.",
-  "47b0970bc42e7973": ["Ela começa sozinha depois de “", ["title"], "”."],
-  "998820b1e263786a": ["Ela começa sozinha depois destas ", ["count"], " threads."],
-  "819c73af4bf26c6c": [
-    "Ela começa sozinha quando estas ",
-    ["count"],
-    " threads terminarem: pull request com merge feito ou, se não houver, thread concluída."
-  ],
-  "b9eb994f8b8859d1": ["Ela começa sozinha quando você concluir “", ["title"], "”."],
-  "9ac87c6afc757492": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Ela começa sozinha quando o merge do pull request de “",
-          ["title"],
-          "” for feito."
-        ],
-        "other": [
-          "Ela começa sozinha quando o merge dos pull requests de “",
-          ["title"],
-          "” for feito."
-        ]
-      }
-    ]
-  ],
-  "bb5a6fb7fa79fbdd": ["Estas threads esperariam umas pelas outras: ", ["threads"], "."],
-  "7fe5aba70155eded": "Concluído",
-  "9102cb28311fb590": "Em revisão",
-  "f12df4b987296293": "Parado",
-  "ee97df78d0ea255d": "Respondeu",
-  "b78caf7208c153bf": "Falhou: limite de uso atingido",
-  "74314e937c421c09": "Não iniciado",
-  "5e0ee7808bdc1b74": "O estado de um thread é o ponto antes do título. Um thread que voltou de um adiamento, ou com uma alteração ainda por sincronizar, mostra isso no lugar do tempo. Com o tempo oculto, isso fica no fim da linha de cima.",
-  "33db9717f03232b4": "Não lido",
-  "8e5fdb898b32945c": "Com a proteção, um bot trabalha somente na própria cópia de um projeto. Esta thread está aberta em uma das suas pastas, por isso o bot não iniciou. Para continuar, inicie uma nova thread com este bot no projeto e escolha um novo worktree: ele trabalha na cópia dele, e suas alterações sem commit ficam na sua pasta."
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }
