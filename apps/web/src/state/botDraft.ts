@@ -1,11 +1,12 @@
 import { create } from "zustand";
-import type { EnvironmentId, YUNOO_COLORS, BOT_ACCESSORIES } from "@yunoo/contracts";
+import type { EnvironmentId } from "@yunoo/contracts";
+import type { BotLook } from "@yunoo/shared/botLook";
 
-export interface BotDraft {
+export interface BotDraft extends BotLook {
   readonly name: string;
   readonly role: string;
-  readonly color: (typeof YUNOO_COLORS)[number];
-  readonly accessory: (typeof BOT_ACCESSORIES)[number];
+  /** The imported picture as a data URL, shown instead of the look; null without one. */
+  readonly photo: string | null;
   /** Null until the user picks one: the default environment applies meanwhile. */
   readonly environmentId: EnvironmentId | null;
 }

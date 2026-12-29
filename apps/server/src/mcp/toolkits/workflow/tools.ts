@@ -1,8 +1,14 @@
-import { OrchestratorMcpFailure, TrimmedNonEmptyString, WorkflowHook } from "@yunoo/contracts";
+import {
+  OrchestratorMcpFailure,
+  ThreadId,
+  TrimmedNonEmptyString,
+  WorkflowHook,
+} from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as RunAppData from "../../../composio/RunAppData.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
 import { WorkflowRun, WorkflowRunStatus, WorkflowStep } from "../../../workflows/WorkflowStore.ts";
@@ -17,7 +23,7 @@ const ExactName = Schema.String.check(
 
 const WorkflowTool = Tool.make("yunoo_workflow", {
   description:
-    "Durable workflow runs on this server. start: `workflow`, `input`, `idempotencyKey` (same key, same run). list: runs, newest first, by `status`, `tag` and `subject` (the web address or thread id a run is about); page with `limit` and `before` (the last run's id), and `more` says whether older runs follow (a page lists a skipped run no other run invoked only by `status`). read: one run and its steps. questions: what runs ask a person, by `kind`. hooks: the URL paths that start runs. store: what workflows keep, under keys starting with `key`; store_set a `key` to `value`; store_delete. signal: wake a wait with `value`, addressed by `runId` and `wait`, or by `workflow` and `channel`; answers a question as `{choice, reason?}`. withdraw: end the question `wait` of `runId` unanswered, with an optional `reason`; its run goes on as if the question timed out. resume: run a paused run's failed step again. cancel.",
+    "Durable workflow runs on this server. start: `workflow`, `input`, `idempotencyKey` (same key, same run). list: runs, newest first, by `status`, `tag` and `subject` (the web address or thread id a run is about); page with `limit` and `before` (the last run's id), and `more` says whether older runs follow (a page lists a skipped run no other run invoked only by `status`). read: one run and its steps. questions: what runs ask a person, by `kind`. hooks: the URL paths that start runs. store: what workflows keep, under keys starting with `key`; store_set a `key` to `value`; store_delete. signal: wake a wait with `value`, addressed by `runId` and `wait`, or by `workflow` and `channel`; answers a question as `{choice, reason?}`. withdraw: end the question `wait` of `runId` unanswered, with an optional `reason`; its run goes on as if the question timed out. resume: run a paused run's failed step again. cancel. A bot does not read what may come from an app account it has no access to: `detail`, or `withheld` when something is left out, says why.",
   parameters: Schema.Struct({
     action: Schema.Literals([
       ...WORKFLOW_READ_ACTIONS,
@@ -49,6 +55,11 @@ const WorkflowTool = Tool.make("yunoo_workflow", {
     ),
     reason: Schema.optional(Schema.String),
     before: Schema.optional(TrimmedNonEmptyString),
+    callerThreadId: Schema.optional(
+      ThreadId.annotate({
+        description: "The thread this call is made from. The CLI fills it.",
+      }),
+    ),
     limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
   }),
   success: Schema.Struct({
@@ -61,6 +72,8 @@ const WorkflowTool = Tool.make("yunoo_workflow", {
     entries: Schema.optional(
       Schema.Array(Schema.Struct({ key: Schema.String, value: Schema.Json })),
     ),
+    /** Why some runs or entries are left out. */
+    withheld: Schema.optional(Schema.String),
     delivery: Schema.optional(Schema.Literals(["delivered", "buffered"])),
     alreadyDelivered: Schema.optional(Schema.Boolean),
     withdrawal: Schema.optional(Schema.Literals(["withdrawn", "not_open"])),
@@ -71,6 +84,7 @@ const WorkflowTool = Tool.make("yunoo_workflow", {
     McpInvocationContext.McpInvocationContext,
     Workflows.Workflows,
     ThreadManagementService.ThreadManagementService,
+    RunAppData.RunAppData,
     SecureRandom.SecureRandom,
   ],
 })

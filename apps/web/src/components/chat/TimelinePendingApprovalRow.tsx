@@ -10,6 +10,7 @@ import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { AppCallCard } from "./AppCallCard";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -49,13 +50,34 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }: {
   approval: PendingApproval;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval } = use(TimelineRowCtx);
+  const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
+    use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // yunoo's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  if (approval.appCall) {
+    return (
+      <div className="py-1" data-v2-item-type="approval_request">
+        <AppCallCard
+          appCall={approval.appCall}
+          environmentId={activeThreadEnvironmentId}
+          disabled={!canOperateThread || respondingRequestIds.includes(approval.requestId)}
+          onAnswer={
+            onRespondToApproval &&
+            ((decision) => void onRespondToApproval(approval.requestId, decision))
+          }
+          closed={
+            canRespond ? undefined : (
+              <T>Provider process is gone. Interrupt or restart the run to respond.</T>
+            )
+          }
+        />
+      </div>
+    );
+  }
   return (
     <WorkLogRow
       role="group"

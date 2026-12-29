@@ -1,11 +1,11 @@
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import {
+  BOT_ACCESSORIES,
   type BotGroupId,
   type EnvironmentId,
-  YUNOO_ACCESSORIES,
   YUNOO_COLORS,
-  type YunooAccessory,
 } from "@yunoo/contracts";
+import { botPictureOf, RANDOM_BOT_ACCESSORIES } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
@@ -18,6 +18,7 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { cn } from "../../lib/cn";
 import { useBotCreationOptions, useBotGroups, useCreateBot } from "../../state/new-bot";
 import { resolveCreationEnvironmentId } from "../../state/new-bot.logic";
+import { useAccessoryNames } from "./accessoryNames";
 import { SheetPickerRow } from "./SheetPickerRow";
 
 type NewBotParams = {
@@ -35,8 +36,8 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [color, setColor] = useState<(typeof YUNOO_COLORS)[number]>(YUNOO_COLORS[4]);
-  const [accessory, setAccessory] = useState<YunooAccessory>(
-    () => YUNOO_ACCESSORIES[Math.floor(Math.random() * YUNOO_ACCESSORIES.length)]!,
+  const [accessory, setAccessory] = useState<(typeof BOT_ACCESSORIES)[number]>(
+    () => RANDOM_BOT_ACCESSORIES[Math.floor(Math.random() * RANDOM_BOT_ACCESSORIES.length)]!,
   );
   const [chosenEnvironmentId, setChosenEnvironmentId] = useState<EnvironmentId | null>(null);
   const [groupId, setGroupId] = useState<BotGroupId | null>(null);
@@ -57,13 +58,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
     "#e5534b": gt`Red`,
     "#e9e4da": gt`Cream`,
   };
-  const accessoryNames: Record<YunooAccessory, string> = {
-    glasses: gt`Glasses`,
-    headphones: gt`Headphones`,
-    hardhat: gt`Hard hat`,
-    magnifier: gt`Magnifier`,
-    beret: gt`Beret`,
-  };
+  const accessoryNames = useAccessoryNames();
 
   const environmentId = resolveCreationEnvironmentId(
     options,
@@ -105,7 +100,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
       environmentId,
       name: trimmedName,
       role: role.trim(),
-      picture: { kind: "yunoo", color, accessory },
+      picture: botPictureOf({ color, accessory }),
       group: group === null ? null : { id: group.id, name: group.name },
     } as const;
     let outcome: Awaited<ReturnType<typeof createBot>>;
@@ -216,8 +211,11 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
       </View>
       <View className="gap-3" pointerEvents={busy || created ? "none" : "auto"}>
         <Text className="text-lg text-foreground-muted">{gt`Accessory`}</Text>
-        <View className="flex-row justify-between" accessibilityRole="radiogroup">
-          {YUNOO_ACCESSORIES.map((value) => (
+        <View
+          className="flex-row flex-wrap justify-between gap-y-2.5"
+          accessibilityRole="radiogroup"
+        >
+          {BOT_ACCESSORIES.map((value) => (
             <Pressable
               key={value}
               accessibilityRole="radio"
@@ -229,7 +227,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
                 accessory === value ? "border-primary-text" : "border-transparent",
               )}
             >
-              <Bouille color={color} accessory={value} state="idle" size={40} />
+              <Bouille color={color} accessory={value} state="idle" size={40} still />
             </Pressable>
           ))}
         </View>

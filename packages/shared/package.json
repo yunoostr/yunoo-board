@@ -216,6 +216,10 @@
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"
     },
+    "./appAccountName": {
+      "types": "./src/appAccountName.ts",
+      "import": "./src/appAccountName.ts"
+    },
     "./appLinks": {
       "types": "./src/appLinks.ts",
       "import": "./src/appLinks.ts"

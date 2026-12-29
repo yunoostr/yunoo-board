@@ -187,6 +187,64 @@ export async function findAgentDirectoryMatch(
   return null;
 }
 
+/**
+ * The file a chat link names when it is not at the path as written: relative to `cwd` when the
+ * search of the thread's folder finds it, absolute when another folder has it, or null.
+ */
+export async function findWorkspaceLinkMatch(input: {
+  readonly relativePath: string;
+  readonly cwd: string;
+  readonly otherProjectRoots: ReadonlyArray<string>;
+  readonly agentDirectories: () => ReadonlyArray<string>;
+  /** What is at each path, null for nothing, or null when the host did not say. */
+  readonly readKinds: (
+    paths: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<"file" | "directory" | "other" | null> | null>;
+  readonly searchEntries: (search: {
+    readonly cwd: string;
+    readonly query: string;
+    readonly limit: number;
+    readonly kind: "file";
+  }) => Promise<ReadonlyArray<WorkspaceEntryCandidate>>;
+}): Promise<string | null> {
+  const { relativePath, cwd, otherProjectRoots, readKinds } = input;
+  if (workspaceLinkLookupQuery(relativePath, cwd) === null) return null;
+  const isAbsent = async () =>
+    (await readKinds([resolveWorkspaceFilePath(relativePath, cwd)]))?.[0] === null;
+  const basenameLookup = needsWorkspaceBasenameLookup(relativePath);
+  // Search can be truncated or still scanning, so it cannot rule out the literal
+  // path. A path with a folder opens as written whenever it exists.
+  if (!basenameLookup && !(await isAbsent())) return null;
+  const searchRoot = async (root: string) => {
+    const query = workspaceLinkLookupQuery(relativePath, root);
+    if (query === null) return { root, entries: [] };
+    const entries = await input.searchEntries({
+      cwd: root,
+      query,
+      limit: WORKSPACE_BASENAME_LOOKUP_LIMIT,
+      kind: "file",
+    });
+    return { root, entries };
+  };
+  const own = await searchRoot(cwd);
+  const ownMatch = pickWorkspaceLinkMatch(relativePath, cwd, own.entries);
+  if (ownMatch !== null) return ownMatch;
+  const agentRoots = input.agentDirectories().filter((root) => root !== cwd);
+  if (otherProjectRoots.length === 0 && agentRoots.length === 0) return null;
+  // Another project's file never replaces a thread-local file the search missed.
+  if (basenameLookup && !(await isAbsent())) return null;
+  const projectSearches = await Promise.all(otherProjectRoots.map(searchRoot));
+  const projectMatch = pickProjectLinkMatch(relativePath, [own, ...projectSearches]);
+  if (projectMatch !== null || agentRoots.length === 0) return projectMatch;
+  // An unresolved project lookup falls back to the agent's working directories.
+  const agentPaths = agentRoots.map((root) => resolveWorkspaceFilePath(relativePath, root));
+  const kinds = await readKinds(agentPaths);
+  if (kinds === null) return null;
+  const literal = agentPaths.find((_, index) => kinds[index] === "file");
+  if (literal !== undefined || !basenameLookup) return literal ?? null;
+  return findAgentDirectoryMatch(relativePath, agentRoots, searchRoot);
+}
+
 // A quoted string or a comment is one token, so `cd` inside either is not read as a command.
 const SHELL_TOKEN = /(?<![^\s;&|()])#[^\n]*|"[^"]*"|'[^']*'|[;&|()\n]|[ \t]+|[^\s;&|()"']+/g;
 const SHELL_NAME = /(?:^|\/)(?:ba|z|da|k|mk|a)?sh$/;

@@ -8,11 +8,12 @@ import { compareSemverVersions } from "@yunoo/shared/semver";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import { Command, Flag, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
 
@@ -42,6 +43,7 @@ import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../prot
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects, releaseTargets } from "../protect/system.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { confirm } from "./confirm.ts";
 import { loginCommand, logoutCommand } from "./protectLogin.ts";
 
 const userError = (userMessage: string) =>
@@ -315,7 +317,8 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   const result = yield* runner
     .run({
       ...(root ? { command, args } : { command: "sudo", args: [command, ...args] }),
-      // The person may take their time.
+      // sudo asks for the password on the terminal, and the person may take their time.
+      keepTerminal: true,
       timeout: "10 minutes",
     })
     .pipe(Effect.mapError((error) => userError(`Could not run sudo: ${error.message}`)));
@@ -547,38 +550,56 @@ export const protectCommand = Command.make("protect", {
             );
           }
           yield* Console.log(report.join("\n"));
-          const erase = yield* Prompt.run(
-            Prompt.Confirm({ message: "Erase it anyway?", initial: false }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const erase = yield* confirm("Erase it anyway?", false);
           if (!erase) return yield* Console.log("Nothing changed.");
         }
       }
       if (flags.off) {
+        const before = Option.isSome(stateFile)
+          ? yield* files.read(stateFile.value)
+          : Option.none<string>();
+        const stillOn = (error: CliError.UserError) =>
+          Option.isSome(before)
+            ? userError(
+                `${error.userMessage}\nProtection is still on. Run this again to turn it off.`,
+              )
+            : error;
+        // The password first, with what would refuse to go on: until then nothing changes.
+        yield* runAsRoot(target.root, "check", target.owner).pipe(Effect.mapError(stillOn));
         // The server stops sending bots to the account before the account goes.
         if (Option.isSome(stateFile) && Option.isSome(offFile)) {
-          const text = yield* files.read(stateFile.value);
           // Without it, a chat set aside later still comes back, only apart.
-          if (Option.isSome(text)) {
-            yield* files.write(offFile.value, text.value).pipe(Effect.ignore);
+          if (Option.isSome(before)) {
+            yield* files.write(offFile.value, before.value).pipe(Effect.ignore);
           }
           yield* files.remove(stateFile.value);
         }
-        // Not before what would refuse to go on; what GitHub answers never stops it.
-        yield* runAsRoot(target.root, "check", target.owner);
-        const hasLeftGitHub = yield* leaveGitHub(files, target.dirs);
-        const out = yield* runAsRoot(
-          target.root,
-          "off",
-          target.owner,
-          flags.delete ? "delete" : "",
-        ).pipe(
-          Effect.mapError((error) =>
-            hasLeftGitHub
+        // An off that stops while the account is still there leaves protection on, as it was.
+        let restored = false;
+        const restore = Effect.gen(function* () {
+          if (Option.isNone(before) || Option.isNone(stateFile) || Option.isNone(offFile)) return;
+          if (!(yield* botsAccountExists(yield* ProcessRunner.make()))) return;
+          yield* files.write(stateFile.value, before.value);
+          restored = true;
+          yield* files.remove(offFile.value).pipe(Effect.ignore);
+        }).pipe(Effect.ignore);
+        let hasLeftGitHub = false;
+        const out = yield* Effect.gen(function* () {
+          // What GitHub answers never stops it.
+          hasLeftGitHub = yield* leaveGitHub(files, target.dirs);
+          return yield* runAsRoot(target.root, "off", target.owner, flags.delete ? "delete" : "");
+        }).pipe(
+          Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : restore)),
+          Effect.mapError((error) => {
+            const next = restored
+              ? stillOn(error)
+              : userError(`${error.userMessage}\nRun this again to finish turning protection off.`);
+            return hasLeftGitHub
               ? userError(
-                  `${error.userMessage}\nBut before that, the bots were signed out of GitHub, as said above.`,
+                  `${next.userMessage}\nThe bots are already signed out of GitHub, as said above.`,
                 )
-              : error,
-          ),
+              : next;
+          }),
         );
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
         const lost = [...out.matchAll(/^lost=(.+)$/gm)].map((match) => match[1]!);
@@ -637,9 +658,7 @@ export const protectCommand = Command.make("protect", {
       if (report.blocked.length > 0) {
         yield* Console.log(report.blocked.join("\n"));
         if (!flags.yes && process.stdin.isTTY && process.stdout.isTTY) {
-          const goesOn = yield* Prompt.run(
-            Prompt.Confirm({ message: "Turn protection on anyway?", initial: true }),
-          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          const goesOn = yield* confirm("Turn protection on anyway?", true);
           if (!goesOn) return yield* Console.log("Nothing changed.");
         }
       }

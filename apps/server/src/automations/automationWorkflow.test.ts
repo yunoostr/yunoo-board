@@ -421,6 +421,12 @@ it.effect("a wait keeps its time to wake through restarts, and ends once it is p
         assert.isTrue(
           DateTime.makeUnsafe(done.endedAt!) < DateTime.makeUnsafe("2026-12-23T10:06:05Z"),
         );
+        // Started by its owner and woken by the server: nobody else gave it anything.
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepStrictEqual(yield* sql`SELECT started_by FROM workflow_runs`, [
+          { started_by: "own" },
+        ]);
+        assert.deepStrictEqual(yield* sql`SELECT * FROM workflow_run_feeds`, []);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -455,6 +461,9 @@ it.effect.each(["completed", "skipped"] as const)(
           yield* runs.sweep;
           const [run] = yield* workflows.list();
           yield* workflows.waitFor(run!.runId, (each) => each.status === "completed");
+          assert.deepStrictEqual(yield* sql`SELECT started_by FROM workflow_runs`, [
+            { started_by: "own" },
+          ]);
           yield* sql`UPDATE workflow_runs SET status = ${ended}`;
 
           yield* at("2026-12-23T11:10:00Z");

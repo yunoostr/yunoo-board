@@ -3,12 +3,17 @@ import { INK } from "./drawing.ts";
 import { mix, unlessClose } from "./color.ts";
 import type { FormPose } from "./forms.ts";
 
+/** `tilt` in degrees. */
+type Place = { x: number; y: number; scale: number; tilt: number };
+
 /** A primitive of an object; `fine` ones are only drawn where they can be seen. */
 type ObjectShape = BouilleShape & { fine?: true };
 
 /** Shapes drawn together, in their own coordinates, over a rim in a dark shade of the bot. */
 type AccessoryObject = {
   transform?: string;
+  /** The same transform in numbers: the phone's SVG would parse the text again for every bot. */
+  place?: Place;
   rim?: { width: number; shapes: ReadonlyArray<BouilleShape> };
   shapes: ReadonlyArray<ObjectShape>;
 };
@@ -16,6 +21,8 @@ type AccessoryObject = {
 export type AccessoryDrawing = {
   /** Follows the hat's place or the eyes when the pose changes. */
   anchor: "head" | "eyes";
+  /** How much of the head's tilt it takes. */
+  turn: number;
   /** Under the eyes. */
   behind: ReadonlyArray<BouilleShape>;
   objects: ReadonlyArray<AccessoryObject>;
@@ -51,19 +58,22 @@ const circle = (cx: number, cy: number, r: number, fill?: string): BouilleShape 
 const fine = (shape: BouilleShape): ObjectShape => ({ ...shape, fine: true });
 const round = (value: number) => Math.round(value * 100) / 100;
 
-type Place = { x: number; y: number; scale: number; tilt: number };
 /** The width of the rim around an object, whatever the object's scale. */
 const RIM = 4;
 
 const placed = (
-  { x, y, scale, tilt }: Place,
+  at: Place,
   silhouette: ReadonlyArray<string>,
   shapes: ReadonlyArray<ObjectShape>,
-): AccessoryObject => ({
-  transform: `translate(${round(x)} ${round(y)}) rotate(${round(tilt)}) scale(${round(scale)})`,
-  rim: { width: round(RIM / scale), shapes: silhouette.map((d) => path(d)) },
-  shapes,
-});
+): AccessoryObject => {
+  const place = { x: round(at.x), y: round(at.y), scale: round(at.scale), tilt: round(at.tilt) };
+  return {
+    transform: `translate(${place.x} ${place.y}) rotate(${place.tilt}) scale(${place.scale})`,
+    place,
+    rim: { width: round(RIM / at.scale), shapes: silhouette.map((d) => path(d)) },
+    shapes,
+  };
+};
 
 const hardhat = (body: string, at: Place) => {
   const yellow = unlessClose(body, YELLOW, CREAM, 45);
@@ -130,6 +140,9 @@ const cap = (at: Place) => {
   );
 };
 
+/** A flask stays more upright than a hat. */
+const FLASK_TURN = 0.5;
+
 const flask = (body: string, at: Place) => {
   const liquid = unlessClose(body, "#a6df3f", "#ff7fb0");
   const glass = "M-5.5 -22V-13L-15.5 2.5Q-18 8 -12 8H12Q18 8 15.5 2.5L5.5 -13V-22Z";
@@ -183,6 +196,7 @@ const pencil = (at: Place) =>
 
 const magnifier = (x: number, y: number): AccessoryObject => ({
   transform: `translate(${x} ${y})`,
+  place: { x, y, scale: 1, tilt: 0 },
   rim: {
     width: 8.6,
     shapes: [
@@ -267,8 +281,12 @@ const headphones = (body: string, sides: FormPose["sides"]): AccessoryObject => 
   };
 };
 
-const onHead = (object: AccessoryObject): AccessoryDrawing => ({
+/** How far a hat sinks on the head, in drawing units. */
+export const HAT_SINK = 3;
+
+const onHead = (object: AccessoryObject, turn = 1): AccessoryDrawing => ({
   anchor: "head",
+  turn,
   behind: [],
   objects: [object],
 });
@@ -285,7 +303,7 @@ export function drawAccessory(
 ): AccessoryDrawing | null {
   const { eyes, head, sides } = pose;
   // A hat never sinks under the top of the box, however high the head is.
-  const under = (reach: number, sink = 3) => Math.max(head.y + sink, reach + 3);
+  const under = (reach: number, sink = HAT_SINK) => Math.max(head.y + sink, reach + 3);
   switch (accessory) {
     case "none":
       return null;
@@ -313,21 +331,25 @@ export function drawAccessory(
     case "flask": {
       const scale = Math.min(Math.max(head.scale * 0.98, 0.62), 0.88);
       return onHead(
-        flask(body, { x: head.x, y: under(25.5 * scale), scale, tilt: head.tilt * 0.5 }),
+        flask(body, { x: head.x, y: under(25.5 * scale), scale, tilt: head.tilt * FLASK_TURN }),
+        FLASK_TURN,
       );
     }
     case "pencil":
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [],
         objects: [pencil({ x: eyes.x + 27, y: eyes.y - 28, scale: 0.74, tilt: 26 })],
       };
     case "tag": {
-      const x = eyes.x - 33;
+      // Beside the left eye, even when the face steps far aside.
+      const x = round(Math.min(eyes.x - 33, face.x - 27));
       const y = eyes.y - 9;
       const string = `M${x + 7} ${y - 8}Q${x - 4} ${y - 6} ${x - 1} ${y + 6}`;
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [],
         objects: [
           // The string is the rim itself: a dark line in the bot's own shade.
@@ -342,13 +364,14 @@ export function drawAccessory(
     case "magnifier":
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [circle(face.x - 14, face.y, 15, mix(body, 0.62))],
         objects: [magnifier(face.x - 14, face.y)],
         leftEyeScale: 1.28,
       };
     case "glasses":
-      return { anchor: "eyes", behind: [], objects: [glasses(face.x, face.y)] };
+      return { anchor: "eyes", turn: 0, behind: [], objects: [glasses(face.x, face.y)] };
     case "headphones":
-      return { anchor: "eyes", behind: [], objects: [headphones(body, sides)] };
+      return { anchor: "eyes", turn: 0, behind: [], objects: [headphones(body, sides)] };
   }
 }

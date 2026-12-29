@@ -291,6 +291,11 @@ it.effect("a run still at work holds the next one back, and its wait ends with L
         `,
       ),
     );
+    // Its owner started one, and the server the others.
+    const starters = SqlClient.SqlClient.pipe(
+      Effect.flatMap((sql) => sql`SELECT DISTINCT started_by FROM workflow_runs`),
+    );
+    assert.deepStrictEqual(yield* onDisk(starters), [{ started_by: "own" }]);
     // Automations are off: only the tasks go on.
     assert.isNull(all.find(({ id }) => id === other.runId)?.to);
     const ofTask = all.filter(({ id }) => id !== other.runId);

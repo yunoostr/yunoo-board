@@ -174,9 +174,9 @@ runuser -u yunoo-bots -- sh -c "echo bots-own >$chat/own.txt"
 on >/dev/null
 out=$(server chat gojo)
 check "turning protection on again while it is on leaves the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt"
-# An off cut short at the password, then on again: the same activation goes on.
+# An off refused the password, then on again: the same activation goes on.
 out=$(as_owner --off)
-check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && [ ! -e $state ] && id yunoo-bots >/dev/null 2>&1"
+check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ -e $state ] && id yunoo-bots >/dev/null 2>&1"
 on >/dev/null
 out=$(server chat gojo)
 check "and on again after it keeps the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt && [ -z \"\$(runuser -u yunoo-bots -- sh -c 'ls -d $chat.aside-* 2>/dev/null')\" ]"
@@ -357,9 +357,9 @@ on >/dev/null
 login_github
 key=$(bots_key)
 out=$(through_hub yunoo --off --user trialgone)
-check "an off refused as protection is another account's leaves the bots' key" "printf '%s' \"\$out\" | grep -q 'Protection is on for trialowner' && takes $key && [ \"\$(bots_key)\" = $key ]"
+check "an off refused as protection is another account's leaves the bots' key" "printf '%s' \"\$out\" | grep -q 'Protection is on for trialowner' && [ -e $state ] && takes $key && [ \"\$(bots_key)\" = $key ]"
 out=$(through_hub flock /run/yunoo-protect.lock /usr/local/bin/node apps/server/src/bin.ts protect --off --user trialowner 2>&1)
-check "so does one refused as protection is changing" "printf '%s' \"\$out\" | grep -q 'Protection is changing' && ! printf '%s' \"\$out\" | grep -q 'signed out' && takes $key && [ \"\$(bots_key)\" = $key ]"
+check "so does one refused as protection is changing" "printf '%s' \"\$out\" | grep -q 'Protection is changing' && ! printf '%s' \"\$out\" | grep -q 'signed out' && [ -e $state ] && takes $key && [ \"\$(bots_key)\" = $key ]"
 # GitHub doesn't revoke: while Yunoo waits for it to, another command takes the lock.
 /usr/local/bin/node -e 'fetch(`http://127.0.0.1:${process.argv[1]}/down`)' "$port"
 through_hub yunoo --off --user trialowner >/tmp/late.out &
@@ -371,7 +371,7 @@ done
 flock /run/yunoo-protect.lock sh -c "while kill -0 $late 2>/dev/null; do sleep 0.1; done" &
 wait $late
 out=$(cat /tmp/late.out)
-check "an off that fails later says what became of the key, and that the bots are signed out" "printf '%s' \"\$out\" | grep -q 'may still work.*did not confirm.*settings/applications' && printf '%s' \"\$out\" | grep -q 'Protection is changing' && printf '%s' \"\$out\" | grep -q 'were signed out of GitHub, as said above' && ! printf '%s' \"\$out\" | grep -q 'Protection is off'"
+check "an off that fails past that leaves protection on, and says what became of the key" "printf '%s' \"\$out\" | grep -q 'may still work.*did not confirm.*settings/applications' && printf '%s' \"\$out\" | grep -q 'Protection is changing' && printf '%s' \"\$out\" | grep -q 'already signed out of GitHub, as said above' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ -e $state ]"
 out=$(through_hub yunoo --off --user trialowner)
 check "off goes on when GitHub didn't revoke, and still says what may work" "printf '%s' \"\$out\" | grep -q 'Protection is off' && printf '%s' \"\$out\" | grep -q 'may still work.*settings/applications' && takes $key && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /var/lib/yunoo-bots/.config/gh/hosts.yml ]"
 kill $service
@@ -412,5 +412,61 @@ stand_ins trialgone && yunoo --user trialgone >/dev/null && userdel -r trialgone
 out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
+# An owner whose sudo asks for a password, typed in a terminal as on most servers.
+password=trial-password
+usermod -aG sudo trialowner && echo "trialowner:$password" | chpasswd
+asked=/home/trialowner/protect.out
+# Waits until the terminal shows $1 for the $2th time, or notes that it didn't in time.
+shown() {
+  while [ "$(grep -o "$1" $asked | wc -l)" -lt "$2" ]; do
+    if [ "$(date +%s)" -ge "$until" ]; then
+      echo "Not shown within 30 seconds: $1 ($2)" >>/tmp/not-shown
+      return 1
+    fi
+    sleep 0.1
+  done
+  # As a person, who reads it first.
+  sleep 0.3
+}
+# `yunoo protect $1` in a terminal, for 30 seconds at most: Enter at the question $4, if any, then
+# the password $2 each time sudo asks, $3 times.
+in_terminal() {
+  as_shell ": >$asked"
+  : >/tmp/not-shown
+  until=$(($(date +%s) + 30))
+  {
+    if [ -z "${4-}" ] || { shown "$4" 1 && printf '\r'; }; then
+      for time in $(seq 1 "$3"); do
+        shown 'password for trialowner' "$time" && printf '%s\r' "$2" || break
+      done
+      shown 'TRIAL-2' 1
+    fi
+  } | as_shell "timeout -k 5 30 script -qfec '/usr/local/bin/node apps/server/src/bin.ts protect $1; echo TRIAL-\$((1 + 1))' $asked" >/dev/null 2>&1
+  out=$(cat $asked /tmp/not-shown)
+}
+# Bots that won't start are on this account, so turning protection on asks a question first: what
+# is typed after it must still reach sudo, and stay hidden.
+question='Turn protection on anyway?'
+stand_ins trialowner
+in_terminal '' wrong-password 3 "$question"
+check "a refused password turns nothing on" "printf '%s' \"\$out\" | grep -q 'incorrect password' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+check "a password typed after a question stays hidden" "! printf '%s' \"\$out\" | grep -q 'wrong-password'"
+in_terminal '' $password 1 "$question"
+check "the password, asked once in the terminal, turns it on" "printf '%s' \"\$out\" | grep -q 'Protection is on' && ! printf '%s' \"\$out\" | grep -q $password && [ \"\$(grep -o 'password for trialowner' $asked | wc -l)\" -eq 1 ] && as_owner status | grep -q 'This account can start them'"
+kept=$(cat $state)
+in_terminal --off wrong-password 3
+check "a refused password leaves it on, and says so" "printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ \"\$(cat $state)\" = \"\$kept\" ] && as_owner status | grep -q 'This account can start them'"
+# Another command that changes protection meanwhile: the off stops after the password.
+flock /run/yunoo-protect.lock sleep 60 &
+lock=$!
+sleep 0.5
+out=$(yunoo --off --user trialowner)
+check "an off that fails later leaves it on too, the owner's state as it was" "printf '%s' \"\$out\" | grep -q 'Protection is changing from another command' && printf '%s' \"\$out\" | grep -q 'Protection is still on' && [ \"\$(cat $state)\" = \"\$kept\" ] && [ \"\$(stat -c %U $state)\" = trialowner ] && as_owner status | grep -q 'This account can start them'"
+pkill -P $lock
+wait $lock 2>/dev/null
+in_terminal --off $password 1
+check "run again with the password, it goes off" "printf '%s' \"\$out\" | grep -q 'Protection is off' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+yunoo --off --delete --yes --user trialowner >/dev/null
+
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 74 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 74 checks passed"; exit 1; fi
+if [ "$passed" -eq 80 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 80 checks passed"; exit 1; fi

@@ -9,22 +9,20 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import {
-  ACCESSORY_SHAPES,
   BADGE_CIRCLE,
   BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
-  BODY,
-  CHEEK,
-  CHEEK_OPACITY,
-  CHEEKS,
-  CLOSED_EYE_STROKE,
-  closedEyePath,
-  EYE_OPEN,
-  EYE_SHAPES,
-  EYES,
   INK,
 } from "../../../packages/client-runtime/src/bouille/drawing.ts";
+import {
+  drawFigure,
+  FIGURE_EYE,
+  FIGURE_GLEAM_STROKE,
+  FIGURE_SHUT_EYE_STROKE,
+  figureBadge,
+  restingBody,
+} from "../../../packages/client-runtime/src/bouille/figure.ts";
 import { YUNOO_COLORS } from "../../../packages/contracts/src/bots.ts";
 
 const HERE = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
@@ -56,23 +54,34 @@ const shapes = (list) => list.map((shape) => `<${shape.tag} ${attrs(shape.props)
 
 let faces = 0;
 
+/** An accessory over its rim, as in the app. */
+const worn = (object, rim) =>
+  `<g transform="${object.transform ?? ""}"><g fill="${rim}" stroke="${rim}" stroke-width="${object.rim?.width}" stroke-linecap="round" stroke-linejoin="round">${shapes(object.rim?.shapes ?? [])}</g>${shapes(object.shapes)}</g>`;
+
 /** A bot face as SVG: `state` is idle, working, waiting or done, as in the app. */
-function bouille({ color, accessory, state }) {
-  const eye = EYE_SHAPES[state];
-  const eyes = EYES.map(({ x }) =>
+function bouille({ color, accessory, state, size }) {
+  const figure = drawFigure({ form: "round", color, accessory, state, size });
+  const body = restingBody("round", state);
+  const eyes = figure.eyes.map((eye) =>
     state === "done"
-      ? `<path d="${closedEyePath(x)}" fill="none" ${attrs(CLOSED_EYE_STROKE)}/>`
-      : `<g transform="translate(${x} ${55 + eye.lift}) scale(1 ${eye.scaleY})"><ellipse rx="${EYE_OPEN.rx}" ry="${EYE_OPEN.ry}" fill="${INK}"/><circle ${attrs(EYE_OPEN.glint)} fill="#fff"/></g>`,
-  ).join("");
-  const cheeks = CHEEKS.map(
-    (cheek) => `<ellipse ${attrs(cheek)} fill="${CHEEK}" opacity="${CHEEK_OPACITY}"/>`,
-  ).join("");
-  const face = `<path d="${BODY}" fill="${color}"/>${eyes}${cheeks}${shapes(ACCESSORY_SHAPES[accessory])}`;
+      ? `<path d="${eye.shut}" fill="none" ${attrs(FIGURE_SHUT_EYE_STROKE)}/>`
+      : `<g transform="${eye.open}"><ellipse rx="${FIGURE_EYE.rx}" ry="${FIGURE_EYE.ry}" fill="${INK}"/><circle ${attrs(FIGURE_EYE.glint)} fill="#fff"/></g>`,
+  );
+  const face = [
+    `<path d="${body.shadow}" fill="${figure.shade}"${figure.edge === null ? "" : ` stroke="${figure.edge}" stroke-width="2.6"`}/>`,
+    `<path d="${body.light}" fill="${figure.color}"/>`,
+    `<path d="${body.gleam}" fill="none" ${attrs(FIGURE_GLEAM_STROKE)}/>`,
+    shapes(figure.accessory?.behind ?? []),
+    ...figure.cheeks.map((cheek) => `<ellipse ${attrs(cheek)} fill="${figure.blush}"/>`),
+    ...eyes,
+    ...(figure.accessory?.objects ?? []).map((object) => worn(object, figure.rim)),
+  ].join("");
   if (state === "idle") return face;
   // The face is cut around the badge, as in the app.
   const cut = `cut-${++faces}`;
   const area = attrs(BADGE_CUTOUT.area);
-  return `<mask id="${cut}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/><circle ${attrs(BADGE_CUTOUT.circle)} fill="#000"/></mask><g mask="url(#${cut})">${face}</g><circle ${attrs(BADGE_CIRCLE)} fill="${BADGES[state]}"/>${shapes(BADGE_SYMBOLS[state])}`;
+  const badge = figureBadge(size);
+  return `<mask id="${cut}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/><circle ${attrs(badge.cutout)} fill="#000"/></mask><g mask="url(#${cut})">${face}</g><g transform="${badge.transform ?? ""}"><circle ${attrs(BADGE_CIRCLE)} fill="${BADGES[state]}"/>${shapes(BADGE_SYMBOLS[state])}</g>`;
 }
 
 /** The bot colour mixed with white, for backgrounds. */
@@ -84,7 +93,7 @@ const pastel = (hex, amount) =>
     .join("")}`;
 
 const blob = (color, style) =>
-  `<svg class="deco" style="${style}" viewBox="0 0 100 100"><path d="${BODY}" fill="${color}"/></svg>`;
+  `<svg class="deco" style="${style}" viewBox="0 0 100 100"><path d="${restingBody("round", "idle").shadow}" fill="${color}"/></svg>`;
 const disc = (color, style) =>
   `<div class="deco" style="border-radius:50%;background:${color};${style}"></div>`;
 
@@ -308,7 +317,7 @@ function slideHtml(capture, lang) {
   const faces = layout.faces
     .map(
       ([bot, state, size, left, top, rotation]) =>
-        `<svg class="bouille" viewBox="0 0 100 100" overflow="visible" style="width:${size}px;left:${left}px;top:${top}px;transform:rotate(${rotation}deg)">${bouille({ ...bot, state })}</svg>`,
+        `<svg class="bouille" viewBox="0 0 100 100" overflow="visible" style="width:${size}px;left:${left}px;top:${top}px;transform:rotate(${rotation}deg)">${bouille({ ...bot, state, size })}</svg>`,
     )
     .join("");
   return `${layout.deco(capture.color)}<div class="top">${logo}<h1>${title}</h1></div><div class="phone"><img src="${screen}"></div>${faces}`;

@@ -1,7 +1,7 @@
 import type { BotYunooPicture } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botLookOf, botPictureOf, keepBotLook } from "./botLook.ts";
+import { type BotLook, botLookOf, botPictureOf, changeBotLook, keepBotLook } from "./botLook.ts";
 
 const lila = {
   kind: "yunoo",
@@ -36,6 +36,13 @@ it("writes a newer accessory beside the nearest one every version knows", () => 
   expect(botPictureOf({ color: "#38a8f5", accessory: "beret" })).not.toHaveProperty("look");
 });
 
+it("writes a look every version can read, and reads the same one back", () => {
+  const look: BotLook = { shape: "pigtails", color: "#f3cb3e", accessory: "none" };
+  const picture = botPictureOf(look);
+  expect(picture).toMatchObject({ color: "#f08a3c", accessory: "glasses", look });
+  expect(botLookOf(picture)).toEqual(look);
+});
+
 describe("keepBotLook", () => {
   const { look: _look, ...fromOldApp } = lila;
 
@@ -64,5 +71,35 @@ describe("keepBotLook", () => {
   it("keeps a value of a newer version through a change", () => {
     const newer = { ...lila, look: { shape: "star", pattern: "dots" } } satisfies BotYunooPicture;
     expect(keepBotLook(newer, { ...fromOldApp, color: "#e5534b" }).look).toEqual(newer.look);
+  });
+});
+
+describe("changeBotLook", () => {
+  it("changes the parts a person picked, the nearest value to the old one included", () => {
+    const sent = changeBotLook(lila, { color: "#8b5cf6" });
+    expect(sent).toEqual({ ...lila, look: { color: "#8b5cf6" } });
+    expect(botLookOf(keepBotLook(lila, sent))).toEqual({
+      shape: "drop",
+      color: "#8b5cf6",
+      accessory: "none",
+    });
+  });
+
+  it("gives an older version a color and an accessory it knows", () => {
+    expect(changeBotLook(lila, { color: "#f3cb3e", accessory: "cap" })).toMatchObject({
+      color: "#f08a3c",
+      accessory: "hardhat",
+    });
+  });
+
+  it("leaves a shape and a color this version cannot draw", () => {
+    const newer = {
+      ...lila,
+      look: { shape: "star", color: "#123456" },
+    } satisfies BotYunooPicture;
+    expect(keepBotLook(newer, changeBotLook(newer, { accessory: "beret" })).look).toEqual({
+      ...newer.look,
+      accessory: "beret",
+    });
   });
 });

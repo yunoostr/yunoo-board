@@ -1,12 +1,12 @@
-import type { Bot, BotId, BotPicture, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { render } from "../../../test/render";
 
 const update = vi.hoisted(() => vi.fn());
-const bots = vi.hoisted(() => ({ picture: null as BotPicture | null }));
 const MAC = "mac" as EnvironmentId;
 const VPS = "vps" as EnvironmentId;
 const bot = {
@@ -36,7 +36,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => {
     },
     useEnvironmentBots: () => ({
       entries: [
-        { environmentId: MAC, bot: { ...bot, picture: bots.picture ?? bot.picture } },
+        { environmentId: MAC, bot },
         { environmentId: VPS, bot },
       ],
       loaded: true,
@@ -116,20 +116,13 @@ it("sets how many threads the bot works on at once, from 1 to 20", async () => {
   ]);
 });
 
-it("changes only the accessory of a bot, and says so when it is the nearest one shown before", async () => {
-  bots.picture = {
-    kind: "yunoo",
-    color: "#8b5cf6",
-    accessory: "glasses",
-    look: { shape: "drop", color: "#c9b5f8", accessory: "none" },
-  };
+it("changes the look of a bot from its settings", async () => {
   update.mockReset().mockResolvedValue(AsyncResult.success(bot));
   await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
-  const glasses = screen
-    .getByRole("radiogroup", { name: "Character" })
-    .getByRole("radio", { name: "Glasses" });
-  await expect.element(glasses).not.toBeChecked();
-  await glasses.click();
+  await screen.getByRole("button", { name: "Edit" }).click();
+  await screen.getByRole("radio", { name: "Cap" }).click();
+  await screen.getByRole("button", { name: "Save" }).click();
+  await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
   expect(update.mock.calls).toEqual([
     [
       {
@@ -138,28 +131,12 @@ it("changes only the accessory of a bot, and says so when it is the nearest one 
           id: bot.id,
           picture: {
             kind: "yunoo",
-            color: "#8b5cf6",
-            accessory: "glasses",
-            look: { accessory: "glasses" },
+            color: "#38a8f5",
+            accessory: "hardhat",
+            look: { accessory: "cap" },
           },
         },
       },
     ],
   ]);
-});
-
-it("saves a newer accessory beside the nearest one an older version can read", async () => {
-  bots.picture = null;
-  update.mockReset().mockResolvedValue(AsyncResult.success(bot));
-  await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
-  await screen
-    .getByRole("radiogroup", { name: "Character" })
-    .getByRole("radio", { name: "Cap" })
-    .click();
-  expect(update.mock.calls[0]?.[0].input.picture).toEqual({
-    kind: "yunoo",
-    color: "#38a8f5",
-    accessory: "hardhat",
-    look: { accessory: "cap" },
-  });
 });

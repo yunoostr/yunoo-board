@@ -235,3 +235,57 @@ it("says why the bot could not merge a pull request alone", async () => {
     .element(screen.getByText(/The bot could not merge PR #362 alone: The head is now def456/))
     .toBeInTheDocument();
 });
+
+const appApproval = Schema.decodeSync(InboxItem)({
+  id: "i6",
+  threadId: "t6",
+  botId: "plume",
+  projectId: "p1",
+  title: "Send the quote",
+  summary: "The whole call in one text",
+  createdAt: "2026-01-01T10:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+  kind: "approval",
+  requestId: "r6",
+  requestKind: "mcp-elicitation",
+  command: "The whole call in one text",
+  reason: null,
+  worktreePath: null,
+  runtimeMode: "approval-required",
+  options: [],
+  projectRules: null,
+  ask: { type: "approve" },
+  appCall: {
+    bot: { id: "plume", name: "Plume" },
+    askers: [],
+    app: { slug: "gmail", name: "Gmail" },
+    account: { label: "dana@example.com" },
+    tool: { name: "GMAIL_SEND_EMAIL", title: "Send Email", kind: "write" },
+    arguments: { recipient_email: "sophie@example.com", body: "Hello" },
+  },
+});
+
+it("shows a bot's call to an app as its card, and no button once it was answered elsewhere", async () => {
+  await using screen = await renderDetail(appApproval);
+  await expect
+    .element(screen.getByRole("heading", { level: 2 }))
+    .toHaveTextContent("Let Plume use Gmail?");
+  const card = screen.getByRole("group", { name: "Plume wants to send an email" });
+  await expect.element(card.getByText("sophie@example.com")).toBeVisible();
+  await expect.element(card.getByRole("button", { name: "Refuse" })).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("The whole call in one text");
+  await screen.rerender(
+    <InboxDetail
+      item={appApproval}
+      environmentId={"env" as EnvironmentId}
+      bot={undefined}
+      showEnvironment={false}
+      answered
+      onSent={() => {}}
+      onOpenThread={() => {}}
+    />,
+  );
+  await expect.element(screen.getByRole("status")).toHaveTextContent("No longer waiting");
+  await expect.element(screen.getByRole("button", { name: "Refuse" })).not.toBeInTheDocument();
+});
