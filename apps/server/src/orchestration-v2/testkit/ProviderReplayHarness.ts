@@ -585,7 +585,12 @@ export function layerWithRegistry<Error>(
   const layerThreadManagementProvided = Layer.unwrap(
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
       return Layer.mock(ThreadManagementService.ThreadManagementService)({
+        closeUnresponsiveAgent: (input) =>
+          ThreadManagementService.closeUnresponsiveAgent(orchestrator, input).pipe(
+            Effect.provideService(ProviderSessionManager.ProviderSessionManagerV2, sessions),
+          ),
         dispatch: orchestrator.dispatch,
         getThreadRecords: orchestrator.getThreadRecords,
         getThreadProjection: orchestrator.getThreadProjection,
@@ -595,7 +600,9 @@ export function layerWithRegistry<Error>(
         streamStoredEventsFrom: orchestrator.streamStoredEventsFrom,
       });
     }),
-  ).pipe(Layer.provide(layerOrchestratorProvided));
+  ).pipe(
+    Layer.provide(Layer.merge(layerOrchestratorProvided, layerProviderSessionManagerProvided)),
+  );
   const layerContinuationWorkerProvided =
     options.runContinuationWorker === true
       ? ProviderContinuationService.layer.pipe(
