@@ -119,6 +119,26 @@ export function resolveMobileSettingsTargets<E extends ScopedSettingsEnvironment
   });
 }
 
+/**
+ * The same targets with the settings of now. A project's settings are written whole, so a plan made
+ * from those on screen before a question would undo what changed while it was open.
+ */
+export function withCurrentSettings<E extends ScopedSettingsEnvironment>(
+  targets: readonly ScopedMobileSettingsTarget<E>[],
+  read: (environmentId: EnvironmentId) => ServerSettings | null,
+): readonly ScopedMobileSettingsTarget<E>[] {
+  return targets.map((target) => {
+    const settings = read(target.environment.environmentId);
+    if (settings === null) return target;
+    const { environment, projectId } = target;
+    return {
+      environment: { ...environment, serverConfig: { ...environment.serverConfig, settings } },
+      projectId,
+      ...resolveProjectSettings(settings, projectId),
+    };
+  });
+}
+
 export function planMobileScopedSettingsPatch(
   targets: readonly ScopedMobileSettingsTarget[],
   projectSelected: boolean,

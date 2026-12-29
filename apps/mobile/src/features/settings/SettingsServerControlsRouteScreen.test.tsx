@@ -18,6 +18,8 @@ const { Children, mocks } = vi.hoisted(() => ({
     updateSettings: vi.fn(),
     countSettledThreads: vi.fn(),
     alert: vi.fn(),
+    /** What a server says now, once it differs from what the screen was drawn with. */
+    current: null as ServerSettings | null,
     targets: [] as ReturnType<typeof environment>[],
     readOnly: new Set<string>(),
     projectSelected: false,
@@ -76,8 +78,10 @@ vi.mock("../../state/server", () => ({
   serverEnvironment: {
     updateSettings: "updateSettings",
     countSettledThreads: "countSettledThreads",
+    settingsValueAtom: () => "settings",
   },
 }));
+vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: { get: () => mocks.current } }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) =>
@@ -213,6 +217,7 @@ beforeEach(() => {
   root = createRoot(container);
   mocks.targets = [environment("local", "Local")];
   mocks.projectSelected = false;
+  mocks.current = null;
   mocks.readOnly = new Set();
   mocks.alert.mockReset();
   mocks.countSettledThreads.mockReset();
@@ -329,6 +334,39 @@ describe("SettingsServerControlsRouteScreen", () => {
       expect(button("3 days")).toBeUndefined();
       expect(button("Auto-settle merged threads")).toBeDefined();
     });
+
+    it.each(["3 days", "Use defaults"])(
+      "keeps what else changed in the project while the question was open: %s",
+      async (choice) => {
+        const local = environment("local", "Local");
+        const settings = (override: ServerSettings["projectSettingsOverrides"][ProjectId]) => ({
+          ...local.serverConfig.settings,
+          settledThreadDeleteAfterDays: 30,
+          projectSettingsOverrides: { [ProjectId.make("project")]: override },
+        });
+        local.serverConfig.settings = settings({ settledThreadDeleteAfterDays: null });
+        mocks.targets = [local];
+        mocks.projectSelected = true;
+        act(() => root.render(<SettingsThreadsRouteScreen />));
+        await press(choice);
+        // From the computer, for example.
+        mocks.current = settings({ settledThreadDeleteAfterDays: null, defaultAutoPull: true });
+        await answer(accept);
+        expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
+          environmentId: "local",
+          input: {
+            patch: {
+              projectSettingsOverrides: {
+                project: {
+                  defaultAutoPull: true,
+                  ...(choice === "3 days" ? { settledThreadDeleteAfterDays: 3 } : {}),
+                },
+              },
+            },
+          },
+        });
+      },
+    );
 
     it("asks before a project goes back to its machine's delay", async () => {
       const local = environment("local", "Local");

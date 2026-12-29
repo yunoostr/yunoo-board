@@ -2672,7 +2672,7 @@
   "113b1ebbf6d4e2c6": "Dagar innan automatisk markering som klar",
   "9a835a956650e76e": "Namngivning av worktree-grenar",
   "bb45f1f3e73b1a88": "Blandat",
-  "00e430616242f11a": "Trådar tas bort för gott, även när dina appar är stängda. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
+  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
   "17e45d6cdbbb63c0": [
     "Använd ",
     ["short"],

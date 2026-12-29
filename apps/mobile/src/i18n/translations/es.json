@@ -2688,7 +2688,7 @@
   "113b1ebbf6d4e2c6": "Días antes de resolver automáticamente",
   "9a835a956650e76e": "Nombres de ramas de los worktrees",
   "bb45f1f3e73b1a88": "Mixto",
-  "00e430616242f11a": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
+  "9a555f034f09785f": "Los hilos se eliminan para siempre, incluso con tus aplicaciones cerradas. El plazo cuenta mientras la máquina está encendida. Se conservan los hilos fijados, los que siguen en uso y los que tienen un pull request abierto o trabajo sin enviar.",
   "17e45d6cdbbb63c0": [
     "Usa ",
     ["short"],

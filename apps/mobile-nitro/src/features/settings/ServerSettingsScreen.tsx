@@ -55,6 +55,7 @@ import {
   resolveMobileSettingsTargets,
   type ScopedMobileSettingsTarget,
   uniformMobileSetting,
+  withCurrentSettings,
 } from "./scopedServerSettings.ts";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
 
@@ -186,6 +187,9 @@ const BRANCH_NAMING_MODES: Readonly<
   },
 };
 
+const readCurrentSettings = (environmentId: EnvironmentId) =>
+  appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+
 const confirmDeletion = (targets: readonly SettledThreadDeletionTarget[]) =>
   confirmSettledThreadDeletion({
     targets,
@@ -241,7 +245,7 @@ function SettledThreadDeletionSection(props: {
         props.managed ??
         m(
           msg(
-            "Threads are deleted for good, even while your apps are closed. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
+            "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
           ),
         )
       }
@@ -597,7 +601,11 @@ export function ServerSettingsScreen() {
     ) {
       return;
     }
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes = planServerSettingsWrites(
+      withCurrentSettings(targets, readCurrentSettings),
+      projectSelected,
+      patch,
+    );
     executeWrites(writes, () => {
       const queued = queuedPatch.current;
       queuedPatch.current = null;
@@ -612,7 +620,10 @@ export function ServerSettingsScreen() {
       page !== "threads" ||
       (await confirmDeletion(deletionsAfterClear(targets)).catch(() => false));
     if (!confirmed || writeInFlight.current) return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[page]);
+    const writes = planMobileScopedSettingsClear(
+      withCurrentSettings(targets, readCurrentSettings),
+      PAGE_PROJECT_KEYS[page],
+    );
     executeWrites(writes, () => {
       queuedPatch.current = null;
     });

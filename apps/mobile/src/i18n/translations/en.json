@@ -2667,7 +2667,7 @@
   "113b1ebbf6d4e2c6": "Days before auto-settle",
   "9a835a956650e76e": "Worktree branch naming",
   "bb45f1f3e73b1a88": "Mixed",
-  "00e430616242f11a": "Threads are deleted for good, even while your apps are closed. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
+  "9a555f034f09785f": "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
   "17e45d6cdbbb63c0": [
     "Use ",
     ["short"],

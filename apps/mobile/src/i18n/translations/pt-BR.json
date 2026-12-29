@@ -2692,7 +2692,7 @@
   "113b1ebbf6d4e2c6": "Dias antes de concluir automaticamente",
   "9a835a956650e76e": "Nomes de branch dos worktrees",
   "bb45f1f3e73b1a88": "Misto",
-  "00e430616242f11a": "As threads são excluídas de vez, mesmo com os seus apps fechados. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
+  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
   "17e45d6cdbbb63c0": [
     "Use ",
     ["short"],

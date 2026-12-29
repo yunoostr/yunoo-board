@@ -2650,7 +2650,7 @@
   "113b1ebbf6d4e2c6": "Tage bis zum automatischen Erledigen",
   "9a835a956650e76e": "Benennung von Worktree-Branches",
   "bb45f1f3e73b1a88": "Gemischt",
-  "00e430616242f11a": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
+  "9a555f034f09785f": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Die Frist läuft, solange der Rechner eingeschaltet ist. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
   "17e45d6cdbbb63c0": [
     "Verwende ",
     ["short"],

@@ -83,7 +83,7 @@ export function SettledThreadDeletionSection(props: {
       trailing={isMixed ? props.mixedLabel : undefined}
       footer={
         managed ??
-        gt`Threads are deleted for good, even while your apps are closed. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.`
+        gt`Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.`
       }
     >
       {settledThreadDelayChoices(isMixed ? null : saved).map((days, index) => (

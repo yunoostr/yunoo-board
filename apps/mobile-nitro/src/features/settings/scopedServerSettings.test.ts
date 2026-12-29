@@ -19,6 +19,7 @@ import {
   resolveMobileSettingsTargets,
   toggleSettingsEnvironment,
   uniformMobileSetting,
+  withCurrentSettings,
 } from "./scopedServerSettings.ts";
 
 function makeConfig(overrides: Partial<ServerSettings> = {}): ServerConfig {
@@ -156,5 +157,35 @@ describe("scopedServerSettings", () => {
     expect(deletionsAfterClear(targets)).toEqual([
       { environmentId: envA, projectId: proj1, afterDays: 30 },
     ]);
+  });
+
+  it("writes a project from the settings of now, not from those the screen was drawn with", () => {
+    const before = makeConfig({
+      projectSettingsOverrides: { [proj1]: { branchNamePrefix: "feat/" } },
+    });
+    const targets = resolveMobileSettingsTargets(
+      [{ environmentId: envA, label: "Studio", serverConfig: before }],
+      [{ environmentId: envA, id: proj1 }],
+    );
+    const now = makeConfig({
+      projectSettingsOverrides: { [proj1]: { branchNamePrefix: "feat/", defaultAutoPull: true } },
+    }).settings;
+    const plan = (current: ServerSettings | null) =>
+      planMobileScopedSettingsPatch(
+        withCurrentSettings(targets, () => current),
+        true,
+        { settledThreadDeleteAfterDays: 3 },
+      )[0]?.patch.projectSettingsOverrides;
+    expect(plan(now)).toEqual({
+      [proj1]: {
+        branchNamePrefix: "feat/",
+        defaultAutoPull: true,
+        settledThreadDeleteAfterDays: 3,
+      },
+    });
+    // Without news from the server, what the screen knows still counts.
+    expect(plan(null)).toEqual({
+      [proj1]: { branchNamePrefix: "feat/", settledThreadDeleteAfterDays: 3 },
+    });
   });
 });

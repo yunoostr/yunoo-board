@@ -2698,7 +2698,7 @@
   "113b1ebbf6d4e2c6": "Jours avant la clôture automatique",
   "9a835a956650e76e": "Nommage des branches de worktree",
   "bb45f1f3e73b1a88": "Mixte",
-  "00e430616242f11a": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
+  "9a555f034f09785f": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Le délai compte quand la machine est allumée. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
   "17e45d6cdbbb63c0": [
     "Utilisez ",
     ["short"],
