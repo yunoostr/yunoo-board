@@ -26136,46 +26136,46 @@
   "07d4b886035cc07a": [["bot"], " veut écrire un brouillon d’e-mail"],
   "ed41afae9fddd257": [["bot"], " veut envoyer un brouillon d’e-mail"],
   "e5e10344227aae4a": [
-    "Yunoo ne peut pas montrer ce que dit ce brouillon, ni à qui il part. Lis-le dans ",
+    "Yunoo ne peut pas montrer ce que dit ce brouillon, ni à qui il part. Lisez-le dans ",
     ["app"],
     " avant de répondre."
   ],
   "08ff0db192c7653f": [["bot"], " veut ajouter un événement au calendrier"],
   "10903d8cfa377706": [
-    "Yunoo ne peut pas montrer de quel événement il s’agit. Regarde-le dans ",
+    "Yunoo ne peut pas montrer de quel événement il s’agit. Regardez-le dans ",
     ["app"],
     " avant de répondre."
   ],
   "a9a974dfc1916b3c": [["bot"], " veut envoyer un message"],
   "82b10706e303df02": [
-    "Yunoo ne peut pas montrer de quelle page il s’agit. Regarde-la dans ",
+    "Yunoo ne peut pas montrer de quelle page il s’agit. Regardez-la dans ",
     ["app"],
     " avant de répondre."
   ],
   "5032bdaa8fd82a21": [["bot"], " veut ajouter du contenu à une page"],
   "b6d52a92a542fdf1": [["bot"], " veut répondre à un e-mail"],
   "6391534b1c14ddaa": [
-    "Yunoo ne peut pas montrer la conversation concernée, ni toutes les personnes qui y sont. Regarde-la dans ",
+    "Yunoo ne peut pas montrer la conversation concernée, ni toutes les personnes qui y sont. Regardez-la dans ",
     ["app"],
     " avant de répondre."
   ],
   "9fe554634675bf95": [["bot"], " veut transférer un e-mail"],
   "7df26178a34d2050": [
-    "Yunoo ne peut pas montrer l’e-mail transféré. Lis-le dans ",
+    "Yunoo ne peut pas montrer l’e-mail transféré. Lisez-le dans ",
     ["app"],
     " avant de répondre."
   ],
   "4d505b4f44d9988a": [["bot"], " veut modifier un événement du calendrier"],
   "e6e3985794fe12c7": [["bot"], " veut remplacer un événement du calendrier"],
   "692d264ec52d8516": [
-    "Yunoo ne peut pas montrer de quel événement il s’agit, et ce que cette carte ne liste pas peut en être effacé. Regarde-le dans ",
+    "Yunoo ne peut pas montrer de quel événement il s’agit, et ce que cette carte ne liste pas peut en être effacé. Regardez-le dans ",
     ["app"],
     " avant de répondre."
   ],
   "dd43de4a05f2a904": [["bot"], " veut supprimer un événement du calendrier"],
   "c4a73b015afcdd73": [["bot"], " veut supprimer un message"],
   "de0a64b5b79b82c6": [
-    "Yunoo ne peut pas montrer de quel message il s’agit. Regarde-le dans ",
+    "Yunoo ne peut pas montrer de quel message il s’agit. Regardez-le dans ",
     ["app"],
     " avant de répondre."
   ],
