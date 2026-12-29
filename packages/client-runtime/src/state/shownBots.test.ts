@@ -17,12 +17,16 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 
+import * as ConnectionDriver from "../connection/driver.ts";
+import { isEnvironmentAccessEnded, setEnvironmentAccessEnded } from "../connection/endedAccess.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
+  BearerConnectionTarget,
   ConnectionBlockedError,
+  ConnectionTransientError,
   type PreparedConnection,
   PrimaryConnectionTarget,
   type SupervisorConnectionState,
@@ -32,6 +36,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { createBotEnvironmentAtoms } from "./bots.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
+import { environmentConnectionAtom } from "./runtime.ts";
 import { createShownBotsAtomFamily } from "./shownBots.ts";
 
 const ONE = EnvironmentId.make("one");
@@ -123,6 +128,8 @@ const launch = Effect.fn("ShownBotsTest.launch")(function* (rows: Map<string, st
   );
   registry.mount(shownBots(ONE));
   registry.mount(shownBots(TWO));
+  const connection = environmentConnectionAtom(runtime, ONE);
+  registry.mount(connection);
   const read = (environmentId = ONE) => {
     const shown = registry.get(shownBots(environmentId));
     return { ...shown, bots: shown.bots?.map((entry) => entry.name) ?? null };
@@ -131,6 +138,7 @@ const launch = Effect.fn("ShownBotsTest.launch")(function* (rows: Map<string, st
     SubscriptionRef.update(state, (current) => ({ ...current, ...next }));
   return {
     read,
+    phase: () => AsyncResult.getOrElse(registry.get(connection), () => null)?.[0].phase,
     lists,
     layouts,
     setPhase,
@@ -223,18 +231,47 @@ it.live("says there is no bot only once the server did", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("hides and erases the kept bots when the server refuses this device", () =>
-  Effect.gen(function* () {
-    const rows = yield* kept();
-    const app = yield* launch(rows);
-    yield* app.until(() => expect(app.read().bots).not.toBeNull());
-    yield* app.setPhase({
-      phase: "blocked",
-      lastFailure: new ConnectionBlockedError({ reason: "authentication", detail: "revoked" }),
-    });
-    yield* app.until(() => expect(app.read()).toMatchObject({ bots: null, failed: true }));
-    yield* app.until(() => expect([...rows.values()]).toEqual(["null", "null"]));
-  }).pipe(Effect.scoped),
+/** One address refuses a credential it does not know; the other, whose access is good, is silent. */
+const refusedByOneOfTwoAddresses = (reason: "authentication" | "permission") => {
+  const address = (connectionId: string) =>
+    new BearerConnectionTarget({ environmentId: ONE, label: "One", connectionId });
+  const refusing = address("bearer:lan");
+  return ConnectionDriver.connectOverRoutes(
+    {
+      target: address("bearer:tailnet"),
+      profile: Option.none(),
+      enabled: true,
+      alternateRoutes: [{ target: refusing, profile: Option.none() }],
+    },
+    (route) => Effect.succeed(route.target === refusing ? "answered" : "silent"),
+    (route) =>
+      Effect.fail(
+        route.target === refusing
+          ? new ConnectionBlockedError({ reason, hop: "server", detail: "Unknown credential." })
+          : new ConnectionTransientError({ reason: "transport", detail: "Timed out." }),
+      ),
+  ).pipe(Effect.scoped, Effect.flip);
+};
+
+it.live.each(["authentication", "permission"] as const)(
+  "still shows and keeps the bots of a machine that is only blocked (%s)",
+  (reason) =>
+    Effect.gen(function* () {
+      const rows = yield* kept();
+      const saved = new Map(rows);
+      const app = yield* launch(rows);
+      yield* app.until(() => expect(app.read().bots).toEqual(["ada", "bob"]));
+      const lastFailure = yield* refusedByOneOfTwoAddresses(reason);
+      expect(lastFailure).toMatchObject({ _tag: "ConnectionBlockedError", reason });
+      yield* app.setPhase({ phase: "blocked", lastFailure });
+      yield* app.until(() => expect(app.phase()).toBe("blocked"));
+      expect(isEnvironmentAccessEnded(ONE)).toBe(false);
+      expect(app.read()).toMatchObject({ bots: ["ada", "bob"], kept: true, live: false });
+      // The next launch has them too.
+      const next = yield* launch(rows);
+      yield* next.until(() => expect(next.read().bots).toEqual(["ada", "bob"]));
+      expect(rows).toEqual(saved);
+    }).pipe(Effect.scoped),
 );
 
 it.live("hides and erases the kept bots when the app is signed out", () =>
@@ -247,14 +284,62 @@ it.live("hides and erases the kept bots when the app is signed out", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("hides and erases the kept bots when this device may no longer read them", () =>
+it.live("hides the kept bots, and erases none, when this device may no longer read them", () =>
   Effect.gen(function* () {
     const rows = yield* kept();
+    const saved = new Map(rows);
     const app = yield* launch(rows);
     yield* app.until(() => expect(app.read().bots).not.toBeNull());
     yield* app.connect;
     yield* Queue.fail(app.lists, denied);
     yield* app.until(() => expect(app.read()).toMatchObject({ bots: null, failed: true }));
-    yield* app.until(() => expect([...rows.values()]).toEqual(["null", "null"]));
+    const next = yield* launch(rows);
+    yield* next.until(() => expect(next.read().bots).toEqual(["ada", "bob"]));
+    expect(rows).toEqual(saved);
+  }).pipe(Effect.scoped),
+);
+
+it.live("hides the bots of an ended access, whatever error is shown, and keeps none again", () =>
+  Effect.gen(function* () {
+    const rows = yield* kept();
+    const app = yield* launch(rows);
+    yield* app.connect;
+    yield* Queue.offer(app.lists, snapshot(bot("ada")));
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: ["ada"], kept: false }));
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => setEnvironmentAccessEnded(ONE, true)),
+      () => Effect.sync(() => setEnvironmentAccessEnded(ONE, false)),
+    );
+    rows.clear();
+    yield* app.setPhase({
+      phase: "blocked",
+      lastFailure: new ConnectionBlockedError({ reason: "unsupported", detail: "too old" }),
+    });
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: null, failed: true }));
+    // A list still on its way when the access ended.
+    yield* Queue.offer(app.lists, snapshot(bot("ada"), bot("bob")));
+    yield* app.until(() => expect(Queue.sizeUnsafe(app.lists)).toBe(0));
+    yield* Effect.yieldNow;
+    expect(app.read().bots).toBeNull();
+    expect(rows.size).toBe(0);
+
+    // Paired again: what was kept before stays gone until the server sends its list.
+    setEnvironmentAccessEnded(ONE, false);
+    yield* app.setPhase({ phase: "connected", lastFailure: null });
+    yield* Queue.offer(app.lists, snapshot(bot("eve")));
+    yield* Queue.offer(app.layouts, order("eve"));
+    yield* app.until(() => expect(app.read().bots).toEqual(["eve"]));
+  }).pipe(Effect.scoped),
+);
+
+it.live("keeps the last bots of a machine that went away", () =>
+  Effect.gen(function* () {
+    const app = yield* launch(yield* kept());
+    yield* app.connect;
+    yield* Queue.offer(app.lists, snapshot(bot("ada")));
+    yield* app.until(() => expect(app.read().kept).toBe(false));
+    yield* app.setPhase({ phase: "offline" });
+    yield* app.until(() => expect(app.read()).toMatchObject({ bots: ["ada"], live: false }));
   }).pipe(Effect.scoped),
 );

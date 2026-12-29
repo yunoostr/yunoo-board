@@ -514,21 +514,28 @@ describe("Automations", () => {
   );
 });
 
-it("names once each bot of this server that its steps wake", () => {
+it("names once each bot its steps wake, and those of this server apart", () => {
   const bot = (id: string, extra = {}) => ({ id, title: "", type: "bot" as const, ...extra });
   const shown = Automations.shownOf({
     ...LINEAR,
     steps: [
       ...LINEAR.steps,
+      // The same name may be another bot on a linked machine.
+      bot("far", { bot: "hugo", environment: "laptop" }),
       { id: "send", title: "", type: "prompt", prompt: "Report", bot: "hugo" },
       { id: "plain", title: "", type: "prompt", prompt: "Report" },
       bot("review", { bot: "lea" }),
       bot("again", { bot: "hugo" }),
       bot("not chosen"),
-      // The same name may be another bot on a linked machine.
-      bot("far", { bot: "far", environment: "laptop" }),
+      bot("far again", { bot: "hugo", environment: "laptop" }),
     ],
   });
   assert.deepStrictEqual(shown.bots, ["hugo", "lea"]);
+  assert.deepStrictEqual(shown.stepBots, [
+    { bot: "hugo", environment: "laptop" },
+    { bot: "hugo" },
+    { bot: "lea" },
+  ]);
+  assert.deepStrictEqual(Automations.shownOf(LINEAR).stepBots, []);
   assert.deepStrictEqual(Automations.shownOf(LINEAR).bots, []);
 });

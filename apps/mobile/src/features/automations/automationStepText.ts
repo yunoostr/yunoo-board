@@ -7,11 +7,11 @@ import {
   type AutomationTryResult,
   type AutomationTryStep,
   type AutomationValue,
-  type Bot,
   type EnvironmentId,
   isAutomationTextPart,
 } from "@yunoo/contracts";
 import { findProjectByPath } from "@yunoo/client-runtime/state/projects";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { isWindowsDrivePath } from "@yunoo/shared/path";
 import { useAtomValue } from "@effect/atom-react";
 import { part, plural, useGT } from "gt-react-native";
@@ -28,7 +28,7 @@ export interface StepBots {
   readonly environmentId: EnvironmentId;
   readonly machines: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
-    readonly bots: ReadonlyArray<Bot> | null;
+    readonly bots: ReadonlyArray<ShownBot> | null;
     /** Kept from before, until the server sends its bots again. */
     readonly fromCache: boolean;
   }>;

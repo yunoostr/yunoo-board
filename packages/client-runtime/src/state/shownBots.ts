@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import type { SupervisorConnectionState } from "../connection/model.ts";
+import { emptyWhileAccessEnded } from "../connection/endedAccess.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { isAuthorizationFailure } from "../rpc/client.ts";
@@ -79,9 +79,15 @@ export interface ShownBots {
 const NOTHING: ShownBots = { bots: null, layout: null, kept: false, live: false, failed: false };
 const FAILED: ShownBots = { ...NOTHING, failed: true };
 
-const accessRefused = (state: SupervisorConnectionState | undefined) =>
-  state?.phase === "blocked" &&
-  (state.lastFailure?.reason === "authentication" || state.lastFailure?.reason === "permission");
+// Not read from the connection: the error a blocked one shows can be another address's.
+const accessEnded = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    Stream.concat(Stream.succeed(false), Stream.never).pipe(
+      emptyWhileAccessEnded(environmentId, true),
+    ),
+    { initialValue: false },
+  ),
+);
 
 type Target = { readonly environmentId: EnvironmentId; readonly input: Record<string, never> };
 
@@ -98,26 +104,23 @@ export function createShownBotsAtomFamily<R, E, E1, E2>(
   /** The app's own sign-in, which no connection reports: a socket refused without one just fails. */
   signedOut: (environmentId: EnvironmentId) => Atom.Atom<boolean>,
 ) {
-  const phase = Atom.family((environmentId: EnvironmentId) =>
+  const connected = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
-      const state = AsyncResult.getOrElse(
-        get(environmentConnectionAtom(runtime, environmentId)),
-        () => null,
-      )?.[0];
-      return accessRefused(state) ? "refused" : state?.phase === "connected" ? "open" : "closed";
+      const connection = get(environmentConnectionAtom(runtime, environmentId));
+      return AsyncResult.getOrElse(connection, () => null)?.[0].phase === "connected";
     }),
   );
-  // The device is signed out or refused, or only its reading of bots is.
-  const refused = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => {
-      if (get(signedOut(environmentId)) || get(phase(environmentId)) === "refused") return true;
-      const list = get(subscriptions.list({ environmentId, input: {} }));
-      return AsyncResult.isFailure(list) && isAuthorizationFailure(list.cause);
-    }),
+  // Only this erases the kept bots. A refusal that can pass, of an address or of the list, does not.
+  const gone = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make(
+      (get) =>
+        get(signedOut(environmentId)) ||
+        AsyncResult.getOrElse(get(accessEnded(environmentId)), () => false),
+    ),
   );
   const kept = Atom.family((environmentId: EnvironmentId) =>
     runtime.atom((get) =>
-      get(refused(environmentId))
+      get(gone(environmentId))
         ? Effect.all([
             keptList.save(environmentId, LIST_KEY, null),
             keptLayout.save(environmentId, LAYOUT_KEY, null),
@@ -134,8 +137,10 @@ export function createShownBotsAtomFamily<R, E, E1, E2>(
   return Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get): ShownBots => {
       const known = AsyncResult.getOrElse(get(kept(environmentId)), () => null);
-      if (get(refused(environmentId))) return FAILED;
+      if (get(gone(environmentId))) return FAILED;
       const list = get(subscriptions.list({ environmentId, input: {} }));
+      // This device may not read the bots, for now at least: hidden, but still kept.
+      if (AsyncResult.isFailure(list) && isAuthorizationFailure(list.cause)) return FAILED;
       const layout = get(subscriptions.layout({ environmentId, input: {} }));
       const listed = AsyncResult.getOrElse(list, () => null);
       if (listed === null && AsyncResult.isFailure(list)) return FAILED;
@@ -149,7 +154,7 @@ export function createShownBotsAtomFamily<R, E, E1, E2>(
         bots,
         layout: order,
         kept: listed === null,
-        live: get(phase(environmentId)) === "open" && listed !== null && ordered !== null,
+        live: get(connected(environmentId)) && listed !== null && ordered !== null,
         failed: false,
       };
     }).pipe(

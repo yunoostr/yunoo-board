@@ -203,8 +203,12 @@ export interface WorkflowRunGroups {
 }
 
 // An agent of the run that waits for an answer in its thread.
-const asksInThread = (run: WorkflowRunNode["run"]) =>
+export const asksInThread = (run: { readonly status: string; readonly detail: string | null }) =>
   run.status === "waiting" && (run.detail?.startsWith("asks ") ?? false);
+
+/** Whether a step that failed holds the run until a person acts: it does not try again by itself. */
+export const isWorkflowRunBlocked = (run: Pick<WorkflowRun, "status" | "resumesAt">) =>
+  run.status === "paused" && run.resumesAt === null;
 
 const needsPerson = (node: WorkflowRunNode): boolean =>
   node.questions.length > 0 ||
@@ -343,6 +347,9 @@ export const workflowRunAbout = ({ subject, title, workflow }: WorkflowRun): str
   return subject === undefined || subject.title === "" ? null : subject.title;
 };
 
+const callOf = ({ questions, run }: WorkflowRunNode) =>
+  questions.length > 0 || asksInThread(run) ? "input" : isWorkflowRunBlocked(run) ? "failed" : null;
+
 /** A workflow written in code, as one line among the automations. */
 export interface CodeWorkflow {
   readonly workflow: WorkflowSummary;
@@ -350,6 +357,11 @@ export interface CodeWorkflow {
   readonly latest: WorkflowRunNode | null;
   /** The latest of its runs that a person has to act on, itself or a run below it. */
   readonly needsYou: WorkflowRunNode | null;
+  /**
+   * What its runs, or those below them, call a person for: an answer, or a step that failed. Not
+   * for a run that tries again by itself.
+   */
+  readonly calls: ReadonlyArray<"input" | "failed">;
   /** The list has runs of it, skipped ones alone included. */
   readonly hasRun: boolean;
   /** False once no file defines it: nothing starts it, and what is left are its runs. */
@@ -390,6 +402,7 @@ export function codeWorkflows(snapshot: WorkflowRunsSnapshot): ReadonlyArray<Cod
           own.filter(({ run }) => run.status !== "skipped" || run.parentRunId !== null),
         ),
         needsYou: newest(own.filter(needsPerson)),
+        calls: flattenWorkflowRunNodes(own).flatMap((node) => callOf(node) ?? []),
         hasRun: own.length > 0,
         isLoaded: loaded.has(workflow.name),
       };

@@ -5,7 +5,8 @@ import {
   isWaiting,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
-import type { Bot, BotMessage } from "@yunoo/contracts";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
+import type { BotMessage } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { botEnvironmentsAtom } from "../../state/bot-directory";
@@ -17,7 +18,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { botTaskList, botThreadGroupKey } from "./bot-page.logic";
 
 const NO_MAIL: ReadonlyArray<BotMessage> = [];
-const NO_BOTS: ReadonlyArray<Bot> = [];
+const NO_BOTS: ReadonlyArray<ShownBot> = [];
 const NO_CHOICES: Readonly<Record<string, boolean>> = {};
 
 /**

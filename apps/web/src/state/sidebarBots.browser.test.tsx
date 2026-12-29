@@ -16,9 +16,10 @@ vi.mock(import("@yunoo/client-runtime/state/shown-bots"), async (original) => {
   return { ...(await original()), createShownBotsAtomFamily: (() => family) as never };
 });
 
-import { useSidebarBots } from "./bots";
+import { botEnvironment, useKnownBots, useSidebarBots } from "./bots";
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import { environmentQueryDataAtom } from "./query";
 
 const bot = (id: string) => ({ id: BotId.make(id), name: id }) as Bot;
 const nothing: ShownBots = { bots: null, layout: null, kept: false, live: false, failed: false };
@@ -142,4 +143,37 @@ it("shows nothing of a machine that was turned off in the settings", async () =>
       server: { ...nothing, bots: [bot("ada")] },
     }),
   ).toEqual({ ...quiet, bots: [] });
+});
+
+function KnownProbe() {
+  const { entries, read: lists } = useKnownBots();
+  return <p>{JSON.stringify({ bots: entries.map(({ bot: { id } }) => id), read: lists })}</p>;
+}
+
+it("knows a deleted bot only from a machine whose own list is there", async () => {
+  shown.current = {
+    server: { ...nothing, bots: [], live: true },
+    laptop: { ...nothing, kept: true, bots: [bot("bob")] },
+  };
+  const listOf = (environmentId: EnvironmentId) =>
+    environmentQueryDataAtom(botEnvironment.list({ environmentId, input: {} }));
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [
+        environmentSummaries.environmentsAtom,
+        [machine(SERVER, "connected"), machine(LAPTOP, "connected")],
+      ],
+      [environmentSummaries.connectedEnvironmentIdsAtom, [SERVER, LAPTOP]],
+      [primaryEnvironmentIdAtom, SERVER],
+      // An empty list says that a bot is gone; one that did not come, or failed, says nothing.
+      [listOf(SERVER), []],
+      [listOf(LAPTOP), null],
+    ],
+  });
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <KnownProbe />
+    </RegistryContext>,
+  );
+  expect(JSON.parse(screen.container.textContent)).toEqual({ bots: ["bob"], read: ["server"] });
 });

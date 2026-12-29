@@ -9,9 +9,9 @@ import {
   withoutBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
 import { completeBotLayout } from "@yunoo/client-runtime/state/bots";
+import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { hasUnseenCompletion } from "@yunoo/client-runtime/state/thread-status";
 import {
-  type Bot,
   type BotGroupId,
   type BotId,
   type BotLayout,
@@ -27,7 +27,7 @@ export interface DirectoryEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   /** Null until the list arrived, from the server or from the cache of an earlier run. */
-  readonly bots: ReadonlyArray<Bot> | null;
+  readonly bots: ReadonlyArray<ShownBot> | null;
   /** Null until a layout arrived: the bots then keep the order they were made in. */
   readonly layout: BotLayout | null;
   /** The environment is not connected: its bots show what they last were. */
@@ -41,7 +41,7 @@ export interface DirectoryEnvironment {
 export interface DirectoryBot {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly bot: Bot;
+  readonly bot: ShownBot;
   readonly mood: BotMood;
   /** When `mood` lapses (epoch ms), or null; the reader re-reads the directory then. */
   readonly moodExpiresAt: number | null;
@@ -99,7 +99,7 @@ export function directoryBot(
     DirectoryEnvironment,
     "environmentId" | "label" | "offline" | "away" | "fromCache"
   >,
-  bot: Bot,
+  bot: ShownBot,
   shells: ReadonlyArray<BotThread>,
   now: number,
 ): DirectoryBot {
@@ -133,7 +133,7 @@ function directoryBlock(
   now: number,
 ): DirectoryBlock {
   const bots = environment.bots ?? [];
-  const byId = new Map<BotId, Bot>(bots.map((bot) => [bot.id, bot]));
+  const byId = new Map<BotId, ShownBot>(bots.map((bot) => [bot.id, bot]));
   const layout = completeBotLayout(bots, environment.layout ?? NO_LAYOUT);
   const entries = (ids: ReadonlyArray<BotId>) =>
     ids.flatMap((id) => {
