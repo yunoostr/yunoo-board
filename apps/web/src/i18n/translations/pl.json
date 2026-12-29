@@ -21860,7 +21860,7 @@
   "95afbf76479b6ceb": "Agenci łączą się z serwerami HTTP MCP przez Yunoo, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
-  "988ddba91e972876": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala połączyć Composio. Wciąż w budowie: nowych aplikacji nie można jeszcze stamtąd połączyć. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
+  "6ae92c50fe76f20d": "Pokazuje w Atelier aplikacje, których mogą używać Twoje boty, obok ich skilli, i pozwala łączyć je przez Composio. Wciąż w budowie. Po wyłączeniu boty tracą narzędzia aplikacji, a klucz Composio pozostaje zapisany.",
   "587287703ea1df84": "Aplikacje w Atelier",
   "812caeae93029258": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego Yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
@@ -26991,6 +26991,7 @@
   "4f28246a9b6ab1cd": "A także tworzenie, zmienianie, wysyłanie i usuwanie",
   "b87887f78a0ff8b4": "Odbierz",
   "5909f13f3ca851ea": "Nie można odczytać jego pliku: brak dostępu do czasu naprawy",
+  "5cf6311742b2c683": "Zaloguj się na to samo konto: boty zachowają dostęp.",
   "1b1515bee7b9b9fd": "To konto wymaga ponownego zalogowania: do tego czasu żaden bot nie może go używać.",
   "7f10f258730cb2e6": "To konto zostało odłączone: żaden bot nie może go używać.",
   "44e00ea6bb6adace": [
@@ -27094,6 +27095,28 @@
   "d9bbae9c095891a3": "Sprawdź połączenie",
   "fc761c897452637a": "Co mogą robić Twoje boty",
   "62c129c37a743b9e": "Zapis",
+  "3af18e4767c8b47e": "Co Twoje boty będą mogły robić",
+  "a270238312017011": [
+    "Połączenie z ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wymaga własnej aplikacji utworzonej w ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ". Yunoo jeszcze tego nie potrafi."
+  ],
+  "56a3cbd075436cae": [
+    "Yunoo nie potrafi jeszcze połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": ta aplikacja nie używa strony logowania."
+  ],
   "cab64f000d35c834": "Z poziomem Odczyt Twoje boty szukają i czytają, niczego nie zmieniając. Z poziomem Odczyt i zapis także tworzą, zmieniają, wysyłają i usuwają. Bot bez pełnego dostępu nadal pyta Cię przed każdym zapisem.",
   "012373527df0cce5": [
     "Yunoo samo łączy się z ",
@@ -27126,8 +27149,77 @@
   "ddf5806c85f90128": "Niektóre aplikacje mogą się nie pojawiać, dopóki to nie zostanie naprawione.",
   "2f4b6c75c17eaf79": "Wczytywanie aplikacji…",
   "ef86ca0fbfcce9d5": ["Nie ma tu aplikacji o nazwie ", { "i": 1, "v": "v" }, "."],
+  "1169c7b1e8bea9b6": "Rozłącz…",
+  "321aabe084aaaa04": ["Rozłącz ", ["name"], "…"],
+  "7ffdac6a3cb79f02": "Dokończ w przeglądarce",
+  "fc73a1b7a81a0aa6": "Sprawdzanie w Composio, czy logowanie zostało ukończone",
+  "a93f44f6e6fec7c9": "Otwórz ponownie",
+  "fc1a663e4e087467": "Nie udało się anulować logowania. Spróbuj ponownie.",
+  "a51671349f12b007": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie połączone, a żaden bot go nie otrzyma.",
+  "45195b8a23b1ce46": "Anulowano, ale Composio nie odpowiedziało: jeśli mimo to dokończysz w przeglądarce, konto zostanie ponownie połączone.",
+  "415e00ff5ca3e018": "Logowanie nie zostało ukończone. Możesz zacząć od nowa.",
+  "7ed04d6efc9ffa8c": [
+    "Composio nie udało się połączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Możesz zacząć od nowa."
+  ],
+  "068e9c7ab3731e51": [
+    "Połącz ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a2449bcecc69d8": "Dodaj konto",
+  "ff36948237583c00": "Ustawienia Composio",
   "1eb7a1558fd1087c": "Osiągnięto limit Composio: ta lista może być nieaktualna.",
   "324157100f7c34d8": "Composio nie odpowiada: ta lista może być nieaktualna.",
+  "3d546027d4f0d69c": "Boty używające tego konta się zmieniły. Sprawdź je ponownie przed potwierdzeniem.",
+  "4154e8499dba3920": "Żaden bot nie używa tego konta.",
+  "1a04dbd673096ad6": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["names"], " tracą dostęp do tego konta."],
+        "many": [["names"], " tracą dostęp do tego konta."],
+        "one": [["names"], " traci dostęp do tego konta."],
+        "other": [["names"], " tracą dostęp do tego konta."]
+      }
+    ]
+  ],
+  "d5fc1a05b5569b26": [
+    "Rozłączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "b7e8dde201437e0f": [
+    "Rozłączyć ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "?"
+  ],
+  "5e78129986697905": [
+    "Yunoo usuwa połączenie w Composio. ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " może nadal pokazywać Composio wśród dozwolonych usług: możesz je tam usunąć."
+  ],
   "e38e344d3e6c2a50": "Wiadomości i e-mail",
   "db4e678f89a1d5d1": "Dokumenty i pliki",
   "d938f3fa5039d3b3": "Sprzedaż i klienci",
@@ -27136,8 +27228,14 @@
   "af4c0f3e47267303": "Kalendarz",
   "f5a6bc04a682471b": "AI i agenci",
   "ecb107d506998f40": "Automatyzacje",
-  "5b811fe10c8da6b8": "Jeszcze niedostępne",
-  "1f9e6d36e77cde0e": "Łączenie aplikacji z poziomu Atelier jest jeszcze w budowie.",
+  "689baf309a6fc45a": "Strona logowania się nie otworzyła",
+  "6573eecc76e8bb7a": "Przeglądarka mogła ją zablokować. Użyj opcji „Otwórz ponownie” na stronie aplikacji.",
+  "a89d430ac7d6ed44": ["Nie połączono ", ["name"]],
+  "a9a3c898a288427d": "Logowanie było już ukończone",
+  "439df7b1891176f0": "Konto jest połączone i żaden bot go nie ma.",
+  "1a9e42f5c5cf1962": "Konto jest znów połączone, a boty zachowały dostęp.",
+  "cc44173ff59dec0f": "Aplikacje są wyłączone na tym komputerze.",
+  "c56c3389a69caa51": ["Yunoo nie potrafi jeszcze połączyć ", ["name"], "."],
   "d7c606d24d4c2c54": "Twoje zgłoszenia: czytanie, tworzenie, komentowanie",
   "62bde3cb0ea09086": "Twoje repozytoria, pull requesty i zgłoszenia",
   "54148eccb9b2ae8a": "Zgłoszenia Twoich zespołów",
@@ -27159,6 +27257,13 @@
   "8aca781c3e4660eb": "Czytanie i publikowanie postów",
   "adad8a8238f9841d": "Aplikacje są wyłączone na tym komputerze: botowi można tylko odebrać dostęp.",
   "dc3d97447a13e235": "To konto nie jest już połączone.",
+  "d292311e2f4117b3": "Composio nie jest połączone na tym komputerze.",
+  "c26a8ece39c8f3ac": "Composio nie akceptuje Twojego klucza.",
+  "d5dc8348d3b985ee": "Twojemu kluczowi Composio brakuje uprawnienia.",
+  "6b04156c1d459bb5": "Osiągnięto limit Composio. Spróbuj ponownie później.",
+  "f0fcc9efd9f34a06": "Composio nie odpowiada. Spróbuj ponownie.",
+  "a684f31fec6cbb72": "Połączenie zostało przerwane: sprawdź swoje konta, zanim spróbujesz ponownie.",
+  "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "4b35574a296d8848": "Ten bot już nie istnieje albo nie można odczytać jego pliku.",
   "ab34f53be408bacc": "Composio nie odpowiada, więc niczego nie przyznano. Spróbuj ponownie.",
   "22d04c5f5cde5529": "Połączenie zostało przerwane: sprawdź, co mają Twoje boty.",

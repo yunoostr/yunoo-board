@@ -1,0 +1,338 @@
+import {
+  type AppAccountBot,
+  type AppCancelSignInResult,
+  AppConnectionError,
+  type AppDisconnectInput,
+  type AppDisconnectResult,
+  type AppSignIn,
+  type AppSignInInput,
+} from "@yunoo/contracts";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+
+import * as ServerSettings from "../serverSettings.ts";
+import { botsOf, problemOf } from "./AtelierApps.ts";
+import * as BotAppAccess from "./BotAppAccess.ts";
+import * as ComposioClient from "./ComposioClient.ts";
+
+// While someone is in their browser, then for what Composio has not answered about.
+const POLL = Duration.seconds(2);
+const RETRY = Duration.minutes(1);
+// A sign-in Composio never answers about is given up on after this.
+const FORGET_AFTER = Duration.days(3);
+// How long the person who cancels waits to know whether it was in time.
+const CANCEL_WAIT = Duration.seconds(5);
+// How long the end of a sign-in stays known, for a device that was not looking.
+const OVER_SHOWN = Duration.minutes(10);
+
+type Pending = ComposioClient.PendingSignIn;
+type Over = "connected" | "unfinished" | "failed";
+
+/**
+ * Connects accounts and disconnects them. The server follows each sign-in until Composio says how
+ * it ended, whoever is looking: every device sees the same one, and a restart goes on with it.
+ */
+export class AppSignIns extends Context.Service<
+  AppSignIns,
+  {
+    /** The sign-ins now, then again at each change. */
+    readonly all: Stream.Stream<ReadonlyArray<AppSignIn>>;
+    /**
+     * Starts one, or answers with the one waiting for the same account. No bot gets a right on a
+     * new account. One that `replaces` another hands it that one's bots, then deletes that one.
+     */
+    readonly start: (input: AppSignInInput) => Effect.Effect<AppSignIn, AppConnectionError>;
+    /** Gives up on one. An account connected by then stays, as it would have without this. */
+    readonly cancel: (id: string) => Effect.Effect<AppCancelSignInResult>;
+    /** Deletes an account at Composio, then its bots' rights, once the person knows which bots. */
+    readonly disconnect: (
+      input: AppDisconnectInput,
+    ) => Effect.Effect<AppDisconnectResult, AppConnectionError>;
+  }
+>()("yunoo/composio/AppSignIns") {}
+
+const refuse = (reason: AppConnectionError["reason"]) => new AppConnectionError({ reason });
+// Only the reason leaves the server: the error's cause can hold the request, and that one the key.
+const fromComposio = (error: ComposioClient.ComposioError) =>
+  error.reason === "not-connectable"
+    ? refuse("not-connectable")
+    : error.reason === "not-ours" || error.reason === "not-found"
+      ? refuse("unknown-account")
+      : refuse(problemOf(error));
+
+const make = Effect.gen(function* () {
+  const composio = yield* ComposioClient.ComposioClient;
+  const access = yield* BotAppAccess.BotAppAccess;
+  const settings = yield* ServerSettings.ServerSettingsService;
+
+  const over = new Map<string, { readonly at: number; readonly signIn: AppSignIn }>();
+  const shown = yield* SubscriptionRef.make<ReadonlyArray<AppSignIn>>([]);
+  // One slot: any number of starts and cancellations ask for a single pass.
+  const wakes = yield* Queue.sliding<void>(1);
+
+  const find = (id: string) =>
+    Effect.map(composio.pending, (list) => list.find((entry) => entry.accountId === id));
+  const isLive = (entry: Pending, now: number) =>
+    entry.done !== true && entry.canceled !== true && entry.expiresAt > now;
+  const shownOf = (entry: Pending, now: number): ReadonlyArray<AppSignIn> => {
+    // Left by a version that had no screen for it, given up on, or already said to be over.
+    if (entry.app === undefined || entry.url === undefined) return [];
+    if (entry.canceled === true || entry.done === true) return [];
+    const base = {
+      id: entry.accountId,
+      app: entry.app,
+      ...(entry.replaces === undefined ? {} : { replaces: entry.replaces }),
+    };
+    return [
+      isLive(entry, now)
+        ? { ...base, state: "waiting", url: entry.url }
+        : { ...base, state: "unanswered" },
+    ];
+  };
+
+  const publish = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    for (const [id, { at }] of over) {
+      if (now - at > Duration.toMillis(OVER_SHOWN)) over.delete(id);
+    }
+    const list = [
+      ...(yield* composio.pending).flatMap((entry) => shownOf(entry, now)),
+      ...[...over.values()].map(({ signIn }) => signIn),
+    ];
+    const last = yield* SubscriptionRef.get(shown);
+    const isNew = (signIn: AppSignIn, index: number) =>
+      last[index]?.id !== signIn.id || last[index].state !== signIn.state;
+    if (list.length !== last.length || list.some(isNew)) yield* SubscriptionRef.set(shown, list);
+  });
+
+  /** Says how a sign-in ended, in place of what an earlier one for the same account said. */
+  const end = Effect.fn("AppSignIns.end")(function* (entry: Pending, state: Over) {
+    if (entry.app !== undefined) {
+      forgetOver(entry.app, entry.replaces);
+      over.set(entry.accountId, {
+        at: yield* Clock.currentTimeMillis,
+        signIn: {
+          id: entry.accountId,
+          app: entry.app,
+          ...(entry.replaces === undefined ? {} : { replaces: entry.replaces }),
+          state,
+        },
+      });
+    }
+  });
+  const forgetOver = (app: string, replaces: string | undefined) => {
+    for (const [id, { signIn }] of over) {
+      if (signIn.app === app && signIn.replaces === replaces) over.delete(id);
+    }
+  };
+
+  /** The end of a connected one: the account it replaces goes, then the sign-in is forgotten. */
+  const finish = Effect.fn("AppSignIns.finish")(function* (entry: Pending) {
+    if (entry.replaces !== undefined) {
+      yield* composio.disconnect(entry.replaces).pipe(
+        // Not one of ours any more: nothing left to delete.
+        Effect.catchIf(
+          (error) => error.reason === "not-ours",
+          () => Effect.void,
+        ),
+      );
+    }
+    yield* composio.forgetPending(entry.accountId);
+  });
+
+  const connected = Effect.fn("AppSignIns.connected")(function* (
+    entry: Pending,
+    account: ComposioClient.ComposioAccount,
+  ) {
+    // Each step can be done again: a server that stops in between takes them from the start.
+    if (entry.replaces !== undefined) yield* access.move(entry.replaces, account.id);
+    yield* composio.settlePending(account);
+    yield* end(entry, "connected");
+    yield* publish;
+  }, Effect.uninterruptible);
+
+  const locks = new Map<string, Semaphore.Semaphore>();
+  /** Asks Composio where a sign-in stands and acts on it. Fails, changing nothing, with no answer. */
+  const step = Effect.fn("AppSignIns.step")(function* (id: string) {
+    const lock = locks.get(id) ?? (yield* Semaphore.make(1));
+    if (!locks.has(id)) locks.set(id, lock);
+    yield* lock.withPermits(1)(
+      Effect.gen(function* () {
+        const first = yield* find(id);
+        if (first === undefined) return;
+        if (first.done === true) return yield* finish(first);
+        const account = yield* composio.look(id);
+        // Read again: it may have been given up on while Composio answered.
+        const entry = (yield* find(id)) ?? first;
+        if (Option.isSome(account) && account.value.status === "connected") {
+          yield* connected(entry, account.value);
+          return yield* finish(entry);
+        }
+        const live = isLive(entry, yield* Clock.currentTimeMillis);
+        const pending = Option.isSome(account) && account.value.status === "connecting";
+        if (pending && live) return;
+        if (Option.isSome(account)) {
+          yield* composio.disconnect(id).pipe(
+            Effect.catchIf(
+              (error) => error.reason === "not-ours",
+              () => Effect.void,
+            ),
+          );
+        }
+        yield* composio.forgetPending(id);
+        // A sign-in Composio dropped on its own once its link was over was not finished either.
+        if (entry.canceled !== true) {
+          yield* end(entry, pending || (Option.isNone(account) && !live) ? "unfinished" : "failed");
+        }
+      }),
+    );
+    if ((yield* find(id)) === undefined) locks.delete(id);
+  });
+
+  const tried = new Map<string, number>();
+  /** Looks at every sign-in that is due, and answers how long until the next one is. */
+  const pass = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const due = (yield* composio.pending).filter(
+      (entry) =>
+        isLive(entry, now) ||
+        now - (tried.get(entry.accountId) ?? -Infinity) >= Duration.toMillis(RETRY),
+    );
+    yield* Effect.forEach(
+      due,
+      (entry) => {
+        if (!isLive(entry, now)) tried.set(entry.accountId, now);
+        return step(entry.accountId).pipe(
+          Effect.catchTags({
+            // Whatever the reason, the person may still finish in their browser.
+            ComposioError: () =>
+              now - entry.expiresAt > Duration.toMillis(FORGET_AFTER)
+                ? composio.forgetPending(entry.accountId)
+                : Effect.void,
+            BotAppAccessError: (cause) =>
+              Effect.logWarning("Could not hand an account's bots to the one replacing it.", {
+                cause,
+              }),
+          }),
+        );
+      },
+      { concurrency: "unbounded", discard: true },
+    );
+    yield* publish;
+    const left = yield* composio.pending;
+    for (const id of tried.keys()) {
+      if (!left.some((entry) => entry.accountId === id)) tried.delete(id);
+    }
+    const after = yield* Clock.currentTimeMillis;
+    return left.some((entry) => isLive(entry, after))
+      ? Option.some(POLL)
+      : left.length > 0 || over.size > 0
+        ? Option.some(RETRY)
+        : Option.none<Duration.Duration>();
+  });
+  yield* publish;
+  yield* pass.pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Queue.take(wakes),
+        onSome: (wait) => Queue.take(wakes).pipe(Effect.timeoutOption(wait), Effect.asVoid),
+      }),
+    ),
+    Effect.tapCause((cause) => Effect.logWarning("Following app sign-ins failed.", { cause })),
+    Effect.catchCause(() => Effect.sleep(RETRY)),
+    Effect.forever,
+    Effect.forkScoped,
+  );
+
+  // Two starts at once are one: the second finds the first one waiting.
+  const starting = yield* Semaphore.make(1);
+  const start = Effect.fn("AppSignIns.start")(
+    function* ({ app, replaces }: AppSignInInput) {
+      const { appsEnabled } = yield* settings.getSettings.pipe(
+        Effect.mapError(() => refuse("storage")),
+      );
+      if (!appsEnabled) return yield* refuse("off");
+      const now = yield* Clock.currentTimeMillis;
+      const pending = yield* composio.pending;
+      const waiting = pending
+        .filter((entry) => entry.app === app && entry.replaces === replaces)
+        .flatMap((entry) => shownOf(entry, now))
+        .find((signIn) => signIn.state === "waiting");
+      if (waiting !== undefined) return waiting;
+      if (
+        replaces !== undefined &&
+        pending.some((entry) => entry.done === true && entry.replaces === replaces)
+      ) {
+        return yield* refuse("unknown-account");
+      }
+      const entry = yield* composio.connect(app, replaces).pipe(Effect.mapError(fromComposio));
+      forgetOver(app, replaces);
+      yield* publish;
+      yield* Queue.offer(wakes, undefined);
+      const signIn = shownOf(entry, now)[0];
+      return signIn ?? (yield* refuse("unavailable"));
+    },
+    // A person whose connection drops finds the sign-in again on any device.
+    Effect.uninterruptible,
+    starting.withPermits(1),
+  );
+
+  const cancel = Effect.fn("AppSignIns.cancel")(function* (id: string) {
+    const isConnected = () => over.get(id)?.signIn.state === "connected";
+    const entry = yield* find(id);
+    if (entry !== undefined && entry.done !== true) {
+      yield* composio.cancelPending(id);
+      yield* publish;
+      yield* step(id).pipe(Effect.timeoutOption(CANCEL_WAIT), Effect.ignore);
+      yield* publish;
+      yield* Queue.offer(wakes, undefined);
+    }
+    if (isConnected()) return "connected";
+    return (yield* find(id)) === undefined ? "canceled" : "unconfirmed";
+  });
+
+  const disconnect = Effect.fn("AppSignIns.disconnect")(function* (input: AppDisconnectInput) {
+    const { accountId, confirmedBots } = input;
+    /** The account's bots, when the person was not told about one of them. */
+    const untold = access.all.pipe(
+      Effect.map((rights): ReadonlyArray<AppAccountBot> => botsOf(rights, accountId)),
+      Effect.map((bots) =>
+        bots.some((bot) => !confirmedBots.includes(bot.id)) ? Option.some(bots) : Option.none(),
+      ),
+      Effect.mapError(() => refuse("storage")),
+    );
+    const before = yield* untold;
+    if (Option.isSome(before)) return { _tag: "confirm" as const, bots: before.value };
+    // Signing in again to an account that goes away makes no sense: that sign-in goes first.
+    for (const entry of yield* composio.pending) {
+      if (entry.replaces !== accountId) continue;
+      if (entry.done === true || (yield* cancel(entry.accountId)) === "connected") {
+        return yield* refuse("unknown-account");
+      }
+    }
+    // Canceling may have waited on Composio: a bot may have been given the account meanwhile.
+    const now = yield* untold;
+    if (Option.isSome(now)) return { _tag: "confirm" as const, bots: now.value };
+    yield* composio.disconnect(accountId).pipe(
+      Effect.mapError(fromComposio),
+      Effect.andThen(
+        // A right left on an account that is gone opens nothing.
+        access.forgetAccount(accountId).pipe(Effect.ignore({ log: true })),
+      ),
+      Effect.uninterruptible,
+    );
+    return { _tag: "disconnected" as const };
+  });
+
+  return AppSignIns.of({ all: SubscriptionRef.changes(shown), start, cancel, disconnect });
+});
+
+export const layer = Layer.effect(AppSignIns, make);

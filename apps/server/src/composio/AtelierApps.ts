@@ -44,7 +44,7 @@ export class AtelierApps extends Context.Service<
   }
 >()("yunoo/composio/AtelierApps") {}
 
-const problemOf = (error: ComposioClient.ComposioError): AppsProblem => {
+export const problemOf = (error: ComposioClient.ComposioError): AppsProblem => {
   switch (error.reason) {
     case "no-key":
     case "rejected-key":
@@ -64,6 +64,15 @@ const shortDescription = (text: string) => {
   const space = cut.lastIndexOf(" ");
   return `${(space > DESCRIPTION_LENGTH / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, "")}…`;
 };
+
+export const botsOf = (rights: ReadonlyArray<BotAppAccess.AppRight>, accountId: string) =>
+  rights
+    .filter((right) => right.accountId === accountId)
+    .map((right): AppAccountBot => ({
+      id: right.botId,
+      access: right.access,
+      ...(right.waiting ? { waiting: true as const } : {}),
+    }));
 
 const STATUS = {
   connected: "connected",
@@ -91,6 +100,9 @@ const make = Effect.gen(function* () {
           description: shortDescription(app.description),
           categories: appCategories(app.categories),
           ...(app.connection === "own-app" ? { ownApp: true as const } : {}),
+          ...(app.connection === "key" || app.connection === "none"
+            ? { noSignIn: true as const }
+            : {}),
           ...(app.darkLogo ? { darkLogo: true as const } : {}),
         })),
     })),
@@ -99,15 +111,6 @@ const make = Effect.gen(function* () {
         Effect.succeed<AppsCatalog>({ apps: [], problem: problemOf(error) }),
     }),
   );
-
-  const botsOf = (rights: ReadonlyArray<BotAppAccess.AppRight>, accountId: string) =>
-    rights
-      .filter((right) => right.accountId === accountId)
-      .map((right): AppAccountBot => ({
-        id: right.botId,
-        access: right.access,
-        ...(right.waiting ? { waiting: true as const } : {}),
-      }));
 
   const rights = access.all.pipe(
     Effect.tapError((cause) =>

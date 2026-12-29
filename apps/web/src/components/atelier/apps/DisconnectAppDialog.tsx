@@ -1,0 +1,114 @@
+import type { AppAccount, AppAccountBot, EnvironmentId } from "@yunoo/contracts";
+import { part, plural, T, useGT, useLocale, Var } from "gt-react";
+import { useState } from "react";
+
+import { appEnvironment } from "~/state/apps";
+import { useBotsOf } from "~/state/bots";
+import { useAtomCommand } from "~/state/use-atom-command";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../ui/alert-dialog";
+import { Button } from "../../ui/button";
+import { useConnectionErrorText } from "./connectionErrorText";
+
+/** Names every bot that loses the account; the server refuses when it knows another one. */
+export function DisconnectAppDialog(props: {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly account: AppAccount;
+  readonly onChanged: () => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const errorText = useConnectionErrorText();
+  const disconnect = useAtomCommand(appEnvironment.disconnect, { reportFailure: false });
+  const known = useBotsOf(props.environmentId).bots;
+  const { account, name } = props;
+  const [bots, setBots] = useState<ReadonlyArray<AppAccountBot>>(account.bots);
+  const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    bots.map(({ id }) => known.find((bot) => bot.id === id)?.name ?? id),
+  );
+  const confirm = async () => {
+    setRunning(true);
+    setNotice(null);
+    const result = await disconnect({
+      environmentId: props.environmentId,
+      input: { accountId: account.id, confirmedBots: bots.map((bot) => bot.id) },
+    });
+    setRunning(false);
+    props.onChanged();
+    if (result._tag === "Failure") {
+      setNotice(errorText(result, name));
+    } else if (result.value._tag === "confirm") {
+      setBots(result.value.bots);
+      setNotice(
+        gt`The bots that use this account have changed. Read them again before confirming.`,
+      );
+    } else {
+      props.onClose();
+    }
+  };
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !running) props.onClose();
+      }}
+    >
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {account.label === null ? (
+              <T>
+                Disconnect <Var>{name}</Var>?
+              </T>
+            ) : (
+              <T>
+                Disconnect <Var>{account.label}</Var> from <Var>{name}</Var>?
+              </T>
+            )}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {bots.length === 0
+              ? gt`No bot uses this account.`
+              : gt`${plural(
+                  { count: bots.length },
+                  {
+                    one: part`${{ names }} loses access to this account.`,
+                    other: part`${{ names }} lose access to this account.`,
+                  },
+                )}`}
+          </AlertDialogDescription>
+          <p className="text-sm text-muted-foreground">
+            <T>
+              Yunoo deletes the connection at Composio. <Var>{name}</Var> may still list Composio
+              among the services you allowed: you can remove it there.
+            </T>
+          </p>
+          {notice === null ? null : (
+            <p role="alert" className="text-sm text-destructive-foreground">
+              {notice}
+            </p>
+          )}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button variant="outline" disabled={running} />}>
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button variant="destructive" disabled={running} onClick={() => void confirm()}>
+            <T>Disconnect</T>
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
+  );
+}

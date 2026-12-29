@@ -701,7 +701,12 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           onResume={(botDraft) => setAdding({ botDraft })}
         />
       )}
-      <AppEntryPoints environmentId={appsShown ? environmentId : null}>{body}</AppEntryPoints>
+      <AppEntryPoints
+        environmentId={appsShown ? environmentId : null}
+        refreshAccounts={apps.refreshAccounts}
+      >
+        {body}
+      </AppEntryPoints>
       {environmentId === null || adding === null ? null : adding === "github" ? (
         <SkillFromGithub
           environmentId={environmentId}

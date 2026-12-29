@@ -188,8 +188,18 @@ deletes only an account of this environment, read again just before, and never t
 a tracker Yunoo connects itself. The catalog, this environment's accounts and connections still
 pending are saved to `userdata/composio.json` (mode 600) under a hash of the key, so they show
 without network for that key only. The file is written one change at a time under a temporary
-name. A pending connection past its link is cleaned up every minute until Composio answers, after a
-restart too, and forgotten after three days without a working key.
+name.
+
+[`AppSignIns.ts`](../../apps/server/src/composio/AppSignIns.ts) connects and disconnects accounts,
+for whoever has the right to manage providers. The server follows each sign-in until Composio says
+how it ended, after a restart too, and every device sees the same one, so a second click or a second
+device finds it instead of starting another. A poll that fails changes nothing; past its link, a
+sign-in is asked about every minute, and forgotten after three days without an answer. The client
+opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A new account gives no
+bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
+bots' rights, then the old one is deleted. Canceling deletes an unfinished connection; an account
+connected before that stays, and the person is told. Disconnecting names the bots that lose the
+account, and the server refuses when it knows another one.
 
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
