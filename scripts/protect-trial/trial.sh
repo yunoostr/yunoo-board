@@ -120,7 +120,7 @@ launch yunoo-bot-abc-claude-11111111.scope setsid
 check "agent runs as yunoo-bots" "[ \"$(cat /tmp/agent-user)\" = yunoo-bots ]"
 check "chosen variable passes with the server's value" "[ \"$(cat /tmp/agent-foo)\" = bar ]"
 names=$(grep -vxE 'PWD|OLDPWD|SHLVL|_|XDG_RUNTIME_DIR|INVOCATION_ID' /tmp/agent-env | tr '\n' ' ')
-check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
+check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO GIT_CONFIG_SYSTEM HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
 check "agent has no terminal" "[ \"$(cat /tmp/agent-tty)\" = '?' ]"
 check "umask 002" "[ \"$(cat /tmp/agent-umask)\" = 0002 ]"
 check "secret value reaches the agent as a file" "[ \"$(cat /tmp/agent-file)\" = $secret ]"
@@ -326,7 +326,7 @@ home=/var/lib/yunoo-bots
 su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo claude-sign-in >$home/.claude/.credentials.json && echo codex-sign-in >$home/.codex/auth.json && echo t >$home/.git-credentials && ln -s /etc/shadow $home/.claude.json"
 # A link the account made must not lead the deletion to another file.
 mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
-su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
+su yunoo-bots -s /bin/sh -c "rm -rf $home/.config && ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner >/tmp/off.out
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
 check "off names the sign-in it could not remove" "grep -qx 'kept=$home/.config/gh/hosts.yml' /tmp/off.out && [ \"\$(grep -c '^kept=' /tmp/off.out)\" -eq 1 ]"

@@ -1,5 +1,7 @@
 import {
   AppAccessError,
+  AppConnectionError,
+  type AppOwnApp,
   type AppAccount,
   type AppAccounts,
   type AppActions,
@@ -15,6 +17,7 @@ import {
   EnvironmentId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as Redacted from "effect/Redacted";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -42,6 +45,9 @@ const state = vi.hoisted(() => ({
   signIns: [] as ReadonlyArray<unknown>,
   push: () => {},
   link: "https://connect.composio.dev/link/lk_fake",
+  /** What the person's own app takes, and why the next sign-in does not start. */
+  ownApp: null as unknown,
+  signInRefusal: null as string | null,
   canceled: "canceled" as string,
   disconnected: { _tag: "disconnected" } as unknown,
 }));
@@ -90,6 +96,10 @@ const sends = (signIns: ReadonlyArray<AppSignIn>) => {
 };
 const commands = {
   "sign-in": ({ app, replaces }: AppSignInInput) => {
+    if (state.signInRefusal !== null) {
+      const reason = state.signInRefusal as AppConnectionError["reason"];
+      return AsyncResult.failure(Cause.fail(new AppConnectionError({ reason })));
+    }
     const signIn: AppSignIn = {
       id: "ca_new",
       app,
@@ -184,6 +194,7 @@ vi.mock(import("~/state/apps"), async () => ({
     signIn: { label: "sign-in" },
     cancelSignIn: { label: "cancel-sign-in" },
     disconnect: { label: "disconnect" },
+    ownApp: await answers(() => state.ownApp),
     accounts: await answers(() => state.accounts),
     actions: await answers((): AppActions => ({
       read: [{ name: "GMAIL_FETCH_EMAILS", title: "Fetch emails" }],
@@ -218,6 +229,21 @@ const gmail = (id: string, more: Partial<AppAccount> = {}): AppAccount => ({
   bots: [],
   ...more,
 });
+const CALLBACK = "https://backend.composio.dev/api/v1/auth-apps/add";
+const ownApp = (ready = false): AppOwnApp => ({
+  fields: [
+    { name: "client_id", label: "Client ID" },
+    { name: "client_secret", label: "Client secret" },
+  ],
+  callbackUrl: CALLBACK,
+  ready,
+});
+/** What the last change sent, with its codes in clear. */
+const sentCodes = () => {
+  const { codes, ...rest } = state.changes.at(-1) as AppSignInInput;
+  const given = Object.entries(codes ?? {}).map(([name, code]) => [name, Redacted.value(code)]);
+  return { ...rest, codes: Object.fromEntries(given) };
+};
 const open = (accounts: ReadonlyArray<AppAccount>, slug = "gmail") => {
   state.accounts = { accounts } satisfies AppAccounts;
   state.server += 1;
@@ -226,6 +252,8 @@ const open = (accounts: ReadonlyArray<AppAccount>, slug = "gmail") => {
   state.refusal = null;
   state.signIns = [];
   state.link = "https://connect.composio.dev/link/lk_fake";
+  state.ownApp = ownApp();
+  state.signInRefusal = null;
   state.canceled = "canceled";
   state.disconnected = { _tag: "disconnected" };
   return render(<AppPage slug={slug} env={undefined} />, { router: `/atelier/apps/${slug}` });
@@ -462,6 +490,60 @@ it("names the bots that lose an account, and asks again when there are others", 
   await expect.element(screen.getByRole("button", { name: "Connect Gmail" })).toBeVisible();
 });
 
+it("says that the codes go with an account only when the server says they do", async () => {
+  const x = (id: string): AppAccount => ({ ...gmail(id), app: "twitter" });
+  const gone = /the codes of your app are deleted/;
+  for (const codesGoWith of [undefined, "ca_other", "ca_1"]) {
+    await using screen = await open([x("ca_1")], "twitter");
+    state.ownApp = { ...ownApp(true), codesGoWith };
+    await userEvent.click(screen.getByRole("button", { name: "More" }).first());
+    await userEvent.click(page.getByRole("menuitem", { name: "Disconnect…" }));
+    const dialog = page.getByRole("alertdialog");
+    await expect.element(dialog.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+    if (codesGoWith === "ca_1") await expect.element(dialog.getByText(gone)).toBeVisible();
+    else await expect.element(dialog.getByText(gone)).not.toBeInTheDocument();
+  }
+});
+
+it("asks again, saying that the codes go too, when only the server knew it", async () => {
+  const account: AppAccount = {
+    ...gmail("ca_1", { bots: [{ id: lea, access: "read" }] }),
+    app: "twitter",
+  };
+  await using screen = await open([account], "twitter");
+  state.ownApp = ownApp(true);
+  await userEvent.click(screen.getByRole("button", { name: "More" }).first());
+  await userEvent.click(page.getByRole("menuitem", { name: "Disconnect…" }));
+  const dialog = page.getByRole("alertdialog");
+  const gone = dialog.getByText(/the codes of your app are deleted/);
+  const confirm = dialog.getByRole("button", { name: "Disconnect" });
+  await expect.element(confirm).toBeEnabled();
+  await expect.element(gone).not.toBeInTheDocument();
+  state.disconnected = { _tag: "confirm", bots: account.bots, codesGo: true };
+  await userEvent.click(confirm);
+  await expect.element(gone).toBeVisible();
+  const notice = dialog.getByRole("alert");
+  await expect.element(notice).toMatchTextContent(/codes of your app go with this account too/);
+  await expect.element(notice).not.toMatchTextContent(/bots .* have changed/);
+  // Then a bot was given it: the notice is about bots, and the codes stay said.
+  state.disconnected = {
+    _tag: "confirm",
+    bots: [...account.bots, { id: hugo, access: "read" }],
+    codesGo: true,
+  };
+  await userEvent.click(confirm);
+  await expect.element(notice).toMatchTextContent(/bots that use this account have changed/);
+  await expect.element(gone).toBeVisible();
+  state.disconnected = { _tag: "disconnected" };
+  await userEvent.click(confirm);
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.changes).toEqual([
+    { accountId: "ca_1", confirmedBots: [lea] },
+    { accountId: "ca_1", confirmedBots: [lea], confirmedCodes: true },
+    { accountId: "ca_1", confirmedBots: [lea, hugo], confirmedCodes: true },
+  ]);
+});
+
 it("names the accounts to disconnect as their tabs do", async () => {
   // Listed newest first: the numbers follow the tabs, not the list.
   await using screen = await open([
@@ -515,6 +597,87 @@ it("disconnects the account it names when another one is added meanwhile", async
 
 it("says before any click that an app needs one of the person's own", async () => {
   await using screen = await open([], "twitter");
-  await expect.element(screen.getByText(/takes an app of your own/)).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /^Connect/ })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Takes your own X app, about ten minutes")).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Before you connect" })).toBeVisible();
+  await expect.element(screen.getByText("Through Composio, with your own app")).toBeVisible();
+});
+
+it("guides to the person's own app, and sends its codes once they are both there", async () => {
+  using tab = takeTab();
+  await using screen = await open([], "twitter");
+  await userEvent.click(screen.getByRole("button", { name: "Connect X" }));
+  expect(tab.opened).not.toHaveBeenCalled();
+  const dialog = page.getByRole("dialog", { name: "Your X app" });
+  await expect
+    .element(dialog.getByRole("link", { name: "Open the portal" }))
+    .toHaveAttribute("href", "https://console.x.com");
+  await expect.element(dialog.getByText(CALLBACK)).toBeVisible();
+  const connect = dialog.getByRole("button", { name: "Connect X" });
+  await expect.element(connect).toBeDisabled();
+  await userEvent.fill(dialog.getByLabelText("Client ID"), "my-id");
+  await userEvent.fill(dialog.getByLabelText("Client secret"), " my-id ");
+  await expect
+    .element(dialog.getByRole("alert"))
+    .toHaveTextContent("This is the same code twice. Copy the Client secret again.");
+  await expect.element(connect).toBeDisabled();
+  await userEvent.fill(dialog.getByLabelText("Client secret"), " my-secret ");
+
+  // Refused: the dialog says so, and stays.
+  state.signInRefusal = "refused-codes";
+  await userEvent.click(connect);
+  await expect
+    .element(dialog.getByRole("alert"))
+    .toMatchTextContent("Composio does not accept these codes.");
+  expect(tab.close).toHaveBeenCalled();
+  state.signInRefusal = null;
+  await userEvent.click(connect);
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(sentCodes()).toEqual({
+    app: "twitter",
+    codes: { client_id: "my-id", client_secret: "my-secret" },
+  });
+  expect(tab.addresses()).toEqual(["https://connect.composio.dev/link/lk_fake"]);
+  await expect.element(screen.getByText("Finish in your browser")).toBeVisible();
+  // X refuses on its own page: the way back to the codes gives up on this sign-in first.
+  await expect
+    .element(screen.getByText(/the Client ID or the return address is probably wrong/))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Change the codes" }));
+  expect(state.changes.at(-1)).toEqual({ id: "ca_new" });
+  await expect.element(dialog.getByLabelText("Client ID")).toHaveValue("");
+});
+
+it("does not ask again for codes Composio has, unless they are to change", async () => {
+  using _tab = takeTab();
+  await using screen = await open([], "twitter");
+  state.ownApp = ownApp(true);
+  await userEvent.click(screen.getByRole("button", { name: "Connect X" }));
+  const dialog = page.getByRole("dialog", { name: "Your X app" });
+  await expect.element(dialog.getByText(/you do not have to paste them again/)).toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Connect X" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.changes).toEqual([{ app: "twitter" }]);
+
+  sends([{ id: "ca_new", app: "twitter", state: "failed" }]);
+  await expect.element(screen.getByText(/the Client secret is probably wrong/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Change the codes" }));
+  await expect.element(dialog.getByLabelText("Client secret")).toBeVisible();
+});
+
+it("asks for the codes when an account cannot be signed in again without them", async () => {
+  using tab = takeTab();
+  await using screen = await open(
+    [gmail("ca_1", { app: "twitter", status: "expired" })],
+    "twitter",
+  );
+  state.signInRefusal = "codes-needed";
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  const dialog = page.getByRole("dialog", { name: "Your X app" });
+  await userEvent.fill(dialog.getByLabelText("Client ID"), "my-id");
+  await userEvent.fill(dialog.getByLabelText("Client secret"), "my-secret");
+  expect(tab.close).toHaveBeenCalled();
+  state.signInRefusal = null;
+  await userEvent.click(dialog.getByRole("button", { name: "Connect X" }));
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(sentCodes()).toMatchObject({ app: "twitter", replaces: "ca_1" });
 });

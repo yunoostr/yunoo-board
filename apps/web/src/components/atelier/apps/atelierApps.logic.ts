@@ -7,7 +7,13 @@ import type {
   SourceControlDiscoveryResult,
 } from "@yunoo/contracts";
 
-import { type KnownApp, POPULAR_APPS, YUNOO_APPS, type YunooApp } from "./knownApps";
+import {
+  DEVELOPER_PORTALS,
+  type KnownApp,
+  POPULAR_APPS,
+  YUNOO_APPS,
+  type YunooApp,
+} from "./knownApps";
 
 export interface AppConnection {
   /**
@@ -119,7 +125,8 @@ export function atelierApps(input: {
       description,
       categories: known?.categories ?? listed?.categories ?? [],
       yunoo,
-      needsOwnApp: listed?.ownApp === true,
+      // Known before the catalog is read, so that the page does not move once it is.
+      needsOwnApp: listed === undefined ? DEVELOPER_PORTALS.has(slug) : listed.ownApp === true,
       noSignIn: listed?.noSignIn === true,
       darkLogo: listed?.darkLogo === true,
       site: known?.site ?? null,

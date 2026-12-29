@@ -155,6 +155,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.appsCatalog]: AuthSettingsWriteScope,
   [WS_METHODS.appsAccounts]: AuthSettingsWriteScope,
   [WS_METHODS.appsActions]: AuthSettingsWriteScope,
+  [WS_METHODS.appsOwnApp]: AuthProvidersManageScope,
   // Holds the links that connect an account to this server.
   [WS_METHODS.appsSignIns]: AuthProvidersManageScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.

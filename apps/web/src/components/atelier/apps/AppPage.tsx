@@ -82,7 +82,8 @@ function OutLink(props: { readonly href: string; readonly children: ReactNode })
 function AppState(props: { readonly app: AtelierApp }) {
   const { connection } = props.app;
   return (
-    <span className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+    // As tall as the button that takes its place once the catalog is read.
+    <span className="flex min-h-9 shrink-0 items-center gap-2 text-sm text-muted-foreground sm:min-h-8">
       <span
         aria-hidden
         className={cn(
@@ -634,6 +635,7 @@ function ComposioAppSections(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const { access, app, environmentId, selected, view } = props;
+  const signIn = useSignInOf(app.slug);
   return (
     <>
       <AppsNotice view={view} />
@@ -648,6 +650,20 @@ function ComposioAppSections(props: {
           access={access}
         />
       )}
+      {app.needsOwnApp && selected === undefined && !isUnderWay(signIn) ? (
+        <section>
+          <h2 className="mb-2 text-base font-semibold">
+            <T>Before you connect</T>
+          </h2>
+          <p className="max-w-[62ch] text-base leading-relaxed text-muted-foreground">
+            <T>
+              Composio has no app of its own for <Var>{app.name}</Var>: it takes yours. You create
+              it on <Var>{app.name}</Var>’s site, paste its codes here, then connect your account.
+              Allow about ten minutes.
+            </T>
+          </p>
+        </section>
+      ) : null}
       {withoutKey(view.problem) ? null : (
         <section>
           <h2 className="mb-4 text-base font-semibold">
@@ -727,6 +743,7 @@ function AppBody(props: {
   const { name, yunoo } = app;
   const access = useAppAccess(environmentId, view);
   const { connections } = useAppEntryPoints();
+  const signIn = useSignInOf(app.slug);
   const accounts = view.accounts
     .filter((account) => account.app === app.slug)
     .toSorted(appAccountOrder);
@@ -740,6 +757,13 @@ function AppBody(props: {
     setAccountId(latest.id);
   }
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
+  const actions = useEnvironmentQuery(
+    yunoo !== null || withoutKey(view.problem)
+      ? null
+      : appEnvironment.actions({ environmentId, input: { app: app.slug } }),
+  );
+  // What is under the list of actions shows once its height is known, and does not move after.
+  const hasActionsRead = !actions.isPending || actions.data !== null || actions.error !== null;
   const selectedName = selected === undefined ? null : appAccountName(selected.id, accounts);
   const selectedText = selectedName === null ? null : accountText(selectedName);
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
@@ -766,11 +790,10 @@ function AppBody(props: {
         {yunoo === null ? (
           <div className="basis-full empty:hidden">
             <SignInNote app={app} />
-            {accounts.length > 0 ? null : app.needsOwnApp ? (
+            {accounts.length > 0 || isUnderWay(signIn) ? null : app.needsOwnApp ? (
               <p className="text-sm text-muted-foreground">
                 <T>
-                  Connecting <Var>{name}</Var> takes an app of your own, created at{" "}
-                  <Var>{name}</Var>. Yunoo cannot do it yet.
+                  Takes your own <Var>{name}</Var> app, about ten minutes
                 </T>
               </p>
             ) : app.noSignIn ? (
@@ -814,9 +837,20 @@ function AppBody(props: {
             <YunooAppSections environmentId={environmentId} app={app} yunoo={yunoo} />
           )}
         </div>
-        <aside className="grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1">
+        <aside
+          className={cn(
+            "grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1",
+            hasActionsRead ? null : "@max-4xl:invisible",
+          )}
+        >
           <Fact label={<T>Connection</T>}>
-            {yunoo === null ? <T>Through Composio</T> : <T>In Yunoo</T>}
+            {yunoo !== null ? (
+              <T>In Yunoo</T>
+            ) : app.needsOwnApp ? (
+              <T>Through Composio, with your own app</T>
+            ) : (
+              <T>Through Composio</T>
+            )}
           </Fact>
           <Fact label={<T>Where the data goes</T>}>
             {yunoo === null ? (
@@ -868,7 +902,7 @@ function AppBody(props: {
           </Fact>
         </aside>
       </div>
-      {near.length === 0 ? null : (
+      {near.length === 0 || !hasActionsRead ? null : (
         <div className="mt-16 border-t pt-10">
           <CatalogSection title={<T>Related apps</T>}>
             <AppRows
