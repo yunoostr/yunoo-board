@@ -31,7 +31,7 @@ Dec. | 18
 - **Two series** at most, in the same unit: add a third column. If the names are numbers, such as years, put a `---|---|---` line under them.
 - **Sizes**: up to 31 bars or groups of bars, 2 to 100 points on a line, and 40 characters for a label or a column name.
 
-When a chart cannot be drawn, for example because a value is missing or the type is unknown, its figures show as a table. A block that does not read as a table stays a code block. The block only holds data: Yunoo never runs or loads anything from it.
+When a chart cannot be drawn, for example because a value is missing, the type is unknown or the screen is too narrow for its amounts, its figures show as a table. A block that does not read as a table stays a code block. The block only holds data: Yunoo never runs or loads anything from it.
 
 Copying the reply copies the block; copying a selection pastes the figures as a table. Screen readers get the title and a table of the values. If a line has too many points to write every value, hover or tap it to read one. The mobile apps show the block as text.
 
