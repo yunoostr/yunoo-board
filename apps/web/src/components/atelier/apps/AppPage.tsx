@@ -36,6 +36,15 @@ import { useAppAccountText } from "./appAccountText";
 import { useAppCategoryLabels } from "./appCategories";
 import { AppEntryPoints, useAppEntryPoints } from "./appEntryPoints";
 import { AppLogo } from "./AppLogo";
+import {
+  AppMenu,
+  ConnectButton,
+  isUnderWay,
+  SignInNote,
+  SignInWait,
+  useCanConnect,
+  useSignInOf,
+} from "./AppSignInState";
 import { AppRows, AppsNotice } from "./AtelierApps";
 import { type AtelierApp, relatedApps } from "./atelierApps.logic";
 import type { YunooApp } from "./knownApps";
@@ -205,6 +214,71 @@ function BotRow(props: {
   );
 }
 
+/** Why no bot can use the account, and its way back. */
+function LostAccount(props: { readonly app: AtelierApp; readonly account: AppAccount }) {
+  const { connections } = useAppEntryPoints();
+  const { account, app } = props;
+  const signIn = useSignInOf(app.slug, account.id);
+  return (
+    <div className="flex flex-col gap-2 border-b py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1 basis-60 text-warning-foreground">
+          {isUnderWay(signIn) ? (
+            <T>Sign in with the same account: your bots keep their access.</T>
+          ) : account.status === "expired" ? (
+            <T>This account asks for a new sign-in: until then, no bot can use it.</T>
+          ) : (
+            <T>This account was disconnected: no bot can use it.</T>
+          )}
+        </span>
+        {isUnderWay(signIn) ? (
+          <SignInWait signIn={signIn} />
+        ) : connections === null ? null : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={connections.isStarting(app.slug, account.id)}
+            onClick={() => connections.signIn(app, account.id)}
+          >
+            <T context="an app">Reconnect</T>
+          </Button>
+        )}
+      </div>
+      <SignInNote app={app} replaces={account.id} />
+    </div>
+  );
+}
+
+function GiveToBot(props: {
+  readonly label: string;
+  readonly primary?: boolean;
+  readonly environmentId: EnvironmentId;
+  readonly account: AppAccount;
+  readonly bots: ReadonlyArray<Bot>;
+  readonly access: ReturnType<typeof useAppAccess>;
+}) {
+  const { access, account, bots, environmentId } = props;
+  const layout =
+    useBotLayouts().find((entry) => entry.environmentId === environmentId)?.layout ?? EMPTY_LAYOUT;
+  if (bots.length === 0) return null;
+  const rights = access.botsOf(account);
+  return (
+    <BotPicker
+      primary={props.primary === true}
+      label={props.label}
+      environmentId={environmentId}
+      bots={bots}
+      layout={layout}
+      has={bots
+        .map((bot) => bot.id)
+        .filter(
+          (id) => rights.some((right) => right.id === id) || access.isPending(account.id, id),
+        )}
+      onPick={(bot) => access.change(account.id, bot.id, "read")}
+    />
+  );
+}
+
 function AccountBots(props: {
   readonly environmentId: EnvironmentId;
   readonly app: AtelierApp;
@@ -213,10 +287,7 @@ function AccountBots(props: {
   readonly access: ReturnType<typeof useAppAccess>;
 }) {
   const gt = useGT();
-  const { reconnect } = useAppEntryPoints();
   const { access, account, app, bots, environmentId } = props;
-  const layout =
-    useBotLayouts().find((entry) => entry.environmentId === environmentId)?.layout ?? EMPTY_LAYOUT;
   const rights = access.botsOf(account);
   const byId = new Map(bots.map((bot) => [bot.id, bot]));
   // In the owner's order; a bot that cannot be read has no place in it, and comes last.
@@ -228,20 +299,7 @@ function AccountBots(props: {
     access.change(account.id, bot, level);
   return (
     <>
-      {account.status === "connected" ? null : (
-        <div className="flex flex-wrap items-center gap-3 border-b py-3 text-sm">
-          <span className="min-w-0 flex-1 basis-60 text-warning-foreground">
-            {account.status === "expired" ? (
-              <T>This account asks for a new sign-in: until then, no bot can use it.</T>
-            ) : (
-              <T>This account was disconnected: no bot can use it.</T>
-            )}
-          </span>
-          <Button size="sm" variant="outline" onClick={() => reconnect(app.slug)}>
-            <T context="an app">Reconnect</T>
-          </Button>
-        </div>
-      )}
+      {account.status === "connected" ? null : <LostAccount app={app} account={account} />}
       {sorted.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">
           <T>
@@ -262,21 +320,13 @@ function AccountBots(props: {
           ))}
         </ul>
       )}
-      {bots.length === 0 ? null : (
-        <BotPicker
-          primary={sorted.length === 0}
-          label={sorted.length === 0 ? gt`Give to a bot` : gt`Give to another bot`}
-          environmentId={environmentId}
-          bots={bots}
-          layout={layout}
-          has={bots
-            .map((bot) => bot.id)
-            .filter(
-              (id) => rights.some((right) => right.id === id) || access.isPending(account.id, id),
-            )}
-          onPick={(bot) => change(bot.id, "read")}
-        />
-      )}
+      <GiveToBot
+        label={sorted.length === 0 ? gt`Give to a bot` : gt`Give to another bot`}
+        environmentId={environmentId}
+        account={account}
+        bots={bots}
+        access={access}
+      />
       {access.error === null ? null : (
         <p role="alert" className="pt-2 text-sm text-destructive-foreground">
           {access.error}
@@ -581,9 +631,9 @@ function ComposioAppSections(props: {
   readonly accounts: ReadonlyArray<AppAccount>;
   readonly selected: AppAccount | undefined;
   readonly onSelect: (accountId: string) => void;
+  readonly access: ReturnType<typeof useAppAccess>;
 }) {
-  const { app, environmentId, selected, view } = props;
-  const access = useAppAccess(environmentId, view);
+  const { access, app, environmentId, selected, view } = props;
   return (
     <>
       <AppsNotice view={view} />
@@ -601,12 +651,63 @@ function ComposioAppSections(props: {
       {withoutKey(view.problem) ? null : (
         <section>
           <h2 className="mb-4 text-base font-semibold">
-            <T>What your bots can do</T>
+            {selected === undefined ? (
+              <T>What your bots will be able to do</T>
+            ) : (
+              <T>What your bots can do</T>
+            )}
           </h2>
           <BotAbilities environmentId={environmentId} slug={app.slug} />
         </section>
       )}
     </>
+  );
+}
+
+/** What there is to do first with the app: connect it, finish signing in, or give it to a bot. */
+function AppAction(props: {
+  readonly environmentId: EnvironmentId;
+  readonly app: AtelierApp;
+  readonly view: AtelierAppsView;
+  readonly bots: ReadonlyArray<Bot>;
+  readonly accounts: ReadonlyArray<AppAccount>;
+  readonly selected: AppAccount | undefined;
+  readonly access: ReturnType<typeof useAppAccess>;
+}) {
+  const gt = useGT();
+  const { access, app, environmentId, selected, view } = props;
+  const signIn = useSignInOf(app.slug);
+  // The catalog says whether Composio's own app covers it.
+  const canConnect = useCanConnect(app) && view.wholeCatalog && !withoutKey(view.problem);
+  if (isUnderWay(signIn)) return <SignInWait signIn={signIn} />;
+  if (selected === undefined) {
+    return app.connection === null && canConnect ? (
+      <ConnectButton app={app} />
+    ) : (
+      <AppState app={app} />
+    );
+  }
+  if (
+    selected.status === "connected" &&
+    props.bots.length > 0 &&
+    access.botsOf(selected).length === 0
+  ) {
+    return (
+      <GiveToBot
+        primary
+        label={gt`Give to a bot`}
+        environmentId={environmentId}
+        account={selected}
+        bots={props.bots}
+        access={access}
+      />
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <AppState app={app} />
+      <AppMenu environmentId={environmentId} app={app} accounts={props.accounts} />
+    </div>
   );
 }
 
@@ -619,14 +720,28 @@ function AppBody(props: {
   const locale = useLocale();
   const navigate = useNavigate();
   const categoryLabels = useAppCategoryLabels();
+  const accountText = useAppAccountText();
   const { bots } = useBotsOf(props.environmentId);
   const [accountId, setAccountId] = useState<string | null>(null);
   const { app, environmentId, view } = props;
   const { name, yunoo } = app;
+  const access = useAppAccess(environmentId, view);
+  const { connections } = useAppEntryPoints();
   const accounts = view.accounts
     .filter((account) => account.app === app.slug)
     .toSorted(appAccountOrder);
+  // The account just connected is the one to show, once.
+  const [arrived, setArrived] = useState<string | null>(null);
+  const latest = connections?.signIns.findLast(
+    (each) => each.state === "connected" && accounts.some((account) => account.id === each.id),
+  );
+  if (latest !== undefined && latest.id !== arrived) {
+    setArrived(latest.id);
+    setAccountId(latest.id);
+  }
   const selected = accounts.find((account) => account.id === accountId) ?? accounts[0];
+  const selectedName = selected === undefined ? null : appAccountName(selected.id, accounts);
+  const selectedText = selectedName === null ? null : accountText(selectedName);
   const near = relatedApps([...view.own, ...view.others], app).slice(0, NEAR);
   const labels = app.categories.flatMap((id) => {
     const label = Object.entries(categoryLabels).find(([each]) => each === id)?.[1];
@@ -647,7 +762,26 @@ function AppBody(props: {
             <p className="mt-1 text-base text-muted-foreground">{app.description}</p>
           )}
         </div>
-        <AppState app={app} />
+        <AppAction {...{ environmentId, app, view, bots, accounts, selected, access }} />
+        {yunoo === null ? (
+          <div className="basis-full empty:hidden">
+            <SignInNote app={app} />
+            {accounts.length > 0 ? null : app.needsOwnApp ? (
+              <p className="text-sm text-muted-foreground">
+                <T>
+                  Connecting <Var>{name}</Var> takes an app of your own, created at{" "}
+                  <Var>{name}</Var>. Yunoo cannot do it yet.
+                </T>
+              </p>
+            ) : app.noSignIn ? (
+              <p className="text-sm text-muted-foreground">
+                <T>
+                  Yunoo cannot connect <Var>{name}</Var> yet: it does not use a sign-in page.
+                </T>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
         <div className="flex min-w-0 flex-col gap-11">
@@ -674,6 +808,7 @@ function AppBody(props: {
               accounts={accounts}
               selected={selected}
               onSelect={setAccountId}
+              access={access}
             />
           ) : (
             <YunooAppSections environmentId={environmentId} app={app} yunoo={yunoo} />
@@ -694,6 +829,11 @@ function AppBody(props: {
               </T>
             )}
           </Fact>
+          {selectedText === null ? null : (
+            <Fact label={<T>Account</T>}>
+              <span className="break-words">{selectedText}</span>
+            </Fact>
+          )}
           {connectedAt === null || Number.isNaN(connectedAt.getTime()) ? null : (
             <Fact label={<T>Connected on</T>}>
               {connectedAt.toLocaleDateString(locale, { dateStyle: "long" })}
@@ -753,31 +893,47 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
   const view = useAtelierApps(shown ? environmentId : null);
   const app = [...view.own, ...view.others].find((each) => each.slug === props.slug);
   return (
-    <CatalogPage
-      area="atelier"
-      breadcrumbLabel={gt`Atelier breadcrumb`}
-      breadcrumb={
-        <AtelierBreadcrumb
-          current={app?.name ?? props.slug}
-          search={{ ...(environmentId === null ? {} : { env: environmentId }), tab: "apps" }}
-        />
-      }
-      headerEnd={
-        <AtelierEnvironmentPicker
-          environmentId={environmentId}
-          connected={connected}
-          onChange={(env) =>
-            void navigate({
-              to: "/atelier/apps/$slug",
-              params: { slug: props.slug },
-              search: { env },
-              replace: true,
-            })
-          }
-        />
-      }
+    <AppEntryPoints
+      environmentId={shown ? environmentId : null}
+      accounts={view.accounts}
+      refreshAccounts={view.refreshAccounts}
     >
-      <AppEntryPoints environmentId={shown ? environmentId : null}>
+      <CatalogPage
+        area="atelier"
+        breadcrumbLabel={gt`Atelier breadcrumb`}
+        breadcrumb={
+          <AtelierBreadcrumb
+            current={app?.name ?? props.slug}
+            search={{ ...(environmentId === null ? {} : { env: environmentId }), tab: "apps" }}
+          />
+        }
+        headerEnd={
+          <>
+            <AtelierEnvironmentPicker
+              environmentId={environmentId}
+              connected={connected}
+              onChange={(env) =>
+                void navigate({
+                  to: "/atelier/apps/$slug",
+                  params: { slug: props.slug },
+                  search: { env },
+                  replace: true,
+                })
+              }
+            />
+            {environmentId === null ||
+            app === undefined ||
+            app.yunoo !== null ||
+            !view.ownLoaded ? null : (
+              <AppMenu
+                environmentId={environmentId}
+                app={app}
+                accounts={view.accounts.filter((account) => account.app === app.slug)}
+              />
+            )}
+          </>
+        }
+      >
         {environmentId === null ? (
           <p className="text-sm text-muted-foreground">
             <T>No computer is connected.</T>
@@ -802,7 +958,7 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
             <AppsNotice view={view} />
           </>
         )}
-      </AppEntryPoints>
-    </CatalogPage>
+      </CatalogPage>
+    </AppEntryPoints>
   );
 }

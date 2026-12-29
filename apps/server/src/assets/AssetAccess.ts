@@ -520,7 +520,9 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
       });
     }
     const download =
-      (input.resource._tag === "media-file" || input.resource._tag === "draft-workspace-file") &&
+      (input.resource._tag === "media-file" ||
+        input.resource._tag === "workspace-file" ||
+        input.resource._tag === "draft-workspace-file") &&
       input.resource.disposition === "attachment";
     if (!download && hostPreviewMimeTypeFromExtension(path.extname(canonicalFile)) === null) {
       return yield* new AssetPreviewTypeValidationError({ resource: input.resource });
@@ -537,6 +539,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
               (dimensions) => ({
                 identity: { device: file.info.dev.toString(), inode: file.info.ino.toString() },
                 fileRevision: mediaFileRevision(file.info),
+                byteLength: Number(file.info.size),
                 dimensions,
               }),
             ),
@@ -563,6 +566,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
       },
       fileName: path.basename(canonicalFile),
       fileRevision: opened.fileRevision,
+      byteLength: opened.byteLength,
       imageDimensions: opened.dimensions,
     };
   },
@@ -577,9 +581,25 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
   }) {
     const path = yield* Path.Path;
     const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
-    const relativePath = path.isAbsolute(input.requestedPath)
+    // A download the thread's workspace must hold, links included.
+    const heldInWorkspace =
+      input.resource._tag === "workspace-file" && input.resource.disposition === "attachment";
+    let relativePath = path.isAbsolute(input.requestedPath)
       ? path.relative(input.workspaceRoot, input.requestedPath)
       : input.requestedPath;
+    if (
+      heldInWorkspace &&
+      path.isAbsolute(input.requestedPath) &&
+      !isWithinRoot(path, input.requestedPath, input.workspaceRoot)
+    ) {
+      // Agents name files by the resolved folder they run in, and the workspace may be a link to it.
+      const canonicalRoot = yield* canonicalPath(input.workspaceRoot).pipe(
+        Effect.mapError(
+          (cause) => new AssetWorkspaceResolutionError({ resource: input.resource, cause }),
+        ),
+      );
+      relativePath = path.relative(canonicalRoot, input.requestedPath);
+    }
     const resolved = yield* workspacePaths
       .resolveRelativePathWithinRoot({ workspaceRoot: input.workspaceRoot, relativePath })
       .pipe(
@@ -596,7 +616,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
       (input.resource.disposition === "attachment" ||
         isWorkspaceAudioPreviewPath(resolved.relativePath) ||
         isWorkspaceVideoPreviewPath(resolved.relativePath));
-    if (!isDraftMedia && !isWorkspacePreviewEntryPath(resolved.relativePath)) {
+    if (!isDraftMedia && !heldInWorkspace && !isWorkspacePreviewEntryPath(resolved.relativePath)) {
       return yield* new AssetPreviewTypeValidationError({
         resource: input.resource,
       });
@@ -620,6 +640,15 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
           (cause) => new AssetWorkspaceAssetInspectionError({ resource: input.resource, cause }),
         ),
       );
+      if (linkedFile && heldInWorkspace) {
+        return yield* new AssetWorkspacePathValidationError({
+          resource: input.resource,
+          cause: new WorkspacePaths.WorkspacePathOutsideRootError({
+            workspaceRoot: input.workspaceRoot,
+            relativePath: resolved.relativePath,
+          }),
+        });
+      }
       if (linkedFile) {
         return yield* finalizeAbsoluteMediaFileAsset({
           ...input,
@@ -631,7 +660,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         resource: input.resource,
       });
     }
-    if (isDraftMedia) {
+    if (isDraftMedia || heldInWorkspace) {
       return yield* finalizeAbsoluteMediaFileAsset({
         ...input,
         requestedPath: canonicalFile,
@@ -670,6 +699,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         fileName: path.basename(resolved.relativePath),
         imageDimensions,
         fileRevision: undefined,
+        byteLength: undefined,
       };
     }
     const revisions = yield* WorkspacePreviewRevisions.WorkspacePreviewRevisions;
@@ -688,6 +718,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         workspaceRoot: canonicalWorkspaceRoot,
         entryRelativePath: resolved.relativePath,
       }),
+      byteLength: undefined,
     };
   },
 );
@@ -708,6 +739,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   let sourcePath: string | undefined;
   let imageDimensions: ImageDimensions | null = null;
   let fileRevision: string | undefined;
+  let byteLength: number | undefined;
 
   switch (input.resource._tag) {
     case "media-file": {
@@ -739,6 +771,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = finalized.fileName;
       imageDimensions = finalized.imageDimensions;
       fileRevision = finalized.fileRevision;
+      byteLength = finalized.byteLength;
       break;
     }
     case "workspace-file": {
@@ -758,7 +791,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       );
       const finalized = yield* finalizeWorkspaceFileAsset({
         workspaceRoot,
-        requestedPath: input.resource.path,
+        requestedPath:
+          input.resource.disposition === "attachment"
+            ? expandHomePath(
+                yield* toHostDrivePath(input.resource.path),
+                yield* HostProcess.HomeDirectory,
+              )
+            : input.resource.path,
         resource: input.resource,
         expiresAt,
       });
@@ -766,6 +805,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = finalized.fileName;
       imageDimensions = finalized.imageDimensions;
       fileRevision = finalized.fileRevision;
+      byteLength = finalized.byteLength;
       break;
     }
     case "draft-workspace-file": {
@@ -785,6 +825,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         fileName = finalized.fileName;
         imageDimensions = finalized.imageDimensions;
         fileRevision = finalized.fileRevision;
+        byteLength = finalized.byteLength;
         break;
       }
       const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(draftWorkspaceRoot).pipe(
@@ -806,6 +847,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = finalized.fileName;
       imageDimensions = finalized.imageDimensions;
       fileRevision = finalized.fileRevision;
+      byteLength = finalized.byteLength;
       break;
     }
     case "attachment": {
@@ -1096,6 +1138,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
     ...(imageDimensions !== null ? { imageDimensions } : {}),
     ...(fileRevision !== undefined ? { fileRevision } : {}),
     ...(mcpAppDocumentProof !== undefined ? { mcpAppDocumentProof } : {}),
+    ...(byteLength !== undefined ? { byteLength } : {}),
   };
 });
 

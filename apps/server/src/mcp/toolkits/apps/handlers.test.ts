@@ -851,6 +851,60 @@ describe("apps toolkit", () => {
     }).pipe(Effect.provide(Layer.merge(services, McpProviderSessions.layer))),
   );
 
+  it.effect("sends nothing when the card's account was connected again meanwhile", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, lines, access } = yield* setup;
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      const again = {
+        ...account("ca_gmail_new", "gmail", "connected"),
+        createdAt: "2026-12-24T00:00:00.000Z",
+      };
+      const lists = {
+        "both are listed": [again, ...ACCOUNTS],
+        "the former one is gone": [again, second!],
+      };
+      for (const [when, accounts] of Object.entries(lists)) {
+        yield* set({ accounts: ACCOUNTS });
+        yield* grant("hugo", "ca_gmail_1", "write");
+        const reconnected = Effect.andThen(
+          Effect.orDie(access.move("ca_gmail_1", "ca_gmail_new")),
+          set({ accounts }),
+        );
+        assert.strictEqual(
+          yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(reconnected))),
+          "capability_denied",
+          when,
+        );
+        assert.deepStrictEqual(executed, [], when);
+      }
+      // The same refusal twice within the hour: one line that counts both.
+      assert.deepStrictEqual(
+        (yield* lines).map((line) => [line.result, line.reason, line.times]),
+        [["refused", "no-access", 2]],
+      );
+      // The bot has it on the new one, where the person is asked anew.
+      yield* call("thread-hugo", "apps_call", { ...send, account: "ca_gmail_new" }).pipe(
+        approving(Effect.void),
+      );
+      assert.strictEqual(executed.length, 1);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("sends nothing when the account is connected again as the session opens", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, access } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      http.during.set(OPEN_SESSION, Effect.orDie(access.move("ca_gmail_1", "ca_gmail_new")));
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send).pipe(approving(Effect.void))),
+        "capability_denied",
+      );
+      assert.include(http.requests, OPEN_SESSION);
+      assert.notInclude(http.requests, SEND_TOOL);
+    }).pipe(Effect.provide(servicesOverHttp)),
+  );
+
   it.effect("sends nothing once anything the card showed has changed", () =>
     Effect.gen(function* () {
       const { call, refusal, grant, bots, access } = yield* setup;

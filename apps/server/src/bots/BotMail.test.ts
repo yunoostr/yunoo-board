@@ -95,6 +95,8 @@ const harness = (
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const archived = new Set<ThreadId>();
   const goneBots = new Set<BotId>();
+  /** Threads a message fails to enter. */
+  const unreachable = new Set<ThreadId>();
   /** What protection answers for a new thread, and what it was asked. */
   const protection: {
     answer: ReturnType<ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"]>;
@@ -130,10 +132,16 @@ const harness = (
               },
         ),
       sendToThread: (input) =>
-        Effect.sync(() => {
-          sends.push(input);
-          turnMessage.set(input.threadId, input.messageId);
-        }).pipe(Effect.as({} as never)),
+        unreachable.has(input.threadId)
+          ? Effect.fail(
+              new ThreadManagementService.ThreadManagementThreadArchivedError({
+                threadId: input.threadId,
+              }),
+            )
+          : Effect.sync(() => {
+              sends.push(input);
+              turnMessage.set(input.threadId, input.messageId);
+            }).pipe(Effect.as({} as never)),
       getThreadRecords: (threadId) =>
         Effect.succeed({
           messages: [{ text: lastAnswer.get(threadId) ?? "" }],
@@ -184,6 +192,7 @@ const harness = (
     sends,
     archived,
     goneBots,
+    unreachable,
     protection,
     lastAnswer,
     latestRun,
@@ -311,7 +320,7 @@ it.effect("streams every message first, then each message that is added or chang
   return Effect.gen(function* () {
     const mail = yield* test.boot;
     const { message } = yield* mail.send(handoff);
-    const events = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 3)));
+    const events = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 4)));
     yield* Effect.yieldNow;
     yield* mail.send({
       fromThreadId: message.toThreadId ?? ThreadId.make("missing"),
@@ -330,7 +339,36 @@ it.effect("streams every message first, then each message that is added or chang
       changes.map((event) =>
         event.type === "upserted" ? `${event.message.type}:${event.message.status}` : event.type,
       ),
-      ["handoff:answered", "reply:delivered"],
+      // Known first, so its message never enters a thread unknown to the client.
+      ["reply:sent", "handoff:answered", "reply:delivered"],
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("takes back a reply that reached no one", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    test.unreachable.add(handoff.fromThreadId);
+    const events = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 3)));
+    yield* Effect.yieldNow;
+    yield* Effect.exit(
+      mail.send({
+        fromThreadId: message.toThreadId ?? ThreadId.make("missing"),
+        to: "Arthur",
+        type: "reply",
+        subject: "Re: Review PR #12",
+        body: "Approved.",
+        inReplyTo: message.id,
+      }),
+    );
+    const [, ...changes] = Array.from(yield* Fiber.join(events));
+    assert.deepStrictEqual(
+      changes.map((event) =>
+        event.type === "upserted" ? `${event.message.type}:${event.message.status}` : event.type,
+      ),
+      ["reply:sent", "reply:dropped"],
     );
   }).pipe(Effect.provide(test.layer));
 });

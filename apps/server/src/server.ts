@@ -103,6 +103,7 @@ import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrid
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppLogos from "./composio/AppLogos.ts";
+import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as RunAppData from "./composio/RunAppData.ts";
@@ -857,6 +858,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.mergeAll(
       SecretCheck.layer,
       AtelierApps.layer,
+      AppSignIns.layer,
       AppLogos.layer,
       ComposioConnection.layer,
       // The very one the bots' calls look at: a cut made by a client must hold for them.

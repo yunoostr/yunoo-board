@@ -4,12 +4,19 @@ import {
   AppAccounts,
   AppActions,
   AppActionsInput,
+  AppCancelSignInInput,
+  AppCancelSignInResult,
+  AppConnectionError,
+  AppDisconnectInput,
+  AppDisconnectResult,
   AppHistory,
   AppHistoryInput,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
   AppsStatus,
+  AppSignIn,
+  AppSignInInput,
 } from "./apps.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -933,6 +940,10 @@ export const WS_METHODS = {
   appsStatus: "apps.status",
   appsCut: "apps.cut",
   appsRestore: "apps.restore",
+  appsSignIns: "apps.signIns",
+  appsSignIn: "apps.signIn",
+  appsCancelSignIn: "apps.cancelSignIn",
+  appsDisconnect: "apps.disconnect",
   botsStartSkillDraft: "bots.startSkillDraft",
   composioStatus: "composio.status",
   composioSetKey: "composio.setKey",
@@ -3334,6 +3345,33 @@ const WsAppsSetAccessRpc = Rpc.make(WS_METHODS.appsSetAccess, {
   error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
+/** The accounts being connected now, then again at each change. */
+const WsAppsSignInsRpc = Rpc.make(WS_METHODS.appsSignIns, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(AppSignIn),
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+/** Starts connecting an account, or answers with the sign-in already waiting for the same one. */
+const WsAppsSignInRpc = Rpc.make(WS_METHODS.appsSignIn, {
+  payload: AppSignInInput,
+  success: AppSignIn,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
+const WsAppsCancelSignInRpc = Rpc.make(WS_METHODS.appsCancelSignIn, {
+  payload: AppCancelSignInInput,
+  success: AppCancelSignInResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAppsDisconnectRpc = Rpc.make(WS_METHODS.appsDisconnect, {
+  payload: AppDisconnectInput,
+  success: AppDisconnectResult,
+  error: Schema.Union([AppConnectionError, EnvironmentAuthorizationError]),
+});
+
 const WsAppsHistoryRpc = Rpc.make(WS_METHODS.appsHistory, {
   payload: AppHistoryInput,
   success: AppHistory,
@@ -3917,6 +3955,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsStatusRpc,
   WsAppsCutRpc,
   WsAppsRestoreRpc,
+  WsAppsSignInsRpc,
+  WsAppsSignInRpc,
+  WsAppsCancelSignInRpc,
+  WsAppsDisconnectRpc,
   WsBotsStartSkillDraftRpc,
   WsComposioStatusRpc,
   WsComposioSetKeyRpc,

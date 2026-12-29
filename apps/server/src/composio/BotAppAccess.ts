@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -65,6 +66,15 @@ export class BotAppAccess extends Context.Service<
       access: AppAccess | "none",
       createdAt?: string,
     ) => Effect.Effect<void, BotAppAccessError>;
+    /**
+     * One at a time: a change that first looks at which account took the place of which, and what
+     * makes an account take another's place.
+     */
+    readonly exclusive: <A, E, R>(change: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+    /** Hands every right on an account to the one that takes its place. */
+    readonly move: (fromId: string, toId: string) => Effect.Effect<void, BotAppAccessError>;
+    /** Takes away every right on an account that is gone. */
+    readonly forgetAccount: (accountId: string) => Effect.Effect<void, BotAppAccessError>;
   }
 >()("yunoo/composio/BotAppAccess") {}
 
@@ -211,7 +221,27 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.mapError(failed));
   });
 
-  return BotAppAccess.of({ of, all, set });
+  const forgetAccount = (accountId: string) =>
+    sql`DELETE FROM bot_app_access WHERE account_id = ${accountId}`.pipe(
+      Effect.mapError(failed),
+      Effect.asVoid,
+    );
+  const move = (fromId: string, toId: string) =>
+    sql`
+      INSERT INTO bot_app_access (bot_id, generation, account_id, access, granted_at)
+      SELECT bot_id, generation, ${toId}, access, granted_at FROM bot_app_access
+      WHERE account_id = ${fromId}
+      ON CONFLICT (bot_id, account_id) DO NOTHING
+    `.pipe(Effect.andThen(forgetAccount(fromId)), sql.withTransaction, Effect.mapError(failed));
+
+  return BotAppAccess.of({
+    of,
+    all,
+    set,
+    exclusive: (yield* Semaphore.make(1)).withPermits(1),
+    move,
+    forgetAccount,
+  });
 });
 
 export const layer = Layer.effect(BotAppAccess, make);

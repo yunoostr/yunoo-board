@@ -158,6 +158,8 @@ export const RPC_REQUIRED_SCOPES = {
   // It holds the words bots looked for.
   [WS_METHODS.appsHistory]: AuthSettingsWriteScope,
   [WS_METHODS.appsStatus]: AuthOrchestrationReadScope,
+  // Holds the links that connect an account to this server.
+  [WS_METHODS.appsSignIns]: AuthProvidersManageScope,
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,

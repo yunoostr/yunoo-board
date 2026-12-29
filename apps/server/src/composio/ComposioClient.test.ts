@@ -1,182 +1,13 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId } from "@yunoo/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the recorded Composio responses.
-import * as NodeFS from "node:fs";
 
-import * as ServerConfig from "../config.ts";
-import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ComposioClient from "./ComposioClient.ts";
-import * as ComposioKeyStore from "./ComposioKeyStore.ts";
-
-// Responses recorded from a test project on 23 December 2026, ids and links replaced.
-const recorded = (name: string) =>
-  NodeFS.readFileSync(new URL(`./testdata/${name}.json`, import.meta.url), "utf8");
-
-const KEY = "fake-composio-key";
-
-interface RemoteAccount {
-  readonly id: string;
-  status: string;
-  readonly user_id: string;
-  readonly toolkit: { readonly slug: string };
-}
-
-/** A Composio that answers from the recorded responses, and records what it was asked. */
-class FakeComposio {
-  online = true;
-  key: string | null = KEY;
-  /** Answer every call with this HTTP status and Composio code. */
-  failure: { readonly status: number; readonly code: number } | null = null;
-  /** Calls that never answer: all of them, or those whose route starts with this. */
-  hang: boolean | string = false;
-  /** A name Composio would send for the first app. */
-  firstName: string | null = null;
-  linkExpiry: string = JSON.parse(recorded("link")).expires_at;
-  linkUrl: string = JSON.parse(recorded("link")).redirect_url;
-  authConfigs: Array<string> = [];
-  requests: Array<string> = [];
-  deleted: Array<string> = [];
-  sessions: Array<object> = [];
-  accounts: Array<RemoteAccount> = [
-    { id: "ca_fake000001", status: "INITIALIZING", user_id: "env-a", toolkit: { slug: "notion" } },
-    { id: "ca_fake000002", status: "ACTIVE", user_id: "env-a", toolkit: { slug: "github" } },
-    { id: "ca_fake000003", status: "EXPIRED", user_id: "env-a", toolkit: { slug: "notion" } },
-    { id: "ca_fake000004", status: "ACTIVE", user_id: "env-b", toolkit: { slug: "gmail" } },
-  ];
-
-  account(id: string) {
-    const remote = this.accounts.find((account) => account.id === id);
-    return remote && { ...JSON.parse(recorded("account-initializing")), ...remote };
-  }
-
-  readonly client = HttpClient.make((request, url) =>
-    Effect.suspend(() => {
-      const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
-      this.requests.push(`${route}${url.search}`);
-      if (this.hang === true || (typeof this.hang === "string" && route.startsWith(this.hang))) {
-        return Effect.never;
-      }
-      if (!this.online) {
-        return Effect.fail(
-          new HttpClientError.HttpClientError({
-            reason: new HttpClientError.TransportError({ request }),
-          }),
-        );
-      }
-      const reply = (status: number, body: string) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response(body, { status, headers: { "content-type": "application/json" } }),
-          ),
-        );
-      const error = (status: number, code: number) =>
-        reply(status, JSON.stringify({ error: { code, status } }));
-      if (request.headers["x-api-key"] !== KEY) return error(401, 801);
-      if (this.failure) return error(this.failure.status, this.failure.code);
-      if (route === "GET /toolkits") {
-        const toolkits = JSON.parse(recorded("toolkits"));
-        if (this.firstName !== null) toolkits.items[0].name = this.firstName;
-        return reply(200, JSON.stringify(toolkits));
-      }
-      if (route === "GET /connected_accounts") {
-        const users = url.searchParams.get("user_ids")?.split(",") ?? [];
-        const items = this.accounts
-          .filter((account) => users.includes(account.user_id))
-          .map((account) => this.account(account.id));
-        return reply(200, JSON.stringify({ items, next_cursor: null }));
-      }
-      if (route === "GET /auth_configs") {
-        const items = this.authConfigs.map((id) => ({ id, is_composio_managed: true }));
-        return reply(200, JSON.stringify({ items, next_cursor: null }));
-      }
-      if (route === "POST /auth_configs") {
-        this.authConfigs.push("ac_fake000001");
-        return reply(201, recorded("auth-config-created"));
-      }
-      if (route === "POST /connected_accounts/link") {
-        const body = JSON.parse(recorded("link"));
-        return reply(
-          201,
-          JSON.stringify({ ...body, expires_at: this.linkExpiry, redirect_url: this.linkUrl }),
-        );
-      }
-      if (route === "GET /tools") {
-        const recordedTools = JSON.parse(recorded("tools-gmail"));
-        // Not from the recording: one of Composio's own tools, and one with no clear tag.
-        recordedTools.items.push(
-          { ...recordedTools.items[0], slug: "COMPOSIO_REMOTE_BASH_TOOL", tags: ["readOnlyHint"] },
-          { ...recordedTools.items[0], slug: "GMAIL_UNTAGGED", tags: ["important"] },
-        );
-        return reply(200, JSON.stringify(recordedTools));
-      }
-      if (route === "POST /tool_router/session") {
-        const raw = "body" in request.body ? request.body.body : undefined;
-        if (raw instanceof Uint8Array)
-          this.sessions.push(JSON.parse(new TextDecoder().decode(raw)));
-        return reply(201, JSON.stringify({ session_id: "trs_fake" }));
-      }
-      if (route === "POST /tool_router/session/trs_fake/execute") {
-        // Reconstructed from Composio's documentation: no recording of a successful call yet.
-        return reply(
-          200,
-          JSON.stringify({ data: { labels: ["INBOX"] }, successful: true, error: null }),
-        );
-      }
-      if (route === "DELETE /tool_router/session/trs_fake") {
-        this.deleted.push("trs_fake");
-        return reply(200, JSON.stringify({ session_id: "trs_fake", deleted: true }));
-      }
-      const match = /^(GET|DELETE) \/connected_accounts\/(.+)$/.exec(route);
-      const found = match ? this.account(decodeURIComponent(match[2] ?? "")) : undefined;
-      if (match && found) {
-        if (match[1] === "GET") return reply(200, JSON.stringify(found));
-        this.deleted.push(found.id);
-        this.accounts = this.accounts.filter((account) => account.id !== found.id);
-        return reply(200, JSON.stringify({ success: true }));
-      }
-      return reply(404, recorded("error-not-found"));
-    }),
-  );
-
-  readonly keys = ComposioKeyStore.ComposioKeyStore.of({
-    read: Effect.sync(() => Option.fromNullishOr(this.key)),
-    write: () => Effect.void,
-    remove: Effect.void,
-  });
-}
-
-const environment = (id: string) =>
-  Layer.succeed(
-    ServerEnvironment.ServerEnvironment,
-    ServerEnvironment.ServerEnvironment.of({
-      getEnvironmentId: Effect.succeed(EnvironmentId.make(id)),
-      getDescriptor: Effect.die("unused"),
-    }),
-  );
-
-const services = (fake: FakeComposio) =>
-  ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-composio-" }).pipe(
-    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    Layer.merge(Layer.succeed(HttpClient.HttpClient, fake.client)),
-    Layer.merge(Layer.succeed(ComposioKeyStore.ComposioKeyStore, fake.keys)),
-  );
-/** A client for environment `id`, over shared services: one data directory, one Composio. */
-const client = (id = "env-a") => ComposioClient.layer.pipe(Layer.provide(environment(id)));
-const layer = (fake: FakeComposio) => client().pipe(Layer.provideMerge(services(fake)));
-const link = (accountId: string, expiresAt: number): ComposioClient.ComposioLink => ({
-  accountId,
-  url: "",
-  expiresAt,
-});
+import { client, FakeComposio, KEY, layer, services } from "./FakeComposio.testkit.ts";
 
 it.effect("lists the catalog by popularity, without Yunoo's own connections", () => {
   const fake = new FakeComposio();
@@ -224,6 +55,42 @@ it.effect("shows the last known state without network, for the same key only", (
       return yield* (yield* ComposioClient.ComposioClient).accounts;
     }).pipe(Effect.provide(client()));
     assert.deepStrictEqual(other, { accounts: [], stale: true });
+  }).pipe(Effect.provide(services(fake)));
+});
+
+it.effect("ends the save under way when whoever asked for the accounts leaves", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const disk = yield* Deferred.make<void>();
+    const slowDisk = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.map(FileSystem.FileSystem, (files) => ({
+        ...files,
+        writeFileString: (...write: Parameters<typeof files.writeFileString>) =>
+          Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Deferred.await(disk)),
+            Effect.andThen(files.writeFileString(...write)),
+          ),
+      })),
+    );
+    yield* Effect.gen(function* () {
+      const { accounts } = yield* ComposioClient.ComposioClient;
+      const reading = yield* Effect.forkChild(accounts);
+      yield* Deferred.await(started);
+      const leaving = yield* Effect.forkChild(Fiber.interrupt(reading), {
+        startImmediately: true,
+      });
+      yield* Deferred.succeed(disk, undefined);
+      yield* Fiber.join(leaving);
+    }).pipe(Effect.provide(client().pipe(Layer.provide(slowDisk))));
+
+    // A new server, offline, finds what was being saved.
+    fake.online = false;
+    const { accounts } = yield* Effect.gen(function* () {
+      return yield* (yield* ComposioClient.ComposioClient).accounts;
+    }).pipe(Effect.provide(client()));
+    assert.lengthOf(accounts, 2);
   }).pipe(Effect.provide(services(fake)));
 });
 
@@ -279,53 +146,6 @@ it.effect("connects catalog apps only, through one auth config, on Composio's ho
   }).pipe(Effect.provide(layer(fake)));
 });
 
-it.effect("follows a connection, and keeps one connected at the last moment", () => {
-  const fake = new FakeComposio();
-  return Effect.gen(function* () {
-    const composio = yield* ComposioClient.ComposioClient;
-    const waiting = yield* composio
-      .awaitConnected(link("ca_fake000001", 10 * 60 * 1000))
-      .pipe(Effect.forkChild);
-    yield* TestClock.adjust("9 minutes");
-    fake.accounts[0]!.status = "ACTIVE";
-    yield* TestClock.adjust("2 minutes");
-    assert.strictEqual((yield* Fiber.join(waiting)).status, "connected");
-
-    // Cancelled once connected: kept.
-    const cancelled = yield* composio
-      .awaitConnected(link("ca_fake000001", Number.MAX_SAFE_INTEGER))
-      .pipe(Effect.forkChild);
-    yield* Fiber.interrupt(cancelled);
-    assert.deepStrictEqual(fake.deleted, []);
-  }).pipe(Effect.provide(layer(fake)));
-});
-
-it.effect("deletes a connection left unfinished or cancelled", () => {
-  const fake = new FakeComposio();
-  return Effect.gen(function* () {
-    const composio = yield* ComposioClient.ComposioClient;
-    const waiting = yield* composio
-      .awaitConnected(link("ca_fake000001", 10 * 60 * 1000))
-      .pipe(Effect.flip, Effect.forkChild);
-    yield* TestClock.adjust("11 minutes");
-    assert.strictEqual((yield* Fiber.join(waiting)).reason, "abandoned");
-    assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
-
-    fake.accounts.push({
-      id: "ca_fake000005",
-      status: "INITIATED",
-      user_id: "env-a",
-      toolkit: { slug: "gmail" },
-    });
-    const cancelled = yield* composio
-      .awaitConnected(link("ca_fake000005", Number.MAX_SAFE_INTEGER))
-      .pipe(Effect.forkChild);
-    yield* TestClock.adjust("2 seconds");
-    yield* Fiber.interrupt(cancelled);
-    assert.deepStrictEqual(fake.deleted, ["ca_fake000001", "ca_fake000005"]);
-  }).pipe(Effect.provide(layer(fake)));
-});
-
 it.effect("never waits forever on a call that hangs", () => {
   const fake = new FakeComposio();
   return Effect.gen(function* () {
@@ -335,20 +155,6 @@ it.effect("never waits forever on a call that hangs", () => {
     yield* TestClock.adjust("21 seconds");
     assert.strictEqual((yield* Fiber.join(reading)).reason, "unavailable");
   }).pipe(Effect.provide(layer(fake)));
-});
-
-it.effect("cleans up, after a restart, a connection a stopped server left pending", () => {
-  const fake = new FakeComposio();
-  return Effect.gen(function* () {
-    yield* Effect.gen(function* () {
-      yield* (yield* ComposioClient.ComposioClient).connect("gmail");
-    }).pipe(Effect.provide(client()));
-    yield* Effect.gen(function* () {
-      yield* ComposioClient.ComposioClient;
-      yield* TestClock.adjust("16 minutes");
-      assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
-    }).pipe(Effect.provide(client()));
-  }).pipe(Effect.provide(services(fake)));
 });
 
 it.effect("tells a missing or refused key, a limit and a missing permission apart", () => {
@@ -385,51 +191,21 @@ it.effect("keeps a connection started while the accounts were read", () => {
       yield* TestClock.adjust("21 seconds");
       yield* Fiber.join(reading);
     }).pipe(Effect.provide(client()));
-    // Still recorded as pending: the next start cleans it up.
+    // Still recorded as pending: the next start goes on with it.
     yield* Effect.gen(function* () {
-      yield* ComposioClient.ComposioClient;
-      yield* TestClock.adjust("16 minutes");
-      assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
+      const [entry] = yield* (yield* ComposioClient.ComposioClient).pending;
+      assert.strictEqual(entry?.accountId, "ca_fake000001");
+      assert.strictEqual(entry?.url, fake.linkUrl);
     }).pipe(Effect.provide(client()));
   }).pipe(Effect.provide(services(fake)));
 });
 
-it.effect("forgets a pending connection only once Composio answered", () => {
-  const fake = new FakeComposio();
-  return Effect.gen(function* () {
-    yield* Effect.gen(function* () {
-      yield* (yield* ComposioClient.ComposioClient).connect("gmail");
-    }).pipe(Effect.provide(client()));
-    fake.online = false;
-    yield* Effect.gen(function* () {
-      yield* ComposioClient.ComposioClient;
-      yield* TestClock.adjust("16 minutes");
-    }).pipe(Effect.provide(client()));
-    assert.deepStrictEqual(fake.deleted, []);
-    fake.online = true;
-    yield* Effect.gen(function* () {
-      yield* ComposioClient.ComposioClient;
-      yield* TestClock.adjust("1 second");
-      assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
-    }).pipe(Effect.provide(client()));
-  }).pipe(Effect.provide(services(fake)));
-});
-
-it.effect("goes on waiting through a failed read, and serves the last state at the limit", () => {
+it.effect("serves the last state at the limit", () => {
   const fake = new FakeComposio();
   return Effect.gen(function* () {
     const composio = yield* ComposioClient.ComposioClient;
     const apps = yield* composio.apps;
-    const waiting = yield* composio
-      .awaitConnected(link("ca_fake000001", 10 * 60 * 1000))
-      .pipe(Effect.forkChild);
-    fake.online = false;
-    yield* TestClock.adjust("1 minute");
-    fake.online = true;
-    fake.accounts[0]!.status = "ACTIVE";
-    yield* TestClock.adjust("2 seconds");
-    assert.strictEqual((yield* Fiber.join(waiting)).status, "connected");
-
+    yield* composio.accounts;
     fake.failure = { status: 429, code: 0 };
     yield* TestClock.adjust("25 hours");
     assert.deepStrictEqual(yield* composio.apps, apps);
@@ -574,34 +350,5 @@ it.effect("sends nothing with a key changed while the last check ran", () => {
     );
     assert.strictEqual(error.reason, "no-key");
     assert.isFalse(fake.requests.some((request) => request.endsWith("/execute")));
-  }).pipe(Effect.provide(layer(fake)));
-});
-
-it.effect("retries a failed cleanup later, and gives up once the key is gone for days", () => {
-  const fake = new FakeComposio();
-  return Effect.gen(function* () {
-    const composio = yield* ComposioClient.ComposioClient;
-    yield* composio.connect("gmail");
-    fake.online = false;
-    yield* TestClock.adjust("20 minutes");
-    assert.deepStrictEqual(fake.deleted, []);
-    // Back online: the same server cleans it up at its next look.
-    fake.online = true;
-    yield* TestClock.adjust("1 minute");
-    assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
-
-    fake.accounts.push({
-      id: "ca_fake000001",
-      status: "INITIALIZING",
-      user_id: "env-a",
-      toolkit: { slug: "notion" },
-    });
-    yield* composio.connect("gmail");
-    fake.key = null;
-    yield* TestClock.adjust("4 days");
-    fake.key = KEY;
-    yield* TestClock.adjust("2 minutes");
-    // Forgotten while the key was gone: nothing more is deleted.
-    assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
   }).pipe(Effect.provide(layer(fake)));
 });
