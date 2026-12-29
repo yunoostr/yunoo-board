@@ -1532,7 +1532,7 @@ function ContextDivider(props: {
 
 const ActivityGroup = memo(function ActivityGroup(props: {
   readonly row: TimelineRow;
-  readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
+  readonly entry: Extract<ArrangedFeedEntry, { type: "activity-group" }>;
 }) {
   const { entry } = props;
   const m = useMessages();
@@ -1546,7 +1546,7 @@ const ActivityGroup = memo(function ActivityGroup(props: {
       <RunOutcomeRow
         threadRef={threadRef}
         activity={outcome}
-        nothingAbove={"nothingAbove" in entry && entry.nothingAbove === true}
+        nothingAbove={entry.nothingAbove === true}
         expanded={expanded.has(outcome.id)}
         formatTime={(iso) => shortDateTimeFormat().format(new Date(iso))}
         onToggle={() => toggleRow(outcome.id)}

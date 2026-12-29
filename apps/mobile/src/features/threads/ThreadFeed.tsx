@@ -4663,7 +4663,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   const onToggleToolRow = (rowId: string, anchorKey: string, groupId?: string) => {
-    preserveDisclosurePosition(anchorKey, true);
+    // The conversation's last line opens downwards: the list follows its end, so it shows.
+    if (rowId !== closingOutcomeId) preserveDisclosurePosition(anchorKey, true);
     toggleWorkRow(rowId, groupId);
   };
 
