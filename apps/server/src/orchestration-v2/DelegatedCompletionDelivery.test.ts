@@ -11,6 +11,7 @@ import {
   CommandId,
   EventId,
   MessageId,
+  BotId,
   type ModelSelection,
   NodeId,
   type OrchestrationV2Run,
@@ -36,6 +37,7 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
@@ -177,6 +179,7 @@ const seedParentWithTerminalTask = (input: {
   readonly taskId: NodeId;
   readonly deliveryState: "pending" | "delivered" | "claimed" | "acknowledged" | "disposed";
   readonly completionWake?: "always" | "settled_only";
+  readonly botId?: BotId;
   readonly deliveryTaskIds?: ReadonlyArray<NodeId>;
   readonly parentRunStatus?: "running" | "completed" | "rolled_back";
   readonly siblingTasks?: ReadonlyArray<{
@@ -213,6 +216,7 @@ const seedParentWithTerminalTask = (input: {
       interactionMode: "default",
       branch: null,
       worktreePath: null,
+      ...(input.botId === undefined ? {} : { botId: input.botId }),
     });
 
     yield* eventSink.write({
@@ -1281,6 +1285,7 @@ const delegateChild = (input: {
   readonly rootNodeId: NodeId;
   readonly name: string;
   readonly turnItem?: boolean;
+  readonly botId?: BotId;
   readonly now: DateTime.Utc;
 }) =>
   Effect.gen(function* () {
@@ -1327,6 +1332,7 @@ const delegateChild = (input: {
             settledAt: null,
             lastVisitedAt: null,
             deletedAt: null,
+            ...(input.botId === undefined ? {} : { botId: input.botId }),
           },
         },
         {
@@ -4042,5 +4048,152 @@ it.layer(layerTest)("delegated tasks across a server restart", (it) => {
         assert.equal(finished?.status, "completed");
         assert.notEqual(finished?.completionDelivery?.state, "disposed");
       }),
+  );
+});
+
+const protection = { on: true };
+it.layer(
+  Layer.merge(layerTest, ProviderContinuationRequests.layer).pipe(
+    Layer.provide(
+      Layer.mock(BotAccount.BotAccount)({
+        bound: () => protection.on,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.sync(() => protection.on),
+      }),
+    ),
+  ),
+)("the result of a bot's task, for a thread that lost its bot", (it) => {
+  const arthur = BotId.make("arthur");
+  const start = Effect.fn(function* (name: string, on: boolean) {
+    protection.on = on;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const sink = yield* EventSink.EventSinkV2;
+    const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+    const now = yield* DateTime.now;
+    const parent = {
+      threadId: ThreadId.make(`thread:${name}`),
+      projectId: ProjectId.make(`project:${name}`),
+      runId: RunId.make(`run:${name}`),
+      rootNodeId: NodeId.make(`node:${name}-root`),
+      now,
+    };
+    yield* seedParentWithTerminalTask({
+      ...parent,
+      taskId: NodeId.make(`node:${name}-seed`),
+      deliveryState: "acknowledged",
+      parentRunStatus: "completed",
+      botId: arthur,
+    });
+    const child = yield* delegateChild({ ...parent, name: `${name}-child`, botId: arthur });
+    return {
+      setBot: (botId: BotId | null) =>
+        orchestrator.dispatch({
+          type: "thread.bot.set",
+          commandId: CommandId.make(`command:${name}:bot:${botId}`),
+          threadId: parent.threadId,
+          botId,
+        }),
+      finishChild: sink.write({
+        events: [
+          {
+            ...runEvent({
+              threadId: child.childThreadId,
+              runId: child.run.id,
+              ordinal: child.run.ordinal,
+              status: "completed",
+              now,
+            }),
+            payload: { ...child.run, status: "completed" as const, completedAt: now },
+          },
+        ],
+      }),
+      settled: sink.stream({ afterSequence: 0, eventType: "subagent.updated" }).pipe(
+        Stream.filter(
+          ({ event }) =>
+            event.type === "subagent.updated" &&
+            event.payload.id === child.task.id &&
+            event.payload.status === "completed",
+        ),
+        Stream.runHead,
+      ),
+      wake: requests.take.pipe(
+        // Every case shares the queue, and one that keeps its result back leaves it no request.
+        Effect.repeat({ until: (wake) => wake.threadId === parent.threadId }),
+        Effect.flatMap((wake) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`command:${name}:wake`),
+            threadId: wake.threadId,
+            messageId: wake.delegatedCompletion!.messageId,
+            text: "Delegated task finished.",
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
+            delegatedCompletion: {
+              parentRunId: wake.delegatedCompletion!.parentRunId,
+              generation: wake.delegatedCompletion!.generation,
+              taskIds: [child.task.id],
+            },
+          }),
+        ),
+      ),
+      read: Effect.map(orchestrator.getThreadProjection(parent.threadId), (projection) => ({
+        runs: projection.runs.length,
+        delivery: projection.subagents.find((task) => task.id === child.task.id)?.completionDelivery
+          ?.state,
+      })),
+    };
+  });
+
+  it.effect.each([
+    {
+      name: "keeps it back",
+      on: true,
+      back: false,
+      expected: { runs: 1, delivery: "disposed" as const },
+    },
+    {
+      name: "sends it with its bot back",
+      on: true,
+      back: true,
+      expected: { runs: 2, delivery: "claimed" as const },
+    },
+    {
+      name: "sends it with protection off",
+      on: false,
+      back: false,
+      expected: { runs: 2, delivery: "claimed" as const },
+    },
+  ])("$name when the task ends after", ({ on, back, expected }) =>
+    Effect.gen(function* () {
+      const task = yield* start(`lost-bot-before-${on}-${back}`, on);
+      yield* task.setBot(null);
+      if (back) yield* task.setBot(arthur);
+      yield* task.finishChild;
+      yield* task.settled;
+      if (expected.runs === 2) yield* task.wake;
+      assert.deepEqual(yield* task.read, expected);
+    }),
+  );
+
+  it.effect.each([
+    { name: "refuses it under protection", on: true },
+    { name: "sends it with protection off", on: false },
+  ])("$name when the task ended before", ({ on }) =>
+    Effect.gen(function* () {
+      const task = yield* start(`lost-bot-after-${on}`, on);
+      yield* task.finishChild;
+      yield* task.settled;
+      yield* task.setBot(null);
+      const sent = yield* Effect.result(task.wake);
+      assert.equal(
+        sent._tag === "Failure" ? sent.failure._tag : "sent",
+        on ? "OrchestratorBotResultKeptBackError" : "sent",
+      );
+      assert.equal((yield* task.read).runs, on ? 1 : 2);
+    }),
   );
 });
