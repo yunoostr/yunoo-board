@@ -145,6 +145,7 @@ import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
+import * as AppTroubles from "./composio/AppTroubles.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
@@ -2018,6 +2019,7 @@ export const layerWsRpc = (
       const atelierApps = yield* AtelierApps.AtelierApps;
       const appCalls = yield* AppCalls.AppCalls;
       const appSignIns = yield* AppSignIns.AppSignIns;
+      const appTroubles = yield* AppTroubles.AppTroubles;
       const composioConnection = yield* ComposioConnection.ComposioConnection;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
@@ -3362,6 +3364,8 @@ export const layerWsRpc = (
         [WS_METHODS.appsStatus]: () => appCalls.status,
         [WS_METHODS.appsCut]: () => appCalls.cut,
         [WS_METHODS.appsRestore]: () => appCalls.restore,
+        [WS_METHODS.appsTroubles]: () => appTroubles.all,
+        [WS_METHODS.appsDismissPause]: ({ at }) => appTroubles.dismissPause(at),
         [WS_METHODS.appsSignIns]: () => appSignIns.all,
         [WS_METHODS.appsSignIn]: (input) => appSignIns.start(input),
         [WS_METHODS.appsCancelSignIn]: ({ id }) => appSignIns.cancel(id),

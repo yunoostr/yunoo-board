@@ -251,6 +251,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   mcpServerAccess: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.history`, `apps.clearHistory`, `apps.status`, `apps.cut` and `apps.restore`. */
   appHistory: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.troubles` and `apps.dismissPause`. */
+  appTroubles: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
   design: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
