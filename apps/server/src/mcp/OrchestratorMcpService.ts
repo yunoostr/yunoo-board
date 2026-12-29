@@ -146,7 +146,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
-import { assertSameLink, isOwnStep } from "./linkOrigin.ts";
+import { assertSameLink, isOwnStep, isOwnTask } from "./linkOrigin.ts";
 import { newThreadLinks, newThreadGroupId } from "./newThreadLinks.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import {
@@ -4567,7 +4567,9 @@ const make = Effect.gen(function* () {
       // A link made again with less access still ends what its engine started with more.
       const limits = isOwnStep(scope.client, target.thread)
         ? ({ runtimeMode: "full-access", interactionMode: "default" } as const)
-        : caller.limits;
+        : scope.client !== undefined && isOwnTask(scope.client, target.thread)
+          ? clientModeCeiling({ ...scope.client, access: "full-access" })
+          : caller.limits;
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       const key = yield* requestKey(input.clientRequestId);
       const own =

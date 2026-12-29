@@ -33,10 +33,13 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@yunoo/shared/hostClassification";
@@ -44,6 +47,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerLinkIdentity from "./PeerLinkIdentity.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
@@ -64,6 +68,10 @@ export const probeTimeout = (origin: string) =>
   isLocalLoopbackHost(new URL(origin).hostname) ? Duration.seconds(3) : Duration.seconds(10);
 /** How long a listing waits on a link's addresses; a real call still gives a waking peer `probeTimeout`. */
 const LIST_PROBE_TIMEOUT = Duration.seconds(3);
+/** How long linking again waits for the access it replaces to end; later tries go on without it. */
+const CLOSE_WAIT = Duration.seconds(5);
+/** How often an access that could not be ended is tried again. */
+const CLOSE_RETRY = Duration.minutes(5);
 
 /** Node's TLS verification code in a failed request's cause chain, if any. */
 const certificateErrorCode = (error: unknown) => {
@@ -96,6 +104,8 @@ export interface ResolvedPeerLink {
    * the name the peer knows it by, or null when it knows no key of it.
    */
   readonly identified: Effect.Effect<string | null, PeerLinkError>;
+  /** It took the place of another link, whose requests may be sent again over it. */
+  readonly madeAgain: boolean;
 }
 
 /** What a link's session is called in the peer's Connections, before this environment's label. */
@@ -148,6 +158,13 @@ export class PeerLinks extends Context.Service<
       environmentId: EnvironmentId,
       expiresAt: DateTime.Utc,
     ) => Effect.Effect<void>;
+    /**
+     * Has each peer end the accesses newer links replaced there, one try each. One that does not
+     * is kept for the next time, until the access expires by itself.
+     */
+    readonly closeReplaced: Effect.Effect<void>;
+    /** Runs `closeReplaced` now, for what a restart cut short, and every few minutes. */
+    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("yunoo/peer/PeerLinks") {}
 
@@ -164,7 +181,15 @@ interface PeerLinkRow {
   readonly fenced: number;
   /** What the peer names this environment once it proved its key over this link. */
   readonly requester_id: string | null;
+  /** It took the place of another link, whose requests may be sent again over it. */
+  readonly made_again: number;
 }
+
+/** An access a newer link replaced, or one given to a link that was not kept. */
+type ReplacedLinkRow = Pick<
+  PeerLinkRow,
+  "secret_name" | "environment_id" | "urls_json" | "expires_at"
+>;
 
 const decodeUrls = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const encodeUrls = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
@@ -267,6 +292,7 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
+  const scope = yield* Effect.scope;
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
     Effect.orElseSucceed(() => false),
@@ -612,6 +638,113 @@ const make = Effect.gen(function* () {
     return { primary, peer: yield* probe(primary), origins };
   });
 
+  /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
+  const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
+    function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
+      const urls = yield* decodeUrls(urlsJson);
+      // A race over no addresses never settles.
+      if (urls.length === 0) return false;
+      yield* Effect.raceAll(
+        urls.map((url) =>
+          // An address can change hands after linking; only the linked peer may see the token.
+          answersAs(url, environmentId).pipe(
+            Effect.flatMap(Effect.fromOption),
+            Effect.andThen(clientFor(url)),
+            Effect.flatMap((client) =>
+              client.mcpOAuth
+                .revoke({ payload: { token: Redacted.make(token) } })
+                .pipe(Effect.timeout(probeTimeout(url))),
+            ),
+          ),
+        ),
+      );
+      return true;
+    },
+    Effect.catchCause((cause) =>
+      Effect.logDebug("A peer did not end a link's session", { cause }).pipe(Effect.as(false)),
+    ),
+  );
+
+  /** Ends one replaced access there and forgets it here, or keeps it for the next try. */
+  const closeOne = Effect.fn("PeerLinks.closeOne")(
+    function* (row: ReplacedLinkRow) {
+      const inUse = yield* sql`
+        DELETE FROM peer_links_to_close WHERE secret_name = ${row.secret_name}
+          AND EXISTS (
+            SELECT 1 FROM peer_environment_links WHERE secret_name = ${row.secret_name}
+          )
+        RETURNING secret_name
+      `;
+      if (inUse.length > 0) return;
+      if (DateTime.isGreaterThan(DateTime.makeUnsafe(row.expires_at), yield* DateTime.now)) {
+        const token = yield* secrets.get(row.secret_name);
+        if (
+          Option.isSome(token) &&
+          !(yield* revokeAtPeer(
+            EnvironmentId.make(row.environment_id),
+            // Its own addresses: another may only claim to be the same machine.
+            row.urls_json,
+            new TextDecoder().decode(token.value),
+          ))
+        ) {
+          return;
+        }
+      }
+      yield* secrets.remove(row.secret_name);
+      yield* sql`DELETE FROM peer_links_to_close WHERE secret_name = ${row.secret_name}`;
+    },
+    Effect.ignore({ log: true }),
+  );
+
+  const closeEach = (rows: ReadonlyArray<ReplacedLinkRow>) =>
+    Effect.forEach(rows, closeOne, { concurrency: 4, discard: true });
+
+  const closeReplacedAt = (environmentId: EnvironmentId) =>
+    sql<ReplacedLinkRow>`
+      SELECT * FROM peer_links_to_close WHERE environment_id = ${environmentId}
+    `.pipe(Effect.flatMap(closeEach), Effect.ignore({ log: true }));
+
+  const closeReplaced: PeerLinks["Service"]["closeReplaced"] = Effect.gen(function* () {
+    // A policy that turns links off also stops contacting linked machines by itself.
+    if ((yield* policyDenial) !== undefined) return;
+    yield* closeEach(yield* sql<ReplacedLinkRow>`SELECT * FROM peer_links_to_close`);
+  }).pipe(Effect.ignore({ log: true }), Effect.withSpan("PeerLinks.closeReplaced"));
+
+  const start: PeerLinks["Service"]["start"] = () =>
+    forkParked(closeReplaced.pipe(Effect.repeat(Schedule.spaced(CLOSE_RETRY)), Effect.asVoid));
+
+  /** Fails unless the peer takes calls with `token`, asked with a ping that changes nothing there. */
+  const takesCalls = Effect.fn("PeerLinks.takesCalls")(function* (
+    origin: string,
+    token: string,
+    label: string,
+  ) {
+    const status = yield* peerHttpClient
+      .execute(
+        HttpClientRequest.post(`${origin}/mcp`).pipe(
+          HttpClientRequest.setHeaders({
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          }),
+          HttpClientRequest.setBody(
+            HttpBody.text('{"jsonrpc":"2.0","id":0,"method":"ping"}', "application/json"),
+          ),
+        ),
+      )
+      .pipe(
+        Effect.map((response) => response.status),
+        Effect.timeout(probeTimeout(origin)),
+        Effect.orElseSucceed(() => undefined),
+      );
+    // Any other answer comes from past the check of the token.
+    if (status === undefined || status === 401 || status === 403 || status >= 500) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${label} accepted the pairing code but does not take calls over the new link${status === undefined ? "" : ` (HTTP ${status})`}. The link you had is unchanged. Try again with a new pairing code.`,
+      });
+    }
+  });
+
   const linkWith = Effect.fn("PeerLinks.link")(function* (
     input: PeerLinkCreateInput,
     keepLinked: boolean,
@@ -663,15 +796,6 @@ const make = Effect.gen(function* () {
       });
     }
     const issued = yield* signIn(primary, input, `${LINK_CLIENT_NAME_PREFIX}${self.label}`);
-    const takesKeys = peer.capabilities.linkRequester === true;
-    // A link from before keys proves this one first, so the new link finds what it started there.
-    if (takesKeys && Option.isSome(row) && row.value.requester_id === null) {
-      // Over that link's own addresses: this one may only claim to be the same machine.
-      yield* resolve(peer.environmentId).pipe(
-        Effect.flatMap((older) => older.identified),
-        Effect.ignore({ log: "Debug" }),
-      );
-    }
     const now = yield* DateTime.now;
     const linked: PeerLink = {
       environmentId: peer.environmentId,
@@ -689,44 +813,87 @@ const make = Effect.gen(function* () {
     yield* secrets
       .set(secretName, new TextEncoder().encode(issued.access_token))
       .pipe(Effect.catch(failStorage));
-    // A token no row names could never be removed.
-    const previous = yield* Effect.gen(function* () {
-      const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
-      const previous = yield* readRow(peer.environmentId);
-      yield* sql`
-        INSERT INTO peer_environment_links (
-          environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
-          last_reached_at, last_error, fenced, requester_id
-        ) VALUES (
-          ${linked.environmentId}, ${secretName}, ${linked.label}, ${urlsJson}, ${linked.access},
-          ${DateTime.formatIso(linked.linkedAt)}, ${DateTime.formatIso(linked.expiresAt)},
-          ${DateTime.formatIso(now)}, NULL, 1, NULL
+    const urlsJson = yield* encodeUrls(origins).pipe(Effect.catch(failStorage));
+    const takesKeys = peer.capabilities.linkRequester === true;
+    yield* Effect.gen(function* () {
+      // A link from before keys proves this one first, so the new link finds what it started there.
+      if (takesKeys && Option.isSome(row) && row.value.requester_id === null) {
+        // Over that link's own addresses: this one may only claim to be the same machine.
+        yield* resolve(peer.environmentId).pipe(
+          Effect.flatMap((older) => older.identified),
+          Effect.ignore({ log: "Debug" }),
+        );
+      }
+      // The link that works is given up only for one that does.
+      if (current !== undefined) yield* takesCalls(primary, issued.access_token, peer.label);
+      // The link and the access it replaces change together, so a stop in between loses neither.
+      yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            yield* sql`
+              INSERT INTO peer_links_to_close (secret_name, environment_id, urls_json, expires_at)
+              SELECT secret_name, environment_id, urls_json, expires_at
+              FROM peer_environment_links WHERE environment_id = ${linked.environmentId}
+            `;
+            yield* sql`
+              INSERT INTO peer_environment_links (
+                environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
+                last_reached_at, last_error, fenced, requester_id
+              ) VALUES (
+                ${linked.environmentId}, ${secretName}, ${linked.label}, ${urlsJson},
+                ${linked.access}, ${DateTime.formatIso(linked.linkedAt)},
+                ${DateTime.formatIso(linked.expiresAt)}, ${DateTime.formatIso(now)}, NULL, 1, NULL
+              )
+              ON CONFLICT (environment_id) DO UPDATE SET
+                secret_name = excluded.secret_name,
+                fenced = excluded.fenced,
+                label = excluded.label,
+                urls_json = excluded.urls_json,
+                access = excluded.access,
+                linked_at = excluded.linked_at,
+                expires_at = excluded.expires_at,
+                last_reached_at = excluded.last_reached_at,
+                last_error = NULL,
+                requester_id = NULL,
+                made_again = 1
+            `;
+          }),
         )
-        ON CONFLICT (environment_id) DO UPDATE SET
-          secret_name = excluded.secret_name,
-          fenced = excluded.fenced,
-          label = excluded.label,
-          urls_json = excluded.urls_json,
-          access = excluded.access,
-          linked_at = excluded.linked_at,
-          expires_at = excluded.expires_at,
-          last_reached_at = excluded.last_reached_at,
-          last_error = NULL,
-          requester_id = NULL
-      `.pipe(Effect.catch(failStorage));
-      return previous;
-    }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
-    // Linking again replaces the old token. A racing link may leave its own
-    // behind; it is unused either way.
-    if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
-      yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
-    }
-    // Linked either way: a workflow's first call asks again.
+        .pipe(Effect.catch(failStorage));
+    }).pipe(
+      // The peer already gave this access. No link will ever use it, unless the stop came once the
+      // link was being kept: then it is the link's, and only the one it replaced is closed.
+      Effect.onError(() =>
+        sql`
+          INSERT INTO peer_links_to_close (secret_name, environment_id, urls_json, expires_at)
+          SELECT
+            ${secretName}, ${linked.environmentId}, ${urlsJson},
+            ${DateTime.formatIso(linked.expiresAt)}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM peer_environment_links WHERE secret_name = ${secretName}
+          )
+          ON CONFLICT (secret_name) DO NOTHING
+        `.pipe(
+          Effect.andThen(closeReplacedAt(linked.environmentId).pipe(Effect.forkIn(scope))),
+          // A token no row names could never be removed. Unless that is sure, it stays.
+          Effect.catch(() =>
+            sql`SELECT 1 FROM peer_environment_links WHERE secret_name = ${secretName}`.pipe(
+              Effect.flatMap((rows) =>
+                rows.length === 0 ? secrets.remove(secretName) : Effect.void,
+              ),
+            ),
+          ),
+          Effect.ignore({ log: true }),
+        ),
+      ),
+    );
+    // Linked either way: the first call that needs it asks again.
     if (takesKeys) {
       yield* identify(primary, issued.access_token, secretName, peer.environmentId).pipe(
         Effect.ignore({ log: "Debug" }),
       );
     }
+    yield* closeReplacedAt(linked.environmentId).pipe(Effect.timeoutOption(CLOSE_WAIT));
     return { link: linked, alreadyLinked: false };
   });
 
@@ -795,35 +962,6 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
-
-  /** Best effort: a peer that is gone or too old to revoke lets its session expire instead. */
-  const revokeAtPeer = Effect.fn("PeerLinks.revokeAtPeer")(
-    function* (environmentId: EnvironmentId, urlsJson: string, token: string) {
-      const urls = yield* decodeUrls(urlsJson);
-      // A race over no addresses never settles.
-      if (urls.length === 0) return false;
-      yield* Effect.raceAll(
-        urls.map((url) =>
-          // An address can change hands after linking; only the linked peer may see the token.
-          answersAs(url, environmentId).pipe(
-            Effect.flatMap(Effect.fromOption),
-            Effect.andThen(clientFor(url)),
-            Effect.flatMap((client) =>
-              client.mcpOAuth
-                .revoke({ payload: { token: Redacted.make(token) } })
-                .pipe(Effect.timeout(probeTimeout(url))),
-            ),
-          ),
-        ),
-      );
-      return true;
-    },
-    Effect.catchCause((cause) =>
-      Effect.logDebug("The unlinked peer did not revoke the link's session", { cause }).pipe(
-        Effect.as(false),
-      ),
-    ),
-  );
 
   const unlink: PeerLinks["Service"]["unlink"] = Effect.fn("PeerLinks.unlink")(
     function* (environmentId) {
@@ -923,6 +1061,7 @@ const make = Effect.gen(function* () {
           peer.capabilities.linkRequester === true && row.value.requester_id === null
             ? identify(url, token, row.value.secret_name, environmentId)
             : Effect.succeed(row.value.requester_id),
+        madeAgain: row.value.made_again === 1,
       };
     },
   );
@@ -962,6 +1101,8 @@ const make = Effect.gen(function* () {
     resolve,
     recordOutcome,
     recordExpiry,
+    closeReplaced,
+    start,
   });
 });
 
