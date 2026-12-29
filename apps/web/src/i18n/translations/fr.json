@@ -14756,6 +14756,20 @@
     ["name"],
     " » et tout ce qu'elle contient ? Vous ne pouvez pas encore l'annuler."
   ],
+  "ae0a15dafdb0d2de": [
+    "Supprimer la page « ",
+    ["name"],
+    " » et ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "le cadre qu'elle contient",
+        "other": ["les ", ["count"], " cadres qu'elle contient"]
+      }
+    ],
+    " ? Vous ne pouvez pas encore l'annuler."
+  ],
   "b6aa3756b11f326f": ["Taille et nom, ", ["size"]],
   "aef8f2a18c4bf4ff": "Ce design vient d'une version plus récente de Yunoo. Mettez ce serveur à jour pour le modifier.",
   "7e33103af4810537": "Cet appareil peut regarder les designs, pas les modifier.",

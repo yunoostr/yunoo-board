@@ -14417,6 +14417,20 @@
     ["name"],
     "” and everything on it? You cannot undo this yet."
   ],
+  "ae0a15dafdb0d2de": [
+    "Delete the page “",
+    ["name"],
+    "” and ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "the frame it holds",
+        "other": ["the ", ["count"], " frames it holds"]
+      }
+    ],
+    "? You cannot undo this yet."
+  ],
   "b6aa3756b11f326f": ["Size and name, ", ["size"]],
   "aef8f2a18c4bf4ff": "A newer version of Yunoo made this design. Update this server to change it.",
   "7e33103af4810537": "This device can look at designs, not change them.",

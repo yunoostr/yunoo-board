@@ -14847,6 +14847,20 @@
     ["name"],
     "“ mit allem darauf löschen? Das lässt sich noch nicht rückgängig machen."
   ],
+  "ae0a15dafdb0d2de": [
+    "Seite „",
+    ["name"],
+    "“ und ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "den Rahmen darin",
+        "other": ["die ", ["count"], " Rahmen darin"]
+      }
+    ],
+    " löschen? Das lässt sich noch nicht rückgängig machen."
+  ],
   "b6aa3756b11f326f": ["Größe und Name, ", ["size"]],
   "aef8f2a18c4bf4ff": "Dieses Design stammt aus einer neueren Yunoo-Version. Aktualisiere diesen Server, um es zu ändern.",
   "7e33103af4810537": "Dieses Gerät kann Designs ansehen, aber nicht ändern.",

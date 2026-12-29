@@ -14576,6 +14576,20 @@
     ["name"],
     "” och allt på den? Det går inte att ångra än."
   ],
+  "ae0a15dafdb0d2de": [
+    "Ta bort sidan ”",
+    ["name"],
+    "” och ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "ramen på den",
+        "other": ["de ", ["count"], " ramarna på den"]
+      }
+    ],
+    "? Det går inte att ångra än."
+  ],
   "b6aa3756b11f326f": ["Storlek och namn, ", ["size"]],
   "aef8f2a18c4bf4ff": "Den här designen gjordes i en nyare version av Yunoo. Uppdatera servern för att ändra den.",
   "7e33103af4810537": "Den här enheten kan visa designer men inte ändra dem.",

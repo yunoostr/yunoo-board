@@ -37,6 +37,12 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 - Deleting a thread deletes its own file, never its project's.
 - Deleting a project keeps its file in the database, out of reach.
 
+**What a person locked is out of a bot's reach**: the element, all it holds, and the deletion of what
+holds it. `apply` checks it in the transaction that writes, before it looks at versions, so a lock
+set a moment ago counts. A bot sets no lock either, so each lock is a person's. A bot may still move
+or change a parent that holds a locked element, and drawing next to one may give it another order key
+as long as its place does not change.
+
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
 
@@ -52,9 +58,58 @@ The canvas is plain HTML and CSS, in
   enlarged blurred, so it is removed once the view stands still.
 - **Every clip, `contain` or transform on an element costs at each step of a gesture**, because the
   browser sorts them all into layers. Put none on what a page holds by the hundred.
+- **A frame clips only when something goes past its edges**, and only what is turned or sits between
+  two units has a transform.
 - **Names, outlines and sizes sit in a second layer**, in screen pixels at every zoom.
 - **Where each page is looked at is kept on the device**, never in the file: two people would fight
   over one position. A full or unreadable storage costs only that position.
 - **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
   someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
   refused and says so.
+
+## What a bot draws with
+
+A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
+look, create, update, move and delete. They act on the file of the bot's own thread, or of its
+project, and take no other target. While Design is off they are not listed, and a call is refused.
+
+- **The tools hold no rule of their own on the file.** Each change is one `DesignFiles.apply` with
+  the version the bot read. A refusal comes with the element as it is now, so the bot decides again.
+- **One element, one change.** A `design_create` call takes up to 20 elements and saves them one by
+  one. They appear one after the other, and a refusal in the middle says which ones are drawn.
+- **A Stop is checked inside `apply`, once the change's turn has come** (`stillAllowed`). The check at
+  the start of a call is too early: the call may wait, or draw many elements. The run stays active
+  until its agent hears of the Stop, so the request to stop is what counts. A background subagent
+  outlives its turn, and a Stop is then written on that finished turn: the check looks at the turn the
+  call began in and at the latest one. A turn that merely ends stops nothing.
+- **Settings have short forms** (`fill`, `stroke`, `text`, `radius`) in
+  [`botSettings.ts`](../../apps/server/src/mcp/toolkits/design/botSettings.ts). One is shown only when
+  it says exactly what is stored. The file itself never holds them.
+- **A bot cannot bring in a file or a style.** It may name only images its design file already uses,
+  and a font only by its name.
+- **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
+  the element. A revision would not do: the bot also learns newer ones from its other calls, without
+  seeing what they changed.
+- **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
+  may have none. A second drawing engine here would show a bot something other than what the user
+  sees. It names what it checks and says it is no picture.
+
+`DesignGestures` tells, in memory, which bot makes which gesture on which element. No client gets it
+yet: it is there for the cursor that will show a bot at work.
+
+### What a hand does
+
+- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
+  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
+  sends them once, worked out again. What is seen is therefore what is saved, someone else's change in
+  the middle is kept, and a gesture that is given up leaves nothing. Do not send from a pointer move.
+- **Places are worked out on the page, then written in the space of what holds the element**
+  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
+- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
+- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
+  at any zoom and what a frame cuts cannot.
+- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
+  arranging frames would nest them.
+- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
+  The size in the file is what it took where it was written, for whoever has no browser. The default
+  font is never the interface's, which each person can change.

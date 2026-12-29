@@ -14690,6 +14690,20 @@
     ["name"],
     "” e tudo o que ela contém? Ainda não é possível desfazer."
   ],
+  "ae0a15dafdb0d2de": [
+    "Excluir a página “",
+    ["name"],
+    "” e ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "o quadro que ela contém",
+        "other": ["os ", ["count"], " quadros que ela contém"]
+      }
+    ],
+    "? Ainda não é possível desfazer."
+  ],
   "b6aa3756b11f326f": ["Tamanho e nome, ", ["size"]],
   "aef8f2a18c4bf4ff": "Este design foi feito em uma versão mais nova do Yunoo. Atualize este servidor para alterá-lo.",
   "7e33103af4810537": "Este dispositivo pode ver os designs, mas não alterá-los.",

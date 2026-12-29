@@ -7,7 +7,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   FrameIcon,
@@ -214,12 +214,15 @@ export function DesignEditor({
     },
     onDelete: async (leaving) => {
       if (design === null || file === null) return;
-      const isEmpty = designChildren(elements, leaving.id).length === 0;
+      const held = designChildren(elements, leaving.id);
+      const count = held.length;
       const name = pageName(leaving) ?? gt`Untitled`;
       const confirmed = await requestConfirmDialog(
-        isEmpty
+        count === 0
           ? gt`Delete the page “${{ name }}”?`
-          : gt`Delete the page “${{ name }}” and everything on it? You cannot undo this yet.`,
+          : held.some(({ type }) => type !== "frame")
+            ? gt`Delete the page “${{ name }}” and everything on it? You cannot undo this yet.`
+            : gt`Delete the page “${{ name }}” and ${plural({ count }, { one: "the frame it holds", other: part`the ${{ count }} frames it holds` })}? You cannot undo this yet.`,
         { variant: "destructive", confirmLabel: gt`Delete` },
       );
       if (confirmed !== true) return;

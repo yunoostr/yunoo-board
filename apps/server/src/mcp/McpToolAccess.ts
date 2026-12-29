@@ -466,6 +466,7 @@ const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenUnlessBotThread,
   McpInvocationContext.hiddenUnlessBotThreadWithApps,
   McpInvocationContext.hiddenUnlessBotThreadWithAutomations,
+  McpInvocationContext.hiddenUnlessBotThreadWithDesign,
 ]);
 
 /**

@@ -14649,6 +14649,20 @@
     ["name"],
     "» y todo lo que contiene? Aún no se puede deshacer."
   ],
+  "ae0a15dafdb0d2de": [
+    "¿Eliminar la página «",
+    ["name"],
+    "» y ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "el marco que contiene",
+        "other": ["los ", ["count"], " marcos que contiene"]
+      }
+    ],
+    "? Aún no se puede deshacer."
+  ],
   "b6aa3756b11f326f": ["Tamaño y nombre, ", ["size"]],
   "aef8f2a18c4bf4ff": "Este diseño se hizo con una versión más reciente de Yunoo. Actualiza este servidor para modificarlo.",
   "7e33103af4810537": "Este dispositivo puede ver los diseños, pero no modificarlos.",
