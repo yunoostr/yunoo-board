@@ -1,4 +1,4 @@
-import { BOT_OWNERS_FOLDER_ERROR_CODE } from "@yunoo/contracts";
+import { BOT_OWNERS_FOLDER_ERROR_CODE, BOTS_SIGN_IN_ERROR_CODES } from "@yunoo/contracts";
 import type { M } from "gt-i18n";
 import { expect, it } from "vite-plus/test";
 
@@ -13,4 +13,12 @@ it("says a refusal it knows by its code in the app's words, and any other as the
     "from the server",
   );
   expect(providerFailureMessage({ message: "from the server" })).toBe("from the server");
+});
+
+it("names the agent the bots must be signed in to, and how", () => {
+  expect(
+    providerFailureMessage({ code: BOTS_SIGN_IN_ERROR_CODES.codex, message: "from the server" }),
+  ).toBe(
+    "With protection, bots use their own sign-in to Codex. It is missing or has expired, so this bot can't work. Run yunoo protect login codex on the machine Yunoo runs on, then send your message again.",
+  );
 });

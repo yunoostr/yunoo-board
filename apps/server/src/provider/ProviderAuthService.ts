@@ -2,6 +2,7 @@ import {
   ProviderSetupError,
   type ChatGptReconnectProfile,
   type ChatGptTransferredProfile,
+  type OrchestrationV2ProviderSession,
   type ProviderAuthRespondInput,
   type ProviderAuthStartInput,
   type ProviderAuthState,
@@ -12,13 +13,16 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as BotSignIn from "../protect/BotSignIn.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import type { ProviderAuthController } from "@yunoo/provider-core/server/auth";
+import { isBotsProviderSession } from "@yunoo/provider-core/server/IdAllocator";
 
 export type { ProviderAuthController } from "@yunoo/provider-core/server/auth";
 
@@ -76,12 +80,15 @@ export const makeProviderAuthService = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const botSignIn = yield* Effect.serviceOption(BotSignIn.BotSignIn);
   const credentialChanges = yield* Semaphore.make(1);
 
   const getController = Effect.fn("ProviderAuthService.getController")(function* (
     instanceId: ProviderInstanceId,
     operation: string,
   ) {
+    const bots = Option.isSome(botSignIn) ? botSignIn.value.controller(instanceId) : undefined;
+    if (bots !== undefined) return bots;
     const instance = yield* registry.getInstance(instanceId);
     if (!instance?.auth) {
       return yield* new ProviderSetupError({
@@ -114,6 +121,12 @@ export const makeProviderAuthService = Effect.gen(function* () {
             )
             .map((instance) => instance.instanceId)),
     ]);
+    // The bots' sign-in, for their sessions under their own account on any instance; or the owner's.
+    const botsDriver = BotSignIn.driverOf(instanceId);
+    const uses = (session: OrchestrationV2ProviderSession) =>
+      botsDriver === undefined
+        ? affectedIds.has(session.providerInstanceId) && !isBotsProviderSession(session.id)
+        : session.driver === botsDriver && isBotsProviderSession(session.id);
     const threadIds = yield* projections
       .getRecoveryThreadIds("runtime")
       .pipe(
@@ -128,14 +141,14 @@ export const makeProviderAuthService = Effect.gen(function* () {
             Effect.forEach(
               projection.providerSessions.filter(
                 (session) =>
-                  affectedIds.has(session.providerInstanceId) &&
+                  uses(session) &&
                   session.status !== "stopped" &&
                   session.status !== "error" &&
                   !released.has(session.id),
               ),
               (session) =>
                 Effect.gen(function* () {
-                  if (session.providerInstanceId !== instanceId) {
+                  if (botsDriver === undefined && session.providerInstanceId !== instanceId) {
                     const current = yield* registry.getInstance(session.providerInstanceId);
                     if (
                       !binding ||
