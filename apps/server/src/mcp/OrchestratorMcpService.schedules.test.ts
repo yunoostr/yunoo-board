@@ -124,7 +124,7 @@ const dependencies = Layer.mergeAll(
         : Effect.succeed(found);
     },
   }),
-  Layer.mock(Launch.ThreadLaunchService)({}),
+  Layer.mock(Launch.ThreadLaunchService)({ botsWorkspace: () => Effect.succeedNone }),
   Layer.mock(ThreadQueue.ThreadQueue)({}),
   Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),

@@ -93,7 +93,11 @@ const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
 /** Leaves bot mail to the test, for one that reads which chain a thread joins. */
 const layerOrchestratorServiceNeedingMail = OrchestratorMcpService.layer.pipe(
-  Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+  Layer.provide(
+    Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+      botsWorkspace: () => Effect.succeedNone,
+    }),
+  ),
   Layer.provide(
     Layer.mock(ThreadQueue.ThreadQueue)({ queuedThreadIds: Effect.succeed(new Set<ThreadId>()) }),
   ),
@@ -2504,6 +2508,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: () => Effect.succeedNone,
               isNonGitProject: () => Effect.succeed(true),
               childWorktreeRepositories: () => Effect.succeed([{ path: `${workspaceRoot}/a` }]),
             }),
@@ -2610,6 +2615,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
             isNonGitProject: () => Effect.succeed(false),
           }),
           Layer.succeed(GitVcsDriver.GitVcsDriver, git),
@@ -2846,6 +2852,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              botsWorkspace: () => Effect.succeedNone,
               prepareRun: (input) =>
                 input.runId === childRunId ? Deferred.succeed(prepared, undefined) : Effect.void,
             }),
@@ -3173,7 +3180,11 @@ describe("OrchestratorMcpService provider resolution", () => {
     );
     return OrchestratorMcpService.layer.pipe(
       Layer.provide(layerThreadQueue(layerDatabase)),
-      Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+      Layer.provide(
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          botsWorkspace: () => Effect.succeedNone,
+        }),
+      ),
       Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
       Layer.provideMerge(layerThreads),
       Layer.provide(
@@ -3618,6 +3629,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(layerThreadQueue(layerDatabase)),
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
             checkWorktreeBase: ({ projectId }) =>
               baseGone
                 ? Effect.fail(
@@ -4313,7 +4325,11 @@ describe("OrchestratorMcpService provider resolution", () => {
     ) =>
       OrchestratorMcpService.layer.pipe(
         Layer.provide(BotMailTestkit.layerWithoutChains),
-        Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
+        ),
         Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
         Layer.provide(
           Layer.mock(GitVcsDriver.GitVcsDriver)({
@@ -4489,7 +4505,11 @@ describe("OrchestratorMcpService provider resolution", () => {
     ) =>
       OrchestratorMcpService.layer.pipe(
         Layer.provide(BotMailTestkit.layerWithoutChains),
-        Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            botsWorkspace: () => Effect.succeedNone,
+          }),
+        ),
         Layer.provide(Layer.mock(ThreadQueue.ThreadQueue)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
         Layer.provide(

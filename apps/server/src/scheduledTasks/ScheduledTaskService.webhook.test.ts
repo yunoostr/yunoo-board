@@ -156,6 +156,7 @@ const withService = <A, E>(
               }),
           }),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        botsWorkspace: () => Effect.succeedNone,
         launch: (input) =>
           Effect.suspend(() => {
             if (options.completedLaunches?.has(input.commandId))

@@ -139,6 +139,7 @@ const harness = (
         } as never),
     }),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+      botsWorkspace: () => Effect.succeedNone,
       resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
       checkWorktreeBase: () => Effect.void,
       launch: (input) =>

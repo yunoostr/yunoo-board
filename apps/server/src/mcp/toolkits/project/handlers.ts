@@ -52,6 +52,7 @@ import {
   asksForMainCheckout,
   botWorktreeStrategy,
   defaultWorktreeStrategy,
+  protectedPlacement,
   withStartFromOrigin,
 } from "../../botWorktree.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -321,8 +322,38 @@ const launchesThread = McpToolAccess.startsThreads(
                 }),
               ),
             );
-      const workspaceStrategy =
-        project !== undefined && input.workspaceStrategy?.type === "existing_worktree"
+      // A bot never works in a project's main checkout: its task there gets a worktree of its own.
+      const callerBotId =
+        caller !== undefined && scope.capabilities.has("bot-memory")
+          ? (yield* context.threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
+              ?.botId
+          : undefined;
+      const worker = bot?.id ?? callerBotId;
+      // A linked environment's bot is marked by the link session it authenticated with, so it is
+      // never read as a bot here with the same id.
+      const originBot: OrchestrationV2OriginBot | undefined =
+        caller !== undefined
+          ? caller.botId === undefined
+            ? caller.originBot
+            : { botId: caller.botId }
+          : scope.client?.linked === true && scope.client.senderBotId !== undefined
+            ? { botId: scope.client.senderBotId, linkSessionId: scope.client.sessionId }
+            : undefined;
+      const protectedStrategy =
+        project !== undefined && !replaying && (worker !== undefined || originBot !== undefined)
+          ? yield* protectedPlacement({
+              launches: yield* ThreadLaunch.ThreadLaunchService,
+              bots: yield* Effect.serviceOption(Bots.Bots),
+              caller,
+              projectId,
+              workspaceStrategy: input.workspaceStrategy,
+            })
+          : Option.none();
+      const writesTitle = input.generateTitle === true && Option.isNone(protectedStrategy);
+      const isPlaced = Option.isSome(protectedStrategy);
+      const workspaceStrategy = Option.isSome(protectedStrategy)
+        ? protectedStrategy.value
+        : project !== undefined && input.workspaceStrategy?.type === "existing_worktree"
           ? {
               ...input.workspaceStrategy,
               worktreePath: yield* projectWorktreePath(
@@ -403,13 +434,6 @@ const launchesThread = McpToolAccess.startsThreads(
                 (settings) => resolveProjectSettings(settings, projectId, project).settings,
               ),
             );
-      // A bot never works in a project's main checkout: its task there gets a worktree of its own.
-      const callerBotId =
-        caller !== undefined && scope.capabilities.has("bot-memory")
-          ? (yield* context.threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
-              ?.botId
-          : undefined;
-      const worker = bot?.id ?? callerBotId;
       if (
         worker !== undefined &&
         project !== undefined &&
@@ -441,16 +465,6 @@ const launchesThread = McpToolAccess.startsThreads(
             message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,
           });
       }
-      // A linked environment's bot is marked by the link session it authenticated with, so it is
-      // never read as a bot here with the same id.
-      const originBot: OrchestrationV2OriginBot | undefined =
-        caller !== undefined
-          ? caller.botId === undefined
-            ? caller.originBot
-            : { botId: caller.botId }
-          : scope.client?.linked === true && scope.client.senderBotId !== undefined
-            ? { botId: scope.client.senderBotId, linkSessionId: scope.client.sessionId }
-            : undefined;
       const botWorktree =
         project !== undefined && asksForMainCheckout(worker, workspaceStrategy)
           ? yield* botWorktreeStrategy(project)
@@ -472,7 +486,7 @@ const launchesThread = McpToolAccess.startsThreads(
           ? requestedStrategy
           : withStartFromOrigin(requestedStrategy, projectSettings.newWorktreesStartFromOrigin);
       // Reject unresolved base refs and blocked branch names before accepting a launch; worktree provisioning happens later.
-      if (!replaying && strategy?.type === "worktree")
+      if (!replaying && !isPlaced && strategy?.type === "worktree")
         yield* ThreadLaunch.ThreadLaunchService.pipe(
           Effect.flatMap((launches) =>
             launches.checkWorktreeBase({ projectId, workspaceStrategy: strategy }),
@@ -551,8 +565,9 @@ const launchesThread = McpToolAccess.startsThreads(
         threadId,
         projectId,
         title: firstLineTitle(input.title) ?? input.title,
-        ...(input.generateTitle === undefined ? {} : { generateTitle: input.generateTitle }),
-        ...(input.generateTitle === true ? {} : { titleRenamed: true }),
+        // A model would write the title under the owner's account, from what a protected bot wrote.
+        ...(input.generateTitle === undefined ? {} : { generateTitle: writesTitle }),
+        ...(writesTitle ? {} : { titleRenamed: true }),
         modelSelection,
         runtimeMode: startedRuntimeMode,
         interactionMode,

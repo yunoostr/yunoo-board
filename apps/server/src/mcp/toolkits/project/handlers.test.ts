@@ -197,6 +197,7 @@ const clientLaunchHarness = (input: {
     }),
     Layer.mock(ThreadQueue.ThreadQueue)({}),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({
+      botsWorkspace: () => Effect.succeedNone,
       checkWorktreeBase: input.checkWorktreeBase ?? (() => Effect.void),
       launch: (launch) => {
         input.launched.push(launch);

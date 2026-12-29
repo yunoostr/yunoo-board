@@ -103,6 +103,7 @@ import * as Stream from "effect/Stream";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
+import { threadChain } from "../bots/threadChain.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -135,10 +136,16 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { isBotThread, protectedCaller } from "../protect/botTools.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { botWorktreeStrategy, withStartFromOrigin } from "./botWorktree.ts";
+import {
+  botWorktreeStrategy,
+  protectedPlacement,
+  requireBotsProject,
+  withStartFromOrigin,
+} from "./botWorktree.ts";
 import {
   clientModeCeiling,
   type McpInvocationScope,
@@ -1577,7 +1584,7 @@ const make = Effect.gen(function* () {
   const projectPlacement = Effect.fn("OrchestratorMcpService.projectPlacement")(function* (
     projectId: ProjectId,
     prompt: string | undefined,
-    botId: BotId | undefined,
+    caller: OrchestrationV2ThreadProjection["thread"],
     index: number,
   ) {
     const refused = (why: string) =>
@@ -1597,7 +1604,14 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
-    if (botId === undefined)
+    const protectedStrategy = isBotThread(caller)
+      ? yield* protectedPlacement({ launches: threadLaunch, bots, caller, projectId }).pipe(
+          Effect.mapError((error) => failure(error.code, `Thread ${index + 1}: ${error.message}`)),
+        )
+      : Option.none();
+    if (Option.isSome(protectedStrategy))
+      return { project, workspaceStrategy: protectedStrategy.value } as const;
+    if (caller.botId === undefined)
       return { project, workspaceStrategy: { type: "root" as const } } as const;
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
@@ -2714,6 +2728,66 @@ const make = Effect.gen(function* () {
     };
   });
 
+  /**
+   * The workspace of what a protected bot schedules outside its own thread: a worktree of the bots'
+   * copy, in one of the bot's projects. It runs as the bot itself, with no word of who asked, so a
+   * thread that may do less than its bot schedules only for itself.
+   */
+  const protectedTaskStrategy = Effect.fn("OrchestratorMcpService.protectedTaskStrategy")(
+    function* (
+      caller: OrchestrationV2ThreadProjection["thread"] | undefined,
+      projectId: ProjectId,
+      strategy: ScheduledTask["workspaceStrategy"],
+    ) {
+      if (caller === undefined || !isBotThread(caller)) return strategy;
+      const place = (workspaceStrategy?: ScheduledTask["workspaceStrategy"]) =>
+        protectedPlacement({
+          launches: threadLaunch,
+          bots,
+          caller,
+          projectId,
+          ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
+        });
+      // A default branch the bots' copy lacks gives way to the one the project is on.
+      const asked = yield* place(strategy).pipe(Effect.option);
+      const placed = Option.isSome(asked) ? asked.value : yield* place();
+      if (Option.isNone(placed)) return strategy;
+      yield* requireBotsProject(bots, caller, projectId);
+      return Option.isSome(asked) ? strategy : placed.value;
+    },
+  );
+
+  /** Refused when a thread that may do less than its bot schedules for another thread than itself. */
+  const requireFullBot = Effect.fn("OrchestratorMcpService.requireFullBot")(function* (
+    caller: OrchestrationV2ThreadProjection["thread"] | undefined,
+    runsIn: ThreadId | null,
+  ) {
+    if (caller === undefined || runsIn === caller.id) return;
+    if ((yield* protectedCaller(caller.id)) === undefined) return;
+    const shell = yield* threadManagement
+      .getThreadShell(caller.id)
+      .pipe(Effect.mapError(threadManagementFailure));
+    const { mcpServers, skills } = caller.toolOverrides ?? {};
+    const hasLess = [mcpServers, skills].some((tools) =>
+      Object.values(tools ?? {}).includes(false),
+    );
+    if (shell !== null && shell.botId !== undefined && !hasLess) {
+      const { askers, lost } = yield* threadChain(shell).pipe(
+        Effect.provideService(ThreadManagementService.ThreadManagementService, threadManagement),
+        Effect.provideService(BotMail.BotMail, botMail),
+        Effect.mapError((error) =>
+          failure("orchestration_error", `Unable to read who asked: ${errorMessage(error)}`),
+        ),
+      );
+      askers.delete(shell.botId);
+      if (!lost && askers.size === 0) return;
+    }
+    return yield* failure(
+      "invalid_request",
+      "Protection is on: this thread works for another bot, or has fewer tools than its bot, so what it schedules must run in it. Pass bindToCurrentThread: true, without another projectId.",
+    );
+  });
+
   const scheduledTaskRunModes = Effect.fn("OrchestratorMcpService.scheduledTaskRunModes")(
     function* (task: ScheduledTask) {
       const modes = [{ runtimeMode: task.runtimeMode, interactionMode: task.interactionMode }];
@@ -2925,6 +2999,11 @@ const make = Effect.gen(function* () {
             replayed?.id,
           );
         }
+        const strategy = yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId);
+        yield* requireFullBot(
+          parent?.thread,
+          bindToCurrentThread ? (parent?.thread.id ?? null) : null,
+        );
         const upsertInput: ScheduledTaskUpsertInput = {
           title,
           prompt: input.prompt,
@@ -2939,7 +3018,9 @@ const make = Effect.gen(function* () {
             : bindToCurrentThread
               ? "continue"
               : "new_thread",
-          workspaceStrategy: yield* scheduledTaskWorkspaceStrategy(bindToCurrentThread, projectId),
+          workspaceStrategy: bindToCurrentThread
+            ? strategy
+            : yield* protectedTaskStrategy(parent?.thread, projectId, strategy),
           modelSelection,
           runtimeMode: limits.runtimeMode,
           interactionMode: limits.interactionMode,
@@ -3027,10 +3108,15 @@ const make = Effect.gen(function* () {
                 ? parent.thread.id
                 : null;
           // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
-          const workspaceStrategy =
+          const strategy =
             (threadId === null) === (existing.threadId === null)
               ? existing.workspaceStrategy
               : yield* scheduledTaskWorkspaceStrategy(threadId !== null, existing.projectId);
+          yield* requireFullBot(parent?.thread, threadId);
+          const workspaceStrategy =
+            threadId === null
+              ? yield* protectedTaskStrategy(parent?.thread, existing.projectId, strategy)
+              : strategy;
           const upsertInput: ScheduledTaskUpsertInput = {
             id: existing.id,
             requireExisting: true,
@@ -3465,8 +3551,24 @@ const make = Effect.gen(function* () {
         parent.thread.interactionMode,
         input.interactionMode,
       );
+      // Under protection the parent's commit is in the bots' copy only, where the child starts too.
+      const protectedStrategy =
+        input.isolation === "worktree" && !isRetryOfAcceptedDelegation && isBotThread(parent.thread)
+          ? yield* protectedPlacement({
+              launches: threadLaunch,
+              bots,
+              caller: parent.thread,
+              projectId: parent.thread.projectId,
+              ...(parent.thread.branch === null
+                ? {}
+                : { workspaceStrategy: { type: "root", branch: parent.thread.branch } }),
+              from: parent.thread.worktreePath,
+            })
+          : Option.none();
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
-      if (
+      if (Option.isSome(protectedStrategy)) {
+        workspaceStrategy = protectedStrategy.value;
+      } else if (
         input.isolation === "worktree" &&
         !isRetryOfAcceptedDelegation &&
         (yield* threadLaunch.isNonGitProject(parent.thread.projectId))
@@ -3888,6 +3990,7 @@ const make = Effect.gen(function* () {
             (yield* threadManagement
               .getThreadShell(scope.thread.threadId)
               .pipe(Effect.mapError(threadManagementFailure))) ?? undefined;
+          const mayName = yield* protectedCaller(scope.thread.threadId);
           for (const [threadId, index] of awaited) {
             const shell = yield* threadManagement
               .getThreadShell(threadId)
@@ -3898,6 +4001,11 @@ const make = Effect.gen(function* () {
                 scope,
                 threadId,
                 `Thread ${index + 1}: "${threadId}" in \`after\` is neither a \`key\` of this call nor a thread. No thread was created.`,
+              );
+            if (mayName?.(shell) === false)
+              return yield* failure(
+                "invalid_request",
+                `Protection is on: thread ${index + 1} cannot wait for a thread that runs as the owner. No thread was created.`,
               );
             // Waiting for a thread takes the same rights as managing it.
             yield* assertTargetWithinLimits(parent.thread, shell, scope.client).pipe(
@@ -3914,7 +4022,7 @@ const make = Effect.gen(function* () {
         const placements = yield* Effect.forEach(input.threads, (request, index) =>
           request.projectId === undefined || accepted[index] === true
             ? Effect.undefined
-            : projectPlacement(request.projectId, request.prompt, botId, index),
+            : projectPlacement(request.projectId, request.prompt, parent.thread, index),
         );
         const planned = yield* Effect.forEach(input.threads, (request, index) =>
           Effect.gen(function* () {
@@ -4216,12 +4324,14 @@ const make = Effect.gen(function* () {
       }
       const listFailure = (error: unknown) =>
         failure("orchestration_error", `Unable to list threads: ${errorMessage(error)}`);
-      const projectThreads = yield* threadManagement
+      // A protected bot sees bots' threads only: the others go before anything is counted.
+      const maySee = yield* protectedCaller(scope.thread?.threadId);
+      const projectThreads = (yield* threadManagement
         .listProjectThreads({
           projectId: projectId ?? undefined,
           includeSubagents: input.includeSubagents !== false,
         })
-        .pipe(Effect.mapError(listFailure));
+        .pipe(Effect.mapError(listFailure))).filter((thread) => maySee?.(thread) !== false);
       const nowMs = yield* Clock.currentTimeMillis;
       // An empty list is no filter: clients that fill every optional field send `[]`.
       const statuses =

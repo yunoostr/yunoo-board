@@ -1,5 +1,6 @@
 import type { ProjectThreadAwarenessV2Input } from "@yunoo/shared/agentAwareness";
 import {
+  BotId,
   isIntermediateCheckpointBaseline,
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
@@ -640,7 +641,10 @@ export type ActiveThreadListEntry = Pick<
   | "settledAt"
   | "snoozedUntil"
   | "updatedAt"
->;
+> & {
+  /** The bot the thread belongs to, or whose work opened it. Absent on a thread without one. */
+  readonly botId?: BotId | undefined;
+};
 
 export interface OlderSettledThreadsQuery {
   readonly before: OrchestrationV2OlderSettledCursor;
@@ -12169,12 +12173,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly settled_override: string | null;
         readonly settled_at: string | null;
         readonly snoozed_until: string | null;
+        readonly bot_id: string | null;
       }>`
         SELECT
           t.thread_id,
           t.project_id,
           t.title,
           t.updated_at,
+          COALESCE(json_extract(t.payload_json, '$.botId'),
+            json_extract(t.payload_json, '$.originBot.botId')) AS bot_id,
           json_extract(t.payload_json, '$.lineage.relationshipToParent') AS relationship_to_parent,
           json_extract(t.payload_json, '$.lineage.parentThreadId') AS parent_thread_id,
           json_extract(t.payload_json, '$.lineage.rootThreadId') AS root_thread_id,
@@ -12214,6 +12221,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         settledAt: row.settled_at === null ? null : DateTime.makeUnsafe(row.settled_at),
         snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
         updatedAt: DateTime.makeUnsafe(row.updated_at),
+        ...(row.bot_id === null ? {} : { botId: BotId.make(row.bot_id) }),
       }));
     }, Effect.mapError(shellSnapshotReadError));
 

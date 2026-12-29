@@ -20,6 +20,8 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { isBotThread } from "../protect/botTools.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 /** Every later run of a task whose bot is gone fails the same way, so the task is paused. */
@@ -76,6 +78,7 @@ export const make = Effect.gen(function* () {
   // Optional like in RuntimePolicy: without bots on this server, no bot can be named.
   const bots = yield* Effect.serviceOption(Bots.Bots);
   const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const account = yield* Effect.serviceOption(BotAccount.BotAccount);
 
   // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
   // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -123,12 +126,20 @@ export const make = Effect.gen(function* () {
       },
       Option.isNone(providers) ? [] : yield* providers.value.getProviders,
     );
+    // Asked again at each run: protection, the bot's projects and its copy change in between.
+    const place = (workspaceStrategy?: ScheduledTask["workspaceStrategy"]) =>
+      threadLaunch.botsWorkspace({ projectId: task.projectId, workspaceStrategy });
+    const placed = yield* place(resolved.workspaceStrategy).pipe(Effect.catch(() => place()));
+    if (Option.isSome(placed) && task.createdBy === "agent" && !Bots.worksIn(bot, task.projectId)) {
+      return yield* new BotAccount.BotAccountError({
+        reason: `Protection is on: ${bot.name} scheduled this itself, and no longer works in this project. Add the project to ${bot.name}'s, or delete the task.`,
+      });
+    }
     return {
       ...resolved,
-      workspaceStrategy: yield* resolveWorkspaceStrategy(
-        task.projectId,
-        resolved.workspaceStrategy,
-      ),
+      workspaceStrategy: Option.isSome(placed)
+        ? placed.value
+        : yield* resolveWorkspaceStrategy(task.projectId, resolved.workspaceStrategy),
       botId,
     };
   });
@@ -180,6 +191,16 @@ export const make = Effect.gen(function* () {
           }),
         );
     if (task.threadId !== null) {
+      // A bot's prompt never lands in a thread that runs as the owner.
+      if (task.botId !== undefined && Option.isSome(account) && (yield* account.value.isOn)) {
+        const bound = yield* threadManagement.getThreadShell(task.threadId);
+        if (bound !== null && !isBotThread(bound)) {
+          return yield* new BotAccount.BotAccountError({
+            reason:
+              "Protection is on: this automation is a bot's, and its thread now runs as you. Give the thread its bot back, or choose where the automation runs.",
+          });
+        }
+      }
       // The stored selection only seeds fresh threads. A bound run
       // follows the thread's current provider, so it passes none.
       yield* sendBound(task.threadId, task.projectId, 2);

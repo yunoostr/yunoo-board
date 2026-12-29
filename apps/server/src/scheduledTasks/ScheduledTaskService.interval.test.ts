@@ -25,6 +25,7 @@ const dependencies = Layer.mergeAll(
   Scheduler.layer,
   ManagedPolicy.layerTest(),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+    botsWorkspace: () => Effect.succeedNone,
     launch: () => Effect.die("synthetic dispatch failure"),
     isNonGitProject: () => Effect.succeed(false),
   }),
@@ -122,6 +123,7 @@ const slowLaunchLayer = scheduledTaskLayer.pipe(
     Layer.merge(
       dependencies,
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        botsWorkspace: () => Effect.succeedNone,
         launch: () => TestClock.adjust("2 minutes").pipe(Effect.andThen(Effect.die("synthetic"))),
       }),
     ),
