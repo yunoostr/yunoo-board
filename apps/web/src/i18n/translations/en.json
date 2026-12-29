@@ -18191,6 +18191,7 @@
   "18cbbfcdac8c0c40": "Bot settings",
   "233ea7dacf431bb0": ["Edit ", ["name"], "'s look"],
   "9ac9c5272035fcbd": "Only its face changes, not its role, its instructions or its threads.",
+  "e2323a46795a45e4": "Could not save. Nothing changed.",
   "418b319790539d66": "Look",
   "b37b2f8c74a190df": "Its shape, its color and its accessory, or a photo.",
   "293ec09a36549ea3": "Model and effort for the bot's main chat and new tasks.",

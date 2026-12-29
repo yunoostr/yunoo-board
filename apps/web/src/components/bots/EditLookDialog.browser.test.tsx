@@ -1,4 +1,4 @@
-import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import { type Bot, type BotId, BotStorageError, type EnvironmentId } from "@yunoo/contracts";
 import { botLookOf, botPictureOf } from "@yunoo/shared/botLook";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -137,18 +137,30 @@ it("shows and keeps what another device changes meanwhile", async () => {
 
 it("gives a drawn bot a photo, and keeps the choices when it cannot be saved", async () => {
   await using screen = await open(zoe);
-  setPicture.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Disk full"))));
+  setPicture
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new BotStorageError({ id: zoe.id, operation: "write", cause: "Disk full" })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Connection lost"))));
   await screen.getByRole("radio", { name: "Hand" }).click();
   await importPng();
   await expect.element(screen.getByRole("button", { name: "Remove the photo" })).toBeVisible();
   await expect.element(screen.getByRole("radio", { name: "Hand" })).not.toBeChecked();
   const save = screen.getByRole("button", { name: "Save" });
   await save.click();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("Disk full");
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("Could not save. Nothing changed.");
+  // The server may have saved before the connection dropped: nothing is promised.
+  await save.click();
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("Connection lost");
   await expect.element(screen.getByRole("button", { name: "Remove the photo" })).toBeEnabled();
   await save.click();
   await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
   expect(setPicture.mock.calls.map(([call]) => call.input.picture.kind)).toEqual([
+    "image",
     "image",
     "image",
   ]);

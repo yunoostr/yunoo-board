@@ -747,7 +747,7 @@ function BotProfile(props: {
             </TooltipTrigger>
             <TooltipPopup>{gt`Bot settings`}</TooltipPopup>
           </Tooltip>
-          <EditLookButton environmentId={environmentId} bot={bot} />
+          <EditLookButton iconWhenNarrow environmentId={environmentId} bot={bot} />
         </div>
       </div>
       <Tabs.Root defaultValue={props.tab} className="flex flex-col gap-4">

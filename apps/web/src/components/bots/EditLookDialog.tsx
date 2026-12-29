@@ -2,11 +2,14 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   type Bot,
+  BotError,
   type BotSetPictureInput,
+  EnvironmentAuthorizationError,
   type EnvironmentId,
   YUNOO_COLORS,
 } from "@yunoo/contracts";
 import { type BotLook, botLookOf, botPictureOf, changeBotLook } from "@yunoo/shared/botLook";
+import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
@@ -28,6 +31,9 @@ import type { BouilleState } from "./Bouille";
 import { DraftFace } from "./DraftFace";
 import { FaceActions, FaceBesideTeam, FaceMoods } from "./FaceComposer";
 import { useFaceChoice } from "./useFaceChoice";
+
+/** The server's own refusal: it leaves the bot as it was. A lost connection does not tell. */
+const isRefusal = Schema.is(Schema.Union([BotError, EnvironmentAuthorizationError]));
 
 /** What a bot with a photo is drawn from when a person takes the photo off: no look is kept. */
 const PLAIN_LOOK: BotLook = { shape: "round", color: YUNOO_COLORS[0], accessory: "none" };
@@ -100,7 +106,12 @@ export function EditLookDialog(props: {
     }
     running.current = false;
     setSaving(false);
-    choice.setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
+    const failure = squashAtomCommandFailure(result);
+    choice.setError(
+      isRefusal(failure)
+        ? gt`Could not save. Nothing changed.`
+        : (thrownErrorMessage(failure, m) ?? gt`Could not save.`),
+    );
   };
 
   const face = (size: number, still: boolean) =>

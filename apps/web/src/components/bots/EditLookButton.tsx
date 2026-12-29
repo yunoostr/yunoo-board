@@ -13,8 +13,10 @@ export function EditLookButton(props: {
   environmentId: EnvironmentId;
   bot: Bot;
   size?: "sm" | "default";
+  /** On a narrow screen, only the pencil shows: the bot's name needs the room. */
+  iconWhenNarrow?: boolean;
 }) {
-  const { environmentId, bot, size = "default" } = props;
+  const { environmentId, bot, size = "default", iconWhenNarrow = false } = props;
   const [open, setOpen] = useState(false);
   const canEdit = useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId));
   if (!canEdit) return null;
@@ -22,7 +24,9 @@ export function EditLookButton(props: {
     <>
       <Button variant="outline" size={size} onClick={() => setOpen(true)}>
         <PencilIcon />
-        <T>Edit</T>
+        <span className={iconWhenNarrow ? "max-sm:sr-only" : undefined}>
+          <T>Edit</T>
+        </span>
       </Button>
       {open ? (
         <EditLookDialog environmentId={environmentId} bot={bot} onClose={() => setOpen(false)} />
