@@ -741,6 +741,35 @@ describe("ChatMarkdown inline code selection", () => {
 });
 
 describe("ChatMarkdown copy", () => {
+  it("draws a chart only once its block is complete, and copies its figures", async () => {
+    const chart = "```chart\ntitle: Requests\ntype: bar\nMonth | Requests\nNov. | 11\nDec. | 18";
+    const view = (text: string, isStreaming: boolean) => (
+      <ChatMarkdown cwd={undefined} text={text} isStreaming={isStreaming} />
+    );
+    await using screen = await render(view(chart, true));
+    const root = screen.container.querySelector<HTMLElement>(".chat-markdown")!;
+    expect(root.querySelector("figure")).toBeNull();
+    // Cut short: 18 could have been 180.
+    await screen.rerender(view(chart, false));
+    expect(root.querySelector("figure")).toBeNull();
+    expect(root.querySelector("pre")!.textContent).toContain("Dec. | 18");
+
+    await screen.rerender(view(`${chart}\n\`\`\`\n\nAfter`, true));
+    await expect.element(screen.getByRole("figure")).toBeVisible();
+    await expect.element(screen.getByRole("cell", { name: "18" })).toBeInTheDocument();
+    expect(root.querySelectorAll("figure svg path")).toHaveLength(2);
+
+    window.getSelection()!.selectAllChildren(root);
+    const clipboardData = new DataTransfer();
+    root.dispatchEvent(
+      new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData }),
+    );
+    expect(clipboardData.getData("text/plain")).toBe(
+      "Requests\n\n| Month | Requests |\n| --- | ---: |\n| Nov. | 11 |\n| Dec. | 18 |\n\nAfter",
+    );
+    window.getSelection()!.removeAllRanges();
+  });
+
   it("copies part of inline code without prose escapes", async () => {
     setup();
     await using screen = await renderText("Read `items[0]*_x` and a*b*c.");
