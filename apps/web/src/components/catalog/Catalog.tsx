@@ -7,6 +7,7 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb } from "../WorkspaceBreadcrumb";
@@ -196,6 +197,8 @@ export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNo
 export function CatalogRow(props: {
   readonly icon: ReactNode;
   readonly name: string;
+  /** The whole name when `name` leaves out what the list already says: on hover, and read aloud. */
+  readonly fullName?: string | undefined;
   /** A name from code, written as code. */
   readonly isCode?: boolean;
   readonly note?: ReactNode;
@@ -207,12 +210,16 @@ export function CatalogRow(props: {
   readonly trailing?: ReactNode;
   readonly onOpen?: () => void;
 }) {
+  const nameClass = cn(
+    "truncate font-medium",
+    props.isCode === true ? "font-mono text-sm" : "text-base",
+  );
   return (
-    <li className="relative flex list-none items-center gap-4 rounded-xl px-2 has-[>button:hover]:bg-accent/30">
+    <li className="relative flex list-none items-center gap-4 rounded-xl px-2 has-[>button:hover]:bg-accent/30 has-[[data-row-name]:hover]:bg-accent/30">
       {props.onOpen ? (
         <button
           type="button"
-          aria-label={props.name}
+          aria-label={props.fullName ?? props.name}
           onClick={props.onOpen}
           className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />
@@ -228,14 +235,24 @@ export function CatalogRow(props: {
       >
         <div className="pointer-events-none max-w-full min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <span
-              className={cn(
-                "truncate font-medium",
-                props.isCode === true ? "font-mono text-sm" : "text-base",
-              )}
-            >
-              {props.name}
-            </span>
+            {props.fullName === undefined || props.fullName === props.name ? (
+              <span className={nameClass}>{props.name}</span>
+            ) : (
+              <SharedTooltipTrigger
+                // Over the row's button to have a hover of its own: a click still opens the row.
+                render={
+                  <span
+                    data-row-name
+                    onClick={props.onOpen}
+                    className={cn(nameClass, "pointer-events-auto relative")}
+                  />
+                }
+                label={props.fullName}
+                align="start"
+              >
+                {props.name}
+              </SharedTooltipTrigger>
+            )}
             {props.note ? (
               <span
                 className={cn(

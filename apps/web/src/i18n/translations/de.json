@@ -10668,6 +10668,25 @@
   "52a0f542a7a6d9bf": "Auf der Arbeitsfläche öffnen",
   "337a5eaac23d1271": "Was er gezeichnet hat, konnte nicht gelesen werden.",
   "cbb0dd0176493aa1": "Hier entsteht die Automatisierung.",
+  "31489f1ab89318be": "Ohne Bot",
+  "d54373e65ac90ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Automatisierung"],
+        "other": [["count"], " Automatisierungen"]
+      }
+    ]
+  ],
+  "cc4a03f1defdfd83": ["läuft auf ", ["machine"]],
+  "8fc7772c7b8ea85f": [
+    "mit ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "Ein Prompt",
   "6eefc4a4a2fea182": "Code",
@@ -10747,6 +10766,7 @@
   "ed8a7aa1fd5ebc9e": "Beginnen Sie mit einer Vorlage unten oder bauen Sie Ihre eigene Schritt für Schritt.",
   "7de9b7fddf1d188a": "Keine Automatisierung passt.",
   "969e6adce536dcf0": "Ihre Automatisierungen",
+  "88d9b9e04912b63e": "Andere Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "d26ab2b34291d5e5": "Zu prüfen",
   "dcd6ea8492b51eed": ["Die Automatisierungen von ", ["machine"], " konnten nicht pausiert werden"],

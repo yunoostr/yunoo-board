@@ -101,7 +101,11 @@ thread.
 - The pass repeats the check under the thread's deletion locks (`deleteThreadIf`): a thread reopened,
   changed or given work since the first check stays.
 - The delay runs from `settleRecordedAt`, when the thread was settled. `settledAt` can be older:
-  automatic settlement dates it from the last activity.
+  automatic settlement dates it from the last activity. Creation or activity after that counts too.
+- A wrong clock makes every thread look old, so the pass compares the wall clock with the monotonic
+  one since the last pass, and deletes nothing after a jump. A thread goes once passes an hour apart
+  find it due in a row, except in the first pass after a client confirmed a delay.
+  `settled-thread-deletion.json` in the state directory carries this across a restart.
 - Unsent work goes through the same `unsentWorkInspector` as worktree cleanup.
 - A client asks for confirmation whenever a delay starts to apply, also when a project drops its own
   value and follows its machine again.

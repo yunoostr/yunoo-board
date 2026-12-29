@@ -121,7 +121,8 @@ const directory = (
   selection: EnvironmentId | null = null,
 ) => buildBotDirectory({ environments, shells, selection, now: NOW });
 
-const names = (bots: ReadonlyArray<{ readonly bot: Bot }>) => bots.map((entry) => entry.bot.name);
+const names = (bots: ReadonlyArray<{ readonly bot: Pick<Bot, "name"> }>) =>
+  bots.map((entry) => entry.bot.name);
 
 describe("buildBotDirectory", () => {
   it("keeps the first bot in its own section, the ungrouped bots first", () => {

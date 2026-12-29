@@ -97,7 +97,7 @@ const callTask = Effect.flatMap(ScheduledTaskService.ScheduledTaskService, (task
 const runsNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<{ readonly workflow: string; readonly status: string }>`
-    SELECT workflow, status FROM workflow_runs ORDER BY started_at, run_id
+    SELECT workflow, status FROM workflow_runs ORDER BY rowid
   `;
 });
 /** Each automation by name: whether it is on, and whether it was paused with the others. */
