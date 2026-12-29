@@ -1280,7 +1280,7 @@ function flattenPreview(tree: Root, preview: NonNullable<MarkdownExtensions["pre
   };
 }
 
-/** Links become their text, images their alt text, inline code plain text, Mermaid plain code. */
+/** Links become their text, images their alt text, inline code plain text, diagrams and charts plain code. */
 function makeInert(node: Root | Element) {
   const children = node.children as ElementContent[];
   for (let index = 0; index < children.length; index++) {
@@ -1301,7 +1301,7 @@ function makeInert(node: Root | Element) {
     }
     if (
       child.tagName === "code" &&
-      String(child.properties.className ?? "").includes("language-mermaid")
+      /language-(?:mermaid|chart)(?![^\s,])/.test(String(child.properties.className ?? ""))
     ) {
       child.properties.className = ["language-text"];
     }
