@@ -1,3 +1,4 @@
+import type { ReplyFileLocation } from "@yunoo/client-runtime/state/reply-files";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { AssetAccessError, type AssetCreateUrlResult } from "@yunoo/contracts";
 import { filePreviewKind, type FilePreviewKind } from "@yunoo/shared/filePreview";
@@ -58,6 +59,20 @@ export function replyFileState<E>(
     default:
       return { kind: "unreadable" };
   }
+}
+
+/**
+ * The row of a file that is not at the path as written, or "link" when only its link can open it.
+ * Nothing is missing before the search answers, and a search that fails leaves the link.
+ */
+export function relocatedFileState<E>(
+  location: AsyncResult.AsyncResult<ReplyFileLocation, E>,
+  found: () => ReplyFileState,
+): ReplyFileState | "link" {
+  if (location._tag === "Initial") return { kind: "checking" };
+  if (location._tag === "Failure") return location.waiting ? { kind: "checking" } : "link";
+  if (location.value.kind === "link") return "link";
+  return location.value.kind === "found" ? found() : { kind: "missing" };
 }
 
 const TEXT = { Icon: FileTextIcon, label: msg({ context: "kind of file" })`Text` };

@@ -107,6 +107,14 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           threadRef={ctx.threadRef}
           cwd={ctx.markdownCwd}
           deliverables={deliverables}
+          reply={
+            row.projectedItem
+              ? {
+                  sourceThreadId: row.projectedItem.sourceThreadId,
+                  sourceItemId: row.projectedItem.sourceItemId,
+                }
+              : null
+          }
         />
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">

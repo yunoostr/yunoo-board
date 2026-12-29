@@ -5,11 +5,16 @@ import {
   type ReplyDeliverable,
   type ReplyParts,
 } from "@yunoo/client-runtime/reply-deliverables";
+import type {
+  ReplyFileLocation,
+  ReplyFileLocationInput,
+} from "@yunoo/client-runtime/state/reply-files";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { EMPTY_ASSET_URL_ATOM } from "@yunoo/client-runtime/state/assets";
+import { agentWorkingDirectories } from "@yunoo/client-runtime/workspace-basename-lookup";
 import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { fileBasename, workspaceRelativeFilePath } from "@yunoo/shared/path";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { select, useGT, useLocale, useMessages } from "gt-react";
 import { DownloadIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -19,13 +24,15 @@ import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { assetEnvironment } from "~/state/assets";
-import { useQuietThreadShell } from "~/state/entities";
+import { readThreadTurnItems, useQuietThreadShell } from "~/state/entities";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useLinkedThreadPullRequestSummary } from "~/state/pullRequests";
+import { replyFileLocationAtom } from "~/state/replyFiles";
 import { serverEnvironment } from "~/state/server";
 import { readPreparedConnection } from "~/state/session";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
+import ChatMarkdown from "../ChatMarkdown";
 import { downloadMedia } from "../media/mediaContent";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -37,9 +44,12 @@ import { toastManager } from "../ui/toast";
 import {
   fileKindPresentation,
   formatFileSize,
+  relocatedFileState,
   replyFileState,
   type ReplyFileState,
 } from "./ReplyDeliverables.logic";
+
+const NO_LOCATION_ATOM = Atom.make(AsyncResult.initial<ReplyFileLocation, never>(false));
 
 // Its own atom: every provider status push replaces the config, and each reply reads this.
 const signsWorkspaceDownloadsAtom = Atom.family((environmentId: EnvironmentId | null) =>
@@ -62,16 +72,20 @@ export function useReplyParts(input: {
   return splitReplyDeliverables(text, !streaming && supported ? cwd : undefined);
 }
 
+type ReplySource = ReplyFileLocationInput["reply"];
+
 /** The files and pull requests a reply hands over, one row each. */
 export function ReplyDeliverables({
   threadRef,
   cwd,
   deliverables,
+  reply = null,
   className,
 }: {
   threadRef: ScopedThreadRef | null;
   cwd: string | undefined;
   deliverables: ReadonlyArray<ReplyDeliverable>;
+  reply?: ReplySource;
   className?: string;
 }) {
   if (deliverables.length === 0 || threadRef === null || cwd === undefined) return null;
@@ -79,13 +93,19 @@ export function ReplyDeliverables({
     <ul className={cn("divide-y divide-border/60 rounded-xl border border-border/70", className)}>
       {deliverables.map((entry) =>
         entry.kind === "file" ? (
-          <ReplyFileRow key={entry.path} threadRef={threadRef} cwd={cwd} path={entry.path} />
+          <ReplyFileRow
+            key={`${entry.path}\n${entry.text}`}
+            threadRef={threadRef}
+            cwd={cwd}
+            file={entry}
+            reply={reply}
+          />
         ) : (
           <ReplyChangeRequestRow
-            key={entry.url}
+            key={`${entry.url}\n${entry.text}`}
             threadRef={threadRef}
             url={entry.url}
-            label={entry.label}
+            text={entry.text}
           />
         ),
       )}
@@ -96,12 +116,18 @@ export function ReplyDeliverables({
 function DeliverableRow({
   icon,
   name,
+  isNameFindable = true,
+  text,
   source,
   detail,
   children,
 }: {
   icon: ReactNode;
   name: string;
+  /** Thread find counts the words of the link this row replaces, and only those light up. */
+  isNameFindable?: boolean;
+  /** What the agent wrote on the link, beyond the name. */
+  text: string | null;
   /** The path or address behind the name. */
   source: string;
   detail: string;
@@ -115,8 +141,7 @@ function DeliverableRow({
           render={
             <span
               dir="auto"
-              // Thread find counts the link this row replaces.
-              data-thread-find-text="true"
+              data-thread-find-text={isNameFindable || undefined}
               className="block w-fit max-w-full truncate font-medium"
             />
           }
@@ -125,6 +150,11 @@ function DeliverableRow({
         >
           {name}
         </SharedTooltipTrigger>
+        {text === null ? null : (
+          <span dir="auto" data-thread-find-text="true" className="block text-xs">
+            {text}
+          </span>
+        )}
         {/* Wraps: this line says why a file cannot be opened. */}
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </div>
@@ -136,29 +166,57 @@ function DeliverableRow({
 function ReplyFileRow({
   threadRef,
   cwd,
-  path,
+  file,
+  reply,
 }: {
   threadRef: ScopedThreadRef;
   cwd: string;
-  path: string;
+  file: Extract<ReplyDeliverable, { kind: "file" }>;
+  reply: ReplySource;
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const { environmentId, threadId } = threadRef;
   const access = useFilesystemReadAccess(environmentId, m);
-  const resource: AssetResource = {
-    _tag: "workspace-file",
-    threadId,
-    path,
-    disposition: "attachment",
+  const targetAt = (path: string) => {
+    const resource: AssetResource = {
+      _tag: "workspace-file",
+      threadId,
+      path,
+      disposition: "attachment",
+    };
+    return { environmentId, input: { resource } };
   };
-  const target = { environmentId, input: { resource } };
   // The server's answer to the download itself, so a row never offers what a click would refuse.
-  const state = replyFileState(
+  const written = replyFileState(
     access,
-    useAtomValue(access.canReadFiles ? assetEnvironment.createUrl(target) : EMPTY_ASSET_URL_ATOM),
+    useAtomValue(
+      access.canReadFiles ? assetEnvironment.createUrl(targetAt(file.path)) : EMPTY_ASSET_URL_ATOM,
+    ),
   );
+  // Agents often write a path from the folder they work in: look where the link would.
+  const location = useAtomValue(
+    written.kind === "missing"
+      ? replyFileLocationAtom({
+          environmentId,
+          input: { threadId, cwd, path: file.path, relativePath: file.relativePath, reply },
+        })
+      : NO_LOCATION_ATOM,
+  );
+  const foundPath =
+    written.kind === "missing" && location._tag === "Success" && location.value.kind === "found"
+      ? location.value.path
+      : null;
+  const foundResult = useAtomValue(
+    foundPath === null ? EMPTY_ASSET_URL_ATOM : assetEnvironment.createUrl(targetAt(foundPath)),
+  );
+  const state =
+    written.kind === "missing"
+      ? relocatedFileState(location, () => replyFileState(access, foundResult))
+      : written;
+  const path = foundPath ?? file.path;
+  const target = targetAt(path);
   const sign = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
     refresh: true,
@@ -203,10 +261,26 @@ function ReplyFileRow({
     unreadable: gt`Could not read this file.`,
   };
 
+  if (state === "link") {
+    return (
+      <li className="px-3.5 py-3">
+        <ChatMarkdown
+          className="chat-reply"
+          text={file.markdown}
+          cwd={cwd}
+          threadRef={threadRef}
+          agentDirectories={() =>
+            reply === null ? [] : agentWorkingDirectories(readThreadTurnItems(threadRef), reply)
+          }
+        />
+      </li>
+    );
+  }
   return (
     <DeliverableRow
       icon={<Icon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />}
       name={name}
+      text={file.text}
       source={path}
       detail={
         state.kind === "ready"
@@ -251,11 +325,11 @@ function ReplyFileRow({
 function ReplyChangeRequestRow({
   threadRef,
   url,
-  label,
+  text,
 }: {
   threadRef: ScopedThreadRef;
   url: string;
-  label: string;
+  text: string | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -300,8 +374,8 @@ function ReplyChangeRequestRow({
     pr?.state === "open" && pr.checksState
       ? checks[pr.checksState]
       : presentation?.label.toLowerCase();
-  const isPlainLabel = /^(?:https?:\/\/|#?\d+$)/iu.test(label);
-  const name = pr?.title ?? (isPlainLabel ? `${link.repository}#${number}` : label);
+  const title = pr?.title ?? null;
+  const name = title ?? text ?? `${link.repository}#${number}`;
 
   return (
     <DeliverableRow
@@ -315,6 +389,8 @@ function ReplyChangeRequestRow({
         />
       }
       name={name}
+      isNameFindable={name === text}
+      text={name === text ? null : text}
       source={url}
       detail={
         status === undefined

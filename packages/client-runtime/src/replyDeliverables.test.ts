@@ -20,11 +20,45 @@ describe("splitReplyDeliverables", () => {
     expect(splitReplyDeliverables(text, cwd)).toEqual({
       body: "The page is ready, see [notes.md](/work/class/notes.md).\n\n## Files",
       deliverables: [
-        { kind: "change-request", url: pr, label: pr },
-        { kind: "file", path: "/work/class/out/announcement.md" },
-        { kind: "file", path: "/work/class/out/my poster.svg" },
+        { kind: "change-request", url: pr, text: null },
+        {
+          kind: "file",
+          path: "/work/class/out/announcement.md",
+          relativePath: null,
+          text: null,
+          markdown: "[announcement.md](/work/class/out/announcement.md)",
+        },
+        {
+          kind: "file",
+          path: "/work/class/out/my poster.svg",
+          relativePath: "out/my poster.svg",
+          text: "poster",
+          markdown: "[poster](<out/my poster.svg>)",
+        },
       ],
     });
+  });
+
+  it("keeps what the agent wrote on a link, unless the row says it anyway", () => {
+    const text = [
+      "- [Minutes, to read before Monday](/work/class/out/cr.md)",
+      "- [The same, to print](/work/class/out/cr.md)",
+      "- [`out/cr.md`](/work/class/out/cr.md)",
+      "- [cr.md](/work/class/out/cr.md)",
+      `- [Sign-up page, to merge first](${pr})`,
+      `- [PR #42](${pr})`,
+      `- [PR #43](${pr})`,
+    ].join("\n");
+    expect(
+      splitReplyDeliverables(text, cwd).deliverables.map((entry) => [entry.kind, entry.text]),
+    ).toEqual([
+      ["change-request", "Sign-up page, to merge first"],
+      ["change-request", null],
+      ["change-request", "PR #43"],
+      ["file", "Minutes, to read before Monday"],
+      ["file", "The same, to print"],
+      ["file", null],
+    ]);
   });
 
   it.each([

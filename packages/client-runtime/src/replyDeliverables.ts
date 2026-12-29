@@ -1,7 +1,7 @@
 import type { ListItem, Paragraph, PhrasingContent, RootContent } from "mdast";
-import { resolveMarkdownFileLink } from "@yunoo/shared/markdownLinks";
+import { isMarkdownFileLinkLabel, resolveMarkdownFileLink } from "@yunoo/shared/markdownLinks";
 import { remarkKeepWindowsPaths } from "@yunoo/shared/markdownWindowsPaths";
-import { workspaceRelativeFilePath } from "@yunoo/shared/path";
+import { isAbsolutePath, workspaceRelativeFilePath } from "@yunoo/shared/path";
 import { parsePullRequestAnchor } from "@yunoo/shared/pullRequestAnchor";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -11,8 +11,22 @@ import { sourceControlClients } from "./sourceControlClients.ts";
 import { needsWorkspaceBasenameLookup } from "./workspaceBasenameLookup.ts";
 
 export type ReplyDeliverable =
-  | { readonly kind: "file"; readonly path: string }
-  | { readonly kind: "change-request"; readonly url: string; readonly label: string };
+  | {
+      readonly kind: "file";
+      readonly path: string;
+      /** The path as written, when it is relative: agents often write from a package's folder. */
+      readonly relativePath: string | null;
+      /** What the agent wrote on the link, when it says more than the file's name. */
+      readonly text: string | null;
+      /** The link itself, for a file a row cannot open. */
+      readonly markdown: string;
+    }
+  | {
+      readonly kind: "change-request";
+      readonly url: string;
+      /** What the agent wrote on the link, when it says more than the address or number. */
+      readonly text: string | null;
+    };
 
 export interface ReplyParts {
   /** The reply without the links that became deliverables. */
@@ -25,6 +39,9 @@ export interface ReplyParts {
 const MAX_DELIVERABLES = 10;
 
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsPaths).freeze();
+
+/** "PR #42", "42": a number its row shows anyway. */
+const CHANGE_REQUEST_REFERENCE = /^(?:(?:PR|MR|pull request|merge request)\s*)?[#!]?(\d+)$/iu;
 
 const CHANGE_REQUEST_LABEL = /^\s*(?:PR|MR|pull request|merge request)\s*:?\s*$/iu;
 
@@ -43,15 +60,21 @@ const plainText = (nodes: ReadonlyArray<PhrasingContent>): string | null => {
 
 function linkDeliverable(
   link: Extract<PhrasingContent, { type: "link" }>,
+  source: string,
   cwd: string,
 ): ReplyDeliverable | null {
   const label = plainText(link.children)?.trim();
   if (!label) return null;
-  if (
-    sourceControlClients.parseChangeRequestUrl(link.url) !== null &&
-    parsePullRequestAnchor(link.url) === null
-  ) {
-    return { kind: "change-request", url: link.url, label };
+  const changeRequest = sourceControlClients.parseChangeRequestUrl(link.url);
+  if (changeRequest !== null && parsePullRequestAnchor(link.url) === null) {
+    const isReference =
+      label === link.url ||
+      CHANGE_REQUEST_REFERENCE.exec(label)?.[1] === String(changeRequest.link.number);
+    return {
+      kind: "change-request",
+      url: link.url,
+      text: isReference ? null : label,
+    };
   }
   const file = resolveMarkdownFileLink(link.url, cwd);
   if (
@@ -65,24 +88,31 @@ function linkDeliverable(
   ) {
     return null;
   }
-  return { kind: "file", path: file.position.path };
+  return {
+    kind: "file",
+    path: file.position.path,
+    relativePath: isAbsolutePath(file.sourcePath) ? null : file.sourcePath,
+    text: isMarkdownFileLinkLabel(label, link.url) ? null : label,
+    markdown: source.slice(link.position?.start.offset, link.position?.end.offset),
+  };
 }
 
 function phrasingDeliverables(
   nodes: ReadonlyArray<PhrasingContent>,
+  source: string,
   cwd: string,
 ): ReadonlyArray<ReplyDeliverable> | null {
   const found: ReplyDeliverable[] = [];
   for (const [index, node] of nodes.entries()) {
     if (node.type === "break" || (node.type === "text" && node.value.trim() === "")) continue;
     if (node.type === "strong" || node.type === "emphasis") {
-      const inner = phrasingDeliverables(node.children, cwd);
+      const inner = phrasingDeliverables(node.children, source, cwd);
       if (inner === null) return null;
       found.push(...inner);
       continue;
     }
     if (node.type === "link") {
-      const deliverable = linkDeliverable(node, cwd);
+      const deliverable = linkDeliverable(node, source, cwd);
       if (deliverable === null) return null;
       found.push(deliverable);
       continue;
@@ -93,7 +123,7 @@ function phrasingDeliverables(
       node.type === "text" &&
       CHANGE_REQUEST_LABEL.test(node.value) &&
       next?.type === "link" &&
-      linkDeliverable(next, cwd)?.kind === "change-request"
+      linkDeliverable(next, source, cwd)?.kind === "change-request"
     ) {
       continue;
     }
@@ -104,17 +134,18 @@ function phrasingDeliverables(
 
 function blockDeliverables(
   block: RootContent | ListItem["children"][number],
+  source: string,
   cwd: string,
 ): ReadonlyArray<ReplyDeliverable> | null {
   if (block.type === "paragraph") {
-    return phrasingDeliverables((block satisfies Paragraph).children, cwd);
+    return phrasingDeliverables((block satisfies Paragraph).children, source, cwd);
   }
   if (block.type !== "list") return null;
   const found: ReplyDeliverable[] = [];
   for (const item of block.children) {
     if (typeof item.checked === "boolean" || item.children.length === 0) return null;
     for (const child of item.children) {
-      const inner = child.type === "paragraph" ? blockDeliverables(child, cwd) : null;
+      const inner = child.type === "paragraph" ? blockDeliverables(child, source, cwd) : null;
       if (inner === null) return null;
       found.push(...inner);
     }
@@ -135,14 +166,18 @@ export function splitReplyDeliverables(text: string, cwd: string | undefined): R
   let start: number | undefined;
   const found: ReplyDeliverable[] = [];
   for (const block of [...processor.parse(text).children].reverse()) {
-    const inner = blockDeliverables(block, cwd);
+    const inner = blockDeliverables(block, text, cwd);
     const offset = block.position?.start.offset;
     if (inner === null || inner.length === 0 || offset === undefined) break;
     start = offset;
     found.unshift(...inner);
   }
+  // The same file twice under two texts is two rows: neither text is lost.
   const unique = new Map(
-    found.map((entry) => [entry.kind === "file" ? entry.path : entry.url, entry]),
+    found.map((entry) => [
+      JSON.stringify([entry.kind === "file" ? entry.path : entry.url, entry.text]),
+      entry,
+    ]),
   );
   if (start === undefined || unique.size > MAX_DELIVERABLES) return whole;
   const deliverables = [...unique.values()];
