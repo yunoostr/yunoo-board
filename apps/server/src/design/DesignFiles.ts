@@ -47,9 +47,12 @@ import * as ServerSettings from "../serverSettings.ts";
 import {
   designLockOver,
   type DesignNode,
+  type DesignPlan,
   designPropsBytes,
   designPropsToRead,
+  type DesignRefusal,
   firstDesignPage,
+  keepsDesignRank,
   lockedForBots,
   planDesignBatch,
 } from "./designBatch.ts";
@@ -445,23 +448,34 @@ const make = Effect.gen(function* () {
     fileId: string,
     nodes: ReadonlyMap<string, DesignNode>,
     operations: ReadonlyArray<DesignOperation>,
-    /** All the batch reaches: a deletion takes along what an element holds. */
-    reached: ReadonlyArray<string>,
+    planned: Result.Result<DesignPlan, DesignRefusal>,
   ) {
     const rows = yield* sql<{ readonly id: string }>`
       SELECT element_id AS "id" FROM design_elements
       WHERE file_id = ${fileId} AND json_extract(props_json, '$.locked') = 1
     `;
     const locked = new Set(rows.map(({ id }) => id));
+    const isLocked = (id: string) => locked.has(id);
+    const after = Result.isSuccess(planned)
+      ? new Map(planned.success.nodes.map((node) => [node.id, node]))
+      : undefined;
+    // A neighbour may get another key, as long as it stays where it is.
+    const isRekeyed = (operation: DesignOperation) =>
+      operation.type === "move" &&
+      isLocked(operation.id) &&
+      nodes.get(operation.id)?.parentId === operation.parentId &&
+      (after === undefined || keepsDesignRank(operation.id, nodes, after, isLocked));
+    const rekeyed = new Set<string>(operations.filter(isRekeyed).map(({ id }) => id));
     const named = operations.flatMap((operation) => [
-      operation.id,
+      ...(isRekeyed(operation) ? [] : [operation.id]),
       ...("parentId" in operation && operation.parentId !== null ? [operation.parentId] : []),
     ]);
-    const lock = designLockOver(
-      [...named, ...reached],
-      (id) => nodes.get(id),
-      (id) => locked.has(id),
-    );
+    // A deletion reaches all that an element holds.
+    const reached = Result.match(planned, {
+      onSuccess: (plan) => plan.nodes.map(({ id }) => id),
+      onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
+    }).filter((id) => !rekeyed.has(id));
+    const lock = designLockOver([...named, ...reached], (id) => nodes.get(id), isLocked);
     if (lock !== undefined) return yield* refuse("not-allowed", lockedForBots(lock));
     const locks = operations.some(
       (operation) => "props" in operation && Object.hasOwn(operation.props, "locked"),
@@ -545,13 +559,7 @@ const make = Effect.gen(function* () {
     for (const row of propsRows) props.set(row.id, yield* decodeProps(row.props));
 
     const planned = planDesignBatch({ nodes, props, operations, revision, now });
-    if (by.type === "bot") {
-      const reached = Result.match(planned, {
-        onSuccess: (plan) => plan.nodes.map(({ id }) => id),
-        onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
-      });
-      yield* checkLocks(file.fileId, nodes, operations, reached);
-    }
+    if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, planned);
     if (Result.isFailure(planned)) {
       const refusal = planned.failure;
       if (refusal.reason === "invalid") return yield* refuse("invalid", refusal.message);

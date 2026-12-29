@@ -65,6 +65,12 @@ const notFound = (id: string) =>
     `There is no element ${quoted(id, 64)} in this file: it was deleted, or the id is wrong. See what is there with design_list.`,
   );
 
+/** Refused before its version is looked at: a bot that reads it again could still not change it. */
+const lockedIn = (tree: DesignTree, element: DesignElement) => {
+  const lock = designLockOver([element.id], tree.get, (id) => tree.get(id)?.props.locked === true);
+  return lock === undefined ? undefined : refuse("capability_denied", lockedForBots(lock));
+};
+
 const changed = (tree: DesignTree, element: DesignElement) =>
   new DesignToolFailure({
     code: "changed",
@@ -104,6 +110,9 @@ type BotShell = OrchestrationV2ThreadShell & { readonly botId: BotId };
 const isBotShell = (shell: OrchestrationV2ThreadShell | undefined): shell is BotShell =>
   shell?.botId !== undefined;
 
+/** The turn a Stop is written on: the one that runs, or the last one. */
+const runOf = (shell: OrchestrationV2ThreadShell) => shell.activeRunId ?? shell.latestRunId;
+
 /** The calling bot, with the one file it may reach: that of its own thread, or of its project. */
 const botAtWork = Effect.fn("design.botAtWork")(function* () {
   const { caller: shell, scope, threads } = yield* loadCaller();
@@ -124,18 +133,22 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
   const stillWorking = Effect.gen(function* () {
     const now = yield* loadCaller();
     yield* assertLiveCaller(now);
-    const runId = now.caller?.activeRunId ?? null;
-    if (now.caller === undefined || runId !== shell.activeRunId) return yield* stopped;
-    if (runId === null) return;
+    if (now.caller === undefined) return yield* stopped;
+    // The call may come from a background subagent, which goes on once the bot's turn is over. A
+    // Stop is then written on that turn, or on one that started since.
+    const runIds = new Set([runOf(shell), runOf(now.caller)].filter((id) => id !== null));
+    if (runIds.size === 0) return;
     const { runs } = yield* threads
-      .getThreadRecords(shell.id, ["runs"], { runIds: [runId] })
+      .getThreadRecords(shell.id, ["runs"], { runIds: [...runIds] })
       .pipe(Effect.mapError(unavailable));
-    const run = runs.find(({ id }) => id === runId);
-    if (run === undefined) return yield* stopped;
-    const isStopping = yield* restartStopRequested(threads.getThreadRecords, now.caller, run).pipe(
-      Effect.mapError(unavailable),
-    );
-    if (isStopping) return yield* stopped;
+    for (const runId of runIds) {
+      const run = runs.find(({ id }) => id === runId);
+      if (run === undefined) return yield* stopped;
+      const isStopped = yield* restartStopRequested(threads.getThreadRecords, now.caller, run).pipe(
+        Effect.mapError(unavailable),
+      );
+      if (isStopped) return yield* stopped;
+    }
   }).pipe(Effect.provide(services));
 
   const read = files.read(target, caller).pipe(
@@ -155,7 +168,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     // Read again rather than taken from the refusal, to say what it holds too.
     const { tree } = yield* read;
     const element = tree.get(id);
-    return yield* element === undefined ? notFound(id) : changed(tree, element);
+    if (element === undefined) return yield* notFound(id);
+    return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
   return {
@@ -168,13 +182,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       const file = yield* read;
       const element = file.tree.get(input.id);
       if (element === undefined) return yield* notFound(input.id);
-      // Before its version: a bot that reads it again could still not change it.
-      const lock = designLockOver(
-        [element.id],
-        file.tree.get,
-        (id) => file.tree.get(id)?.props.locked === true,
-      );
-      if (lock !== undefined) return yield* refuse("capability_denied", lockedForBots(lock));
+      const locked = lockedIn(file.tree, element);
+      if (locked !== undefined) return yield* locked;
       if (element.version !== input.version) return yield* changed(file.tree, element);
       return { ...file, element };
     }),

@@ -10,7 +10,7 @@ import {
   isDesignElementType,
   patchDesignProps,
 } from "@yunoo/shared/designElement";
-import { isDesignOrderKey } from "@yunoo/shared/designOrder";
+import { compareDesignSiblings, isDesignOrderKey } from "@yunoo/shared/designOrder";
 import * as Result from "effect/Result";
 
 /** An element without its settings, which only the operations that change them read. */
@@ -307,6 +307,33 @@ export const designLockOver = (
     }
   }
   return undefined;
+};
+
+/**
+ * Whether a planned move only gives an element another order key: siblings that share one are told
+ * apart to make room for a new one. Its place stays the same among those the batch leaves alone,
+ * and among those that are locked.
+ */
+export const keepsDesignRank = (
+  id: string,
+  before: ReadonlyMap<string, DesignNode>,
+  /** Those the batch touches, as they become. */
+  after: ReadonlyMap<string, DesignNode>,
+  isLocked: (id: string) => boolean,
+) => {
+  const was = before.get(id);
+  const is = after.get(id);
+  if (was === undefined || is === undefined) return false;
+  if (is.deletedAt !== null || is.parentId !== was.parentId) return false;
+  for (const sibling of before.values()) {
+    if (sibling.parentId !== was.parentId || sibling.deletedAt !== null) continue;
+    const now = after.get(sibling.id);
+    if (now !== undefined && !isLocked(sibling.id)) continue;
+    if (compareDesignSiblings(was, sibling) !== compareDesignSiblings(is, now ?? sibling)) {
+      return false;
+    }
+  }
+  return true;
 };
 
 /** What a bot is told. Only the user locks, so a lock is always theirs. */

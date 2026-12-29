@@ -675,7 +675,36 @@ it.effect("keeps a bot from what is locked, even within one batch, and from any 
       );
     }
     assert.equal(yield* refused(add("new", page, "star", { locked: true })), "not-allowed");
-    assert.equal((yield* files.read(target, owner)).revision, revision);
+
+    // Another order key is no way around it: past a neighbour left alone, or past a locked one.
+    yield* change(files, target, [
+      { ...add("low", "bin", "rectangle", { locked: true }), order: "a1" } as DesignOperation,
+      { ...add("mid", "bin"), order: "a2" } as DesignOperation,
+      { ...add("top", "bin", "rectangle", { locked: true }), order: "a3" } as DesignOperation,
+    ]);
+    const key = (element: string, order: string): DesignOperation => ({
+      type: "move",
+      id: id(element),
+      expectedVersion: 1,
+      parentId: id("bin"),
+      order,
+    });
+    assert.equal(yield* refused(key("low", "a25")), "not-allowed");
+    assert.equal(
+      yield* refused(key("low", "a5"), key("mid", "a6"), key("top", "a4")),
+      "not-allowed",
+    );
+    assert.equal(
+      yield* refused(key("low", "a15"), {
+        type: "delete",
+        id: id("bin"),
+        expectedVersion: 1,
+        seenRevision: revision + 1,
+      }),
+      "not-allowed",
+    );
+    assert.equal((yield* files.read(target, owner)).revision, revision + 1);
+    yield* change(files, target, [key("low", "a15")], asPainter("one"));
   }).pipe(Effect.provide(layerWorld(world)));
 });
 

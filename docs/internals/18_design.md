@@ -40,7 +40,8 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 **What a person locked is out of a bot's reach**: the element, all it holds, and the deletion of what
 holds it. `apply` checks it in the transaction that writes, before it looks at versions, so a lock
 set a moment ago counts. A bot sets no lock either, so each lock is a person's. A bot may still move
-or change a parent that holds a locked element.
+or change a parent that holds a locked element, and drawing next to one may give it another order key
+as long as its place does not change.
 
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
@@ -57,7 +58,9 @@ project, and take no other target. While Design is off they are not listed, and 
   one. They appear one after the other, and a refusal in the middle says which ones are drawn.
 - **A Stop is checked inside `apply`, once the change's turn has come** (`stillAllowed`). The check at
   the start of a call is too early: the call may wait, or draw many elements. The run stays active
-  until its agent hears of the Stop, so the request to stop is what counts.
+  until its agent hears of the Stop, so the request to stop is what counts. A background subagent
+  outlives its turn, and a Stop is then written on that finished turn: the check looks at the turn the
+  call began in and at the latest one. A turn that merely ends stops nothing.
 - **Settings have short forms** (`fill`, `stroke`, `text`, `radius`) in
   [`botSettings.ts`](../../apps/server/src/mcp/toolkits/design/botSettings.ts). One is shown only when
   it says exactly what is stored. The file itself never holds them.

@@ -39,6 +39,7 @@ const app = ProjectId.make("project:app");
 const site = ProjectId.make("project:site");
 export const painter = BotId.make("painter");
 export const threadId = (name: string) => ThreadId.make(`thread:${name}`);
+const runId = (name: string) => RunId.make(`run:${name}`);
 export const inApp: DesignTarget = { type: "project", projectId: app };
 const owner: DesignFiles.DesignCaller = { type: "owner" };
 
@@ -48,20 +49,39 @@ export const makeWorld = () => {
   const stopped = new Set<RunId>();
   const put = (name: string, change: Partial<OrchestrationV2ThreadShell>) => {
     const id = threadId(name);
+    const latestRunId = change.activeRunId ?? threads.get(id)?.latestRunId ?? runId(name);
     const before = threads.get(id) ?? {
-      ...liveThreadShell(id, { activeRunId: RunId.make(`run:${name}`) }),
+      ...liveThreadShell(id, { activeRunId: runId(name) }),
       projectId: app,
       botId: painter,
     };
-    threads.set(id, { ...before, ...change });
+    threads.set(id, { ...before, latestRunId, ...change });
   };
   put("own", {});
   put("other", { projectId: site });
   return {
     threads,
     put,
-    /** Stop, as the user asks for it: the run goes on until its agent hears of it. */
-    stop: (name: string) => stopped.add(threads.get(threadId(name))!.activeRunId!),
+    /** The bot's turn is over, and its background subagent goes on. */
+    leaveInBackground: (name: string) =>
+      put(name, {
+        activeRunId: null,
+        pendingBackgroundTasks: [
+          {
+            taskId: "subagent",
+            kind: "subagent",
+            providerInstanceId: ProviderInstanceId.make("codex"),
+          },
+        ],
+      }),
+    /**
+     * Stop, as the orchestrator records it: on the turn that runs, else on the last one, whose
+     * background work it stops. That work goes on until its agent hears of it.
+     */
+    stop: (name: string) => {
+      const { activeRunId, latestRunId } = threads.get(threadId(name))!;
+      stopped.add((activeRunId ?? latestRunId)!);
+    },
     stopped,
     /** Runs right before each change a bot makes reaches the design file. */
     beforeChange: { run: Effect.void as Effect.Effect<void, never, DesignFiles.DesignFiles> },
@@ -98,18 +118,21 @@ const layerServices = (world: World, designEnabled: boolean) =>
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadShell: (id) => Effect.succeed(world.threads.get(id) ?? null),
           getThreadRecords: ((
-            id: ThreadId,
+            _id: ThreadId,
             fields: ReadonlyArray<string>,
-            filter: { readonly turnItemRunIds?: ReadonlyArray<RunId> },
-          ) => {
-            const { activeRunId } = world.threads.get(id)!;
-            return Effect.succeed({
-              runs: fields.includes("runs") ? [{ id: activeRunId }] : [],
+            filter: {
+              readonly runIds?: ReadonlyArray<RunId>;
+              readonly turnItemRunIds?: ReadonlyArray<RunId>;
+            },
+          ) =>
+            Effect.succeed({
+              runs: fields.includes("runs")
+                ? (filter.runIds ?? []).map((run) => ({ id: run }))
+                : [],
               turnItems: (filter.turnItemRunIds ?? [])
-                .filter((runId) => world.stopped.has(runId))
-                .map((runId) => ({ type: "run_interrupt_request", runId, status: "completed" })),
-            });
-          }) as never,
+                .filter((run) => world.stopped.has(run))
+                .map((run) => ({ type: "run_interrupt_request", runId: run, status: "completed" })),
+            })) as never,
           streamDomainEvents: Stream.never,
         }),
         Layer.mock(ProjectService.ProjectService)({

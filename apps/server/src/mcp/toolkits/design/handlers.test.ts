@@ -322,6 +322,70 @@ it.effect.each<{
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
+it.effect("a Stop ends what a background subagent draws once the bot's turn is over", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    world.leaveInBackground("own");
+    let changes = 0;
+    world.beforeChange.run = Effect.sync(() => {
+      if (++changes === 3) world.stop("own");
+    });
+    const elements = Array.from({ length: 6 }, () => ({ type: "rectangle" }));
+    const answer = yield* ask("design_create", { elements });
+    assert.include(answer.data.message, "The first 2 of 6 are drawn and stay");
+    assert.include(answer.data.message, "this work was stopped");
+    // The subagent has not heard of the Stop yet, and calls again.
+    for (const [tool, args] of [
+      ["design_create", { elements }],
+      ["design_update", { id: answer.data.created[0]!.id, version: 1, settings: { x: 1 } }],
+      ["design_move", { id: answer.data.created[0]!.id, version: 1, x: 1 }],
+      ["design_delete", { id: answer.data.created[0]!.id, version: 1 }],
+    ] as const) {
+      const again = yield* ask(tool, args);
+      assert.equal(again.data.code, "capability_denied", again.text);
+      assert.include(again.data.message, "this work was stopped");
+    }
+    assert.equal((yield* theFile).revision, 2);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect.each([
+  { why: "its turn", stopFirst: true },
+  { why: "the turn after it", stopFirst: false },
+])("a call goes on past its turn, until a Stop on $why", ({ stopFirst }) => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    let changes = 0;
+    world.beforeChange.run = Effect.sync(() => {
+      changes++;
+      if (changes === 2) world.leaveInBackground("own");
+      if (changes === 4 && stopFirst) world.stop("own");
+      if (changes === 4) world.put("own", { activeRunId: "run:next" as never });
+      if (changes === 5 && !stopFirst) world.stop("own");
+    });
+    const elements = Array.from({ length: 6 }, () => ({ type: "rectangle" }));
+    const answer = yield* ask("design_create", { elements });
+    assert.include(answer.data.message, "this work was stopped");
+    assert.lengthOf(answer.data.created, stopFirst ? 3 : 4);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("a turn that ends without a Stop stops nothing its background subagent draws", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    let changes = 0;
+    world.beforeChange.run = Effect.sync(() => {
+      changes++;
+      if (changes === 2) world.leaveInBackground("own");
+      if (changes === 4) world.put("own", { activeRunId: "run:next" as never });
+    });
+    const elements = Array.from({ length: 6 }, () => ({ type: "rectangle" }));
+    const answer = yield* ask("design_create", { elements });
+    assert.isFalse(answer.isError, answer.text);
+    assert.lengthOf(answer.data.created, 6);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 /** A page with `card`, which holds `box` and the frame `inner`, and beside it `free` and `loose`. */
 const lockable = Effect.gen(function* () {
   const answer = yield* ask("design_create", {
@@ -446,6 +510,38 @@ it.effect.each(
     );
   }).pipe(Effect.provide(layerWorld(world)));
 });
+
+it.effect("a locked neighbour may get another order key, and keeps its place and its look", () =>
+  Effect.gen(function* () {
+    const page = (yield* theFile).elements[0]!.id;
+    for (const id of ["one", "three", "two"]) {
+      yield* byHand({
+        type: "create",
+        id: elementId(id),
+        parentId: page,
+        order: "a5",
+        elementType: "rectangle",
+        props: { name: id, x: 3, locked: true },
+      });
+    }
+    const between = yield* drawn("star", {}, { before: "three" });
+    const { data } = yield* ask("design_list", {});
+    assert.deepStrictEqual(
+      data.elements.split("\n").map((line) => line.trim().split(" ")[0]),
+      [page, "one", between, "three", "two"],
+    );
+    for (const id of ["one", "three", "two"]) {
+      const element = (yield* inFile(id))!;
+      assert.equal(element.parentId, page);
+      assert.deepStrictEqual(element.props, { name: id, x: 3, locked: true });
+    }
+    // The way there is real: the two above it needed another key.
+    assert.equal((yield* inFile("one"))!.order, "a5");
+    assert.notEqual((yield* inFile("three"))!.order, "a5");
+    const moved = yield* ask("design_move", { id: "one", version: 1, before: "two" });
+    assert.include(moved.data.message, 'The user locked "one"');
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
 
 it.effect("a lock holds back the bot alone, and nothing around it", () =>
   Effect.gen(function* () {
