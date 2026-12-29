@@ -51,7 +51,7 @@ function LookChoice<Value extends string>(props: {
   );
 }
 
-export function BotShapeChoice({
+function BotShapeChoice({
   look,
   worn = true,
   disabled = false,
@@ -78,7 +78,7 @@ export function BotShapeChoice({
 }
 
 /** A color another bot of `team` already has shows that bot, and can still be picked. */
-export function BotColorChoice({
+function BotColorChoice({
   look,
   worn = true,
   disabled = false,
@@ -138,7 +138,7 @@ export function BotColorChoice({
   );
 }
 
-export function BotAccessoryChoice({
+function BotAccessoryChoice({
   look,
   worn = true,
   disabled = false,
