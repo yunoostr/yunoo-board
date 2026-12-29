@@ -11560,8 +11560,6 @@
   ],
   "86b415033575912d": "Det gick inte att skapa.",
   "712210c2da0cba5e": "Din första bot",
-  "23669790293880e3": "Inget accessoar föreslaget: välj ett.",
-  "22c9f1fb0b452ee7": [["accessory"], " föreslås utifrån rollen."],
   "a611745974723093": ["Du kan inte skapa botar i ", ["environment"], "."],
   "ce46b6108c889e99": ["Dess mapp, uppgifter och post finns i ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -18316,8 +18314,6 @@
   "247268b9a94fcd32": "Ladda upp bild",
   "744276ad953bc878": "Figur",
   "4ee715e23769da8b": "Att byta roll behåller den här figuren.",
-  "114f752343c9b127": [["_gt_1"], " (föreslagen)"],
-  "e7c5095532619ab5": "Föreslagen",
   "293ec09a36549ea3": "Modell och ansträngning för botens huvudchatt och nya uppgifter.",
   "147afff1a6eba96e": "Claude, Codex och OhMyPi är inte konfigurerade.",
   "385b8dd75c6d4c5d": "Hur mycket boten får göra utan att fråga.",

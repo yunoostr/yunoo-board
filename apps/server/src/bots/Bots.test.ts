@@ -1,4 +1,5 @@
 import {
+  type Bot,
   BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
   BotGroupId,
@@ -20,6 +21,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -399,20 +401,61 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.provide(layerBots())),
   );
 
-  it.effect(
-    "proposes the accessory from the role at creation and keeps it when the role changes",
-    () =>
-      Effect.gen(function* () {
-        const bots = yield* Bots.Bots;
-        const created = yield* bots.create({ name: "Camille", role: "Designer" });
-        assert.deepStrictEqual(created.picture, {
-          kind: "yunoo",
-          color: "#38a8f5",
-          accessory: "beret",
-        });
-        const updated = yield* bots.update({ id: created.id, role: "Backend developer" });
-        assert.deepStrictEqual(updated.picture, created.picture);
-      }).pipe(Effect.provide(layerBots())),
+  it.effect("draws the accessory at creation, whatever the role, and never again", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const created = yield* Effect.forEach(Array.from({ length: 12 }), () =>
+        bots.create({ name: "Camille", role: "Designer" }),
+      );
+      const accessories = created.map(
+        ({ picture }) => picture.kind === "yunoo" && picture.accessory,
+      );
+      assert.isAbove(new Set(accessories).size, 1);
+      const [{ id, picture }] = created as [Bot];
+      assert.deepStrictEqual((yield* bots.get(id)).picture, picture);
+      yield* bots.update({ id, name: "Lou" });
+      yield* bots.update({ id, role: "Backend developer" });
+      assert.deepStrictEqual((yield* bots.get(id)).picture, picture);
+    }).pipe(Random.withSeed("accessories"), Effect.provide(layerBots())),
+  );
+
+  it.effect("lists a bot with a look it does not know, and keeps it through every save", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Camille" });
+      const file = path.join(yield* botFolder(id), "bot.json");
+      const decodeFile = Schema.decodeEffect(
+        Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+      );
+      const readFile = fs.readFileString(file).pipe(Effect.flatMap(decodeFile));
+      const look = { shape: "star", color: "#c9b5f8", accessory: "crown", pattern: "dots" };
+      yield* fs.writeFileString(
+        file,
+        JSON.stringify({
+          ...(yield* readFile),
+          picture: { kind: "yunoo", color: "#38a8f5", accessory: "beret", look },
+        }),
+      );
+      const picture = { kind: "yunoo", color: "#8b5cf6", accessory: "beret", look } as const;
+      const listed = yield* bots.list;
+      assert.deepStrictEqual(listed.broken, []);
+      assert.deepStrictEqual(listed.bots[0]?.picture, picture);
+
+      yield* bots.update({ id, role: "Designer" });
+      assert.deepStrictEqual((yield* readFile).picture, picture);
+      // An older app picks another accessory: it knows neither the shape nor the real color.
+      yield* bots.setPicture({
+        id,
+        picture: { kind: "yunoo", color: "#8b5cf6", accessory: "hardhat" },
+      });
+      assert.deepStrictEqual((yield* readFile).picture, {
+        ...picture,
+        accessory: "hardhat",
+        look: { shape: "star", color: "#c9b5f8", pattern: "dots" },
+      });
+    }).pipe(Effect.provide(layerBots())),
   );
 
   it.effect("reads the memory index and notes, and nothing outside memory/", () =>

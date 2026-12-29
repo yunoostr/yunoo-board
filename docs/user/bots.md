@@ -11,9 +11,9 @@ Bots run on Claude, Codex or OhMyPi for now. A task that would run on a model fr
 Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the Bots page. You fill in:
 
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
-- **Role**: up to 120 characters, shown under the name. It also picks the first accessory for you: "designer" suggests a beret, "reviewer" or "team lead" glasses, "backend" or "devops" a hard hat, "developer" or "frontend" headphones. When no rule matches, the hint says so and you pick one yourself.
+- **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
 - **Color**: one of eight.
-- **Accessory**: headphones, glasses, hard hat or beret.
+- **Accessory**: headphones, glasses, hard hat or beret. One is drawn at random when the page opens, and you can pick another. A bot keeps its accessory until you change it.
 
 The preview on the right updates as you type. **Create** opens the bot's page.
 
@@ -123,6 +123,8 @@ A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 ```
 
 The settings themselves live in `~/.yunoo/userdata/bot-settings/<id>.json`. The copy in `bot.json` is for an older version of Yunoo, should you go back to one: this version never reads it, so editing it changes nothing.
+
+`picture` keeps a color and an accessory every version of Yunoo can show. When a bot looks like something older versions don't know, its real `shape`, `color` and `accessory` are in `picture.look`, which those versions ignore. A value Yunoo doesn't know is kept as it is written, and the bot shows one it knows instead.
 
 When this version first starts, it takes each bot's settings from its `bot.json`. A bot it can't take then (a `bot.json` that doesn't read, a settings file that can't be written) runs as below, with its app rights kept for when it is taken:
 
