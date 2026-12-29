@@ -25581,6 +25581,7 @@
   "3071f1f909294961": "Inte ansluten",
   "a9a030e84b2af9e8": "Kopierat",
   "d9daa4f6cf941fd5": "Det gick inte att kopiera.",
+  "ca8dd4e6d1e4bcdc": "En bot som började arbeta under försöket går tillbaka till det dolda kontot vid sin nästa tur. Det den startade innan behåller ditt konto tills det är klart eller du stoppar det.",
   "8ed533129721219d": "Lösenordet angavs inte, så inget har ändrats: dina appar är fortfarande skyddade.",
   "0f593cb1a2a1cc90": "Datorn godtog inte lösenordet, eller så får det kontot inte ändra skyddet. Inget har ändrats: dina appar är fortfarande skyddade.",
   "3fbdb59f8a2c7702": "Ingen skrev lösenordet inom tio minuter, så inget har ändrats: dina appar är fortfarande skyddade.",
@@ -25659,6 +25660,12 @@
   ],
   "8c0ef86e4d194f66": ["Avsluta utan ", { "i": 1, "v": "v" }],
   "0d53bbae65a5773b": "Dina botars anslutningar",
+  "6f852174b6422362": "Historik",
+  "fcfca3d7fb14ef0a": "Vad dina bottar har gjort i dina appar de senaste 30 dagarna.",
+  "9ff60b0117b6f3a5": "Skär av alla appar",
+  "fe81953804d97b08": "Alla appar är avskurna",
+  "13ba3c43143270c3": "Dina botar förlorar genast åtkomsten till alla appar som är anslutna via Composio, tills du återställer den.",
+  "c9fb6128b1aebade": "Dina botar kan inte använda någon app som är ansluten via Composio förrän du återställer deras åtkomst.",
   "d7e3ff9c439d1416": [
     [
       "count",

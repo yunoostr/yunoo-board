@@ -27632,6 +27632,7 @@
   "3071f1f909294961": "Nie połączono",
   "a9a030e84b2af9e8": "Skopiowano",
   "d9daa4f6cf941fd5": "Nie udało się skopiować.",
+  "ca8dd4e6d1e4bcdc": "Bot, który zaczął pracować w trakcie próby, wróci na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
   "8ed533129721219d": "Nie podano hasła, więc nic się nie zmieniło: aplikacje są nadal chronione.",
   "0f593cb1a2a1cc90": "Komputer nie przyjął tego hasła albo to konto nie może zmienić ochrony. Nic się nie zmieniło: aplikacje są nadal chronione.",
   "3fbdb59f8a2c7702": "Nikt nie wpisał hasła w ciągu dziesięciu minut, więc nic się nie zmieniło: aplikacje są nadal chronione.",
@@ -27710,6 +27711,12 @@
   ],
   "8c0ef86e4d194f66": ["Zakończ bez ", { "i": 1, "v": "v" }],
   "0d53bbae65a5773b": "Połączenia Twoich botów",
+  "6f852174b6422362": "Historia",
+  "fcfca3d7fb14ef0a": "Co Twoje boty zrobiły w Twoich aplikacjach przez ostatnie 30 dni.",
+  "9ff60b0117b6f3a5": "Odetnij wszystkie aplikacje",
+  "fe81953804d97b08": "Wszystkie aplikacje są odcięte",
+  "13ba3c43143270c3": "Twoje boty natychmiast tracą dostęp do wszystkich aplikacji połączonych przez Composio, dopóki go nie przywrócisz.",
+  "c9fb6128b1aebade": "Twoje boty nie mogą używać żadnej aplikacji połączonej przez Composio, dopóki nie przywrócisz im dostępu.",
   "d7e3ff9c439d1416": [
     [
       "count",

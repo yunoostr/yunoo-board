@@ -87,14 +87,6 @@ export const ConnectName = (props: { readonly name: string; readonly isExpired: 
     </T>
   );
 
-/** A session opened before protection is replaced at its next turn, not what it had started. */
-export const atWork = (
-  <T>
-    A bot already at work moves to its hidden account at its next turn. What it started before keeps
-    your account until it ends or you stop it.
-  </T>
-);
-
 export function Rows(props: { readonly children: ReactNode }) {
   return <ul className="divide-y border-y text-sm">{props.children}</ul>;
 }

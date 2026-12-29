@@ -28,7 +28,6 @@ import { Spinner } from "../ui/spinner";
 import { protectView, type SetupFailure, viewKey } from "./protection.logic";
 import { SignInStep } from "./SignInStep";
 import {
-  atWork,
   CommandLine,
   ConnectionIcon,
   ConnectionRows,
@@ -56,6 +55,14 @@ function CloseButton(props: { readonly children: ReactNode }) {
     </DialogClose>
   );
 }
+
+/** A session opened before protection is replaced at its next turn, not what it had started. */
+const atWork = (
+  <T>
+    A bot already at work moves to its hidden account at its next turn. What it started before keeps
+    your account until it ends or you stop it.
+  </T>
+);
 
 /** What protection changes, told before anything does. */
 function Intro(props: {

@@ -10,7 +10,7 @@ import {
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { ArrowUpRightIcon, CopyIcon, ShieldIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpRightIcon, CopyIcon, ShieldIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -18,6 +18,7 @@ import { useBotProtection } from "~/state/botProtection";
 import { useBotsOf } from "~/state/bots";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
+import { useAppsCut, useKeepsAppHistory } from "../atelier/apps/useAppsCut";
 import { useSettingsScope } from "../settings/SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { useSearchableSetting } from "../settings/settingsSearch";
@@ -29,8 +30,8 @@ import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { LimitsDialog } from "./LimitsDialog";
 import { ProtectDialog, useDistantComputer } from "./ProtectDialog";
 import { isTurnedOff } from "./protection.logic";
-import { atWork, ConnectionIcon, ConnectName, CopyButton, useBotNames } from "./Step";
-import { TurnOffDialog } from "./TurnOffDialog";
+import { ConnectionIcon, ConnectName, CopyButton, useBotNames } from "./Step";
+import { startedMeanwhile, TurnOffDialog } from "./TurnOffDialog";
 
 /** The state of the bots' protection on one computer, their connections, and both ways to change it. */
 export function ProtectionSettingsPanel() {
@@ -216,6 +217,7 @@ function Protection(props: {
           </SettingsSection>
         </div>
       ) : null}
+      <AppsSection environmentId={environmentId} />
       <p className="px-3 text-sm text-muted-foreground sm:px-4">
         <T>
           What protection covers, and what it does not:{" "}
@@ -422,7 +424,7 @@ function Leftover(props: {
       <p className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
         {kind === "stillOn" ? (
           <>
-            <T>Yunoo tried to turn it off and could not.</T> {atWork}
+            <T>Yunoo tried to turn it off and could not.</T> {startedMeanwhile}
           </>
         ) : kind === "left" ? (
           <T>Turning it off left something to look at, such as files of your bots.</T>
@@ -439,6 +441,50 @@ function Leftover(props: {
         <T>Copy the details</T>
       </CopyButton>
     </div>
+  );
+}
+
+/** Both lead to the history, which holds the button that cuts every app, or gives them back. */
+function AppsSection(props: { readonly environmentId: EnvironmentId }) {
+  const { environmentId } = props;
+  const gt = useGT();
+  const { cut, loaded } = useAppsCut(environmentId);
+  // A server from before them.
+  if (!useKeepsAppHistory(environmentId)) return null;
+  const history = <Link to="/atelier/history" search={{ env: environmentId }} />;
+  return (
+    <SettingsSection title={gt`Your apps`}>
+      <SettingsRow
+        title={gt({ context: "what bots did in apps" })`History`}
+        description={gt`What your bots did in your apps, these last 30 days.`}
+        control={
+          <Button variant="ghost" render={history}>
+            <T context="verb, opens a page">Open</T>
+            <ArrowRightIcon aria-hidden />
+          </Button>
+        }
+      />
+      <SettingsRow
+        title={cut === null ? gt`Cut all apps` : gt`All apps are cut`}
+        description={
+          cut === null
+            ? gt`Your bots lose access at once to every app connected through Composio, until you restore it.`
+            : gt`Your bots can’t use any app connected through Composio, until you restore their access.`
+        }
+        control={
+          // Its place is kept until it is known which of the two it is.
+          <span className={cn(!loaded && "invisible")}>
+            <Button variant={cut === null ? "destructive-outline" : "default"} render={history}>
+              {cut === null ? (
+                <T context="cut every app off from the bots">Cut</T>
+              ) : (
+                <T context="give the bots their apps back">Restore</T>
+              )}
+            </Button>
+          </span>
+        }
+      />
+    </SettingsSection>
   );
 }
 

@@ -23,6 +23,8 @@ const server = vi.hoisted(() => {
     appsEnabled: true,
     knows: true,
     isHere: true,
+    keepsHistory: true,
+    cut: null as { readonly at: string } | null,
     /** What the person asked for, and whether the server takes it. */
     sent: [] as Array<{ readonly what: string; readonly input: unknown }>,
     refuses: false,
@@ -101,6 +103,11 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: (() => ({ label: "atelier-linux" })) as never,
 }));
+vi.mock(import("../atelier/apps/useAppsCut"), async (original) => ({
+  ...(await original()),
+  useKeepsAppHistory: () => server.keepsHistory,
+  useAppsCut: (() => ({ cut: server.cut, loaded: true, failed: false })) as never,
+}));
 vi.mock(import("../settings/SettingsScopeContext"), async (original) => ({
   ...(await original()),
   useOptionalSettingsScope: () => null,
@@ -142,6 +149,8 @@ const show = (state: BotProtectionState | null, given: Partial<typeof server> = 
     appsEnabled: true,
     knows: true,
     isHere: true,
+    keepsHistory: true,
+    cut: null,
     sent: [],
     refuses: false,
     signedOut: { message: BOTS_GITHUB_ENDED, gitHubKeysLeft: [] },
@@ -249,7 +258,9 @@ it.each([
   await expect.element(page.getByText("exit 1: userdel")).not.toBeInTheDocument();
   if (copies) {
     await expect.element(button("Copy the details for support")).toBeVisible();
-    await expect.element(dialog().getByText(/^A bot already at work moves/)).toBeVisible();
+    await expect
+      .element(dialog().getByText(/^A bot that began to work during the try/))
+      .toBeVisible();
   }
   await pressInDialog("Try again");
   expect(asked()).toEqual(["turn-off", "turn-off"]);
@@ -301,7 +312,9 @@ it("says so too when protection could not go off", async () => {
   await expect.element(title("Your apps are still protected")).toBeVisible();
   expect(linksIn(dialog())).toEqual([APPLICATIONS]);
   await userEvent.click(dialog().getByRole("button", { name: "Close", exact: true }).first());
-  await expect.element(page.getByText(/could not\. A bot already at work moves/)).toBeVisible();
+  await expect
+    .element(page.getByText(/could not\. A bot that began to work during the try/))
+    .toBeVisible();
   await expect.element(page.getByText(/can’t confirm that every GitHub key/)).toBeVisible();
 });
 
@@ -416,6 +429,38 @@ it("disconnects GitHub once confirmed, and says when a key may still work", asyn
   await press("Disconnect");
   await userEvent.click(confirm.getByRole("button", { name: "Disconnect" }));
   await expect.element(confirm.getByText(/may still have access/)).toBeVisible();
+});
+
+it.each([
+  ["on", on()],
+  ["off", withOff(protection())],
+] as const)("leads to what bots did in apps, and to cutting them, while %s", async (_, state) => {
+  await using screen = await show(state);
+  const links = () =>
+    ["Open", "Cut", "Restore"].flatMap((name) =>
+      screen
+        .getByRole("link", { name, exact: true })
+        .elements()
+        .map((link) => [name, link.getAttribute("href")]),
+    );
+  await expect.element(page.getByText("Cut all apps")).toBeVisible();
+  expect(links()).toEqual([
+    ["Open", "/atelier/history?env=env-a"],
+    ["Cut", "/atelier/history?env=env-a"],
+  ]);
+  expect(asked()).toEqual([]);
+});
+
+it("says that apps are cut already, and nothing of it on a server from before", async () => {
+  {
+    await using _screen = await show(on(), { cut: { at: "2026-12-29T21:00:00.000Z" } });
+    await expect.element(page.getByText("All apps are cut")).toBeVisible();
+    await expect.element(page.getByText("Restore", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Cut", { exact: true })).not.toBeInTheDocument();
+  }
+  await using _old = await show(on(), { keepsHistory: false });
+  await expect.element(status("On")).toBeVisible();
+  await expect.element(page.getByText("Your apps", { exact: true })).not.toBeInTheDocument();
 });
 
 it("says what protection doesn't cover", async () => {

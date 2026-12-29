@@ -25773,6 +25773,7 @@
   "3071f1f909294961": "Não conectado",
   "a9a030e84b2af9e8": "Copiado",
   "d9daa4f6cf941fd5": "Não foi possível copiar.",
+  "ca8dd4e6d1e4bcdc": "Um bot que começou a trabalhar durante a tentativa volta para a conta oculta no próximo turno. O que ele iniciou antes mantém a sua conta até terminar ou até você parar.",
   "8ed533129721219d": "A senha não foi dada, então nada mudou: seus apps continuam protegidos.",
   "0f593cb1a2a1cc90": "O computador não aceitou essa senha, ou essa conta não pode mudar a proteção. Nada mudou: seus apps continuam protegidos.",
   "3fbdb59f8a2c7702": "Ninguém digitou a senha em dez minutos, então nada mudou: seus apps continuam protegidos.",
@@ -25851,6 +25852,12 @@
   ],
   "8c0ef86e4d194f66": ["Concluir sem ", { "i": 1, "v": "v" }],
   "0d53bbae65a5773b": "Conexões dos seus bots",
+  "6f852174b6422362": "Histórico",
+  "fcfca3d7fb14ef0a": "O que seus bots fizeram nos seus apps nos últimos 30 dias.",
+  "9ff60b0117b6f3a5": "Cortar todos os apps",
+  "fe81953804d97b08": "Todos os apps estão cortados",
+  "13ba3c43143270c3": "Seus bots perdem na hora o acesso a todos os apps conectados pelo Composio, até você restaurá-lo.",
+  "c9fb6128b1aebade": "Seus bots não podem usar nenhum app conectado pelo Composio até você restaurar o acesso deles.",
   "d7e3ff9c439d1416": [
     [
       "count",

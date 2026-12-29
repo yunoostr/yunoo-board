@@ -18,7 +18,15 @@ import {
 import { Spinner } from "../ui/spinner";
 import { GitHubKeysLeft } from "./GitHubKeysLeft";
 import { turnOffView } from "./protection.logic";
-import { atWork, CommandLine, CopyButton, focusTitle } from "./Step";
+import { CommandLine, CopyButton, focusTitle } from "./Step";
+
+/** Protection was off for the time of the try: a session opened then is replaced at its next turn. */
+export const startedMeanwhile = (
+  <T>
+    A bot that began to work during the try goes back to its hidden account at its next turn. What
+    it started before keeps your account until it ends or you stop it.
+  </T>
+);
 
 function FailureText(props: { readonly state: BotProtectionState }) {
   const failure = props.state.setup.turnOff?.failure;
@@ -160,7 +168,7 @@ export function TurnOffDialog(props: {
         {!state.isOn ? (
           <CommandLine command={command} />
         ) : setup.turnOff?.failure?.reason === "failed" ? (
-          <p>{atWork}</p>
+          <p>{startedMeanwhile}</p>
         ) : null}
         {gitHub}
         {setup.turnOff?.failure?.reason === "failed" && detail !== "" ? (

@@ -16521,7 +16521,7 @@
   "240d05974f722c1b": "Er funktioniert vorerst nur unter Linux.",
   "ba0cfbf6e9e4c85d": "Details für den Support kopieren",
   "3d02f9cc3237bee9": "GitHub konnte nicht getrennt werden: Ihre Bots haben möglicherweise noch Zugriff. Versuchen Sie es erneut.",
-  "f8f7f72d105dff1a": "Ab ihrem nächsten Zug nutzen Ihre Bots Ihre Apps mit dem, was Sie ihnen geben, nicht mehr. Ausgenommen ist, was sie vorher gestartet haben.",
+  "f8f7f72d105dff1a": "Ab ihrem nächsten Zug nutzen Ihre Bots Ihre Apps nur mit dem, was Sie ihnen geben, und mit nichts darüber hinaus. Ausgenommen ist, was sie vorher gestartet haben.",
   "2b459474aae08e6f": "Fertig",
   "77cd103dfe460887": [
     { "i": 1, "v": "v" },
@@ -25929,6 +25929,7 @@
   "3071f1f909294961": "Nicht verbunden",
   "a9a030e84b2af9e8": "Kopiert",
   "d9daa4f6cf941fd5": "Das Kopieren hat nicht geklappt.",
+  "ca8dd4e6d1e4bcdc": "Ein Bot, der während des Versuchs zu arbeiten begann, wechselt bei seinem nächsten Zug zurück zum versteckten Konto. Was er vorher gestartet hat, behält Ihr Konto, bis es endet oder Sie es stoppen.",
   "8ed533129721219d": "Das Passwort wurde nicht eingegeben, daher hat sich nichts geändert: Ihre Apps sind weiterhin geschützt.",
   "0f593cb1a2a1cc90": "Der Computer hat dieses Passwort nicht akzeptiert, oder dieses Konto darf den Schutz nicht ändern. Nichts hat sich geändert: Ihre Apps sind weiterhin geschützt.",
   "3fbdb59f8a2c7702": "Innerhalb von zehn Minuten hat niemand das Passwort eingegeben, daher hat sich nichts geändert: Ihre Apps sind weiterhin geschützt.",
@@ -26007,6 +26008,12 @@
   ],
   "8c0ef86e4d194f66": ["Ohne ", { "i": 1, "v": "v" }, " abschließen"],
   "0d53bbae65a5773b": "Verbindungen Ihrer Bots",
+  "6f852174b6422362": "Verlauf",
+  "fcfca3d7fb14ef0a": "Was Ihre Bots in den letzten 30 Tagen in Ihren Apps getan haben.",
+  "9ff60b0117b6f3a5": "Alle Apps sperren",
+  "fe81953804d97b08": "Alle Apps sind gesperrt",
+  "13ba3c43143270c3": "Ihre Bots verlieren sofort den Zugriff auf alle über Composio verbundenen Apps, bis Sie ihn wiederherstellen.",
+  "c9fb6128b1aebade": "Ihre Bots können keine über Composio verbundene App nutzen, bis Sie ihren Zugriff wiederherstellen.",
   "d7e3ff9c439d1416": [
     [
       "count",

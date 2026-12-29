@@ -25931,6 +25931,7 @@
   "3071f1f909294961": "Pas connecté",
   "a9a030e84b2af9e8": "Copié",
   "d9daa4f6cf941fd5": "La copie n’a pas marché.",
+  "ca8dd4e6d1e4bcdc": "Un bot qui a commencé à travailler pendant l’essai repasse sous le compte caché à son prochain tour. Ce qu’il a lancé avant garde votre compte jusqu’à sa fin, ou jusqu’à ce que vous l’arrêtiez.",
   "8ed533129721219d": "Le mot de passe n’a pas été donné, donc rien n’a changé : vos apps sont toujours protégées.",
   "0f593cb1a2a1cc90": "L’ordinateur a refusé ce mot de passe, ou ce compte n’a pas le droit de changer la protection. Rien n’a changé : vos apps sont toujours protégées.",
   "3fbdb59f8a2c7702": "Personne n’a tapé le mot de passe en dix minutes, donc rien n’a changé : vos apps sont toujours protégées.",
@@ -26009,6 +26010,12 @@
   ],
   "8c0ef86e4d194f66": ["Terminer sans ", { "i": 1, "v": "v" }],
   "0d53bbae65a5773b": "Connexions de vos bots",
+  "6f852174b6422362": "Historique",
+  "fcfca3d7fb14ef0a": "Ce que vos bots ont fait dans vos apps, ces 30 derniers jours.",
+  "9ff60b0117b6f3a5": "Couper toutes les apps",
+  "fe81953804d97b08": "Toutes les apps sont coupées",
+  "13ba3c43143270c3": "Vos bots perdent tout de suite l’accès à toutes les apps connectées par Composio, jusqu’à ce que vous le rétablissiez.",
+  "c9fb6128b1aebade": "Vos bots ne peuvent se servir d’aucune app connectée par Composio, jusqu’à ce que vous rétablissiez leur accès.",
   "d7e3ff9c439d1416": [
     [
       "count",
