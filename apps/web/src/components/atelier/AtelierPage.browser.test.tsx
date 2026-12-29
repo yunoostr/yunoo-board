@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import {
+  type AppAccount,
   type AppAccounts,
   type AppsCatalog,
   AuthProvidersManageScope,
@@ -33,6 +34,8 @@ const state = vi.hoisted(() => ({
   /** The servers added by hand. */
   byHand: [] as Array<unknown>,
   canAdd: true,
+  /** Since when every app is cut; null on a server that cannot cut them. */
+  cutAt: null as string | null,
   server: 0,
   /** What was asked of the server, in order. */
   asked: [] as Array<string>,
@@ -45,7 +48,8 @@ const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
   const atom = Atom.family((_server: number) =>
     Atom.make(() => {
       state.asked.push(name);
-      return AsyncResult.success(data());
+      const answer = data();
+      return answer === null ? AsyncResult.initial(true) : AsyncResult.success(answer);
     }),
   );
   return (() => atom(state.server)) as never;
@@ -129,7 +133,9 @@ vi.mock(import("~/state/entities"), async (original) => ({
       [
         here,
         {
-          environment: { capabilities: state.capable ? { apps: true } : {} },
+          environment: {
+            capabilities: state.capable ? { apps: true, appHistory: state.cutAt !== null } : {},
+          },
           settings: { appsEnabled: state.enabled },
         },
       ],
@@ -161,6 +167,8 @@ vi.mock(import("~/state/apps"), async () => ({
   appEnvironment: {
     catalog: await answers("catalog", () => state.catalog),
     accounts: await answers("accounts", () => state.accounts),
+    status: await answers("status", () => ({ cutAt: state.cutAt })),
+    restore: { label: "restore" },
   } as never,
 }));
 vi.mock(import("~/state/issueTrackers"), async () => ({
@@ -200,6 +208,7 @@ const open = (changes: Partial<typeof state>, at = "/atelier") => {
       catalog: { apps: [] } satisfies AppsCatalog,
       byHand: [],
       canAdd: true,
+      cutAt: null,
       server: state.server + 1,
       asked: [],
     },
@@ -276,6 +285,78 @@ it("shows what is connected and searches a catalog of thousands", async () => {
   await expect.element(screen.getByText("needs your own Aviary app")).toBeVisible();
   // Typing never asks the server again.
   expect(state.asked.filter((each) => each === "catalog")).toHaveLength(1);
+});
+
+const connected = (id: string, app: string): AppAccount => ({
+  id,
+  app,
+  status: "connected",
+  label: null,
+  connectedAt: "2026-12-04T09:00:00.000Z",
+  bots: [{ id: lea, access: "read" }],
+});
+
+it.each([
+  [
+    "its plan is used up",
+    { pausedAt: "2026-12-21T09:00:00.000Z" },
+    /plan has no calls left.*: Gmail and Slack\./,
+    { role: "link", name: "See my plan" },
+  ],
+  [
+    "its key is refused",
+    { problem: "rejected-key" },
+    /no longer accepts your key.*: Gmail and Slack\./,
+    { role: "button", name: "Put the key back" },
+  ],
+] as const)(
+  "says once which apps are paused when %s, narrow and wide",
+  async (_, why, text, way) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.viewport(width, height);
+      await using screen = await open({
+        accounts: {
+          accounts: [
+            connected("a1", "gmail"),
+            connected("a2", "slack"),
+            { ...connected("a3", "hubspot"), status: "expired" },
+          ],
+          ...why,
+        } satisfies AppAccounts,
+      });
+      await expect.element(screen.getByText(text)).toBeVisible();
+      await expect.element(screen.getByRole(way.role, { name: way.name })).toBeVisible();
+      expect(screen.getByText("Paused", { exact: true }).elements()).toHaveLength(2);
+      // Signing in again is still to do; Linear does not go through Composio.
+      await expect.element(screen.getByText("Connection expired")).toBeVisible();
+      await expect.element(screen.getByText("All bots")).toBeVisible();
+      await expect
+        .element(screen.getByText("Composio does not accept your key"))
+        .not.toBeInTheDocument();
+    }
+  },
+);
+
+it.each([
+  ["its plan is used up", { pausedAt: "2026-12-21T09:00:00.000Z" }, /plan has no calls left/],
+  ["its key is refused", { problem: "rejected-key" }, /no longer accepts your key/],
+] as const)("says that every app is cut, and the way back, when %s too", async (_, why, text) => {
+  await using screen = await open({
+    accounts: { accounts: [connected("a1", "gmail")], ...why } satisfies AppAccounts,
+    cutAt: "2026-12-21T09:00:00.000Z",
+  });
+  await expect.element(screen.getByText(text)).toBeVisible();
+  await expect.element(screen.getByText(/Composio have been cut since/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+});
+
+it("shows nothing that the person's apps would push down once they are read", async () => {
+  await using screen = await open({ accounts: null });
+  await expect.element(screen.getByText("Reading your apps…")).toBeVisible();
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
 });
 
 it("offers to connect Composio in one line, without asking for its catalog", async () => {

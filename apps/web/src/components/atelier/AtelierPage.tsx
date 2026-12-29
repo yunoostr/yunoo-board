@@ -14,6 +14,7 @@ import { T, useGT, Var } from "gt-react";
 import {
   BotIcon,
   FolderInputIcon,
+  HistoryIcon,
   LayoutGridIcon,
   LinkIcon,
   ListFilterIcon,
@@ -71,6 +72,7 @@ import { AppsNotice, OwnApps, PopularApps } from "./apps/AtelierApps";
 import { filterOwnApps, searchApps, usedBy } from "./apps/atelierApps.logic";
 import { useAppCategoryLabels } from "./apps/appCategories";
 import { useAppsShown, useAtelierApps } from "./apps/useAtelierApps";
+import { useKeepsAppHistory } from "./apps/useAppsCut";
 import { filterServers, searchServers, serverUsedBy } from "./servers/atelierServers.logic";
 import { useAtelierServers } from "./servers/useAtelierServers";
 import { AddMcpServerDialog } from "../settings/McpServerDialog";
@@ -354,6 +356,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const appCategoryLabels = useAppCategoryLabels();
   const { environmentId, connected } = useAtelierEnvironment(props.search.env);
   const appsShown = useAppsShown(environmentId);
+  const keepsHistory = useKeepsAppHistory(environmentId);
   const tab: AtelierTab = appsShown ? (props.search.tab ?? "all") : "skills";
   const apps = useAtelierApps(tab === "skills" ? null : environmentId);
   // Without it, the page would first show as if it had no apps, then move to make room for them.
@@ -683,6 +686,17 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                     })
                   }
                 />
+                {tab !== "skills" && keepsHistory && environmentId !== null ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-lg"
+                    aria-label={gt`Apps history`}
+                    title={gt`Apps history`}
+                    render={<Link to="/atelier/history" search={{ env: environmentId }} />}
+                  >
+                    <HistoryIcon />
+                  </Button>
+                ) : null}
                 {environmentId === null ? null : (
                   <CatalogAddMenu
                     label={gt`Add`}

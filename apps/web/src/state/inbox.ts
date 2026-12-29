@@ -19,6 +19,7 @@ import { Atom } from "effect/reactivity";
 import { toastManager } from "../components/ui/toast";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { appTroublesAtom } from "./appTroubles";
 import { workflowQuestionsAtom } from "./codeWorkflows";
 import { environmentPresentations, environmentSummaries } from "./presentation";
 import { environmentQueryDataAtom } from "./query";
@@ -142,7 +143,8 @@ const inboxBadgeCountAtom = Atom.make(
     inboxBadgeCount(get(environmentInboxAtom).items.map((entry) => entry.item)) +
     get(automationEntriesAtom).entries.filter((entry) => isAutomationItemWaiting(entry.item))
       .length +
-    get(workflowQuestionsAtom).entries.length,
+    get(workflowQuestionsAtom).entries.length +
+    get(appTroublesAtom).entries.length,
 );
 
 /** The inbox of every connected environment: decisions waiting, updates, and decisions taken. */

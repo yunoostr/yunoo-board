@@ -12,6 +12,7 @@ import { useProject } from "~/state/entities";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { AppTroubleRow } from "./AppTroubleInbox";
 import { AutomationInboxRow } from "./AutomationInbox";
 import { environmentKey, type InboxPageEntry, isPageEntry, type PageRef } from "./inbox.logic";
 import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
@@ -127,6 +128,14 @@ export function InboxList(props: {
             />
           ) : entry.source === "workflow" ? (
             <WorkflowInboxRow
+              key={environmentKey(entry.environmentId, entry.item.id)}
+              entry={entry}
+              showEnvironment={props.showEnvironment}
+              selected={isPageEntry(entry, props.selected)}
+              onOpen={() => props.onOpen(entry)}
+            />
+          ) : entry.source === "app" ? (
+            <AppTroubleRow
               key={environmentKey(entry.environmentId, entry.item.id)}
               entry={entry}
               showEnvironment={props.showEnvironment}
