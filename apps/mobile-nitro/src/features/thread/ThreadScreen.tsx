@@ -35,12 +35,16 @@ import {
   createThreadFeedCache,
   createWorkRowCopyCoordinator,
   deriveThreadFeedPresentation,
+  terminalReplyIds,
   failedFeedRunIds,
   isContextCompactionActivityGroup,
-  type ThreadFeedEntry,
   type WorkRowCopyCoordinator,
   threadFeedRunIsUnsettled,
 } from "@yunoo/client-runtime/work-log/thread-feed";
+import {
+  arrangeThreadFeed,
+  type ArrangedFeedEntry,
+} from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import {
   AuthOrchestrationOperateScope,
   isProviderNativeSubagentThread,
@@ -183,7 +187,7 @@ const ENTRY_CELL_TYPES = [
   "user-message",
   "assistant-message",
   "run-fold",
-  "thinking",
+  "live-status",
   "work-toggle",
   "activity-group",
   "sent-message",
@@ -197,7 +201,7 @@ function entryCellType(entry: TimelineRow["entry"]): EntryCellType {
     case "message":
       return entry.message.role === "user" ? "user-message" : "assistant-message";
     case "run-fold":
-    case "thinking":
+    case "live-status":
     case "work-toggle":
     case "activity-group":
     case "sent-message":
@@ -228,8 +232,9 @@ const sameEntryRow = (
   left.data.showAssistantMeta === right.data.showAssistantMeta &&
   left.data.compactionActive === right.data.compactionActive &&
   left.data.foldLoadFailed === right.data.foldLoadFailed &&
-  left.data.worktreeSetupFold?.snapshot === right.data.worktreeSetupFold?.snapshot &&
-  left.data.worktreeSetupFold?.turnStarted === right.data.worktreeSetupFold?.turnStarted &&
+  left.data.worktreeSetupChip?.snapshot === right.data.worktreeSetupChip?.snapshot &&
+  left.data.worktreeSetupChip?.turnStarted === right.data.worktreeSetupChip?.turnStarted &&
+  left.data.awaitingUser === right.data.awaitingUser &&
   left.data.dimmed === right.data.dimmed &&
   sameIds(left.data.expandedRowIds, right.data.expandedRowIds);
 
@@ -272,7 +277,7 @@ const sameIds = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
 const NO_EXPANDED_ROWS: ReadonlyArray<string> = [];
 
 function expandedIdsForEntry(
-  entry: ThreadFeedEntry,
+  entry: ArrangedFeedEntry,
   expandedRows: ReadonlySet<string>,
 ): ReadonlyArray<string> {
   if (entry.type !== "activity-group" || expandedRows.size === 0) return NO_EXPANDED_ROWS;
@@ -374,6 +379,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const approval = requests?.approvals[0] ?? null;
   const userInput = requests?.userInputs[0] ?? null;
+  const awaitingUser = approval !== null ? "approval" : userInput !== null ? "input" : null;
   const runControls = useThreadRunControls(threadRef);
   const [feedCache] = useState(createThreadFeedCache);
   const [foldExpansionState, setFoldExpansionState] = useState(INITIAL_RUN_FOLD_EXPANSION_STATE);
@@ -1128,33 +1134,38 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       resolve: m,
       locale,
     });
-    const presented = deriveThreadFeedPresentation(
+    const workStartedAt =
+      worktreeSetupProps !== null && !setupTurnStarted ? null : activeWorkStartedAt;
+    const foldedRows = deriveThreadFeedPresentation(
       feed,
       latestRun,
       expandedRuns,
       expandedGroups,
-      worktreeSetupProps !== null && !setupTurnStarted ? null : activeWorkStartedAt,
+      workStartedAt,
       runlessWorkStartedAt !== null,
       feedCache,
       { toolCallVisibility, revealedMessageId: null, windowsHost },
       m,
       locale,
     );
-    foldExpansion.syncPresentedFolds(presented);
+    foldExpansion.syncPresentedFolds(foldedRows);
+    const presented = arrangeThreadFeed(foldedRows, {
+      feed,
+      latestRun,
+      isWorking: workStartedAt !== null && latestRun?.status !== "preparing",
+      expandedRunIds: expandedRuns,
+      toolCallVisibility,
+      hasBot: false,
+    });
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun);
-    const lastAnswerByRun = new Map<RunId, string>();
-    for (const entry of feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId)
-        lastAnswerByRun.set(entry.message.runId, entry.message.id);
-    }
-    const terminalAnswers = new Set(lastAnswerByRun.values());
-    const showSetupFoldChip =
+    const terminalAnswers = terminalReplyIds(feed);
+    const showSetupChip =
       worktreeSetupProps !== null &&
       worktreeSetupHandedOff(worktreeSetupProps) &&
       worktreeSetupProps.snapshot.phase === "running";
-    const setupFoldRowId = showSetupFoldChip
-      ? presented.find((entry) => entry.type === "run-fold" && entry.workingSince !== undefined)?.id
+    const setupChipRowId = showSetupChip
+      ? presented.find((entry) => entry.type === "live-status" && entry.startedAt !== null)?.id
       : undefined;
     const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
       presented,
@@ -1163,7 +1174,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         : null,
     );
 
-    const toRow = (entry: ThreadFeedEntry): ListItem<Rows> => {
+    const toRow = (entry: ArrangedFeedEntry): ListItem<Rows> => {
       const message = entry.type === "message" ? entry.message : null;
       const showAssistantMeta =
         message !== null &&
@@ -1188,7 +1199,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           compactionActive,
           foldLoadFailed: isRunFoldLoadFailed(entry, failedAnchorsByRun),
           dimmed: syncingMessages,
-          ...(entry.id === setupFoldRowId ? { worktreeSetupFold: worktreeSetupProps } : {}),
+          ...(entry.type === "live-status" ? { awaitingUser } : {}),
+          ...(entry.id === setupChipRowId ? { worktreeSetupChip: worktreeSetupProps } : {}),
         },
       };
     };
@@ -1200,7 +1212,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         listed.push({
           type: "worktreeSetup",
           key: `worktree-setup:${threadId}`,
-          data: { setup: worktreeSetupProps, chipCarried: setupFoldRowId !== undefined },
+          data: { setup: worktreeSetupProps, chipCarried: setupChipRowId !== undefined },
         });
       }
     }
@@ -1208,7 +1220,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       listed.push({
         type: "worktreeSetup",
         key: `worktree-setup:${threadId}`,
-        data: { setup: worktreeSetupProps, chipCarried: setupFoldRowId !== undefined },
+        data: { setup: worktreeSetupProps, chipCarried: setupChipRowId !== undefined },
       });
     }
     if (hasMoreHistory || historyError !== null) {
@@ -1268,16 +1280,25 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           !entry.message.streaming &&
           entry.message.text.trim().length > 0
         ) {
-          prewarmMarkdown(entry.message.text, theme, m, { splitImages: true, width: embedWidth });
+          prewarmMarkdown(entry.message.text, theme, m, {
+            splitImages: true,
+            width: embedWidth,
+            variant: "reply",
+          });
           prewarmed += 1;
         } else if (entry.type === "sent-message" && entry.text.trim().length > 0) {
-          prewarmMarkdown(entry.text, theme, m, { splitImages: true, width: embedWidth });
+          prewarmMarkdown(entry.text, theme, m, {
+            splitImages: true,
+            width: embedWidth,
+            variant: "reply",
+          });
           prewarmed += 1;
         }
       }
     }
   }, [
     activeWorkStartedAt,
+    awaitingUser,
     embedWidth,
     expandedGroups,
     expandedRows,

@@ -1,8 +1,8 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
 import { RunId } from "@yunoo/contracts";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
-import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
-import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic";
+import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
+import { workLogEntryIsToolLike, type TimelineEntry, type WorkLogEntry } from "../../session-logic";
 import {
   lastResponseBoundaryIndex,
   liveAnswerPreview,
@@ -49,56 +49,44 @@ const isReplyFooter = (row: MessagesTimelineRow | undefined): row is ReplyRow =>
 /** The run a fold belongs to; work after a steer folds under a key of its own. */
 const foldRun = (fold: TimelineWorkFold) => String(fold.runId).split(":steer:")[0];
 
-const MAX_THOUGHT_SOURCE = 4_000;
-const MAX_THOUGHT_LENGTH = 120;
-const ENDS_SENTENCE = /[.?!。！？]["'”’）」』)]?$/;
+export { shortThought } from "@yunoo/client-runtime/work-log/live-status";
 
-/** A thought as one short sentence, or null while it has none. */
-export function shortThought(text: string, finished: boolean): string | null {
-  // Codex titles each part of its reasoning; the newest title is what it does now.
-  const titles = /^\s*\*\*/.test(text)
-    ? text.slice(-MAX_THOUGHT_SOURCE).match(/^\s*\*\*[^*\r\n]+\*\*\s*$/gm)
-    : null;
-  const line = liveThoughtLine(titles?.at(-1) ?? text.slice(0, MAX_THOUGHT_SOURCE));
-  if (line === "" || line.length > MAX_THOUGHT_LENGTH) return null;
-  if (!titles && !finished && !ENDS_SENTENCE.test(line)) return null;
-  return line.replace(/(?<![.。])[.。]$/, "");
+function liveStatusItem(entry: TimelineEntry, showsSteps: boolean): LiveStatusItem<WorkLogEntry> {
+  if (entry.kind === "message" && entry.message.role === "assistant") {
+    return { kind: "reply", text: entry.message.text, streaming: entry.message.streaming };
+  }
+  if (entry.kind !== "work") return { kind: "other" };
+  const work = entry.entry;
+  if (work.itemType === "reasoning") {
+    return {
+      kind: "thought",
+      text: work.detail ?? "",
+      finished: work.toolLifecycleStatus !== "inProgress",
+    };
+  }
+  return showsSteps &&
+    work.itemType !== "todo_list" &&
+    !workEntryKeepsOwnRow(work) &&
+    workLogEntryIsToolLike(work)
+    ? { kind: "step", step: work }
+    : { kind: "other" };
 }
 
-/**
- * What the agent is doing, from what it already sent: its newest short thought, else its newest
- * step unless the reader hides tool calls. Stops at the last message, which is just above.
- */
+function* newestLiveItems(entries: ReadonlyArray<TimelineEntry>, showsSteps: boolean) {
+  const boundary = lastResponseBoundaryIndex(entries);
+  for (let index = entries.length - 1; index > boundary; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "sent-message") return;
+    yield liveStatusItem(entry, showsSteps);
+  }
+}
+
+/** What the agent is doing now, unless the reader hides tool calls; then only its thoughts. */
 export function liveActivity(
   entries: ReadonlyArray<TimelineEntry>,
   showsSteps = true,
 ): LiveStatusActivity {
-  const boundary = lastResponseBoundaryIndex(entries);
-  let step: LiveStatusActivity["step"];
-  for (let index = entries.length - 1; index > boundary; index -= 1) {
-    const entry = entries[index]!;
-    if (entry.kind === "message" && entry.message.role === "assistant") {
-      if (index === entries.length - 1 && entry.message.streaming) return { replying: true };
-      if (entry.message.text.trim() !== "") break;
-      continue;
-    }
-    if (entry.kind === "sent-message") break;
-    if (entry.kind !== "work") continue;
-    const work = entry.entry;
-    if (work.itemType === "reasoning") {
-      const thought = shortThought(work.detail ?? "", work.toolLifecycleStatus !== "inProgress");
-      if (thought !== null) return { thought };
-    } else if (
-      showsSteps &&
-      step === undefined &&
-      work.itemType !== "todo_list" &&
-      !workEntryKeepsOwnRow(work) &&
-      workLogEntryIsToolLike(work)
-    ) {
-      step = work;
-    }
-  }
-  return step === undefined ? {} : { step };
+  return pickLiveActivity(newestLiveItems(entries, showsSteps));
 }
 
 /** A row that only says how the work goes: commands, files read, thoughts. */
