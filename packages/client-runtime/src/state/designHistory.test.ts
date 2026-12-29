@@ -135,6 +135,30 @@ describe("takeBackDesignStep", () => {
     const after = withDesignOperations(FILE, [update(FILE, "shape", { x: 0, width: 110 })]);
     const theirs = withDesignOperations(after, [update(after, "shape", { width: 400 })]);
     expect(back(theirs, designStep(FILE, after))).toMatchObject({ operations: [], isWhole: false });
+    const taken = withDesignOperations(FILE, [
+      move(FILE, "shape", "page"),
+      update(FILE, "shape", { x: 300 }),
+    ]);
+    const lowered = withDesignOperations(taken, [update(taken, "shape", { y: 400 })]);
+    expect(back(lowered, designStep(FILE, taken))).toMatchObject({
+      operations: [],
+      isWhole: false,
+    });
+  });
+
+  it("undoes a move and keeps the size and the angle that someone else gave since", () => {
+    const after = withDesignOperations(FILE, [update(FILE, "shape", { x: 300, y: 80 })]);
+    const theirs = withDesignOperations(after, [
+      update(after, "shape", { width: 260, rotation: 10 }),
+    ]);
+    const undone = back(theirs, designStep(FILE, after));
+    expect(undone.isWhole).toBe(true);
+    expect(at(undone.after, "shape").props).toEqual({
+      ...box,
+      width: 260,
+      rotation: 10,
+      fills: red,
+    });
   });
 
   it("keeps a new element that someone drew in or changed", () => {

@@ -16,6 +16,7 @@ import { AutomationProposals } from "../automations/AutomationProposals.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../config.ts";
 import { DesignFiles } from "../design/DesignFiles.ts";
+import { DesignGestures } from "../design/DesignGestures.ts";
 import { DeviceService } from "../device/DeviceService.ts";
 import { ServerEnvironment } from "../environment/ServerEnvironment.ts";
 import { GitManager } from "../git/GitManager.ts";
@@ -87,6 +88,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(AssetSigner)({}),
   Layer.mock(AutomationProposals)({}),
   Layer.mock(DesignFiles)({}),
+  Layer.mock(DesignGestures)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),
   Layer.mock(EnvironmentThemeService)({}),

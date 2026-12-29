@@ -83,6 +83,7 @@ import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
+import { textOf } from "./designText";
 import { designTree, isLocked, placeOf } from "./designTree";
 import {
   boundsOf,
@@ -266,8 +267,8 @@ export function DesignEditor({
     // A browser that refuses still leaves the copy to the menu's Paste.
     writeTextWithExecCommand(textOfCopied(copied), { [DESIGN_CLIPBOARD]: writeCopied(copied) });
   };
-  const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, text, isKept }) => {
-    if (design === null || tree === null || file === null || !canEdit) return;
+  const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, revision, text, isKept }) => {
+    if (design === null || tree === null || !canEdit) return;
     const isEmpty = text.trim() === "";
     if (id === null) {
       if (isEmpty) return;
@@ -279,8 +280,9 @@ export function DesignEditor({
       return;
     }
     const element = tree.nodes.get(id)?.element;
-    if (element === undefined) return;
-    const operations = isEmpty ? [deleteOf(element, file.revision)] : retype(tree, id, text);
+    if (element === undefined || text === textOf(props)) return;
+    // Emptied, it goes, unless someone changed it since it was opened.
+    const operations = isEmpty ? [deleteOf(element, revision)] : retype(tree, id, props, text);
     if (operations.length > 0) design.change(operations);
   };
 
@@ -460,6 +462,7 @@ export function DesignEditor({
             camera={page === null ? null : camera}
             elements={elements}
             tree={tree}
+            revision={file?.revision ?? 0}
             selectedId={selected?.element.id ?? null}
             tool={tool}
             canEdit={canEdit}

@@ -5,9 +5,9 @@ import {
   DesignError,
   ProjectId,
 } from "@yunoo/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { type DesignSendOutcome, sendDesignBatch } from "./useDesignFile";
+import { type DesignSendOutcome, makeDesignOutbox, sendDesignBatch } from "./designOutbox";
 
 const id = DesignElementId.make("frame");
 const target = { type: "project", projectId: ProjectId.make("project") } as const;
@@ -55,10 +55,12 @@ describe("sendDesignBatch", () => {
     expect(waits).toHaveLength(2);
   });
 
-  it("gives up on a server that never answers", async () => {
-    const { outcome, sent } = await send(resized, { type: "lost" });
-    expect(outcome).toEqual({ type: "lost" });
-    expect(sent).toHaveLength(5);
+  it("goes on for as long as the connection is lost", async () => {
+    const lost = Array.from({ length: 50 }, (): DesignSendOutcome => ({ type: "lost" }));
+    const { outcome, sent, waits } = await send(resized, ...lost, saved);
+    expect(outcome).toBe(saved);
+    expect(new Set(sent)).toEqual(new Set([resized]));
+    expect(Math.max(...waits)).toBe(4000);
   });
 
   it("puts a new size on top of what someone else changed meanwhile", async () => {
@@ -79,4 +81,45 @@ describe("sendDesignBatch", () => {
     expect(outcome.type).toBe("refused");
     expect(sent).toHaveLength(1);
   });
+});
+
+it("keeps what was changed without a connection, and sends each change once, in order", async () => {
+  vi.useFakeTimers();
+  try {
+    let isConnected = false;
+    const received: Array<DesignApplyInput> = [];
+    const outbox = makeDesignOutbox();
+    const onRefused = vi.fn<() => void>();
+    const change = (width: number) =>
+      outbox.send(
+        {
+          operations: [{ type: "update", id, expectedVersion: 1, props: { width } }],
+          restored: [],
+        },
+        {
+          target,
+          file: { format: 1, revision: 4, elements: new Map(), batches: [] },
+          apply: async (input) => {
+            if (!isConnected) return { type: "lost" };
+            received.push(input);
+            return { type: "saved", result: { revision: 4 + received.length, versions: {} } };
+          },
+          isOnTop: true,
+          onRefused,
+        },
+      );
+    change(200);
+    change(300);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    const kept = outbox.pending().map(({ batchId }) => batchId);
+    expect(kept).toHaveLength(2);
+
+    isConnected = true;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(received.map(({ batchId }) => batchId)).toEqual(kept);
+    expect(outbox.pending().map(({ revision }) => revision)).toEqual([5, 6]);
+    expect(onRefused).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

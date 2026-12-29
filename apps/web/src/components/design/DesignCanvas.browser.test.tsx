@@ -1,4 +1,4 @@
-import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import { type DesignElement, DesignElementId, type DesignOperation } from "@yunoo/contracts";
 import { createRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -50,6 +50,7 @@ const canvas = (
         camera={designCamera(cameraKey)}
         elements={elements}
         tree={designTree(elements, "page", 0)}
+        revision={1}
         selectedId={null}
         tool="select"
         canEdit
@@ -145,3 +146,95 @@ it("sends a drag once, when it ends, and nothing of one that is given up", async
   point("pointerup", 30, 0);
   expect(onChange).not.toHaveBeenCalled();
 });
+
+type Place = Pick<DesignElement, "type" | "parentId" | "props">;
+const pageId = DesignElementId.make("page");
+const intoFrame = { parentId: DesignElementId.make("holder") };
+const box = { x: 100, y: 100, width: 200, height: 80 };
+const gestures: ReadonlyArray<{
+  what: string;
+  grip: string | null;
+  start?: Partial<Place>;
+  theirs: Partial<Place>;
+  mine: ReadonlyArray<ReadonlyArray<string>>;
+}> = [
+  {
+    what: "moving, resized and turned",
+    grip: null,
+    theirs: { props: { ...box, width: 260, rotation: 10 } },
+    mine: [["x", "y"]],
+  },
+  {
+    what: "resizing, turned and put into a frame",
+    grip: "0,1",
+    theirs: { ...intoFrame, props: { ...box, width: 260, rotation: 90 } },
+    mine: [["x", "y", "height"]],
+  },
+  {
+    what: "turning, put into a frame and resized",
+    grip: "turn",
+    theirs: { ...intoFrame, props: { ...box, width: 260 } },
+    mine: [["rotation"]],
+  },
+  {
+    what: "dragging an end, put into a frame",
+    grip: "end",
+    start: { type: "line", props: { x: 100, y: 100, width: 200 } },
+    theirs: { type: "line", ...intoFrame, props: { x: 100, y: 100, width: 200 } },
+    mine: [["x", "y", "width", "rotation"]],
+  },
+];
+
+it.each(gestures)(
+  "sends only what the hand changed, whatever someone else did meanwhile: $what",
+  async ({ what, grip, start, theirs, mine }) => {
+    const onChange = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
+    const shape = (place: Partial<Place>, version = 1): DesignElement => ({
+      id: DesignElementId.make("shape"),
+      order: "a1",
+      type: "rectangle",
+      parentId: pageId,
+      props: box,
+      version,
+      ...place,
+    });
+    const holder = {
+      ...counted(0, new Map()),
+      id: DesignElementId.make("holder"),
+      props: { x: 0, y: 300, width: 600, height: 100 },
+    };
+    const more = { onChange, selectedId: "shape" };
+    await using screen = await render(canvas([holder, shape(start ?? {})], what, more));
+    const surface = screen.getByRole("application").element();
+    surface.setPointerCapture = () => {};
+    const held = () =>
+      document.querySelector(
+        grip === null ? "[data-design-element='shape']" : `[data-design-grip="${grip}"]`,
+      );
+    await expect.poll(held).not.toBeNull();
+    const { x, y, width, height } = held()!.getBoundingClientRect();
+    const point = (type: string, by: number, target: Element = surface) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x + width / 2 + by,
+          clientY: y + height / 2 + by,
+        }),
+      );
+    point("pointerdown", 0, held()!);
+    point("pointermove", 25);
+    await screen.rerender(canvas([holder, shape(theirs, 2)], what, more));
+    point("pointermove", 30);
+    point("pointerup", 30);
+
+    expect(onChange).toHaveBeenCalledOnce();
+    const operations = onChange.mock.calls[0]![0];
+    expect(operations.map(({ type }) => type)).toEqual(["update"]);
+    expect(
+      operations.map((operation) => ("props" in operation ? Object.keys(operation.props) : [])),
+    ).toEqual(mine);
+  },
+);

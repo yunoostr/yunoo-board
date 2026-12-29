@@ -9,19 +9,18 @@ import {
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
 
 import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
+import * as DesignGestures from "../../../design/DesignGestures.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
 import { assetsIn, fromBotSettings, isObject, toBotSettings } from "./botSettings.ts";
 import { describeDesign } from "./describeDesign.ts";
-import * as DesignGestures from "./DesignGestures.ts";
 import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts";
 import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
@@ -202,9 +201,7 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
   };
 
   function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
-    return Effect.flatMap(DateTime.now, (at) =>
-      gestures.made({ botId: caller.botId, threadId: caller.threadId, elementId, gesture, at }),
-    );
+    return gestures.made({ botId: caller.botId, threadId: caller.threadId, elementId, gesture });
   }
 });
 

@@ -59,8 +59,13 @@ export function designSubtree(
 const isSettings = (value: Json | undefined): value is Settings =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Where an element is. One value: half of a place would be nowhere it ever was. */
+/**
+ * Where an element is. What a step changed of it goes back together or not at all: half of it would
+ * be nowhere the element ever was.
+ */
 const PLACE = ["x", "y", "width", "height", "rotation", "grow", "data"];
+/** What says where it is in its holder: another holder gives all of it another meaning. */
+const POSITION = ["x", "y", "rotation"];
 
 /** The patch that takes `now` from what `after` says back to what `before` says. */
 function settingsBack(
@@ -109,7 +114,9 @@ function elementBack(
   if (isHeldElsewhere || moved.length > 0) {
     const isWhereLeft =
       now.parentId === after.parentId &&
-      PLACE.every((key) => sameData(now.props[key], after.props[key])) &&
+      [...moved, ...(isHeldElsewhere ? POSITION : [])].every((key) =>
+        sameData(now.props[key], after.props[key]),
+      ) &&
       (!isHeldElsewhere || before.parentId === null || isThere(before.parentId));
     if (isWhereLeft) {
       if (isHeldElsewhere) goBack();

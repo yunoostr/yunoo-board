@@ -25,7 +25,7 @@ import {
   rounded,
   sizedPlace,
 } from "./designGeometry";
-import { editedRuns, measuredText, newRuns } from "./designText";
+import { editedRuns, measuredText, mergedText, newRuns, textOf } from "./designText";
 import { type DesignNode, type DesignTree, placeOf, spaceOf } from "./designTree";
 import { type DesignPoint, type DesignRect, drawnRect, type DesignSize } from "./designView";
 
@@ -110,7 +110,9 @@ export function placeAt(
   if (node === undefined || (holder !== tree.page && !tree.nodes.has(holder))) return [];
   const { element } = node;
   const box = boxAt(spaceOf(tree, holder), place);
-  const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== node.box[setting]);
+  // Compared as it would be written now, so rounding alone changes nothing.
+  const before = boxAt(spaceOf(tree, element.parentId), placeOf(tree, node));
+  const changed = PLACE_SETTINGS.filter((setting) => box[setting] !== before[setting]);
   const props = {
     ...Object.fromEntries(changed.map((setting) => [setting, box[setting]])),
     ...more,
@@ -220,12 +222,20 @@ export const typedText = (props: DesignProps, text: string): DesignProps => {
 const sizeOf = (props: DesignProps): DesignSize =>
   measuredText(props, typeof props.width === "number" ? props.width : null);
 
-/** What typing `text` into a text does. One that grows stays where its first line starts. */
-export function retype(tree: DesignTree, id: string, text: string): Operations {
+/**
+ * What typing `text` into a text does, from what it said when it was `opened`. One that grows stays
+ * where its first line starts.
+ */
+export function retype(
+  tree: DesignTree,
+  id: string,
+  opened: DesignProps,
+  text: string,
+): Operations {
   const node = tree.nodes.get(id);
   if (node === undefined) return [];
   const { props, parentId } = node.element;
-  const runs = editedRuns(props, text);
+  const runs = editedRuns(props, mergedText(textOf(opened), textOf(props), text));
   if (Object.keys(runs).length === 0) return [];
   const { grow } = props;
   const place = placeOf(tree, node);
@@ -278,21 +288,16 @@ const heightIn = (props: DesignProps, width: number) =>
 export function resize(
   tree: DesignTree,
   id: string,
-  place: DesignPlace,
   handle: DesignHandle,
   by: DesignPoint,
   keepsShape: boolean,
 ): Operations {
-  const element = tree.nodes.get(id)?.element;
-  if (element === undefined) return [];
-  const heightFor = (width: number) => heightIn(element.props, width);
-  const to = resizedPlace(
-    place,
-    handle,
-    by,
-    keepsShape,
-    element.type === "text" ? heightFor : undefined,
-  );
+  const node = tree.nodes.get(id);
+  if (node === undefined) return [];
+  const { type, props } = node.element;
+  const place = placeOf(tree, node);
+  const heightFor = (width: number) => heightIn(props, width);
+  const to = resizedPlace(place, handle, by, keepsShape, type === "text" ? heightFor : undefined);
   const grow = handle.y === 0 && !keepsShape ? "height" : "none";
   return placeSized(tree, id, { from: place, to, grow });
 }

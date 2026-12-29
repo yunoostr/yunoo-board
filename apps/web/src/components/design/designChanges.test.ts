@@ -60,7 +60,7 @@ describe("resize", () => {
     // Out along the handle's own direction.
     const by = turned({ x: handle.x * 33, y: handle.y * 21 }, before.angle);
     const after = at(
-      treeOf(withDesignOperations(TURNED, resize(tree, "shape", before, handle, by, false))),
+      treeOf(withDesignOperations(TURNED, resize(tree, "shape", handle, by, false))),
       "shape",
     );
     expect([after.width, after.height]).toEqual([
@@ -74,9 +74,7 @@ describe("resize", () => {
     const file = fileOf(["a", "page", "rectangle", { x: 10, y: 10, width: 100, height: 50 }]);
     const tree = treeOf(file);
     const dragged = (by: { x: number; y: number }, keeps: boolean) =>
-      withDesignOperations(file, resize(tree, "a", at(tree, "a"), { x: 1, y: 1 }, by, keeps)).get(
-        "a",
-      )!.props;
+      withDesignOperations(file, resize(tree, "a", { x: 1, y: 1 }, by, keeps)).get("a")!.props;
     expect(dragged({ x: 100, y: 3 }, true)).toEqual({ x: 10, y: 10, width: 200, height: 100 });
     expect(dragged({ x: -130, y: 0 }, false)).toEqual({ x: -20, y: 10, width: 30, height: 50 });
   });
@@ -89,7 +87,7 @@ describe("resize", () => {
       { x: 0, y: 0, width: 10, height: 10, data: "M0 0L10,10-5.5C1 2 3 4 5 6Z" },
     ]);
     const tree = treeOf(file);
-    const operations = resize(tree, "a", at(tree, "a"), { x: 1, y: 1 }, { x: 10, y: 20 }, false);
+    const operations = resize(tree, "a", { x: 1, y: 1 }, { x: 10, y: 20 }, false);
     expect(withDesignOperations(file, operations).get("a")!.props.data).toBe(
       "M0 0L20,30 -11C3 4 9 8 15 12Z",
     );
@@ -124,8 +122,8 @@ describe("turnedPlace", () => {
     const place: DesignPlace = { middle: { x: 10, y: 10 }, angle: 5, width: 20, height: 20 };
     const right = { x: 110, y: 10 };
     const lower = plus(place.middle, turned({ x: 60, y: 0 }, 42));
-    expect(turnedPlace(place, right, lower, false).angle).toBeCloseTo(47);
-    expect(turnedPlace(place, right, lower, true).angle).toBe(45);
+    expect(turnedPlace(place, place.middle, right, lower, false).angle).toBeCloseTo(47);
+    expect(turnedPlace(place, place.middle, right, lower, true).angle).toBe(45);
   });
 });
 
