@@ -9,6 +9,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type { ProviderTextGeneration } from "@yunoo/provider-core/server/textGeneration";
 import * as TextGenerationOperations from "@yunoo/provider-core/server/textGenerationOperations";
+import type * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 import { findModelConfigOption } from "@yunoo/provider-acp/server/runtimeModel";
 import { flattenSelectChoices } from "@yunoo/provider-acp/server/sessionConfig";
 
@@ -79,21 +80,41 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
         const isCustomModel = readCustomModelEntries(input.settings.customModels).some(
           (entry) => entry.slug === model,
         );
-        if (modelOption !== undefined) {
-          if (
-            isCustomModel ||
-            flattenSelectChoices(modelOption.options).some((choice) => choice.value === model)
-          ) {
-            yield* runtime.setConfigOption(modelOption.id, model, {
-              allowUnlistedValue: isCustomModel,
-            });
-          }
+        const notOffered = (detail: string, cause?: EffectAcpErrors.AcpError) =>
+          new TextGenerationError({
+            operation: request.operation,
+            detail,
+            modelNotOffered: true,
+            cause,
+          });
+        // As in a thread: the agent judges a custom model, and a session that lists no models runs
+        // its only one. Any other model must be listed, or the agent would answer with its default.
+        const isListed =
+          modelOption === undefined
+            ? modelState?.availableModels.some((choice) => choice.modelId === model)
+            : flattenSelectChoices(modelOption.options).some((choice) => choice.value === model);
+        if (isCustomModel || isListed === true) {
+          const change: Effect.Effect<void, EffectAcpErrors.AcpError> =
+            modelOption !== undefined
+              ? runtime
+                  .setConfigOption(modelOption.id, model, {
+                    allowUnlistedValue: isCustomModel,
+                  })
+                  .pipe(Effect.asVoid)
+              : modelState != null && modelState.currentModelId !== model
+                ? runtime.setSessionModel(model).pipe(Effect.asVoid)
+                : Effect.void;
+          yield* change.pipe(
+            Effect.mapError((cause) =>
+              notOffered(`The agent could not switch to the model "${model}".`, cause),
+            ),
+          );
         } else if (
-          modelState != null &&
-          modelState.currentModelId !== model &&
-          (isCustomModel || modelState.availableModels.some((choice) => choice.modelId === model))
+          isListed === false &&
+          model !== "auto" &&
+          (modelOption !== undefined || modelState?.currentModelId !== model)
         ) {
-          yield* runtime.setSessionModel(model);
+          return yield* notOffered(`The agent does not offer the model "${model}".`);
         }
       }
       // Agent startup can take as long as the answer on a loaded machine; only the answer is timed.

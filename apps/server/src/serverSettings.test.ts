@@ -461,6 +461,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
           };
           assert.deepEqual(next.textGenerationModelSelection, fallbackSelection);
+          assert.deepEqual(yield* serverSettings.pickedTextGenerationModel, selection);
           assert.deepEqual(
             (yield* serverSettings.getSettings).textGenerationModelSelection,
             fallbackSelection,
@@ -496,6 +497,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
 
       assert.equal(next.textGenerationModelSelection.instanceId, "claudeAgent");
       assert.equal(next.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.isNull(yield* serverSettings.pickedTextGenerationModel);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
