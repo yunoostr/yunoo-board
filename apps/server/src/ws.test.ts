@@ -240,6 +240,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
@@ -1738,6 +1739,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ComposioConnection.ComposioConnection)({}),
   Layer.mock(SkillSync.SkillSync)({}),
   Layer.mock(AtelierApps.AtelierApps)({}),
+  Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
   Layer.mock(AppSignIns.AppSignIns)({}),
   Layer.mock(SkillGithub.SkillGithub)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),

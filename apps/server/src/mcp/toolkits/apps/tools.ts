@@ -5,6 +5,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as Bots from "../../../bots/Bots.ts";
+import * as AppCalls from "../../../composio/AppCalls.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -18,6 +19,7 @@ const dependencies = [
   ComposioClient.ComposioClient,
   AppCallNotices.AppCallNotices,
   BotAppAccess.BotAppAccess,
+  AppCalls.AppCalls,
   BotMail.BotMail,
   Bots.Bots,
   Digest.Digest,

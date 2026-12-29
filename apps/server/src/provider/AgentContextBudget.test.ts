@@ -58,6 +58,7 @@ import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts"
 import { SecretRequests } from "../secrets/SecretRequests.ts";
 import { BotMail } from "../bots/BotMail.ts";
 import { YunooIssues } from "../issues/YunooIssues.ts";
+import { AppCalls } from "../composio/AppCalls.ts";
 import { BotAppAccess } from "../composio/BotAppAccess.ts";
 import { RunAppData } from "../composio/RunAppData.ts";
 import { ComposioClient } from "../composio/ComposioClient.ts";
@@ -77,6 +78,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Bots)({}),
   Layer.mock(AppCallNotices)({}),
   Layer.mock(BotAppAccess)({}),
+  Layer.mock(AppCalls)({ isCut: () => false }),
   Layer.mock(RunAppData)({}),
   Layer.mock(ComposioClient)({ connected: () => false }),
   Layer.mock(BotMail)({}),
