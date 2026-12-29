@@ -121,6 +121,7 @@ function makeLine() {
 }
 
 interface PendingBatch {
+  /** The one it was sent with last: put on top of someone else's change, it gets another. */
   readonly batchId: string;
   readonly operations: ReadonlyArray<DesignOperation>;
   /** The deleted elements it brings back. */
@@ -130,7 +131,8 @@ interface PendingBatch {
 }
 
 const isShown = (batch: PendingBatch, file: DesignFile) =>
-  batch.revision !== null && batch.revision <= file.revision;
+  file.batches.includes(batch.batchId) ||
+  (batch.revision !== null && batch.revision <= file.revision);
 
 const histories = new Map<string, DesignHistory>();
 /** The history outlives the panel: closing it is no reason to lose what can be undone. */
@@ -198,8 +200,20 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
           ? { ...operation, seenRevision: seenWithOwn(operation.seenRevision, own) }
           : operation,
       );
+      let sentAs = batchId;
       const outcome = await sendDesignBatch(
-        applyOnce,
+        (input) => {
+          const before = sentAs;
+          sentAs = input.batchId;
+          if (sentAs !== before) {
+            setPending((batches) =>
+              batches.map((each) =>
+                each.batchId === before ? { ...each, batchId: input.batchId } : each,
+              ),
+            );
+          }
+          return applyOnce(input);
+        },
         { target, batchId, operations },
         (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         isOnTop,
@@ -208,11 +222,11 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
         const { revision } = outcome.result;
         own.add(revision);
         setPending((batches) =>
-          batches.map((each) => (each.batchId === batchId ? { ...each, revision } : each)),
+          batches.map((each) => (each.batchId === sentAs ? { ...each, revision } : each)),
         );
         return;
       }
-      setPending((batches) => batches.filter((each) => each.batchId !== batchId));
+      setPending((batches) => batches.filter((each) => each.batchId !== sentAs));
       onFailed(outcome.type);
       toastManager.add(
         stackedThreadToast({

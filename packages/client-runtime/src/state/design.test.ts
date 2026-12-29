@@ -52,6 +52,7 @@ describe("followDesign", () => {
       deleted: [],
     });
     expect(changed.file!.elements.get("a")).toBe(still);
+    expect(changed.file!.batches).toEqual(["batch"]);
     expect(changed.file!.elements.get("b")).not.toBe(moved);
     // After a cut the server sends everything again, as new objects.
     const again = followDesign(

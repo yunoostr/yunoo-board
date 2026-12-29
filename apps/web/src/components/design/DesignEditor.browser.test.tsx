@@ -43,7 +43,7 @@ const elements = new Map(
 const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
 const turned = vi.fn<(way: "undo" | "redo") => string | null>(() => null);
 const designOf = (shown: typeof elements): DesignEditorProps["design"] => ({
-  file: { format: 1, revision: 1, elements: shown },
+  file: { format: 1, revision: 1, elements: shown, batches: [] },
   elements: shown,
   failure: null,
   error: null,

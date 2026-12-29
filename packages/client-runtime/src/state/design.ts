@@ -24,7 +24,14 @@ export interface DesignFile {
   readonly revision: number;
   /** An element keeps its object until it changes, so only what changed is drawn again. */
   readonly elements: DesignElements;
+  /**
+   * The last batches that are in it. The news of a batch can come before the answer to it, and
+   * whoever still shows it on top would then count it twice.
+   */
+  readonly batches: ReadonlyArray<string>;
 }
+/** More than can be on their way at once. */
+const KNOWN_BATCHES = 100;
 
 interface Following {
   readonly file: DesignFile | null;
@@ -49,6 +56,7 @@ export function followDesign(state: Following, event: DesignEvent): Following {
             return [element.id, before?.version === element.version ? before : element];
           }),
         ),
+        batches: state.file?.batches ?? [],
       },
       arriving: [],
     };
@@ -57,7 +65,8 @@ export function followDesign(state: Following, event: DesignEvent): Following {
   const elements = new Map(state.file.elements);
   for (const id of event.deleted) elements.delete(id);
   for (const element of event.elements) elements.set(element.id, element);
-  return { ...state, file: { ...state.file, revision: event.revision, elements } };
+  const batches = [...state.file.batches, event.batchId].slice(-KNOWN_BATCHES);
+  return { ...state, file: { ...state.file, revision: event.revision, elements, batches } };
 }
 
 /** What `parentId` holds, from back to front. `null` gives the pages, in their order. */
