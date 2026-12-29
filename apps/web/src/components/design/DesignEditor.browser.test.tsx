@@ -31,6 +31,12 @@ const elements = new Map(
     element("second", "page", null),
     element("left", "frame", "first", { ...box, x: 0 }),
     element("right", "frame", "first", { ...box, x: 300 }),
+    element("note", "text", "first", {
+      ...box,
+      x: 0,
+      y: 230,
+      runs: { base: { order: "a0", text: "Low tide" } },
+    }),
   ].map((each) => [each.id as string, each]),
 );
 
@@ -69,16 +75,16 @@ const open = async (width: number) => {
   return { ...screen, resize: (to: number) => screen.rerender(editor(to)) };
 };
 
-const frame = (name: string) =>
-  page.elementLocator(document.querySelector(`[data-design-frame="${name}"]`)!);
+const drawn = (name: string) =>
+  page.elementLocator(document.querySelector(`[data-design-element="${name}"]`)!);
 const update = (id: string, props: DesignElement["props"]) => [
   { type: "update", id, expectedVersion: 1, props },
 ];
 
 /** Selects the left frame and types in one of its fields, without Enter or Tab. */
 const type = async (field: string, text: string, width: number) => {
-  await expect.poll(() => document.querySelectorAll("[data-design-frame]").length).toBe(2);
-  await frame("left").click({ force: true });
+  await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
+  await drawn("left").click({ force: true });
   if (width === NARROW) await page.getByRole("button", { name: /^Size and name/ }).click();
   await page.getByRole("textbox", { name: field, exact: true }).fill(text);
 };
@@ -113,7 +119,7 @@ describe("what is typed for a frame and not confirmed", () => {
     async ({ width, field, text, props }) => {
       await using _ = await open(width);
       await type(field, text, width);
-      await frame("right").click({ force: true });
+      await drawn("right").click({ force: true });
       await expect
         .poll(() => document.querySelector("[data-design-label='right']")!.ariaPressed)
         .toBe("true");
@@ -140,7 +146,7 @@ describe("what is typed for a frame and not confirmed", () => {
     await using _ = await open(LARGE);
     await type("Name", "Home", LARGE);
     await page.getByRole("button", { name: "second", exact: true }).click();
-    await expect.poll(() => document.querySelector("[data-design-frame]")).toBeNull();
+    await expect.poll(() => document.querySelector("[data-design-element]")).toBeNull();
     expect(sent.mock.calls).toEqual([[update("left", { name: "Home" })]]);
   });
 
@@ -192,6 +198,44 @@ describe("the name of a page being typed", () => {
     await rename();
     await userEvent.keyboard("{Escape}");
     await screen.unmount();
+    expect(sent).not.toHaveBeenCalled();
+  });
+});
+
+describe("a text being typed on the canvas", () => {
+  const write = async () => {
+    await expect.poll(() => document.querySelector("[data-design-element='note']")).not.toBeNull();
+    await drawn("note").dblClick({ force: true });
+    const field = page.getByRole("textbox", { name: "Text", exact: true });
+    await field.fill("High tide");
+    return field;
+  };
+  const ways: Record<string, (screen: Awaited<ReturnType<typeof open>>) => Promise<void>> = {
+    "a click on the background": () =>
+      page.getByRole("application").click({ position: { x: 6, y: 6 } }),
+    "a click on a frame": () => drawn("left").click({ force: true }),
+    "a click on another page": () =>
+      page.getByRole("button", { name: "second", exact: true }).click(),
+    Escape: () => userEvent.keyboard("{Escape}"),
+    "the panel closing": async () => {},
+  };
+
+  it.each(Object.keys(ways))("is saved once: %s", async (way) => {
+    await using screen = await open(LARGE);
+    await write();
+    await ways[way]!(screen);
+    await screen.unmount();
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent.mock.calls[0]![0]).toMatchObject([
+      { type: "update", id: "note", props: { runs: { base: { text: "High tide" } } } },
+    ]);
+  });
+
+  it("goes on when a press inside it moves the caret", async () => {
+    await using _ = await open(LARGE);
+    const field = await write();
+    await field.click({ position: { x: 4, y: 8 } });
+    await expect.element(field).toHaveFocus();
     expect(sent).not.toHaveBeenCalled();
   });
 });
