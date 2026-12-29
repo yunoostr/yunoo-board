@@ -238,6 +238,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   apps: Schema.optionalKey(Schema.Boolean),
   /** Answers `composio.status`, `composio.setKey` and `composio.disconnect`; has `appsEnabled`. */
   composioKey: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
+  design: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });
