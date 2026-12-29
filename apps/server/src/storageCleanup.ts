@@ -268,7 +268,7 @@ export function storageCleanupThreadIdle(
   return thread.worktreePath !== null && threadIdle(thread, now, settings);
 }
 
-function threadIdle(
+export function threadIdle(
   thread: OrchestrationV2ThreadShell,
   now: number,
   settings: LimitRecoverySettings,
@@ -323,7 +323,7 @@ function heldForLimitRecovery(
 }
 
 /** PR metadata refreshes must not reset the inactivity clock. */
-function storageCleanupActivityAt(thread: OrchestrationV2ThreadShell): number {
+export function storageCleanupActivityAt(thread: OrchestrationV2ThreadShell): number {
   return Math.max(
     ...[
       thread.createdAt,
@@ -445,6 +445,20 @@ export interface WorktreeCleanupState extends Pick<WorktreeUsage, "cleaning" | "
   readonly kept: ReadonlyArray<Omit<WorktreeUsage["kept"][number], "bytes"> & { key: string }>;
 }
 
+export interface ThreadWorkingCopy {
+  readonly worktreePath: string;
+  readonly branch: string | null;
+  readonly projectId: ProjectId;
+  readonly projectRoot: string;
+}
+
+export interface UnsentWork {
+  /** Why work may exist only here, or could not be checked. Null once all of it is elsewhere. */
+  readonly reason: string | null;
+  /** Reads the disk again, and no host: what changed since `reason` was null. */
+  readonly recheck: Effect.Effect<string | null>;
+}
+
 export class StorageCleanup extends Context.Service<
   StorageCleanup,
   {
@@ -462,6 +476,13 @@ export class StorageCleanup extends Context.Service<
      * False when it stopped before the last one, for a cleanup that deletes.
      */
     readonly previewMergedCleanup: (preview: MergedCleanupPreview) => Effect.Effect<boolean>;
+    /**
+     * Checks a thread's own copy of its project as cleanup would, whatever folder it is in, and
+     * changes nothing. One inspector keeps what hosts said, so it serves one round of checks.
+     */
+    readonly unsentWorkInspector: Effect.Effect<
+      (copy: ThreadWorkingCopy) => Effect.Effect<UnsentWork>
+    >;
   }
 >()("yunoo/storageCleanup") {}
 
@@ -1641,6 +1662,18 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const scratchFilesReason = Effect.fn("StorageCleanup.scratchFilesReason")(function* (
+    folder: string,
+  ) {
+    const realParent = yield* fs.realPath(path.dirname(folder));
+    if ((yield* fs.realPath(folder)) !== path.join(realParent, path.basename(folder)))
+      return "folder is a symbolic link";
+    // Every file here is untracked.
+    const file = (yield* fs.readDirectory(folder)).find((name) => name !== "node_modules");
+    if (file !== undefined) return `has local files (${file})`;
+    return null;
+  });
+
   /** What hosts and remotes said. A cleanup asks again each time; a preview only once a day. */
   const newHostAnswers = () => ({
     // Failures are cached too, so one broken repository costs one fetch per sweep.
@@ -1658,58 +1691,10 @@ const make = Effect.gen(function* () {
     /** By repository, branch and commit. */
     branchPullRequests: new Map<string, GitManager.GitBranchPullRequest | null>(),
   });
-  const cleanWorktrees = Effect.fn("StorageCleanup.cleanWorktrees")(function* (
-    serverSettings: ServerSettings,
-    now: number,
-    entries: StorageCleanupReportEntry[],
-    trigger: StorageCleanupReport["trigger"],
-    /** Finished worktrees this cleanup leaves. */
-    finishedKept: Array<WorktreeCleanupState["kept"][number]>,
-    /** Given, nothing is deleted or written: it collects what the merge rule would remove. */
-    preview?: MergedCleanupPreview,
-    answers: ReturnType<typeof newHostAnswers> = newHostAnswers(),
-  ) {
-    if (preview === undefined && !anyWorktreePolicy(serverSettings, worktreeCleanupEnabled))
-      return { waiting: false, kept: [] };
-    const { refreshedDefaultRefs, defaultBranches, pullRequestHeads, notMerged } = answers;
-    const { mergedCommits, branchPullRequests } = answers;
-    let waiting = false;
-    const kept: string[] = [];
-    const roots = yield* managedRoots(serverSettings);
-    const scratchRoot = yield* realScratchRoot;
-    // Nothing can bring a scratch folder's files back, so these hold whatever the retention says.
-    const scratchKeepReason = Effect.fn("StorageCleanup.scratchKeepReason")(function* (
-      folder: string,
-      threadIds: ReadonlyArray<string>,
-    ) {
-      const realParent = yield* fs.realPath(path.dirname(folder));
-      if ((yield* fs.realPath(folder)) !== path.join(realParent, path.basename(folder)))
-        return "folder is a symbolic link";
-      // Every file here is untracked.
-      const file = (yield* fs.readDirectory(folder)).find((name) => name !== "node_modules");
-      if (file !== undefined) return `has local files (${file})`;
-      // Each run of a scheduled task works on what its earlier runs left in the folder.
-      const scheduled = yield* scheduledThreadIds(sql);
-      if (scheduled.some((threadId) => threadIds.includes(threadId)))
-        return "thread has a scheduled task";
-      return null;
-    });
-    const worktreePathReason = Effect.fn("StorageCleanup.worktreePathReason")(function* (
-      worktreePath: string,
-    ) {
-      // Allow symlinked parents, never a symlinked worktree directory.
-      const realPath = yield* fs.realPath(worktreePath);
-      const realParent = yield* fs.realPath(path.dirname(worktreePath));
-      if (realPath !== path.join(realParent, path.basename(worktreePath)))
-        return "worktree is a symbolic link";
-      if (!roots.some((root) => inside(root, realPath)))
-        return "outside the managed worktree folder";
-      const linked = yield* isLinkedWorktree(worktreePath).pipe(
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
-      );
-      if (!linked) return "not a linked worktree";
-      return null;
-    });
+  /** Whether work left this machine, for one round of host and remote answers. */
+  const sentWorkChecks = (answers: ReturnType<typeof newHostAnswers>) => {
+    const { refreshedDefaultRefs, defaultBranches, pullRequestHeads, notMerged, mergedCommits } =
+      answers;
     /** What a repository's work lands on: its remote's default branch, freshly fetched, or
      * without a remote the branch its own checkout is on. */
     const landingBranch = Effect.fn("StorageCleanup.landingBranch")(function* (
@@ -1797,22 +1782,6 @@ const make = Effect.gen(function* () {
         allowNonZeroExit: true,
       });
       return missing.exitCode === 0 && trimAsciiWhitespace(missing.stdout) === "";
-    });
-    const branchPullRequest = Effect.fnUntraced(function* (
-      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
-      branch: string,
-      commit: string,
-    ) {
-      const key = [checkout.repositoryPath, branch, commit].join("\0");
-      const known = branchPullRequests.get(key);
-      // Only a preview may go by an earlier answer.
-      if (preview !== undefined && known !== undefined) return known;
-      const pullRequest = yield* gitManager.branchPullRequest(
-        { cwd: checkout.worktreePath, branch },
-        { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
-      );
-      branchPullRequests.set(key, pullRequest);
-      return pullRequest;
     });
     /**
      * Whether a pull request merged into the default branch holds this commit: its head on the
@@ -1933,12 +1902,251 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
-    const nestedCheckoutsOf = (taskFolder: TaskFolder, holder: string): ReadonlySet<string> =>
-      new Set(
-        taskFolder.repositories
-          .filter((nested) => inside(holder, nested.worktreePath))
-          .map((nested) => path.relative(holder, nested.worktreePath).split(path.sep).join("/")),
+    return { landingBranch, landedOn, mergedPullRequestHolds, commitSent, unsentWorkReason };
+  };
+  const nestedCheckoutsOf = (taskFolder: TaskFolder, holder: string): ReadonlySet<string> =>
+    new Set(
+      taskFolder.repositories
+        .filter((nested) => inside(holder, nested.worktreePath))
+        .map((nested) => path.relative(holder, nested.worktreePath).split(path.sep).join("/")),
+    );
+  const isMissing = (target: string) =>
+    fs.exists(target).pipe(
+      Effect.map((exists) => !exists),
+      // A stored path under a regular file cannot exist, but access() fails with ENOTDIR.
+      Effect.catchIf(
+        (error) =>
+          error.cause instanceof Error && "code" in error.cause && error.cause.code === "ENOTDIR",
+        () => Effect.succeed(true),
+      ),
+    );
+  const unsentWorkInspector: StorageCleanup["Service"]["unsentWorkInspector"] = Effect.sync(() => {
+    const { commitSent, unsentWorkReason } = sentWorkChecks(newHostAnswers());
+    const keep = (reason: string): UnsentWork => ({ reason, recheck: Effect.succeed(reason) });
+    const orReason = Effect.catch((error: Parameters<typeof cleanupFailureReason>[0]) =>
+      Effect.succeed(`could not be checked: ${cleanupFailureReason(error)}`),
+    );
+    const branchTip = Effect.fnUntraced(function* (cwd: string, branch: string | null) {
+      if (branch === null) return null;
+      const { stdout } = yield* git.execute({
+        operation: "StorageCleanup.branchTip",
+        cwd,
+        args: ["for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`],
+      });
+      return trimAsciiWhitespace(stdout) || null;
+    });
+    const stillMissing = (target: string) =>
+      isMissing(target).pipe(
+        Effect.map((missing) => (missing ? null : "worktree came back since check")),
+        orReason,
       );
+    /** The folder is gone; its branch may still hold the work. */
+    const inspectMissing = Effect.fnUntraced(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string | null,
+    ) {
+      const cwd = checkout.repositoryPath;
+      const { stdout } = yield* git.execute({
+        operation: "StorageCleanup.registeredWorktrees",
+        cwd,
+        args: ["worktree", "list", "--porcelain", "-z"],
+        maxOutputBytes: 16 * 1024 * 1024,
+      });
+      const parent = path.dirname(checkout.worktreePath);
+      const realParent = yield* fs.realPath(parent).pipe(Effect.orElseSucceed(() => parent));
+      const spellings = [
+        checkout.worktreePath,
+        path.join(realParent, path.basename(checkout.worktreePath)),
+      ].map(pathKey);
+      // Not removed by Git: a disk that is not mounted looks the same.
+      if (
+        stdout
+          .split("\0")
+          .some(
+            (line) =>
+              line.startsWith("worktree ") &&
+              spellings.includes(pathKey(line.slice("worktree ".length))),
+          )
+      )
+        return keep("worktree is missing");
+      const tip = yield* branchTip(cwd, branch);
+      if (tip !== null && !(yield* commitSent({ worktreePath: cwd, repositoryPath: cwd }, tip)))
+        return keep(UNSENT_COMMITS);
+      return {
+        reason: null,
+        recheck: branchTip(cwd, branch).pipe(
+          Effect.flatMap((latest) =>
+            latest === tip
+              ? stillMissing(checkout.worktreePath)
+              : Effect.succeed("commit changed since check"),
+          ),
+          orReason,
+        ),
+      };
+    });
+    const inspectCheckout = Effect.fnUntraced(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string | null,
+      rules: WorktreeCleanupRules,
+      nestedCheckouts: ReadonlySet<string>,
+    ) {
+      const cwd = checkout.worktreePath;
+      if (yield* isMissing(cwd)) return yield* inspectMissing(checkout, branch);
+      const realParent = yield* fs.realPath(path.dirname(cwd));
+      if ((yield* fs.realPath(cwd)) !== path.join(realParent, path.basename(cwd)))
+        return keep("worktree is a symbolic link");
+      const headCommit = git
+        .resolveCommit({ cwd, revision: "HEAD" })
+        .pipe(Effect.map(({ commitSha }) => commitSha));
+      const head = yield* headCommit;
+      const unsent = yield* unsentWorkReason(checkout, head);
+      if (unsent !== null) return keep(unsent);
+      // The agent may have moved on to another branch and left commits on the thread's own.
+      const tip = yield* branchTip(cwd, branch);
+      if (tip !== null && tip !== head && !(yield* commitSent(checkout, tip)))
+        return keep(UNSENT_COMMITS);
+      const submodules = yield* submoduleRemoval(cwd, rules);
+      if (submodules.reason !== null) return keep(submodules.reason);
+      const recheck = Effect.gen(function* () {
+        const changes = yield* localChangesReason(cwd, rules, nestedCheckouts);
+        if (changes !== null) return changes;
+        return (yield* headCommit) === head && (yield* branchTip(cwd, branch)) === tip
+          ? null
+          : "commit changed since check";
+      }).pipe(orReason);
+      return { reason: yield* recheck, recheck };
+    });
+    return Effect.fn("StorageCleanup.unsentWork")(
+      function* ({ worktreePath: stored, branch, projectId, projectRoot }: ThreadWorkingCopy) {
+        // Reading it may start a stopped distribution.
+        if (isWslSharePath(stored)) return keep("worktree is in WSL");
+        const worktreePath = path.resolve(stored);
+        const scratchRoot = yield* realScratchRoot;
+        const realParent = yield* fs
+          .realPath(path.dirname(worktreePath))
+          .pipe(Effect.orElseSucceed(() => null));
+        if (
+          branch === null &&
+          scratchRoot !== null &&
+          realParent !== null &&
+          pathKey(realParent) === pathKey(scratchRoot)
+        ) {
+          const recheck = isMissing(worktreePath).pipe(
+            Effect.flatMap((missing) =>
+              missing ? Effect.succeed(null) : scratchFilesReason(worktreePath),
+            ),
+            orReason,
+          );
+          return { reason: yield* recheck, recheck };
+        }
+        const rules = cleanupRules(yield* settingsService.getSettings, projectId);
+        const taskFolder = yield* taskFolders.find(worktreePath);
+        const checkouts =
+          taskFolder === null
+            ? [{ worktreePath, repositoryPath: path.resolve(projectRoot) }]
+            : [
+                ...(taskFolder.projectIsWorktree
+                  ? [
+                      {
+                        worktreePath: taskFolder.projectPath,
+                        repositoryPath: taskFolder.projectRoot,
+                      },
+                    ]
+                  : []),
+                ...taskFolder.repositories,
+              ];
+        const inspected: Array<UnsentWork> = [];
+        for (const checkout of checkouts) {
+          const work = yield* inspectCheckout(
+            checkout,
+            branch,
+            rules,
+            taskFolder === null ? new Set() : nestedCheckoutsOf(taskFolder, checkout.worktreePath),
+          );
+          if (work.reason !== null) return work;
+          inspected.push(work);
+        }
+        return {
+          reason: null,
+          recheck: Effect.gen(function* () {
+            for (const work of inspected) {
+              const reason = yield* work.recheck;
+              if (reason !== null) return reason;
+            }
+            return null;
+          }),
+        };
+      },
+      Effect.catch((error) =>
+        Effect.succeed(keep(`could not be checked: ${cleanupFailureReason(error)}`)),
+      ),
+    );
+  });
+  const cleanWorktrees = Effect.fn("StorageCleanup.cleanWorktrees")(function* (
+    serverSettings: ServerSettings,
+    now: number,
+    entries: StorageCleanupReportEntry[],
+    trigger: StorageCleanupReport["trigger"],
+    /** Finished worktrees this cleanup leaves. */
+    finishedKept: Array<WorktreeCleanupState["kept"][number]>,
+    /** Given, nothing is deleted or written: it collects what the merge rule would remove. */
+    preview?: MergedCleanupPreview,
+    answers: ReturnType<typeof newHostAnswers> = newHostAnswers(),
+  ) {
+    if (preview === undefined && !anyWorktreePolicy(serverSettings, worktreeCleanupEnabled))
+      return { waiting: false, kept: [] };
+    const { mergedCommits, branchPullRequests } = answers;
+    const { landingBranch, landedOn, mergedPullRequestHolds, unsentWorkReason } =
+      sentWorkChecks(answers);
+    let waiting = false;
+    const kept: string[] = [];
+    const roots = yield* managedRoots(serverSettings);
+    const scratchRoot = yield* realScratchRoot;
+    // Nothing can bring a scratch folder's files back, so these hold whatever the retention says.
+    const scratchKeepReason = Effect.fn("StorageCleanup.scratchKeepReason")(function* (
+      folder: string,
+      threadIds: ReadonlyArray<string>,
+    ) {
+      const files = yield* scratchFilesReason(folder);
+      if (files !== null) return files;
+      // Each run of a scheduled task works on what its earlier runs left in the folder.
+      const scheduled = yield* scheduledThreadIds(sql);
+      if (scheduled.some((threadId) => threadIds.includes(threadId)))
+        return "thread has a scheduled task";
+      return null;
+    });
+    const worktreePathReason = Effect.fn("StorageCleanup.worktreePathReason")(function* (
+      worktreePath: string,
+    ) {
+      // Allow symlinked parents, never a symlinked worktree directory.
+      const realPath = yield* fs.realPath(worktreePath);
+      const realParent = yield* fs.realPath(path.dirname(worktreePath));
+      if (realPath !== path.join(realParent, path.basename(worktreePath)))
+        return "worktree is a symbolic link";
+      if (!roots.some((root) => inside(root, realPath)))
+        return "outside the managed worktree folder";
+      const linked = yield* isLinkedWorktree(worktreePath).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+      );
+      if (!linked) return "not a linked worktree";
+      return null;
+    });
+    const branchPullRequest = Effect.fnUntraced(function* (
+      checkout: { readonly worktreePath: string; readonly repositoryPath: string },
+      branch: string,
+      commit: string,
+    ) {
+      const key = [checkout.repositoryPath, branch, commit].join("\0");
+      const known = branchPullRequests.get(key);
+      // Only a preview may go by an earlier answer.
+      if (preview !== undefined && known !== undefined) return known;
+      const pullRequest = yield* gitManager.branchPullRequest(
+        { cwd: checkout.worktreePath, branch },
+        { refresh: true, retryFailure: trigger === "manual", includeHeadRepository: true },
+      );
+      branchPullRequests.set(key, pullRequest);
+      return pullRequest;
+    });
     // The checks a single worktree passes before removal, for one checkout of a task folder.
     const inspectCheckout = Effect.fn("StorageCleanup.inspectCheckout")(
       function* (
@@ -2151,16 +2359,7 @@ const make = Effect.gen(function* () {
         const guardedPath = taskFolder?.root ?? worktreePath;
         const guardedPaths =
           taskFolder === null ? worktreePaths : [guardedPath, yield* canonical(guardedPath)];
-        const exists = yield* fs.exists(guardedPath).pipe(
-          // A stored path under a regular file cannot exist, but access() fails with ENOTDIR.
-          Effect.catchIf(
-            (error) =>
-              error.cause instanceof Error &&
-              "code" in error.cause &&
-              error.cause.code === "ENOTDIR",
-            () => Effect.succeed(false),
-          ),
-        );
+        const exists = !(yield* isMissing(guardedPath));
         // Threads bound to another checkout or a subdirectory inside the removed folder share it.
         const threadsElsewhereInFolder = (keys: ReadonlyArray<string>) =>
           Effect.filter(keys, (key) =>
@@ -3253,6 +3452,7 @@ const make = Effect.gen(function* () {
     listWorktrees,
     measureFolder,
     previewMergedCleanup,
+    unsentWorkInspector,
   });
 });
 

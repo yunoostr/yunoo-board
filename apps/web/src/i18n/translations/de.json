@@ -22053,6 +22053,36 @@
   "2cbe9321e5d8acd4": "Inaktive Threads automatisch erledigen",
   "388f38e8ab00ab3f": "Threads mit PR behalten",
   "b30df6c651944a20": "Gemergte Threads automatisch erledigen",
+  "027ca1f14774361b": "Erledigte Threads automatisch löschen?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Erledigte Threads nach ", ["count"], " Tag löschen?"],
+        "other": ["Erledigte Threads nach ", ["count"], " Tagen löschen?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Kein Thread wird sofort gelöscht.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread wird sofort gelöscht."],
+        "other": [["count"], " Threads werden sofort gelöscht."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Danach wird jeder Thread gelöscht, sobald er so lange erledigt ist. Gelöschte Threads können nicht wiederhergestellt werden.",
+  "fc5ec44f21b286c8": "Automatisch löschen",
+  "2720cb865209d41a": "Die zu löschenden Threads konnten nicht gezählt werden. Versuche es erneut.",
+  "536cc3fdf4d76317": "Erledigte Threads löschen nach",
+  "9a555f034f09785f": "Threads werden endgültig gelöscht, auch wenn deine Apps geschlossen sind. Die Frist läuft, solange der Rechner eingeschaltet ist. Angeheftete oder noch verwendete Threads sowie Threads mit offenem Pull Request oder nicht gesendeter Arbeit bleiben erhalten.",
+  "8d2eaeb622bbf1d6": "Löschen erledigter Threads auf Standard zurücksetzen",
+  "b7aab3ed65ec3a78": "Threads werden gezählt…",
+  "7491cc58f654e0eb": "entfernen geschlossene erledigte alte Threads automatisch Tage Bereinigung endgültig",
   "0b9bf3c26e587da8": "Nach Nutzungslimits fortsetzen",
   "f969738f6417c716": "Bis zum Zurücksetzen der Limits zurückstellen",
   "d5110e041bd41b25": "Optionen zum Zurückstellen",

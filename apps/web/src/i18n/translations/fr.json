@@ -22066,6 +22066,36 @@
   "2cbe9321e5d8acd4": "Clore automatiquement les fils inactifs",
   "388f38e8ab00ab3f": "Garder les fils avec une PR",
   "b30df6c651944a20": "Clore automatiquement les fils fusionnés",
+  "027ca1f14774361b": "Supprimer automatiquement les fils clos ?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer les fils clos après ", ["count"], " jour ?"],
+        "other": ["Supprimer les fils clos après ", ["count"], " jours ?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Aucun fil ne sera supprimé tout de suite.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil sera supprimé tout de suite."],
+        "other": [["count"], " fils seront supprimés tout de suite."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Ensuite, chaque fil est supprimé quand il est clos depuis cette durée. Un fil supprimé ne peut pas être récupéré.",
+  "fc5ec44f21b286c8": "Supprimer automatiquement",
+  "2720cb865209d41a": "Impossible de compter les fils à supprimer. Réessayez.",
+  "536cc3fdf4d76317": "Supprimer les fils clos après",
+  "9a555f034f09785f": "Les fils sont supprimés définitivement, même quand vos applications sont fermées. Le délai compte quand la machine est allumée. Les fils épinglés, encore utilisés, ou qui ont une pull request ouverte ou du travail non envoyé sont gardés.",
+  "8d2eaeb622bbf1d6": "Réinitialiser la suppression des fils clos à la valeur par défaut",
+  "b7aab3ed65ec3a78": "Comptage des fils…",
+  "7491cc58f654e0eb": "supprimer fermés clos terminés anciens vieux fils automatiquement jours nettoyage définitif",
   "0b9bf3c26e587da8": "Reprendre après les limites d’utilisation",
   "f969738f6417c716": "Reporter jusqu’à la réinitialisation des limites",
   "d5110e041bd41b25": "Options de report",

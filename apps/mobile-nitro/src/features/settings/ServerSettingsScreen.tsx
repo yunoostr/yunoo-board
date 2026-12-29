@@ -1,4 +1,10 @@
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
+import {
+  confirmSettledThreadDeletion,
+  settledThreadDelayChoices,
+  settledThreadDelayLabel,
+  type SettledThreadDeletionTarget,
+} from "@yunoo/client-runtime/state/settled-thread-deletion";
 import { runAtomCommand, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
@@ -32,7 +38,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { prompt } from "../../ui/uikit.ts";
+import { alert, confirm, prompt } from "../../ui/uikit.ts";
 import { ChoiceRow, Note, SettingsPage, ToggleRow } from "./controls.tsx";
 import {
   type SettingsTarget,
@@ -41,6 +47,7 @@ import {
 } from "./EnvironmentPicker.tsx";
 import {
   clampAutoSettleDays,
+  deletionsAfterClear,
   managedSettingReason,
   planAutoSettleSettingsSync,
   planMobileScopedSettingsClear,
@@ -48,6 +55,7 @@ import {
   resolveMobileSettingsTargets,
   type ScopedMobileSettingsTarget,
   uniformMobileSetting,
+  withCurrentSettings,
 } from "./scopedServerSettings.ts";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
 
@@ -66,6 +74,7 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
+    "settledThreadDeleteAfterDays",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
@@ -177,6 +186,82 @@ const BRANCH_NAMING_MODES: Readonly<
     description: msg("Generate the complete name with no added prefix or suffix."),
   },
 };
+
+const readCurrentSettings = (environmentId: EnvironmentId) =>
+  appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+
+const confirmDeletion = (targets: readonly SettledThreadDeletionTarget[]) =>
+  confirmSettledThreadDeletion({
+    targets,
+    count: (request) =>
+      runAtomCommand(appAtomRegistry, serverEnvironment.countSettledThreads, request, {
+        reportFailure: false,
+      }),
+    confirm: ({ title, message, confirmLabel }) =>
+      confirm({ title, message, confirmText: confirmLabel, destructive: true }),
+    onUncounted: (message) => alert(mNow(msg("Could not save settings")), message),
+    resolve: mNow,
+  });
+
+function SettledThreadDeletionSection(props: {
+  readonly targets: readonly ScopedMobileSettingsTarget<SettingsTarget>[];
+  readonly disabled: boolean;
+  readonly managed: string | undefined;
+  readonly write: (patch: ServerSettingsPatch) => void;
+}) {
+  const m = useMessages();
+  const [counting, setCounting] = useState(false);
+  const { targets } = props;
+  const [first] = targets;
+  // An older server would drop the setting, so it is offered only where every target reads it.
+  if (
+    first === undefined ||
+    targets.some(
+      ({ environment }) =>
+        environment.serverConfig.environment.capabilities.settledThreadDeletion !== true,
+    )
+  ) {
+    return null;
+  }
+  const title = m(msg("Delete settled threads after"));
+  const saved = first.settings.settledThreadDeleteAfterDays;
+  const mixed = targets.some(({ settings }) => settings.settledThreadDeleteAfterDays !== saved);
+  const choose = async (afterDays: number | null) => {
+    setCounting(true);
+    const confirmed = await confirmDeletion(
+      targets.map(({ environment, projectId }) => ({
+        environmentId: environment.environmentId,
+        projectId,
+        afterDays,
+      })),
+    ).catch(() => false);
+    setCounting(false);
+    if (confirmed) props.write({ settledThreadDeleteAfterDays: afterDays });
+  };
+  return (
+    <GroupedSection
+      title={mixed ? `${title} · ${m(msg("Mixed"))}` : title}
+      footer={
+        props.managed ??
+        m(
+          msg(
+            "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
+          ),
+        )
+      }
+    >
+      {settledThreadDelayChoices(mixed ? null : saved).map((days) => (
+        <ChoiceRow
+          key={days ?? "never"}
+          title={settledThreadDelayLabel(days, m)}
+          selected={!mixed && days === saved}
+          disabled={props.disabled || counting || props.managed !== undefined}
+          onPress={() => void choose(days)}
+        />
+      ))}
+    </GroupedSection>
+  );
+}
 
 const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 
@@ -516,7 +601,11 @@ export function ServerSettingsScreen() {
     ) {
       return;
     }
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes = planServerSettingsWrites(
+      withCurrentSettings(targets, readCurrentSettings),
+      projectSelected,
+      patch,
+    );
     executeWrites(writes, () => {
       const queued = queuedPatch.current;
       queuedPatch.current = null;
@@ -524,9 +613,17 @@ export function ServerSettingsScreen() {
     });
   };
 
-  const clearProjectOverrides = () => {
+  const clearProjectOverrides = async () => {
     if (writeInFlight.current || !canWrite) return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[page]);
+    // Without its own value a project follows its machine, whose delay may delete threads at once.
+    const confirmed =
+      page !== "threads" ||
+      (await confirmDeletion(deletionsAfterClear(targets)).catch(() => false));
+    if (!confirmed || writeInFlight.current) return;
+    const writes = planMobileScopedSettingsClear(
+      withCurrentSettings(targets, readCurrentSettings),
+      PAGE_PROJECT_KEYS[page],
+    );
     executeWrites(writes, () => {
       queuedPatch.current = null;
     });
@@ -696,7 +793,7 @@ export function ServerSettingsScreen() {
                   label={m(msg("Use defaults"))}
                   tone="text"
                   disabled={!canWrite}
-                  onPress={clearProjectOverrides}
+                  onPress={() => void clearProjectOverrides()}
                 />
               ) : null}
             </View>
@@ -778,6 +875,12 @@ export function ServerSettingsScreen() {
                 ) : null}
               </GroupedSection>
             ) : null}
+            <SettledThreadDeletionSection
+              targets={displayTargets}
+              disabled={!canWrite || pending}
+              managed={managed("settledThreadDeleteAfterDays")}
+              write={write}
+            />
             {!pending && autoSettleSync !== null && autoSettleSync.mismatches.length > 0 ? (
               <GroupedSection title={m(msg("Across environments"))}>
                 <View layout={{ gap: 10, padding: 18 }}>

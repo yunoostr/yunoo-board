@@ -21937,6 +21937,36 @@
   "2cbe9321e5d8acd4": "Concluir automaticamente threads inativas",
   "388f38e8ab00ab3f": "Manter threads com PR",
   "b30df6c651944a20": "Concluir automaticamente threads mescladas",
+  "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluir threads concluídas após ", ["count"], " dia?"],
+        "other": ["Excluir threads concluídas após ", ["count"], " dias?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Nenhuma thread será excluída imediatamente.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread será excluída imediatamente."],
+        "other": [["count"], " threads serão excluídas imediatamente."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Depois disso, cada thread é excluída quando estiver concluída há esse tempo. Threads excluídas não podem ser recuperadas.",
+  "fc5ec44f21b286c8": "Excluir automaticamente",
+  "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
+  "536cc3fdf4d76317": "Excluir threads concluídas após",
+  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
+  "8d2eaeb622bbf1d6": "Redefinir a exclusão de threads concluídas para o padrão",
+  "b7aab3ed65ec3a78": "Contando threads…",
+  "7491cc58f654e0eb": "excluir remover fechadas concluídas antigas threads automaticamente dias limpeza permanente",
   "0b9bf3c26e587da8": "Retomar após limites de uso",
   "f969738f6417c716": "Adiar até os limites serem redefinidos",
   "d5110e041bd41b25": "Opções de adiamento",
