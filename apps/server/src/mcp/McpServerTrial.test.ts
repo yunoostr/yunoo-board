@@ -7,6 +7,7 @@ import { assert, it } from "@effect/vitest";
 import {
   type ManagedPolicySummary,
   McpServerName,
+  type McpStdioTransport,
   type McpServerTransport,
   type McpServerTryResult,
 } from "@yunoo/contracts";
@@ -217,6 +218,48 @@ it.live("tries a saved server with the values its client can't see", () =>
       assert.equal(reasonOf(yield* tryIt(shown)), "hidden-value");
     }).pipe(Effect.provide(layerFor({ base: saved })));
   }).pipe(Effect.scoped),
+);
+
+it.live("tries a saved server's variable or header under the new name it is given", () =>
+  Effect.gen(function* () {
+    const { url } = yield* upstream;
+    const { transport } = yield* command("answer");
+    const renamed = (name: string, server: string, variable: string) => ({
+      name,
+      value: "",
+      sensitive: true,
+      valueRedacted: true,
+      storedAs: { server, variable },
+    });
+    const header = (server: string): McpServerTransport => ({
+      type: "http",
+      url: `${url}/key`,
+      headers: [renamed("Authorization", server, "X-Old")],
+    });
+    const variable = (server: string): McpServerTransport => ({
+      ...(shownTransport(transport("right-key")) as McpStdioTransport),
+      env: [renamed("KEY", server, "OLD_KEY")],
+    });
+    const web: McpServerTransport = {
+      type: "http",
+      url: `${url}/key`,
+      headers: [{ name: "X-Old", value: "Bearer right-key", sensitive: true }],
+    };
+    const local: McpServerTransport = {
+      ...(transport("right-key") as McpStdioTransport),
+      env: [{ name: "OLD_KEY", value: "right-key", sensitive: true }],
+    };
+    yield* Effect.gen(function* () {
+      assert.deepEqual(yield* tryIt(header("web"), "web"), { outcome: "answered", tools: 1 });
+      assert.deepEqual(yield* tryIt(variable("local"), "local"), {
+        outcome: "answered",
+        tools: 2,
+      });
+      // Only the server being changed gives its values.
+      assert.equal(reasonOf(yield* tryIt(header("web"), "other")), "key-missing");
+      assert.equal(reasonOf(yield* tryIt(header("web"))), "key-missing");
+    }).pipe(Effect.provide(layerFor({ web, local, other: http(`${url}/open`) })));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.live("runs a command without the server's own variables and leaves no process behind", () =>

@@ -108,7 +108,8 @@ export type McpServerTransport = typeof McpServerTransport.Type;
 
 /**
  * Who gets a server, once the owner has chosen. Only `mcpServers.setAccess` changes it: a settings
- * patch keeps the saved one, so a client that doesn't know the field can't reopen a server.
+ * patch keeps the saved one, so a client that doesn't know the field can't reopen a server. It
+ * belongs to the name: a removed server leaves it in `keptMcpServerAccess`.
  */
 export const McpServerAccess = Schema.Struct({
   /** `since` is the bot's creation date: a bot made again under the same id gets nothing. */

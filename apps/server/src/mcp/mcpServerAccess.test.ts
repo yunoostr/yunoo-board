@@ -120,6 +120,23 @@ describe("who gets an MCP server", () => {
       );
     }).pipe(Effect.provide(bots)),
   );
+
+  it.effect("is still the bots chosen for a name once only a project has a server under it", () =>
+    Effect.gen(function* () {
+      const { mcpServers, ...rest } = settingsWith();
+      const { base: _removed, ...others } = mcpServers;
+      const settings = {
+        ...rest,
+        mcpServers: others,
+        keptMcpServerAccess: { base: { bots: [{ id: itadori, since }], withoutBot: false } },
+      };
+      const having: Array<string> = [];
+      for (const [name, thread] of Object.entries(threads)) {
+        if ((yield* serversOf(settings, thread, project)).includes("base")) having.push(name);
+      }
+      assert.deepEqual(having, ["itadori", "opened by itadori"]);
+    }).pipe(Effect.provide(bots)),
+  );
 });
 
 describe("choosing the bots", () => {

@@ -287,13 +287,13 @@ function mergeSettingsEntries<Value>(
 /**
  * Each server is replaced whole, but who gets it stays: only the owner's choice of bots changes
  * that, and a client that doesn't know `access` or `label` leaves them out. A new server comes with
- * the access it is added with.
+ * the access it is added with, else the one kept for its name. A removed one leaves its own there.
  */
 function mergeMcpServers(
-  current: ServerSettings["mcpServers"],
+  { mcpServers: current, keptMcpServerAccess }: McpServersWithAccess,
   patch: NonNullable<ServerSettingsPatch["mcpServers"]>,
-): ServerSettings["mcpServers"] {
-  return mergeSettingsEntries(
+): McpServersWithAccess {
+  const mcpServers = mergeSettingsEntries(
     current,
     Object.fromEntries(
       Object.entries(patch).map(([name, server]) => {
@@ -311,6 +311,37 @@ function mergeMcpServers(
       }),
     ),
   );
+  const left = Object.entries(current).flatMap(([name, { access }]) =>
+    access === undefined || Object.hasOwn(mcpServers, name) ? [] : [[name, access] as const],
+  );
+  return withKeptMcpServerAccess({
+    mcpServers,
+    keptMcpServerAccess: { ...keptMcpServerAccess, ...Object.fromEntries(left) },
+  });
+}
+
+type McpServersWithAccess = Pick<ServerSettings, "mcpServers" | "keptMcpServerAccess">;
+
+/** `settings` where each server without a choice of bots takes the one kept for its name. */
+export function withKeptMcpServerAccess<Settings extends McpServersWithAccess>(
+  settings: Settings,
+): Settings {
+  const kept = Object.entries(settings.keptMcpServerAccess);
+  const back = kept.filter(([name]) => Object.hasOwn(settings.mcpServers, name));
+  if (back.length === 0) return settings;
+  return {
+    ...settings,
+    mcpServers: {
+      ...settings.mcpServers,
+      ...Object.fromEntries(
+        back.map(([name, access]) => {
+          const server = settings.mcpServers[name]!;
+          return [name, server.access === undefined ? { ...server, access } : server];
+        }),
+      ),
+    },
+    keptMcpServerAccess: Object.fromEntries(kept.filter((entry) => !back.includes(entry))),
+  };
 }
 
 // Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
@@ -708,9 +739,7 @@ export function applyServerSettingsPatch(
       : {}),
     // Each server is replaced whole: deepMerge would mix a stdio and an http
     // transport, or keep a variable the client removed.
-    ...(mcpServersPatch !== undefined
-      ? { mcpServers: mergeMcpServers(current.mcpServers, mcpServersPatch) }
-      : {}),
+    ...(mcpServersPatch !== undefined ? mergeMcpServers(current, mcpServersPatch) : {}),
     ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
     ...(patch.sourceControlWriterModelSelection !== undefined
       ? { sourceControlWriterModelSelection: patch.sourceControlWriterModelSelection }

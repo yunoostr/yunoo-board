@@ -4,6 +4,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   BotId,
   McpServerName,
+  type McpServerTransport,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -15,6 +16,7 @@ import * as Layer from "effect/Layer";
 
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
+import { resolveAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ServerSettings from "./serverSettings.ts";
@@ -194,5 +196,97 @@ describe("the choice of bots", () => {
       });
       assert.deepEqual((yield* settings.getSettings).mcpServers.base?.access, access);
     }).pipe(Effect.provide(layerWith(JSON.stringify(file)))),
+  );
+
+  const added = { enabled: true, transport: servers.base.transport as McpServerTransport };
+  /** Whether a bot gets `base`, outside projects and in one that has its own. */
+  const getsBase = (settings: ServerSettingsValue, id: string) =>
+    [null, project].map((projectId) =>
+      resolveAgentTools(settings, projectId, {
+        kind: "bot",
+        id: BotId.make(id),
+        createdAt: "2026-12-01T00:00:00.000Z",
+      }).servers.some((server) => server.name === base),
+    );
+  const alone = JSON.stringify({ mcpServers: { base: servers.base } });
+
+  it.effect("stays with the name while a project's own server is all that is left of it", () =>
+    Effect.gen(function* () {
+      const settings = yield* service;
+      yield* settings.updateMcpServerAccess(base, undefined, access);
+      yield* settings.updateProjectMcpServer(project, base, added);
+      const removed = yield* settings.updateSettings({ mcpServers: { base: null } });
+      assert.isUndefined(removed.mcpServers.base);
+      assert.deepEqual(getsBase(removed, "itadori"), [false, true]);
+      assert.deepEqual(getsBase(removed, "megumi"), [false, false]);
+      const back = yield* settings.updateSettings({ mcpServers: { base: added } });
+      assert.deepEqual(back.mcpServers.base?.access, access);
+      assert.deepEqual(getsBase(back, "itadori"), [true, true]);
+      assert.deepEqual(getsBase(back, "megumi"), [false, false]);
+    }).pipe(Effect.provide(layerWith(alone))),
+  );
+
+  it.effect("applies to a project's own server once the environment's is removed", () =>
+    Effect.gen(function* () {
+      const settings = yield* service;
+      yield* settings.updateMcpServerAccess(base, undefined, access);
+      const removed = yield* settings.updateSettings({ mcpServers: { base: null } });
+      assert.deepEqual(getsBase(removed, "itadori"), [false, true]);
+      assert.deepEqual(getsBase(removed, "megumi"), [false, false]);
+    }).pipe(Effect.provide(layerWith(JSON.stringify(file)))),
+  );
+
+  it.effect("comes back with a server added again without one", () =>
+    Effect.gen(function* () {
+      const settings = yield* service;
+      yield* settings.updateMcpServerAccess(base, undefined, access);
+      const removed = yield* settings.updateSettings({ mcpServers: { base: null } });
+      // A client can't change what is kept.
+      const sent = { keptMcpServerAccess: {}, defaultAutoPull: true };
+      const same = yield* settings.updateSettings(sent);
+      assert.deepEqual(same.keptMcpServerAccess, removed.keptMcpServerAccess);
+      const back = yield* settings.updateSettings({ mcpServers: { base: added } });
+      assert.deepEqual(back.mcpServers.base?.access, access);
+      assert.deepEqual(back.keptMcpServerAccess, {});
+      const written = JSON.parse(yield* onDisk);
+      assert.deepEqual(written.mcpServers.base.access, access);
+      assert.notProperty(written, "keptMcpServerAccess");
+    }).pipe(Effect.provide(layerWith(alone))),
+  );
+
+  it.effect("is replaced by the one the owner adds the server with, or makes afterwards", () =>
+    Effect.gen(function* () {
+      const settings = yield* service;
+      const none = { bots: [], withoutBot: false };
+      yield* settings.updateMcpServerAccess(base, undefined, access);
+      yield* settings.updateSettings({ mcpServers: { base: null } });
+      const back = yield* settings.updateSettings({
+        mcpServers: { base: { ...added, access: none } },
+      });
+      assert.deepEqual(back.mcpServers.base?.access, none);
+      const open = yield* settings.updateMcpServerAccess(base, none, undefined);
+      assert.deepEqual(getsBase(open, "megumi"), [true, true]);
+      // Open to everyone is a choice too: nothing older comes back with the name.
+      yield* settings.updateSettings({ mcpServers: { base: null } });
+      const again = yield* settings.updateSettings({ mcpServers: { base: added } });
+      assert.isUndefined(again.mcpServers.base?.access);
+    }).pipe(Effect.provide(layerWith(JSON.stringify(file)))),
+  );
+
+  it.effect("is taken up by a server written back into the file by hand", () =>
+    Effect.gen(function* () {
+      const settings = yield* (yield* service).getSettings;
+      assert.deepEqual(settings.mcpServers.base?.access, access);
+      assert.deepEqual(settings.keptMcpServerAccess, {});
+    }).pipe(
+      Effect.provide(
+        layerWith(
+          JSON.stringify({
+            mcpServers: { base: servers.base },
+            keptMcpServerAccess: { base: access },
+          }),
+        ),
+      ),
+    ),
   );
 });

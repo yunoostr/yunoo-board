@@ -96,6 +96,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     environmentId,
     configs,
     addedFor: "everyone",
+    keptAccess: settings?.keptMcpServerAccess,
     onAdded: (name, config) => {
       if (config.transport.type === "http") setSignInNext(name);
     },

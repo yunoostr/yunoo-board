@@ -45,12 +45,17 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 function Host(props: {
   readonly configs?: Readonly<Record<string, McpServerConfig>>;
   readonly edit?: string;
+  /** Names whose choice of bots outlived their server, where servers are added for everyone. */
+  readonly kept?: ReadonlyArray<string>;
 }) {
   const configs = props.configs ?? {};
   const { add, dialog, edit } = useMcpServerDialog({
     environmentId: here,
     configs,
-    addedFor: "no-one",
+    addedFor: props.kept === undefined ? "no-one" : "everyone",
+    keptAccess: Object.fromEntries(
+      (props.kept ?? []).map((name) => [name, { bots: [], withoutBot: true }]),
+    ),
   });
   const { edit: name } = props;
   return (
@@ -104,6 +109,34 @@ it("tries a server, then adds it for nobody", async () => {
             transport,
             label: "Base clients",
             access: { bots: [], withoutBot: false },
+          },
+        },
+      },
+    },
+  ]);
+});
+
+it("says a server added under a known name goes to the bots chosen for it", async () => {
+  await start({ outcome: "answered", tools: 1 });
+  await using _ = await render(<Host kept={["base"]} />);
+  await press("Open");
+  await field("Address").fill("https://mcp.example/mcp");
+  await field("Name").fill("Base two");
+  await expect.element(page.getByText("Only the bots you chose get it.")).not.toBeInTheDocument();
+  await field("Name").fill("Base");
+  await expect.element(page.getByText("Only the bots you chose get it.")).toBeVisible();
+  await press("Try");
+  await press("Add");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  // The environment gives it its bots back: the form sends no choice.
+  expect(calls("update-settings")).toEqual([
+    {
+      patch: {
+        mcpServers: {
+          base: {
+            enabled: true,
+            transport: { type: "http", url: "https://mcp.example/mcp", headers: [] },
+            label: "Base",
           },
         },
       },

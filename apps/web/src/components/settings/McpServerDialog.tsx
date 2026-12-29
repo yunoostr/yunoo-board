@@ -3,6 +3,7 @@ import {
   type AgentMcpServer,
   type EnvironmentId,
   type McpServerConfig,
+  type ServerSettings,
 } from "@yunoo/contracts";
 import { holdsHidden, HIDDEN } from "@yunoo/shared/shownMcpServer";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -62,6 +63,8 @@ interface McpServerDialogOptions {
   readonly configs: Readonly<Record<string, McpServerConfig>>;
   /** Who gets a server added here: from the Atelier, nobody until the owner chooses. */
   readonly addedFor: "everyone" | "no-one";
+  /** The bots chosen for names no server has now: one added for everyone under such a name gets them. */
+  readonly keptAccess?: ServerSettings["keptMcpServerAccess"] | undefined;
   /** After a server is added, by hand or from an agent's config. */
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }
@@ -133,6 +136,7 @@ function McpServerForm({
   environmentId,
   configs,
   addedFor,
+  keptAccess = {},
   onAdded,
   onClose,
 }: McpServerDialogOptions & {
@@ -161,6 +165,10 @@ function McpServerForm({
   const serverName =
     editing?.name ?? suggestMcpServerName(draft.name.trim(), new Set(Object.keys(configs)));
   const saved = editing?.config.transport;
+  const forChosenBots =
+    editing === undefined
+      ? addedFor === "everyone" && Object.hasOwn(keptAccess, serverName)
+      : editing.config.access !== undefined;
   const found = draftProblem(draft, taken, saved);
   const problem = attempted ? found : undefined;
   const transport = transportOf(draft, serverName);
@@ -405,14 +413,14 @@ function McpServerForm({
               : gt`Add ${{ server: mode.name }} to Yunoo`}
         </DialogTitle>
         <DialogDescription>
-          {mode.kind === "import" ? (
+          {forChosenBots ? (
+            <T>Only the bots you chose get it.</T>
+          ) : mode.kind === "import" ? (
             <T>Every agent gets it from Yunoo. The agent's own config stays as it is.</T>
           ) : mode.kind === "add" ? (
             <T>For a tool outside Composio: yours, or a colleague’s.</T>
-          ) : mode.config.access === undefined ? (
-            <T>Every agent in this environment gets it.</T>
           ) : (
-            <T>Only the bots you chose get it.</T>
+            <T>Every agent in this environment gets it.</T>
           )}
         </DialogDescription>
       </DialogHeader>

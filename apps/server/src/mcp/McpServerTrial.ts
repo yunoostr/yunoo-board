@@ -228,7 +228,11 @@ const make = Effect.gen(function* () {
       const { mcpServers } = yield* settings.getSettings;
       const saved =
         name !== undefined && Object.hasOwn(mcpServers, name) ? mcpServers[name] : undefined;
-      const transport = restoreShownTransport(input.transport, saved?.transport, { secrets: true });
+      const transport = restoreShownTransport(input.transport, saved?.transport, {
+        // A variable given a new name keeps its value, as a save does: this server's own only.
+        serverSaved: (server) => (server === name ? saved?.transport : undefined),
+        secrets: true,
+      });
       if (holdsHidden(transport)) return failed("hidden-value");
       const server = yield* expand({ name: name ?? UNSAVED, transport });
       if ("missing" in server) {

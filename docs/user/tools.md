@@ -89,7 +89,8 @@ supported yet.
 With **Settings → Labs → Apps in the Atelier** on, the servers of **Settings → Tools** also show in the Atelier,
 under **Your apps**, and one that no longer answers says so there. They are the same servers: a
 change in one place shows in the other. **Add → Add a server by hand** adds one from there. No bot
-has it until you choose some on its page, while one added from the settings goes to everyone.
+has it until you choose some on its page, while one added from the settings goes to everyone,
+unless you had chosen bots for that name.
 
 ### Try a server before you save it
 
@@ -107,8 +108,13 @@ server and can't call it, whatever a project or a thread turns on. An agent alre
 its tools until it has answered, except that calls through the MCP gateway stop at once. A bot you
 left out can still ask a bot that has the server.
 
+The choice belongs to the server's name. Remove the server, and it still holds for a project's own
+server of that name; add it again from the settings, or let an agent do it, and the same bots get
+it. Adding it from the Atelier starts over with nobody.
+
 In the file the choice is `access`, next to the server's command or URL. Change it in the app: a bot
-deleted and made again under the same name has to be given the server again.
+deleted and made again under the same name has to be given the server again. Choices left by removed
+servers are in `keptMcpServerAccess`.
 
 ## Skills
 

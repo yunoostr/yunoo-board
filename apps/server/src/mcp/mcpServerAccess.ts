@@ -51,7 +51,10 @@ export const mcpServerHolder = Effect.fn("mcpServerHolder")(function* (
   const botId = thread.botId ?? thread.originBot?.botId;
   if (botId === undefined) return { kind: "no-bot" };
   if (linked || Option.isNone(bots)) return { kind: "unknown" };
-  if (Object.values(settings.mcpServers).every((server) => server.access === undefined)) {
+  if (
+    Object.keys(settings.keptMcpServerAccess).length === 0 &&
+    Object.values(settings.mcpServers).every((server) => server.access === undefined)
+  ) {
     return { kind: "unknown" };
   }
   const bot = yield* bots.value.get(botId).pipe(Effect.option);

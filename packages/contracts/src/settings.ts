@@ -77,6 +77,7 @@ import {
 import {
   DisabledSkills,
   DisabledSkillsProjectOverride,
+  McpServerAccess,
   McpServerConfig,
   McpServerName,
   McpServerProjectOverrides,
@@ -1827,6 +1828,13 @@ export const ServerSettings = Schema.Struct({
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
   /** MCP servers yunoo adds to every provider session, keyed by server name. */
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /**
+   * Who gets the servers removed from `mcpServers`, by name: it still holds for a project's own
+   * server of that name, and for one added again. The server keeps it; no patch changes it.
+   */
+  keptMcpServerAccess: Schema.Record(McpServerName, McpServerAccess).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
