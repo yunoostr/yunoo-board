@@ -29,6 +29,11 @@ export function createBotProtectionEnvironmentAtoms<R, E>(
       label: "environment-data:bot-protection:turn-on",
       tag: WS_METHODS.botProtectionTurnOn,
     }),
+    /** As `turnOn`, for a server whose `setup` has `turnOff`. */
+    turnOff: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bot-protection:turn-off",
+      tag: WS_METHODS.botProtectionTurnOff,
+    }),
     cancel: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bot-protection:cancel",
       tag: WS_METHODS.botProtectionCancel,

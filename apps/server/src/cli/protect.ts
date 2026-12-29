@@ -6,7 +6,6 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { fromLenientJson } from "@yunoo/shared/schemaJson";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -26,13 +25,8 @@ import {
   protectStateJson,
 } from "../protect/BotAccount.ts";
 import { installedVersion } from "../protect/BotAgents.ts";
-import {
-  GITHUB_KEYS_FILE,
-  GITHUB_NOT_ASKED,
-  makeGitHubKeys,
-  signOutOfGitHub,
-} from "../protect/BotGitHub.ts";
 import { blockedText, botReadiness, settingText } from "../protect/botReadiness.ts";
+import { chatsKept, deactivate, leaveGitHub, offReport } from "../protect/deactivation.ts";
 import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
 import { asBots, protects } from "../protect/system.ts";
@@ -248,12 +242,6 @@ const botsReport = Effect.fn("cli.protect.botsReport")(function* (
   };
 });
 
-/** The bots' chat folders that keep files off doesn't bring back, as the root script prints them. */
-const chatsKept = (out: string) =>
-  [...out.matchAll(/^stays=(all|\d+)\t([^\n]+)$/gm)].map(([, count, folder]) =>
-    count === "all" ? `- ${folder}: all of it` : `- ${folder}: ${count} file(s) or folder(s)`,
-  );
-
 /** Runs `command` as root: directly, or through sudo, which asks for the password on the terminal. */
 const asRoot = Effect.fn("cli.protect.asRoot")(function* (
   root: boolean,
@@ -283,34 +271,6 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
     );
   }
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
-});
-
-/**
- * Takes the bots' GitHub key back before their account goes, and says at once how it went: what
- * follows may fail. Whether their account has no key any more.
- */
-const leaveGitHub = Effect.fn("cli.protect.leaveGitHub")(function* (
-  files: OwnerFiles,
-  dirs: Target["dirs"],
-) {
-  const path = yield* Path.Path;
-  const runner = yield* ProcessRunner.make();
-  if (!(yield* botsAccountExists(runner))) return false;
-  const file = Option.map(dirs, ({ state }) => path.join(state, GITHUB_KEYS_FILE));
-  const keys = makeGitHubKeys({
-    read: Effect.fromOption(file).pipe(
-      Effect.flatMap((name) => savedText(files, name)),
-      Effect.flatMap(Effect.fromOption),
-      Effect.provideService(Path.Path, path),
-    ),
-    write: (text) =>
-      Effect.fromOption(file).pipe(Effect.flatMap((name) => files.write(name, text))),
-  });
-  const said = yield* signOutOfGitHub(runner, BOTS_ACCOUNT, keys).pipe(
-    Effect.provide(FetchHttpClient.layer),
-  );
-  yield* Console.log(Option.getOrElse(said, () => GITHUB_NOT_ASKED));
-  return Option.isSome(said);
 });
 
 /** Runs the root script once. */
@@ -514,87 +474,35 @@ export const protectCommand = Command.make("protect", {
             : error;
         // The password first, with what would refuse to go on: until then nothing changes.
         yield* runAsRoot(target.root, "check", target.owner).pipe(Effect.mapError(stillOn));
-        // The server stops sending bots to the account before the account goes.
-        if (Option.isSome(stateFile) && Option.isSome(offFile)) {
-          // Without it, a chat set aside later still comes back, only apart.
-          if (Option.isSome(before)) {
-            yield* files.write(offFile.value, before.value).pipe(Effect.ignore);
-          }
-          yield* files.remove(stateFile.value);
-        }
-        // An off that stops while the account is still there leaves protection on, as it was.
-        let restored = false;
-        const restore = Effect.gen(function* () {
-          if (Option.isNone(before) || Option.isNone(stateFile) || Option.isNone(offFile)) return;
-          if (!(yield* botsAccountExists(yield* ProcessRunner.make()))) return;
-          yield* files.write(stateFile.value, before.value);
-          restored = true;
-          yield* files.remove(offFile.value).pipe(Effect.ignore);
-        }).pipe(Effect.ignore);
-        let hasLeftGitHub = false;
-        const out = yield* Effect.gen(function* () {
-          // What GitHub answers never stops it.
-          hasLeftGitHub = yield* leaveGitHub(files, target.dirs);
-          return yield* runAsRoot(target.root, "off", target.owner, flags.delete ? "delete" : "");
-        }).pipe(
-          Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : restore)),
-          Effect.mapError((error) => {
-            const next = restored
-              ? stillOn(error)
-              : userError(`${error.userMessage}\nRun this again to finish turning protection off.`);
-            return hasLeftGitHub
-              ? userError(
-                  `${next.userMessage}\nThe bots are already signed out of GitHub, as said above.`,
-                )
-              : next;
-          }),
-        );
-        const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
-        const lost = [...out.matchAll(/^lost=(.+)$/gm)].map((match) => match[1]!);
-        const unreturned = [...out.matchAll(/^unreturned=(.+)$/gm)].map(
-          (match) => `- ${match[1]!}`,
-        );
-        if (unreturned.length === 0 && Option.isSome(offFile)) {
-          yield* files.remove(offFile.value).pipe(Effect.ignore);
-        }
-        const chats = chatsKept(out);
-        const apart = [...new Set([...out.matchAll(/^apart=(.+)$/gm)].map((match) => match[1]!))];
+        const runner = yield* ProcessRunner.make();
+        const out = yield* deactivate({
+          runner,
+          notes: Option.zipWith(stateFile, offFile, (on, off) => ({ on, off })),
+          before,
+          write: files.write,
+          remove: files.remove,
+          leaveGitHub: leaveGitHub(
+            runner,
+            Option.map(target.dirs, ({ state }) => state),
+            {
+              read: (file) =>
+                savedText(files, file).pipe(
+                  Effect.flatMap(Effect.fromOption),
+                  Effect.provideService(Path.Path, path),
+                ),
+              write: files.write,
+            },
+          ).pipe(
+            // Said at once: what follows may fail.
+            Effect.tap(({ said }) => (Option.isSome(said) ? Console.log(said.value) : Effect.void)),
+            Effect.map(({ hasLeft }) => hasLeft),
+            Effect.provide(FetchHttpClient.layer),
+          ),
+          off: runAsRoot(target.root, "off", target.owner, flags.delete ? "delete" : ""),
+        }).pipe(Effect.mapError((error) => userError(error.message)));
         const isErased =
           flags.delete && !(yield* fs.exists(BOTS_HOME).pipe(Effect.orElseSucceed(() => true)));
-        return yield* Console.log(
-          [
-            `Protection is off: bots run under ${target.owner} again.`,
-            ...(isErased || unreturned.length === 0
-              ? []
-              : [
-                  `These chat folders could not be brought back to ${target.owner}'s, so nothing in ${BOTS_HOME} was erased. Run this again, or look at them as an administrator:`,
-                  ...unreturned,
-                ]),
-            ...(isErased || chats.length === 0
-              ? []
-              : [
-                  "What the bots wrote in their chats is back in your bots' folders, but links, hidden files, git repositories and agents' instructions, which stay here:",
-                  ...chats,
-                ]),
-            ...(apart.length === 0
-              ? []
-              : [
-                  "Some of their files are in a folder of their own, to look at before you use them:",
-                  ...apart.map((folder) => `- ${folder}`),
-                ]),
-            ...(isErased
-              ? [`Their account and its files in ${BOTS_HOME} are gone.`]
-              : [
-                  kept.length === 0
-                    ? "Their account is signed out of Claude Code, Codex and GitHub."
-                    : `These sign-ins of their account could not be removed: ${kept.join(", ")}.`,
-                  lost.length === 0
-                    ? "Their sign-ins to Claude Code and Codex, if they had any, wait where only an administrator can read them, and come back when you turn protection on again."
-                    : `These could not be kept for the next time, so the bots will sign in again: ${lost.join(", ")}.`,
-                  `Until \`yunoo protect --off --delete\`, ${BOTS_HOME} keeps their conversations, their agents' settings and the rest of their files.`,
-                ]),
-          ].join("\n"),
-        );
+        return yield* Console.log(offReport(target.owner, out, isErased));
       }
 
       // Only --off goes on without the owner's account.

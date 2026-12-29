@@ -10,6 +10,7 @@ export const SETUP: BotProtectionSetup = {
   command: "yunoo protect",
   step: null,
   failure: null,
+  turnOff: { step: null, failure: null, left: null },
 };
 
 /** A machine where only the command turns protection on. */

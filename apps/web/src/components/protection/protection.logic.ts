@@ -59,3 +59,28 @@ export const viewKey = (view: ProtectView) =>
 /** The agents bots need that aren't connected: those bots don't start. */
 export const missingAgents = (state: BotProtectionState) =>
   state.isOn ? botsConnections(state).filter((each) => each.bots !== null && isMissing(each)) : [];
+
+/**
+ * Where the window that turns protection off is. `failure` also covers what the server could not
+ * finish once protection was off.
+ */
+export function turnOffView(
+  { setup }: BotProtectionState,
+  steps: Pick<ProtectSteps, "seenFailure" | "starting">,
+): "confirm" | "command" | "password" | "applying" | "failure" {
+  const { turnOff } = setup;
+  const step = turnOff?.step ?? null;
+  if (step !== null) return step;
+  const failure = turnOff?.failure ?? null;
+  if (failure !== null && failure.at !== steps.seenFailure) return "failure";
+  // `command`: this server never could, or it tried and no window can open there.
+  if (turnOff === undefined || setup.turnOn !== "window") return "command";
+  return steps.starting ? "password" : "confirm";
+}
+
+/** Whether protection went off since that window opened, with nothing left to say there. */
+export function isTurnedOff({ isOn, setup }: BotProtectionState, seenFailure: string | null) {
+  const step = setup.turnOff?.step ?? null;
+  const failedAt = setup.turnOff?.failure?.at ?? null;
+  return !isOn && step === null && (failedAt === null || failedAt === seenFailure);
+}

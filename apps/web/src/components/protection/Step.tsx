@@ -23,7 +23,7 @@ export function ConnectionIcon(props: {
 }
 
 /** The button that led to a screen is gone, and focus with it. */
-const focusTitle = (title: HTMLElement | null) => title?.focus({ preventScroll: true });
+export const focusTitle = (title: HTMLElement | null) => title?.focus({ preventScroll: true });
 
 /** One screen of the window. Mount it with a key: a new one is read out from its title. */
 export function Step(props: {
@@ -99,10 +99,12 @@ export function Row(props: {
 }
 
 /** The first of `names`, then how many more. */
-function BotNames(props: { readonly names: ReadonlyArray<string> }) {
-  const { names } = props;
-  const shown = names.length > 3 ? names.slice(0, 2) : names;
-  return useNames()(shown, names.length - shown.length);
+export function useBotNames() {
+  const list = useNames();
+  return (names: ReadonlyArray<string>) => {
+    const shown = names.length > 3 ? names.slice(0, 2) : names;
+    return list(shown, names.length - shown.length);
+  };
 }
 
 /** "Hugo, Juno and 8 other bots", in the language on screen. */
@@ -132,6 +134,7 @@ export function ConnectionRows(props: {
   readonly later?: ReadonlyArray<BotsConnection["id"]>;
 }) {
   const { connections, current, later } = props;
+  const botNames = useBotNames();
   return (
     <Rows>
       {connections.map((connection) => (
@@ -149,7 +152,7 @@ export function ConnectionRows(props: {
               {connection.bots === null ? (
                 <T>All your bots, to push their work</T>
               ) : (
-                <BotNames names={connection.bots.map(({ name }) => name)} />
+                botNames(connection.bots.map(({ name }) => name))
               )}
             </span>
           </span>
@@ -255,8 +258,12 @@ export function CommandLine(props: { readonly command: string }) {
 export function CopyButton(props: {
   readonly text: string;
   readonly primary?: boolean;
+  /** Its size in a row or a small window; without it, it fills the width of a step. */
+  readonly size?: "sm" | "default";
+  readonly icon?: ReactNode;
   readonly children: ReactNode;
 }) {
+  const { size } = props;
   const [failed, setFailed] = useState(false);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     onError: () => setFailed(true),
@@ -265,12 +272,14 @@ export function CopyButton(props: {
   return (
     <>
       <Button
-        className="w-full"
-        size="xl"
-        variant={props.primary === true ? "default" : "ghost-muted"}
+        {...(size === undefined ? { className: "w-full", size: "xl" } : { size })}
+        variant={
+          props.primary === true ? "default" : size === undefined ? "ghost-muted" : "outline"
+        }
         {...(props.primary === true ? { "data-slot": "dialog-action" } : {})}
         onClick={() => copyToClipboard(props.text, undefined)}
       >
+        {props.icon}
         {isCopied ? <T context="to the clipboard">Copied</T> : props.children}
       </Button>
       <span role="status" className="sr-only">

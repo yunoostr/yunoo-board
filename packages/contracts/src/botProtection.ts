@@ -19,11 +19,28 @@ export const BOTS_SIGN_IN_INSTANCE_IDS: Readonly<Record<BotsAgent, ProviderInsta
 /** The same, for the one sign-in to GitHub all the bots share. */
 export const BOTS_GITHUB_SIGN_IN_INSTANCE_ID = ProviderInstanceId.make("yunoo-bots-github");
 
+/**
+ * What signing the bots out of GitHub answers, in `message`, once no key they had can still work.
+ * Any other answer says why one may.
+ */
+export const BOTS_GITHUB_ENDED =
+  "The bots are signed out of GitHub, and GitHub no longer takes their key.";
+export const BOTS_GITHUB_NO_KEY =
+  "The bots have no sign-in to GitHub, and Yunoo has no record of a key they were given.";
+
 /** `unknown`: protection is off, the agent is missing, or it did not answer. */
 export const BotsSignIn = Schema.Literals(["connected", "notConnected", "expired", "unknown"]);
 export type BotsSignIn = typeof BotsSignIn.Type;
 /** For a screen: `checking` until the first answer, which may take seconds. */
 const ShownSignIn = Schema.Literals([...BotsSignIn.literals, "checking"]);
+
+const SetupFailure = Schema.Struct({
+  /** `refused`: the person closed the window. `notAllowed`: the machine didn't accept them. */
+  reason: Schema.Literals(["refused", "notAllowed", "noAnswer", "download", "failed"]),
+  /** In English, for whoever helps. */
+  detail: Schema.String,
+  at: Schema.String,
+});
 
 /** How protection goes on for this server, and where that is at. */
 const BotProtectionSetup = Schema.Struct({
@@ -36,13 +53,18 @@ const BotProtectionSetup = Schema.Struct({
   /** `preparing` downloads the bots' agents; `password` waits for the person; then nothing stops it. */
   step: Schema.NullOr(Schema.Literals(["preparing", "password", "applying"])),
   /** Why the last try, since this server started, left protection off. */
-  failure: Schema.NullOr(
+  failure: Schema.NullOr(SetupFailure),
+  /**
+   * The same for `botProtection.turnOff`, which goes as `turnOn` says. Absent from a server that
+   * only turns it off by its command: `command` with `--off`.
+   */
+  turnOff: Schema.optionalKey(
     Schema.Struct({
-      /** `refused`: the person closed the window. `notAllowed`: the machine didn't accept them. */
-      reason: Schema.Literals(["refused", "notAllowed", "noAnswer", "download", "failed"]),
-      /** In English, for whoever helps. */
-      detail: Schema.String,
-      at: Schema.String,
+      step: Schema.NullOr(Schema.Literals(["password", "applying"])),
+      /** Once root had started, `isOn` says whether protection is still on. */
+      failure: Schema.NullOr(SetupFailure),
+      /** What the last one left the owner to look at, in English; null when nothing. */
+      left: Schema.NullOr(Schema.String),
     }),
   ),
 });
@@ -51,14 +73,19 @@ export type BotProtectionSetup = typeof BotProtectionSetup.Type;
 export class BotProtectionError extends Schema.TaggedError<BotProtectionError>()(
   "BotProtectionError",
   {
-    /** `off`: apps are off in the settings. `unavailable`: see `setup.turnOn`. */
-    reason: Schema.Literals(["off", "unavailable"]),
+    /**
+     * `off`: apps are off in the settings. `unavailable`: see `setup.turnOn`. `busy`: it is being
+     * turned the other way.
+     */
+    reason: Schema.Literals(["off", "unavailable", "busy"]),
   },
 ) {
   override get message(): string {
     return this.reason === "off"
       ? "Apps are turned off on this server."
-      : "This server can't turn protection on by itself.";
+      : this.reason === "busy"
+        ? "Protection is already changing on this server."
+        : "This server can't change protection by itself.";
   }
 }
 

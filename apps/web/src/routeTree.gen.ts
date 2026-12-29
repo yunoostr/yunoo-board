@@ -49,6 +49,7 @@ import { Route as ChatSettingsDiffsRouteImport } from './routes/_chat.settings.d
 import { Route as ChatSettingsDiagnosticsRouteImport } from './routes/_chat.settings.diagnostics'
 import { Route as ChatSettingsDevicesRouteImport } from './routes/_chat.settings.devices'
 import { Route as ChatSettingsConnectionsRouteImport } from './routes/_chat.settings.connections'
+import { Route as ChatSettingsAppProtectionRouteImport } from './routes/_chat.settings.app-protection'
 import { Route as ChatSettingsComposioRouteImport } from './routes/_chat.settings.composio'
 import { Route as ChatSettingsChatRouteImport } from './routes/_chat.settings.chat'
 import { Route as ChatSettingsBrowserRouteImport } from './routes/_chat.settings.browser'
@@ -279,6 +280,11 @@ const ChatSettingsConnectionsRoute = ChatSettingsConnectionsRouteImport.update({
   path: '/connections',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
+const ChatSettingsAppProtectionRoute = ChatSettingsAppProtectionRouteImport.update({
+  id: '/app-protection',
+  path: '/app-protection',
+  getParentRoute: () => ChatSettingsRoute,
+} as any)
 const ChatSettingsComposioRoute = ChatSettingsComposioRouteImport.update({
   id: '/composio',
   path: '/composio',
@@ -442,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/settings/beta': typeof ChatSettingsBetaRoute
   '/settings/browser': typeof ChatSettingsBrowserRoute
   '/settings/chat': typeof ChatSettingsChatRoute
+  '/settings/app-protection': typeof ChatSettingsAppProtectionRoute
   '/settings/composio': typeof ChatSettingsComposioRoute
   '/settings/connections': typeof ChatSettingsConnectionsRoute
   '/settings/devices': typeof ChatSettingsDevicesRoute
@@ -508,6 +515,7 @@ export interface FileRoutesByTo {
   '/settings/beta': typeof ChatSettingsBetaRoute
   '/settings/browser': typeof ChatSettingsBrowserRoute
   '/settings/chat': typeof ChatSettingsChatRoute
+  '/settings/app-protection': typeof ChatSettingsAppProtectionRoute
   '/settings/composio': typeof ChatSettingsComposioRoute
   '/settings/connections': typeof ChatSettingsConnectionsRoute
   '/settings/devices': typeof ChatSettingsDevicesRoute
@@ -576,6 +584,7 @@ export interface FileRoutesById {
   '/_chat/settings/beta': typeof ChatSettingsBetaRoute
   '/_chat/settings/browser': typeof ChatSettingsBrowserRoute
   '/_chat/settings/chat': typeof ChatSettingsChatRoute
+  '/_chat/settings/app-protection': typeof ChatSettingsAppProtectionRoute
   '/_chat/settings/composio': typeof ChatSettingsComposioRoute
   '/_chat/settings/connections': typeof ChatSettingsConnectionsRoute
   '/_chat/settings/devices': typeof ChatSettingsDevicesRoute
@@ -644,6 +653,7 @@ export interface FileRouteTypes {
     | '/settings/beta'
     | '/settings/browser'
     | '/settings/chat'
+    | '/settings/app-protection'
     | '/settings/composio'
     | '/settings/connections'
     | '/settings/devices'
@@ -710,6 +720,7 @@ export interface FileRouteTypes {
     | '/settings/beta'
     | '/settings/browser'
     | '/settings/chat'
+    | '/settings/app-protection'
     | '/settings/composio'
     | '/settings/connections'
     | '/settings/devices'
@@ -777,6 +788,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/beta'
     | '/_chat/settings/browser'
     | '/_chat/settings/chat'
+    | '/_chat/settings/app-protection'
     | '/_chat/settings/composio'
     | '/_chat/settings/connections'
     | '/_chat/settings/devices'
@@ -1110,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsConnectionsRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
+    '/_chat/settings/app-protection': {
+      id: '/_chat/settings/app-protection'
+      path: '/app-protection'
+      fullPath: '/settings/app-protection'
+      preLoaderRoute: typeof ChatSettingsAppProtectionRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
     '/_chat/settings/composio': {
       id: '/_chat/settings/composio'
       path: '/composio'
@@ -1296,6 +1315,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsBetaRoute: typeof ChatSettingsBetaRoute
   ChatSettingsBrowserRoute: typeof ChatSettingsBrowserRoute
   ChatSettingsChatRoute: typeof ChatSettingsChatRoute
+  ChatSettingsAppProtectionRoute: typeof ChatSettingsAppProtectionRoute
   ChatSettingsComposioRoute: typeof ChatSettingsComposioRoute
   ChatSettingsConnectionsRoute: typeof ChatSettingsConnectionsRoute
   ChatSettingsDevicesRoute: typeof ChatSettingsDevicesRoute
@@ -1331,6 +1351,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsBetaRoute: ChatSettingsBetaRoute,
   ChatSettingsBrowserRoute: ChatSettingsBrowserRoute,
   ChatSettingsChatRoute: ChatSettingsChatRoute,
+  ChatSettingsAppProtectionRoute: ChatSettingsAppProtectionRoute,
   ChatSettingsComposioRoute: ChatSettingsComposioRoute,
   ChatSettingsConnectionsRoute: ChatSettingsConnectionsRoute,
   ChatSettingsDevicesRoute: ChatSettingsDevicesRoute,

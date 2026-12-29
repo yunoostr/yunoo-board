@@ -8,6 +8,8 @@ import * as NodeCrypto from "node:crypto";
 
 import {
   type BotsSignIn,
+  BOTS_GITHUB_ENDED,
+  BOTS_GITHUB_NO_KEY,
   BOTS_GITHUB_SIGN_IN_INSTANCE_ID,
   type ProviderAuthMethod,
   ProviderSetupError,
@@ -241,7 +243,7 @@ export const signOutOfGitHub = Effect.fn("protect.signOutOfGitHub")(function* (
   if (said === "out") {
     return Option.some(
       given.length === 0
-        ? "The bots have no sign-in to GitHub, and Yunoo has no record of a key they were given."
+        ? BOTS_GITHUB_NO_KEY
         : mayStillWork(
             "it was not in their account, so Yunoo could not end it",
             given.map(({ kind }) => kind),
@@ -277,7 +279,7 @@ export const signOutOfGitHub = Effect.fn("protect.signOutOfGitHub")(function* (
   return Option.some(
     given.length === 0
       ? mayStillWork("Yunoo has no record of which key that was", ["account", "token"])
-      : "The bots are signed out of GitHub, and GitHub no longer takes their key.",
+      : BOTS_GITHUB_ENDED,
   );
 });
 
