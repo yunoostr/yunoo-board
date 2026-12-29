@@ -47,6 +47,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckSecretSource]: AuthSettingsWriteScope,
+  [WS_METHODS.mcpServersSetAccess]: AuthSettingsWriteScope,
+  [WS_METHODS.mcpServersTry]: AuthSettingsWriteScope,
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
@@ -234,6 +236,10 @@ export function clientRpcRequiredScopes(
   }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
+    return [AuthSettingsWriteScope, AuthProvidersManageScope];
+  }
+  // The same bar as a settings patch that adds a server: it reaches agents, and can run a command.
+  if (method === WS_METHODS.mcpServersSetAccess || method === WS_METHODS.mcpServersTry) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)

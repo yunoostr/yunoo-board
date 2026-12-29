@@ -101,10 +101,12 @@ export type McpGatewayUnavailableReason = typeof McpGatewayUnavailableReason.Typ
 /** One configured server as the gateway sees it. Never carries a secret, token or header. */
 export const McpGatewayServer = Schema.Struct({
   name: McpServerName,
-  /** Its URL or command line, never a secret. */
+  /** Its address or the program it runs, with what may hold a secret hidden. */
   summary: Schema.String,
   /** Absent when agents reach it through the gateway once yunoo signs it in. */
   unavailable: Schema.optionalKey(McpGatewayUnavailableReason),
+  /** Signed in, and nothing answers at its address now. */
+  silent: Schema.optionalKey(Schema.Boolean),
   /** Its icon as a small data URL: the one it advertises, else its site's favicon. */
   icon: Schema.optionalKey(Schema.String),
   /**

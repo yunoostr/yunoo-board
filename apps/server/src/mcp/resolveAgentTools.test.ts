@@ -50,6 +50,7 @@ describe("listAgentTools", () => {
     const listed = listAgentTools({
       settings,
       projectId,
+      holder: { kind: "no-bot" },
       overrides,
       providers: [
         provider(claude, [skill("grill-me"), skill("Review"), skill("off-in-provider", false)]),
@@ -60,7 +61,7 @@ describe("listAgentTools", () => {
     expect(listed.mcpServers).toEqual([
       {
         name: "docs",
-        summary: "node docs.mjs",
+        summary: "node •••",
         definedBy: "settings",
         settingsEnabled: true,
         enabled: false,
@@ -87,7 +88,9 @@ describe("listAgentTools", () => {
     ]);
     // Sessions get the same answer the list shows.
     expect(
-      resolveAgentTools(settings, projectId, overrides).servers.map((server) => server.name),
+      resolveAgentTools(settings, projectId, { kind: "no-bot" }, overrides).servers.map(
+        (server) => server.name,
+      ),
     ).toEqual(["github", "tracker"]);
   });
 });

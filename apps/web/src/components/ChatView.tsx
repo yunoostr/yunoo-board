@@ -1537,6 +1537,13 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
+  const threadHandoffState = serverThread?.handoff?.state;
+  const canReact =
+    canOperateThread &&
+    serverConfig?.environment.capabilities.messageReactions === true &&
+    !isProviderSubagent &&
+    threadHandoffState !== "departing" &&
+    threadHandoffState !== "departed";
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null
@@ -4116,6 +4123,10 @@ export default function ChatView(props: ChatViewProps) {
                   respondingRequestIds={respondingRequestIds}
                   onRespondToApproval={onRespondToApprovalStable}
                   canOperateThread={canOperateThread}
+                  canReact={canReact}
+                  canReplyToOwnMessages={
+                    serverConfig?.environment.capabilities.userMessageReplies === true
+                  }
                   threadDetailRef={routeThreadDetailRef}
                   entriesInput={timelineEntriesInput}
                   draftEntries={isServerThread ? queuedTimelineEntries : draftTimelineEntries}
