@@ -1,6 +1,7 @@
 import type { ListItem, Paragraph, PhrasingContent, RootContent } from "mdast";
 import { resolveMarkdownFileLink } from "@yunoo/shared/markdownLinks";
 import { remarkKeepWindowsPaths } from "@yunoo/shared/markdownWindowsPaths";
+import { workspaceRelativeFilePath } from "@yunoo/shared/path";
 import { parsePullRequestAnchor } from "@yunoo/shared/pullRequestAnchor";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -58,6 +59,8 @@ function linkDeliverable(
     // A line points into the code. A bare name needs a search to find its file.
     file.position.line !== undefined ||
     needsWorkspaceBasenameLookup(file.sourcePath) ||
+    // A row opens nothing outside the workspace, and the link does.
+    workspaceRelativeFilePath(file.position.path, cwd) === null ||
     /(?:[\\/]|\.app)$/u.test(file.position.path)
   ) {
     return null;
@@ -121,7 +124,8 @@ function blockDeliverables(
 
 /**
  * Splits off the files and pull requests a finished reply hands over: the links that stand alone,
- * without a sentence around them, in its last paragraphs or lists. Any other link stays a link.
+ * without a sentence around them, in its last paragraphs or lists. Any other link stays a link, and
+ * so does a list with one. Reads only the text: a long conversation asks the server nothing here.
  */
 export function splitReplyDeliverables(text: string, cwd: string | undefined): ReplyParts {
   const whole: ReplyParts = { body: text, deliverables: [] };
