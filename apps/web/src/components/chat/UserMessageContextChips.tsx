@@ -20,9 +20,14 @@ import {
 } from "../../types";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadContextChip } from "../ThreadContextChip";
-import { ResponseReplyCard } from "./AssistantCitationChip";
+import { MessageQuote } from "./MessageQuote";
 import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide-react";
-import type { ComposerContextId, KnownComposerContextRecord } from "@yunoo/contracts";
+import type {
+  ComposerContextId,
+  KnownComposerContextRecord,
+  ScopedThreadRef,
+} from "@yunoo/contracts";
+import { cn } from "~/lib/utils";
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
@@ -277,6 +282,7 @@ function UserMessageElementDetails({
 }
 
 interface UserMessageContextRenderContext {
+  threadRef: ScopedThreadRef | null;
   environmentId: import("@yunoo/contracts").EnvironmentId;
   reference: ChatMarkdownContextReference;
   annotationImage: ChatImageAttachment | null;
@@ -342,11 +348,15 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
       canRender: (record) => record.kind === "response",
       render: (record, context) =>
         record.kind === "response" ? (
-          <ResponseReplyCard
+          <MessageQuote
             record={record}
+            threadRef={context.threadRef}
             copyMarkdown={context.copyMarkdown}
-            leading={context.reference.leading ?? false}
-            trailing={context.reference.trailing ?? false}
+            // Markdown already spaces the start and the end of a block.
+            className={cn(
+              !context.reference.leading && "mt-[0.65rem]",
+              !context.reference.trailing && "mb-[0.65rem]",
+            )}
           />
         ) : (
           <UnavailableUserMessageContextChip {...context} />
@@ -562,7 +572,7 @@ export function UserMessageContextReferenceChip(props: {
   onExpandVideo: (file: ChatFileAttachment) => void;
   onOpenFile: (file: ChatFileAttachment) => void;
 }) {
-  const { resolvedTheme, activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const { resolvedTheme, activeThreadEnvironmentId, threadRef } = use(TimelineRowCtx);
   const m = useMessages();
   const locale = useFormattingLocale();
   const copyMarkdown = formatComposerContextReference({
@@ -572,6 +582,7 @@ export function UserMessageContextReferenceChip(props: {
   });
   return userMessageContextPresentationRegistry.render(props.reference.kind, props.record, {
     environmentId: activeThreadEnvironmentId,
+    threadRef,
     reference: props.reference,
     annotationImage: props.annotationImage,
     attachment: props.attachment,

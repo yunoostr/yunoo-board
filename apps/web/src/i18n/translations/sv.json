@@ -11632,7 +11632,6 @@
   "011b1ef726fa9928": "Scrolla i varje del för att läsa allt.",
   "6c6e16b9488f8b91": "Scrolla för att läsa allt.",
   "66d7c8b47243bc61": ["Gå till citerat svar: ", ["label"]],
-  "68022c0f55362724": ["Gå till svaret som detta besvarar: ", ["label"]],
   "f0dee97ffafeeb7d": ["Visa citerad assistenttext: ", ["label"]],
   "df82478034ae69c6": "Redigera citatkommentar",
   "5eeb203080dd342c": "Lägg till kommentar till citatet",
@@ -11653,7 +11652,6 @@
   "3c8a9de1773bb67a": "Kasta din kommentar?",
   "97585565390197f6": "Kasta",
   "abac141768d80661": "Fortsätt redigera",
-  "4ba4497d44b69930": "Kunde inte öppna det citerade svaret",
   "9589508432b3f913": "Klicka på citatet för att försöka igen.",
   "6d81f52fa8882a54": "Den citerade texten har ändrats",
   "e6314752a98ebf43": "Visar källsvaret. Det sparade citatet är oförändrat.",
@@ -11788,8 +11786,6 @@
   "27462e1470f4846e": "Förbereder röstinmatning",
   "3711f35d0ee40449": "Hämtar fortfarande bifogad kontext till det här meddelandet.",
   "1d6c2422201ab3f4": "Skicka igen när dess etikett har lästs in.",
-  "62a79f2a27bb1017": ["Svarar på ", ["titles"]],
-  "4735b9b3b4d00deb": "Svarar på",
   "10f20fe7ed18a8e2": "Avbryt svar",
   "c2ed9fa66ed5d5c6": ["Kunde inte hämta sökvägen till ”", ["name"], "”"],
   "b5971dabf86941ef": "Skriv mappens sökväg med @ i stället.",
@@ -13292,8 +13288,24 @@
   "2eb5dc55455e0d27": "(tomt svar)",
   "afe99176d9110617": "Forka från det här svaret",
   "11fc20f20336b19a": "Svara på det här svaret",
+  "8976389b36d80ded": "Det gick inte att öppna det citerade meddelandet",
+  "e57403cf31560e7d": "Ditt svar",
+  "12543a98dc52468b": ["Gå till meddelandet som besvaras: ", ["label"]],
+  "4cc673a4ac420643": "Meddelandet finns inte längre här",
+  "a8695ec3c7bc6318": "Från en annan konversation",
+  "f4edc93b154d3800": "Tummen upp",
+  "dd1b83ddc99d5efb": "Hjärta",
+  "1d7af2c14e0022d7": "Fest",
+  "b7ce6f3b526cf561": "Skratt",
+  "3a0acd923aa1781c": ["Reaktioner: ", ["names"]],
+  "01ec35fdbea477db": "Det gick inte att ändra reaktionen",
+  "f1abde33ed49fefd": "Ändra dina reaktioner",
+  "c5b6a80a935c74f0": "Reagera på meddelandet",
+  "936c4ae43772d524": "Svara på meddelandet",
+  "2dd118c854e9771f": "Det gick inte att läsa in det citerade meddelandet",
+  "2715376094da8114": "Det citerade meddelandet är inte tillgängligt",
+  "83dac6aba42c1aed": "Det kan ha tagits bort. Ditt sparade citat är oförändrat.",
   "f6958f38dc87c712": "Forka från det här svaret",
-  "72f8e14b1246d224": "Svara på det här svaret",
   "b4d65967585aebbc": ["Hoppa till meddelande: ", ["text"]],
   "2e428efbedf8ca48": "Föregående omgång",
   "97997b64983b4f64": "Nästa omgång",
@@ -13667,12 +13679,7 @@
   "9148aa99d92e4736": "Det gick inte att återställa trådens tillstånd.",
   "c1432981b7df3abf": ["Leverantören för ", ["model"], " är inte tillgänglig."],
   "bce2fc5cb332bb18": ["Bilagan '", ["name"], "' kunde inte laddas upp."],
-  "bb01141792e41958": "Kunde inte läsa in det citerade svaret",
   "cc6576da11011395": "Läs in tidigare omgångar och klicka sedan på citatet för att försöka igen. Ditt sparade citat är oförändrat.",
-  "19eaab0f8c742cb5": "Det citerade svaret är inte tillgängligt",
-  "908cb49cd4195300": "Det kan ha tagits bort. Den markerade texten finns fortfarande sparad i ditt citat.",
-  "93df0db4a795b0c2": "Citatet hänvisar inte till ett assistentsvar",
-  "8b12cec191057d09": "Den markerade texten finns fortfarande sparad i ditt citat.",
   "0114626b2f60c7b9": ["Komprimeras automatiskt vid cirka ", ["tokens"], " token."],
   "6aa6204471bcf63b": "Kontexten komprimeras automatiskt vid behov.",
   "599230b637e5b1a8": "Väntar på servern innan filbilagor kan skickas",
@@ -19034,6 +19041,98 @@
     "."
   ],
   "c543e53f7fef2e1e": "Koppla från Composio?",
+  "66a51be3780f5d1c": "Din Composio-plan har inga anrop kvar",
+  "aa5e71bf20f79910": ["Pausat för alla dina bottar: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "En av dina anslutningar till ",
+    ["name"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }]
+  ],
+  "34b1be04beb93da8": [
+    "Anslutningen till ",
+    ["name"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }]
+  ],
+  "3edbd2a160e9a371": "Den här enheten kan bara läsa. Återanslut från en enhet som kan hantera dina anslutningar.",
+  "e41d4e748075541f": ["Visa ", ["name"], " i Atelier"],
+  "f39a84c8b61c1985": "Det som Yunoo ansluter själv fortsätter: Linear, GitHub och Jira använder inte Composio.",
+  "547786c0d7f32f82": "Dina appar startar igen när planen har anrop: vid nästa förnyelse eller om du byter plan. Composio anger inget datum.",
+  "b4ded5a71bee2ffa": "De behåller sin åtkomst till när den är ansluten igen.",
+  "b6f11f0648091a88": ["Upptäckt den ", ["date"], "."],
+  "9bcc89f38250d9a2": "Det är löst: det finns inget mer att göra.",
+  "f17e281f4b3b1f37": "Pausad",
+  "ec506d1d8c1bd26b": [["names"], " och ", ["count"], " andra bottar"],
+  "d011e408bb77e535": [["names"], " och ", ["count"], " andra appar"],
+  "a45dfb0cc13af038": "Ingen bot använder den.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot kan inte längre använda den."],
+        "other": [["count"], " bottar kan inte längre använda den."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " kan inte längre använda den."],
+        "other": [["names"], " kan inte längre använda den."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Logga in med samma konto: dina bottar behåller sin åtkomst.",
+  "f4facb3e0bee5f18": [
+    "Anslutningen har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Anslutningen för ",
+    ["account"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Anslutningen har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    ", upptäckt den ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "Anslutningen för ",
+    ["account"],
+    " har ",
+    ["status", "select", { "expired": "gått ut", "other": "slutat fungera" }],
+    ", upptäckt den ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Din Composio-plan har inga anrop kvar: ingen bot kan använda ",
+    ["name"],
+    " förrän den har några igen."
+  ],
+  "0fb71d7ccff07972": ["Återanslut ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Visa min plan",
+  "0c98d6c806016be6": [
+    "Din Composio-plan har inga anrop kvar. Pausat tills den har några igen: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio godtar inte längre din nyckel. Pausat tills den läggs in igen: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Lägg in nyckeln igen",
   "b4bd6f26f8ec8ed0": "Dina konton finns kvar hos Composio: Yunoo raderar dem inte. Med en nyckel till samma konto får varje bot tillbaka sina rättigheter.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

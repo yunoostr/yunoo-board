@@ -12814,7 +12814,6 @@
   "011b1ef726fa9928": "Przewiń każdą część, aby przeczytać całość.",
   "6c6e16b9488f8b91": "Przewiń, aby przeczytać całość.",
   "66d7c8b47243bc61": ["Przejdź do cytowanej odpowiedzi: ", ["label"]],
-  "68022c0f55362724": ["Przejdź do odpowiedzi, na którą to odpowiada: ", ["label"]],
   "f0dee97ffafeeb7d": ["Wyświetl przywołany tekst asystenta: ", ["label"]],
   "df82478034ae69c6": "Edytuj komentarz do cytatu",
   "5eeb203080dd342c": "Dodaj komentarz do cytatu",
@@ -12835,7 +12834,6 @@
   "3c8a9de1773bb67a": "Odrzucić komentarz?",
   "97585565390197f6": "Odrzuć",
   "abac141768d80661": "Edytuj dalej",
-  "4ba4497d44b69930": "Nie udało się otworzyć cytowanej odpowiedzi",
   "9589508432b3f913": "Kliknij cytat, aby ponowić.",
   "6d81f52fa8882a54": "Zacytowany tekst się zmienił",
   "e6314752a98ebf43": "Wyświetlanie odpowiedzi źródłowej. Zapisany cytat jest bez zmian.",
@@ -13007,8 +13005,6 @@
   "27462e1470f4846e": "Przygotowywanie wprowadzania głosowego",
   "3711f35d0ee40449": "Nadal trwa dołączanie załączonego kontekstu do tej wiadomości.",
   "1d6c2422201ab3f4": "Wyślij ponownie, gdy jego kafelek będzie gotowy.",
-  "62a79f2a27bb1017": ["Odpowiadanie na ", ["titles"]],
-  "4735b9b3b4d00deb": "Odpowiadanie na",
   "10f20fe7ed18a8e2": "Anuluj odpowiedź",
   "c2ed9fa66ed5d5c6": ["Nie udało się uzyskać ścieżki \\\"", ["name"], "\\\""],
   "b5971dabf86941ef": "Wpisz zamiast tego ścieżkę folderu ze znakiem @.",
@@ -14544,8 +14540,24 @@
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
   "afe99176d9110617": "Forkuj z tej odpowiedzi",
   "11fc20f20336b19a": "Odpowiedz na tę odpowiedź",
+  "8976389b36d80ded": "Nie udało się otworzyć cytowanej wiadomości",
+  "e57403cf31560e7d": "Twoja odpowiedź",
+  "12543a98dc52468b": ["Przejdź do wiadomości, której dotyczy odpowiedź: ", ["label"]],
+  "4cc673a4ac420643": "Tej wiadomości już tu nie ma",
+  "a8695ec3c7bc6318": "Z innej rozmowy",
+  "f4edc93b154d3800": "Kciuk w górę",
+  "dd1b83ddc99d5efb": "Serce",
+  "1d7af2c14e0022d7": "Świętowanie",
+  "b7ce6f3b526cf561": "Śmiech",
+  "3a0acd923aa1781c": ["Reakcje: ", ["names"]],
+  "01ec35fdbea477db": "Nie udało się zmienić reakcji",
+  "f1abde33ed49fefd": "Zmień swoje reakcje",
+  "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
+  "936c4ae43772d524": "Odpowiedz na tę wiadomość",
+  "2dd118c854e9771f": "Nie udało się wczytać cytowanej wiadomości",
+  "2715376094da8114": "Cytowana wiadomość jest niedostępna",
+  "83dac6aba42c1aed": "Mogła zostać usunięta. Zapisany cytat pozostał bez zmian.",
   "f6958f38dc87c712": "Forkuj z tej odpowiedzi",
-  "72f8e14b1246d224": "Odpowiedz na tę odpowiedź",
   "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
   "2e428efbedf8ca48": "Poprzednia tura",
   "97997b64983b4f64": "Następna tura",
@@ -14927,12 +14939,7 @@
   "9148aa99d92e4736": "Nie udało się przywrócić stanu wątku.",
   "c1432981b7df3abf": ["Dostawca dla ", ["model"], " jest niedostępny."],
   "bce2fc5cb332bb18": ["Nie udało się przesłać załącznika '", ["name"], "'."],
-  "bb01141792e41958": "Nie udało się wczytać cytowanej odpowiedzi",
   "cc6576da11011395": "Wczytaj wcześniejsze tury, a potem kliknij cytat, aby spróbować ponownie. Zapisany cytat jest bez zmian.",
-  "19eaab0f8c742cb5": "Cytowana odpowiedź jest niedostępna",
-  "908cb49cd4195300": "Mogła zostać usunięta. Zaznaczony tekst jest nadal zapisany w Twoim cytacie.",
-  "93df0db4a795b0c2": "Cytat nie odnosi się do odpowiedzi asystenta",
-  "8b12cec191057d09": "Zaznaczony tekst jest nadal zapisany w Twoim cytacie.",
   "0114626b2f60c7b9": ["Kompaktuje automatycznie przy około ", ["tokens"], " tokenów."],
   "6aa6204471bcf63b": "Kontekst kompaktuje się automatycznie, gdy trzeba.",
   "599230b637e5b1a8": "Oczekiwanie na serwer, zanim będzie można wysłać załączniki plików",
@@ -20732,6 +20739,102 @@
     "."
   ],
   "c543e53f7fef2e1e": "Rozłączyć Composio?",
+  "66a51be3780f5d1c": "Twój plan Composio nie ma już wywołań",
+  "aa5e71bf20f79910": ["Wstrzymane dla wszystkich Twoich botów: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Jedno z Twoich połączeń z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "34b1be04beb93da8": [
+    "Połączenie z ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }]
+  ],
+  "3edbd2a160e9a371": "To urządzenie może tylko odczytywać. Połącz ponownie z urządzenia, które może zarządzać Twoimi połączeniami.",
+  "e41d4e748075541f": ["Zobacz ", ["name"], " w Atelier"],
+  "f39a84c8b61c1985": "To, co Yunoo łączy samodzielnie, działa dalej: Linear, GitHub i Jira nie korzystają z Composio.",
+  "547786c0d7f32f82": "Twoje aplikacje wznowią działanie, gdy plan znów będzie miał wywołania: przy najbliższym odnowieniu albo po zmianie planu. Composio nie podaje daty.",
+  "b4ded5a71bee2ffa": "Zachowują dostęp na czas po ponownym połączeniu.",
+  "b6f11f0648091a88": ["Zauważono: ", ["date"], "."],
+  "9bcc89f38250d9a2": "Sprawa załatwiona: nie trzeba już nic robić.",
+  "f17e281f4b3b1f37": "Wstrzymane",
+  "ec506d1d8c1bd26b": [["names"], " i inne boty (", ["count"], ")"],
+  "d011e408bb77e535": [["names"], " i inne aplikacje (", ["count"], ")"],
+  "a45dfb0cc13af038": "Żaden bot z niego nie korzysta.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot nie może już z niego korzystać."],
+        "few": [["count"], " boty nie mogą już z niego korzystać."],
+        "many": [["count"], " botów nie może już z niego korzystać."],
+        "other": [["count"], " bota nie może już z niego korzystać."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " nie może już z niego korzystać."],
+        "few": [["names"], " nie mogą już z niego korzystać."],
+        "many": [["names"], " nie mogą już z niego korzystać."],
+        "other": [["names"], " nie mogą już z niego korzystać."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Zaloguj się na to samo konto: Twoje boty zachowują dostęp.",
+  "f4facb3e0bee5f18": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "Połączenie ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "655eed477c5f8434": [
+    "Połączenie konta ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "wygasło", "other": "przestało działać" }],
+    " (zauważono: ",
+    ["date"],
+    ")."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Twój plan Composio nie ma już wywołań: żaden bot nie może korzystać z ",
+    ["name"],
+    ", dopóki znów ich nie będzie."
+  ],
+  "0fb71d7ccff07972": ["Połącz ponownie ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Zobacz mój plan",
+  "0c98d6c806016be6": [
+    "Twój plan Composio nie ma już wywołań. Wstrzymane, dopóki znów ich nie będzie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "Composio nie przyjmuje już Twojego klucza. Wstrzymane, dopóki nie podasz go ponownie: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Podaj klucz ponownie",
   "b4bd6f26f8ec8ed0": "Twoje konta pozostają w Composio: Yunoo ich nie usuwa. Z kluczem do tego samego konta każdy bot odzyska swoje prawa.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

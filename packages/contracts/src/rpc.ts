@@ -1,9 +1,14 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignCopyVersionInput,
   DesignError,
   DesignEvent,
+  DesignReadVersionInput,
+  DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignVersions,
+  DesignVersionsInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -22,7 +27,9 @@ import {
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
+  AppsDismissPauseInput,
   AppsStatus,
+  AppTroubles,
   AppSignIn,
   AppSignInInput,
 } from "./apps.ts";
@@ -954,6 +961,8 @@ export const WS_METHODS = {
   appsStatus: "apps.status",
   appsCut: "apps.cut",
   appsRestore: "apps.restore",
+  appsTroubles: "apps.troubles",
+  appsDismissPause: "apps.dismissPause",
   appsSignIns: "apps.signIns",
   appsSignIn: "apps.signIn",
   appsCancelSignIn: "apps.cancelSignIn",
@@ -1015,6 +1024,10 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designVersions: "design.versions",
+  designReadVersion: "design.readVersion",
+  designRestoreVersion: "design.restoreVersion",
+  designCopyVersion: "design.copyVersion",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3448,6 +3461,20 @@ const WsAppsRestoreRpc = Rpc.make(WS_METHODS.appsRestore, {
   error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
 });
 
+/** What stops bots from using their apps, then again each time that changes. */
+const WsAppsTroublesRpc = Rpc.make(WS_METHODS.appsTroubles, {
+  payload: Schema.Struct({}),
+  success: AppTroubles,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsAppsDismissPauseRpc = Rpc.make(WS_METHODS.appsDismissPause, {
+  payload: AppsDismissPauseInput,
+  success: Schema.Void,
+  error: Schema.Union([AppAccessError, EnvironmentAuthorizationError]),
+});
+
 const WsComposioStatusRpc = Rpc.make(WS_METHODS.composioStatus, {
   payload: Schema.Struct({}),
   success: ComposioStatus,
@@ -3799,6 +3826,31 @@ const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   error: DesignRpcError,
 });
 
+const WsDesignVersionsRpc = Rpc.make(WS_METHODS.designVersions, {
+  payload: DesignVersionsInput,
+  success: DesignVersions,
+  error: DesignRpcError,
+});
+
+const WsDesignReadVersionRpc = Rpc.make(WS_METHODS.designReadVersion, {
+  payload: DesignReadVersionInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignRestoreVersionRpc = Rpc.make(WS_METHODS.designRestoreVersion, {
+  payload: DesignRestoreVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
+const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
+  payload: DesignCopyVersionInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -4010,6 +4062,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAppsStatusRpc,
   WsAppsCutRpc,
   WsAppsRestoreRpc,
+  WsAppsTroublesRpc,
+  WsAppsDismissPauseRpc,
   WsAppsSignInsRpc,
   WsAppsSignInRpc,
   WsAppsCancelSignInRpc,
@@ -4070,6 +4124,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignVersionsRpc,
+  WsDesignReadVersionRpc,
+  WsDesignRestoreVersionRpc,
+  WsDesignCopyVersionRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

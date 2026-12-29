@@ -400,6 +400,69 @@ export const DesignEvent = Schema.Union([
 ]);
 export type DesignEvent = typeof DesignEvent.Type;
 
+export const DesignVersion = Schema.Struct({
+  id: Schema.String,
+  /** The file's revision when the version was last added to. */
+  revision: PositiveInt,
+  /**
+   * `drawn`: one request to a bot, or one series of changes by hand. `restored`: an older version
+   * taken back. `copied`: one put on a page of its own. `joined`: the pages of a thread that got
+   * this project. `earlier`: what was drawn before versions were kept. Open text, for newer ones.
+   */
+  kind: Schema.String,
+  by: DesignActor,
+  /** What the bot was asked, on one line. Null when nobody wrote it. */
+  title: Schema.NullOr(Schema.String),
+  /** When the version it restores or copies was made. */
+  sourceAt: Schema.NullOr(IsoDateTime),
+  /** How many batches it is made of. */
+  changes: PositiveInt,
+  startedAt: IsoDateTime,
+  endedAt: IsoDateTime,
+});
+export type DesignVersion = typeof DesignVersion.Type;
+
+export const DesignVersionsInput = Schema.Struct({ target: DesignTarget });
+export type DesignVersionsInput = typeof DesignVersionsInput.Type;
+
+/** Newest first. The file as it is now is the first one, unless `revision` is past it. */
+export const DesignVersions = Schema.Struct({
+  /** Above `DESIGN_FORMAT`, versions are only to be looked at. */
+  format: PositiveInt,
+  revision: NonNegativeInt,
+  versions: Schema.Array(DesignVersion),
+});
+export type DesignVersions = typeof DesignVersions.Type;
+
+/**
+ * A version as it was at `revision`. Naming both keeps what is shown and what is restored the same
+ * while a bot still adds to the version.
+ */
+const versionAt = { target: DesignTarget, versionId: Schema.String, revision: PositiveInt };
+
+/** Answered with the parts of one snapshot. */
+export const DesignReadVersionInput = Schema.Struct(versionAt);
+export type DesignReadVersionInput = typeof DesignReadVersionInput.Type;
+
+/** Makes the file what the version was, as a new version. */
+export const DesignRestoreVersionInput = Schema.Struct({
+  ...versionAt,
+  batchId: Schema.String.check(Schema.isPattern(ID)),
+  /** The last revision of the present file that the person saw: what changed since is not undone. */
+  seenRevision: NonNegativeInt,
+});
+export type DesignRestoreVersionInput = typeof DesignRestoreVersionInput.Type;
+
+/** Adds a page of the version to the file as a new page, with new ids. */
+export const DesignCopyVersionInput = Schema.Struct({
+  ...versionAt,
+  batchId: Schema.String.check(Schema.isPattern(ID)),
+  pageId: DesignElementId,
+  /** The new page's. */
+  name: Schema.String.check(Schema.isMaxLength(200)),
+});
+export type DesignCopyVersionInput = typeof DesignCopyVersionInput.Type;
+
 export class DesignError extends Schema.TaggedError<DesignError>()("DesignError", {
   reason: Schema.Literals([
     /** The server's `designEnabled` setting is off. */

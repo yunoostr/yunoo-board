@@ -15,8 +15,9 @@ import { mostUsed, sortedByName } from "../atelierSkills.logic";
 import { CATEGORY_ICONS, useCategoryLabels } from "../skillPresentation";
 import { APP_CATEGORY_ICONS, useAppCategoryLabels } from "./appCategories";
 import { AppRows, AppsNotice, OwnApps, PopularApps, useCatalogCount } from "./AtelierApps";
-import { type AtelierApp, inCategory } from "./atelierApps.logic";
+import { type AtelierApp, inCategory, pausedApps } from "./atelierApps.logic";
 import type { AtelierServer } from "../servers/useAtelierServers";
+import { AppsPausedLine } from "./AppTrouble";
 import type { AtelierAppsView } from "./useAtelierApps";
 
 const HOME_USED = 12;
@@ -157,6 +158,14 @@ export function AppsBody(props: {
       </>
     );
   }
+  // The person's apps, and what stops them, are above all the rest: shown late, they would push it.
+  if (!apps.ownLoaded) {
+    return (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading your apps…</T>
+      </p>
+    );
+  }
   const used = mostUsed(skills);
   const every = [...own, ...others];
   const categories: ReadonlyArray<{
@@ -180,8 +189,14 @@ export function AppsBody(props: {
     <>
       {own.length + servers.length === 0 ? null : (
         <div className="flex flex-col gap-6">
-          <OwnApps {...context} apps={own} servers={servers} />
-          <AppsNotice view={apps} />
+          <OwnApps
+            {...context}
+            apps={own}
+            servers={servers}
+            notice={<AppsPausedLine apps={apps.own} />}
+          />
+          {/* The line above already says it, and what it stops. */}
+          {pausedApps(own)[0]?.connection?.paused === "key" ? null : <AppsNotice view={apps} />}
         </div>
       )}
       {own.length + servers.length === 0 ? <AppsNotice view={apps} /> : null}

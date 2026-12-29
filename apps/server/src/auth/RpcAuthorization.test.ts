@@ -65,13 +65,15 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("lets a device that may only read see that the apps are cut, and nothing else of them", () => {
+  it("lets a device that may only read see that apps are cut or stopped, and change nothing", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsStatus)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.appsTroubles)).toBe(AuthOrchestrationReadScope);
     for (const method of [
       WS_METHODS.appsHistory,
       WS_METHODS.appsClearHistory,
       WS_METHODS.appsCut,
       WS_METHODS.appsRestore,
+      WS_METHODS.appsDismissPause,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }
@@ -116,8 +118,20 @@ describe("RPC authorization scopes", () => {
   });
 
   it("lets who may only read watch a design, not change it", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.designSubscribe)).toBe(AuthOrchestrationReadScope);
-    expect(requiredScopeForRpcMethod(WS_METHODS.designApply)).toBe(AuthOrchestrationOperateScope);
+    for (const method of [
+      WS_METHODS.designSubscribe,
+      WS_METHODS.designVersions,
+      WS_METHODS.designReadVersion,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
+      WS_METHODS.designApply,
+      WS_METHODS.designRestoreVersion,
+      WS_METHODS.designCopyVersion,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
   });
 
   it("separates passive terminal observation from operations that can change a shell", () => {

@@ -11746,7 +11746,6 @@
   "011b1ef726fa9928": "Role cada parte para ler tudo.",
   "6c6e16b9488f8b91": "Role para ler tudo.",
   "66d7c8b47243bc61": ["Ir para a resposta citada: ", ["label"]],
-  "68022c0f55362724": ["Ir para a resposta a que esta responde: ", ["label"]],
   "f0dee97ffafeeb7d": ["Ver o texto citado do assistente: ", ["label"]],
   "df82478034ae69c6": "Editar comentário da citação",
   "5eeb203080dd342c": "Adicionar comentário à citação",
@@ -11767,7 +11766,6 @@
   "3c8a9de1773bb67a": "Descartar seu comentário?",
   "97585565390197f6": "Descartar",
   "abac141768d80661": "Continuar editando",
-  "4ba4497d44b69930": "Não foi possível abrir a resposta citada",
   "9589508432b3f913": "Clique na citação para tentar novamente.",
   "6d81f52fa8882a54": "O texto citado mudou",
   "e6314752a98ebf43": "Mostrando a resposta de origem. A citação salva não mudou.",
@@ -11902,8 +11900,6 @@
   "27462e1470f4846e": "Preparando a entrada de voz",
   "3711f35d0ee40449": "Ainda trazendo o contexto anexado para esta mensagem.",
   "1d6c2422201ab3f4": "Envie novamente quando o chip carregar.",
-  "62a79f2a27bb1017": ["Respondendo a ", ["titles"]],
-  "4735b9b3b4d00deb": "Respondendo a",
   "10f20fe7ed18a8e2": "Cancelar resposta",
   "c2ed9fa66ed5d5c6": ["Não foi possível obter o caminho de \"", ["name"], "\""],
   "b5971dabf86941ef": "Digite o caminho da pasta com @.",
@@ -13397,8 +13393,24 @@
   "2eb5dc55455e0d27": "(resposta vazia)",
   "afe99176d9110617": "Criar fork a partir desta resposta",
   "11fc20f20336b19a": "Responder a esta resposta",
+  "8976389b36d80ded": "Não foi possível abrir a mensagem citada",
+  "e57403cf31560e7d": "Sua resposta",
+  "12543a98dc52468b": ["Ir para a mensagem respondida: ", ["label"]],
+  "4cc673a4ac420643": "Esta mensagem não está mais aqui",
+  "a8695ec3c7bc6318": "De outra conversa",
+  "f4edc93b154d3800": "Joinha",
+  "dd1b83ddc99d5efb": "Coração",
+  "1d7af2c14e0022d7": "Festa",
+  "b7ce6f3b526cf561": "Risada",
+  "3a0acd923aa1781c": ["Reações: ", ["names"]],
+  "01ec35fdbea477db": "Não foi possível alterar a reação",
+  "f1abde33ed49fefd": "Alterar suas reações",
+  "c5b6a80a935c74f0": "Reagir a esta mensagem",
+  "936c4ae43772d524": "Responder a esta mensagem",
+  "2dd118c854e9771f": "Não foi possível carregar a mensagem citada",
+  "2715376094da8114": "A mensagem citada não está disponível",
+  "83dac6aba42c1aed": "Ela pode ter sido removida. Sua citação salva não mudou.",
   "f6958f38dc87c712": "Criar fork a partir desta resposta",
-  "72f8e14b1246d224": "Responder a esta resposta",
   "b4d65967585aebbc": ["Ir para a mensagem: ", ["text"]],
   "2e428efbedf8ca48": "Turno anterior",
   "97997b64983b4f64": "Próximo turno",
@@ -13772,12 +13784,7 @@
   "9148aa99d92e4736": "Falha ao reverter o estado da thread.",
   "c1432981b7df3abf": ["O provedor de ", ["model"], " não está disponível."],
   "bce2fc5cb332bb18": ["Falha ao enviar o anexo '", ["name"], "'."],
-  "bb01141792e41958": "Não foi possível carregar a resposta citada",
   "cc6576da11011395": "Carregue os turnos anteriores e clique na citação para tentar novamente. Sua citação salva não mudou.",
-  "19eaab0f8c742cb5": "A resposta citada não está disponível",
-  "908cb49cd4195300": "Ela pode ter sido removida. O texto selecionado continua salvo na sua citação.",
-  "93df0db4a795b0c2": "A citação não se refere a uma resposta do assistente",
-  "8b12cec191057d09": "O texto selecionado continua salvo na sua citação.",
   "0114626b2f60c7b9": ["Compacta automaticamente em cerca de ", ["tokens"], " tokens."],
   "6aa6204471bcf63b": "O contexto é compactado automaticamente quando necessário.",
   "599230b637e5b1a8": "Aguardando o servidor para poder enviar anexos de arquivo",
@@ -19195,6 +19202,100 @@
     "."
   ],
   "c543e53f7fef2e1e": "Desconectar o Composio?",
+  "66a51be3780f5d1c": "Seu plano do Composio ficou sem chamadas",
+  "aa5e71bf20f79910": ["Em pausa para todos os seus bots: ", ["apps"], "."],
+  "722e3d6916a24478": [
+    "Uma das suas conexões com ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }]
+  ],
+  "34b1be04beb93da8": [
+    "A conexão com ",
+    ["name"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }]
+  ],
+  "3edbd2a160e9a371": "Este dispositivo só pode ler. Reconecte em um dispositivo que possa gerenciar suas conexões.",
+  "e41d4e748075541f": ["Ver ", ["name"], " no Atelier"],
+  "f39a84c8b61c1985": "O que o próprio Yunoo conecta continua: Linear, GitHub e Jira não usam o Composio.",
+  "547786c0d7f32f82": "Seus apps voltam quando o plano tiver chamadas de novo: na próxima renovação ou se você mudar de plano. O Composio não informa a data.",
+  "b4ded5a71bee2ffa": "Eles mantêm o acesso para quando ela for reconectada.",
+  "b6f11f0648091a88": ["Visto em ", ["date"], "."],
+  "9bcc89f38250d9a2": "Está resolvido: não há mais nada a fazer.",
+  "f17e281f4b3b1f37": "Em pausa",
+  "ec506d1d8c1bd26b": [["names"], " e mais ", ["count"], " bots"],
+  "d011e408bb77e535": [["names"], " e mais ", ["count"], " apps"],
+  "a45dfb0cc13af038": "Nenhum bot a usa.",
+  "009bdf32d8180438": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot não pode mais usá-la."],
+        "many": [["count"], " bots não podem mais usá-la."],
+        "other": [["count"], " bots não podem mais usá-la."]
+      }
+    ]
+  ],
+  "38b27e8996779ccc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não pode mais usá-la."],
+        "many": [["names"], " não podem mais usá-la."],
+        "other": [["names"], " não podem mais usá-la."]
+      }
+    ]
+  ],
+  "acefeebf44bd9b54": "Entre com a mesma conta: seus bots mantêm o acesso.",
+  "f4facb3e0bee5f18": [
+    "A conexão ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    "."
+  ],
+  "2ee0d10c3bf78d0f": [
+    "A conexão de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    "."
+  ],
+  "e5182b7be38b299d": [
+    "A conexão ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    ", visto em ",
+    ["date"],
+    "."
+  ],
+  "655eed477c5f8434": [
+    "A conexão de ",
+    ["account"],
+    " ",
+    ["status", "select", { "expired": "expirou", "other": "parou" }],
+    ", visto em ",
+    ["date"],
+    "."
+  ],
+  "01c5c33cc5d2ea62": [
+    "Seu plano do Composio ficou sem chamadas: nenhum bot pode usar ",
+    ["name"],
+    " até que haja novas chamadas."
+  ],
+  "0fb71d7ccff07972": ["Reconectar ", { "i": 1, "v": "v" }],
+  "872628eeec497918": "Ver meu plano",
+  "0c98d6c806016be6": [
+    "Seu plano do Composio ficou sem chamadas. Em pausa até que haja novas chamadas: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "aa41fe26b76ada3e": [
+    "O Composio não aceita mais sua chave. Em pausa até que ela seja colocada de novo: ",
+    { "i": 1, "v": "v" },
+    "."
+  ],
+  "00375fb7283feb3f": "Colocar a chave de novo",
   "b4bd6f26f8ec8ed0": "Suas contas continuam no Composio: o Yunoo não as exclui. Com uma chave da mesma conta, cada bot recupera seus direitos.",
   "b792783fce6eeb0d": [
     { "i": 1, "v": "v" },

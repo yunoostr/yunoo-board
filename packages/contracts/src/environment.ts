@@ -251,8 +251,12 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   mcpServerAccess: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.history`, `apps.clearHistory`, `apps.status`, `apps.cut` and `apps.restore`. */
   appHistory: Schema.optionalKey(Schema.Boolean),
+  /** Answers `apps.troubles` and `apps.dismissPause`. */
+  appTroubles: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
   design: Schema.optionalKey(Schema.Boolean),
+  /** Keeps the versions of a design file, and answers `design.versions` and what goes with it. */
+  designVersions: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */
   appSignIn: Schema.optionalKey(Schema.Boolean),
   /** Keeps a bot's shape and the newer colors and accessories. Yunoo 0.8.0 does, unannounced. */
