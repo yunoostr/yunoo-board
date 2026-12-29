@@ -8,6 +8,9 @@ export const INK = "#121318";
 const WHITE = "#fff";
 const PEN_COLOR = "#23252d";
 const PEN_RING = "#f4c64a";
+/** A hairline, so the white edge shows on a white page, and a little depth. */
+const SHADOW =
+  "drop-shadow(0 0 0.5px rgb(18 19 24 / 55%)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 26%))";
 const HAND_NAMES = Object.keys(HANDS) as ReadonlyArray<Hand>;
 
 const COLOR = "var(--bot-hand)";
@@ -84,8 +87,8 @@ export function HandDrawing({
       aria-hidden
       width={1}
       height={1}
-      className="absolute top-0 left-0 overflow-visible drop-shadow-xs"
-      style={{ "--bot-hand": color } as CSSProperties}
+      className="absolute top-0 left-0 overflow-visible"
+      style={{ "--bot-hand": color, filter: animated ? SHADOW : undefined } as CSSProperties}
     >
       <g data-hand-pose transform={handTransform(HANDS[hand].tip)}>
         {isLight ? (

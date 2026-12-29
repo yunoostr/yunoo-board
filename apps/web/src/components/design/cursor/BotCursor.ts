@@ -119,7 +119,10 @@ export class BotCursor {
     if (target === null) return;
     this.spot = target;
     this.root.hidden = false;
-    if (isFirst) this.stand(target.from ?? target.at, target.from === undefined ? target.aside : 0);
+    if (isFirst) {
+      this.stand(target.from ?? target.at, target.from === undefined ? target.aside : 0);
+      this.place();
+    }
     const now = performance.now();
     // Late, it goes as fast as the gestures come, straight to the last one.
     const isLate = this.steps.length > 0;

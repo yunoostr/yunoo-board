@@ -70,7 +70,7 @@ const shownHands = () =>
     .filter(({ style }) => style.display !== "none")
     .map(({ dataset }) => dataset.hand);
 
-it("puts the hand on the bot's last element, keeps it there when zoomed, and leaves with the bot", async () => {
+it("puts the hand on the bot's last element, through zooms, until the bot leaves", async () => {
   await using screen = await render(canvas([bot("point", "a", 1)]));
   await expect.poll(() => distanceTo("a")).toBeLessThan(0.5);
 
@@ -90,4 +90,9 @@ it("puts the hand on the bot's last element, keeps it there when zoomed, and lea
 
   await screen.rerender(canvas([]));
   expect(cursor()).toBeNull();
+
+  // Opened on a view that stands still, nothing but the first gesture places the hand.
+  await screen.rerender(canvas([bot("point", "b", 5)]));
+  await expect.poll(() => cursor()?.hidden).toBe(false);
+  await expect.poll(() => distanceTo("b")).toBeLessThan(0.5);
 });

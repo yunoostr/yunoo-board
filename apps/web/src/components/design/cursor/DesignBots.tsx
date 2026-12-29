@@ -115,7 +115,7 @@ export function DesignBotsProvider({
   );
 }
 
-const MARK_SCALE = 20 / HAND_SIZE;
+const MARK_SCALE = 18 / HAND_SIZE;
 /** What a hand holds could not be read this small. */
 const markHand = (hand: Hand): Hand => (hand === "grab" || hand === "move" ? hand : "point");
 
@@ -140,7 +140,7 @@ export function DesignBotMarks({ elementId }: { readonly elementId: string }) {
             key={threadId}
             role="img"
             aria-label={gt`${{ name }} is at work here`}
-            className="relative size-5"
+            className="relative size-4.5"
           >
             <span
               className="absolute"
