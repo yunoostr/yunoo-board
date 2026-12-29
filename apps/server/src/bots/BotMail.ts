@@ -36,6 +36,8 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { isBotThreadNow } from "../protect/botTools.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as Bots from "./Bots.ts";
@@ -204,6 +206,7 @@ const make = Effect.gen(function* () {
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const random = yield* SecureRandom.SecureRandom;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   const replies = yield* Semaphore.make(1);
   const changes = yield* PubSub.unbounded<BotMailEvent>();
   // Counting a chain and storing its next message happen together, or two sends could both pass the limit.
@@ -326,6 +329,14 @@ const make = Effect.gen(function* () {
           : yield* threads.getThreadShell(target).pipe(Effect.mapError(failed));
       if (target === null || shell === null) {
         return yield* failed("the thread to reply to no longer exists");
+      }
+      // It lost its bot, or its agent was started before protection: it would read this as the owner.
+      if (
+        Option.isSome(botAccount) &&
+        (yield* botAccount.value.isOn) &&
+        !isBotThreadNow(shell, botAccount.value.runsAsOwner(target))
+      ) {
+        return yield* failed("protection is on, and the thread to reply to runs as the owner");
       }
       yield* threads
         .sendToThread({

@@ -1403,25 +1403,82 @@ describe("where a bot's new thread works under protection", () => {
     }),
   );
 
-  it.effect("has no model name the branch of what a bot wrote", () => {
-    const harness = protectedHarness(true);
-    return Effect.gen(function* () {
-      const launches = yield* ThreadLaunch.ThreadLaunchService;
-      const launched = yield* launches.launch({
-        ...launchInput({
-          command: "bot-asks-bot",
-          thread: "bot-asks-bot",
-          message: "Fix the parser",
-          workspace: { type: "worktree", baseRef: "main" },
-        }),
-        botId: BotId.make("bot-1"),
-        createdBy: "agent",
-        creationSource: "mcp",
+  it.effect.each([
+    { createdBy: "agent", creationSource: "mcp", named: 0 },
+    // A workflow's brief, and an issue given to a bot: a bot may have written either.
+    { createdBy: "system", creationSource: "server", named: 0 },
+    { createdBy: "user", creationSource: "server", named: 0 },
+    { createdBy: "user", creationSource: "web", named: 1 },
+  ] as const)(
+    "has a model name the branch of what the owner typed only ($createdBy, $creationSource)",
+    ({ named, ...origin }) => {
+      const harness = protectedHarness(true);
+      return Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const launched = yield* launches.launch({
+          ...launchInput({
+            command: "bot-asks-bot",
+            thread: "bot-asks-bot",
+            message: "Fix the parser",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+          botId: BotId.make("bot-1"),
+          ...origin,
+        });
+        yield* preparationSettled(launched.threadId);
+        assert.equal(harness.generateBranchName.mock.calls.length, named);
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
+
+  it.effect.each([
+    { createdBy: "agent", isOn: true, refused: true },
+    { createdBy: "agent", isOn: false, refused: false },
+    { createdBy: "user", isOn: true, refused: false },
+  ] as const)(
+    "retries a failed start of a thread that lost its bot (by $createdBy, protection $isOn)",
+    ({ createdBy, isOn, refused }) => {
+      const account = Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(isOn),
       });
-      yield* preparationSettled(launched.threadId);
-      assert.equal(harness.generateBranchName.mock.calls.length, 0);
-    }).pipe(Effect.provide(harness.layer));
-  });
+      const harness = makeHarness({ botAccount: account });
+      return Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        harness.createWorktree.mockReturnValueOnce(Effect.die("no space left"));
+        const { threadId, projection } = yield* launches.launch({
+          ...launchInput({
+            command: "bot-start",
+            thread: "bot-start",
+            message: "Fix the parser",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+          botId: BotId.make("bot-1"),
+          createdBy,
+        });
+        assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "failed");
+        yield* threads.dispatch({
+          type: "thread.bot.set",
+          commandId: CommandId.make("no-bot"),
+          threadId,
+          botId: null,
+        });
+        const retried = yield* launches
+          .retryPreparation({
+            commandId: CommandId.make("again"),
+            threadId,
+            runId: projection.runs[0]!.id,
+          })
+          .pipe(Effect.exit);
+        assert.equal(retried._tag, refused ? "Failure" : "Success");
+        if (refused) assert.include(String(retried), "would now run as you");
+      }).pipe(Effect.provide(Layer.provide(harness.layer, account)));
+    },
+  );
 });
 
 function scheduledTaskInput(id: string, targetProjectId: ProjectId) {

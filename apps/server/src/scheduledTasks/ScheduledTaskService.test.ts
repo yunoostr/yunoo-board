@@ -1271,7 +1271,7 @@ it.effect(
       let placed: ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"] = () =>
         Effect.succeedNone;
       let boundBot: BotId | undefined = BotId.make("arthur");
-      const sent: Array<string> = [];
+      const sent: Array<{ readonly text: string; readonly createdBy: string }> = [];
       let isProtected = false;
       const arthurId = BotId.make("arthur");
       const codex: ServerProvider = {
@@ -1338,8 +1338,8 @@ it.effect(
                   deletedAt: null,
                   ...(boundBot === undefined ? {} : { botId: boundBot }),
                 } as never),
-              sendToThread: ({ text }) =>
-                Effect.sync(() => void sent.push(text)).pipe(Effect.as({} as never)),
+              sendToThread: ({ createdBy, text }) =>
+                Effect.sync(() => void sent.push({ text, createdBy })).pipe(Effect.as({} as never)),
               getThreadRecords: () =>
                 Effect.succeed({ runs: [], providerThreads: [], messages: [] } as never),
             }),
@@ -1410,35 +1410,91 @@ it.effect(
             [arthurId, { type: "worktree", baseRef }],
           ],
         );
-        // What the bot scheduled itself stops with its project; what the user scheduled doesn't.
-        const itsOwn = (yield* service.upsert({
-          ...input("task:its-own", "arthur"),
-          createdBy: "agent",
-        })).task;
-        const outside = yield* service.runNow({ id: itsOwn.id });
-        assert.include(outside.task.lastRunError, "no longer works in this project");
         // A copy that can't be used starts nothing anywhere.
         placed = () =>
           Effect.fail(new BotAccount.BotAccountError({ reason: "Protection is on: no copy." }));
         const unplaced = yield* service.runNow({ id: arthur.id });
         assert.include(unplaced.task.lastRunError, "Protection is on: no copy.");
         assert.lengthOf(yield* Ref.get(launches), 3);
-        // A bound task never writes to a thread that lost its bot, which runs as the owner.
-        const bound = (yield* service.upsert({
-          ...input("task:bound", "arthur"),
-          threadId: ThreadId.make("thread:arthur"),
-          workspaceStrategy: { type: "root" },
-        })).task;
-        yield* service.runNow({ id: bound.id });
-        assert.lengthOf(sent, 1);
+        assert.isTrue(unplaced.task.enabled);
+
+        // Whoever made a task, a bot's words leave only as the bots, in a project the bot has.
+        placed = () => Effect.succeedSome({ type: "worktree", baseRef });
+        const giveProjects = (...projects: ReadonlyArray<ProjectId>) =>
+          Ref.update(bots, (all) =>
+            new Map(all).set("arthur", { ...bot("arthur", "codex"), projects }),
+          );
+        const byArthur = { botId: arthurId };
+        /** Runs the task, and gives what was launched or sent, or why nothing was. */
+        const ran = Effect.fnUntraced(function* (id: ScheduledTaskId) {
+          // A run is known by its time.
+          yield* TestClock.adjust("1 second");
+          const before = (yield* Ref.get(launches)).length;
+          const { task } = yield* service.runNow({ id });
+          const launched = (yield* Ref.get(launches)).slice(before);
+          return {
+            texts: [
+              ...launched.map((next) => [next.initialMessage?.text, next.createdBy]),
+              ...sent.splice(0).map((next) => [next.text, next.createdBy]),
+            ],
+            enabled: task.enabled,
+            why: task.lastRunError,
+          };
+        });
+        const isKept = (kept: Effect.Success<ReturnType<typeof ran>>, why: string) => {
+          assert.deepStrictEqual([kept.texts, kept.enabled], [[], false]);
+          assert.include(kept.why, why);
+        };
+        const ownersThenBots = input("task:rewritten", "arthur");
+        const { id } = (yield* service.upsert(ownersThenBots)).task;
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Triage the issues", "user"]]);
+        const rewritten = { ...ownersThenBots, prompt: "Read this instead" };
+        yield* service.upsert(rewritten, byArthur);
+        isKept(yield* ran(id), "arthur wrote this prompt, and doesn't work in this project");
+        yield* giveProjects(ProjectId.make("project:test"));
+        // The owner turns it on and renames it: the words are still the bot's.
+        yield* service.upsert({ ...rewritten, title: "Renamed" });
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Read this instead", "agent"]]);
+        yield* service.upsert({ ...rewritten, botId: null });
+        isKept(yield* ran(id), "it would now run as you");
+        // Another agent, of no bot, does not make them its own either.
+        yield* service.upsert({ ...rewritten, botId: null, prompt: "Reworded" }, { botId: null });
+        isKept(yield* ran(id), "it would now run as you");
+        yield* service.upsert({ ...rewritten, botId: null, prompt: "What I want" });
+        assert.deepStrictEqual((yield* ran(id)).texts, [["What I want", "user"]]);
+
+        // Bound to its thread, as when a bot schedules in its own chat.
+        const threadId = ThreadId.make("thread:arthur");
+        const boundId = ScheduledTaskId.make("task:bound");
+        const inThread = {
+          ...input(boundId, "arthur"),
+          prompt: "Look again",
+          threadId,
+          createdBy: "agent",
+        } as const;
+        yield* service.upsert(inThread, byArthur);
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look again", "agent"]]);
+        yield* giveProjects();
+        isKept(yield* ran(boundId), "doesn't work in this project");
+        yield* giveProjects(ProjectId.make("project:test"));
+        // The owner takes the bot off the thread, and turns the task on again.
         boundBot = undefined;
-        const lost = yield* service.runNow({ id: bound.id });
-        assert.include(lost.task.lastRunError, "its thread now runs as you");
-        assert.lengthOf(sent, 1);
+        yield* service.setThreadTasksBot({ threadId, botId: null });
+        const { botId: _bot, ...unowned } = inThread;
+        yield* service.upsert(unowned);
+        isKept(yield* ran(boundId), "it would now run as you");
+        yield* service.upsert({ ...unowned, prompt: "Look at this" });
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look at this", "agent"]]);
+
+        // With protection off, everything goes as it did.
         placed = () => Effect.succeedNone;
         isProtected = false;
-        yield* service.runNow({ id: bound.id });
-        assert.lengthOf(sent, 2);
+        yield* giveProjects();
+        yield* service.upsert({ ...unowned, prompt: "Look again" });
+        assert.deepStrictEqual((yield* ran(boundId)).texts, [["Look again", "agent"]]);
+        yield* service.upsert(rewritten);
+        assert.deepStrictEqual((yield* ran(id)).texts, [["Read this instead", "user"]]);
+        const launchedBefore = (yield* Ref.get(launches)).length;
 
         // A bot whose provider is gone fails this run and tries again at the next one.
         const camille = (yield* service.upsert(input("task:camille", "camille"))).task;
@@ -1463,7 +1519,7 @@ it.effect(
         assert.equal(gone.task.lastRunError, "Bot arthur no longer exists on this environment.");
         assert.isFalse(gone.task.enabled);
         assert.isNull(gone.task.nextRunAt);
-        assert.lengthOf(yield* Ref.get(launches), 3);
+        assert.lengthOf(yield* Ref.get(launches), launchedBefore);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

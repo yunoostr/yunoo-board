@@ -3029,7 +3029,7 @@ const make = Effect.gen(function* () {
           ...(commandId === undefined ? {} : { commandId }),
           ...(replayed?.settingsStamp === undefined ? {} : { basedOn: replayed.settingsStamp }),
         };
-        return yield* scheduledTasks.upsert(upsertInput);
+        return yield* scheduledTasks.upsert(upsertInput, { botId: botId ?? null });
       });
       const { task } = yield* save.pipe(savedOnLatest("Could not schedule task"));
       return scheduledTaskSummary(task);
@@ -3146,7 +3146,7 @@ const make = Effect.gen(function* () {
             creationSource: existing.creationSource,
             ...(existing.settingsStamp === undefined ? {} : { basedOn: existing.settingsStamp }),
           };
-          return yield* scheduledTasks.upsert(upsertInput);
+          return yield* scheduledTasks.upsert(upsertInput, { botId: bot?.botId ?? null });
         });
         const { task } = yield* save.pipe(savedOnLatest("Could not update scheduled task"));
         return scheduledTaskSummary(task);

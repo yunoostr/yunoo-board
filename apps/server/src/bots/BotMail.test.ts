@@ -99,7 +99,8 @@ const harness = (
   const protection: {
     answer: ReturnType<ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"]>;
     asked: Array<unknown>;
-  } = { answer: Effect.succeedNone, asked: [] };
+    isOn: boolean;
+  } = { answer: Effect.succeedNone, asked: [], isOn: false };
   const services = Layer.mergeAll(
     Layer.mock(Bots.Bots)({
       list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),
@@ -163,6 +164,13 @@ const harness = (
     }),
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
     SecureRandom.layerWebCrypto,
+    Layer.mock(BotAccount.BotAccount)({
+      bound: () => false,
+      runsAsOwner: () => false,
+      release: () => {},
+      launch: () => undefined,
+      isOn: Effect.sync(() => protection.isOn),
+    }),
   );
   /** A new BotMail on the same store, as after a restart. */
   const boot = Layer.build(BotMail.layer).pipe(
@@ -247,6 +255,26 @@ it.effect("opens a task at the recipient for a handoff and a question", () => {
     assert.equal(asked.message.toThreadId, "task:2");
     assert.include(test.launches[1]?.initialMessage?.text, "Question from Arthur");
     assert.isEmpty(test.sends);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("under protection an answer waits while the thread that asked has no bot", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const task = (yield* mail.send(handoff)).message.toThreadId!;
+    test.protection.isOn = true;
+    test.botOf.delete(arthurThread);
+    // The task ends: its last words are the answer.
+    test.lastAnswer.set(task, "All good");
+    test.latestRun.set(task, "completed");
+    yield* mail.handle(runCompleted(task)).pipe(Effect.exit);
+    yield* (yield* test.boot).catchUp;
+    assert.isEmpty(test.sends);
+    test.botOf.set(arthurThread, arthur.id);
+    yield* (yield* test.boot).catchUp;
+    assert.lengthOf(test.sends, 1);
+    assert.include(test.sends[0]?.text, "All good");
   }).pipe(Effect.provide(test.layer));
 });
 

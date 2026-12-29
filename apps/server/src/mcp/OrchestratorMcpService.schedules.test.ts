@@ -16,6 +16,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Automations from "../automations/Automations.ts";
 import * as BotMail from "../bots/BotMail.ts";
@@ -653,6 +654,47 @@ describe("scheduled task tools of a bot under protection", () => {
       const task = Option.getOrThrow(yield* storedTask(created.scheduledTaskId));
       expect(task.workspaceStrategy).toEqual({ type: "worktree", baseRef: "release" });
       expect([task.botId, task.threadId]).toEqual(["arthur", null]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a prompt a bot writes is noted as that bot's, at creation and at a change", () =>
+    Effect.gen(function* () {
+      const inItself = { prompt: "Look again", schedule: hourly };
+      const { scheduledTaskId } = yield* withProtection((mcp) =>
+        mcp.scheduleTask(arthur, inItself),
+      );
+      // A thread opened from a bot's work writes for that bot too.
+      yield* withProtection((mcp) =>
+        mcp.scheduleTask(inThread("from-arthur"), { ...inItself, prompt: "For Arthur" }),
+      );
+      const owners = yield* seed({ title: "The owner's", botId: "arthur" });
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: owners, title: "Renamed" }),
+      );
+      const written = SqlClient.SqlClient.pipe(
+        Effect.flatMap(
+          (sql) =>
+            sql<{ readonly prompt: string }>`
+              SELECT prompt, bot_id AS bot FROM automation_bot_prompts ORDER BY prompt
+            `,
+        ),
+      );
+      const both = [
+        { prompt: "For Arthur", bot: "arthur" },
+        { prompt: "Look again", bot: "arthur" },
+      ];
+      expect(yield* written).toEqual(both);
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: owners, prompt: "Another" }),
+      );
+      yield* withProtection((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId, prompt: "Once more" }),
+      );
+      expect(yield* written).toEqual([
+        { prompt: "Another", bot: "arthur" },
+        ...both,
+        { prompt: "Once more", bot: "arthur" },
+      ]);
     }).pipe(Effect.provide(layer)),
   );
 

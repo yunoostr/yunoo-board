@@ -4,6 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
   type ManagedPolicyDocument,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ScheduledTaskUpsertInput,
@@ -22,6 +23,7 @@ import * as Tracer from "effect/Tracer";
 
 import { secretMask } from "@yunoo/shared/secretMask";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as LogMask from "../observability/LogMask.ts";
@@ -103,7 +105,10 @@ const withService = <A, E>(
     readonly frameGate?: {
       readonly started: Deferred.Deferred<void>;
       readonly release: Deferred.Deferred<void>;
+      /** Prompts filled in before the one it holds. */
+      after?: number;
     };
+    readonly isProtected?: true;
     readonly completedLaunches?: Set<string>;
     readonly failLaunches?: {
       remaining: number;
@@ -136,7 +141,9 @@ const withService = <A, E>(
                 randomBytes: (size: number) =>
                   Effect.suspend(() => {
                     if (size === 6) options.onFrame?.();
-                    return size === 6 && options.frameGate !== undefined
+                    return size === 6 &&
+                      options.frameGate !== undefined &&
+                      (options.frameGate.after = (options.frameGate.after ?? 0) - 1) < 0
                       ? Deferred.succeed(options.frameGate.started, undefined).pipe(
                           Effect.andThen(Deferred.await(options.frameGate.release)),
                           Effect.andThen(crypto.randomBytes(size)),
@@ -186,6 +193,13 @@ const withService = <A, E>(
         isScratchProject: () => Effect.succeed(false),
       }),
       Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(options.isProtected === true),
+      }),
       Layer.mock(SecretRequests.SecretRequests)({
         consume: ({ ref }) => {
           const value = secretsByRef.get(ref);
@@ -934,6 +948,33 @@ it.effect("a call under way while its task is deleted hears it is unknown", () =
           assert.equal(yield* Queue.size(launches), 0);
         }),
       { frameGate: { started, release } },
+    );
+  }),
+);
+
+it.effect("a call filled in from a bot's prompt stays the bot's, whatever is saved meanwhile", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    yield* withService(
+      ({ service, launches }) =>
+        Effect.gen(function* () {
+          const input = yield* webhookTaskInput();
+          const { task } = yield* service.upsert(input, { botId: BotId.make("arthur") });
+          const ended = yield* Effect.forkChild(
+            waitForSpan(
+              service.triggerWebhook(requestFor(task)),
+              "ScheduledTaskService.runWebhookDelivery",
+            ),
+          );
+          yield* Deferred.await(started);
+          yield* service.upsert({ ...input, prompt: "The owner's words" });
+          yield* Deferred.succeed(release, undefined);
+          yield* Fiber.join(ended);
+          assert.equal(yield* Queue.size(launches), 0);
+          assert.include((yield* service.list()).tasks[0]!.lastRunError, "a bot wrote this prompt");
+        }),
+      { frameGate: { started, release, after: 1 }, isProtected: true },
     );
   }),
 );

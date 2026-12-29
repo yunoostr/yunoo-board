@@ -117,6 +117,7 @@ import { MCP_APP_OUTPUT_KEY } from "@yunoo/shared/mcpApp";
 import { normalizeProjectPathForComparison } from "@yunoo/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@yunoo/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
+import { isBotThread } from "../protect/botTools.ts";
 import { DELEGATED_TASK_MESSAGE_CONDITION } from "./delegatedTaskMessage.ts";
 import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
@@ -237,7 +238,10 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "updatedAt"
   | "limitRecovery"
   | "snoozedUntil"
->;
+> & {
+  /** Its last run was a bot's, and the thread has no bot any more. */
+  readonly lostItsBot?: true;
+};
 
 export type ProjectionThreadPullRequests = Pick<
   OrchestrationV2AppThread,
@@ -6267,6 +6271,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           candidates.push({
             id: thread.id,
             status: "failed",
+            ...(thread.botSwitchFrom != null && !isBotThread(thread)
+              ? { lostItsBot: true as const }
+              : {}),
             lastErrorClass: summary.lastErrorClass,
             usageLimitResetAt: summary.usageLimitResetAt,
             latestRunId: RunId.make(row.run_id),

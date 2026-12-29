@@ -185,21 +185,24 @@ const fire = Effect.gen(function* () {
   const id = ScheduledTaskId.make("trial-task");
   const saved = (yield* tasks.list()).tasks.some((task) => task.id === id);
   if (!saved)
-    yield* tasks.upsert({
-      id,
-      title: "Sort",
-      prompt: "Sort the issues.",
-      enabled: true,
-      schedule: { type: "interval", everyMs: 86_400_000 },
-      projectId,
-      threadId: null,
-      workspaceStrategy: { type: "worktree", baseRef: "main" },
-      modelSelection: model,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      botId: gojo.id,
-      createdBy: "agent",
-    });
+    yield* tasks.upsert(
+      {
+        id,
+        title: "Sort",
+        prompt: "Sort the issues.",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 86_400_000 },
+        projectId,
+        threadId: null,
+        workspaceStrategy: { type: "worktree", baseRef: "main" },
+        modelSelection: model,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        botId: gojo.id,
+        createdBy: "agent",
+      },
+      { botId: gojo.id },
+    );
   const { task, threadId } = yield* tasks.runNow({ id });
   if (threadId === null) return `failed: ${task.lastRunError}`;
   return (yield* opened(saved ? "saved-before" : "saved-now", threadId)).line;

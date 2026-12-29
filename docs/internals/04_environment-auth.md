@@ -248,12 +248,16 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   commit of that copy: a child or a bot written to goes on from its parent's commit. It refuses
   rather than guess: a remote branch, an existing worktree, a project that isn't one Git repository
   (so a main chat, which has none, names a project). `protectedPlacement` adds that a bot opens
-  threads only in its own projects. A scheduled task asks both again each time it runs, so
-  protection turned on or off since, a project taken from the bot or a thread that lost its bot
-  never starts it under the wrong account. A task that opens a new thread runs with the bot's own
+  threads only in its own projects. A scheduled task asks again where it works each time it runs.
+  What counts then is who wrote its prompt, not who made the task or which bot it has now
+  (`automation_bot_prompts`, one row per prompt a bot wrote, set with the save): a bot's words leave
+  only for a bot's thread, in a project the bot that wrote them still has, or the task is paused and
+  says why. Only the owner's own rewriting makes a prompt theirs. The same goes for what else leaves
+  later: a call that waited, a failed start tried again, an answer between bots and the resume after
+  a usage limit never go on as the owner in a thread that lost its bot. A task that opens a new thread runs with the bot's own
   rights and no word of who asked, so a thread working for another bot, or with fewer tools than its
-  bot, schedules only in itself. No model names the branch or title of what a bot wrote, as it would
-  run under the owner's account.
+  bot, schedules only in itself. A model names a protected bot's branch only from what
+  the owner typed, as that model runs under the owner's account.
 - **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
   `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
   work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`, keyed by the

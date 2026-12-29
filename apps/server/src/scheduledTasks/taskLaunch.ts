@@ -1,6 +1,7 @@
 // How a scheduled task sends its prompt: to the thread it is bound to, or to a new one. A task of
 // the scheduler and a step of an automation both go through here, so they land the same way.
 import {
+  type BotId,
   type CommandId,
   type MessageId,
   type ProjectId,
@@ -27,6 +28,15 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 /** Every later run of a task whose bot is gone fails the same way, so the task is paused. */
 export class ScheduledTaskBotGoneError extends Schema.TaggedError<ScheduledTaskBotGoneError>()(
   "ScheduledTaskBotGoneError",
+  { message: Schema.String },
+) {}
+
+/**
+ * Under protection, what a bot wrote could only leave as the owner, or for a project that is no
+ * longer the bot's: the task is paused until its owner decides.
+ */
+export class ScheduledTaskKeptBackError extends Schema.TaggedError<ScheduledTaskKeptBackError>()(
+  "ScheduledTaskKeptBackError",
   { message: Schema.String },
 ) {}
 
@@ -69,6 +79,8 @@ export interface TaskToSend extends Pick<
   | "creationSource"
 > {
   readonly threadMode: ScheduledTaskThreadMode;
+  /** The bot that wrote the prompt; null when a person did. */
+  readonly writtenBy: BotId | null;
 }
 
 export const make = Effect.gen(function* () {
@@ -130,11 +142,6 @@ export const make = Effect.gen(function* () {
     const place = (workspaceStrategy?: ScheduledTask["workspaceStrategy"]) =>
       threadLaunch.botsWorkspace({ projectId: task.projectId, workspaceStrategy });
     const placed = yield* place(resolved.workspaceStrategy).pipe(Effect.catch(() => place()));
-    if (Option.isSome(placed) && task.createdBy === "agent" && !Bots.worksIn(bot, task.projectId)) {
-      return yield* new BotAccount.BotAccountError({
-        reason: `Protection is on: ${bot.name} scheduled this itself, and no longer works in this project. Add the project to ${bot.name}'s, or delete the task.`,
-      });
-    }
     return {
       ...resolved,
       workspaceStrategy: Option.isSome(placed)
@@ -142,6 +149,54 @@ export const make = Effect.gen(function* () {
         : yield* resolveWorkspaceStrategy(task.projectId, resolved.workspaceStrategy),
       botId,
     };
+  });
+
+  /**
+   * What counts under protection is who wrote the prompt, not who made the task or which bot it is
+   * given to now: a bot's words leave only as the bots, in a project that bot still has.
+   */
+  const requireAsBots = Effect.fn("taskLaunch.requireAsBots")(function* (
+    task: TaskToSend,
+    writtenBy: BotId,
+  ) {
+    const keptBack = (reason: string) =>
+      new ScheduledTaskKeptBackError({ message: `Protection is on: ${reason}` });
+    const bound =
+      task.threadId === null ? null : yield* threadManagement.getThreadShell(task.threadId);
+    // Sending to a thread that is gone fails by itself.
+    if (task.threadId !== null && bound === null) return;
+    if (bound !== null && Option.isSome(account) && account.value.runsAsOwner(bound.id)) {
+      return yield* new BotAccount.BotAccountError({
+        reason:
+          "Protection is on, and this thread's agent was started before it: it still runs as you. The task goes on once that session has ended.",
+      });
+    }
+    if (bound === null ? task.botId === undefined : !isBotThread(bound)) {
+      return yield* keptBack(
+        "a bot wrote this prompt, and it would now run as you. Give its thread or the task a bot again, or rewrite the prompt yourself.",
+      );
+    }
+    const writer = Option.isNone(bots)
+      ? null
+      : yield* bots.value
+          .get(writtenBy)
+          .pipe(Effect.catchTags({ BotNotFoundError: () => Effect.succeed(null) }));
+    if (writer === null) {
+      return yield* keptBack(
+        "the bot that wrote this prompt no longer exists. Rewrite the prompt yourself, or delete the task.",
+      );
+    }
+    const projectId = bound?.projectId ?? task.projectId;
+    if (
+      Bots.worksIn(writer, projectId) ||
+      // A bot's main chat is in no project.
+      (bound !== null && (yield* managedFolders.isScratchProject(projectId)))
+    ) {
+      return;
+    }
+    return yield* keptBack(
+      `${writer.name} wrote this prompt, and doesn't work in this project. Add the project to ${writer.name}'s, or rewrite the prompt yourself.`,
+    );
   });
 
   /**
@@ -154,13 +209,25 @@ export const make = Effect.gen(function* () {
     bind: (threadId: ThreadId) => Effect.Effect<void, never, R>,
   ) {
     const { commandId, messageId } = ids;
+    const { writtenBy } = task;
+    const asBots =
+      writtenBy !== null && Option.isSome(account) && (yield* account.value.isOn)
+        ? requireAsBots(task, writtenBy)
+        : null;
+    // Whoever made the task, a bot's words are an agent's: no model of the owner's reads them.
+    const createdBy = asBots === null ? task.createdBy : "agent";
+    if (asBots !== null) yield* asBots;
     // A bound thread can move to another project (No project to a project) while
     // this fires. Follow it; one move needs at most two retries. Same ids replay safely.
     const sendBound = (
       threadId: ThreadId,
       projectId: ProjectId,
       retries: number,
-    ): ReturnType<typeof threadManagement.sendToThread> =>
+    ): Effect.Effect<
+      Effect.Success<ReturnType<typeof threadManagement.sendToThread>>,
+      | Effect.Error<ReturnType<typeof threadManagement.sendToThread>>
+      | Effect.Error<ReturnType<typeof requireAsBots>>
+    > =>
       threadManagement
         .sendToThread({
           projectId,
@@ -172,7 +239,7 @@ export const make = Effect.gen(function* () {
           attachments: [],
           mode: "queue",
           ...(task.threadMode === "fresh_session" ? { freshContext: true } : {}),
-          createdBy: task.createdBy,
+          createdBy,
           creationSource: task.creationSource,
         })
         .pipe(
@@ -185,22 +252,15 @@ export const make = Effect.gen(function* () {
                     Effect.flatMap((shell) =>
                       shell === null || shell.projectId === projectId
                         ? Effect.fail(error)
-                        : sendBound(threadId, shell.projectId, retries - 1),
+                        : Effect.andThen(
+                            asBots ?? Effect.void,
+                            sendBound(threadId, shell.projectId, retries - 1),
+                          ),
                     ),
                   ),
           }),
         );
     if (task.threadId !== null) {
-      // A bot's prompt never lands in a thread that runs as the owner.
-      if (task.botId !== undefined && Option.isSome(account) && (yield* account.value.isOn)) {
-        const bound = yield* threadManagement.getThreadShell(task.threadId);
-        if (bound !== null && !isBotThread(bound)) {
-          return yield* new BotAccount.BotAccountError({
-            reason:
-              "Protection is on: this automation is a bot's, and its thread now runs as you. Give the thread its bot back, or choose where the automation runs.",
-          });
-        }
-      }
       // The stored selection only seeds fresh threads. A bound run
       // follows the thread's current provider, so it passes none.
       yield* sendBound(task.threadId, task.projectId, 2);
@@ -220,7 +280,7 @@ export const make = Effect.gen(function* () {
         text: task.prompt,
         attachments: [],
       },
-      createdBy: task.createdBy,
+      createdBy,
       creationSource: task.creationSource,
     });
     if (task.threadMode !== "new_thread") yield* bind(threadId);

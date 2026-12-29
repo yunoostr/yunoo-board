@@ -155,6 +155,8 @@ type PreparationInput = Pick<
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
   readonly askedByAgent?: { readonly threadId: ThreadId | undefined };
+  /** Set when the first message is not one the owner typed: a bot may have written what it says. */
+  readonly notTyped?: true;
   /** Set when the queue started this run, which outlives a stop of the server. */
   readonly startsQueuedThread?: true;
 };
@@ -434,14 +436,24 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const askedBy = (
+    from: {
+      readonly createdBy: OrchestrationV2Actor;
+      readonly creationSource: OrchestrationV2CreationSource;
+    },
+    senderThreadId: ThreadId | undefined,
+  ): Pick<PreparationInput, "askedByAgent" | "notTyped"> => ({
+    ...(from.createdBy === "agent" ? { askedByAgent: { threadId: senderThreadId } } : {}),
+    // The server's own messages quote issues and briefs, which bots write too.
+    ...(from.createdBy === "user" && from.creationSource !== "server"
+      ? {}
+      : { notTyped: true as const }),
+  });
   // Who sent a run's message asked for the run; preparing it again asks for the same run.
-  const askedByAgent = (
-    thread: Pick<OrchestrationV2ThreadProjection["thread"], "createdBy">,
+  const askedByMessage = (
+    thread: Pick<OrchestrationV2ThreadProjection["thread"], "createdBy" | "creationSource">,
     message: OrchestrationV2ThreadProjection["messages"][number] | undefined,
-  ): Pick<PreparationInput, "askedByAgent"> =>
-    (message?.createdBy ?? thread.createdBy) === "agent"
-      ? { askedByAgent: { threadId: message?.senderThreadId } }
-      : {};
+  ) => askedBy(message ?? thread, message?.senderThreadId);
 
   const recordBranchRenameFailure = Effect.fn("ThreadLaunchService.recordBranchRenameFailure")(
     function* (threadId: ThreadId, runId: RunId, branch: string, cause: Cause.Cause<unknown>) {
@@ -939,7 +951,7 @@ const make = Effect.gen(function* () {
           : null;
       // The agent waits for this LLM call; start it now so it overlaps fetch, checkout and setup.
       // A name for what a bot wrote would have a model read it under the owner's account.
-      const namedByModel = Option.isNone(bots) || input.askedByAgent === undefined;
+      const namedByModel = Option.isNone(bots) || input.notTyped === undefined;
       const branchName =
         namedByModel &&
         reused === undefined &&
@@ -1989,12 +2001,10 @@ const make = Effect.gen(function* () {
                       messageIds: [acceptedRun.userMessageId],
                     })
                     .pipe(Effect.mapError(mapError(input, "update-thread", threadId)))).messages;
-            const askedBy =
+            const asked =
               current === null || acceptedRun === undefined || acceptedMessages === null
-                ? input.createdBy === "agent"
-                  ? { askedByAgent: { threadId: input.initialMessage?.senderThreadId } }
-                  : {}
-                : askedByAgent(
+                ? askedBy(input, input.initialMessage?.senderThreadId)
+                : askedByMessage(
                     current.thread,
                     acceptedMessages.find((message) => message.id === acceptedRun.userMessageId),
                   );
@@ -2007,7 +2017,7 @@ const make = Effect.gen(function* () {
               {
                 ...preparation,
                 commandId,
-                ...askedBy,
+                ...asked,
                 workspaceStrategy: preparationStrategy,
                 ...(committedThread.linkOrigin === undefined
                   ? {}
@@ -2126,7 +2136,7 @@ const make = Effect.gen(function* () {
         modelSelection: run.modelSelection,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
-        ...askedByAgent(thread, message),
+        ...askedByMessage(thread, message),
         ...(reuse === null ? {} : { reusedWorktree: reuse.reusedWorktree }),
         ...(run.queueStart === undefined ? {} : { startsQueuedThread: true as const }),
         ...(message === undefined
