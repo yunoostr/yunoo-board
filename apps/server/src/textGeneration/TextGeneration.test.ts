@@ -1,0 +1,279 @@
+import { expect, it } from "@effect/vitest";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ModelSelection,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+  type ServerSettings as ServerSettingsValue,
+  TextGenerationError,
+} from "@yunoo/contracts";
+import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
+import type { DeepPartial } from "@yunoo/shared/Struct";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
+
+import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
+import * as TextGeneration from "./TextGeneration.ts";
+import * as TextGenerators from "./TextGenerators.ts";
+
+const codex = ProviderInstanceId.make("codex");
+const claude = ProviderInstanceId.make("claudeAgent");
+const omp = ProviderInstanceId.make("omp");
+const projectId = ProjectId.make("project-a");
+const ompEnabled = { [omp]: { driver: ProviderDriverKind.make("omp"), enabled: true } };
+const claudeHaiku = { instanceId: claude, model: "claude-haiku-5-5" };
+const ompHaiku = { instanceId: omp, model: "anthropic/claude-haiku-5-5" };
+
+type State = "ready" | "missing" | "signed out" | "first check";
+
+const snapshotFor = (
+  instanceId: ProviderInstanceId,
+  state: State,
+  models: ReadonlyArray<string>,
+): ServerProvider => ({
+  instanceId,
+  driver: ProviderDriverKind.make(instanceId),
+  enabled: true,
+  installed: state === "ready" || state === "signed out",
+  status: state === "ready" ? "ready" : state === "first check" ? "warning" : "error",
+  auth: { status: state === "signed out" ? "unauthenticated" : "unknown" },
+  version: null,
+  checkedAt: "1970-01-01T00:00:00Z",
+  models: models.map((slug) => ({ slug, name: slug, isCustom: false, capabilities: null })),
+  slashCommands: [],
+  skills: [],
+});
+
+/** Codex is never on the machine; the others are as given, and a "first check" ends ready. */
+const setup = Effect.fn("setup")(function* (input: {
+  readonly claude?: State;
+  readonly omp?: State;
+  readonly ompModels?: ReadonlyArray<string>;
+  readonly settings?: DeepPartial<ServerSettingsValue>;
+}) {
+  const calls: ModelSelection[] = [];
+  const instance = (
+    instanceId: ProviderInstanceId,
+    state: State,
+    models: ReadonlyArray<string>,
+  ) => {
+    let current = snapshotFor(instanceId, state, state === "first check" ? [] : models);
+    const answer = (selection: ModelSelection) =>
+      Effect.sync(() => calls.push(selection)).pipe(
+        Effect.andThen(
+          state === "missing"
+            ? Effect.fail(
+                new TextGenerationError({
+                  operation: "test",
+                  detail: `${instanceId} is required but not available on PATH.`,
+                  cause: PlatformError.systemError({
+                    _tag: "NotFound",
+                    module: "ChildProcess",
+                    method: "spawn",
+                  }),
+                }),
+              )
+            : state === "signed out"
+              ? Effect.fail(
+                  new TextGenerationError({ operation: "test", detail: "Please sign in." }),
+                )
+              : Effect.void,
+        ),
+      );
+    return {
+      instanceId,
+      driverKind: current.driver,
+      continuationIdentity: { driverKind: current.driver, continuationKey: instanceId },
+      displayName: undefined,
+      enabled: true,
+      snapshot: {
+        getSnapshot: Effect.sync(() => current),
+        isAwaitingFirstCheck: Effect.sync(() => current.status === "warning"),
+        refresh: Effect.sync(() => (current = snapshotFor(instanceId, "ready", models))),
+      } as ProviderInstance["snapshot"],
+      orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+      textGeneration: TextGeneration.TextGeneration.of({
+        generatePrContent: (request) =>
+          answer(request.modelSelection).pipe(Effect.as({ title: "Title", body: "" })),
+        generateReviewGuide: () => Effect.die("unused"),
+        generateTranscriptionPostProcessing: () => Effect.die("unused"),
+        generateCommitMessage: (request) =>
+          answer(request.modelSelection).pipe(Effect.as({ subject: "Subject", body: "" })),
+        generateBranchName: (request) =>
+          answer(request.modelSelection).pipe(Effect.as({ branch: "generated" })),
+        generateThreadTitle: (request) =>
+          answer(request.modelSelection).pipe(Effect.as({ title: "Generated" })),
+      }),
+    } satisfies ProviderInstance;
+  };
+  const instances = [
+    instance(codex, "missing", []),
+    ...(input.claude === undefined ? [] : [instance(claude, input.claude, [claudeHaiku.model])]),
+    ...(input.omp === undefined
+      ? []
+      : [
+          instance(
+            omp,
+            input.omp,
+            input.ompModels ?? ["default", "anthropic/claude-opus-5-6", ompHaiku.model],
+          ),
+        ]),
+  ];
+  const service = yield* TextGeneration.make.pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+          listInstances: Effect.succeed(instances),
+          getInstance: (id) =>
+            Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
+        }),
+        ServerSettings.layerTest(input.settings ?? {}),
+        Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
+        Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+          resolveLink: () => Effect.die("unused"),
+        }),
+        ProviderInstallationGate.layer,
+      ),
+    ),
+  );
+  /** The provider that wrote the text; Codex may be tried first while its check is pending. */
+  const writers = () => calls.filter((selection) => selection.instanceId !== codex);
+  return { service, calls, writers };
+});
+
+const branchName = {
+  cwd: "/tmp",
+  message: "Fix the login redirect",
+  modelSelection: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+  projectId,
+};
+
+it.effect("writes with Claude's light model when only Claude is installed", () =>
+  Effect.gen(function* () {
+    const { service, writers } = yield* setup({ claude: "ready" });
+    yield* service.generateBranchName(branchName);
+    expect(writers()).toEqual([claudeHaiku]);
+  }),
+);
+
+it.effect("writes with a light OhMyPi model when only OhMyPi is installed", () =>
+  Effect.gen(function* () {
+    const { service, writers } = yield* setup({
+      claude: "missing",
+      omp: "ready",
+      settings: { providerInstances: ompEnabled },
+    });
+    yield* service.generateBranchName(branchName);
+    yield* service.generateThreadTitle({ ...branchName, linkedContext: "" });
+    yield* service.generateCommitMessage({
+      ...branchName,
+      branch: null,
+      stagedSummary: "",
+      stagedPatch: "",
+    });
+    expect(writers()).toEqual([ompHaiku, ompHaiku, ompHaiku]);
+  }),
+);
+
+it.effect.each([
+  { name: "the thread's OhMyPi", thread: omp, serverDefault: claude, writer: ompHaiku },
+  { name: "the thread's Claude", thread: claude, serverDefault: omp, writer: claudeHaiku },
+  { name: "the server's default", thread: undefined, serverDefault: omp, writer: ompHaiku },
+  {
+    name: "the server's default for a Codex thread",
+    thread: codex,
+    serverDefault: omp,
+    writer: ompHaiku,
+  },
+])("with Claude and OhMyPi installed, writes with $name", ({ thread, serverDefault, writer }) =>
+  Effect.gen(function* () {
+    for (const codexEnabled of [true, false]) {
+      const settings = {
+        providerInstances: {
+          ...ompEnabled,
+          [codex]: { driver: ProviderDriverKind.make("codex"), enabled: codexEnabled },
+        },
+        defaultModelSelection: { instanceId: serverDefault, model: "large-model" },
+      };
+      const { service, writers } = yield* setup({ claude: "ready", omp: "ready", settings });
+      yield* service.generateBranchName({
+        ...branchName,
+        // With Codex turned off, the settings already name Claude.
+        modelSelection: codexEnabled ? branchName.modelSelection : claudeHaiku,
+        threadInstanceId: thread,
+      });
+      expect(writers()).toEqual([writer]);
+    }
+  }),
+);
+
+it.effect.each(["claude", "omp"] as const)(
+  "waits for the first check of %s after a server start",
+  (provider) =>
+    Effect.gen(function* () {
+      const { service, writers } = yield* setup({
+        [provider]: "first check",
+        settings: { providerInstances: ompEnabled },
+      });
+      yield* service.generateBranchName(branchName);
+      expect(writers()).toEqual([provider === "claude" ? claudeHaiku : ompHaiku]);
+    }),
+);
+
+it.effect.each([
+  { name: "nothing else is installed", input: {} },
+  { name: "Claude is signed out", input: { claude: "signed out" } },
+  // OhMyPi's own default can be a large model, so it is never used unasked.
+  {
+    name: "OhMyPi lists no light model",
+    input: { omp: "ready", ompModels: ["default", "anthropic/claude-opus-5-6"] },
+  },
+] as const)("says that no provider is ready when $name", ({ input }) =>
+  Effect.gen(function* () {
+    const { service, writers } = yield* setup({
+      ...input,
+      settings: { providerInstances: ompEnabled },
+    });
+    const error = yield* Effect.flip(service.generateBranchName(branchName));
+    expect(error.noProviderReady).toBe(true);
+    expect(error.detail).not.toContain("codex");
+    expect(writers()).toEqual([]);
+  }),
+);
+
+it.effect.each([
+  { setting: "textGenerationModelSelection", where: "Settings → Threads" },
+  { setting: "sourceControlWriterModelSelection", where: "Settings → Source control & issues" },
+] as const)("never replaces a model picked in $setting", ({ setting, where }) =>
+  Effect.gen(function* () {
+    const picked = { ...branchName.modelSelection, model: "gpt-6-astra" };
+    const { service, calls } = yield* setup({ claude: "ready", settings: { [setting]: picked } });
+    const error = yield* Effect.flip(
+      service.generateBranchName({ ...branchName, modelSelection: picked }),
+    );
+    expect(calls).toEqual([picked]);
+    expect(error.noProviderReady).toBeUndefined();
+    expect(error.detail).toContain("not available on PATH");
+    expect(error.detail).toContain(where);
+  }),
+);
+
+it.effect("never replaces a model picked for the project", () =>
+  Effect.gen(function* () {
+    const picked = { instanceId: codex, model: "gpt-6-astra" };
+    const { service, calls } = yield* setup({
+      claude: "ready",
+      settings: {
+        projectSettingsOverrides: { [projectId]: { textGenerationModelSelection: picked } },
+      },
+    });
+    yield* Effect.flip(service.generateBranchName({ ...branchName, modelSelection: picked }));
+    expect(calls).toEqual([picked]);
+  }),
+);
