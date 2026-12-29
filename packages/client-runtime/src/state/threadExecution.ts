@@ -41,7 +41,10 @@ import {
   resolveSelectableModel,
   withLegacyUltracodeEffort,
 } from "@yunoo/shared/model";
-import { unsentManualContinuationSource } from "@yunoo/shared/orchestrationV2ManualContinuation";
+import {
+  isRetryableUnsentRun,
+  unsentManualContinuationSource,
+} from "@yunoo/shared/orchestrationV2ManualContinuation";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 
@@ -443,15 +446,21 @@ export function formatProviderSubagentStatus(
     : resolve(msg`${{ label }} in ${{ elapsed }}`);
 }
 
-/** The run a manual continuation resumes; the server holds the queue until it does. */
+/**
+ * The run a manual continuation resumes; the server holds the queue until it does. With
+ * `retriesUnsentRuns` (the host's `unsentRunRetry`), it is also a failed run whose message never
+ * reached the agent, which the continuation sends again.
+ */
 export function deriveResumableRunId(
   projection: Pick<
     ThreadStructure,
     "runs" | "turnItems" | "attempts" | "providerTurns" | "providerThreads" | "providerSessions"
   >,
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
+  retriesUnsentRuns = false,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
+  if (retriesUnsentRuns && run !== null && isRetryableUnsentRun(run, projection)) return run.id;
   const resumable =
     run?.status === "interrupted" ||
     (run?.status === "failed" &&

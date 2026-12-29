@@ -2,11 +2,12 @@ import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
 import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
 import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
-import { liveThoughtLine } from "@yunoo/client-runtime/work-log/presentation";
-import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic";
+import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
+import { workLogEntryIsToolLike, type TimelineEntry, type WorkLogEntry } from "../../session-logic";
 import {
   lastResponseBoundaryIndex,
   liveAnswerPreview,
+  timelineEntryRunId,
   timelineRowIsWorkLog,
   workEntryKeepsOwnRow,
   type LiveStatusActivity,
@@ -14,6 +15,7 @@ import {
   type MessagesTimelineRowsInput,
   type TimelineWorkFold,
 } from "./MessagesTimeline.logic";
+import { outcomeItemId } from "./TimelineOutcome.logic";
 
 /**
  * Marks the live turn's work as shown in `expandedRunIds`. One key for every turn, so a reader who
@@ -54,56 +56,44 @@ const isReplyFooter = (row: MessagesTimelineRow | undefined): row is ReplyRow =>
 /** The run a fold belongs to; work after a steer folds under a key of its own. */
 const foldRun = (fold: TimelineWorkFold) => String(fold.runId).split(":steer:")[0];
 
-const MAX_THOUGHT_SOURCE = 4_000;
-const MAX_THOUGHT_LENGTH = 120;
-const ENDS_SENTENCE = /[.?!。！？]["'”’）」』)]?$/;
+export { shortThought } from "@yunoo/client-runtime/work-log/live-status";
 
-/** A thought as one short sentence, or null while it has none. */
-export function shortThought(text: string, finished: boolean): string | null {
-  // Codex titles each part of its reasoning; the newest title is what it does now.
-  const titles = /^\s*\*\*/.test(text)
-    ? text.slice(-MAX_THOUGHT_SOURCE).match(/^\s*\*\*[^*\r\n]+\*\*\s*$/gm)
-    : null;
-  const line = liveThoughtLine(titles?.at(-1) ?? text.slice(0, MAX_THOUGHT_SOURCE));
-  if (line === "" || line.length > MAX_THOUGHT_LENGTH) return null;
-  if (!titles && !finished && !ENDS_SENTENCE.test(line)) return null;
-  return line.replace(/(?<![.。])[.。]$/, "");
+function liveStatusItem(entry: TimelineEntry, showsSteps: boolean): LiveStatusItem<WorkLogEntry> {
+  if (entry.kind === "message" && entry.message.role === "assistant") {
+    return { kind: "reply", text: entry.message.text, streaming: entry.message.streaming };
+  }
+  if (entry.kind !== "work") return { kind: "other" };
+  const work = entry.entry;
+  if (work.itemType === "reasoning") {
+    return {
+      kind: "thought",
+      text: work.detail ?? "",
+      finished: work.toolLifecycleStatus !== "inProgress",
+    };
+  }
+  return showsSteps &&
+    work.itemType !== "todo_list" &&
+    !workEntryKeepsOwnRow(work) &&
+    workLogEntryIsToolLike(work)
+    ? { kind: "step", step: work }
+    : { kind: "other" };
 }
 
-/**
- * What the agent is doing, from what it already sent: its newest short thought, else its newest
- * step unless the reader hides tool calls. Stops at the last message, which is just above.
- */
+function* newestLiveItems(entries: ReadonlyArray<TimelineEntry>, showsSteps: boolean) {
+  const boundary = lastResponseBoundaryIndex(entries);
+  for (let index = entries.length - 1; index > boundary; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "sent-message") return;
+    yield liveStatusItem(entry, showsSteps);
+  }
+}
+
+/** What the agent is doing now, unless the reader hides tool calls; then only its thoughts. */
 export function liveActivity(
   entries: ReadonlyArray<TimelineEntry>,
   showsSteps = true,
 ): LiveStatusActivity {
-  const boundary = lastResponseBoundaryIndex(entries);
-  let step: LiveStatusActivity["step"];
-  for (let index = entries.length - 1; index > boundary; index -= 1) {
-    const entry = entries[index]!;
-    if (entry.kind === "message" && entry.message.role === "assistant") {
-      if (index === entries.length - 1 && entry.message.streaming) return { replying: true };
-      if (entry.message.text.trim() !== "") break;
-      continue;
-    }
-    if (entry.kind === "sent-message") break;
-    if (entry.kind !== "work") continue;
-    const work = entry.entry;
-    if (work.itemType === "reasoning") {
-      const thought = shortThought(work.detail ?? "", work.toolLifecycleStatus !== "inProgress");
-      if (thought !== null) return { thought };
-    } else if (
-      showsSteps &&
-      step === undefined &&
-      work.itemType !== "todo_list" &&
-      !workEntryKeepsOwnRow(work) &&
-      workLogEntryIsToolLike(work)
-    ) {
-      step = work;
-    }
-  }
-  return step === undefined ? {} : { step };
+  return pickLiveActivity(newestLiveItems(entries, showsSteps));
 }
 
 /** A row that only says how the work goes: commands, files read, thoughts. */
@@ -263,10 +253,34 @@ function arrangeBotRequests(
   return result;
 }
 
+/** Tells each error that directly follows its message, so its card does not speak of work above. */
+function markErrorsWithNothingAbove(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  entries: ReadonlyArray<TimelineEntry>,
+): MessagesTimelineRow[] {
+  return rows.map((row) => {
+    const [error] = row.kind === "work" && outcomeItemId(row) !== null ? row.groupedEntries : [];
+    if (row.kind !== "work" || error?.runId == null) return row;
+    const at = entries.findIndex((entry) => entry.kind === "work" && entry.entry.id === error.id);
+    const above = entries.slice(0, Math.max(0, at));
+    const last = above.at(-1);
+    return last?.kind === "message" &&
+      last.message.role === "user" &&
+      // A message sent during the work has that work above it.
+      !above.some(
+        (entry) =>
+          (entry.kind === "event" ? entry.projectedItem.item.runId : timelineEntryRunId(entry)) ===
+          error.runId,
+      )
+      ? { ...row, groupedEntries: [{ ...error, nothingAbove: true }] }
+      : row;
+  });
+}
+
 /** A reply's actions sit on a row of their own only while work follows it. */
 function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
   const merged: MessagesTimelineRow[] = [];
-  for (const row of rows) {
+  for (const row of liftReplyFooters(rows)) {
     const previous = merged.at(-1);
     if (
       row.kind === "assistant-meta" &&
@@ -285,6 +299,25 @@ function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTi
     }
   }
   return merged;
+}
+
+/** Puts a reply's actions right under it, above the error or the stop that ended its turn. */
+function liftReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
+  const lifted: MessagesTimelineRow[] = [];
+  for (const row of rows) {
+    const above = lifted.findLastIndex((candidate) => outcomeItemId(candidate) === null);
+    const reply = lifted[above];
+    if (
+      row.kind === "assistant-meta" &&
+      reply?.kind === "message" &&
+      reply.message.id === row.message.id
+    ) {
+      lifted.splice(above + 1, 0, row);
+    } else {
+      lifted.push(row);
+    }
+  }
+  return lifted;
 }
 
 /**
@@ -318,7 +351,7 @@ function attachFoldsToReplies(rows: ReadonlyArray<MessagesTimelineRow>): Message
         : String(row.message.runId) === run);
     const segment = rows.slice(index, end);
     const work = segment.filter((row) => row.foldRunId === fold.runId);
-    const kept = segment.filter((row) => row.foldRunId !== fold.runId);
+    const kept = liftReplyFooters(segment.filter((row) => row.foldRunId !== fold.runId));
     const replyIndex = kept.findLastIndex(isReply);
     const reply = kept[replyIndex];
     if (!isReplyFooter(reply)) {
@@ -363,7 +396,10 @@ export function arrangeTimelineRows(
   input: ArrangeTimelineRowsInput,
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
-  const arranged = arrangeBotRequests(attachFoldsToReplies(rows), input);
+  const arranged = markErrorsWithNothingAbove(
+    arrangeBotRequests(attachFoldsToReplies(rows), input),
+    input.timelineEntries,
+  );
   if (input.isWorking) {
     const live = arrangeLiveTurn(arranged, input);
     joinWorkLog(live);
@@ -371,7 +407,8 @@ export function arrangeTimelineRows(
   }
   markLatestReply(arranged);
   joinWorkLog(arranged);
-  if (input.botId !== null) {
+  // An error or a stop on the last line carries the bot's face itself.
+  if (input.botId !== null && outcomeItemId(arranged.at(-1)) === null) {
     arranged.push({
       kind: "live-status",
       id: LIVE_STATUS_ROW_ID,
