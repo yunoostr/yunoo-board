@@ -12,7 +12,6 @@ import {
   type ServerSettingsError,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { isCommandAvailable } from "@yunoo/shared/shell";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -62,6 +61,8 @@ ${ONCE_TOLD}exec /bin/sh -c "$1" yunoo-protect off "$2"
 const PASSWORD_TIME = "10 minutes";
 /** Downloaded agents wait this long for another try. */
 const STAGED_FOR = "30 minutes";
+/** Where systems keep polkit's pkexec, the second on NixOS. */
+const PKEXEC = ["/usr/bin/pkexec", "/run/wrappers/bin/pkexec"];
 /** pkexec's exit code when the window was closed. */
 const DISMISSED = 126;
 
@@ -83,18 +84,21 @@ export class ProtectionSetup extends Context.Service<
   }
 >()("yunoo/protect/ProtectionSetup") {}
 
-/** Whether a window of this machine's can ask for the password: a desktop session, and polkit. */
-const opensWindow = Effect.gen(function* () {
+/** The system's pkexec, when a window of this machine's can ask for the password through it. */
+const windowOpener = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const fs = yield* FileSystem.FileSystem;
   // A display forwarded over SSH is another machine's.
-  if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return false;
+  if (!(env.WAYLAND_DISPLAY || env.DISPLAY) || env.SSH_CONNECTION) return undefined;
   const kernel = yield* fs
     .readFileString("/proc/sys/kernel/osrelease")
     .pipe(Effect.orElseSucceed(() => ""));
   // WSL shows windows, but has nothing that asks for a password.
-  if (kernel.toLowerCase().includes("microsoft")) return false;
-  return yield* isCommandAvailable("pkexec");
+  if (kernel.toLowerCase().includes("microsoft")) return undefined;
+  for (const pkexec of PKEXEC) {
+    if (yield* fs.exists(pkexec).pipe(Effect.orElseSucceed(() => false))) return pkexec;
+  }
+  return undefined;
 });
 
 export const make = Effect.gen(function* () {
@@ -121,11 +125,12 @@ export const make = Effect.gen(function* () {
     // The command wants the account Yunoo runs under, and none was tried as root.
     (yield* HostProcess.UserId) !== 0;
 
+  const pkexec = supported ? yield* windowOpener : undefined;
   let turnOn: BotProtectionSetup["turnOn"] = !supported
     ? "none"
-    : (yield* opensWindow)
-      ? "window"
-      : "command";
+    : pkexec === undefined
+      ? "command"
+      : "window";
   let step: BotProtectionSetup["step"] = null;
   let failure: Failure | null = null;
   let off: NonNullable<BotProtectionSetup["turnOff"]> = {
@@ -183,12 +188,13 @@ export const make = Effect.gen(function* () {
    * there, and the machine is as it was.
    */
   const askAdministrator = Effect.fn("ProtectionSetup.askAdministrator")(function* (
+    pkexec: string,
     script: string,
     args: ReadonlyArray<string>,
   ) {
     const root = yield* spawner.spawn(
       ChildProcess.make(
-        "pkexec",
+        pkexec,
         [
           // Never a question on the terminal the server may have been started from.
           "--disable-internal-agent",
@@ -319,23 +325,24 @@ export const make = Effect.gen(function* () {
     yield* Effect.logWarning("Protection did not change.", { reason });
   });
 
-  const change = Effect.gen(function* () {
-    yield* moveTo("preparing");
-    const agents = yield* stage;
-    yield* moveTo("password");
-    const { goOn } = yield* askAdministrator(TURN_ON, [
-      "on",
-      username,
-      ...(agents.isNew ? [agents.folder] : []),
-    ]);
-    // Root changes the machine from here: never given up halfway.
-    yield* Effect.gen(function* () {
-      yield* moveTo("applying");
-      yield* noteOn(yield* goOn);
-      yield* unstage;
-      yield* signInsChanged;
-    }).pipe(Effect.uninterruptible);
-  }).pipe(
+  const change = Effect.fn("ProtectionSetup.turnOn")(
+    function* (pkexec: string) {
+      yield* moveTo("preparing");
+      const agents = yield* stage;
+      yield* moveTo("password");
+      const { goOn } = yield* askAdministrator(pkexec, TURN_ON, [
+        "on",
+        username,
+        ...(agents.isNew ? [agents.folder] : []),
+      ]);
+      // Root changes the machine from here: never given up halfway.
+      yield* Effect.gen(function* () {
+        yield* moveTo("applying");
+        yield* noteOn(yield* goOn);
+        yield* unstage;
+        yield* signInsChanged;
+      }).pipe(Effect.uninterruptible);
+    },
     Effect.scoped,
     Effect.catch((error) =>
       noteFailure(error, (noted) => Effect.sync(() => void (failure = noted))),
@@ -352,41 +359,41 @@ export const make = Effect.gen(function* () {
         Effect.forkIn(scope),
       ),
     ),
-    Effect.withSpan("ProtectionSetup.turnOn"),
   );
 
   /** What `yunoo protect --off` does, asking in the machine's own window. */
-  const changeOff = Effect.gen(function* () {
-    yield* moveOff({ step: "password" });
-    const { goOn } = yield* askAdministrator(TURN_OFF, [ROOT_SCRIPT, username]);
-    yield* Effect.gen(function* () {
-      yield* moveOff({ step: "applying" });
-      let gitHub: ReadonlyArray<string> = [];
-      const out = yield* deactivate({
-        runner,
-        notes: Option.some(notes),
-        before: yield* fs.readFileString(notes.on).pipe(Effect.option),
-        write: writeWhole,
-        remove,
-        leaveGitHub: leaveGitHub(runner, Option.some(stateDir), keyFiles).pipe(
-          Effect.tap(({ said }) => {
-            if (Option.isNone(said)) return Effect.void;
-            gitHub = [said.value.message];
-            return moveOff({ gitHubKeysLeft: said.value.gitHubKeysLeft });
-          }),
-          Effect.map(({ hasLeft }) => hasLeft),
-          Effect.provideContext(context),
-        ),
-        off: goOn.pipe(Effect.mapError(({ detail }) => ({ message: detail }))),
-      }).pipe(
-        Effect.mapError(({ reason }) => failed([reason, ...gitHub].filter(Boolean).join("\n"))),
-        Effect.ensuring(signInsChanged),
-      );
-      if (leavesSomething(out)) {
-        yield* moveOff({ left: [offReport(username, out, false), ...gitHub].join("\n") });
-      }
-    }).pipe(Effect.uninterruptible);
-  }).pipe(
+  const changeOff = Effect.fn("ProtectionSetup.turnOff")(
+    function* (pkexec: string) {
+      yield* moveOff({ step: "password" });
+      const { goOn } = yield* askAdministrator(pkexec, TURN_OFF, [ROOT_SCRIPT, username]);
+      yield* Effect.gen(function* () {
+        yield* moveOff({ step: "applying" });
+        let gitHub: ReadonlyArray<string> = [];
+        const out = yield* deactivate({
+          runner,
+          notes: Option.some(notes),
+          before: yield* fs.readFileString(notes.on).pipe(Effect.option),
+          write: writeWhole,
+          remove,
+          leaveGitHub: leaveGitHub(runner, Option.some(stateDir), keyFiles).pipe(
+            Effect.tap(({ said }) => {
+              if (Option.isNone(said)) return Effect.void;
+              gitHub = [said.value.message];
+              return moveOff({ gitHubKeysLeft: said.value.gitHubKeysLeft });
+            }),
+            Effect.map(({ hasLeft }) => hasLeft),
+            Effect.provideContext(context),
+          ),
+          off: goOn.pipe(Effect.mapError(({ detail }) => ({ message: detail }))),
+        }).pipe(
+          Effect.mapError(({ reason }) => failed([reason, ...gitHub].filter(Boolean).join("\n"))),
+          Effect.ensuring(signInsChanged),
+        );
+        if (leavesSomething(out)) {
+          yield* moveOff({ left: [offReport(username, out, false), ...gitHub].join("\n") });
+        }
+      }).pipe(Effect.uninterruptible);
+    },
     Effect.scoped,
     Effect.catch((error) =>
       noteFailure(error, (failure) => moveOff({ failure }).pipe(Effect.asVoid)),
@@ -397,12 +404,11 @@ export const make = Effect.gen(function* () {
         return moveOff({ step: null });
       }),
     ),
-    Effect.withSpan("ProtectionSetup.turnOff"),
   );
 
   /** Starts it, once at a time. It is the server's own: closing the page that asked, or its
    * connection, doesn't end it. */
-  const start = (way: "on" | "off", change: Effect.Effect<void>) =>
+  const start = (way: "on" | "off", change: (pkexec: string) => Effect.Effect<void>) =>
     one.withPermit(
       Effect.gen(function* () {
         if (!(yield* settings.getSettings).appsEnabled) {
@@ -413,7 +419,9 @@ export const make = Effect.gen(function* () {
           return yield* new BotProtectionError({ reason: "busy" });
         }
         if ((yield* account.isOn) === (way === "on")) return;
-        if (turnOn !== "window") return yield* new BotProtectionError({ reason: "unavailable" });
+        if (turnOn !== "window" || pkexec === undefined) {
+          return yield* new BotProtectionError({ reason: "unavailable" });
+        }
         if (way === "on") failure = null;
         // A key that may still work does until another try says better.
         off = {
@@ -422,7 +430,7 @@ export const make = Effect.gen(function* () {
           left: null,
           gitHubKeysLeft: way === "off" ? off.gitHubKeysLeft : [],
         };
-        running = { way, fiber: yield* change.pipe(Effect.forkIn(scope)) };
+        running = { way, fiber: yield* change(pkexec).pipe(Effect.forkIn(scope)) };
       }),
     );
 

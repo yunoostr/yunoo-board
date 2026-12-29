@@ -72,7 +72,7 @@ const makeWindow = Effect.gen(function* () {
         hasAskedKey = true;
         return answered(0, bots.gitHub ?? "");
       }
-      if (command !== "pkexec") return yield* Effect.die(`${command} was started.`);
+      if (command !== "/usr/bin/pkexec") return yield* Effect.die(`${command} was started.`);
       yield* Effect.addFinalizer(() => Effect.sync(() => (isClosed = true)));
       yield* Deferred.succeed(opened, args);
       const end = Deferred.await(ended);
@@ -131,6 +131,8 @@ interface Machine {
   readonly appsEnabled?: boolean;
   /** `noted`: as `protect.json` says. */
   readonly isOn?: boolean | "noted";
+  /** Where its pkexec is. */
+  readonly pkexec?: string;
   /** Whether the bots' agents are there already. */
   readonly hasAgents?: boolean;
 }
@@ -155,6 +157,7 @@ const onMachine = <A, E>(
     const path = yield* Path.Path;
     const window = yield* makeWindow;
     const baseDir = yield* fs.makeTempDirectoryScoped();
+    // Another one, on the PATH.
     const bin = yield* fs.makeTempDirectoryScoped();
     yield* fs.writeFileString(path.join(bin, "pkexec"), "", { mode: 0o755 });
     const stateDir = path.join(baseDir, "userdata");
@@ -190,7 +193,11 @@ const onMachine = <A, E>(
             ? Effect.succeed("1.0.0")
             : fs.readLink(link),
         exists: (at) =>
-          at.startsWith(BOTS_AGENTS) ? Effect.succeed(machine.hasAgents !== false) : fs.exists(at),
+          at.startsWith(BOTS_AGENTS)
+            ? Effect.succeed(machine.hasAgents !== false)
+            : at.endsWith("/pkexec")
+              ? Effect.succeed(at === (machine.pkexec ?? "/usr/bin/pkexec"))
+              : fs.exists(at),
       }),
       Effect.provideService(Scope.Scope, scope),
       Effect.provideService(HostProcess.Platform, machine.platform ?? "linux"),
@@ -220,6 +227,8 @@ const onMachine = <A, E>(
 
 it.effect.each([
   ["a desktop session", {}, "window"],
+  ["NixOS", { pkexec: "/run/wrappers/bin/pkexec" }, "window"],
+  ["a desktop whose system has no pkexec", { pkexec: "/home/me/bin/pkexec" }, "command"],
   ["a server without a screen", { env: { PATH: "/usr/bin" } }, "command"],
   ["a screen forwarded over SSH", { env: { ...DESKTOP, SSH_CONNECTION: "a b" } }, "command"],
   ["macOS", { platform: "darwin" }, "none"],

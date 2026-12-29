@@ -15912,10 +15912,8 @@
   "c244dbd55b582c1e": "Protect my apps",
   "dcb771f00ca00aa1": "Yunoo can’t protect your apps on this computer yet.",
   "49fe75854bf10e34": "Your apps are protected",
-  "849a58adb5d28a99": "Disconnect GitHub?",
-  "84b2034bd50f5892": "Your bots left GitHub",
-  "ee5e328af5b00f7b": "Your bots still work, but can’t push their work until you connect it again.",
   "2dda6b3f9d4c5a49": "Protect my apps",
+  "d2f667881f42c773": "A bot already at work moves to its hidden account at its next turn, or once you stop its task and what it started.",
   "61dddc9a40aa3b8f": "Yunoo creates a hidden account for your bots on this computer. You never have to open it. They keep your projects, but only use the apps you give them, even in Full access.",
   "dbdd4675884b735d": [
     "Yunoo creates a hidden account for your bots on ",
@@ -15947,6 +15945,7 @@
     { "i": 1, "v": "v" },
     ", so it can’t say whether they will start."
   ],
+  "4e939f20b554e5ad": "Scheduled tasks that will still run under your account, though a bot may have written them:",
   "a7bf13c303d4ef90": "In a terminal on this computer, run this command: it asks for the computer’s password. This window then goes on by itself.",
   "147396b23454f5b2": [
     "In a terminal on ",
@@ -15982,54 +15981,15 @@
   "4075d6c8a65eb0a8": "Claude and Codex could not be downloaded for your bots. Check the computer’s internet connection. Nothing changed: your bots work as before.",
   "5406a0237899ac91": "The computer could not set protection up. Your bots work as before.",
   "ec84ac117c5dae81": "Close",
-  "9092a1b2355dd4bb": [
-    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "your GitHub applications"
-    },
-    ": it also signs out the ones you use yourself."
-  ],
-  "a5cf57b975ec7870": [
-    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, delete the token you gave them from",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "your GitHub tokens"
-    },
-    "."
-  ],
-  "b58b3f0ec1b48679": [
-    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "your GitHub applications"
-    },
-    ", which also signs out the ones you use yourself, and delete any token you gave them from",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "your GitHub tokens"
-    },
-    "."
-  ],
-  "531ba76cfadc99b0": "What protection covers",
-  "06294a2831b9945b": "Your bots work under a hidden account of the computer. They can’t open your files or Yunoo’s, and use your apps only with what you give them, even in Full access.",
-  "1d62317b9d6952af": "What it does not cover",
-  "da773dc4c8fddbfd": "It separates your bots from you, not from each other. They share one account, and one connection for each of Claude, Codex and GitHub: a bot can read the threads of the others.",
-  "0f0d6a57947e146a": "The history only shows what goes through Yunoo. What a bot does another way, such as with GitHub in its terminal, is not in it.",
-  "2b7700487bacc73d": "Your threads without a bot stay under your own account.",
-  "240d05974f722c1b": "It only works on Linux for now.",
   "ba0cfbf6e9e4c85d": "Copy the details for support",
-  "3d02f9cc3237bee9": "GitHub could not be disconnected: your bots may still have access. Try again.",
-  "ba12b0c61b0d5ea7": "Your bots work under their hidden account. They use your apps with what you give them, nothing more.",
+  "7f58b188f8550827": "From their next turn, your bots use your apps with what you give them, nothing more.",
   "2b459474aae08e6f": "Done",
+  "77cd103dfe460887": [
+    { "i": 1, "v": "v" },
+    " are missing. Until they are connected, these bots can’t work: ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
   "21903319f1af5a20": [
     { "i": 1, "v": "v" },
     " is missing. Until it is connected, these bots can’t work: ",
@@ -22117,17 +22077,6 @@
   "acceecbca182eb36": "Search checkouts",
   "5e169fb3b957638c": "Project scope",
   "3a062e698b951ddc": "Unavailable project",
-  "c730394b4c581530": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Settings for"
-    },
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -23855,7 +23804,6 @@
   "009cca2f3dd7fb4d": "Chat",
   "057b5e3a90013be0": "Diffs & pull requests",
   "6cc80e231e32f6d3": "Keybindings",
-  "4aac025c9927ce3a": "App protection",
   "c1d65ff684515b18": "Scheduled tasks",
   "6d094f19f872ffda": "Tools",
   "d539069ef50b4453": "Source control & issues",
@@ -24063,7 +24011,6 @@
   "27c0cd860622936f": "Pull request sharing",
   "83842e5b2c69636a": "Composio connection",
   "a4e03367bbb48e1a": "composio api key connect disconnect change apps gmail slack notion bots",
-  "59a1c30f80964144": "protect my apps bots hidden account full access claude codex github sign in reconnect",
   "f820aa6f07a35735": "Secret providers",
   "59dec694d3e79544": "1password vault credentials api key",
   "1530004d22f67c92": "Add secret provider",
@@ -25265,7 +25212,6 @@
   "42067a5021767cc8": [
     ["count", "plural", { "one": [["count"], " other bot"], "other": [["count"], " other bots"] }]
   ],
-  "d2f667881f42c773": "A bot already at work moves to its hidden account at its next turn, or once you stop its task and what it started.",
   "d72438dfca26e88a": "All your bots, to push their work",
   "a79e08d14eb478b6": "Done",
   "05f08931f61852e4": "Now",
@@ -25273,51 +25219,11 @@
   "650e0e6413567c76": "Connected",
   "8428575e6911cdac": "Checking",
   "000465880319867c": "Not checked",
-  "81e369835393ab2c": "Connection expired: your bots work, but can’t push their work.",
-  "5e21034d8605cd6d": "Not connected: your bots work, but can’t push their work.",
   "e282e68362ec2594": "Expired",
   "a04666410f63ec76": "Not installed",
   "3071f1f909294961": "Not connected",
   "a9a030e84b2af9e8": "Copied",
   "d9daa4f6cf941fd5": "It could not be copied.",
-  "8ed533129721219d": "The password was not given, so nothing changed: your apps are still protected.",
-  "0f593cb1a2a1cc90": "The computer did not accept that password, or that account may not change it. Nothing changed: your apps are still protected.",
-  "3fbdb59f8a2c7702": "Nobody typed the password within ten minutes, so nothing changed: your apps are still protected.",
-  "01476922c209ffbc": "The computer could not turn protection off, so it is still on. Your bots may have to be connected again.",
-  "cb0474415ca9c89f": "Your bots work under your account again, but the computer could not remove all of theirs. To finish, run this command in its terminal.",
-  "5bdb6346653cf749": "Your apps are still protected",
-  "41bc9b51d892c96a": "Protection is off, but not finished",
-  "29f23cb5bc42412f": "Protection is off",
-  "b3530bbb13ff6845": "Your bots work under your account again.",
-  "dbc7eb90dc5355f7": "Turn protection off?",
-  "d9985b80a571d8d8": "Your bots go back to your account on this computer. Those in Full access can use all your apps again.",
-  "a1cda79c4bb153d8": [
-    "Your bots go back to your account on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Those in Full access can use all your apps again."
-  ],
-  "ebd53a008f288241": "What they are doing now stops, and they lose their connection to GitHub.",
-  "71352c61c50bb141": "In a terminal on this computer, run this command: it asks for the computer’s password. This window then closes by itself.",
-  "1175f5830d8b4e6b": [
-    "In a terminal on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", run this command: it asks for that computer’s password. This window then closes by itself."
-  ],
-  "6bdeca91e3b521af": "You type this computer’s password once.",
-  "e1b5d76644842bb4": [
-    "Someone types ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "’s password once, on its screen."
-  ],
   "fc73a1b7a81a0aa6": "Checking with Composio whether you finished",
   "a93f44f6e6fec7c9": "Reopen",
   "0641f6cc4d790114": [
@@ -25357,133 +25263,8 @@
     }
   ],
   "8c0ef86e4d194f66": ["Finish without ", { "i": 1, "v": "v" }],
-  "0d53bbae65a5773b": "Your bots’ connections",
-  "d7e3ff9c439d1416": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Connection expired: ", ["names"], " can’t work."],
-        "other": ["Connection expired: ", ["names"], " can’t work."]
-      }
-    ]
-  ],
-  "68628bab982f7cbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Not connected: ", ["names"], " can’t work."],
-        "other": ["Not connected: ", ["names"], " can’t work."]
-      }
-    ]
-  ],
-  "c905e9d819ee93f6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Not installed for your bots: ", ["names"], " can’t work."],
-        "other": ["Not installed for your bots: ", ["names"], " can’t work."]
-      }
-    ]
-  ],
-  "e9bd50f0aa073c92": "Connect an environment to see how its apps are protected.",
-  "6a8f423de9f886b9": "App protection",
-  "d89b19f2e4a293e8": "A hidden account for your bots, which can’t open your apps or Yunoo.",
-  "3ec68ce6ee6de338": [
-    "Yunoo on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " is too old to protect your apps from here. Update it first."
-  ],
-  "6905a95882824203": [
-    "This connection lacks permission to see how apps are protected on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "a97e6dbb3571f194": "The state of the protection could not be read.",
-  "b85c1b0a99ea6303": "Reading the state of the protection…",
-  "67854ba5fd5ec6e1": "Your bots work under a hidden account of this computer.",
-  "bb1ab37f39600728": "Your bots work under a hidden account of this server.",
-  "63b84a75251eb962": [
-    "What protection covers, and what it does not:",
-    " ",
-    {
-      "t": "InlineButton",
-      "i": 1,
-      "c": {
-        "t": "span",
-        "i": 2,
-        "c": "learn more"
-      }
-    }
-  ],
-  "6d2013cf89c51729": "Turning protection off",
-  "0a9b329b1e0bcf57": "On",
-  "67457ac837b903b1": "Off on this server",
-  "c390e88644eca745": "Off",
-  "a554ef4174462273": "Your bots are going back to your account.",
-  "476e0868fc503b29": "Your bots can only touch your apps with what you give them.",
-  "d0e4fcdce3a09ae2": [
-    "Since ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Your bots can only touch your apps with what you give them."
-  ],
-  "86169829929aa002": "To protect this computer, run this command in its terminal. It asks for sudo once.",
-  "34c1dc0f49304a52": "To protect this server, run this command in its terminal. It asks for sudo once.",
-  "0e6459265dd06995": "Turn off",
-  "625008237eaf89de": "A bot in Full access could use all your apps, beyond what you give it.",
-  "763f2b5c3e88433b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " works in Full access: it can use all your apps, beyond what you give it."
-  ],
-  "0a5eb8d58d1b8f73": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " work in Full access: they can use all your apps, beyond what you give them."
-  ],
-  "0bf3a3dfc7c35382": "Yunoo tried to turn it off and could not.",
-  "edcdf53df360a8d2": "Turning it off left something to look at, such as files of your bots.",
-  "85291fccd0218df8": [
-    "The bots’ account could not be removed whole. To finish, run in its terminal:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7c9bfdc42b874e72": "Copy the details",
-  "0fb71d7ccff07972": [
-    "Reconnect ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "ab33599680d7c437": "One moment…",
   "58fa2a39cbd1a2d7": "Open the page again",
-  "8f908fae073f9331": [
-    "Reconnect ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " for your bots"
-  ],
   "10b37ff68383399e": ["Connect ", { "i": 1, "v": "v" }, " for your bots"],
   "453e9a1b849e76e8": ["Your bots don’t have ", { "i": 1, "v": "v" }, " yet"],
   "18e408fd389d4a2c": [
@@ -26465,5 +26246,231 @@
   "9c75bf55c1f053ee": "Its name for your bots",
   "bfd442259ac6c9a6": "Yunoo is too old on this computer to show its servers here. They are in its settings.",
   "c755f25fcbf61a72": "Reading your servers…",
-  "05db568b8ff82bdd": ["No server is named ", { "i": 1, "v": "v" }, " here."]
+  "05db568b8ff82bdd": ["No server is named ", { "i": 1, "v": "v" }, " here."],
+  "849a58adb5d28a99": "Disconnect GitHub?",
+  "84b2034bd50f5892": "Your bots left GitHub",
+  "ee5e328af5b00f7b": "Your bots still work, but can’t push their work until you connect it again.",
+  "9092a1b2355dd4bb": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub applications"
+    },
+    ": it also signs out the ones you use yourself."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, delete the token you gave them from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub tokens"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo can’t confirm that every GitHub key your bots had stopped working. Unless you already did, remove “GitHub CLI” from",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "your GitHub applications"
+    },
+    ", which also signs out the ones you use yourself, and delete any token you gave them from",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "your GitHub tokens"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "What protection covers",
+  "06294a2831b9945b": "Your bots work under a hidden account of the computer. They can’t open your files or Yunoo’s, and use your apps only with what you give them, even in Full access.",
+  "1d62317b9d6952af": "What it does not cover",
+  "da773dc4c8fddbfd": "It separates your bots from you, not from each other. They share one account, and one connection for each of Claude, Codex and GitHub: a bot can read the threads of the others.",
+  "0f0d6a57947e146a": "The history only shows what goes through Yunoo. What a bot does another way, such as with GitHub in its terminal, is not in it.",
+  "2b7700487bacc73d": "Your threads without a bot stay under your own account.",
+  "240d05974f722c1b": "It only works on Linux for now.",
+  "3d02f9cc3237bee9": "GitHub could not be disconnected: your bots may still have access. Try again.",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Settings for"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "4aac025c9927ce3a": "App protection",
+  "59a1c30f80964144": "protect my apps bots hidden account full access claude codex github sign in reconnect",
+  "81e369835393ab2c": "Connection expired: your bots work, but can’t push their work.",
+  "5e21034d8605cd6d": "Not connected: your bots work, but can’t push their work.",
+  "8ed533129721219d": "The password was not given, so nothing changed: your apps are still protected.",
+  "0f593cb1a2a1cc90": "The computer did not accept that password, or that account may not change it. Nothing changed: your apps are still protected.",
+  "3fbdb59f8a2c7702": "Nobody typed the password within ten minutes, so nothing changed: your apps are still protected.",
+  "01476922c209ffbc": "The computer could not turn protection off, so it is still on. Your bots may have to be connected again.",
+  "cb0474415ca9c89f": "Your bots work under your account again, but the computer could not remove all of theirs. To finish, run this command in its terminal.",
+  "5bdb6346653cf749": "Your apps are still protected",
+  "41bc9b51d892c96a": "Protection is off, but not finished",
+  "29f23cb5bc42412f": "Protection is off",
+  "b3530bbb13ff6845": "Your bots work under your account again.",
+  "dbc7eb90dc5355f7": "Turn protection off?",
+  "d9985b80a571d8d8": "Your bots go back to your account on this computer. Those in Full access can use all your apps again.",
+  "a1cda79c4bb153d8": [
+    "Your bots go back to your account on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Those in Full access can use all your apps again."
+  ],
+  "ebd53a008f288241": "What they are doing now stops, and they lose their connection to GitHub.",
+  "71352c61c50bb141": "In a terminal on this computer, run this command: it asks for the computer’s password. This window then closes by itself.",
+  "1175f5830d8b4e6b": [
+    "In a terminal on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", run this command: it asks for that computer’s password. This window then closes by itself."
+  ],
+  "6bdeca91e3b521af": "You type this computer’s password once.",
+  "e1b5d76644842bb4": [
+    "Someone types ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s password once, on its screen."
+  ],
+  "0d53bbae65a5773b": "Your bots’ connections",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Connection expired: ", ["names"], " can’t work."],
+        "other": ["Connection expired: ", ["names"], " can’t work."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Not connected: ", ["names"], " can’t work."],
+        "other": ["Not connected: ", ["names"], " can’t work."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Not installed for your bots: ", ["names"], " can’t work."],
+        "other": ["Not installed for your bots: ", ["names"], " can’t work."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Connect an environment to see how its apps are protected.",
+  "6a8f423de9f886b9": "App protection",
+  "d89b19f2e4a293e8": "A hidden account for your bots, which can’t open your apps or Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is too old to protect your apps from here. Update it first."
+  ],
+  "6905a95882824203": [
+    "This connection lacks permission to see how apps are protected on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "The state of the protection could not be read.",
+  "b85c1b0a99ea6303": "Reading the state of the protection…",
+  "67854ba5fd5ec6e1": "Your bots work under a hidden account of this computer.",
+  "bb1ab37f39600728": "Your bots work under a hidden account of this server.",
+  "63b84a75251eb962": [
+    "What protection covers, and what it does not:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "learn more"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Turning protection off",
+  "0a9b329b1e0bcf57": "On",
+  "67457ac837b903b1": "Off on this server",
+  "c390e88644eca745": "Off",
+  "a554ef4174462273": "Your bots are going back to your account.",
+  "476e0868fc503b29": "Your bots can only touch your apps with what you give them.",
+  "d0e4fcdce3a09ae2": [
+    "Since ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Your bots can only touch your apps with what you give them."
+  ],
+  "86169829929aa002": "To protect this computer, run this command in its terminal. It asks for sudo once.",
+  "34c1dc0f49304a52": "To protect this server, run this command in its terminal. It asks for sudo once.",
+  "0e6459265dd06995": "Turn off",
+  "625008237eaf89de": "A bot in Full access could use all your apps, beyond what you give it.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " works in Full access: it can use all your apps, beyond what you give it."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " work in Full access: they can use all your apps, beyond what you give them."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo tried to turn it off and could not.",
+  "edcdf53df360a8d2": "Turning it off left something to look at, such as files of your bots.",
+  "85291fccd0218df8": [
+    "The bots’ account could not be removed whole. To finish, run in its terminal:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Copy the details",
+  "0fb71d7ccff07972": [
+    "Reconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8f908fae073f9331": [
+    "Reconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for your bots"
+  ]
 }

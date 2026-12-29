@@ -1,10 +1,12 @@
 import { botsConnections, type BotsConnection } from "@yunoo/client-runtime/state/botProtection";
 import type { BotProtectionState, EnvironmentId } from "@yunoo/contracts";
 import * as Option from "effect/Option";
+import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import {
   CheckIcon,
   DownloadIcon,
+  HourglassIcon,
   KeyRoundIcon,
   MessagesSquareIcon,
   ShieldCheckIcon,
@@ -26,6 +28,7 @@ import { Spinner } from "../ui/spinner";
 import { protectView, type SetupFailure, viewKey } from "./protection.logic";
 import { SignInStep } from "./SignInStep";
 import {
+  atWork,
   CommandLine,
   ConnectionIcon,
   ConnectionRows,
@@ -56,6 +59,7 @@ function CloseButton(props: { readonly children: ReactNode }) {
 
 /** What protection changes, told before anything does. */
 function Intro(props: {
+  readonly environmentId: EnvironmentId;
   readonly state: BotProtectionState;
   readonly computer: string | null;
   readonly couldNotStart: boolean;
@@ -63,7 +67,7 @@ function Intro(props: {
   readonly onTurnOn: () => void;
 }) {
   const { computer, state } = props;
-  const { blocked, leftOut, setup, unread } = state;
+  const { blocked, leftOut, setup, unread, unsignedTasks = [] } = state;
   const list = useList();
   const names = useNames();
   const agents = botsConnections(state).filter(({ bots }) => bots !== null);
@@ -140,6 +144,27 @@ function Intro(props: {
             </T>
           </Row>
         )}
+        {unsignedTasks.length === 0 ? null : (
+          <Row icon={<TriangleAlertIcon className="text-warning-foreground" />}>
+            <T>
+              Scheduled tasks that will still run under your account, though a bot may have written
+              them:
+            </T>
+            <ul>
+              {unsignedTasks.map(({ id, name }) => (
+                <li key={id}>
+                  <Link
+                    to="/automations/$environmentId/$automationId"
+                    params={{ environmentId: props.environmentId, automationId: id }}
+                    className="underline underline-offset-2"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        )}
         {byCommand ? (
           <Row icon={<TerminalIcon />}>
             {computer === null ? (
@@ -186,6 +211,7 @@ function Intro(props: {
         <Row icon={<MessagesSquareIcon />}>
           <T>They share one account, so a bot can read the threads of the others.</T>
         </Row>
+        <Row icon={<HourglassIcon />}>{atWork}</Row>
       </Rows>
       {props.couldNotStart ? (
         <p role="alert" className="mt-4 text-center text-sm text-warning-foreground">
@@ -334,7 +360,12 @@ function Protected(props: {
   const { missing } = props;
   const agents = missing.filter(({ bots }) => bots !== null);
   const next = missing[0];
-  const rows = <ConnectionRows connections={botsConnections(props.state)} />;
+  const rows = (
+    <>
+      <ConnectionRows connections={botsConnections(props.state)} />
+      <p className="mt-4 text-center text-xs text-balance text-muted-foreground">{atWork}</p>
+    </>
+  );
   if (next === undefined) {
     return (
       <Step
@@ -344,8 +375,7 @@ function Protected(props: {
         title={<T>Your apps are protected</T>}
         text={
           <T>
-            Your bots work under their hidden account. They use your apps with what you give them,
-            nothing more.
+            From their next turn, your bots use your apps with what you give them, nothing more.
           </T>
         }
         actions={
@@ -367,7 +397,12 @@ function Protected(props: {
       icon={<ShieldCheckIcon />}
       title={<T>Your apps are protected</T>}
       text={
-        agents.length > 0 ? (
+        agents.length > 1 ? (
+          <T>
+            <Var>{names(agents.map(({ name }) => name))}</Var> are missing. Until they are
+            connected, these bots can’t work: <Var>{names(stuck)}</Var>.
+          </T>
+        ) : agents.length === 1 ? (
           <T>
             <Var>{names(agents.map(({ name }) => name))}</Var> is missing. Until it is connected,
             these bots can’t work: <Var>{names(stuck)}</Var>.
@@ -454,13 +489,14 @@ export function ProtectDialog(props: {
     >
       <DialogPopup
         // One height for every step, so that nothing moves from one to the next.
-        className="h-[min(46rem,calc(100dvh-2rem))] sm:h-[min(39rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
+        className="h-[min(50rem,calc(100dvh-3rem))] sm:h-[min(44rem,calc(100dvh-2rem))] sm:max-w-[33.75rem]"
         aria-label={gt`Protect my apps`}
         finalFocus={props.finalFocus}
       >
         {view.id === "intro" ? (
           <Intro
             key={key}
+            environmentId={environmentId}
             state={state}
             computer={computer}
             couldNotStart={couldNotStart}

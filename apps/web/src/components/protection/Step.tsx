@@ -105,7 +105,7 @@ export function Row(props: {
   readonly state?: ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 py-3">
+    <li className="flex items-start gap-3 py-2.5 sm:py-3">
       <span
         aria-hidden
         className="flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
