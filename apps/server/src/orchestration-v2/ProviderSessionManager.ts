@@ -642,12 +642,21 @@ export const layerWithOptions = (
         driver: string,
       ) {
         if (Option.isNone(botAccount)) return false;
+        const { instanceId } = input.modelSelection;
+        const instances =
+          input.runtimePolicy.botThread !== true || Option.isNone(serverSettings)
+            ? undefined
+            : yield* serverSettings.value.getSettings.pipe(
+                Effect.map((settings) => settings.providerInstances),
+                Effect.orElseSucceed(() => undefined),
+              );
         yield* botAccount.value
           .prepare({
             threadId: input.threadId,
             providerSessionId: input.providerSessionId,
             botThread: input.runtimePolicy.botThread === true,
             driver,
+            instance: instances?.[instanceId],
             cwd: input.runtimePolicy.cwd ?? null,
           })
           .pipe(Effect.mapError((error) => botAccountFailure(input, error)));
@@ -3926,6 +3935,17 @@ export const layerWithOptions = (
 
               const adapter = yield* lookupAdapter(target);
               yield* checkDriver(target, adapter.driver);
+              // Before anything a refusal would have to give back.
+              yield* agentScope.clear(input.threadId);
+              const asBots = yield* prepareAccount(input, adapter.driver);
+              const openSession = asBots ? adapter.openBotsSession : adapter.openSession;
+              if (openSession === undefined) {
+                return yield* new ProviderSessionOpenError({
+                  instanceId: input.modelSelection.instanceId,
+                  providerSessionId: input.providerSessionId,
+                  cause: "Protection is on, but this agent can only open a session as the owner.",
+                });
+              }
               const openedWithLinkedEnvironments = yield* readLinkedEnvironments;
               const prepared = yield* prepareMcpSession(
                 input.threadId,
@@ -3953,12 +3973,10 @@ export const layerWithOptions = (
               // Added before the adapter's finalizers so it runs after them: the pump drains shutdown events first.
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
-              yield* agentScope.clear(input.threadId);
-              const asBots = yield* prepareAccount(input, adapter.driver);
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,
-                  adapter.openSession({
+                  openSession({
                     threadId: input.threadId,
                     providerSessionId: input.providerSessionId,
                     modelSelection: input.modelSelection,
