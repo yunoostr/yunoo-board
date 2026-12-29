@@ -58,7 +58,13 @@ The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox
 
 After two minutes a bot that finished or failed goes back to idle. The sidebar also tells you when a bot is waiting on another bot's answer (see [Mail between bots](./bot-mail.md)).
 
-You can swap the drawn character for your own image (PNG, JPEG or WebP, up to 2 MB) when you create the bot, or later in **Settings → Bots**.
+### Change its face
+
+Click **Edit** on the bot's page, or next to **Look** in **Settings → Bots**. You get the same choices as in [**New bot**](#create-a-bot), opened on the bot as it is: shape, color, accessory, **Surprise me**, or your own image instead of the drawn face (PNG, JPEG or WebP, up to 2 MB). A bot made before shapes existed opens on **Round**.
+
+Nothing changes until you click **Save**; then every open device shows the new face. **Cancel**, or closing the window, leaves the bot as it was. If the save fails, a message says so, the bot keeps the face it had and your choices stay on screen. Only the face changes: not the role, the instructions, the skills, the permissions or the threads. If someone changes another part of the face on another device while you choose, that change stays.
+
+A photo replaces the drawn face, which is not kept: going back to a drawn face starts from a plain round one. **Edit** only shows on a device that may change the settings of the bot's environment.
 
 ## Set up what it does
 
