@@ -63,6 +63,7 @@ import {
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2Run,
+  type OrchestrationV2RunAttempt,
   type RunAttemptId,
   type RuntimeRequestId,
   RunId,
@@ -73,6 +74,7 @@ import type { ThreadRunSummary } from "@yunoo/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@yunoo/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@yunoo/contracts/settings";
 import { resolveYunooMcpToolDefinition } from "@yunoo/shared/yunooMcpToolPresentation";
+import { agentMayHaveMessage } from "@yunoo/shared/orchestrationV2ManualContinuation";
 import { compactDynamicToolOutput } from "@yunoo/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@yunoo/shared/mcpApp";
@@ -3271,27 +3273,46 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
   }
 }
 
-/** How a failed run ended: before the agent could get the message, or once it had started. */
-export type TimelineRunFailure = "unsent" | "after-start";
+/**
+ * How a failed run ended: before the agent could get the message, once it had started, or without
+ * starting again after a restart cut the first send.
+ */
+export type TimelineRunFailure = "unsent" | "maybe-sent" | "after-start";
 
 export type TimelineRunSource = HandoffTimelineRun &
-  Partial<Pick<OrchestrationV2Run, "status" | "startedAt">>;
+  Partial<Pick<OrchestrationV2Run, "status" | "startedAt" | "manualContinuationOfRunId">>;
+
+export type TimelineRunAttemptSource = Pick<
+  OrchestrationV2RunAttempt,
+  "runId" | "sendStartedAt" | "startedModes"
+>;
 
 export type TimelineRun = HandoffTimelineRun & {
   readonly failure?: TimelineRunFailure | undefined;
 };
 
-/** A run gets its `startedAt` before the provider can see the prompt. */
-export function timelineRunFailure(run: TimelineRunSource): TimelineRunFailure | undefined {
-  if (run.status !== "failed") return undefined;
-  return run.startedAt === null ? "unsent" : "after-start";
+export function timelineRunFailure(
+  run: TimelineRunSource,
+  runs: ReadonlyArray<TimelineRunSource>,
+  attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
+): TimelineRunFailure | undefined {
+  const { startedAt } = run;
+  if (run.status !== "failed" || startedAt === undefined) return undefined;
+  if (startedAt !== null) return "after-start";
+  // Without the attempts, nothing tells whether a restart cut a send.
+  return attempts === undefined || agentMayHaveMessage({ ...run, startedAt }, { runs, attempts })
+    ? "maybe-sent"
+    : "unsent";
 }
 
-export function timelineRunsSignature(runs: ReadonlyArray<TimelineRunSource>): string {
+export function timelineRunsSignature(
+  runs: ReadonlyArray<TimelineRunSource>,
+  attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
+): string {
   return runs
     .map(
       (run) =>
-        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}\0${timelineRunFailure(run) ?? ""}`,
+        `${run.id}\0${run.providerInstanceId}\0${run.ordinal}\0${run.modelSelection.instanceId}\0${run.modelSelection.model}\0${timelineRunFailure(run, runs, attempts) ?? ""}`,
     )
     .join("\n");
 }

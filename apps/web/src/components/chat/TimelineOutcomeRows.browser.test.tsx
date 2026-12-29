@@ -174,6 +174,7 @@ async function renderTimeline(entries: Entry[], props: Partial<TimelineProps> = 
       latestRun={null}
       turnDiffSummaries={[]}
       runs={[]}
+      attempts={[]}
       botId={BotId.make("colette")}
       routeThreadKey={`environment-local:thread-${Math.random().toString(36).slice(2)}`}
       onOpenThread={() => {}}
@@ -231,6 +232,18 @@ it("offers no Retry once the agent had started, and says what to check", async (
   });
   await expect.element(screen.getByText("The work stopped because of an error.")).toBeVisible();
   await expect.element(screen.getByText(/check them before you ask again/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" }).elements()).toEqual([]);
+});
+
+it("doubts when a restart cut the first send", async () => {
+  await using screen = await renderTimeline([failure()], {
+    runs: [run("failed", null)],
+    attempts: [{ runId: RUN, sendStartedAt: STARTED }],
+    resumableRunId: null,
+    onResumeRun: vi.fn(),
+  });
+  await expect.element(screen.getByText("The agent could not start.")).toBeVisible();
+  await expect.element(screen.getByText(/may already have received the message/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry" }).elements()).toEqual([]);
 });
 

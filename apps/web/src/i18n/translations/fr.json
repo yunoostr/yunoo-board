@@ -13351,6 +13351,7 @@
   "ccfe28d433fd45e1": "L’agent n’a pas reçu le message.",
   "b150e1209f088631": "Yunoo n’a pas pu confirmer votre réponse.",
   "352659bd08f0e96c": "Elle n’est peut-être pas arrivée à l’agent. Si le travail reste bloqué, arrêtez-le et donnez votre réponse dans un message.",
+  "cee8f362dea21749": "L’agent a peut-être déjà reçu le message. Vérifiez ce qui est fait avant de redemander.",
   "9eed48a3c839f614": "Ce qui est au-dessus est conservé.",
   "270eda326d025891": "L’agent n’a pas pu démarrer.",
   "3d2c6947e78e3511": "Le message est trop long.",

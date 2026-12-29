@@ -7,6 +7,7 @@ import {
   timelineRunFailure,
   timelineRunsSignature,
   type TimelineRun,
+  type TimelineRunAttemptSource,
   type TimelineRunSource,
   type MessagesTimelineRowsInput,
   sameRowsInput,
@@ -20,11 +21,15 @@ const EMPTY_TIMELINE_RUNS: ReadonlyArray<TimelineRun> = [];
 
 function createHandoffRunsProjector() {
   let source: ReadonlyArray<TimelineRunSource> | null = null;
+  let sourceAttempts: ReadonlyArray<TimelineRunAttemptSource> | undefined;
   let signature = "";
   let value: ReadonlyArray<TimelineRun> = EMPTY_TIMELINE_RUNS;
-  return (runs: ReadonlyArray<TimelineRunSource>): ReadonlyArray<TimelineRun> => {
-    if (source === runs) return value;
-    const nextSignature = timelineRunsSignature(runs);
+  return (
+    runs: ReadonlyArray<TimelineRunSource>,
+    attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
+  ): ReadonlyArray<TimelineRun> => {
+    if (source === runs && sourceAttempts === attempts) return value;
+    const nextSignature = timelineRunsSignature(runs, attempts);
     if (nextSignature !== signature) {
       signature = nextSignature;
       value = runs.map((run) => ({
@@ -32,19 +37,21 @@ function createHandoffRunsProjector() {
         ordinal: run.ordinal,
         providerInstanceId: run.providerInstanceId,
         modelSelection: run.modelSelection,
-        failure: timelineRunFailure(run),
+        failure: timelineRunFailure(run, runs, attempts),
       }));
     }
     source = runs;
+    sourceAttempts = attempts;
     return value;
   };
 }
 
 export function useStableHandoffRuns(
   runs: ReadonlyArray<TimelineRunSource>,
+  attempts: ReadonlyArray<TimelineRunAttemptSource> | undefined,
 ): ReadonlyArray<TimelineRun> {
   const [project] = useState(createHandoffRunsProjector);
-  return project(runs);
+  return project(runs, attempts);
 }
 
 type TimelineRowsInput = MessagesTimelineRowsInput & { readonly botId: BotId | null };

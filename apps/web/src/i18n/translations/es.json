@@ -13246,6 +13246,7 @@
   "ccfe28d433fd45e1": "El agente no recibió el mensaje.",
   "b150e1209f088631": "Yunoo no pudo confirmar tu respuesta.",
   "352659bd08f0e96c": "Es posible que no haya llegado al agente. Si el trabajo sigue bloqueado, detenlo y da tu respuesta en un mensaje.",
+  "cee8f362dea21749": "Es posible que el agente ya haya recibido el mensaje. Comprueba qué está hecho antes de volver a pedirlo.",
   "9eed48a3c839f614": "Lo anterior se conserva.",
   "270eda326d025891": "El agente no pudo iniciarse.",
   "3d2c6947e78e3511": "El mensaje es demasiado largo.",

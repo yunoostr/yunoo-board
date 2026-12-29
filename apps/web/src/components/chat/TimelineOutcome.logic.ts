@@ -41,7 +41,7 @@ export interface ErrorCardText {
 
 /**
  * What an error card says. It only promises what Yunoo knows: that the agent received nothing when
- * the run ended before it started, and otherwise that some actions may be done already.
+ * the run ended before any send, and otherwise that some actions may be done already.
  */
 export function errorCardText(
   item: ErrorItem,
@@ -66,6 +66,11 @@ export function errorCardText(
       ),
     };
   }
+  const maybeSent = resolve(
+    msg(
+      "The agent may already have received the message. Check what is done before you ask again.",
+    ),
+  );
   if (failure.class === "usage_limit") {
     return {
       title: usageLimitLabel,
@@ -74,7 +79,9 @@ export function errorCardText(
           ? resolve(msg("The agent did not receive the message."))
           : runFailure === "after-start"
             ? resolve(msg("What is above is kept."))
-            : null,
+            : runFailure === "maybe-sent"
+              ? maybeSent
+              : null,
     };
   }
   const refusal =
@@ -94,6 +101,15 @@ export function errorCardText(
           title: resolve(msg("The agent could not start.")),
           note: resolve(msg("The agent did not receive the message.")),
         };
+  }
+  if (runFailure === "maybe-sent") {
+    return {
+      title:
+        item.title === MESSAGE_TOO_LONG_TITLE
+          ? resolve(msg("The message is too long."))
+          : resolve(msg("The agent could not start.")),
+      note: refusal === null ? maybeSent : `${refusal} ${maybeSent}`,
+    };
   }
   if (runFailure === "after-start") {
     const caution = resolve(

@@ -108,12 +108,12 @@ describe("unsentManualContinuationSource", () => {
 describe("isRetryableUnsentRun", () => {
   const failed = (startedAt: OrchestrationV2Run["startedAt"], status = "failed") =>
     ({ id: "src", rootNodeId: "root", status, startedAt }) as unknown as OrchestrationV2Run;
-  const failure = (fields: Partial<OrchestrationV2ProviderFailure> = {}) =>
+  const failure = (fields: Partial<OrchestrationV2ProviderFailure> = {}, runId = "src") =>
     ({
       id: "item",
       type: "error",
       status: "failed",
-      runId: "src",
+      runId,
       nodeId: "root",
       ordinal: 1,
       updatedAt: now,
@@ -131,6 +131,35 @@ describe("isRetryableUnsentRun", () => {
 
   it("refuses a run that started, whatever it reported", () => {
     expect(retryable(failed(now))).toBe(false);
+  });
+
+  it.each([
+    { name: "whose send a restart cut", trace: { sendStartedAt: now } },
+    {
+      name: "an older server had started before a restart",
+      trace: { startedModes: { runtimeMode: "full-access", interactionMode: "default" } },
+    },
+  ] as const)("refuses a run $name, and a retry of it", ({ trace }) => {
+    const source = failed(null);
+    const cut = { ...attempt("a1", "src", 1), ...trace };
+    expect(retryable(source, [failure()], projection([source], [cut], []))).toBe(false);
+    // A later attempt that never got to send does not clear the doubt.
+    const attempts = [cut, attempt("a2", "src", 2)];
+    expect(retryable(source, [failure()], projection([source], attempts, []))).toBe(false);
+
+    const retry = { ...source, id: "retry" as RunId, manualContinuationOfRunId: source.id };
+    const again = [failure({}, "retry")];
+    const runs = [source, retry];
+    expect(retryable(retry, again, projection(runs, [cut, attempt("a2", "retry", 1)], []))).toBe(
+      false,
+    );
+    expect(
+      retryable(
+        retry,
+        again,
+        projection(runs, [attempt("a1", "src", 1), attempt("a2", "retry", 1)], []),
+      ),
+    ).toBe(true);
   });
 
   it("refuses a run with a delivered turn", () => {

@@ -1458,7 +1458,9 @@ export const layer: Layer.Layer<
               messageText,
               ...(run.outputSchema === undefined ? [] : [outputInstructions(run.outputSchema)]),
               // Only recovery hands back an attempt whose prompt was already being sent.
-              ...(attempt.sendStartedAt === undefined ? [] : [RESENT_PROMPT_NOTE]),
+              ...(attempt.sendStartedAt === undefined || !isResentAfterRestart(message)
+                ? []
+                : [RESENT_PROMPT_NOTE]),
             ].join("\n\n");
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
@@ -3002,7 +3004,7 @@ export const layer: Layer.Layer<
             sameNativeThread &&
             !acceptedAttempts.some((source) => source.nativeThreadId !== undefined)),
         shouldStartProviderTurn: runControls.shouldStartProviderTurn,
-        ...(isResentAfterRestart(message) ? { recordSendStarted } : {}),
+        recordSendStarted,
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,

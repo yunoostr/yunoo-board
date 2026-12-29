@@ -1,4 +1,7 @@
+import * as NodeSqlite from "node:sqlite";
+
 import { assert, it } from "@effect/vitest";
+import { isRetryableUnsentRun } from "@yunoo/shared/orchestrationV2ManualContinuation";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -34,17 +37,18 @@ const senders = {
   person: { createdBy: "user", creationSource: "web" },
 } as const;
 
-/** Sends a prompt, kills the server at each cut in turn, then lets the last one finish its start. */
-const promptsAcross = (sender: keyof typeof senders, text: string, cuts: ReadonlyArray<Cut>) =>
+const work = EffectWorker.OrchestrationEffectWorkerV2.use((worker) => worker.drain());
+const boot = ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService.use(
+  (recovery) => recovery.recover,
+).pipe(Effect.andThen(work));
+
+/** Sends a prompt and kills the server at each cut in turn. Leaves the database of the last kill. */
+const killedAcross = (sender: keyof typeof senders, text: string, cuts: ReadonlyArray<Cut>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "restart-resend-" });
     const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-    const work = EffectWorker.OrchestrationEffectWorkerV2.use((worker) => worker.drain());
-    const boot = ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService.use(
-      (recovery) => recovery.recover,
-    ).pipe(Effect.andThen(work));
     const send = Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       yield* orchestrator.dispatch({
@@ -89,9 +93,19 @@ const promptsAcross = (sender: keyof typeof senders, text: string, cuts: Readonl
       );
       databasePath = killed;
     }
-    return yield* Effect.gen(function* () {
+    const start = Effect.gen(function* () {
       if (cuts.length === 0) yield* send;
       yield* cuts.length === 0 ? work : boot;
+    });
+    return { databasePath, turns, start };
+  });
+
+/** Kills the server at each cut, then lets the last one finish its start. */
+const promptsAcross = (sender: keyof typeof senders, text: string, cuts: ReadonlyArray<Cut>) =>
+  Effect.gen(function* () {
+    const { databasePath, turns, start } = yield* killedAcross(sender, text, cuts);
+    return yield* Effect.gen(function* () {
+      yield* start;
       const projection = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(threadId);
       assert.deepEqual(
         projection.messages.filter((row) => row.role === "user").map((row) => row.text),
@@ -103,6 +117,69 @@ const promptsAcross = (sender: keyof typeof senders, text: string, cuts: Readonl
         runs: projection.runs,
       };
     }).pipe(Effect.provide(layerServer({ databasePath, modelSelection, turns })));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const resumeQueue = Orchestrator.OrchestratorV2.use((orchestrator) =>
+  orchestrator.dispatch({
+    type: "queue.resume",
+    commandId: CommandId.make("resume-queue"),
+    threadId,
+  }),
+).pipe(Effect.andThen(work));
+
+/**
+ * Kills the server, starts one whose agent does not open, then clicks Retry on the failed run.
+ * `forget` removes the trace of the send, as a server from before it was recorded would leave it.
+ */
+const retryAfterRefusal = (
+  sender: keyof typeof senders,
+  cuts: ReadonlyArray<Cut>,
+  { forget = false } = {},
+) =>
+  Effect.gen(function* () {
+    const { databasePath, turns, start } = yield* killedAcross(sender, "Publish the notes", cuts);
+    if (forget) {
+      yield* Effect.sync(() => {
+        const database = new NodeSqlite.DatabaseSync(databasePath);
+        database.exec(
+          "UPDATE orchestration_v2_projection_run_attempts SET payload_json = json_remove(payload_json, '$.sendStartedAt')",
+        );
+        database.close();
+      });
+    }
+    return yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* start;
+      // A person's prompt waits in the held queue until they let it go.
+      if (sender === "person" && cuts.length > 0) yield* resumeQueue;
+      const failed = yield* orchestrator.getThreadProjection(threadId);
+      const run = failed.runs[0]!;
+      assert.equal(run.status, "failed");
+      assert.isNull(run.startedAt);
+      const retry = yield* orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("retry"),
+          threadId,
+          messageId: MessageId.make("message:retry"),
+          text: "",
+          attachments: [],
+          manualContinuationOfRunId: run.id,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        })
+        .pipe(Effect.result);
+      return {
+        recorded: failed.attempts.some((attempt) => attempt.sendStartedAt !== undefined),
+        offered: isRetryableUnsentRun(run, failed),
+        accepted: retry._tag === "Success",
+        refusal: retry._tag === "Failure" ? String(retry.failure.cause) : null,
+        sends: (yield* Ref.get(turns)).length,
+      };
+    }).pipe(
+      Effect.provide(layerServer({ databasePath, modelSelection, turns, refuseSessions: true })),
+    );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 const noted = (prompts: ReadonlyArray<string>) =>
@@ -164,4 +241,49 @@ it.live("still leaves a person's prompt for them to send again", () =>
       [["queued", true]],
     );
   }),
+);
+
+it.live("does not warn about a person's prompt they send again themselves", () =>
+  Effect.gen(function* () {
+    const { databasePath, turns, start } = yield* killedAcross("person", "Publish the notes", [
+      "after-send",
+    ]);
+    yield* start.pipe(
+      Effect.andThen(resumeQueue),
+      Effect.provide(layerServer({ databasePath, modelSelection, turns })),
+    );
+    const prompts = (yield* Ref.get(turns)).map((turn) => turn.text);
+    assert.lengthOf(prompts, 2);
+    assert.deepEqual(noted(prompts), [0, 0]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live.each(["agent", "person"] as const)(
+  "refuses to retry a prompt from the %s that a killed server may have sent",
+  (sender) =>
+    Effect.gen(function* () {
+      for (const forget of [false, true]) {
+        const retry = yield* retryAfterRefusal(sender, ["after-send"], { forget });
+        assert.equal(retry.recorded, !forget);
+        assert.isFalse(retry.offered);
+        assert.isFalse(retry.accepted);
+        assert.include(retry.refusal, "can no longer be resumed");
+        assert.equal(retry.sends, 1);
+      }
+    }),
+);
+
+it.live.each(["agent", "person"] as const)(
+  "still retries a prompt from the %s that no server began to send",
+  (sender) =>
+    Effect.gen(function* () {
+      const retry = yield* retryAfterRefusal(sender, []);
+      assert.deepEqual(retry, {
+        recorded: false,
+        offered: true,
+        accepted: true,
+        refusal: null,
+        sends: 0,
+      });
+    }),
 );

@@ -13056,6 +13056,7 @@
   "ccfe28d433fd45e1": "The agent did not receive the message.",
   "b150e1209f088631": "Yunoo could not confirm your answer.",
   "352659bd08f0e96c": "It may not have reached the agent. If the work stays stuck, stop it and give your answer in a message.",
+  "cee8f362dea21749": "The agent may already have received the message. Check what is done before you ask again.",
   "9eed48a3c839f614": "What is above is kept.",
   "270eda326d025891": "The agent could not start.",
   "3d2c6947e78e3511": "The message is too long.",

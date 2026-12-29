@@ -104,6 +104,7 @@ import {
   timelineRowHistoryEndOrdinal,
   type MessagesTimelineRow,
   type TimelineLatestRun,
+  type TimelineRunAttemptSource,
   type TimelineRunSource,
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
@@ -349,6 +350,7 @@ interface MessagesTimelineProps {
   workspaceRoot: string | undefined;
   skills?: ReadonlyArray<ServerProviderSkill>;
   runs: ReadonlyArray<TimelineRunSource>;
+  attempts?: ReadonlyArray<TimelineRunAttemptSource> | undefined;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
@@ -467,6 +469,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   workspaceRoot,
   skills = EMPTY_TIMELINE_SKILLS,
   runs: runsProp,
+  attempts,
   anchorMessageId,
   onAnchorReady,
   onAnchorSizeChanged,
@@ -826,7 +829,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       isVisiblePendingApproval(approval) && !matchedApprovalRequestIds.has(approval.requestId),
   );
   // Run status/timestamps change per stream event; keep them out of shared row context.
-  const runs = useStableHandoffRuns(runsProp);
+  const runs = useStableHandoffRuns(runsProp, attempts);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
   const restoreRowIndex =

@@ -1116,8 +1116,8 @@ export const OrchestrationV2RunAttempt = Schema.Struct({
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   /**
-   * When the server began to send this attempt's prompt, kept for a prompt that a restart sends
-   * again. Without a provider turn, the provider may or may not have got it.
+   * When the server began to send this attempt's prompt, kept when a restart cuts the send.
+   * Without a provider turn, the provider may or may not have got it.
    */
   sendStartedAt: Schema.optional(Schema.DateTimeUtc),
   /** The thread's modes when this attempt's turn started. A later change reaches only the next turn. */

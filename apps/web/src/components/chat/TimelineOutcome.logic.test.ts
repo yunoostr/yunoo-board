@@ -35,7 +35,7 @@ const error = (title: string | null, failure: Partial<OrchestrationV2ProviderFai
       ...failure,
     },
   }) as unknown as ErrorItem;
-const text = (item: ErrorItem, run?: "unsent" | "after-start") =>
+const text = (item: ErrorItem, run?: "unsent" | "maybe-sent" | "after-start") =>
   errorCardText(item, run, "Usage limit reached.", m);
 
 describe("errorCardText", () => {
@@ -51,6 +51,19 @@ describe("errorCardText", () => {
     expect(title).toBe("The work stopped because of an error.");
     expect(note).toContain("Some actions may already be done");
     expect(note).not.toContain("did not receive");
+  });
+
+  it("doubts, rather than promises, when a restart cut the first send", () => {
+    for (const item of [
+      error("Provider session failed to open"),
+      error("Message is too long", { class: "validation_error" }),
+      error("Usage limit reached", { class: "usage_limit" }),
+      error("Provider session failed to open", { code: BOTS_SIGN_IN_ERROR_CODES.codex }),
+    ]) {
+      const { note } = text(item, "maybe-sent");
+      expect(note).toContain("may already have received the message");
+      expect(note).not.toContain("did not receive");
+    }
   });
 
   it("promises nothing about a run it does not know", () => {
