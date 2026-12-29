@@ -47,6 +47,15 @@ const CLAUDE_AUTH_METHODS: ReadonlyArray<ProviderAuthMethod> = [
   },
 ];
 
+/** A method of an instance that also takes the token `claude setup-token` prints. */
+const LONG_LIVED_TOKEN_METHOD: ProviderAuthMethod = {
+  id: "token",
+  name: "Long-lived token",
+  description: "Paste the token that `claude setup-token` prints on any computer.",
+  type: "credentials",
+};
+const LONG_LIVED_TOKEN = /^sk-ant-oat[\w-]{20,1000}$/u;
+
 const STATUS_TIMEOUT = "30 seconds";
 const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
@@ -81,7 +90,15 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   readonly environment: NodeJS.ProcessEnv;
   /** Re-probes the provider after its sign-in changed. */
   readonly onChanged: Effect.Effect<void>;
+  /** The sign-in methods offered, of CLAUDE_AUTH_METHODS; all of them without it. */
+  readonly methods?: ReadonlyArray<string>;
+  /** Where a pasted long-lived token goes; the method is offered only with it. */
+  readonly longLivedToken?: {
+    readonly save: (token: string) => Effect.Effect<void, ProviderSetupError>;
+    readonly remove: Effect.Effect<void, ProviderSetupError>;
+  };
 }) {
+  const { longLivedToken } = options;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -139,10 +156,44 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     Effect.orElseSucceed(() => false),
   );
 
+  const signInWithToken = Effect.fnUntraced(function* (
+    context: ProviderAuthFlow.ProviderAuthFlowContext,
+    save: (token: string) => Effect.Effect<void, ProviderSetupError>,
+  ) {
+    const submitted = yield* Deferred.make<string>();
+    yield* context.setInteraction(
+      {
+        type: "credentials",
+        id: "token",
+        fields: [{ name: "token", label: "Claude Code token", secret: true }],
+      },
+      (response) => {
+        if (response.type !== "credentials") return Effect.void;
+        // A terminal wraps the token over lines.
+        const token = response.values.token?.replace(/\s+/gu, "") ?? "";
+        return LONG_LIVED_TOKEN.test(token)
+          ? Deferred.succeed(submitted, token).pipe(Effect.asVoid)
+          : Effect.fail(
+              failure(
+                "respond",
+                "Paste the token that `claude setup-token` prints. It starts with sk-ant-oat.",
+              ),
+            );
+      },
+    );
+    const token = yield* Deferred.await(submitted);
+    yield* context.verifying;
+    yield* save(token);
+    yield* options.onChanged;
+  });
+
   const authenticate = Effect.fn("ClaudeAuth.authenticate")(function* (
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
+    if (methodId === LONG_LIVED_TOKEN_METHOD.id && longLivedToken !== undefined) {
+      return yield* signInWithToken(context, longLivedToken.save);
+    }
     // "server": the client's browser runs on this machine, so the CLI's localhost callback works.
     // Anything else gets claude.ai's code page, and the client pastes the code back.
     const sameMachine = context.callbackMode === "server";
@@ -295,6 +346,8 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     if (exitCode !== 0) {
       return yield* failure("start", "Claude Code could not finish sign-in. Start sign-in again.");
     }
+    // It would go before the account that just signed in.
+    if (longLivedToken !== undefined) yield* longLivedToken.remove;
     if (!(yield* isSignedIn)) {
       return yield* failure(
         "start",
@@ -304,6 +357,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   });
 
   const logout = Effect.gen(function* () {
+    if (longLivedToken !== undefined) yield* longLivedToken.remove;
     const result = yield* runAuthCommand(["auth", "logout"]).pipe(
       Effect.mapError((cause) => failure("logout", "Could not sign out of Claude Code.", cause)),
     );
@@ -317,7 +371,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   const controller: ProviderAuthController = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: { owner: "provider", key: options.credentialKey },
-    methods: Effect.succeed(CLAUDE_AUTH_METHODS),
+    methods: Effect.succeed([
+      ...CLAUDE_AUTH_METHODS.filter(({ id }) => options.methods?.includes(id) ?? true),
+      ...(longLivedToken === undefined ? [] : [LONG_LIVED_TOKEN_METHOD]),
+    ]),
     defaultMethodId: "claudeai",
     authenticate,
     logout,

@@ -1,0 +1,64 @@
+import * as Schema from "effect/Schema";
+
+import { BotId } from "./bots.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
+
+/** The agents bots run while protection is on. */
+export const BotsAgent = Schema.Literals(["claude", "codex"]);
+export type BotsAgent = typeof BotsAgent.Type;
+
+/**
+ * What the `provider.auth.*` calls take as an instance to sign the bots themselves in to an agent.
+ * No provider in the settings may answer to these.
+ */
+export const BOTS_SIGN_IN_INSTANCE_IDS: Readonly<Record<BotsAgent, ProviderInstanceId>> = {
+  claude: ProviderInstanceId.make("yunoo-bots-claude"),
+  codex: ProviderInstanceId.make("yunoo-bots-codex"),
+};
+
+/** `unknown`: protection is off, the agent is missing, or it did not answer. */
+export const BotsSignIn = Schema.Literals(["connected", "notConnected", "expired", "unknown"]);
+export type BotsSignIn = typeof BotsSignIn.Type;
+
+const ProtectedBot = Schema.Struct({ id: BotId, name: Schema.String });
+
+/** What protection means for the bots now, or would mean once on. */
+export const BotProtectionState = Schema.Struct({
+  isOn: Schema.Boolean,
+  agents: Schema.Array(
+    Schema.Struct({
+      agent: BotsAgent,
+      signInInstanceId: ProviderInstanceId,
+      /** Null while the bots don't have this agent. */
+      version: Schema.NullOr(Schema.String),
+      signIn: BotsSignIn,
+      /** The bots that run on this agent, so need its sign-in. */
+      bots: Schema.Array(ProtectedBot),
+    }),
+  ),
+  /** The bots that don't start under protection, whatever is signed in. */
+  blocked: Schema.Array(
+    Schema.Struct({
+      ...ProtectedBot.fields,
+      /** `agent`: `detail` names an agent protection doesn't run. `signIn`: `detail` names the
+       * variable of the bot's provider that holds a key or an address of the owner's. */
+      reason: Schema.Literals(["agent", "signIn"]),
+      detail: Schema.String,
+    }),
+  ),
+  /** The bots that start without some of their provider's settings: the keys of these alone. */
+  leftOut: Schema.Array(
+    Schema.Struct({ ...ProtectedBot.fields, settings: Schema.Array(Schema.String) }),
+  ),
+  /** The ids of the bots whose files don't read: whether these start isn't known. */
+  unread: Schema.Array(Schema.String),
+});
+export type BotProtectionState = typeof BotProtectionState.Type;
+
+/** A protected bot's turn did not start, or failed: the bots' sign-in to that agent is missing or expired. */
+export const BOTS_SIGN_IN_ERROR_CODES: Readonly<Record<BotsAgent, string>> = {
+  claude: "yunoo_bots_sign_in_claude",
+  codex: "yunoo_bots_sign_in_codex",
+};
+/** A protected bot can't start as it is set up; the failure's message says why. */
+export const BOT_CANNOT_START_ERROR_CODE = "yunoo_bot_cannot_start";

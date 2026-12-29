@@ -26046,6 +26046,13 @@
   "5e0ee7808bdc1b74": "Der Zustand eines Threads ist der Punkt vor seinem Titel. Ein Thread, der zurückgestellt war und wieder da ist oder dessen Änderung noch synchronisiert werden muss, zeigt das anstelle der Zeit. Ist die Zeit ausgeblendet, steht es am Ende der oberen Zeile.",
   "33db9717f03232b4": "Ungelesen",
   "8e5fdb898b32945c": "Mit Schutz arbeitet ein Bot nur in seiner eigenen Kopie eines Projekts. Dieser Thread ist in einem deiner Ordner geöffnet, deshalb wurde der Bot nicht gestartet. Um fortzufahren, starte im Projekt einen neuen Thread mit diesem Bot und wähle einen neuen Worktree: Er arbeitet in seiner Kopie, und deine nicht committeten Änderungen bleiben in deinem Ordner.",
+  "5a60cd98a5797211": [
+    "Mit Schutz verwenden Bots ihre eigene Anmeldung bei ",
+    ["agent"],
+    ". Sie fehlt oder ist abgelaufen, deshalb kann dieser Bot nicht arbeiten. Führe ",
+    ["command"],
+    " auf dem Rechner aus, auf dem Yunoo läuft, und sende deine Nachricht dann erneut."
+  ],
   "318d98cab551bdfc": "Arbeit ausblenden",
   "3a0866c8e4334677": "Arbeit ansehen",
   "3101d82c3f867428": "Dateien werden gelesen",
