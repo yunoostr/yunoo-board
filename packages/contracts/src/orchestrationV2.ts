@@ -1100,6 +1100,11 @@ export const OrchestrationV2RunAttempt = Schema.Struct({
   ]),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
+  /**
+   * When the server began to send this attempt's prompt, kept for a prompt that a restart sends
+   * again. Without a provider turn, the provider may or may not have got it.
+   */
+  sendStartedAt: Schema.optional(Schema.DateTimeUtc),
   /** The thread's modes when this attempt's turn started. A later change reaches only the next turn. */
   startedModes: Schema.optional(
     Schema.Struct({ runtimeMode: RuntimeMode, interactionMode: ProviderInteractionMode }),
@@ -3260,6 +3265,7 @@ export const OrchestrationV2RunAttemptJson = OrchestrationV2RunAttempt.mapFields
   ...fields,
   startedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   completedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  sendStartedAt: Schema.optional(Schema.DateTimeUtcFromString),
 }));
 export type OrchestrationV2RunAttemptJson = typeof OrchestrationV2RunAttemptJson.Type;
 

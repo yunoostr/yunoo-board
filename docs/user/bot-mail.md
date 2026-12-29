@@ -24,7 +24,7 @@ What happens when the message goes out:
 - **A task that ends without replying still answers.** Its last message goes back as the reply. If the task failed, was cancelled or was interrupted, the reply says so.
 - **The project is added to the recipient** when the message is about one it doesn't work on yet.
 
-A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime. A message for an archived thread waits until Yunoo starts with that thread unarchived.
+After a restart, Yunoo delivers the mail that was still waiting and sends the replies of tasks that finished in the meantime. Mail cut off as it was being sent goes out again, unless you turned off [Continue threads after restarts](./updating.md#continue-threads-after-restarts). A question or handoff cut off while its task was still being prepared is cancelled, and the bot that wrote it is told. A message for an archived thread waits until Yunoo starts with that thread unarchived.
 
 Earlier versions held messages until you let them go on. After the update they leave by themselves, except in an exchange you had stopped. If the bot a message was for no longer exists, the message is marked **Not delivered**. For a question or a handoff, the bot that wrote it is told, so it doesn't wait for an answer.
 
