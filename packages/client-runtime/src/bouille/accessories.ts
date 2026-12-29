@@ -16,6 +16,8 @@ type AccessoryObject = {
 export type AccessoryDrawing = {
   /** Follows the hat's place or the eyes when the pose changes. */
   anchor: "head" | "eyes";
+  /** How much of the head's tilt it takes. */
+  turn: number;
   /** Under the eyes. */
   behind: ReadonlyArray<BouilleShape>;
   objects: ReadonlyArray<AccessoryObject>;
@@ -129,6 +131,9 @@ const cap = (at: Place) => {
     ],
   );
 };
+
+/** A flask stays more upright than a hat. */
+const FLASK_TURN = 0.5;
 
 const flask = (body: string, at: Place) => {
   const liquid = unlessClose(body, "#a6df3f", "#ff7fb0");
@@ -267,8 +272,12 @@ const headphones = (body: string, sides: FormPose["sides"]): AccessoryObject => 
   };
 };
 
-const onHead = (object: AccessoryObject): AccessoryDrawing => ({
+/** How far a hat sinks on the head, in drawing units. */
+export const HAT_SINK = 3;
+
+const onHead = (object: AccessoryObject, turn = 1): AccessoryDrawing => ({
   anchor: "head",
+  turn,
   behind: [],
   objects: [object],
 });
@@ -285,7 +294,7 @@ export function drawAccessory(
 ): AccessoryDrawing | null {
   const { eyes, head, sides } = pose;
   // A hat never sinks under the top of the box, however high the head is.
-  const under = (reach: number, sink = 3) => Math.max(head.y + sink, reach + 3);
+  const under = (reach: number, sink = HAT_SINK) => Math.max(head.y + sink, reach + 3);
   switch (accessory) {
     case "none":
       return null;
@@ -313,21 +322,25 @@ export function drawAccessory(
     case "flask": {
       const scale = Math.min(Math.max(head.scale * 0.98, 0.62), 0.88);
       return onHead(
-        flask(body, { x: head.x, y: under(25.5 * scale), scale, tilt: head.tilt * 0.5 }),
+        flask(body, { x: head.x, y: under(25.5 * scale), scale, tilt: head.tilt * FLASK_TURN }),
+        FLASK_TURN,
       );
     }
     case "pencil":
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [],
         objects: [pencil({ x: eyes.x + 27, y: eyes.y - 28, scale: 0.74, tilt: 26 })],
       };
     case "tag": {
-      const x = eyes.x - 33;
+      // Beside the left eye, even when the face steps far aside.
+      const x = round(Math.min(eyes.x - 33, face.x - 27));
       const y = eyes.y - 9;
       const string = `M${x + 7} ${y - 8}Q${x - 4} ${y - 6} ${x - 1} ${y + 6}`;
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [],
         objects: [
           // The string is the rim itself: a dark line in the bot's own shade.
@@ -342,13 +355,14 @@ export function drawAccessory(
     case "magnifier":
       return {
         anchor: "eyes",
+        turn: 0,
         behind: [circle(face.x - 14, face.y, 15, mix(body, 0.62))],
         objects: [magnifier(face.x - 14, face.y)],
         leftEyeScale: 1.28,
       };
     case "glasses":
-      return { anchor: "eyes", behind: [], objects: [glasses(face.x, face.y)] };
+      return { anchor: "eyes", turn: 0, behind: [], objects: [glasses(face.x, face.y)] };
     case "headphones":
-      return { anchor: "eyes", behind: [], objects: [headphones(body, sides)] };
+      return { anchor: "eyes", turn: 0, behind: [], objects: [headphones(body, sides)] };
   }
 }

@@ -46,7 +46,7 @@ Under a bot, each task lists the subagents it started, indented under it. They s
 
 ## The bouille
 
-The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes show what the bot is doing:
+The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes and its badge show what the bot is doing, and on web and desktop so does its whole body:
 
 | Mood    | What it means                                                    |
 | ------- | ---------------------------------------------------------------- |

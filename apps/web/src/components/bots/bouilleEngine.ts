@@ -33,8 +33,19 @@ export type BouilleParts = {
     accessory: Styled;
     /** What the accessory stays on. */
     accessoryAnchor: "eyes" | "head";
+    /** How much of the head's tilt it takes. */
+    accessoryTurn: number;
   };
 };
+
+/** The hat goes where the head went, and turns with it around its own place. */
+const hatTransform = (
+  { x, y, tilt, pivot }: ReturnType<typeof blendedAnchors>["head"],
+  turn: number,
+) =>
+  tilt === 0
+    ? `translate(${x}px, ${y}px)`
+    : `translate(${x + pivot.x}px, ${y + pivot.y}px) rotate(${tilt * turn}deg) translate(${-pivot.x}px, ${-pivot.y}px)`;
 
 export const domNode = (parts: BouilleParts): BouilleNode => {
   const { root, body, eyes, eyeL, eyeR, cheeks, open, joy, figure } = parts;
@@ -56,10 +67,12 @@ export const domNode = (parts: BouilleParts): BouilleNode => {
     figure.light.setAttribute("d", paths.light);
     figure.gleam?.setAttribute("d", paths.gleam);
     const anchors = outline === null ? null : blendedAnchors(figure.form, outline, state);
-    const shift = (offset: { x: number; y: number } | undefined) =>
-      offset ? `translate(${offset.x}px, ${offset.y}px)` : "";
-    figure.face.style.transform = shift(anchors?.eyes);
-    figure.accessory.style.transform = shift(anchors?.[figure.accessoryAnchor]);
+    const eyesShift = anchors ? `translate(${anchors.eyes.x}px, ${anchors.eyes.y}px)` : "";
+    figure.face.style.transform = eyesShift;
+    figure.accessory.style.transform =
+      anchors && figure.accessoryAnchor === "head"
+        ? hatTransform(anchors.head, figure.accessoryTurn)
+        : eyesShift;
   };
   return {
     root,

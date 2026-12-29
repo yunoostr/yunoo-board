@@ -1,5 +1,6 @@
 import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
+import type { BotId } from "@yunoo/contracts";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
@@ -10,6 +11,7 @@ import {
   type StableMessagesTimelineRowsState,
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
+import { arrangeTimelineRows } from "./arrangeTimelineRows";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
 const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
@@ -42,10 +44,14 @@ export function useStableHandoffRuns(
   return project(runs);
 }
 
+type TimelineRowsInput = MessagesTimelineRowsInput & { readonly botId: BotId | null };
+
 interface TimelineRowsEntry {
   readonly identity: string;
   readonly locale: string;
   readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
+  readonly botId: BotId | null;
+  readonly arranged: MessagesTimelineRow[];
 }
 
 function createRowsProjector() {
@@ -58,7 +64,7 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    input: MessagesTimelineRowsInput,
+    { botId, ...input }: TimelineRowsInput,
     resolve: MessageResolver,
   ) => {
     if (current?.identity !== identity) {
@@ -69,10 +75,14 @@ function createRowsProjector() {
     }
     const previous =
       current?.identity === identity && current.locale === locale ? current.projection : null;
-    if (previous && sameRowsInput(previous.input, input)) return previous.rows;
-    const projection = deriveMessagesTimelineRowsWithState(input, previous, resolve);
-    current = { identity, locale, projection };
-    return projection.rows;
+    const unchanged = previous !== null && sameRowsInput(previous.input, input);
+    if (unchanged && current?.botId === botId) return current.arranged;
+    const projection = unchanged
+      ? previous
+      : deriveMessagesTimelineRowsWithState(input, previous, resolve);
+    const arranged = arrangeTimelineRows(projection.rows, { ...input, botId });
+    current = { identity, locale, projection, botId, arranged };
+    return arranged;
   };
 }
 
@@ -82,7 +92,7 @@ function createRowsProjector() {
  */
 export function useIncrementalTimelineRows(
   identity: string,
-  input: MessagesTimelineRowsInput,
+  input: TimelineRowsInput,
 ): MessagesTimelineRow[] {
   // Keyed on the locale: without a GTProvider, useMessages() returns a new function every render.
   const locale = useLocale();

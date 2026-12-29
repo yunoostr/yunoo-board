@@ -4013,30 +4013,6 @@
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
-  "1f18ce565b54190e": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Uruchomiono ", ["count"], " subagenty"],
-        "many": ["Uruchomiono ", ["count"], " subagentów"],
-        "one": ["Uruchomiono ", ["count"], " subagenta"],
-        "other": ["Uruchomiono ", ["count"], " subagentów"]
-      }
-    ]
-  ],
-  "8dcc303435fdb484": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Wykonano ", ["count"], " subagenty"],
-        "many": ["Wykonano ", ["count"], " subagentów"],
-        "one": ["Wykonano ", ["count"], " subagenta"],
-        "other": ["Wykonano ", ["count"], " subagentów"]
-      }
-    ]
-  ],
   "a70213a92747bc79": [["count"], " pracuje"],
   "5cd31e4a180d5252": [["count"], " gotowe"],
   "b68af0dcf56ec1c2": [["count"], " nieudanych"],
@@ -14567,24 +14543,7 @@
     ["scriptName"],
     ". Pokaż postęp konfiguracji."
   ],
-  "ff6edf13509031be": "Konfigurowanie worktree…",
-  "eb06160a98c4dd18": [
-    "Działa od ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "Działa...",
   "6f4b0e797341e214": "Konfiguracja w tle",
-  "e81927b01b8b505c": [
-    "Kompaktuje od ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "e9b38212eb281365": "Kompaktowanie…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Wysiłek",
   "2021121537d174f1": "Wysiłek rozumowania",
@@ -27859,6 +27818,37 @@
   "5e0ee7808bdc1b74": "Stan wątku pokazuje kropka przed jego tytułem. Wątek, który wrócił z uśpienia lub ma zmianę czekającą na synchronizację, informuje o tym w miejscu czasu. Gdy czas jest ukryty, ta informacja jest na końcu górnej linii.",
   "33db9717f03232b4": "Nieprzeczytane",
   "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze.",
+  "5a60cd98a5797211": [
+    "Przy włączonej ochronie boty używają własnego logowania do ",
+    ["agent"],
+    ". Brakuje go lub wygasło, dlatego ten bot nie może pracować. Uruchom ",
+    ["command"],
+    " na komputerze, na którym działa Yunoo, a potem wyślij wiadomość ponownie."
+  ],
+  "318d98cab551bdfc": "Ukryj pracę",
+  "3a0866c8e4334677": "Pokaż pracę",
+  "3101d82c3f867428": "Czytanie plików",
+  "e22183d8ec5178aa": "Edytowanie plików",
+  "7419830bb75f2db1": "Wykonywanie poleceń",
+  "a0d29b46f02c4aa3": "Przeszukiwanie projektu",
+  "8bd69e3b5ba36d68": "Przeszukiwanie internetu",
+  "19617dbc1a2e1273": ["Używa: ", ["source"]],
+  "ffa8fb0b937b12d6": "Czeka na Państwa zgodę",
+  "12b3db91163b92aa": "Pisanie",
+  "ca1fe15753c4c3cd": "Pisanie odpowiedzi",
+  "d0e5004e53fb1892": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sprawdzenie gotowe"],
+        "few": [["count"], " sprawdzenia gotowe"],
+        "many": [["count"], " sprawdzeń gotowych"],
+        "other": [["count"], " sprawdzenia gotowe"]
+      }
+    ]
+  ],
+  "3df0b29e0cfed1a8": "Działa...",
   "62df10b10ae136dd": "Kolba",
   "b6bb8608005a77a2": "Metka",
   "b7a369bd90dbb793": "Ołówek",

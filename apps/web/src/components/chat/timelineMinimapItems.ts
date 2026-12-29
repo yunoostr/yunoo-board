@@ -47,7 +47,8 @@ function resolveFinalAssistantTextForTurn(
   let finalAssistantText: string | null = null;
   for (let index = userRowIndex + 1; index < rows.length; index += 1) {
     const row = rows[index];
-    if (row?.kind !== "message") {
+    // An opened fold lists its work, and the notes in it, under the reply.
+    if (row?.kind !== "message" || row.foldRunId !== undefined) {
       continue;
     }
     if (row.message.role === "user") {

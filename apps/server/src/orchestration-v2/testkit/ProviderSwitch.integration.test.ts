@@ -52,7 +52,7 @@ import {
   canReuseCodexContextUsage,
 } from "../Adapters/CodexAdapterV2.ts";
 import { AcpProviderCapabilitiesV2 } from "@yunoo/provider-acp/server/adapter";
-import * as BotAccount from "../../protect/BotAccount.ts";
+import * as BotAccountTestkit from "../../protect/BotAccount.testkit.ts";
 import * as EventSink from "../EventSink.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Orchestrator from "../Orchestrator.ts";
@@ -6102,7 +6102,7 @@ describe("orchestration v2 provider switching", () => {
 
   // Protection decides which account a bot's session runs under; its id says which.
   const protectionLayer = (protection: { on: boolean }) =>
-    Layer.mock(BotAccount.BotAccount)({
+    BotAccountTestkit.layerTest({
       bound: () => protection.on,
       runsAsOwner: () => false,
       release: () => {},
