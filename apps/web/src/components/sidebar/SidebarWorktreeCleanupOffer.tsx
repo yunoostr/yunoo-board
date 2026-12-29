@@ -103,7 +103,7 @@ export const SidebarWorktreeCleanupOffer = memo(function SidebarWorktreeCleanupO
 });
 
 /** It says what goes before the button. */
-export function WorktreeCleanupOffer({
+function WorktreeCleanupOffer({
   machines,
   isNamed,
   deletesIgnoredFiles,

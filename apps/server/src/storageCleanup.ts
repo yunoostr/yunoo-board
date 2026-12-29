@@ -207,7 +207,7 @@ const IN_USE_REASONS: ReadonlySet<string> = new Set([
 ]);
 
 /** The report's reason as a code clients can translate. Anything else is a check that failed. */
-export function worktreeKeptReason(reason: string): WorktreeKeptReason {
+function worktreeKeptReason(reason: string): WorktreeKeptReason {
   const own = reason.replace(/^submodule /, "");
   if (own === PAUSED_OPERATION) return "unfinished-operation";
   if (own === UNSENT_COMMITS || own === UNSENT_EARLIER_COMMITS || own.startsWith("has commits "))
