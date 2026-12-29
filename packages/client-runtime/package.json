@@ -456,6 +456,10 @@
       "types": "./src/state/projectGrouping.ts",
       "default": "./src/state/projectGrouping.ts"
     },
+    "./state/reply-files": {
+      "types": "./src/state/replyFiles.ts",
+      "default": "./src/state/replyFiles.ts"
+    },
     "./state/review": {
       "types": "./src/state/review.ts",
       "default": "./src/state/review.ts"
@@ -695,6 +699,10 @@
     "./pull-request-link-input": {
       "types": "./src/pullRequestLinkInput.ts",
       "default": "./src/pullRequestLinkInput.ts"
+    },
+    "./reply-deliverables": {
+      "types": "./src/replyDeliverables.ts",
+      "default": "./src/replyDeliverables.ts"
     },
     "./change-request-links": {
       "types": "./src/changeRequestLinks.ts",
