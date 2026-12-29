@@ -1,12 +1,11 @@
 import { create } from "zustand";
-import type { EnvironmentId, YUNOO_COLORS, YunooAccessory } from "@yunoo/contracts";
+import type { EnvironmentId, YUNOO_COLORS, BOT_ACCESSORIES } from "@yunoo/contracts";
 
 export interface BotDraft {
   readonly name: string;
   readonly role: string;
   readonly color: (typeof YUNOO_COLORS)[number];
-  /** Null until the user picks one: the role's suggestion applies meanwhile. */
-  readonly accessory: YunooAccessory | null;
+  readonly accessory: (typeof BOT_ACCESSORIES)[number];
   /** Null until the user picks one: the default environment applies meanwhile. */
   readonly environmentId: EnvironmentId | null;
 }

@@ -11654,8 +11654,6 @@
   ],
   "86b415033575912d": "Não foi possível criar.",
   "712210c2da0cba5e": "Seu primeiro bot",
-  "23669790293880e3": "Nenhum acessório sugerido: escolha um.",
-  "22c9f1fb0b452ee7": [["accessory"], " sugerido com base na função."],
   "a611745974723093": ["Você não pode criar bots em ", ["environment"], "."],
   "ce46b6108c889e99": ["A pasta, as tarefas e o e-mail dele ficam em ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -18439,8 +18437,6 @@
   "247268b9a94fcd32": "Enviar imagem",
   "744276ad953bc878": "Personagem",
   "4ee715e23769da8b": "Mudar a função mantém este personagem.",
-  "114f752343c9b127": [["_gt_1"], " (sugerido)"],
-  "e7c5095532619ab5": "Sugerido",
   "293ec09a36549ea3": "Modelo e esforço do chat principal do bot e das novas tarefas.",
   "147afff1a6eba96e": "Claude, Codex e OhMyPi não estão configurados.",
   "385b8dd75c6d4c5d": "O quanto o bot pode fazer sem perguntar.",
@@ -25931,5 +25927,10 @@
       { "one": [["count"], " verificação feita"], "other": [["count"], " verificações feitas"] }
     ]
   ],
-  "3df0b29e0cfed1a8": "Trabalhando..."
+  "3df0b29e0cfed1a8": "Trabalhando...",
+  "62df10b10ae136dd": "Frasco",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápis",
+  "e9c653d39be29470": "Quepe",
+  "b45ee32b0cbdc39e": "Nenhum"
 }

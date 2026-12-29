@@ -12716,8 +12716,6 @@
   ],
   "86b415033575912d": "Nie udało się utworzyć.",
   "712210c2da0cba5e": "Twój pierwszy bot",
-  "23669790293880e3": "Brak sugerowanego akcesorium: wybierz jedno.",
-  "22c9f1fb0b452ee7": ["Sugerowane akcesorium: ", ["accessory"], ", na podstawie roli."],
   "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
   "ce46b6108c889e99": [
     "Jego folder, zadania i poczta znajdują się w środowisku ",
@@ -19897,8 +19895,6 @@
   "247268b9a94fcd32": "Prześlij obraz",
   "744276ad953bc878": "Postać",
   "4ee715e23769da8b": "Zmiana roli zachowuje tę postać.",
-  "114f752343c9b127": [["_gt_1"], " (sugerowane)"],
-  "e7c5095532619ab5": "Sugerowane",
   "293ec09a36549ea3": "Model i wysiłek dla głównego czatu bota i jego nowych zadań.",
   "147afff1a6eba96e": "Claude, Codex i OhMyPi nie są skonfigurowane.",
   "385b8dd75c6d4c5d": "Ile bot może zrobić bez pytania.",
@@ -27810,5 +27806,10 @@
       }
     ]
   ],
-  "3df0b29e0cfed1a8": "Działa..."
+  "3df0b29e0cfed1a8": "Działa...",
+  "62df10b10ae136dd": "Kolba",
+  "b6bb8608005a77a2": "Metka",
+  "b7a369bd90dbb793": "Ołówek",
+  "e9c653d39be29470": "Czapka",
+  "b45ee32b0cbdc39e": "Brak"
 }

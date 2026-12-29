@@ -1,4 +1,4 @@
-import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, BotPicture, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -6,6 +6,7 @@ import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 
 const update = vi.hoisted(() => vi.fn());
+const bots = vi.hoisted(() => ({ picture: null as BotPicture | null }));
 const MAC = "mac" as EnvironmentId;
 const VPS = "vps" as EnvironmentId;
 const bot = {
@@ -23,21 +24,30 @@ const bot = {
   updatedAt: "2026-12-10T00:00:00.000Z",
 } satisfies Bot;
 
-vi.mock(import("~/state/bots"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useEnvironmentBots: () => ({
-    entries: [
-      { environmentId: MAC, bot },
-      { environmentId: VPS, bot },
-    ],
-    loaded: true,
-    answered: [MAC, VPS],
-  }),
-  useBotDetails: () =>
-    ({ data: { instructions: "", folder: "/home/me/.yunoo/bots/arthur" }, error: null }) as never,
-  useBotSkills: () => ({ data: null, error: null }) as never,
-  useSkillLibrary: () => ({ data: null, error: null }) as never,
-}));
+const allowed = Atom.make(true);
+
+vi.mock(import("~/state/bots"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    botEnvironment: {
+      ...original.botEnvironment,
+      setPicture: { ...original.botEnvironment.setPicture, permissionAtom: () => allowed },
+    },
+    useEnvironmentBots: () => ({
+      entries: [
+        { environmentId: MAC, bot: { ...bot, picture: bots.picture ?? bot.picture } },
+        { environmentId: VPS, bot },
+      ],
+      loaded: true,
+      answered: [MAC, VPS],
+    }),
+    useBotDetails: () =>
+      ({ data: { instructions: "", folder: "/home/me/.yunoo/bots/arthur" }, error: null }) as never,
+    useBotSkills: () => ({ data: null, error: null }) as never,
+    useSkillLibrary: () => ({ data: null, error: null }) as never,
+  };
+});
 
 vi.mock(import("~/state/primaryEnvironment"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -104,4 +114,52 @@ it("sets how many threads the bot works on at once, from 1 to 20", async () => {
   expect(update.mock.calls).toEqual([
     [{ environmentId: MAC, input: { id: bot.id, threadsAtOnce: 20 } }],
   ]);
+});
+
+it("changes only the accessory of a bot, and says so when it is the nearest one shown before", async () => {
+  bots.picture = {
+    kind: "yunoo",
+    color: "#8b5cf6",
+    accessory: "glasses",
+    look: { shape: "drop", color: "#c9b5f8", accessory: "none" },
+  };
+  update.mockReset().mockResolvedValue(AsyncResult.success(bot));
+  await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
+  const glasses = screen
+    .getByRole("radiogroup", { name: "Character" })
+    .getByRole("radio", { name: "Glasses" });
+  await expect.element(glasses).not.toBeChecked();
+  await glasses.click();
+  expect(update.mock.calls).toEqual([
+    [
+      {
+        environmentId: MAC,
+        input: {
+          id: bot.id,
+          picture: {
+            kind: "yunoo",
+            color: "#8b5cf6",
+            accessory: "glasses",
+            look: { accessory: "glasses" },
+          },
+        },
+      },
+    ],
+  ]);
+});
+
+it("saves a newer accessory beside the nearest one an older version can read", async () => {
+  bots.picture = null;
+  update.mockReset().mockResolvedValue(AsyncResult.success(bot));
+  await using screen = await render(<BotSettingsPanel environmentId={MAC} botId="arthur" />);
+  await screen
+    .getByRole("radiogroup", { name: "Character" })
+    .getByRole("radio", { name: "Cap" })
+    .click();
+  expect(update.mock.calls[0]?.[0].input.picture).toEqual({
+    kind: "yunoo",
+    color: "#38a8f5",
+    accessory: "hardhat",
+    look: { accessory: "cap" },
+  });
 });

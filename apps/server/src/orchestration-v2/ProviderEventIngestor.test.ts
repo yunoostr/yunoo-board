@@ -40,6 +40,8 @@ import * as Tracer from "effect/Tracer";
 import { toolOutputImages } from "@yunoo/shared/toolOutput";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerConfig from "../config.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -48,6 +50,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import {
@@ -2057,6 +2060,72 @@ const ingestCompletedProviderTurn = (
     const projection = yield* projectionStore.getThreadProjection(threadEvent.threadId);
     return { exit, providerTurnId, persisted: projection.providerTurns.map((turn) => turn.id) };
   });
+
+it.effect.each([{ isProtectedBot: false }, { isProtectedBot: true }])(
+  "asks the owner's hub when a limit ends, but not for a protected bot ($isProtectedBot)",
+  ({ isProtectedBot }) => {
+    const resetAt = "2026-12-29T12:00:00.000Z";
+    const hub = "https://hub.example.invalid";
+    // Only what the ingestor reads of an instance.
+    const instance = {
+      snapshot: {
+        getSnapshot: Effect.succeed({ auth: { status: "authenticated", endpoint: hub } }),
+      },
+    } as unknown as ProviderInstance;
+    const instances = Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+      getInstance: () => Effect.succeed(instance),
+    });
+    return Effect.gen(function* () {
+      const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const threadEvent = yield* threadCreatedEvent(yield* DateTime.now);
+      yield* (yield* EventSink.EventSinkV2).write({ events: [threadEvent] });
+      const [stored] = yield* ingestor.ingestNormalized({
+        providerSessionId: yield* idAllocator.allocate.providerSession({
+          asBots: isProtectedBot,
+          providerInstanceId: modelSelection.instanceId,
+          threadId: threadEvent.threadId,
+        }),
+        providerInstanceId: modelSelection.instanceId,
+        threadId: threadEvent.threadId,
+        event: {
+          type: "turn.terminal",
+          driver: CODEX_DRIVER,
+          providerThreadId: ProviderThreadId.make("provider-thread:limited"),
+          providerTurnId: ProviderTurnId.make("provider-turn:limited"),
+          runOrdinal: 1,
+          failureItemOrdinal: 102,
+          status: "failed",
+          failure: makeProviderFailure({ message: "Limit reached.", class: "usage_limit" }),
+          threadDisposition: "reusable",
+        },
+      });
+      const item = stored?.event.type === "turn-item.updated" ? stored.event.payload : undefined;
+      assert.equal(
+        item?.type === "error" ? (item.failure.resetAt ?? null) : undefined,
+        isProtectedBot ? null : resetAt,
+      );
+    }).pipe(
+      Effect.provide(
+        makeLayerTest(layerTestEventSink, instances).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.mock(BotAccount.BotAccount)({
+                bound: () => isProtectedBot,
+                runsAsOwner: () => !isProtectedBot,
+                release: () => Effect.void,
+                launch: () => undefined,
+              }),
+              Layer.succeed(UsageLimitResetFallback, {
+                resetAt: (_driver, endpoint) => Effect.succeed(endpoint === hub ? resetAt : null),
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  },
+);
 
 // Neither guard matches a stored run, so a guarded write correctly commits nothing.
 const runId = RunId.make("run:locked");

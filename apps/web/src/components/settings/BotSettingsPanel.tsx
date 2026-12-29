@@ -15,10 +15,10 @@ import {
   type EnvironmentId,
   ProviderDriverKind,
   type RuntimeMode,
-  YUNOO_ACCESSORIES,
+  BOT_ACCESSORIES,
   YUNOO_COLORS,
 } from "@yunoo/contracts";
-import { suggestAccessory } from "@yunoo/shared/botAccessory";
+import { botLookOf, botPictureOf } from "@yunoo/shared/botLook";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { FolderOpenIcon, Trash2Icon, UploadIcon } from "lucide-react";
@@ -48,6 +48,7 @@ import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
 import { Bouille } from "../bots/Bouille";
+import { useAccessoryNames } from "../bots/accessoryNames";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   AlertDialog,
@@ -102,7 +103,7 @@ function BotPictureControl(props: {
   const input = useRef<HTMLInputElement>(null);
   const [charactersOpen, setCharactersOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const current = props.bot.picture;
+  const current = props.bot.picture.kind === "yunoo" ? botLookOf(props.bot.picture) : null;
 
   const choose = async (picture: BotSetPictureInput["picture"]) => {
     setError(await props.onChange(picture));
@@ -135,13 +136,10 @@ function BotPictureControl(props: {
             </PopoverTrigger>
             <PopoverPopup align="end">
               <div role="radiogroup" aria-label={gt`Characters`} className="grid grid-cols-8 gap-1">
-                {YUNOO_ACCESSORIES.flatMap((accessory) =>
+                {BOT_ACCESSORIES.flatMap((accessory) =>
                   YUNOO_COLORS.map((color) => {
-                    const picture = { kind: "yunoo", accessory, color } as const;
-                    const selected =
-                      current.kind === "yunoo" &&
-                      current.accessory === accessory &&
-                      current.color === color;
+                    const look = { accessory, color };
+                    const selected = current?.accessory === accessory && current.color === color;
                     return (
                       <button
                         key={`${accessory}-${color}`}
@@ -155,7 +153,7 @@ function BotPictureControl(props: {
                         )}
                         onClick={() => {
                           setCharactersOpen(false);
-                          void choose(picture);
+                          void choose({ ...botPictureOf(look), look });
                         }}
                       >
                         <Bouille still color={color} accessory={accessory} state="idle" size={32} />
@@ -192,18 +190,12 @@ function BotCharacterRow(props: {
   onChange: (picture: BotSetPictureInput["picture"]) => Promise<string | null>;
 }) {
   const gt = useGT();
+  const names = useAccessoryNames();
   const [error, setError] = useState<string | null>(null);
   const canEdit = useAtomValue(botEnvironment.setPicture.permissionAtom(props.environmentId));
   const { picture } = props.bot;
   if (picture.kind !== "yunoo") return null;
-  const suggested = suggestAccessory(props.bot.role);
-  const names = {
-    headphones: gt`Headphones`,
-    glasses: gt`Glasses`,
-    hardhat: gt`Hard hat`,
-    beret: gt`Beret`,
-    magnifier: gt`Magnifier`,
-  } as const;
+  const current = botLookOf(picture);
 
   return (
     <SettingsRow
@@ -212,42 +204,32 @@ function BotCharacterRow(props: {
       status={<BotFieldError message={error} />}
       control={
         <>
-          <Bouille
-            still
-            color={picture.color}
-            accessory={picture.accessory}
-            state="idle"
-            size={48}
-          />
-          <div role="radiogroup" aria-label={gt`Character`} className="flex gap-1">
-            {YUNOO_ACCESSORIES.map((accessory) => {
-              const selected = picture.accessory === accessory;
+          <Bouille still {...current} state="idle" size={48} />
+          <div role="radiogroup" aria-label={gt`Character`} className="grid grid-cols-5 gap-1">
+            {BOT_ACCESSORIES.map((accessory) => {
+              const selected = current.accessory === accessory;
               return (
                 <button
                   key={accessory}
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={
-                    accessory === suggested ? gt`${names[accessory]} (suggested)` : names[accessory]
-                  }
+                  aria-label={names[accessory]}
                   disabled={!canEdit}
                   className={cn(
                     "flex w-14 flex-col items-center gap-0.5 rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50",
                     selected && "bg-accent ring-2 ring-inset ring-ring/70",
                   )}
-                  onClick={async () => setError(await props.onChange({ ...picture, accessory }))}
+                  onClick={async () =>
+                    setError(
+                      await props.onChange({
+                        ...botPictureOf({ color: picture.color, accessory }),
+                        look: { accessory },
+                      }),
+                    )
+                  }
                 >
-                  <Bouille
-                    still
-                    color={picture.color}
-                    accessory={accessory}
-                    state="idle"
-                    size={32}
-                  />
-                  <span aria-hidden className="h-3 text-3xs leading-3 text-muted-foreground">
-                    {accessory === suggested ? gt`Suggested` : ""}
-                  </span>
+                  <Bouille still {...current} accessory={accessory} state="idle" size={32} />
                 </button>
               );
             })}

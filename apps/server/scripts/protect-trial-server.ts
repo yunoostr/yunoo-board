@@ -1,8 +1,8 @@
 /**
  * The server's side of scripts/protect-trial/cli.sh, for the Yunoo based in `$2`: `copy`, `git`
  * (git driver), `vcs` (VcsProcess), `task` (copy, worktree, launch as the server does, with a
- * skill's folder to read) and `chat` (a turn in the main chat of the bot `$3`) each print `ok`,
- * `exit` or `failed` first, with what they found.
+ * skill's folder to read), `chat` (a turn in the main chat of the bot `$3`) and `agents` (the daily
+ * update of the bots' agents) each print `ok`, `exit` or `failed` first, with what they found.
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -12,13 +12,17 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import { FetchHttpClient } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../src/config.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as BotAccount from "../src/protect/BotAccount.ts";
+import * as BotAgents from "../src/protect/BotAgents.ts";
 import { chatFolder, type Given, givenBase, givenSkillFile } from "../src/protect/botFolders.ts";
+import * as ModelManifest from "../src/provider/ModelManifest.ts";
+import * as ServerSettings from "../src/serverSettings.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 
@@ -47,7 +51,6 @@ const turn = Effect.fn("trial.turn")(function* (
   const launch = account.launch({
     threadId,
     name: "claude",
-    command: "/usr/local/bin/claude",
     args: reads,
     env: { ...process.env, TRIAL_SET_BY_YUNOO: "yes" },
   });
@@ -88,6 +91,10 @@ const program = Effect.gen(function* () {
       index!,
       ...notes.map((name) => `${memory}/${name}`),
     ]);
+  }
+  if (mode === "agents") {
+    yield* (yield* BotAgents.make()).check;
+    return "ok";
   }
   if (mode === "copy") {
     const account = yield* BotAccount.BotAccount;
@@ -130,7 +137,15 @@ const botAccount = BotAccount.layer.pipe(
 Effect.runPromise(
   program.pipe(
     Effect.provide(
-      Layer.mergeAll(GitVcsDriver.layer.pipe(Layer.provide(config)), botAccount).pipe(
+      Layer.mergeAll(
+        GitVcsDriver.layer.pipe(Layer.provide(config)),
+        botAccount,
+        // What the daily update of the bots' agents needs.
+        ProcessRunner.layer,
+        FetchHttpClient.layer,
+        ModelManifest.layerTest,
+        ServerSettings.layerTest(),
+      ).pipe(
         Layer.provideMerge(VcsProcess.layer),
         Layer.provideMerge(config),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

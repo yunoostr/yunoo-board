@@ -11614,8 +11614,6 @@
   ],
   "86b415033575912d": "No se pudo crear.",
   "712210c2da0cba5e": "Tu primer bot",
-  "23669790293880e3": "No se sugiere ningún accesorio: elige uno.",
-  "22c9f1fb0b452ee7": [["accessory"], " sugerido según el rol."],
   "a611745974723093": ["No puedes crear bots en ", ["environment"], "."],
   "ce46b6108c889e99": ["Su carpeta, sus tareas y su correo viven en ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -18408,8 +18406,6 @@
   "247268b9a94fcd32": "Subir imagen",
   "744276ad953bc878": "Personaje",
   "4ee715e23769da8b": "Cambiar el rol conserva este personaje.",
-  "114f752343c9b127": [["_gt_1"], " (sugerido)"],
-  "e7c5095532619ab5": "Sugerido",
   "293ec09a36549ea3": "Modelo y esfuerzo para el chat principal del bot y sus nuevas tareas.",
   "147afff1a6eba96e": "Claude, Codex y OhMyPi no están configurados.",
   "385b8dd75c6d4c5d": "Cuánto puede hacer el bot sin preguntar.",
@@ -25931,5 +25927,10 @@
       { "one": [["count"], " comprobación hecha"], "other": [["count"], " comprobaciones hechas"] }
     ]
   ],
-  "3df0b29e0cfed1a8": "Trabajando..."
+  "3df0b29e0cfed1a8": "Trabajando...",
+  "62df10b10ae136dd": "Matraz",
+  "b6bb8608005a77a2": "Etiqueta",
+  "b7a369bd90dbb793": "Lápiz",
+  "e9c653d39be29470": "Gorra",
+  "b45ee32b0cbdc39e": "Ninguno"
 }

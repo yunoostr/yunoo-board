@@ -11,6 +11,14 @@
       "types": "./src/bouille/engine.ts",
       "default": "./src/bouille/engine.ts"
     },
+    "./bouille/figure": {
+      "types": "./src/bouille/figure.ts",
+      "default": "./src/bouille/figure.ts"
+    },
+    "./bouille/forms": {
+      "types": "./src/bouille/forms.ts",
+      "default": "./src/bouille/forms.ts"
+    },
     "./read-aloud": "./src/readAloud.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
