@@ -243,20 +243,20 @@ function Lines({ plot, width, rem, format }: DrawingProps) {
   const ticks = chartTicks(
     plot.series.flatMap((series) => series.values.map((number) => number.value)),
   );
-  const tickTexts = ticks.map((tick) =>
-    format({ value: tick, decimals: String(tick).split(".")[1]?.length ?? 0 }),
-  );
-  const low = ticks[0]!;
-  const high = ticks.at(-1)!;
+  const tickTexts = ticks.map(format);
+  const low = ticks[0]!.value;
+  const high = ticks.at(-1)!.value;
   const axis = widest(tickTexts, 0.75 * rem) + 8;
-  const slot = (width - axis - 16) / last;
-  const x = (index: number) => axis + 8 + slot * index;
-  // Keeps a centered text inside the drawing.
-  const centered = (index: number, room: number) =>
-    Math.min(width - room / 2, Math.max(room / 2, x(index)));
-
   const single = plot.series.length === 1 ? plot.series[0]!.values : null;
-  const labelled = single !== null && widest(single.map(format), 0.875 * rem) + 8 <= slot;
+  const room = single ? widest(single.map(format), 0.875 * rem) + 8 : 0;
+  const labelled = single !== null && room <= (width - axis - room) / last;
+  // Room for half of the first and last values, so that none covers the axis.
+  const inset = labelled ? room / 2 : 8;
+  const slot = Math.max(1, (width - axis - 2 * inset) / last);
+  const x = (index: number) => axis + inset + slot * index;
+  // Keeps a centered text inside the drawing.
+  const centered = (index: number, textRoom: number) =>
+    Math.min(width - textRoom / 2, Math.max(textRoom / 2, x(index)));
   const top = (labelled ? 1.5 : 0.5) * rem;
   const bottom = top + PLOT_HEIGHT;
   const y = (value: number) => top + ((high - value) / (high - low)) * PLOT_HEIGHT;
@@ -296,9 +296,20 @@ function Lines({ plot, width, rem, format }: DrawingProps) {
         {/* Without a fill, empty parts of the drawing would not get the pointer in every browser. */}
         <rect width={width} height={bottom + 1.5 * rem} fill="transparent" />
         {ticks.map((tick, index) => (
-          <g key={tick}>
-            <line x1={axis} x2={width} y1={y(tick)} y2={y(tick)} className="stroke-border" />
-            <text x={axis - 8} y={y(tick) + 0.26 * rem} textAnchor="end" className={LABEL_TEXT}>
+          <g key={tick.value}>
+            <line
+              x1={axis}
+              x2={width}
+              y1={y(tick.value)}
+              y2={y(tick.value)}
+              className="stroke-border"
+            />
+            <text
+              x={axis - 8}
+              y={y(tick.value) + 0.26 * rem}
+              textAnchor="end"
+              className={LABEL_TEXT}
+            >
               {tickTexts[index]}
             </text>
           </g>
@@ -430,7 +441,9 @@ function PlotFigure({ plot }: { plot: ChartPlot }) {
   const drawing = box && box.width > 0 ? { plot, ...box, format } : null;
   return (
     // The hidden table says the same to screen readers and to a copy.
-    <div aria-hidden dir="ltr" className="select-none">
+    // The width counts only where the text sets the width, as in a person's message bubble, so that
+    // a short title does not squeeze the drawing. Elsewhere the drawing fills its container.
+    <div aria-hidden dir="ltr" className="w-[min(18rem,60vw)] max-w-full min-w-full select-none">
       {plot.type === "bar" && plot.series.length > 1 ? <Legend plot={plot} /> : null}
       <div ref={measure}>
         {drawing ? plot.type === "bar" ? <Bars {...drawing} /> : <Lines {...drawing} /> : null}

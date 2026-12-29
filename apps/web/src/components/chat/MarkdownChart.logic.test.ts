@@ -71,6 +71,16 @@ describe("parseMarkdownChart", () => {
     expect(parsed?.rows[0]).toEqual(firstRow);
   });
 
+  it("reads a long title", () => {
+    const source = chart("bar", "Month | Requests", "Sept. | 5").replace(
+      "title: Requests",
+      `title:${" ".repeat(19_000)}x\u2028y`,
+    );
+    for (let block = 0; block < 100; block++) {
+      expect(parseMarkdownChart(source)?.title).toBe("x\u2028y");
+    }
+  });
+
   it.each([
     ["text without columns", chart("bar", "Month | Requests", "Sept. | 5", "and so on")],
     ["another tool's chart", '{"type":"bar","data":[1,2]}'],
@@ -85,27 +95,19 @@ describe("parseMarkdownChart", () => {
 
 describe("chartTicks", () => {
   it.each([
+    [[0.1, 0.25], 2, [0.1, 0.15, 0.2, 0.25]],
+    [[0, 0], 1, [0, 0.5, 1]],
+    [[-3, 12], 0, [-5, 0, 5, 10, 15]],
+    [[7, 7], 0, [0, 5, 10]],
+    // JavaScript writes these with an exponent.
+    [[0, 0.0000005], 7, [0, 0.0000002, 0.0000004, 0.0000006]],
+    [[-999_999_999_999_999, 1], 0, [-1e15, -5e14, 0, 5e14]],
     [
-      [0.1, 0.25],
-      [0.1, 0.15, 0.2, 0.25],
+      [999_999_999_999_990, 999_999_999_999_999],
+      0,
+      [999_999_999_999_990, 999_999_999_999_995, 1e15],
     ],
-    [
-      [0, 0],
-      [0, 0.5, 1],
-    ],
-    [
-      [-3, 12],
-      [-5, 0, 5, 10, 15],
-    ],
-    [
-      [7, 7],
-      [0, 5, 10],
-    ],
-    [
-      [-999_999_999_999_999, 1],
-      [-1e15, -5e14, 0, 5e14],
-    ],
-  ])("covers %j", (values, ticks) => {
-    expect(chartTicks(values)).toEqual(ticks);
+  ])("covers %j with %i decimals", (values, decimals, ticks) => {
+    expect(chartTicks(values)).toEqual(ticks.map((value) => ({ value, decimals })));
   });
 });

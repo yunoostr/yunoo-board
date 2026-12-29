@@ -10,7 +10,6 @@ const POINT_LIMITS = { bar: { min: 1, max: 31 }, line: { min: 2, max: 100 } } as
 /** More digits than this do not survive as a JavaScript number, so the drawing would lie. */
 const MAX_DIGITS = 15;
 
-const HEAD_LINE = /^(title|type)\s*:\s*(.*)$/i;
 const SEPARATOR_CELL = /^:?-+:?$/;
 const PLAIN_NUMBER = /^[-+\u2212]?\d+(?:\.\d+)?$/;
 
@@ -38,6 +37,13 @@ export interface ParsedChart {
   readonly rows: readonly (readonly string[])[];
   /** Null when the figures are readable but cannot be drawn as asked: they show as a table. */
   readonly plot: ChartPlot | null;
+}
+
+/** A `title:` or `type:` line. */
+function headEntry(line: string): { key: "title" | "type"; value: string } | null {
+  const colon = line.indexOf(":");
+  const key = line.slice(0, Math.max(0, colon)).trim().toLowerCase();
+  return key === "title" || key === "type" ? { key, value: line.slice(colon + 1).trim() } : null;
 }
 
 function splitRow(line: string): string[] {
@@ -93,11 +99,10 @@ export function parseMarkdownChart(source: string): ParsedChart | null {
   for (const rawLine of source.split(/\r\n|\r|\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    const entry = table.length === 0 ? HEAD_LINE.exec(line) : null;
+    const entry = table.length === 0 ? headEntry(line) : null;
     if (entry) {
-      const key = entry[1]!.toLowerCase();
-      if (head.has(key)) return null;
-      head.set(key, entry[2]!);
+      if (head.has(entry.key)) return null;
+      head.set(entry.key, entry.value);
       continue;
     }
     const cells = splitRow(line);
@@ -124,7 +129,7 @@ export function parseMarkdownChart(source: string): ParsedChart | null {
 }
 
 /** Round axis values that cover `values`, three or four steps apart. */
-export function chartTicks(values: readonly number[]): number[] {
+export function chartTicks(values: readonly number[]): ChartNumber[] {
   let min = Math.min(...values);
   let max = Math.max(...values);
   if (min === max) {
@@ -132,12 +137,17 @@ export function chartTicks(values: readonly number[]): number[] {
     max = Math.max(0, max) || (min < 0 ? 0 : 1);
   }
   const rough = (max - min) / 3;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step = magnitude * ([1, 2, 5].find((factor) => factor * magnitude >= rough) ?? 10);
+  const exponent = Math.floor(Math.log10(rough));
+  const magnitude = 10 ** exponent;
+  const factor = [1, 2, 5].find((candidate) => candidate * magnitude >= rough) ?? 10;
+  const step = factor * magnitude;
+  // Read off the step: a small number's text has an exponent instead of decimals.
+  const decimals = Math.max(0, -(factor === 10 ? exponent + 1 : exponent));
   const first = Math.floor(min / step);
   const last = Math.ceil(max / step);
   // Steps such as 0.1 add up to 0.30000000000000004.
-  return Array.from({ length: last - first + 1 }, (_, index) =>
-    Number(((first + index) * step).toPrecision(MAX_DIGITS)),
-  );
+  return Array.from({ length: last - first + 1 }, (_, index) => ({
+    value: Number(((first + index) * step).toFixed(decimals)) + 0,
+    decimals,
+  }));
 }
