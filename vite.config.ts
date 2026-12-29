@@ -198,6 +198,8 @@ export default defineConfig({
       "apps/mobile/android/**",
       "apps/mobile/ios/**",
       "apps/mobile/uniwind-types.d.ts",
+      // Saved shapes, one line each, never edited.
+      "apps/mobile/src/persistence/stored-formats/**",
       // Vendored and generated C.
       "apps/mobile/modules/yunoo-highlights/Vendor/**",
       "apps/mobile/modules/yunoo-highlights/cpp/generated/**",
