@@ -21854,7 +21854,7 @@
   "fc5ec44f21b286c8": "Excluir automaticamente",
   "2720cb865209d41a": "Não foi possível contar as threads que seriam excluídas. Tente novamente.",
   "536cc3fdf4d76317": "Excluir threads concluídas após",
-  "00e430616242f11a": "As threads são excluídas de vez, mesmo com os seus apps fechados. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
+  "9a555f034f09785f": "As threads são excluídas de vez, mesmo com os seus apps fechados. O prazo conta enquanto a máquina está ligada. Threads fixadas, ainda em uso ou com pull request aberto ou trabalho não enviado são mantidas.",
   "8d2eaeb622bbf1d6": "Redefinir a exclusão de threads concluídas para o padrão",
   "b7aab3ed65ec3a78": "Contando threads…",
   "7491cc58f654e0eb": "excluir remover fechadas concluídas antigas threads automaticamente dias limpeza permanente",

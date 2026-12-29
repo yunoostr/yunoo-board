@@ -23462,7 +23462,7 @@
   "fc5ec44f21b286c8": "Usuwaj automatycznie",
   "2720cb865209d41a": "Nie udało się policzyć wątków do usunięcia. Spróbuj ponownie.",
   "536cc3fdf4d76317": "Usuwaj dokończone wątki po",
-  "00e430616242f11a": "Wątki są usuwane na zawsze, nawet gdy aplikacje są zamknięte. Zachowywane są wątki przypięte, nadal używane oraz te z otwartym pull requestem lub niewysłaną pracą.",
+  "9a555f034f09785f": "Wątki są usuwane na zawsze, nawet gdy aplikacje są zamknięte. Czas liczy się, gdy komputer jest włączony. Zachowywane są wątki przypięte, nadal używane oraz te z otwartym pull requestem lub niewysłaną pracą.",
   "8d2eaeb622bbf1d6": "Zresetuj usuwanie dokończonych wątków do domyślnego",
   "b7aab3ed65ec3a78": "Liczenie wątków…",
   "7491cc58f654e0eb": "usuń zamknięte dokończone stare wątki automatycznie dni czyszczenie trwale",
