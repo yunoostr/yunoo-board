@@ -47,7 +47,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import { HttpServer } from "effect/http";
 
-import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import { ProviderBotOwnersFolderError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Bots from "../bots/Bots.ts";
@@ -5560,6 +5560,75 @@ it.effect(
             capabilities: ExclusiveCapabilities,
             serverSettingsLayer: Layer.succeed(ServerSettings.ServerSettingsService, settings),
           }),
+        ),
+      );
+    }),
+);
+
+it.effect(
+  "makes a protected bot's folders ready at every turn, and says which folder it refuses",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const calls: Array<string> = [];
+      const botAccount = Layer.mock(BotAccount.BotAccount)({
+        ready: (_, folders) => Effect.sync(() => void calls.push(`ready ${folders.botId}`)),
+        prepare: ({ cwd }) =>
+          calls.includes("refuse")
+            ? Effect.fail(
+                new BotAccount.BotAccountError({ reason: "not here", ownersFolder: cwd ?? null }),
+              )
+            : Effect.sync(() => void calls.push("prepare")),
+        bound: () => true,
+        runsAsOwner: () => false,
+        release: () => {},
+        killSession: () => Effect.void,
+        isOn: Effect.succeed(true),
+        launch: () => undefined,
+      });
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const projectId = yield* idAllocator.allocate.project({ fixtureName: "psm-ready" });
+        const open = Effect.fnUntraced(function* (name: string) {
+          const threadId = yield* idAllocator.allocate.thread({ fixtureName: name, projectId });
+          yield* eventSink.write({
+            events: [
+              yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+            ],
+          });
+          const providerSessionId = yield* idAllocator.allocate.providerSession({
+            asBots: true,
+            providerInstanceId: modelSelection.instanceId,
+            threadId,
+          });
+          return manager.open({
+            threadId,
+            providerSessionId,
+            modelSelection,
+            runtimePolicy: {
+              ...runtimePolicy,
+              botThread: true as const,
+              botFolders: { botId: "gojo", given: [] },
+            },
+          });
+        });
+        const turn = yield* open("psm-ready-chat");
+        yield* turn;
+        // The second turn finds the session live, and its files are brought up to date all the same.
+        yield* turn;
+        assert.equal((yield* Ref.get(state)).openCount, 1);
+        assert.deepStrictEqual(calls, ["ready gojo", "prepare", "ready gojo"]);
+        calls.push("refuse");
+        const refused = yield* Effect.flip(yield* open("psm-ready-refused"));
+        assert.instanceOf(refused, ProviderBotOwnersFolderError);
+        assert.equal(refused.message, "not here");
+      }).pipe(
+        Effect.provide(
+          layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
+            Layer.provide(botAccount),
+          ),
         ),
       );
     }),

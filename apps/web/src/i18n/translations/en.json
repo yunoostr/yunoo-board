@@ -25128,5 +25128,6 @@
   "b78caf7208c153bf": "Failed: usage limit reached",
   "74314e937c421c09": "Not started",
   "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
-  "33db9717f03232b4": "Unread"
+  "33db9717f03232b4": "Unread",
+  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder."
 }

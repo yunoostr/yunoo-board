@@ -16,7 +16,9 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import type { ProviderAdapterV2BotFolders } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
+import { give, givenRoot, givenServerRoot } from "./botFolders.ts";
 import { opensBotsFolder } from "./botsCommand.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
@@ -26,10 +28,12 @@ import {
   BOT_LAUNCH_SCRIPT,
   BOT_ASIDE_SCRIPT,
   BOT_ASIDES_MAX,
+  BOT_CHAT_SCRIPT,
   BOT_COPY_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
+  BOTS_GIVEN,
   BOTS_WORK,
   inBotsHome,
 } from "./scripts.ts";
@@ -47,6 +51,9 @@ export const ProtectState = Schema.Struct({
 export type ProtectState = typeof ProtectState.Type;
 export const decodeProtectState = Schema.decodeEffect(Schema.fromJsonString(ProtectState));
 export const protectStateJson = (state: ProtectState) => `${JSON.stringify(state, null, 2)}\n`;
+
+/** In a server's given folder: the owner's bots folder, for turning protection off. */
+const BOTS_DIR_NOTE = "bots-dir";
 
 /** Agents that switch account; anything else (terminals, the browser) stays the owner's. */
 const BOT_AGENTS = new Set(["claude", "codex"]);
@@ -66,6 +73,8 @@ const KEPT_FROM_BOTS_ACCOUNT = new Set([
 
 export class BotAccountError extends Schema.TaggedError<BotAccountError>()("BotAccountError", {
   reason: Schema.String,
+  /** The bot was asked to work in this folder of the owner's, or in none. */
+  ownersFolder: Schema.optional(Schema.NullOr(Schema.String)),
 }) {
   override get message(): string {
     return this.reason;
@@ -96,6 +105,15 @@ export class BotAccount extends Context.Service<
       /** The thread's folder: under protection, a bot's must be one of the bots'. */
       readonly cwd?: string | null;
     }) => Effect.Effect<void, BotAccountError>;
+    /**
+     * Before each turn of a protected bot: the copies it reads are brought up to date, those its
+     * live threads no longer use go, and its main chat's folder is there, filled once from the
+     * owner's.
+     */
+    readonly ready: (
+      threadId: string,
+      folders: ProviderAdapterV2BotFolders,
+    ) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
     /** Whether the thread's live session runs under the owner's account. */
@@ -261,7 +279,7 @@ export const make = Effect.gen(function* () {
   const runner = yield* ProcessRunner.ProcessRunner;
   const platform = yield* HostProcess.Platform;
   const hostEnvironment = yield* HostProcess.Environment;
-  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const { stateDir, botsDir } = yield* ServerConfig.ServerConfig;
   // Runs of this server only: another server on the machine may use the same account.
   const prefix = `yunoo-bot-${NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12)}-`;
 
@@ -340,6 +358,19 @@ export const make = Effect.gen(function* () {
         prefix,
         state.value.systemd ? "systemd" : "plain",
       ]);
+      // No turn runs yet: what earlier ones were given goes, and comes back as bots work.
+      yield* Effect.gen(function* () {
+        const root = givenServerRoot(stateDir);
+        for (const name of yield* fs.readDirectory(root)) {
+          if (name !== BOTS_DIR_NOTE) yield* fs.remove(path.join(root, name), { recursive: true });
+        }
+      }).pipe(
+        Effect.catch((cause) =>
+          cause.reason._tag === "NotFound"
+            ? Effect.void
+            : Effect.logWarning("Could not clear what protected bots were given.", { cause }),
+        ),
+      );
     }
   }
 
@@ -547,7 +578,119 @@ export const make = Effect.gen(function* () {
       : { path: copy, keptAside, made, addressCleaned };
   });
 
+  const failedFiles = (what: string) => (error: { readonly message: string }) =>
+    new BotAccountError({ reason: `${what}: ${error.message}` });
+  const givenByThread = new Map<string, ReadonlySet<string>>();
+  const giveLocks = yield* KeyedLock.make<string>();
+  const giveAll = Effect.fn("BotAccount.giveAll")(
+    function* (threadId: string, { botId, given }: ProviderAdapterV2BotFolders) {
+      // Turned off since the turn was planned.
+      if (Option.isNone(yield* readState)) {
+        return yield* new BotAccountError({
+          reason: "Protection was just turned off. Send the message again.",
+        });
+      }
+      if (!(yield* fs.exists(BOTS_GIVEN))) {
+        return yield* new BotAccountError({
+          reason: `Protection was turned on by an earlier Yunoo, and ${BOTS_GIVEN} is missing. Run \`yunoo protect\` again.`,
+        });
+      }
+      const root = givenServerRoot(stateDir);
+      yield* fs.makeDirectory(root, { recursive: true });
+      yield* fs.chmod(root, 0o755);
+      // Where turning protection off brings the bots' chats back to.
+      yield* fs.writeFileString(path.join(root, BOTS_DIR_NOTE), `${botsDir}\n`);
+      yield* give(given).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+      );
+      givenByThread.set(threadId, new Set(given.map(({ to }) => to)));
+      // A skill taken from the bot goes once no live thread of its was told about it.
+      const used = new Set<string>();
+      for (const [thread, paths] of givenByThread) {
+        if (thread !== threadId && !sessionByThread.has(thread)) givenByThread.delete(thread);
+        else for (const to of paths) used.add(to);
+      }
+      for (const kind of ["skills", "shared"]) {
+        const dir = path.join(givenRoot(stateDir, botId), kind);
+        for (const name of yield* fs
+          .readDirectory(dir)
+          .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))) {
+          const at = path.join(dir, name);
+          if (!used.has(at)) yield* fs.remove(at, { recursive: true, force: true });
+        }
+      }
+    },
+    Effect.catchTags({
+      PlatformError: (error) =>
+        Effect.fail(failedFiles("What this bot reads could not be made ready")(error)),
+    }),
+  );
+  /** The bots' folder of a main chat, filled from the owner's the first time of an activation. */
+  const bringChat = Effect.fn("BotAccount.bringChat")(function* ({
+    from,
+    to,
+  }: NonNullable<ProviderAdapterV2BotFolders["chat"]>) {
+    const state = yield* readState;
+    if (Option.isNone(state)) return;
+    const { since, account, systemd } = state.value;
+    const looked = yield* asAccount(state.value, BOT_CHAT_SCRIPT, [to, since, ""]);
+    if (Option.isSome(looked) && looked.value.code === 0) return;
+    const failed = (why: string) =>
+      new BotAccountError({ reason: `This bot's chat folder ${from} ${why}.` });
+    if (Option.isNone(looked) || looked.value.code !== 3) {
+      return yield* failed(`could not be looked for as ${account}`);
+    }
+    // The bot's own folder and nothing a link leads to.
+    const real = yield* Effect.all([fs.realPath(from), fs.realPath(path.dirname(from))]).pipe(
+      Effect.mapError(failedFiles(`This bot's chat folder ${from} can't be read`)),
+    );
+    if (real[0] !== path.join(real[1], path.basename(from))) {
+      return yield* failed("is a link to another folder: under protection it must be a folder");
+    }
+    const run = `${prefix}chat-${NodeCrypto.randomUUID().slice(0, 8)}`;
+    const stamp = DateTime.formatIso(yield* DateTime.now).replace(/[-:]|\.\d+/g, "");
+    const sent = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const archive = yield* fs.makeTempFileScoped({ directory: stateDir, prefix: "bot-chat-" });
+        const packed = yield* runner.run({
+          command: "tar",
+          args: ["-cf", archive, "-C", real[0], "."],
+          timeout: "10 minutes",
+        });
+        // 1: a file changed as it was read, and the archive holds it as it was then.
+        if (packed.code !== 0 && packed.code !== 1) return false;
+        const handle = yield* spawner.spawn(
+          ChildProcess.make(
+            "sudo",
+            asAccountArgs(state.value, BOT_CHAT_SCRIPT, [to, since, stamp], run),
+            {
+              stdin: fs.stream(archive),
+              detached: false,
+              forceKillAfter: "2 seconds",
+            },
+          ),
+        );
+        return (yield* handle.exitCode) === 0;
+      }),
+    ).pipe(
+      Effect.orElseSucceed(() => false),
+      Effect.timeoutOption("15 minutes"),
+    );
+    if (Option.isNone(sent)) {
+      yield* asAccount(state.value, BOT_STOP_SCRIPT, [run, systemd ? "systemd" : "plain"]);
+    }
+    if (!Option.getOrElse(sent, () => false)) {
+      return yield* failed("could not be brought to the bots' account");
+    }
+  });
+
   return BotAccount.of({
+    ready: Effect.fn("BotAccount.ready")(function* (threadId, folders) {
+      yield* giveLocks.withLock(folders.botId, giveAll(threadId, folders));
+      const { chat } = folders;
+      if (chat !== undefined) yield* copyLocks.withLock(chat.to, bringChat(chat));
+    }),
     // The thread keeps its account until the new one is known, never unprotected in between.
     prepare: Effect.fn("BotAccount.prepare")(function* ({
       threadId,
@@ -576,7 +719,10 @@ export const make = Effect.gen(function* () {
           Effect.provideService(Path.Path, path),
         ))
       ) {
-        return yield* new BotAccountError({ reason: ownersFolderRefusal(cwd ?? undefined) });
+        return yield* new BotAccountError({
+          reason: ownersFolderRefusal(cwd ?? undefined),
+          ownersFolder: cwd ?? null,
+        });
       }
       const check = yield* runner
         .run({

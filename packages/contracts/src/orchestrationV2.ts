@@ -572,6 +572,9 @@ const OrchestrationV2LastTitleRegeneration = Schema.Struct({
 
 export const WORKSPACE_MISSING_ERROR_CODE = "yunoo_workspace_missing";
 
+/** A protected bot's thread is open in a folder of the owner's: clients say so in their language. */
+export const BOT_OWNERS_FOLDER_ERROR_CODE = "yunoo_bot_owners_folder";
+
 const MISSING_WORKSPACE_MESSAGE_PREFIX =
   "This thread's workspace folder no longer exists or is not a directory: ";
 const LEGACY_MISSING_WORKSPACE_MESSAGE_SUFFIX =

@@ -22,6 +22,8 @@ import * as Stream from "effect/Stream";
 
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as Bots from "../bots/Bots.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { givenRoot, serverKey } from "../protect/botFolders.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerConfig from "../config.ts";
@@ -327,6 +329,72 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
       assert.deepEqual(yield* notesOf("arthur", providerInstanceId), [`planned ${thread}`]);
       assert.deepEqual(yield* notesOf("arthur", grokInstanceId), [`unplanned ${thread}`]);
       assert.deepEqual(yield* notesOf("deleted", providerInstanceId), [`unplanned ${thread}`]);
+    }),
+  );
+});
+
+// Protection on: a bot's agent runs under an account that can't read any of the owner's folders.
+let protectionOn = true;
+const layerProtected = layerWithBots.pipe(
+  Layer.provide(
+    Layer.mock(BotAccount.BotAccount)({
+      isOn: Effect.sync(() => protectionOn),
+      bound: () => false,
+      runsAsOwner: () => false,
+      release: () => {},
+      launch: () => undefined,
+    }),
+  ),
+  // The one the policy itself is given.
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), "/tmp/yunoo-runtime-policy")),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+it.layer(layerProtected)("RuntimePolicyV2 for a protected bot", (it) => {
+  it.effect("sends its main chat to a folder of the bots', and it to copies of its files", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const { botsDir, stateDir } = yield* ServerConfig.ServerConfig;
+      const now = yield* DateTime.now;
+      const resolve = (worktreePath: string) =>
+        policy.resolve({
+          thread: { ...makeThread({ now, worktreePath }), botId: BotId.make("arthur") },
+          modelSelection,
+        });
+      const chat = `${botsDir}/arthur/chat`;
+      const given = givenRoot(stateDir, "arthur");
+      protectionOn = true;
+      const inChat = yield* resolve(chat);
+      const to = `/var/lib/yunoo-bots/chats/${serverKey(stateDir)}/arthur`;
+      assert.equal(inChat.cwd, to);
+      assert.deepEqual(inChat.botFolders?.chat, { from: chat, to });
+      assert.equal(inChat.bot?.soulPath, `${given}/SOUL.md`);
+      assert.equal(inChat.bot?.memoryDir, `${given}/memory`);
+      assert.include(inChat.bot?.instructions, `Your memory is ${given}/MEMORY.md`);
+      assert.include(inChat.bot?.instructions, `- review: ${given}/skills/review/SKILL.md`);
+      assert.notInclude(inChat.bot?.instructions, "/bots/arthur/");
+      // Its settings are never among what it is given.
+      assert.deepEqual(
+        inChat.botFolders?.given.map(({ from }) => from),
+        ["SOUL.md", "MEMORY.md", "memory", "skills/review"].map((name) => `/bots/arthur/${name}`),
+      );
+      // Only that folder: another of the owner's stays theirs, and is refused at the start.
+      for (const folder of [
+        `${chat}/sub`,
+        `${botsDir}/arthur`,
+        `${botsDir}/arthur/skill-drafts/chat`,
+        "/wt",
+      ]) {
+        const other = yield* resolve(folder);
+        assert.equal(other.cwd, folder);
+        assert.isUndefined(other.botFolders?.chat);
+      }
+      // Off again: its own folder and its own files, as before.
+      protectionOn = false;
+      const off = yield* resolve(chat);
+      assert.equal(off.cwd, chat);
+      assert.equal(off.bot?.soulPath, "/bots/arthur/SOUL.md");
+      assert.isUndefined(off.botFolders);
     }),
   );
 });

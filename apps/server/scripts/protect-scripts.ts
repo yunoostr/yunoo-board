@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 
 import {
   BOT_ASIDE_SCRIPT,
+  BOT_CHAT_SCRIPT,
   BOT_COPY_SCRIPT,
   BOT_LAUNCH_SCRIPT,
   BOT_STOP_SCRIPT,
@@ -22,5 +23,6 @@ NodeFS.writeFileSync(NodePath.join(out, "root.sh"), ROOT_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "launch.sh"), BOT_LAUNCH_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "stop.sh"), BOT_STOP_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "copy.sh"), BOT_COPY_SCRIPT);
+NodeFS.writeFileSync(NodePath.join(out, "chat.sh"), BOT_CHAT_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "aside.sh"), BOT_ASIDE_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "worktree.sh"), BOT_WORKTREE_SCRIPT);

@@ -22,6 +22,8 @@ import { AUTOMATION_DRAFT_THREAD_PREFIX, botInstructions } from "../bots/botTask
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { chatFolder, givenTask } from "../protect/botFolders.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -160,6 +162,7 @@ export const layerFromProjectStore: Layer.Layer<
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const config = yield* ServerConfig.ServerConfig;
     const path = yield* Path.Path;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -176,7 +179,7 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
-        const cwd =
+        const threadCwd =
           input.thread.worktreePath ??
           (yield* projects.get(input.thread.projectId).pipe(
             Effect.mapError(
@@ -201,6 +204,13 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
+        const botId = input.thread.botId;
+        const botThread = botId !== undefined || input.thread.originBot !== undefined;
+        const isProtected =
+          botThread && Option.isSome(botAccount) && (yield* botAccount.value.isOn);
+        // Under protection a bot's main chat works in a folder of the bots', filled from its own.
+        const chat = isProtected ? chatFolder(path, config, threadCwd) : undefined;
+        const cwd = chat?.to ?? threadCwd;
         // The turn can still run in its own cwd, as a single-folder thread does.
         const workspace = yield* workspaceFolders
           .forThread({
@@ -214,7 +224,6 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
-        const botId = input.thread.botId;
         // A skill being written or tried, known from the drafts, never from the thread's id.
         const draftThread = Option.isNone(bots)
           ? null
@@ -287,6 +296,7 @@ export const layerFromProjectStore: Layer.Layer<
                                   agent,
                                   projectRoot: cwd,
                                   projectRoots: resolved.map((project) => project.root),
+                                  homeClosed: isProtected,
                                   // A draft's trial, and what it opens, get the draft it tries.
                                   threadId:
                                     draftThread?.role === "trial" &&
@@ -340,7 +350,10 @@ export const layerFromProjectStore: Layer.Layer<
                             }),
                           ),
                           Effect.map(({ task, planned, replacedOwn }) => ({
-                            task,
+                            // The bots' account reads copies, never the owner's files.
+                            ...(isProtected
+                              ? givenTask(path, config.stateDir, task)
+                              : { task, files: undefined }),
                             planned,
                             replacedOwn,
                             team,
@@ -350,33 +363,40 @@ export const layerFromProjectStore: Layer.Layer<
                     }),
                   ),
                 ),
-                Effect.map(({ task, planned, replacedOwn, team, projects: botProjects }) => ({
-                  instructions: botInstructions(
-                    task,
-                    team.bots.filter((other) => other.id !== botId),
-                    botProjects,
-                    {
-                      sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
-                      mainChat: task.bot.mainThreadId === input.thread.id,
-                      skillDraft: draftThread?.role === "draft",
-                      // Words alone, no right: the thread's id is enough to tell.
-                      automationDraft: input.thread.id.startsWith(AUTOMATION_DRAFT_THREAD_PREFIX),
-                      memoryReadOnly:
-                        input.thread.linkOrigin !== undefined &&
-                        linkOriginIsFenced(input.thread.linkOrigin),
-                      replacedOwn,
+                Effect.map(
+                  ({ task, files, planned, replacedOwn, team, projects: botProjects }) => ({
+                    given: files,
+                    policy: {
+                      instructions: botInstructions(
+                        task,
+                        team.bots.filter((other) => other.id !== botId),
+                        botProjects,
+                        {
+                          sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
+                          mainChat: task.bot.mainThreadId === input.thread.id,
+                          skillDraft: draftThread?.role === "draft",
+                          // Words alone, no right: the thread's id is enough to tell.
+                          automationDraft: input.thread.id.startsWith(
+                            AUTOMATION_DRAFT_THREAD_PREFIX,
+                          ),
+                          memoryReadOnly:
+                            input.thread.linkOrigin !== undefined &&
+                            linkOriginIsFenced(input.thread.linkOrigin),
+                          replacedOwn,
+                        },
+                      ),
+                      soulPath: task.soulPath,
+                      memoryDir: task.memoryDir,
+                      memoryIndexPath: task.memoryIndexPath,
+                      skillsDir: task.skillsDir,
+                      skills: task.bot.skills,
+                      ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
+                      sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
+                      ...(planned === null ? {} : { skillsOff: planned }),
+                      ...(asDraft ? { skillDraft: true } : {}),
                     },
-                  ),
-                  soulPath: task.soulPath,
-                  memoryDir: task.memoryDir,
-                  memoryIndexPath: task.memoryIndexPath,
-                  skillsDir: task.skillsDir,
-                  skills: task.bot.skills,
-                  ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
-                  sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
-                  ...(planned === null ? {} : { skillsOff: planned }),
-                  ...(asDraft ? { skillDraft: true } : {}),
-                })),
+                  }),
+                ),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {
                     yield* bots.value.noteUnplanned(input.thread.id);
@@ -394,6 +414,7 @@ export const layerFromProjectStore: Layer.Layer<
                   }),
                 ),
               );
+        const folderBot = botId ?? chat?.botId;
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           // A trial stays supervised, whatever its thread was set to since.
           runtimeMode: providerRuntimeMode(
@@ -404,11 +425,18 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
-          ...(bot === undefined ? {} : { bot }),
+          ...(bot === undefined ? {} : { bot: bot.policy }),
           // A thread opened from a bot's work is the bots' too: it never runs as the owner.
-          ...(botId === undefined && input.thread.originBot === undefined
+          ...(botThread ? { botThread: true as const } : {}),
+          ...(folderBot === undefined || (bot?.given === undefined && chat === undefined)
             ? {}
-            : { botThread: true as const }),
+            : {
+                botFolders: {
+                  botId: folderBot,
+                  given: bot?.given ?? [],
+                  ...(chat === undefined ? {} : { chat: { from: chat.from, to: chat.to } }),
+                },
+              }),
         });
       }),
     });

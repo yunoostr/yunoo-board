@@ -1,4 +1,8 @@
-import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@yunoo/contracts";
+import {
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  WORKSPACE_MISSING_ERROR_CODE,
+  missingWorkspaceMessage,
+} from "@yunoo/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@yunoo/shared/model";
 import { projectComposerContextForProvider } from "@yunoo/shared/composerContextReferences";
@@ -1267,15 +1271,20 @@ export const layer: Layer.Layer<
           "cause" in failure &&
           isProviderAdapterOpenSessionError(failure.cause) &&
           failure.cause.requiresSignIn === true;
-        const workspaceMissing = failure._tag === "ProviderWorkspaceMissingError";
-        if (input.willRetry === true && !requiresSignIn && !workspaceMissing) return yield* failure;
+        const code =
+          failure._tag === "ProviderWorkspaceMissingError"
+            ? WORKSPACE_MISSING_ERROR_CODE
+            : failure._tag === "ProviderBotOwnersFolderError"
+              ? BOT_OWNERS_FOLDER_ERROR_CODE
+              : undefined;
+        if (input.willRetry === true && !requiresSignIn && code === undefined) {
+          return yield* failure;
+        }
         yield* settleStartFailure({
           signal: "provider-session-open-failure",
           title: "Provider session failed to open",
           error: failure,
-          ...(workspaceMissing
-            ? { code: WORKSPACE_MISSING_ERROR_CODE, message: failure.message }
-            : {}),
+          ...(code === undefined ? {} : { code, message: failure.message }),
         });
         return;
       }

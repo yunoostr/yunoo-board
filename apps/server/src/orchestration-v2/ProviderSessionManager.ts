@@ -54,7 +54,7 @@ import {
   providerTurnsTotal,
   withMetrics,
 } from "../observability/Metrics.ts";
-import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import { ProviderBotOwnersFolderError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -259,6 +259,7 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
 export const ProviderSessionManagerV2Error = Schema.Union([
   ProviderSessionOpenError,
   ProviderWorkspaceMissingError,
+  ProviderBotOwnersFolderError,
   ProviderSessionLookupError,
   ProviderSessionCloseError,
   ProviderSessionReleaseError,
@@ -612,6 +613,21 @@ export const layerWithOptions = (
       const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const agentScope = yield* AgentScope;
       const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+      const botAccountFailure = (
+        input: {
+          readonly threadId: ThreadId;
+          readonly providerSessionId: ProviderSessionOpenError["providerSessionId"];
+          readonly modelSelection: { readonly instanceId: ProviderSessionOpenError["instanceId"] };
+        },
+        error: BotAccount.BotAccountError,
+      ) =>
+        error.ownersFolder !== undefined
+          ? new ProviderBotOwnersFolderError({ threadId: input.threadId, reason: error.reason })
+          : new ProviderSessionOpenError({
+              instanceId: input.modelSelection.instanceId,
+              providerSessionId: input.providerSessionId,
+              cause: error.message,
+            });
       /** Puts a bot's thread under the bots' account while protection is on; true when it did. */
       const prepareAccount = Effect.fn("ProviderSessionManagerV2.prepareAccount")(function* (
         input: {
@@ -634,16 +650,7 @@ export const layerWithOptions = (
             driver,
             cwd: input.runtimePolicy.cwd ?? null,
           })
-          .pipe(
-            Effect.mapError(
-              (error) =>
-                new ProviderSessionOpenError({
-                  instanceId: input.modelSelection.instanceId,
-                  providerSessionId: input.providerSessionId,
-                  cause: error.message,
-                }),
-            ),
-          );
+          .pipe(Effect.mapError((error) => botAccountFailure(input, error)));
         return botAccount.value.bound(input.threadId);
       });
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
@@ -3838,7 +3845,13 @@ export const layerWithOptions = (
           sessionOpen.withLock(
             input.providerSessionId,
             Effect.gen(function* () {
-              const cwd = input.runtimePolicy.cwd;
+              const { cwd, botFolders } = input.runtimePolicy;
+              // Every turn, on a live session too: the bot reads what its owner last wrote.
+              if (botFolders !== undefined && Option.isSome(botAccount)) {
+                yield* botAccount.value
+                  .ready(input.threadId, botFolders)
+                  .pipe(Effect.mapError((error) => botAccountFailure(input, error)));
+              }
               if (cwd !== null) {
                 const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
                   Effect.map((stat) => stat.type === "Directory"),

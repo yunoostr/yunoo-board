@@ -25551,5 +25551,6 @@
   "b78caf7208c153bf": "Falló: límite de uso alcanzado",
   "74314e937c421c09": "Sin empezar",
   "5e0ee7808bdc1b74": "El estado de un hilo es el punto que va antes de su título. Un hilo pospuesto que ha vuelto, o con un cambio aún por sincronizar, lo indica en lugar de su hora. Si ocultas la hora, queda al final de la línea superior.",
-  "33db9717f03232b4": "Sin leer"
+  "33db9717f03232b4": "Sin leer",
+  "8e5fdb898b32945c": "Con la protección, un bot trabaja solo en su propia copia de un proyecto. Este hilo está abierto en una de tus carpetas, por eso el bot no se inició. Para continuar, abre un hilo nuevo con este bot en el proyecto y elige un nuevo worktree: trabaja en su copia y tus cambios sin confirmar se quedan en tu carpeta."
 }

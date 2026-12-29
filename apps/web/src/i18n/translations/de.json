@@ -25682,5 +25682,6 @@
   "b78caf7208c153bf": "Fehlgeschlagen: Nutzungslimit erreicht",
   "74314e937c421c09": "Nicht gestartet",
   "5e0ee7808bdc1b74": "Der Zustand eines Threads ist der Punkt vor seinem Titel. Ein Thread, der zurückgestellt war und wieder da ist oder dessen Änderung noch synchronisiert werden muss, zeigt das anstelle der Zeit. Ist die Zeit ausgeblendet, steht es am Ende der oberen Zeile.",
-  "33db9717f03232b4": "Ungelesen"
+  "33db9717f03232b4": "Ungelesen",
+  "8e5fdb898b32945c": "Mit Schutz arbeitet ein Bot nur in seiner eigenen Kopie eines Projekts. Dieser Thread ist in einem deiner Ordner geöffnet, deshalb wurde der Bot nicht gestartet. Um fortzufahren, starte im Projekt einen neuen Thread mit diesem Bot und wähle einen neuen Worktree: Er arbeitet in seiner Kopie, und deine nicht committeten Änderungen bleiben in deinem Ordner."
 }

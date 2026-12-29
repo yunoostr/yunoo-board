@@ -27389,5 +27389,6 @@
   "b78caf7208c153bf": "Niepowodzenie: osiągnięto limit użycia",
   "74314e937c421c09": "Nie rozpoczęto",
   "5e0ee7808bdc1b74": "Stan wątku pokazuje kropka przed jego tytułem. Wątek, który wrócił z uśpienia lub ma zmianę czekającą na synchronizację, informuje o tym w miejscu czasu. Gdy czas jest ukryty, ta informacja jest na końcu górnej linii.",
-  "33db9717f03232b4": "Nieprzeczytane"
+  "33db9717f03232b4": "Nieprzeczytane",
+  "8e5fdb898b32945c": "Przy włączonej ochronie bot pracuje tylko we własnej kopii projektu. Ten wątek jest otwarty w jednym z twoich folderów, dlatego bot się nie uruchomił. Aby kontynuować, rozpocznij w projekcie nowy wątek z tym botem i wybierz nowy worktree: bot pracuje w swojej kopii, a twoje niezacommitowane zmiany zostają w twoim folderze."
 }

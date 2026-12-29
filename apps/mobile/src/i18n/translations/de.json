@@ -15330,5 +15330,6 @@
   "662c6cf70bc1e828": "Er startet von selbst, sobald alle fertig sind: Pull Request gemergt oder, wenn es keinen gibt, Thread erledigt.",
   "5bf87d7339d9c0b0": "Es gibt keinen anderen Thread, auf den er warten könnte.",
   "02709d3597c31452": "Kein passender Thread.",
-  "2eb296cec14ac2f3": "Die Verbindung brach ab, bevor die Antwort kam. Nichts wird von selbst erneut gesendet: Sieh dir den Thread an, sobald die Verbindung wieder da ist."
+  "2eb296cec14ac2f3": "Die Verbindung brach ab, bevor die Antwort kam. Nichts wird von selbst erneut gesendet: Sieh dir den Thread an, sobald die Verbindung wieder da ist.",
+  "8e5fdb898b32945c": "Mit Schutz arbeitet ein Bot nur in seiner eigenen Kopie eines Projekts. Dieser Thread ist in einem deiner Ordner geöffnet, deshalb wurde der Bot nicht gestartet. Um fortzufahren, starte im Projekt einen neuen Thread mit diesem Bot und wähle einen neuen Worktree: Er arbeitet in seiner Kopie, und deine nicht committeten Änderungen bleiben in deinem Ordner."
 }
