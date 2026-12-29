@@ -1,6 +1,7 @@
 import { appCallCard } from "@yunoo/client-runtime/state/app-call-approval";
 import type { ThreadStructure, ThreadStructureRuntime } from "@yunoo/client-runtime/state/shell";
 import { msg, plural, part } from "gt-react";
+import { notificationSummary, providerErrorTitle } from "@yunoo/client-runtime/errors";
 import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/models";
 import {
   type AssetResource,
@@ -26,7 +27,9 @@ import type { McpAppReference } from "@yunoo/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  sentBotMailFromToolItem,
   sentMessageFromToolItem,
+  type SentBotMail,
 } from "@yunoo/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -96,6 +99,8 @@ export interface WorkLogEntry {
   readonly structuredPayload?: OrchestrationV2TurnItem;
   readonly sourceItemType?: OrchestrationV2TurnItem["type"];
   readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
+  /** An error right under the message, with nothing from its run in between. */
+  readonly nothingAbove?: true;
 }
 
 export type PendingApproval = ThreadPendingApproval;
@@ -133,6 +138,14 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      /** Mail to another bot; the call that sent it is a "work" entry of its own. */
+      readonly id: string;
+      readonly kind: "bot-request";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly mail: SentBotMail;
     }
   | {
       readonly id: string;
@@ -324,7 +337,7 @@ function providerErrorPresentation(
       label:
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
-          : item.title?.trim() || resolve(msg("Provider error")),
+          : providerErrorTitle(item.title, resolve),
       detail: item.failure.message,
     };
   }
@@ -639,7 +652,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: notificationSummary(item.summary, input.resolve ?? m),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,
@@ -766,6 +779,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       entry: projectedWorkEntry(row, input.resolve ?? m),
       ...attemptMetadata,
     });
+
+    const mail =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentBotMailFromToolItem(item)
+        : undefined;
+    if (mail !== undefined && mail.type !== "reply") {
+      entries.push({
+        id: `bot-request:${item.id}`,
+        kind: "bot-request",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        mail,
+        ...attemptMetadata,
+      });
+    }
 
     const mcpApp = item.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
     if (mcpApp !== undefined) {

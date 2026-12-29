@@ -1,3 +1,4 @@
+import { APP_SIGN_IN_HOSTS, type AppOwnApp } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -7,6 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -21,22 +23,26 @@ const BASE_URL = "https://backend.composio.dev/api/v3.1";
 // deleted from here.
 const YUNOO_OWNED = new Set(["linear", "github", "jira"]);
 const CATALOG_LIFETIME = Duration.days(1);
-const POLL_INTERVAL = Duration.seconds(2);
-// How often pending connections past their link are looked at, and when to give up on one.
-const SWEEP_INTERVAL = Duration.minutes(1);
-const FORGET_AFTER = Duration.days(3);
-// The most a stop waits on Composio to clean up a pending connection.
-const STOP_TIMEOUT = Duration.seconds(3);
 // No call to Composio may hold a caller longer than this.
 const CALL_TIMEOUT = Duration.seconds(20);
 // Composio's links last ten minutes; this stands in when its date cannot be read.
 const LINK_LIFETIME = Duration.minutes(10);
-// However a link's date reads, nobody waits on a connection longer than this.
+// However a link's date reads, nobody waits on a sign-in longer than this.
 const MAX_WAIT = Duration.minutes(15);
+// How long a name that another account has is tried again.
+const NAME_WAIT = Duration.hours(1);
 const PAGE_SIZE = 500;
 const MAX_PAGES = 20;
-// Links open in the user's browser and logos load in the app: only Composio's own hosts, in https.
-const LINK_HOSTS = new Set(["connect.composio.dev"]);
+// Where a provider sends the person back, when Composio names no other for the app.
+const CALLBACK_URL = "https://backend.composio.dev/api/v3/toolkits/auth/callback";
+const CALLBACK_HOSTS = new Set(["backend.composio.dev"]);
+const CALLBACK_FIELD = "oauth_redirect_uri";
+const MAX_CODE_LENGTH = 4_000;
+const USUAL_CODES = [
+  { name: "client_id", label: "Client ID" },
+  { name: "client_secret", label: "Client secret" },
+];
+// Logos load in the app: only from Composio's own host, in https.
 const LOGO_HOSTS = new Set(["logos.composio.dev"]);
 // Logos drawn in black only, unreadable on the dark theme, from a scan of the 300 most used on
 // 23 December 2026. Brands forbid recoloring their mark, so these sit on a light tile instead.
@@ -107,12 +113,30 @@ export interface ComposioTool {
   readonly parameters: Schema.Json;
 }
 
-export interface ComposioLink {
-  readonly accountId: string;
-  /** Opened in the user's browser; an https link on Composio's host. */
-  readonly url: string;
-  readonly expiresAt: number;
+/** What an app answered to a tool. `failed` when it says itself that the tool did not work. */
+export interface ComposioAnswer {
+  readonly data: Schema.Json;
+  readonly failed: boolean;
 }
+
+/** A sign-in the server started and has not seen the end of. It survives a restart. */
+export const PendingSignIn = Schema.Struct({
+  /** The account's id, once it is connected. */
+  accountId: Schema.String,
+  expiresAt: Schema.Number,
+  app: Schema.optionalKey(Schema.String),
+  /** Opened in the user's browser; an https link on Composio's host. */
+  url: Schema.optionalKey(Schema.String),
+  /** The account it takes the place of. */
+  replaces: Schema.optionalKey(Schema.String),
+  /** The person gave up on it: deleted as soon as Composio answers, unless it was finished. */
+  canceled: Schema.optionalKey(Schema.Literal(true)),
+  /** Connected; the account it replaces is still to delete at Composio, and no longer shows. */
+  done: Schema.optionalKey(Schema.Literal(true)),
+  /** The name the account it replaced had at Composio, still to give to this one. */
+  alias: Schema.optionalKey(Schema.String),
+});
+export type PendingSignIn = typeof PendingSignIn.Type;
 
 export class ComposioError extends Schema.TaggedError<ComposioError>()("ComposioError", {
   reason: Schema.Literals([
@@ -123,6 +147,8 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "not-found",
     "not-ours",
     "not-connectable",
+    "codes-needed",
+    "refused-codes",
     "abandoned",
     "refused",
     "unavailable",
@@ -146,6 +172,10 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
         return "This account does not belong to this Yunoo.";
       case "not-connectable":
         return "This app cannot be connected through Composio's own app.";
+      case "codes-needed":
+        return "This app needs the codes of the user's own app.";
+      case "refused-codes":
+        return "Composio did not take the codes of the user's own app.";
       case "abandoned":
         return "The connection was not finished in time.";
       case "refused":
@@ -155,6 +185,8 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     }
   }
 }
+
+type Codes = Readonly<Record<string, Redacted.Redacted<string>>>;
 
 export class ComposioClient extends Context.Service<
   ComposioClient,
@@ -166,22 +198,74 @@ export class ComposioClient extends Context.Service<
       { readonly accounts: ReadonlyArray<ComposioAccount>; readonly stale: boolean },
       ComposioError
     >;
-    /** Starts connecting an account of a catalog app Composio has its own app for. */
-    readonly connect: (app: string) => Effect.Effect<ComposioLink, ComposioError>;
     /**
-     * Follows a started connection until it settles. One still pending when its link expires, or
-     * whose wait is interrupted, is deleted at Composio; one connected by then is kept.
+     * Starts connecting an account, or connecting again the account `replaces` with its settings.
+     * Where Composio has no app of its own, `codes` are those of the user's: given to Composio,
+     * kept nowhere here; without them, it uses the ones it has. The caller follows with `look`: it
+     * stays in `pending` until forgotten.
      */
-    readonly awaitConnected: (link: ComposioLink) => Effect.Effect<ComposioAccount, ComposioError>;
-    /** Deletes one of this environment's accounts, read again at Composio first. */
-    readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
+    readonly connect: (
+      app: string,
+      options?: {
+        readonly replaces?: string | undefined;
+        readonly codes?: Codes | undefined;
+      },
+    ) => Effect.Effect<PendingSignIn, ComposioError>;
+    /** What the user's own app at the provider takes, for an app Composio has none for. */
+    readonly ownApp: (app: string) => Effect.Effect<AppOwnApp, ComposioError>;
+    /**
+     * Deletes every set of codes Yunoo gave Composio for an app, now that its last account here is
+     * gone. One that anything else at Composio uses, or may use, stays, and stays known.
+     */
+    readonly forgetOwnApp: (app: string, lastAccountId: string) => Effect.Effect<void>;
+    /**
+     * Whether `forgetOwnApp` would delete the codes this account uses, once the accounts `leaving`
+     * with it are gone. False as well when Composio does not say.
+     */
+    readonly codesGoWith: (
+      app: string,
+      accountId: string,
+      leaving: ReadonlyArray<string>,
+    ) => Effect.Effect<boolean>;
+    /** The sign-ins not over yet, those a stopped server left included. */
+    readonly pending: Effect.Effect<ReadonlyArray<PendingSignIn>>;
+    /** One of this environment's accounts as Composio has it now; none when it is not there. */
+    readonly look: (
+      accountId: string,
+    ) => Effect.Effect<Option.Option<ComposioAccount>, ComposioError>;
+    readonly cancelPending: (accountId: string) => Effect.Effect<void>;
+    /**
+     * The account is connected: it shows from now on, in place of the one `entry` still says it
+     * replaces.
+     */
+    readonly settlePending: (entry: PendingSignIn, account: ComposioAccount) => Effect.Effect<void>;
+    readonly forgetPending: (accountId: string) => Effect.Effect<void>;
+    /**
+     * Notes for good that an account takes the place of another, and fails when that could not be
+     * written down: a page may still show the former one long after the sign-in is over.
+     */
+    readonly replace: (fromId: string, toId: string) => Effect.Effect<void, ComposioError>;
+    /** An account, then those that took its place in turn; the last one has its rights. */
+    readonly successors: (accountId: string) => Effect.Effect<ReadonlyArray<string>>;
+    /**
+     * Ends a settled sign-in at Composio: the account it replaces is deleted, and its name goes to
+     * the new one. It can be done again after a failure or a stop.
+     */
+    readonly takeOver: (entry: PendingSignIn) => Effect.Effect<void, ComposioError>;
+    /**
+     * Deletes one of this environment's accounts, read again at Composio first. The sets of codes
+     * given before the one in use go once unused, unless it `keepsCodes`.
+     */
+    readonly disconnect: (
+      accountId: string,
+      options?: { readonly keepsCodes: boolean },
+    ) => Effect.Effect<void, ComposioError>;
     /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
     readonly tools: (app: string) => Effect.Effect<ReadonlyArray<ComposioTool>, ComposioError>;
     /**
-     * Runs one tool on one of this environment's accounts, in a Composio session limited to that
-     * app and account, and, for `read`, to tools that change nothing: a second barrier behind
-     * Yunoo's own check. That check is `stillAllowed`, run once the session is open, right before
-     * the tool is sent: when it fails, nothing is sent and the session is closed.
+     * Runs one tool in a session limited to that app and account, and, for `read`, to tools that
+     * change nothing. Yunoo's own check, `stillAllowed`, runs last: nothing waits between it and the
+     * request that sends the tool, and when it fails nothing is sent.
      */
     readonly execute: <E, R>(input: {
       readonly accountId: string;
@@ -190,7 +274,7 @@ export class ComposioClient extends Context.Service<
       readonly arguments: Schema.Json;
       readonly access: "read" | "write";
       readonly stillAllowed: Effect.Effect<void, E, R>;
-    }) => Effect.Effect<Schema.Json, ComposioError | E, R>;
+    }) => Effect.Effect<ComposioAnswer, ComposioError | E, R>;
     /**
      * Whether a Composio key works here, as last seen. Synchronous, for tool listing: bots see the
      * app tools only then, so a user without Composio pays nothing for them.
@@ -244,6 +328,14 @@ const RemoteAccount = Schema.Struct({
   status: Schema.String,
   user_id: Schema.String,
   toolkit: Schema.Struct({ slug: Schema.String }),
+  auth_config: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        id: Schema.String,
+        is_disabled: Schema.optional(Schema.NullOr(Schema.Boolean)),
+      }),
+    ),
+  ),
   alias: Schema.optional(Schema.NullOr(Schema.String)),
   created_at: Schema.String,
 });
@@ -253,6 +345,29 @@ const AuthConfig = Schema.Struct({
 });
 const page = <S extends Schema.Top>(item: S) =>
   Schema.Struct({ items: Schema.Array(item), next_cursor: Schema.NullOr(Schema.String) });
+// What Composio asks for to use someone's own app, by way of sign-in.
+const OwnAppField = Schema.Struct({
+  name: Schema.String,
+  displayName: Schema.String,
+  default: Schema.optional(Schema.NullOr(Schema.String)),
+});
+const OwnAppFields = Schema.Struct({
+  required: Schema.optional(Schema.Array(OwnAppField)),
+  optional: Schema.optional(Schema.Array(OwnAppField)),
+});
+const ToolkitDetails = Schema.Struct({
+  slug: Schema.String,
+  auth_config_details: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({
+          mode: Schema.String,
+          fields: Schema.Struct({ auth_config_creation: Schema.optional(OwnAppFields) }),
+        }),
+      ),
+    ),
+  ),
+});
 const CreatedAuthConfig = Schema.Struct({ auth_config: AuthConfig });
 const Link = Schema.Struct({
   redirect_url: Schema.String,
@@ -267,21 +382,32 @@ const RemoteTool = Schema.Struct({
   input_parameters: Schema.Json,
 });
 const Session = Schema.Struct({ session_id: Schema.String });
-const Executed = Schema.Struct({ data: Schema.optional(Schema.Json) });
+const Executed = Schema.Struct({
+  data: Schema.optional(Schema.Json),
+  /** Null or empty when the tool worked. */
+  error: Schema.optional(Schema.Json),
+  successful: Schema.optional(Schema.Json),
+});
 
 const ApiError = Schema.Struct({
   error: Schema.Struct({ code: Schema.Number, status: Schema.Number }),
 });
 
 // What survives a restart: known apps and accounts show without network, but only for the key
-// they were read with, and a connection left pending is cleaned up.
+// they were read with, and a sign-in goes on.
 const Saved = Schema.Struct({
   keyHash: Schema.String,
   keySavedAt: Schema.optionalKey(Schema.Number),
   apps: Schema.Array(ComposioApp),
   appsReadAt: Schema.Number,
   accounts: Schema.Array(ComposioAccount),
-  pending: Schema.Array(Schema.Struct({ accountId: Schema.String, expiresAt: Schema.Number })),
+  pending: Schema.Array(PendingSignIn),
+  /** Where Composio keeps the codes in use of the user's own apps, by app: ids, never the codes. */
+  ownApps: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  /** Every set of codes Yunoo gave Composio and has not deleted, whatever the key. No other goes. */
+  ownConfigs: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+  /** The accounts connected again, each with the one that took its place, whatever the key. */
+  replaced: Schema.optionalKey(Schema.Array(Schema.Tuple([Schema.String, Schema.String]))),
 });
 type Saved = typeof Saved.Type;
 const SavedJson = Schema.fromJsonString(Saved);
@@ -299,9 +425,19 @@ const concat = (parts: ReadonlyArray<Uint8Array>) => {
   return out;
 };
 const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
-/** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
+/**
+ * What outlives a key: the sign-ins to finish, the codes Yunoo made, and the accounts that took
+ * another's place.
+ */
+const withoutKey = ({ pending, ownConfigs, replaced }: Saved): Saved => ({
+  ...EMPTY,
+  pending,
+  ...(ownConfigs === undefined ? {} : { ownConfigs }),
+  ...(replaced === undefined ? {} : { replaced }),
+});
+/** The saved state for this key: another key's apps and accounts are dropped. */
 const forKey = (current: Saved, keyHash: string): Saved =>
-  current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
+  current.keyHash === keyHash ? current : { ...withoutKey(current), keyHash };
 
 // Verbs of effect. Nouns that are rarely verbs here (comment, post, report, draft) are left out;
 // the tools that start with a lookup and hold one of them were read by hand.
@@ -376,6 +512,10 @@ export const kindOf = (
   return writes ? "write" : "read";
 };
 
+/** Cuts a call that takes too long, also in a step that nothing else may interrupt. */
+const inTime = <A, E, R>(call: Effect.Effect<A, E, R>) =>
+  call.pipe(Effect.interruptible, Effect.timeout(CALL_TIMEOUT));
+
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
   if (toolkit.no_auth === true) return "none";
@@ -409,11 +549,12 @@ const STATUS: Record<string, ComposioAccountStatus> = {
   REVOKED: "revoked",
   INACTIVE: "disabled",
 };
+const labelOf = (alias: string | null | undefined) => (alias ? plain(alias, 200) : null);
 const toAccount = (remote: typeof RemoteAccount.Type): ComposioAccount => ({
   id: remote.id,
   app: remote.toolkit.slug,
   status: STATUS[remote.status] ?? "failed",
-  label: remote.alias ? plain(remote.alias, 200) : null,
+  label: labelOf(remote.alias),
   createdAt: remote.created_at,
 });
 
@@ -440,7 +581,7 @@ const make = Effect.gen(function* () {
   // One write at a time, of the latest state, under a temporary name then renamed: two saves
   // close together never cross, and a stop never leaves half a file.
   const writing = yield* Semaphore.make(1);
-  const save = (change: (current: Saved) => Saved) =>
+  const write = (change: (current: Saved) => Saved) =>
     Effect.sync(() => {
       saved = change(saved);
     }).pipe(
@@ -454,9 +595,11 @@ const make = Effect.gen(function* () {
           ),
         ),
       ),
-      // Only a cache: a failed write keeps the memory copy.
-      Effect.ignore,
+      // An interrupted write goes on behind its caller, over the next one's file.
+      Effect.uninterruptible,
     );
+  // Only a cache: a failed write keeps the memory copy.
+  const save = (change: (current: Saved) => Saved) => write(change).pipe(Effect.ignore);
 
   const currentKey = keys.read.pipe(
     Effect.mapError(unavailable),
@@ -503,13 +646,13 @@ const make = Effect.gen(function* () {
       .execute(HttpClientRequest.setHeader(request, "x-api-key", key))
       .pipe(
         Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-        Effect.timeout(CALL_TIMEOUT),
+        inTime,
         Effect.mapError(unavailable),
       );
     if (response.status < 400) return response;
     const code = yield* HttpClientResponse.schemaBodyJson(ApiError)(response).pipe(
       Effect.map((body) => body.error.code),
-      Effect.timeout(CALL_TIMEOUT),
+      inTime,
       Effect.orElseSucceed(() => undefined),
     );
     return yield* new ComposioError({
@@ -532,14 +675,17 @@ const make = Effect.gen(function* () {
   type Send = (
     request: HttpClientRequest.HttpClientRequest,
   ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ComposioError>;
-  const send: Send = (request) =>
+  const send = (
+    request: HttpClientRequest.HttpClientRequest,
+    withKey: Effect.Effect<string, ComposioError> = currentKey,
+  ): ReturnType<Send> =>
     Effect.suspend(() => {
       const turn = keyTurn;
       const seen = (works: boolean) =>
         Effect.sync(() => {
           if (turn === keyTurn) connected = works;
         });
-      return currentKey.pipe(
+      return withKey.pipe(
         Effect.tapError(() => seen(false)),
         Effect.flatMap((key) => sendWith(key, request)),
         Effect.tap(() => seen(true)),
@@ -554,7 +700,7 @@ const make = Effect.gen(function* () {
   ) =>
     via(request).pipe(
       Effect.flatMap((response) =>
-        HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.timeout(CALL_TIMEOUT)),
+        HttpClientResponse.schemaBodyJson(schema)(response).pipe(inTime),
       ),
       // A decoding failure quotes the body, which can hold an account's tokens: keep none of it.
       Effect.mapError((error) =>
@@ -638,16 +784,39 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /**
+   * Without the accounts another one took the place of, still to delete at Composio. That one has
+   * their name already.
+   */
+  const withoutReplaced = (list: ReadonlyArray<ComposioAccount>) => {
+    const done = saved.pending.filter((entry) => entry.done === true);
+    const nameOf = (id: string) => {
+      const entry = done.find((each) => each.accountId === id);
+      if (entry?.replaces === undefined) return null;
+      const former = list.find((account) => account.id === entry.replaces);
+      return labelOf(entry.alias) ?? former?.label ?? null;
+    };
+    const replaced = new Set(done.map((entry) => entry.replaces));
+    return list
+      .filter((account) => !replaced.has(account.id))
+      .map((account) => ({ ...account, label: account.label ?? nameOf(account.id) }));
+  };
+
   const accounts = Effect.gen(function* () {
-    const { turn, keyHash, saved: mine } = yield* known;
+    const { turn, keyHash } = yield* known;
     return yield* fetchAccounts(send).pipe(
       Effect.tap((fresh) =>
         saveDuring(turn, (current) => ({ ...forKey(current, keyHash), accounts: fresh })),
       ),
-      Effect.map((fresh) => ({ accounts: fresh, stale: false })),
+      Effect.map((fresh) => ({ accounts: withoutReplaced(fresh), stale: false })),
       Effect.catchIf(
         (error) => error.reason === "unavailable" || error.reason === "limit",
-        () => Effect.succeed({ accounts: mine.accounts, stale: true }),
+        // As it is now: an account may have been connected or deleted meanwhile.
+        () =>
+          Effect.sync(() => ({
+            accounts: withoutReplaced(forKey(saved, keyHash).accounts),
+            stale: true,
+          })),
       ),
     );
   });
@@ -655,7 +824,7 @@ const make = Effect.gen(function* () {
   const lastKnown = known.pipe(
     Effect.map(({ saved: mine }) => ({
       apps: mine.apps,
-      accounts: mine.accounts,
+      accounts: withoutReplaced(mine.accounts),
       keySavedAt: mine.keySavedAt ?? null,
     })),
   );
@@ -687,7 +856,7 @@ const make = Effect.gen(function* () {
     yield* keys.remove;
     keyTurn += 1;
     connected = false;
-    yield* save((current) => ({ ...EMPTY, pending: current.pending }));
+    yield* save(withoutKey);
   }).pipe(Effect.uninterruptible);
 
   /** One of this environment's accounts, read at Composio now; any other is refused. */
@@ -707,44 +876,154 @@ const make = Effect.gen(function* () {
       HttpClientRequest.delete(`${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`),
     ).pipe(Effect.asVoid);
 
-  const disconnect = Effect.fn("ComposioClient.disconnect")(function* (accountId: string) {
-    yield* ours(accountId).pipe(
-      Effect.flatMap(() => remove(accountId)),
+  const disconnect = Effect.fn("ComposioClient.disconnect")(function* (
+    accountId: string,
+    options?: { readonly keepsCodes: boolean },
+  ) {
+    const remote = yield* ours(accountId).pipe(
+      Effect.tap(() => remove(accountId)),
       Effect.catchIf(
         (error) => error.reason === "not-found",
-        () => Effect.void,
+        () => Effect.undefined,
       ),
     );
+    yield* save((current) => ({
+      ...current,
+      accounts: current.accounts.filter((account) => account.id !== accountId),
+    }));
+    const app = remote?.toolkit.slug;
+    const made = app === undefined ? undefined : saved.ownConfigs?.[app];
+    if (app === undefined || made === undefined) return;
+    // After a change of key, which codes are in use is only known from the account.
+    const inUse = saved.ownApps?.[app] ?? remote?.auth_config?.id;
+    if (options?.keepsCodes === true) {
+      if (inUse === undefined || !made.includes(inUse)) return;
+      return yield* save((current) => ({
+        ...current,
+        ownApps: { [app]: inUse, ...current.ownApps },
+      }));
+    }
+    // Codes given before the ones in use now: nothing else deletes them.
+    yield* connecting.withPermits(1)(cleanOwnConfigs(app, { spared: inUse, besides: [accountId] }));
   });
 
-  const forgetPending = (accountId: string) =>
-    save((current) => ({
-      ...current,
-      pending: current.pending.filter((entry) => entry.accountId !== accountId),
-    }));
+  /** Gives a name to an account that has none; fails only when it is worth trying again. */
+  const rename = Effect.fn("ComposioClient.rename")(
+    function* (entry: PendingSignIn, alias: string) {
+      const { accountId } = entry;
+      if ((yield* ours(accountId)).alias) return;
+      yield* send(
+        HttpClientRequest.patch(
+          `${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`,
+        ).pipe(HttpClientRequest.bodyJsonUnsafe({ alias })),
+      );
+      yield* save((current) => ({
+        ...current,
+        accounts: current.accounts.map((account) =>
+          account.id === accountId ? { ...account, label: labelOf(alias) } : account,
+        ),
+      }));
+    },
+    (effect, entry) =>
+      effect.pipe(
+        Effect.catchTags({
+          ComposioError: Effect.fnUntraced(function* (error) {
+            if (error.reason === "not-found" || error.reason === "not-ours") return;
+            const now = yield* Clock.currentTimeMillis;
+            // The former account may hold its name a little longer; another one may have it for good.
+            const isTaken =
+              error.status === 409 && now - entry.expiresAt > Duration.toMillis(NAME_WAIT);
+            const isRefused = error.status === 400 || error.reason === "missing-permission";
+            if (!isTaken && !isRefused) return yield* error;
+            yield* Effect.logWarning("Could not give an account its former name.", {
+              cause: error,
+            });
+          }),
+        }),
+      ),
+  );
 
-  /** Read again: a connected account is kept and returned, a pending one deleted. */
-  const settle = (accountId: string) =>
+  const takeOver = Effect.fn("ComposioClient.takeOver")(function* (entry: PendingSignIn) {
+    const { accountId, replaces } = entry;
+    if (replaces === undefined) return;
+    const aliasOf = (id: string) => saved.pending.find((each) => each.accountId === id)?.alias;
+    const former = yield* ours(replaces).pipe(
+      Effect.catchIf(
+        (error) => error.reason === "not-found" || error.reason === "not-ours",
+        () => Effect.undefined,
+      ),
+    );
+    if (former !== undefined) {
+      const alias = former.alias || aliasOf(replaces);
+      // Two accounts cannot have one name: it is written down, for a stop, before it is free.
+      if (alias) {
+        yield* write((current) => ({
+          ...current,
+          pending: current.pending.map((each) =>
+            each.accountId === accountId ? { ...each, alias } : each,
+          ),
+        })).pipe(Effect.mapError(unavailable));
+      }
+      yield* disconnect(replaces);
+    }
+    const alias = aliasOf(accountId);
+    if (alias !== undefined) yield* rename(entry, alias);
+  });
+
+  const look = (accountId: string) =>
     ours(accountId).pipe(
-      Effect.flatMap((remote) => {
-        const account = toAccount(remote);
-        if (account.status !== "connecting") return Effect.succeedSome(account);
-        return remove(accountId).pipe(Effect.as(Option.none<ComposioAccount>()));
-      }),
+      Effect.map((remote) => Option.some(toAccount(remote))),
       Effect.catchIf(
         (error) => error.reason === "not-found" || error.reason === "not-ours",
         () => Effect.succeedNone,
       ),
-      // Forgotten only once Composio answered: after an outage, the next start tries again.
-      Effect.tap(() => forgetPending(accountId)),
     );
 
-  /** The end of a wait: a connection made by then is returned, a pending one deleted. */
-  const lastLook = Effect.fn("ComposioClient.lastLook")(function* (accountId: string) {
-    const settled = yield* settle(accountId);
-    if (Option.isSome(settled)) return settled.value;
-    return yield* new ComposioError({ reason: "abandoned" });
-  });
+  const cancelPending = (accountId: string) =>
+    save((current) => ({
+      ...current,
+      pending: current.pending.map((entry) =>
+        entry.accountId === accountId ? { ...entry, canceled: true as const } : entry,
+      ),
+    }));
+  const settlePending = (settled: PendingSignIn, account: ComposioAccount) =>
+    save((current) => ({
+      ...current,
+      pending: current.pending.map((entry) =>
+        entry.accountId === account.id ? { ...settled, done: true as const } : entry,
+      ),
+      accounts: [...current.accounts.filter((each) => each.id !== account.id), account],
+    }));
+  const forgetPending = (accountId: string) =>
+    save(({ replaced, ...current }) => {
+      const entry = current.pending.find((each) => each.accountId === accountId);
+      // Over without being connected: it took no one's place.
+      const kept = entry?.done === true ? replaced : replaced?.filter(([, to]) => to !== accountId);
+      return {
+        ...current,
+        pending: current.pending.filter((each) => each !== entry),
+        ...(kept === undefined ? {} : { replaced: kept }),
+      };
+    });
+
+  const replace = (fromId: string, toId: string) =>
+    write((current) => ({
+      ...current,
+      replaced: [
+        ...(current.replaced ?? []).filter(([from]) => from !== fromId),
+        [fromId, toId] as const,
+      ],
+    })).pipe(Effect.mapError(unavailable));
+  const successors = (accountId: string) =>
+    Effect.sync(() => {
+      const next = new Map(saved.replaced);
+      const line = [accountId];
+      for (let id = next.get(accountId); id !== undefined; id = next.get(id)) {
+        if (line.includes(id)) break;
+        line.push(id);
+      }
+      return line;
+    });
 
   const managedAuthConfig = (app: string) =>
     readAll(AuthConfig, "/auth_configs", { toolkit_slug: app }).pipe(
@@ -763,108 +1042,268 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const connect = Effect.fn("ComposioClient.connect")(function* (app: string) {
+  /** How the user's own app signs in, and what Composio asks for it. */
+  const ownAppDetails = Effect.fn("ComposioClient.ownAppDetails")(function* (app: string) {
     const entry = (yield* apps).find((candidate) => candidate.slug === app);
+    if (entry?.connection !== "own-app") {
+      return yield* new ComposioError({ reason: "not-connectable" });
+    }
+    const toolkit = yield* read(
+      ToolkitDetails,
+      HttpClientRequest.get(`${BASE_URL}/toolkits/${encodeURIComponent(app)}`),
+    );
+    const details = toolkit.auth_config_details ?? [];
+    const scheme =
+      details.find((each) => each.mode === "OAUTH2") ??
+      details.find((each) => each.mode === "OAUTH1");
+    if (scheme === undefined) return yield* new ComposioError({ reason: "not-connectable" });
+    const { required = [], optional = [] } = scheme.fields.auth_config_creation ?? {};
+    const callback = [...required, ...optional].find((field) => field.name === CALLBACK_FIELD);
+    // Composio fills in what has a default.
+    const asked = required
+      .filter((field) => field.name !== CALLBACK_FIELD && !field.default)
+      .map((field) => ({
+        name: field.name,
+        label: plain(field.displayName, 60) || plain(field.name, 60),
+      }));
+    return {
+      mode: scheme.mode,
+      callbackUrl: onHost(CALLBACK_HOSTS, callback?.default ?? "") ?? CALLBACK_URL,
+      fields: asked.length === 0 ? USUAL_CODES : asked,
+    };
+  });
+
+  const ownApp = Effect.fn("ComposioClient.ownApp")(function* (app: string) {
+    const { fields, callbackUrl } = yield* ownAppDetails(app);
+    return { fields, callbackUrl, ready: (yield* ownConfigOf(app)) !== undefined };
+  });
+
+  /** Where Composio has the codes for an app: those given last, else those of a connected account. */
+  const ownConfigOf = Effect.fn("ComposioClient.ownConfigOf")(function* (app: string) {
+    const { saved: mine } = yield* known;
+    const given = mine.ownApps?.[app];
+    if (given !== undefined) return given;
+    const account = mine.accounts.find((each) => each.app === app && each.status === "connected");
+    if (account === undefined) return undefined;
+    const config = (yield* ours(account.id)).auth_config;
+    return config && config.is_disabled !== true ? config.id : undefined;
+  });
+
+  /** Hands the codes to Composio. Its answer and the request go no further: both can hold them. */
+  const createOwnConfig = Effect.fn("ComposioClient.createOwnConfig")(function* (
+    app: string,
+    codes: Codes,
+  ) {
+    const { mode, fields, callbackUrl } = yield* ownAppDetails(app);
+    const credentials: Record<string, string> = { [CALLBACK_FIELD]: callbackUrl };
+    for (const { name } of fields) {
+      const code = codes[name] === undefined ? "" : Redacted.value(codes[name]).trim();
+      if (code === "" || code.length > MAX_CODE_LENGTH) {
+        return yield* new ComposioError({ reason: "refused-codes" });
+      }
+      credentials[name] = code;
+    }
+    const created = yield* read(
+      CreatedAuthConfig,
+      HttpClientRequest.post(`${BASE_URL}/auth_configs`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({
+          toolkit: { slug: app },
+          auth_config: { type: "use_custom_auth", authScheme: mode, name: "Yunoo", credentials },
+        }),
+      ),
+    ).pipe(
+      Effect.mapError(
+        ({ reason, status }) =>
+          new ComposioError({
+            reason: status === 400 || status === 422 ? "refused-codes" : reason,
+            ...(status === undefined ? {} : { status }),
+          }),
+      ),
+    );
+    return created.auth_config.id;
+  });
+
+  /**
+   * Whether no account of the whole Composio project uses a set of codes, `besides` those that go:
+   * those of other environments and shared ones, which Composio leaves out by default, count too.
+   */
+  const isUnused = (authConfigId: string, besides: ReadonlyArray<string>) =>
+    read(
+      page(Schema.Struct({ id: Schema.String })),
+      HttpClientRequest.get(`${BASE_URL}/connected_accounts`, {
+        urlParams: { auth_config_ids: authConfigId, account_type: "ALL", limit: "10" },
+      }),
+    ).pipe(
+      Effect.map(
+        (users) =>
+          users.next_cursor === null && users.items.every(({ id }) => besides.includes(id)),
+      ),
+    );
+
+  const setOwnConfig = (turn: number, app: string, authConfigId: string | undefined) =>
+    saveDuring(turn, (current) => {
+      const { [app]: _, ...others } = current.ownApps ?? {};
+      if (authConfigId === undefined) return { ...current, ownApps: others };
+      const made = [...(current.ownConfigs?.[app] ?? []), authConfigId];
+      return {
+        ...current,
+        ownApps: { ...others, [app]: authConfigId },
+        ownConfigs: { ...current.ownConfigs, [app]: made },
+      };
+    });
+  const dropOwnConfig = (turn: number, app: string, authConfigId: string) =>
+    saveDuring(turn, (current) => {
+      const { [app]: made = [], ...others } = current.ownConfigs ?? {};
+      const { [app]: inUse, ...otherApps } = current.ownApps ?? {};
+      const left = made.filter((id) => id !== authConfigId);
+      return {
+        ...current,
+        ownConfigs: left.length === 0 ? others : { ...others, [app]: left },
+        ...(inUse === authConfigId ? { ownApps: otherApps } : {}),
+      };
+    });
+
+  /**
+   * Deletes at Composio, for good, the sets of codes Yunoo made for an app, but the `spared` one.
+   * One that is used, or that Composio says nothing sure about, stays there and stays known.
+   */
+  const cleanOwnConfigs = Effect.fn("ComposioClient.cleanOwnConfigs")(function* (
+    app: string,
+    options: { readonly spared?: string | undefined; readonly besides?: ReadonlyArray<string> },
+  ) {
+    const turn = keyTurn;
+    for (const id of saved.ownConfigs?.[app] ?? []) {
+      if (id === options.spared) continue;
+      const isGone = yield* isUnused(id, options.besides ?? []).pipe(
+        Effect.tap((unused) =>
+          unused
+            ? send(
+                HttpClientRequest.delete(`${BASE_URL}/auth_configs/${encodeURIComponent(id)}`),
+              ).pipe(
+                Effect.catchIf(
+                  (error) => error.reason === "not-found",
+                  () => Effect.void,
+                ),
+              )
+            : Effect.void,
+        ),
+        Effect.catchTags({
+          ComposioError: (cause) =>
+            Effect.logWarning("Could not delete an app's codes at Composio.", { cause }).pipe(
+              Effect.as(false),
+            ),
+        }),
+      );
+      if (isGone) yield* dropOwnConfig(turn, app, id);
+    }
+  });
+
+  const forgetOwnApp = Effect.fn("ComposioClient.forgetOwnApp")(function* (
+    app: string,
+    lastAccountId: string,
+  ) {
+    if (saved.ownConfigs?.[app] === undefined) return;
+    // No account may start with these codes between the look and the deletion.
+    yield* connecting.withPermits(1)(cleanOwnConfigs(app, { besides: [lastAccountId] }));
+  });
+
+  const codesGoWith = Effect.fn("ComposioClient.codesGoWith")(
+    function* (app: string, accountId: string, leaving: ReadonlyArray<string>) {
+      const made = saved.ownConfigs?.[app] ?? [];
+      if (made.length === 0) return false;
+      const used = (yield* ours(accountId)).auth_config?.id;
+      if (used === undefined || !made.includes(used)) return false;
+      return yield* isUnused(used, [accountId, ...leaving]);
+    },
+    Effect.orElseSucceed(() => false),
+  );
+
+  /**
+   * What an account connects with: the user's own app when they give its codes, what the account it
+   * replaces had, or Composio's own app.
+   */
+  const authConfigFor = Effect.fn("ComposioClient.authConfigFor")(function* (
+    app: string,
+    replaces: string | undefined,
+    codes: Codes | undefined,
+  ) {
+    const replaced = replaces === undefined ? undefined : yield* ours(replaces);
+    if (replaced !== undefined && replaced.toolkit.slug !== app) {
+      return yield* new ComposioError({ reason: "not-ours" });
+    }
+    const entry = (yield* apps).find((candidate) => candidate.slug === app);
+    const isOwn = entry?.connection === "own-app";
+    if (isOwn && codes !== undefined) {
+      const turn = keyTurn;
+      const id = yield* createOwnConfig(app, codes);
+      // Known before anything else can fail: the codes are then not to be given again.
+      yield* setOwnConfig(turn, app, id);
+      yield* cleanOwnConfigs(app, { spared: id });
+      return { id, isOwn };
+    }
+    const config = replaced?.auth_config;
+    if (config && config.is_disabled !== true) return { id: config.id, isOwn };
+    if (isOwn) {
+      const id = yield* ownConfigOf(app);
+      if (id === undefined) return yield* new ComposioError({ reason: "codes-needed" });
+      return { id, isOwn };
+    }
     if (entry?.connection !== "managed") {
       return yield* new ComposioError({ reason: "not-connectable" });
     }
+    return { id: yield* managedAuthConfig(app), isOwn };
+  });
+
+  const connect = Effect.fn("ComposioClient.connect")(function* (
+    app: string,
+    options?: {
+      readonly replaces?: string | undefined;
+      readonly codes?: Codes | undefined;
+    },
+  ) {
+    const replaces = options?.replaces;
     // No return address: Composio shows its own last page, and the server follows the account.
     const link = yield* connecting.withPermits(1)(
-      managedAuthConfig(app).pipe(
-        Effect.flatMap((authConfigId) =>
-          read(
-            Link,
-            HttpClientRequest.post(`${BASE_URL}/connected_accounts/link`).pipe(
-              HttpClientRequest.bodyJsonUnsafe({ auth_config_id: authConfigId, user_id: userId }),
-            ),
+      Effect.gen(function* () {
+        const turn = keyTurn;
+        const config = yield* authConfigFor(app, replaces, options?.codes);
+        return yield* read(
+          Link,
+          HttpClientRequest.post(`${BASE_URL}/connected_accounts/link`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ auth_config_id: config.id, user_id: userId }),
           ),
-        ),
-      ),
+        ).pipe(
+          Effect.catchIf(
+            (error) => config.isOwn && error.reason === "not-found",
+            // Deleted from Composio's own site.
+            () =>
+              setOwnConfig(turn, app, undefined).pipe(
+                Effect.andThen(Effect.fail(new ComposioError({ reason: "codes-needed" }))),
+              ),
+          ),
+        );
+      }),
     );
-    const url = onHost(LINK_HOSTS, link.redirect_url);
+    const url = onHost(APP_SIGN_IN_HOSTS, link.redirect_url);
     if (url === null) {
       yield* Effect.ignore(remove(link.connected_account_id));
       return yield* new ComposioError({ reason: "unavailable" });
     }
     const now = yield* Clock.currentTimeMillis;
     const parsed = Date.parse(link.expires_at);
-    const expiresAt = Math.min(
-      Number.isFinite(parsed) ? parsed : now + Duration.toMillis(LINK_LIFETIME),
-      now + Duration.toMillis(MAX_WAIT),
-    );
-    yield* save((current) => ({
-      ...current,
-      pending: [...current.pending, { accountId: link.connected_account_id, expiresAt }],
-    }));
-    return { accountId: link.connected_account_id, url, expiresAt };
-  });
-
-  const awaitConnected = Effect.fn("ComposioClient.awaitConnected")(
-    function* (link: ComposioLink) {
-      const deadline = Math.min(
-        link.expiresAt,
-        (yield* Clock.currentTimeMillis) + Duration.toMillis(MAX_WAIT),
-      );
-      while ((yield* Clock.currentTimeMillis) < deadline) {
-        // A read that fails on the way does not end the wait; the next one may answer.
-        const read = yield* ours(link.accountId).pipe(
-          Effect.asSome,
-          Effect.catchIf(
-            (error) => error.reason === "unavailable" || error.reason === "limit",
-            () => Effect.succeedNone,
-          ),
-        );
-        if (Option.isNone(read)) {
-          yield* Effect.sleep(POLL_INTERVAL);
-          continue;
-        }
-        const account = toAccount(read.value);
-        if (account.status !== "connecting") {
-          yield* forgetPending(link.accountId);
-          return account;
-        }
-        yield* Effect.sleep(POLL_INTERVAL);
-      }
-      // The link expired: one connected at the last moment is kept.
-      return yield* lastLook(link.accountId);
-    },
-    (effect, link) =>
-      effect.pipe(
-        // A wait the user gave up on leaves no pending account behind, but keeps a connected one.
-        // Bounded, so stopping the server never waits long on Composio.
-        Effect.onInterrupt(() =>
-          Effect.ignore(settle(link.accountId).pipe(Effect.timeout(STOP_TIMEOUT))),
-        ),
-        Effect.timeoutOrElse({
-          duration: Duration.sum(MAX_WAIT, Duration.minutes(1)),
-          orElse: () => lastLook(link.accountId),
-        }),
+    const entry: PendingSignIn = {
+      accountId: link.connected_account_id,
+      expiresAt: Math.min(
+        Number.isFinite(parsed) ? parsed : now + Duration.toMillis(LINK_LIFETIME),
+        now + Duration.toMillis(MAX_WAIT),
       ),
-  );
-
-  // Pending connections whose link has expired, left by a stopped server or by a deletion that
-  // failed: settled now and every minute after, until Composio answers. One whose key is gone is
-  // forgotten after a few days.
-  const sweep = Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    for (const entry of saved.pending) {
-      if (entry.expiresAt > now) continue;
-      yield* settle(entry.accountId).pipe(
-        Effect.catchIf(
-          (error) =>
-            (error.reason === "no-key" || error.reason === "rejected-key") &&
-            now - entry.expiresAt > Duration.toMillis(FORGET_AFTER),
-          () => forgetPending(entry.accountId),
-        ),
-        Effect.ignore,
-      );
-    }
+      app,
+      url,
+      ...(replaces === undefined ? {} : { replaces }),
+    };
+    yield* save((current) => ({ ...current, pending: [...current.pending, entry] }));
+    return entry;
   });
-  yield* sweep.pipe(
-    Effect.andThen(Effect.sleep(SWEEP_INTERVAL)),
-    Effect.forever,
-    Effect.forkScoped,
-  );
 
   const toolLists = new Map<
     string,
@@ -917,14 +1356,20 @@ const make = Effect.gen(function* () {
     );
     const sessionUrl = `${BASE_URL}/tool_router/session/${encodeURIComponent(session.session_id)}`;
     // The answer is read only up to the limit, as it arrives: an app cannot flood the server.
-    const received = yield* input.stillAllowed.pipe(
-      Effect.andThen(
-        send(
-          HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
-            HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
-          ),
+    const received = yield* Effect.gen(function* () {
+      // Read before the last check, so that nothing comes between that check and the request. A key
+      // changed or removed meanwhile sends nothing.
+      const turn = keyTurn;
+      const key = yield* currentKey;
+      yield* input.stillAllowed;
+      if (turn !== keyTurn) return yield* new ComposioError({ reason: "no-key" });
+      return yield* send(
+        HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
         ),
-      ),
+        Effect.succeed(key),
+      );
+    }).pipe(
       Effect.flatMap((response) => {
         const parts: Array<Uint8Array> = [];
         let size = 0;
@@ -935,7 +1380,7 @@ const make = Effect.gen(function* () {
             return size >= MAX_RESULT_BYTES;
           }),
           Stream.runDrain,
-          Effect.timeout(CALL_TIMEOUT),
+          inTime,
           Effect.mapError(unavailable),
           Effect.map(() => ({
             bytes: concat(parts).slice(0, MAX_RESULT_BYTES),
@@ -946,11 +1391,18 @@ const make = Effect.gen(function* () {
       Effect.ensuring(Effect.ignore(send(HttpClientRequest.delete(sessionUrl)))),
     );
     const text = new TextDecoder().decode(received.bytes);
-    if (received.cut) return { truncated: true, text };
+    if (received.cut) return { data: { truncated: true, text }, failed: false };
     return yield* decodeExecuted(text).pipe(
-      Effect.map((executed) => executed.data ?? null),
+      Effect.map(({ data = null, error = null, successful }): ComposioAnswer =>
+        successful === false || (error !== null && error !== "")
+          ? { data: { error, data }, failed: true }
+          : { data, failed: false },
+      ),
       // An answer that is not JSON goes to the bot as plain text.
-      Effect.orElseSucceed(() => ({ truncated: false, text })),
+      Effect.orElseSucceed((): ComposioAnswer => ({
+        data: { truncated: false, text },
+        failed: false,
+      })),
     );
   });
 
@@ -958,7 +1410,17 @@ const make = Effect.gen(function* () {
     apps,
     accounts,
     connect,
-    awaitConnected,
+    ownApp,
+    forgetOwnApp,
+    codesGoWith,
+    pending: Effect.sync(() => saved.pending),
+    look,
+    cancelPending,
+    settlePending,
+    forgetPending,
+    replace,
+    successors,
+    takeOver,
     disconnect,
     tools,
     execute,

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { LIVE_STATUS_ROW_ID } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@yunoo/contracts";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
+  appendAcceptedThreadMessages,
   appendPendingThreadMessages,
+  createLiveStatusAppender,
   createThreadFeedGrouping,
   selectPendingAcknowledgedMessages,
 } from "./pending-thread-feed";
@@ -93,7 +96,7 @@ describe("pending timeline messages", () => {
       [pending("first"), pending("second")],
     );
     expect(entries.map((entry) => entry.id)).toEqual(["thinking", "first", "second"]);
-    expect(entries[1]?.pendingMessage?.text).toBe("first");
+    expect(entries[1]).toMatchObject({ pendingMessage: { text: "first" } });
   });
 
   it("reuses the message id and suppresses the pending copy when delivery appears", () => {
@@ -121,5 +124,46 @@ describe("pending timeline messages", () => {
     expect(appendPendingThreadMessages([], [], shown).map((entry) => entry.id)).toEqual([
       "waiting",
     ]);
+  });
+});
+
+describe("the line a conversation ends with before a run fills it", () => {
+  const resting = { hasBot: true, preparingWorktree: false };
+  const sent = appendPendingThreadMessages([], [], [pending("sent")]);
+
+  it("says a message is being sent, then that its run starts, on the same line", () => {
+    const append = createLiveStatusAppender();
+    const sending = append(sent, resting).at(-1);
+    expect(sending).toMatchObject({
+      id: LIVE_STATUS_ROW_ID,
+      activity: { label: "Sending…" },
+      sendingMessageId: "sent",
+    });
+    expect(append(sent, resting).at(-1)).toBe(sending);
+    const accepted = appendAcceptedThreadMessages([], [pending("sent")], null);
+    expect(append(accepted, resting).at(-1)).toMatchObject({
+      id: LIVE_STATUS_ROW_ID,
+      activity: { label: "Starting…" },
+    });
+  });
+
+  it("shows a bot's resting face between turns, and nothing without a bot", () => {
+    const append = createLiveStatusAppender();
+    const answered = sent.map((entry) => ({ ...entry, pendingMessage: undefined }));
+    expect(append(answered, resting).at(-1)).toMatchObject({
+      id: LIVE_STATUS_ROW_ID,
+      activity: null,
+    });
+    expect(append(answered, { ...resting, hasBot: false })).toBe(answered);
+    expect(append([], resting)).toEqual([]);
+    expect(append(answered, { hasBot: true, preparingWorktree: true }).at(-1)).toMatchObject({
+      activity: { label: "Setting up worktree…" },
+    });
+  });
+
+  it("leaves the line a run already has alone", () => {
+    const append = createLiveStatusAppender();
+    const running = append(sent, resting);
+    expect(append(running, resting)).toBe(running);
   });
 });

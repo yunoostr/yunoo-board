@@ -4,10 +4,10 @@ The activity log shows what an agent is doing during a turn (shell commands, fil
 
 ## Follow a turn
 
-In the web and desktop apps, one line at the end of the conversation says what the agent is doing and for how long. In a [bot](./bots.md)'s thread, the line starts with the bot's face, which shows whether it is working or waiting for you.
+One line at the end of the conversation says what the agent is doing and for how long. In a [bot](./bots.md)'s thread, the line starts with the bot's face, which shows whether it is working or waiting for you.
 
 - **While it works**: Select the line to show or hide the commands, files, and thoughts behind it.
-- **Once it has replied**: Select **See the work** under a reply. The last reply always shows it; point at an older reply to see it. A turn that ended without a reply keeps its own line.
+- **Once it has replied**: Select **See the work** under a reply. On a computer, the last reply always shows it; point at an older reply to see it. On a phone, every reply shows it. A turn that ended without a reply keeps its own line.
 - **Subagents**: Each one has a line with its subject and what it found. Once they are all done, the list folds into one line, such as **3 checks done**.
 
 Turn errors, failed subagents, approvals, questions, and stopped turns are never hidden behind these lines. A command that failed stays with the rest of the work.

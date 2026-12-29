@@ -188,8 +188,37 @@ deletes only an account of this environment, read again just before, and never t
 a tracker Yunoo connects itself. The catalog, this environment's accounts and connections still
 pending are saved to `userdata/composio.json` (mode 600) under a hash of the key, so they show
 without network for that key only. The file is written one change at a time under a temporary
-name. A pending connection past its link is cleaned up every minute until Composio answers, after a
-restart too, and forgotten after three days without a working key.
+name.
+
+[`AppSignIns.ts`](../../apps/server/src/composio/AppSignIns.ts) connects and disconnects accounts,
+for whoever has the right to manage providers. The server follows each sign-in until Composio says
+how it ended, after a restart too, and every device sees the same one, so a second click or a second
+device finds it instead of starting another. A poll that fails changes nothing; past its link, a
+sign-in is asked about every minute, and forgotten after three days only when the key is gone or
+refused. The client
+opens the page on the person's own device, and only on `APP_SIGN_IN_HOSTS`. A new account gives no
+bot any right. Composio cannot sign an account in again in place: a new one is connected, takes the
+bots' rights, then the old one is deleted and its name given to the new one: Composio refuses the
+same name twice, so the name is written down first. Which one took whose place is kept for good, whatever the
+key: on a page that still shows the former account, less access applies to the new one, and more is
+refused. When two sign-ins of the same account both end, the first one takes its place, and the
+second is one more account, with no bot. Canceling deletes an unfinished connection; an account
+connected before that stays, and the person is told. Disconnecting names the bots that lose the
+account, and the server refuses when it knows another one, or when it cannot tell whether a new
+sign-in of that account is over. No right moves off an account, nor to it, while it is being
+disconnected. [`AppSignIns.sequences.test.ts`](../../apps/server/src/composio/AppSignIns.sequences.test.ts)
+plays every short sequence of these actions: an access taken away is left nowhere, and no bot loses
+one without having been named.
+
+Composio has no app of its own at some providers, X for one: it then takes the person's. The client
+asks for what that takes (`apps.ownApp`), shows the return address, and sends the codes with the
+sign-in. The server gives them to Composio as an auth config and keeps only its id in
+`composio.json`, so a sign-in given up on does not ask for them again. They follow the key's rules:
+redacted on the way, never sent back, and left out of errors, whose cause is dropped because the
+request holds them. Other codes replace the former ones once no account uses those, and the last
+account to go takes them along. A deletion cannot be undone, so only the sets made here are deleted,
+whose ids are all kept, and only once Composio lists no other account that uses them in the whole
+project. In doubt they stay. The confirmation speaks of the codes only when they go (`codesGoWith`).
 
 Clients never contact Composio. They ask the server for the catalog and the accounts
 ([`AtelierApps.ts`](../../apps/server/src/composio/AtelierApps.ts)), with the right to change
@@ -208,6 +237,27 @@ that comes back late never undoes it. What each level allows is decided in one p
 [`BotAppAccess.ts`](../../apps/server/src/composio/BotAppAccess.ts): it checks every call and makes the
 lists of the app's page. The right of a bot whose file cannot be read waits for it, shown and
 removable.
+
+Every call a bot makes leaves a line in `app_calls`
+([`AppCalls.ts`](../../apps/server/src/composio/AppCalls.ts)), written before the call is sent, or
+with its reason when nothing was sent. It holds the bot, the account, the tool, the outcome and a
+short label: the words of a search, the title of what is made or a channel, only for the tools listed
+in [`callLabel.ts`](../../apps/server/src/mcp/toolkits/apps/callLabel.ts), with addresses masked. No
+argument, answer or error of an app goes in, nor in the server's own log or traces, and an account
+or a tool the bot made up is not named. The same refused call within an hour adds to its line. A line names the bot
+that asked only when every message of the turn is a request of that one bot. After 30 days, or when a
+person clears the history, refused lines are deleted and the others keep only what `RunAppData` and
+the month's count read, up to 32 days: bot, thread, account, app, dates and outcome. The thread itself
+and the provider event log of its session (`logs/provider`, 14 days) keep what the bot sent and read,
+as for any conversation.
+
+`apps.cut` stops every app for every bot without touching their rights, so `apps.restore` gives back
+the rights as they stand then: one removed meanwhile stays removed. The cut holds in memory from the
+moment it starts, and in `apps_cut` through a restart. It is read last, right before a call is sent,
+with nothing to wait for in between; a call already sent is not recalled. Reading or clearing the
+history, cutting and restoring need the right to change settings; any device that reads the
+environment sees that the apps are cut (`apps.status`). Apps can be cut while `appsEnabled` is off,
+not restored.
 
 The key goes in and never comes out
 ([`ComposioConnection.ts`](../../apps/server/src/composio/ComposioConnection.ts)). A client with the
@@ -336,6 +386,33 @@ The command that turns it on and off is hidden until the screens ship.
   bots' home, readable by their account alone, and the agent's own process reads it: it never
   travels in an argument, but any program a bot runs can read it, as it can the agent's own sign-in
   files. Until a screen does it, `yunoo protect login claude|codex` runs the same flow.
+- **The bots' own sign-in to GitHub**
+  ([`BotGitHub.ts`](../../apps/server/src/protect/BotGitHub.ts)): one for all of them, given with
+  `yunoo protect login github` and taken back with `yunoo protect logout github`
+  (`provider.auth.*` takes `BOTS_GITHUB_SIGN_IN_INSTANCE_ID` for the same flows). By default
+  GitHub CLI signs in through the browser, with every right it asks for (`repo`, `read:org`,
+  `gist`; `workflow` is not given); `--with-token` takes a fine-grained token for chosen
+  repositories on the standard input. The key is only in gh's own file in the bots' home. The
+  launch sets `GIT_CONFIG_SYSTEM` (git 2.32 or newer) to settings of Yunoo's that rank below the
+  bots' and the project's: github.com goes by https even when the address is an SSH one, with gh
+  asked for the key each time, and commits carry the account's public name and its `noreply`
+  address. So the project's configuration is untouched, no key is in a thread's environment, and
+  one taken back stops working in open threads too. Any other host is refused with a message, as
+  is a short name from the owner's SSH settings, which can't be guessed. The bot's instructions
+  say the same.
+- **Taking the GitHub key back** ends it at GitHub, then here whatever GitHub answers. `gh auth
+  logout` revokes the key of a browser sign-in (gh 2.106 or newer: an older one is refused at
+  sign-in); for a fine-grained token Yunoo asks GitHub's `POST /credentials/revoke`. Neither is
+  taken for proof: Yunoo says that GitHub no longer takes the key only once GitHub refuses it to
+  Yunoo itself, and only when it is the one the bots were given. For that, `bot-github-keys.json`
+  in the owner's state folder, out of the bots' reach, holds a hash of each key given and not
+  known to have ended, never the key. A token is noted before the bots' account gets it, and not
+  given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
+  token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
+  the key found is another one, or there is none, or no record, Yunoo says that one may still
+  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  account's authorized applications: it is shared with the owner's own gh, so revoking it there
+  signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
   agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
   turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),
@@ -451,12 +528,17 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
-  GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
-  remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
-  Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the
-  account's id may serve another one later; they come back at the next activation for the same
-  owner, unless the bots signed in again since. GitHub's is deleted. It also works for an owner whose
+- **Turning it off** first asks for the administrator password and, with the root script's
+  `check`, whether anything would refuse it: until then nothing changes. An off that then fails,
+  or is stopped, while that account is still there leaves protection on, as it was. It stops every
+  process of the account, signs it out of Claude Code, Codex and GitHub (as the account, so its
+  links lead nowhere else, and naming any sign-in it could not remove), then removes the rule, the
+  bots' agents, the account and its group. The sign-ins to Claude Code and Codex wait in
+  `/var/lib/yunoo-bots.signins`, which root alone reads, as the account's id may serve another one
+  later; they come back at the next activation for the same owner, unless the bots signed in again
+  since. GitHub's is taken back after that check and before the rest, as above. How that went is
+  said at once, so a later failure doesn't hide it; when GitHub doesn't answer, turning off goes
+  on, deletes the key here and says that it may still work. It also works for an owner whose
   account is gone. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
   activation; `yunoo protect --off --delete` erases them, the kept sign-ins too.
 

@@ -1,3 +1,4 @@
+import type { ArrangedFeedEntry } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
 import type { RunId } from "@yunoo/contracts";
 
@@ -20,12 +21,14 @@ export function deferredWorkAnchorsKey(
 }
 
 export function isRunFoldLoadFailed(
-  entry: ThreadFeedEntry,
+  entry: ArrangedFeedEntry,
   failedAnchorsByRun: ReadonlyMap<RunId, string>,
 ): boolean {
-  if (entry.type !== "run-fold") return false;
-  const key = deferredWorkAnchorsKey(entry.deferredWorkItemIds);
-  return key.length > 0 && failedAnchorsByRun.get(entry.runId) === key;
+  const fold =
+    entry.type === "run-fold" ? entry : entry.type === "message" ? entry.workFold : undefined;
+  if (fold === undefined) return false;
+  const key = deferredWorkAnchorsKey(fold.deferredWorkItemIds);
+  return key.length > 0 && failedAnchorsByRun.get(fold.runId) === key;
 }
 
 export interface RunFoldExpansionController {

@@ -3,6 +3,7 @@ import {
   sourceControlClients,
 } from "@yunoo/client-runtime/source-control-clients";
 import { INLINE_CODE_FILE_LINK_REGEX } from "@yunoo/shared/markdownLinks";
+import { mobileReplyTypography } from "@yunoo/shared/mobileReplyTypography";
 import {
   flattenThemeColor,
   isDarkThemeColor,
@@ -88,8 +89,11 @@ function hostLinkVariants(linkColor: string) {
   });
 }
 
-/** `userBubble` is apps/mobile's user message style: every text role in the bubble's foreground. */
-export type MarkdownStyleVariant = "userBubble";
+/**
+ * `userBubble` is apps/mobile's user message style: every text role in the bubble's foreground.
+ * `reply` is an agent's reply: roomier, with quiet markers and table headers.
+ */
+export type MarkdownStyleVariant = "userBubble" | "reply";
 
 // Keyed by theme, resolver, and typography key so mounting a row costs no serialization.
 const styleJsons = new WeakMap<Theme, WeakMap<MessageResolver, Map<string, string>>>();
@@ -140,6 +144,7 @@ function buildStyleJson(
   const monoFamily = typography?.nativeMonoFont ?? MONOSPACE;
   const v = theme.variables;
   const bubble = variant === "userBubble";
+  const rhythm = variant === "reply" ? mobileReplyTypography(sizes.body) : null;
   const surface = hex(theme, v[bubble ? "--color-user-bubble" : "--color-screen"]);
   const on = (color: string) => flattenThemeColor(color, surface);
   const bodyColor = on(v[bubble ? "--color-user-bubble-foreground" : "--color-md-body"]);
@@ -150,6 +155,7 @@ function buildStyleJson(
   const dividerColor = bubble ? bodyColor : on(v["--color-md-hr"]);
   const codeBackground = on(v[bubble ? "--color-md-user-fence-bg" : "--color-md-code-bg"]);
   const mutedColor = bodyColor;
+  const quietColor = rhythm ? on(v["--color-foreground-muted"]) : null;
   const body = {
     // The bubble's plain text is 16/22 at every base size, so its markdown matches it.
     FontSize: bubble ? 16 : sizes.body,
@@ -157,18 +163,18 @@ function buildStyleJson(
     FontWeight: "",
     Color: bodyColor,
     MarginTop: 0,
-    MarginBottom: 8,
-    LineHeight: bubble ? 22 : sizes.bodyLineHeight,
+    MarginBottom: rhythm?.paragraphGap ?? 8,
+    LineHeight: bubble ? 22 : (rhythm?.lineHeight ?? sizes.bodyLineHeight),
   };
   const block = {
-    MarginTop: 4,
-    MarginBottom: 12,
+    MarginTop: rhythm?.blockGapAbove ?? 4,
+    MarginBottom: rhythm?.paragraphGap ?? 12,
     BorderRadius: 8,
     BorderWidth: HAIRLINE,
     BorderColor: dividerColor,
   };
   const heading = (level: number) => {
-    const fontSize = sizes.headingSizes[level - 1]!;
+    const fontSize = (rhythm?.headingSizes ?? sizes.headingSizes)[level - 1]!;
     return {
       ...body,
       FontFamily: uiBoldFamily || uiFamily,
@@ -176,7 +182,8 @@ function buildStyleJson(
       FontWeight: "bold",
       FontSize: fontSize,
       LineHeight: fontSize * 1.35,
-      MarginTop: 8,
+      MarginTop: rhythm?.sectionGap ?? 8,
+      MarginBottom: rhythm?.headingGap ?? body.MarginBottom,
     };
   };
   const groups: Record<string, Record<string, string | number | boolean>> = {
@@ -194,7 +201,7 @@ function buildStyleJson(
     underline: { Color: bodyColor },
     code: {
       FontFamily: monoFamily,
-      FontSize: sizes.inlineCode,
+      FontSize: rhythm?.inlineCodeSize ?? sizes.inlineCode,
       Color: on(
         v[bubble ? "--color-user-bubble-foreground-muted" : "--color-foreground-secondary"],
       ),
@@ -223,22 +230,22 @@ function buildStyleJson(
     },
     listStyle: {
       ...body,
-      BulletColor: mutedColor,
+      BulletColor: quietColor ?? mutedColor,
       BulletSize: 6,
       MarkerMinWidth: 0,
-      MarkerColor: mutedColor,
+      MarkerColor: quietColor ?? mutedColor,
       MarkerFontWeight: "500",
       GapWidth: 12,
       MarginLeft: 24,
-      ItemSpacing: 0,
+      ItemSpacing: rhythm?.listItemGap ?? 0,
     },
     thematicBreak: { Color: dividerColor, Height: 1, MarginTop: 8, MarginBottom: 8 },
     table: {
       ...body,
       ...block,
-      HeaderFontFamily: "",
-      HeaderTextColor: strongColor,
-      HeaderBackgroundColor: codeBackground,
+      HeaderFontFamily: rhythm ? (typography?.nativeUiFonts.medium ?? "") : "",
+      HeaderTextColor: quietColor ?? strongColor,
+      HeaderBackgroundColor: rhythm ? TRANSPARENT : codeBackground,
       RowEvenBackgroundColor: TRANSPARENT,
       RowOddBackgroundColor: TRANSPARENT,
       CellPaddingHorizontal: 10,
@@ -262,9 +269,9 @@ function buildStyleJson(
       MaxHeight: 480,
       AspectRatio: 0,
       ResizeMode: "contain",
-      BorderRadius: 8,
-      MarginTop: 0,
-      MarginBottom: 12,
+      BorderRadius: rhythm?.mediaRadius ?? 8,
+      MarginTop: rhythm?.blockGapAbove ?? 0,
+      MarginBottom: rhythm?.paragraphGap ?? 12,
     },
     inlineImage: { Size: 20 },
     video: {

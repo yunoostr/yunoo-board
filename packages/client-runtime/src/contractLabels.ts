@@ -13,6 +13,8 @@ import {
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
   type RuntimeMode,
+  SERVER_RESTARTED_NOTICE,
+  SERVER_SHUT_DOWN_NOTICE,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@yunoo/contracts";
@@ -45,6 +47,17 @@ const RUN_STOP_REASON_LABELS: Readonly<Record<string, string>> = {
 export function runStopReasonLabel(reason: string, resolve: M = mFallback): string {
   const label = RUN_STOP_REASON_LABELS[reason];
   return label === undefined ? reason : resolve(label);
+}
+
+const SERVER_NOTICE_LABELS: Readonly<Record<string, string>> = {
+  [SERVER_RESTARTED_NOTICE]: msg("The work stopped because the server restarted."),
+  [SERVER_SHUT_DOWN_NOTICE]: msg("The work stopped because the server shut down."),
+};
+
+/** Other notices are the provider's own words and show as written. */
+export function serverNoticeLabel(message: string, resolve: M = mFallback): string {
+  const label = SERVER_NOTICE_LABELS[message];
+  return label === undefined ? message : resolve(label);
 }
 
 const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {

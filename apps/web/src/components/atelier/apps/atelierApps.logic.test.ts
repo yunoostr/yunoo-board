@@ -60,7 +60,12 @@ describe("atelierApps", () => {
       accounts: [account("gmail", "connected", lea, hugo), account("gmail", "expired", hugo)],
     });
     expect(own).toHaveLength(1);
-    expect(own[0]?.connection).toEqual({ state: "expired", accounts: 2, bots: [lea, hugo] });
+    expect(own[0]?.connection).toEqual({
+      state: "expired",
+      accounts: 2,
+      bots: [lea, hugo],
+      lost: ["gmail-expired"],
+    });
     expect(slugs(others)).not.toContain("gmail");
     expect(slugs(others)).toContain("notion");
   });
@@ -80,10 +85,18 @@ describe("atelierApps", () => {
     expect(slugs(build({}).others)).toContain("googlecalendar");
   });
 
+  it("knows before the catalog is read that X takes an app of one's own, and then believes it", () => {
+    const needs = (catalog: ReadonlyArray<CatalogApp>) =>
+      build({ catalog }).others.find((app) => app.slug === "twitter")?.needsOwnApp;
+    expect(needs([])).toBe(true);
+    expect(needs([{ ...listed("twitter"), ownApp: true }])).toBe(true);
+    expect(needs([listed("twitter")])).toBe(false);
+  });
+
   it("tells the apps of a bot, and those given to none", () => {
     const { own } = build({
       accounts: [account("gmail", "connected", lea), account("slack", "expired")],
-      yunoo: new Map([["linear", { state: "connected", accounts: 1, bots: "all" }]]),
+      yunoo: new Map([["linear", { state: "connected", accounts: 1, bots: "all", lost: [] }]]),
     });
     expect(slugs(own.filter((app) => usedBy(app, hugo)))).toEqual(["linear"]);
     const filter = { given: false, unused: false, reconnect: false };
@@ -130,7 +143,12 @@ describe("yunooConnections", () => {
       },
       hosts: github("available", "authenticated"),
     });
-    expect(connections.get("linear")).toEqual({ state: "unchecked", accounts: 2, bots: "all" });
+    expect(connections.get("linear")).toEqual({
+      state: "unchecked",
+      accounts: 2,
+      bots: "all",
+      lost: [],
+    });
     expect(connections.has("jira")).toBe(false);
     expect(connections.get("github")?.state).toBe("connected");
   });

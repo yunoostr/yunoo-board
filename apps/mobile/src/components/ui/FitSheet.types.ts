@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
-import type { ScrollViewProps } from "react-native";
+import type { ReactNode, Ref } from "react";
+import type { ScrollViewInstance, ScrollViewProps } from "react-native";
 
 /** The body of a `sheetRoute({ androidFit: true })` screen: a header over one scrolling form. */
 export interface FitSheetProps extends Omit<
   ScrollViewProps,
   "children" | "className" | "nestedScrollEnabled" | "contentInsetAdjustmentBehavior"
 > {
+  readonly ref?: Ref<ScrollViewInstance>;
   readonly header: ReactNode;
   readonly children: ReactNode;
   /** Submit actions, kept reachable below the form. */

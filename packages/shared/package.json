@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./read-aloud": "./src/readAloud.ts",
+    "./designElement": "./src/designElement.ts",
+    "./designOrder": "./src/designOrder.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"
@@ -55,6 +57,10 @@
     "./themeCss": {
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"
+    },
+    "./mobileReplyTypography": {
+      "types": "./src/mobileReplyTypography.ts",
+      "import": "./src/mobileReplyTypography.ts"
     },
     "./mobileTheme": {
       "types": "./src/mobileTheme.ts",
