@@ -1,0 +1,421 @@
+import * as Schema from "effect/Schema";
+
+import { IsoDateTime, NonNegativeInt, PositiveInt, ProjectId, ThreadId } from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
+
+/**
+ * A design file is a flat tree of elements, changed only by batches (`DesignApplyInput`). Settings
+ * a client or the server does not know are kept and shown to others. No setting is an array: what
+ * repeats is a map by entry id, so changing one entry never erases what a newer version put in another.
+ */
+
+/**
+ * Raised only when an older version would misread a file, never for a new setting or type. A server
+ * refuses to write a file of a newer format.
+ */
+export const DESIGN_FORMAT = 1;
+
+export const DESIGN_LIMITS = {
+  operations: 500,
+  /** One batch's operations, in UTF-8 bytes of JSON; so are the two below. */
+  batchBytes: 4 * 1024 * 1024,
+  elementBytes: 256 * 1024,
+  fileBytes: 32 * 1024 * 1024,
+  /** Elements of one file, deleted ones left out. */
+  elements: 10_000,
+  depth: 64,
+} as const;
+
+// Starts with a letter or digit, so no id is `__proto__`.
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+/** Given by whoever creates the element, and never changed or used again. */
+export const DesignElementId = Schema.String.check(Schema.isPattern(ID)).pipe(
+  Schema.brand("DesignElementId"),
+);
+export type DesignElementId = typeof DesignElementId.Type;
+
+/** Sorts among its siblings as plain text; see `@yunoo/shared/designOrder`. */
+export const DesignOrderKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9]{1,512}$/));
+
+const Entries = <Entry extends Schema.Top>(entry: Entry) =>
+  Schema.Record(Schema.String.check(Schema.isPattern(ID)), entry);
+
+const between = (minimum: number, maximum: number) =>
+  Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
+const Position = between(-1_000_000, 1_000_000);
+const Length = between(0, 1_000_000);
+const Share = between(0, 1);
+const Color = Schema.String.check(Schema.isPattern(/^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/));
+const Point = Schema.Struct({ x: Position, y: Position });
+/** The SHA-256 of a file kept beside the design file. */
+const Asset = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+const optional = Schema.optionalKey;
+
+const entry = { order: DesignOrderKey, hidden: optional(Schema.Boolean) };
+const stops = Entries(Schema.Struct({ at: Share, color: Color }));
+
+const Fill = Schema.Union([
+  Schema.Struct({
+    ...entry,
+    kind: Schema.Literal("solid"),
+    color: Color,
+    opacity: optional(Share),
+  }),
+  // Points are shares of the element's box, so a gradient follows its size.
+  Schema.Struct({
+    ...entry,
+    kind: Schema.Literals(["linear", "radial"]),
+    from: Point,
+    to: Point,
+    stops,
+    opacity: optional(Share),
+  }),
+  Schema.Struct({
+    ...entry,
+    kind: Schema.Literal("image"),
+    asset: Asset,
+    fit: Schema.Literals(["cover", "contain", "stretch", "tile"]),
+    opacity: optional(Share),
+  }),
+]);
+
+const Stroke = Schema.Struct({
+  ...entry,
+  color: Color,
+  width: between(0, 10_000),
+  opacity: optional(Share),
+  style: optional(Schema.Literals(["solid", "dashed", "dotted"])),
+  align: optional(Schema.Literals(["center", "inside", "outside"])),
+});
+
+const Effect = Schema.Union([
+  Schema.Struct({
+    ...entry,
+    kind: Schema.Literals(["shadow", "inner-shadow"]),
+    x: Position,
+    y: Position,
+    blur: between(0, 10_000),
+    spread: optional(between(-10_000, 10_000)),
+    color: Color,
+  }),
+  Schema.Struct({
+    ...entry,
+    kind: Schema.Literals(["blur", "background-blur"]),
+    radius: between(0, 10_000),
+  }),
+]);
+
+const textStyle = {
+  fontFamily: optional(Schema.String.check(Schema.isMaxLength(200))),
+  fontWeight: optional(between(1, 1000)),
+  fontSize: optional(between(0.1, 10_000)),
+  italic: optional(Schema.Boolean),
+  /** A multiple of the font size. */
+  lineHeight: optional(between(0, 100)),
+  /** In shares of the font size. */
+  letterSpacing: optional(between(-10, 100)),
+  transform: optional(Schema.Literals(["none", "uppercase", "lowercase", "capitalize"])),
+  decoration: optional(Schema.Literals(["none", "underline", "line-through"])),
+};
+
+const name = { name: optional(Schema.String.check(Schema.isMaxLength(200))) };
+
+/** Every element that is drawn. Its place is measured from its parent's top left corner. */
+const box = {
+  ...name,
+  x: optional(Position),
+  y: optional(Position),
+  width: optional(Length),
+  height: optional(Length),
+  /** In degrees, clockwise, around the middle of the box. */
+  rotation: optional(between(-360, 360)),
+  hidden: optional(Schema.Boolean),
+  locked: optional(Schema.Boolean),
+  opacity: optional(Share),
+  blend: optional(
+    Schema.Literals([
+      "normal",
+      "multiply",
+      "screen",
+      "overlay",
+      "darken",
+      "lighten",
+      "color-dodge",
+      "color-burn",
+      "hard-light",
+      "soft-light",
+      "difference",
+      "exclusion",
+      "hue",
+      "saturation",
+      "color",
+      "luminosity",
+    ]),
+  ),
+  effects: optional(Entries(Effect)),
+  /** How the element takes its place in a frame that lays out what it holds. */
+  sizing: optional(
+    Schema.Struct({
+      horizontal: optional(Schema.Literals(["fixed", "fill", "hug"])),
+      vertical: optional(Schema.Literals(["fixed", "fill", "hug"])),
+    }),
+  ),
+};
+const paint = { fills: optional(Entries(Fill)), strokes: optional(Entries(Stroke)) };
+const corners = {
+  corners: optional(
+    Schema.Struct({
+      topLeft: optional(Length),
+      topRight: optional(Length),
+      bottomRight: optional(Length),
+      bottomLeft: optional(Length),
+    }),
+  ),
+};
+const lineEnd = Schema.Literals(["none", "arrow"]);
+
+/**
+ * The closed list of element types, each with every setting it may have. `component` and `instance`
+ * are set aside for later: no other meaning may be given to these names.
+ */
+const PROPS = {
+  page: Schema.Struct(name),
+  frame: Schema.Struct({
+    ...box,
+    ...paint,
+    ...corners,
+    /** The format it was made from, as `phone`; only its icon follows. */
+    preset: optional(Schema.String.check(Schema.isMaxLength(40))),
+    /** Shows what goes past its edges. */
+    overflow: optional(Schema.Boolean),
+    layout: optional(
+      Schema.Struct({
+        mode: Schema.Literals(["free", "row", "column"]),
+        wrap: optional(Schema.Boolean),
+        gap: optional(Length),
+        crossGap: optional(Length),
+        padding: optional(
+          Schema.Struct({
+            top: optional(Length),
+            right: optional(Length),
+            bottom: optional(Length),
+            left: optional(Length),
+          }),
+        ),
+        align: optional(Schema.Literals(["start", "center", "end", "stretch"])),
+        justify: optional(Schema.Literals(["start", "center", "end", "space-between"])),
+      }),
+    ),
+  }),
+  group: Schema.Struct(box),
+  rectangle: Schema.Struct({ ...box, ...paint, ...corners }),
+  ellipse: Schema.Struct({ ...box, ...paint }),
+  /** From the left to the right of its box, whose height is 0. An arrow is a line with an end. */
+  line: Schema.Struct({
+    ...box,
+    strokes: paint.strokes,
+    start: optional(lineEnd),
+    end: optional(lineEnd),
+  }),
+  polygon: Schema.Struct({
+    ...box,
+    ...paint,
+    sides: optional(Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 100 }))),
+  }),
+  star: Schema.Struct({
+    ...box,
+    ...paint,
+    points: optional(Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 100 }))),
+    innerRadius: optional(Share),
+  }),
+  path: Schema.Struct({
+    ...box,
+    ...paint,
+    /** Absolute moves, lines, cubic curves and closes only, in the element's own box. */
+    data: optional(
+      Schema.String.check(Schema.isMaxLength(200_000), Schema.isPattern(/^[MLCZ0-9 ,.-]*$/)),
+    ),
+    fillRule: optional(Schema.Literals(["nonzero", "evenodd"])),
+  }),
+  text: Schema.Struct({
+    ...box,
+    ...paint,
+    ...textStyle,
+    /** The text is every run's, in order; a run says only where it differs from the element. */
+    runs: optional(
+      Entries(
+        Schema.Struct({
+          order: DesignOrderKey,
+          text: Schema.String.check(Schema.isMaxLength(100_000)),
+          color: optional(Color),
+          ...textStyle,
+        }),
+      ),
+    ),
+    align: optional(Schema.Literals(["start", "center", "end", "justify"])),
+    verticalAlign: optional(Schema.Literals(["top", "middle", "bottom"])),
+    list: optional(Schema.Literals(["none", "bullet", "number"])),
+    /** What grows with the text: its width, its height, or nothing. */
+    grow: optional(Schema.Literals(["width", "height", "none"])),
+  }),
+  image: Schema.Struct({
+    ...box,
+    ...corners,
+    strokes: paint.strokes,
+    asset: optional(Asset),
+    fit: optional(Schema.Literals(["cover", "contain", "stretch"])),
+    /** The part that is shown, in shares of the image. */
+    crop: optional(Schema.Struct({ x: Share, y: Share, width: Share, height: Share })),
+    adjust: optional(
+      Schema.Struct({
+        brightness: optional(between(-1, 1)),
+        contrast: optional(between(-1, 1)),
+        saturation: optional(between(-1, 1)),
+      }),
+    ),
+  }),
+} as const;
+export const DESIGN_ELEMENT_PROPS = PROPS;
+export type DesignElementType = keyof typeof PROPS;
+
+/** Settings as they are stored, those this version does not know included. */
+export const DesignProps = Schema.Record(Schema.String, Schema.Json);
+export type DesignProps = typeof DesignProps.Type;
+
+export const DesignElement = Schema.Struct({
+  id: DesignElementId,
+  /** Null for a page, and only for a page. */
+  parentId: Schema.NullOr(DesignElementId),
+  order: DesignOrderKey,
+  /** Open text, so an element of a newer version still comes through. */
+  type: Schema.String,
+  /** Goes up by one with each batch that touches the element. */
+  version: PositiveInt,
+  props: DesignProps,
+});
+export type DesignElement = typeof DesignElement.Type;
+
+/** Whose file: its project's, or the thread's own when it has no project. The server decides. */
+export const DesignTarget = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("thread"), threadId: ThreadId }),
+  /** For a thread that is not started yet. */
+  Schema.Struct({ type: Schema.Literal("project"), projectId: ProjectId }),
+]);
+export type DesignTarget = typeof DesignTarget.Type;
+
+export const DesignActor = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("owner") }),
+  Schema.Struct({ type: Schema.Literal("bot"), botId: BotId }),
+]);
+export type DesignActor = typeof DesignActor.Type;
+
+/** The element's version before the batch: 0 for one that the same batch creates. */
+const expectedVersion = NonNegativeInt;
+
+export const DesignOperation = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("create"),
+    id: DesignElementId,
+    parentId: Schema.NullOr(DesignElementId),
+    order: DesignOrderKey,
+    elementType: Schema.String.check(Schema.isMaxLength(40)),
+    props: DesignProps,
+  }),
+  /**
+   * Only what changes: a setting left out stays, `null` removes one, and an object is changed the
+   * same way, field by field.
+   */
+  Schema.Struct({
+    type: Schema.Literal("update"),
+    id: DesignElementId,
+    expectedVersion,
+    props: DesignProps,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("move"),
+    id: DesignElementId,
+    expectedVersion,
+    parentId: Schema.NullOr(DesignElementId),
+    order: DesignOrderKey,
+  }),
+  /** Deletes what the element holds too, unless some of it changed after `seenRevision`. */
+  Schema.Struct({
+    type: Schema.Literal("delete"),
+    id: DesignElementId,
+    expectedVersion,
+    seenRevision: NonNegativeInt,
+  }),
+  /** Brings back a deleted element with exactly what went with it. */
+  Schema.Struct({ type: Schema.Literal("restore"), id: DesignElementId, expectedVersion }),
+]);
+export type DesignOperation = typeof DesignOperation.Type;
+
+/** Applied in order, all or none. */
+export const DesignApplyInput = Schema.Struct({
+  target: DesignTarget,
+  /** Sent again with the same operations after a lost answer, the batch is applied once. */
+  batchId: Schema.String.check(Schema.isPattern(ID)),
+  operations: Schema.Array(DesignOperation).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(DESIGN_LIMITS.operations),
+  ),
+});
+export type DesignApplyInput = typeof DesignApplyInput.Type;
+
+export const DesignApplyResult = Schema.Struct({
+  revision: PositiveInt,
+  /** The version of each element an operation names, deleted ones included. */
+  versions: Schema.Record(Schema.String, PositiveInt),
+});
+export type DesignApplyResult = typeof DesignApplyResult.Type;
+
+export const DesignSubscribeInput = Schema.Struct({ target: DesignTarget });
+export type DesignSubscribeInput = typeof DesignSubscribeInput.Type;
+
+export const DesignEvent = Schema.Union([
+  /**
+   * The whole file, in one or several parts: `first` drops what the client held, `last` says it is
+   * all there. It can come again at any time.
+   */
+  Schema.Struct({
+    type: Schema.Literal("snapshot"),
+    /** Above `DESIGN_FORMAT`, the file is only to be looked at. */
+    format: PositiveInt,
+    revision: NonNegativeInt,
+    elements: Schema.Array(DesignElement),
+    first: Schema.Boolean,
+    last: Schema.Boolean,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("changed"),
+    revision: PositiveInt,
+    batchId: Schema.String,
+    by: DesignActor,
+    at: IsoDateTime,
+    /** Each element created, changed, moved or brought back, whole. */
+    elements: Schema.Array(DesignElement),
+    deleted: Schema.Array(DesignElementId),
+  }),
+]);
+export type DesignEvent = typeof DesignEvent.Type;
+
+export class DesignError extends Schema.TaggedError<DesignError>()("DesignError", {
+  reason: Schema.Literals([
+    /** The server's `designEnabled` setting is off. */
+    "off",
+    "not-found",
+    "not-allowed",
+    /** An element changed since. `elements` and `gone` say what is there now, unless too large. */
+    "conflict",
+    /** An operation that is wrong whatever the file holds, or past a limit. */
+    "invalid",
+    /** The batch id was used for other operations. */
+    "batch-reused",
+    "newer-format",
+    "storage",
+  ]),
+  message: Schema.String,
+  elements: optional(Schema.Array(DesignElement)),
+  gone: optional(Schema.Array(DesignElementId)),
+}) {}

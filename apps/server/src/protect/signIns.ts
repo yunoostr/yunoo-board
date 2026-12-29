@@ -20,6 +20,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { isClaudeSignedOut } from "../provider/Drivers/ClaudeHome.ts";
+import { makeGitHubState } from "./BotGitHub.ts";
 import { agentProgram, BOT_SIGN_IN_STATE_SCRIPT, type BotsAgent } from "./scripts.ts";
 import { asBots } from "./system.ts";
 
@@ -94,6 +95,7 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
   const answers = new Map<BotsAgent, Answer>();
   const asking = { claude: yield* Semaphore.make(1), codex: yield* Semaphore.make(1) };
   const writing = yield* Semaphore.make(1);
+  const gitHub = yield* makeGitHubState(runner, account);
 
   const readExpired = fs.readFileString(file).pipe(
     Effect.flatMap(decodeExpired),
@@ -216,10 +218,12 @@ export const makeSignIns = Effect.fn("protect.makeSignIns")(function* (
 
   return {
     state,
+    /** Whether the bots are signed in to GitHub, and as whom: at most a minute old. */
+    gitHub: gitHub.state,
     refusal,
-    /** Something may have signed the bots in or out: the agent is asked again. */
-    changed: (agent: BotsAgent) =>
-      Effect.sync(() => void answers.delete(agent)).pipe(
+    /** Something may have signed the bots in or out: the agent, or GitHub, is asked again. */
+    changed: (agent: BotsAgent | "gitHub") =>
+      (agent === "gitHub" ? gitHub.changed : Effect.sync(() => void answers.delete(agent))).pipe(
         Effect.andThen(PubSub.publish(changes, undefined)),
         Effect.asVoid,
       ),

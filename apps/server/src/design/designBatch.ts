@@ -1,0 +1,300 @@
+/** What a batch does to a file's tree, worked out before anything is written. */
+import {
+  DESIGN_LIMITS,
+  DesignElementId,
+  type DesignOperation,
+  type DesignProps,
+} from "@yunoo/contracts";
+import {
+  holdsDesignElements,
+  isDesignElementType,
+  patchDesignProps,
+} from "@yunoo/shared/designElement";
+import { isDesignOrderKey } from "@yunoo/shared/designOrder";
+import * as Result from "effect/Result";
+
+/** An element without its settings, which only the operations that change them read. */
+export interface DesignNode {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly order: string;
+  readonly type: string;
+  readonly version: number;
+  /** The file's revision when it last changed. */
+  readonly revision: number;
+  readonly bytes: number;
+  readonly deletedAt: string | null;
+  /** The element whose deletion took this one along: itself, or one that held it. */
+  readonly deletedWith: string | null;
+}
+
+/** What an element was before the batch. */
+export type DesignBefore = Pick<DesignNode, "parentId" | "order"> & {
+  readonly deleted: boolean;
+  /** Only when the batch changed them. */
+  readonly props?: DesignProps;
+};
+
+export type DesignRefusal =
+  | { readonly reason: "invalid"; readonly message: string }
+  | { readonly reason: "conflict"; readonly ids: ReadonlyArray<string> };
+
+export interface DesignPlan {
+  /** Every element the batch touches, as it becomes. */
+  readonly nodes: ReadonlyArray<DesignNode>;
+  /** The new settings of those whose settings change. */
+  readonly props: ReadonlyMap<string, DesignProps>;
+  /** Null for an element the batch creates. */
+  readonly before: ReadonlyMap<string, DesignBefore | null>;
+}
+
+const encoder = new TextEncoder();
+export const designPropsBytes = (props: DesignProps) =>
+  encoder.encode(JSON.stringify(props)).length;
+
+class Refused {
+  readonly refusal: DesignRefusal;
+  constructor(refusal: DesignRefusal) {
+    this.refusal = refusal;
+  }
+}
+const invalid = (message: string): never => {
+  throw new Refused({ reason: "invalid", message });
+};
+
+/** The elements whose settings `operations` change, to read before planning. */
+export const designPropsToRead = (operations: ReadonlyArray<DesignOperation>) => [
+  ...new Set(operations.flatMap((operation) => (operation.type === "update" ? operation.id : []))),
+];
+
+export const planDesignBatch = (input: {
+  /** Every element of the file, deleted ones included. */
+  readonly nodes: ReadonlyMap<string, DesignNode>;
+  readonly props: ReadonlyMap<string, DesignProps>;
+  readonly operations: ReadonlyArray<DesignOperation>;
+  readonly revision: number;
+  readonly now: string;
+}): Result.Result<DesignPlan, DesignRefusal> => {
+  const { operations, revision, now } = input;
+  const original = input.nodes;
+  const nodes = new Map(original);
+  const props = new Map<string, DesignProps>();
+  const touched = new Set<string>();
+  const children = new Map<string, Set<string>>();
+  const link = (node: DesignNode) => {
+    if (node.parentId === null) return;
+    const siblings = children.get(node.parentId);
+    if (siblings === undefined) children.set(node.parentId, new Set([node.id]));
+    else siblings.add(node.id);
+  };
+  for (const node of nodes.values()) link(node);
+
+  const live = (id: string) => {
+    const node = nodes.get(id);
+    return node !== undefined && node.deletedAt === null ? node : undefined;
+  };
+  /** The element and all it holds that is not deleted, each parent before what it holds. */
+  const subtree = (id: string) => {
+    const found = [id];
+    for (const parent of found) {
+      for (const child of children.get(parent) ?? []) if (live(child)) found.push(child);
+    }
+    return found;
+  };
+  /** Its version goes up once, however many operations touch it. */
+  const put = (id: string, change: Partial<DesignNode>) => {
+    const node = nodes.get(id)!;
+    const version = (original.get(id)?.version ?? 0) + 1;
+    nodes.set(id, { ...node, ...change, version, revision });
+    touched.add(id);
+  };
+
+  /** Whether `type` may go into `parentId`, at `depth` levels of its own. */
+  const checkPlace = (id: string, type: string, parentId: string | null, depth: number) => {
+    if (type === "page") {
+      if (parentId !== null) invalid("A page is not inside another element.");
+      return;
+    }
+    if (parentId === null) return invalid(`A ${type} goes on a page or into a frame or a group.`);
+    const parent = live(parentId);
+    if (parent === undefined) return invalid(`There is no element "${parentId}" in this file.`);
+    if (!holdsDesignElements(parent.type)) invalid(`A ${parent.type} cannot hold other elements.`);
+    let level = depth;
+    for (let at: DesignNode | undefined = parent; at !== undefined; level++) {
+      if (at.id === id) invalid(`"${id}" cannot go inside itself.`);
+      at = at.parentId === null ? undefined : nodes.get(at.parentId);
+    }
+    if (level > DESIGN_LIMITS.depth) {
+      invalid(`Elements go ${DESIGN_LIMITS.depth} levels deep at most.`);
+    }
+  };
+  const height = (id: string): number => {
+    let levels = 0;
+    for (let row = [id]; row.length > 0; levels++) {
+      row = row.flatMap((parent) =>
+        [...(children.get(parent) ?? [])].filter((child) => live(child)),
+      );
+    }
+    return levels;
+  };
+  const checkOrder = (order: string) => {
+    if (!isDesignOrderKey(order)) invalid(`"${order}" is not an order key.`);
+  };
+  const setProps = (id: string, type: string, current: DesignProps, patch: DesignProps) => {
+    const next = patchDesignProps(type, current, patch);
+    if (Result.isFailure(next)) return invalid(`"${id}": ${next.failure}`);
+    const bytes = designPropsBytes(next.success);
+    if (bytes > DESIGN_LIMITS.elementBytes) {
+      invalid(
+        `"${id}" is too large: an element holds ${DESIGN_LIMITS.elementBytes} bytes at most.`,
+      );
+    }
+    props.set(id, next.success);
+    put(id, { bytes });
+  };
+
+  // What changed since the caller looked comes first, and all of it: one new look then settles it.
+  const conflicts = new Set<string>();
+  const created = new Set<string>();
+  const restored = new Set<string>();
+  /** Whether it is deleted by the time the operation comes: the batch may bring it back first. */
+  const isDeletedYet = ({ deletedAt, deletedWith }: DesignNode) =>
+    deletedAt !== null && !(deletedWith !== null && restored.has(deletedWith));
+  for (const operation of operations) {
+    if (operation.type === "create") created.add(operation.id);
+    else if (!created.has(operation.id)) {
+      const node = original.get(operation.id);
+      if (node === undefined) {
+        return Result.fail({
+          reason: "invalid",
+          message: `There is no element "${operation.id}" in this file.`,
+        });
+      }
+      const isDeleted = isDeletedYet(node);
+      if (
+        node.version !== operation.expectedVersion ||
+        isDeleted !== (operation.type === "restore")
+      ) {
+        conflicts.add(operation.id);
+      }
+      if (operation.type === "restore") restored.add(operation.id);
+      if (operation.type === "delete" && !isDeleted) {
+        for (const id of subtree(operation.id)) {
+          if (original.get(id)!.revision > operation.seenRevision) conflicts.add(id);
+        }
+      }
+    }
+    if (operation.type === "create" || operation.type === "move") {
+      const parent = operation.parentId === null ? undefined : original.get(operation.parentId);
+      if (parent !== undefined && isDeletedYet(parent)) conflicts.add(parent.id);
+    }
+  }
+  if (conflicts.size > 0) return Result.fail({ reason: "conflict", ids: [...conflicts] });
+
+  const apply = (operation: DesignOperation) => {
+    const { id } = operation;
+    if (operation.type === "create") {
+      const { elementType: type, parentId, order } = operation;
+      if (nodes.has(id)) invalid(`"${id}" is already the id of an element.`);
+      if (!isDesignElementType(type)) invalid(`"${type}" is not a type of element.`);
+      checkOrder(order);
+      checkPlace(id, type, parentId, 1);
+      const node: DesignNode = {
+        id,
+        parentId,
+        order,
+        type,
+        version: 1,
+        revision,
+        bytes: 0,
+        deletedAt: null,
+        deletedWith: null,
+      };
+      nodes.set(id, node);
+      link(node);
+      setProps(id, type, {}, operation.props);
+      return;
+    }
+    if (operation.type === "restore") {
+      const node = nodes.get(id)!;
+      if (node.deletedWith !== id) {
+        invalid(`"${id}" was deleted with "${node.deletedWith}": bring that one back.`);
+      }
+      if (node.parentId !== null && live(node.parentId) === undefined) {
+        invalid(`"${id}" was in "${node.parentId}", which is deleted: bring that one back first.`);
+      }
+      for (const [other, candidate] of nodes) {
+        if (candidate.deletedWith === id) put(other, { deletedAt: null, deletedWith: null });
+      }
+      return;
+    }
+    const node = live(id);
+    if (node === undefined) return invalid(`"${id}" is deleted by this same batch.`);
+    switch (operation.type) {
+      case "update":
+        return setProps(id, node.type, props.get(id) ?? input.props.get(id) ?? {}, operation.props);
+      case "move": {
+        checkOrder(operation.order);
+        checkPlace(id, node.type, operation.parentId, height(id));
+        if (node.parentId !== null) children.get(node.parentId)?.delete(id);
+        put(id, { parentId: operation.parentId, order: operation.order });
+        link(nodes.get(id)!);
+        return;
+      }
+      case "delete":
+        for (const each of subtree(id)) put(each, { deletedAt: now, deletedWith: id });
+    }
+  };
+
+  try {
+    for (const operation of operations) apply(operation);
+    let elements = 0;
+    let pages = 0;
+    let bytes = 0;
+    let bytesBefore = 0;
+    let elementsBefore = 0;
+    for (const node of nodes.values()) {
+      if (node.deletedAt !== null) continue;
+      elements++;
+      bytes += node.bytes;
+      if (node.type === "page") pages++;
+    }
+    for (const node of original.values()) {
+      if (node.deletedAt !== null) continue;
+      elementsBefore++;
+      bytesBefore += node.bytes;
+    }
+    if (pages === 0) invalid("A file keeps at least one page.");
+    // A file already past a limit can still be made smaller.
+    if (elements > DESIGN_LIMITS.elements && elements > elementsBefore) {
+      invalid(`A file holds ${DESIGN_LIMITS.elements} elements at most.`);
+    }
+    if (bytes > DESIGN_LIMITS.fileBytes && bytes > bytesBefore) {
+      invalid(`A file holds ${DESIGN_LIMITS.fileBytes} bytes at most.`);
+    }
+  } catch (error) {
+    if (error instanceof Refused) return Result.fail(error.refusal);
+    throw error;
+  }
+
+  return Result.succeed({
+    nodes: [...touched].map((id) => nodes.get(id)!),
+    props,
+    before: new Map(
+      [...touched].map((id) => {
+        const node = original.get(id);
+        if (node === undefined) return [id, null];
+        const { parentId, order, deletedAt } = node;
+        const known = props.has(id) ? input.props.get(id) : undefined;
+        return [
+          id,
+          { parentId, order, deleted: deletedAt !== null, ...(known && { props: known }) },
+        ];
+      }),
+    ),
+  });
+};
+
+/** The page a file shows before anything is drawn in it, saved with the first change. */
+export const firstDesignPage = (fileId: string, timesEmptied: number) =>
+  DesignElementId.make(`page-${fileId}-${timesEmptied}`);

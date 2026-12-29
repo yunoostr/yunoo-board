@@ -36,7 +36,10 @@ export default Effect.gen(function* () {
   yield* sql`
     INSERT INTO app_calls_new (call_id, started_at, finished_at, bot_id, thread_id, app,
       account_id, tool, kind, label_kind, label, result)
-    SELECT call_id, started_at, finished_at, bot_id, thread_id, app, account_id, tool, kind,
+    SELECT call_id, started_at, finished_at, bot_id, thread_id, app, account_id,
+      -- A refused call kept the tool as the bot named it, and a name it made up can hold anything.
+      CASE WHEN result = 'refused' THEN NULL ELSE tool END,
+      CASE WHEN result = 'refused' THEN NULL ELSE kind END,
       CASE WHEN label IS NULL THEN NULL ELSE 'search' END, label, result
     FROM app_calls
   `;

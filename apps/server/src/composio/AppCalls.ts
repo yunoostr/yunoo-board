@@ -201,7 +201,10 @@ const make = Effect.gen(function* () {
           CASE WHEN mail.type IN ('question', 'handoff') THEN mail.from_bot_id END
         -- What a thread opened by this one writes to it is a report, not a request.
         WHEN json_extract(sender.payload_json, '$.lineage.parentThreadId') = ${threadId}
-          OR json_extract(sender.payload_json, '$.spawnedBy.threadId') = ${threadId} THEN NULL
+          OR json_extract(sender.payload_json, '$.spawnedBy.threadId') = ${threadId}
+          -- So is what a thread it wrote to sends back, by mail or not.
+          OR EXISTS (SELECT 1 FROM bot_messages AS asked WHERE asked.from_thread_id = ${threadId}
+            AND asked.to_thread_id = sender.thread_id) THEN NULL
         ELSE json_extract(sender.payload_json, '$.botId')
       END AS asker
       FROM orchestration_v2_projection_runs AS run

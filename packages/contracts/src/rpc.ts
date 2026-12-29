@@ -1,4 +1,11 @@
 import {
+  DesignApplyInput,
+  DesignApplyResult,
+  DesignError,
+  DesignEvent,
+  DesignSubscribeInput,
+} from "./design.ts";
+import {
   AppAccessError,
   AppAccountBot,
   AppAccounts,
@@ -9,9 +16,9 @@ import {
   AppConnectionError,
   AppDisconnectInput,
   AppDisconnectResult,
-  AppOwnApp,
   AppHistory,
   AppHistoryInput,
+  AppOwnApp,
   AppsCatalog,
   AppsError,
   AppSetAccessInput,
@@ -1004,6 +1011,8 @@ export const WS_METHODS = {
   yunooIssuesSaveView: "yunooIssues.saveView",
   yunooIssuesDeleteView: "yunooIssues.deleteView",
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
+  designSubscribe: "design.subscribe",
+  designApply: "design.apply",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3773,6 +3782,21 @@ const WsYunooIssuesDecidePlanRpc = Rpc.make(WS_METHODS.yunooIssuesDecidePlan, {
   error: YunooIssueRpcError,
 });
 
+const DesignRpcError = Schema.Union([DesignError, EnvironmentAuthorizationError]);
+
+const WsDesignSubscribeRpc = Rpc.make(WS_METHODS.designSubscribe, {
+  payload: DesignSubscribeInput,
+  success: DesignEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
+  payload: DesignApplyInput,
+  success: DesignApplyResult,
+  error: DesignRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -4042,6 +4066,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesSaveViewRpc,
   WsYunooIssuesDeleteViewRpc,
   WsYunooIssuesDecidePlanRpc,
+  WsDesignSubscribeRpc,
+  WsDesignApplyRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

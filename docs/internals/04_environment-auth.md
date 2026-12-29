@@ -401,6 +401,33 @@ The command that turns it on and off is hidden until the screens ship.
   bots' home, readable by their account alone, and the agent's own process reads it: it never
   travels in an argument, but any program a bot runs can read it, as it can the agent's own sign-in
   files. Until a screen does it, `yunoo protect login claude|codex` runs the same flow.
+- **The bots' own sign-in to GitHub**
+  ([`BotGitHub.ts`](../../apps/server/src/protect/BotGitHub.ts)): one for all of them, given with
+  `yunoo protect login github` and taken back with `yunoo protect logout github`
+  (`provider.auth.*` takes `BOTS_GITHUB_SIGN_IN_INSTANCE_ID` for the same flows). By default
+  GitHub CLI signs in through the browser, with every right it asks for (`repo`, `read:org`,
+  `gist`; `workflow` is not given); `--with-token` takes a fine-grained token for chosen
+  repositories on the standard input. The key is only in gh's own file in the bots' home. The
+  launch sets `GIT_CONFIG_SYSTEM` (git 2.32 or newer) to settings of Yunoo's that rank below the
+  bots' and the project's: github.com goes by https even when the address is an SSH one, with gh
+  asked for the key each time, and commits carry the account's public name and its `noreply`
+  address. So the project's configuration is untouched, no key is in a thread's environment, and
+  one taken back stops working in open threads too. Any other host is refused with a message, as
+  is a short name from the owner's SSH settings, which can't be guessed. The bot's instructions
+  say the same.
+- **Taking the GitHub key back** ends it at GitHub, then here whatever GitHub answers. `gh auth
+  logout` revokes the key of a browser sign-in (gh 2.106 or newer: an older one is refused at
+  sign-in); for a fine-grained token Yunoo asks GitHub's `POST /credentials/revoke`. Neither is
+  taken for proof: Yunoo says that GitHub no longer takes the key only once GitHub refuses it to
+  Yunoo itself, and only when it is the one the bots were given. For that, `bot-github-keys.json`
+  in the owner's state folder, out of the bots' reach, holds a hash of each key given and not
+  known to have ended, never the key. A token is noted before the bots' account gets it, and not
+  given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
+  token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
+  the key found is another one, or there is none, or no record, Yunoo says that one may still
+  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  account's authorized applications: it is shared with the owner's own gh, so revoking it there
+  signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
   agent says so (`auth status`, `login status`), which can't tell that a sign-in no longer works. A
   turn the service refuses for it marks the sign-in files as expired (`bot-sign-ins-expired.json`),
@@ -516,14 +543,17 @@ The command that turns it on and off is hidden until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** first asks for the administrator password: until it is given, bots stay under
-  their account. An off that then fails while that account is still there leaves protection on, as
-  it was. It stops every process of the account, signs it out of Claude Code, Codex and
-  GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
-  remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
-  Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the
-  account's id may serve another one later; they come back at the next activation for the same
-  owner, unless the bots signed in again since. GitHub's is deleted. It also works for an owner whose
+- **Turning it off** first asks for the administrator password and, with the root script's
+  `check`, whether anything would refuse it: until then nothing changes. An off that then fails,
+  or is stopped, while that account is still there leaves protection on, as it was. It stops every
+  process of the account, signs it out of Claude Code, Codex and GitHub (as the account, so its
+  links lead nowhere else, and naming any sign-in it could not remove), then removes the rule, the
+  bots' agents, the account and its group. The sign-ins to Claude Code and Codex wait in
+  `/var/lib/yunoo-bots.signins`, which root alone reads, as the account's id may serve another one
+  later; they come back at the next activation for the same owner, unless the bots signed in again
+  since. GitHub's is taken back after that check and before the rest, as above. How that went is
+  said at once, so a later failure doesn't hide it; when GitHub doesn't answer, turning off goes
+  on, deletes the key here and says that it may still work. It also works for an owner whose
   account is gone. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
   activation; `yunoo protect --off --delete` erases them, the kept sign-ins too.
 

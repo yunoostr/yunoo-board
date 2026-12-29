@@ -303,6 +303,13 @@ it.effect("names the bot that asked only when nothing else can have", () =>
       VALUES (${id}, ${id}, ${type}, 'juno', 'thread-juno', 'hugo', ${THREAD}, 'Subject', '',
         '[]', 'delivered', ${CREATED})
     `;
+    yield* thread("thread-asked", { botId: "juno" });
+    yield* sql`
+      INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+        to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+      VALUES ('asked', 'asked', 'question', 'hugo', ${THREAD}, 'juno', 'thread-asked', 'Subject', '',
+        '[]', 'answered', ${CREATED})
+    `;
     yield* mail("handoff", "handoff");
     yield* mail("question", "question");
     yield* mail("reply", "reply");
@@ -360,6 +367,9 @@ it.effect("names the bot that asked only when nothing else can have", () =>
       ],
       "its own bot": [["own", { ...agent, senderThreadId: "thread-hugo-main" }]],
       "a thread it opened": [["report", { ...agent, senderThreadId: "thread-child" }]],
+      "a thread it asked, sending its result": [
+        ["result", { ...agent, senderThreadId: "thread-asked" }],
+      ],
       "a thread that is gone": [["gone", { ...agent, senderThreadId: "thread-gone" }]],
       "a schedule": [["schedule", { ...fromJuno, scheduledTaskId: "task" }]],
       "an automation": [["workflow", { ...fromJuno, fromWorkflow: true }]],
