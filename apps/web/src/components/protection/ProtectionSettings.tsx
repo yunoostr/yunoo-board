@@ -284,7 +284,7 @@ function StateRow(props: {
   readonly onProtect: () => void;
   readonly onTurnOff: () => void;
 }) {
-  const { button, computer, state } = props;
+  const { button, computer, fullAccess, state, title: titleRef } = props;
   const { setup } = state;
   const since = useSince(state.since);
   const isTurningOff = setup.turnOff?.step === "applying";
@@ -302,7 +302,7 @@ function StateRow(props: {
   return (
     <SettingsRow
       title={
-        <span ref={props.title} tabIndex={-1} role="status" className="flex items-center gap-2">
+        <span ref={titleRef} tabIndex={-1} role="status" className="flex items-center gap-2">
           {isTurningOff ? (
             <Spinner aria-hidden role={undefined} size="xs" />
           ) : (
@@ -330,7 +330,7 @@ function StateRow(props: {
           )
         ) : (
           <>
-            <Beyond names={props.fullAccess} />{" "}
+            <Beyond names={fullAccess} />{" "}
             {setup.turnOn === "none" ? (
               <T>Yunoo can’t protect your apps on this computer yet.</T>
             ) : !byCommand ? null : computer === null ? (
