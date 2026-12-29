@@ -47,6 +47,17 @@ const readerOf = Effect.fn("workflow.readerOf")(function* (input: {
     : yield* data.readerFor(threadId).pipe(Effect.mapError(unchecked));
 });
 
+/** Where what this call gives a run comes from: a caller that names no thread is not known. */
+const sourceOf = Effect.fn("workflow.sourceOf")(function* (input: {
+  readonly callerThreadId?: ThreadId | undefined;
+}) {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const threadId = scope.thread?.threadId ?? input.callerThreadId;
+  return threadId === undefined || scope.client?.linked === true
+    ? ("unknown" as const)
+    : (`thread:${threadId}` as const);
+});
+
 const HIDDEN = "(withheld)";
 
 /** A run without what it received or wrote, nor what its workflow made of it. */
@@ -204,11 +215,12 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
         if (input.action === "hooks") {
           return { hooks: yield* workflows.hooks.pipe(Effect.mapError(refused)) };
         }
+        const from = yield* sourceOf(input);
         if (input.action === "start") {
           const name = yield* required(input.workflow, "workflow");
           const idempotencyKey = yield* required(input.idempotencyKey, "idempotencyKey");
           const { runId } = yield* workflows
-            .start(name, input.input === undefined ? {} : input.input, { idempotencyKey })
+            .start(name, input.input === undefined ? {} : input.input, { idempotencyKey, from })
             .pipe(Effect.mapError(refused));
           return yield* runFor(runId, input);
         }
@@ -240,6 +252,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
           const delivery = yield* workflows
             .signal(address, value, {
               id,
+              from,
               refusesLate: true,
               ...(answeredBy === undefined ? {} : { answeredBy }),
             })
@@ -258,7 +271,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
               ? `thread ${scope.thread.threadId}`
               : (scope.client?.label ?? "a person");
           const withdrawal = yield* workflows
-            .withdraw(runId, wait, { by, reason: input.reason })
+            .withdraw(runId, wait, { by, reason: input.reason, from })
             .pipe(Effect.mapError(refused));
           return { withdrawal, ...(yield* runFor(runId, input)) };
         }
@@ -279,7 +292,7 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
         yield* (
           input.action === "resume"
             ? workflows.resume(runId)
-            : workflows.cancel(runId, input.reason)
+            : workflows.cancel(runId, input.reason, { from })
         ).pipe(Effect.mapError(refused));
         return yield* runFor(runId, input);
       }),

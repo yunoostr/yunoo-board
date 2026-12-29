@@ -13,6 +13,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as BotMail from "../bots/BotMail.ts";
 import { threadChain } from "../bots/threadChain.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as BotAppAccess from "./BotAppAccess.ts";
 
 /** Said in place of the data, without naming the app or the account. */
@@ -25,6 +26,8 @@ export const WITHHELD_UNSURE =
 const TRACED = Duration.days(31);
 /** More threads than what feeds one step; past it, where its data comes from counts as unknown. */
 const MAX_THREADS = 64;
+/** More runs than what others give one; past it, where its data comes from counts as unknown. */
+const MAX_RUNS = 200;
 
 export class RunAppDataError extends Schema.TaggedError<RunAppDataError>()("RunAppDataError", {
   cause: Schema.Defect(),
@@ -66,17 +69,41 @@ interface ThreadRow {
   readonly parent: string | null;
   readonly opener: string | null;
   readonly runId: string | null;
+  readonly bot: string | null;
 }
 
-/** The runs invoked by one another, which share what they read: judged as one. */
+interface RunRow {
+  readonly runId: string;
+  readonly parent: string | null;
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  /** Nothing tells all that fed it, whatever its steps and its sources say. */
+  readonly unsure: number;
+}
+
+/** Who looks at the runs. */
+interface Viewer {
+  /** The accounts it may use. */
+  readonly readable: ReadonlySet<string>;
+  /** Its thread, which knows already what it gave a run. */
+  readonly threadId: string | null;
+  /** Its bot when no other asked it to act: what this bot knows in another thread, it may read. */
+  readonly bot: BotId | undefined;
+}
+
+/** The runs invoked by one another, which share what they read, and those that fed them. */
 interface Family {
-  readonly runs: Set<string>;
+  readonly runs: ReadonlySet<string>;
   readonly seen: Set<string>;
   next: Array<string>;
   /** When its last run ended; what an app gave after that is not in it. */
   end: string;
   why: string | undefined;
 }
+
+/** For `json_each`: these can be more than a statement takes as values of their own. */
+const idsText = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+const NOBODY: Viewer = { readable: new Set(), threadId: null, bot: undefined };
 
 const grouped = <Row>(rows: ReadonlyArray<Row>, key: (row: Row) => string | null) => {
   const groups = new Map<string, Array<Row>>();
@@ -95,99 +122,162 @@ const make = Effect.gen(function* () {
   const access = yield* BotAppAccess.BotAppAccess;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const mail = yield* BotMail.BotMail;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const failed = <E>(cause: E) => new RunAppDataError({ cause });
 
   const appsUsed = sql`SELECT 1 FROM app_calls WHERE result <> 'refused' LIMIT 1`.pipe(
     Effect.map((rows) => rows.length > 0),
   );
 
-  /** The whole family of each run, by run: what invoked it, and all that was invoked with it. */
-  const familiesOf = Effect.fnUntraced(function* (runIds: ReadonlyArray<string>) {
-    const rows = yield* sql<{
-      readonly root: string;
-      readonly runId: string;
-      readonly startedAt: string;
-      readonly endedAt: string | null;
-      /** An outside service sent what it was started with. */
-      readonly called: number;
-      readonly orphan: number;
-    }>`
-      WITH RECURSIVE up (run_id) AS (
-        SELECT run_id FROM workflow_runs WHERE run_id IN ${sql.in(runIds)}
+  /** The family of each run, by run, with the other runs and the threads that gave it something. */
+  const feedersOf = Effect.fnUntraced(function* (runIds: ReadonlyArray<string>, traced: string) {
+    const rows = yield* sql<RunRow>`
+      WITH RECURSIVE reached (run_id) AS (
+        SELECT run_id FROM workflow_runs WHERE ${sql.in("run_id", runIds)}
         UNION
-        SELECT run.parent_run_id FROM up JOIN workflow_runs AS run ON run.run_id = up.run_id
-        WHERE run.parent_run_id IS NOT NULL
-          AND EXISTS (SELECT 1 FROM workflow_runs WHERE run_id = run.parent_run_id)
-      ),
-      family (root, run_id) AS (
-        SELECT run.run_id, run.run_id FROM up JOIN workflow_runs AS run ON run.run_id = up.run_id
-        WHERE run.parent_run_id IS NULL
-          OR NOT EXISTS (SELECT 1 FROM workflow_runs WHERE run_id = run.parent_run_id)
+        SELECT parent.run_id FROM reached
+          JOIN workflow_runs AS run ON run.run_id = reached.run_id
+          JOIN workflow_runs AS parent ON parent.run_id = run.parent_run_id
         UNION
-        SELECT family.root, child.run_id
-        FROM family JOIN workflow_runs AS child ON child.parent_run_id = family.run_id
+        SELECT child.run_id FROM reached
+          JOIN workflow_runs AS child ON child.parent_run_id = reached.run_id
+        UNION
+        SELECT starter.run_id FROM reached
+          JOIN workflow_runs AS run ON run.run_id = reached.run_id AND run.started_at >= ${traced}
+          JOIN workflow_runs AS starter
+            ON run.started_by GLOB 'run:*' AND starter.run_id = substr(run.started_by, 5)
+        UNION
+        SELECT feeder.run_id FROM reached
+          JOIN workflow_run_feeds AS feed ON feed.run_id = reached.run_id
+          JOIN workflow_runs AS feeder
+            ON feed.source GLOB 'run:*' AND feeder.run_id = substr(feed.source, 5)
       )
-      SELECT family.root AS "root", run.run_id AS "runId", run.started_at AS "startedAt",
+      SELECT run.run_id AS "runId", run.parent_run_id AS "parent", run.started_at AS "startedAt",
         run.ended_at AS "endedAt",
-        run.idempotency_key GLOB 'hook:*'
+        run.started_at < ${traced}
+          -- An outside service sent what it was started with.
+          OR run.idempotency_key GLOB 'hook:*'
           OR (json_valid(run.input_json) AND (
             json_type(run.input_json, '$.headers') IS NOT NULL
             OR json_type(run.input_json, '$.trigger.headers') IS NOT NULL
             OR json_type(run.input_json, '$.trigger.prompt') IS NOT NULL
-          )) IS TRUE AS "called",
-        family.root = run.run_id AND run.parent_run_id IS NOT NULL AS "orphan"
-      FROM family JOIN workflow_runs AS run ON run.run_id = family.run_id
+          )) IS TRUE AS "unsure"
+      FROM reached JOIN workflow_runs AS run ON run.run_id = reached.run_id
     `;
-    return grouped(rows, ({ root }) => root);
+    const byId = new Map(rows.map((row) => [row.runId, row]));
+    const children = grouped(rows, ({ parent }) => parent);
+    const sources = grouped(
+      yield* sql<{
+        readonly runId: string;
+        readonly source: string | null;
+        /** Names a thread that is not kept here. */
+        readonly lost: number;
+      }>`
+        WITH judged AS (SELECT value AS run_id FROM json_each(${idsText([...byId.keys()])})),
+        given (run_id, source) AS (
+          SELECT run_id, started_by FROM workflow_runs WHERE run_id IN judged
+          UNION ALL
+          SELECT run_id, source FROM workflow_run_feeds WHERE run_id IN judged
+        )
+        SELECT run_id AS "runId", source,
+          source GLOB 'thread:*' AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_threads
+            WHERE thread_id = substr(source, 8)
+          ) AS "lost"
+        FROM given
+      `,
+      ({ runId }) => runId,
+    );
+    const familyOf = new Map<string, { readonly family: Family; readonly unsure: boolean }>();
+    for (const start of runIds) {
+      if (familyOf.has(start) || !byId.has(start)) continue;
+      // The run that invoked it, and all below: these read the same, and are judged once.
+      const own = new Set([start]);
+      for (const id of own) {
+        const { parent } = byId.get(id)!;
+        for (const each of [parent, ...(children.get(id) ?? []).map(({ runId }) => runId)]) {
+          if (each !== null && byId.has(each)) own.add(each);
+        }
+      }
+      const runs = new Set(own);
+      const from = new Set<string>();
+      let unsure = false;
+      for (const id of runs) {
+        const row = byId.get(id);
+        // Past the limit, or fed by a run that is gone.
+        if (row === undefined || runs.size > own.size + MAX_RUNS) {
+          unsure = true;
+          break;
+        }
+        if (row.unsure === 1) unsure = true;
+        if (row.parent !== null) runs.add(row.parent);
+        for (const { runId } of children.get(id) ?? []) runs.add(runId);
+        for (const { source, lost } of sources.get(id) ?? []) {
+          if (source === "own") continue;
+          if (source?.startsWith("run:")) runs.add(source.slice(4));
+          else if (source?.startsWith("thread:") && lost === 0) from.add(source.slice(7));
+          else unsure = true;
+        }
+      }
+      const ends = [...own].map((id) => byId.get(id)!.endedAt);
+      const family: Family = {
+        runs,
+        seen: new Set(),
+        next: [...from],
+        end: ends.includes(null) ? "" : ends.reduce<string>((a, b) => (a > b! ? a : b!), ""),
+        why: undefined,
+      };
+      for (const id of own) familyOf.set(id, { family, unsure });
+    }
+    return familyOf;
   });
 
   const withheld = Effect.fn("RunAppData.withheld")(function* (
     runIds: ReadonlyArray<string>,
-    readable: ReadonlySet<string>,
+    { readable, threadId: caller, bot }: Viewer,
   ) {
     const reasons = new Map<string, string>();
     if (runIds.length === 0) return reasons;
     const now = yield* Clock.currentTimeMillis;
     const traced = DateTime.formatIso(DateTime.makeUnsafe(now - Duration.toMillis(TRACED)));
     const used = yield* appsUsed;
-    const families: Array<Family> = [];
-    for (const rows of (yield* familiesOf(runIds)).values()) {
-      const family: Family = {
-        runs: new Set(rows.map(({ runId }) => runId)),
-        seen: new Set(),
-        next: [],
-        end: rows.some(({ endedAt }) => endedAt === null)
-          ? DateTime.formatIso(DateTime.makeUnsafe(now))
-          : rows.reduce((last, { endedAt }) => (last > endedAt! ? last : endedAt!), ""),
-        why: undefined,
-      };
-      if (
-        used &&
-        rows.some((row) => row.called === 1 || row.orphan === 1 || row.startedAt < traced)
-      ) {
-        family.why = WITHHELD_UNSURE;
-      }
-      families.push(family);
+    const found = yield* feedersOf(runIds, traced);
+    const families = new Set<Family>();
+    for (const { family, unsure } of found.values()) {
+      if (families.has(family)) continue;
+      families.add(family);
+      if (family.end === "") family.end = DateTime.formatIso(DateTime.makeUnsafe(now));
+      if (used && unsure) family.why = WITHHELD_UNSURE;
     }
-    const familyOf = new Map(
-      families.flatMap((family) => [...family.runs].map((runId) => [runId, family] as const)),
-    );
 
-    const steps = yield* sql<{
-      readonly runId: string;
-      readonly threadId: string | null;
-      readonly away: number;
-    }>`
+    const steps = grouped(
+      yield* sql<{
+        readonly runId: string;
+        readonly threadId: string | null;
+        readonly away: number;
+      }>`
         SELECT run_id AS "runId", thread_id AS "threadId", environment_id IS NOT NULL AS "away"
         FROM workflow_steps
-        WHERE run_id IN ${sql.in([...familyOf.keys()])}
+        WHERE run_id IN (SELECT value FROM json_each(${idsText([
+          ...new Set([...families].flatMap(({ runs }) => [...runs])),
+        ])}))
           AND (thread_id IS NOT NULL OR environment_id IS NOT NULL)
-      `;
-    for (const { runId, threadId, away } of steps) {
-      const family = familyOf.get(runId)!;
-      // The trace of what an agent did on another machine is there.
-      if (away === 1) family.why ??= WITHHELD_UNSURE;
-      else if (threadId !== null) family.next.push(threadId);
+      `,
+      ({ runId }) => runId,
+    );
+    // The trace of what an agent did on another machine is there. It counts where bots have or had
+    // apps here; an app used on that machine alone is not known of here.
+    const isAwayUnsure = used || (yield* settings.getSettings).appsEnabled;
+    /** The threads that worked for each family itself, whose own bot does not make them known. */
+    const working = new Map<Family, Set<string>>();
+    for (const family of families) {
+      const own = [...family.runs].flatMap((runId) => steps.get(runId) ?? []);
+      if (isAwayUnsure && own.some(({ away }) => away === 1)) family.why ??= WITHHELD_UNSURE;
+      const ids = own.flatMap(({ threadId, away }) =>
+        away === 1 || threadId === null ? [] : [threadId],
+      );
+      working.set(family, new Set(ids));
+      family.next.push(...ids);
     }
 
     /** The first call each thread made to an account this caller may not use. */
@@ -200,13 +290,16 @@ const make = Effect.gen(function* () {
         `).map(({ threadId, at }) => [threadId, at] as const),
     );
     const first = [...calls.values()].reduce((a, b) => (a < b ? a : b), "9999");
-    const judged = families.filter((family) => family.why === undefined && first <= family.end);
+    const judged = [...families].filter(
+      (family) => family.why === undefined && first <= family.end,
+    );
     if (judged.length > 0) {
       const rows = yield* sql<ThreadRow>`
           SELECT thread_id AS "id", deleted_at IS NOT NULL AS "deleted",
             json_extract(payload_json, '$.lineage.parentThreadId') AS "parent",
             json_extract(payload_json, '$.spawnedBy.threadId') AS "opener",
-            json_extract(payload_json, '$.workflowRun.runId') AS "runId"
+            json_extract(payload_json, '$.workflowRun.runId') AS "runId",
+            json_extract(payload_json, '$.botId') AS "bot"
           FROM orchestration_v2_projection_threads
           WHERE json_valid(payload_json)
         `;
@@ -217,26 +310,38 @@ const make = Effect.gen(function* () {
       const ofRun = grouped(rows, ({ runId }) => runId);
       for (const family of judged) {
         for (const runId of family.runs) {
-          family.next.push(...(ofRun.get(runId) ?? []).map(({ id }) => id));
+          for (const { id } of ofRun.get(runId) ?? []) {
+            family.next.push(id);
+            working.get(family)!.add(id);
+          }
         }
       }
-      // Outwards from the steps, to every thread that may have told one something.
+      // What the caller was told in a thread of its own, it knows: who told it is not asked.
+      const isKnown = (family: Family, id: string) =>
+        bot !== undefined && byId.get(id)?.bot === bot && !working.get(family)!.has(id);
+      // Outwards from the steps, and from who gave the run something, to every thread that may
+      // have told one something.
       let going = judged;
       while (going.length > 0) {
         for (const family of going) {
-          family.next = [...new Set(family.next)].filter((id) => !family.seen.has(id));
+          family.next = [...new Set(family.next)].filter(
+            (id) => !family.seen.has(id) && (id !== caller || working.get(family)!.has(id)),
+          );
           for (const id of family.next) family.seen.add(id);
           if (family.next.some((id) => (calls.get(id) ?? "9999") <= family.end)) {
             family.why = WITHHELD_APP;
           } else if (
             family.seen.size > MAX_THREADS ||
             // The messages of a deleted thread are gone, and with them who wrote there.
-            family.next.some((id) => byId.get(id)?.deleted !== 0)
+            family.next.some((id) => byId.get(id)?.deleted !== 0 && !isKnown(family, id))
           ) {
             family.why = WITHHELD_UNSURE;
           }
         }
         going = going.filter((family) => family.why === undefined && family.next.length > 0);
+        for (const family of going) {
+          family.next = family.next.filter((id) => !isKnown(family, id));
+        }
         const senders = yield* sendersTo(going.flatMap((family) => family.next));
         for (const family of going) {
           family.next = family.next.flatMap((id) => [
@@ -248,7 +353,7 @@ const make = Effect.gen(function* () {
       }
     }
     for (const runId of runIds) {
-      const family = familyOf.get(runId);
+      const family = found.get(runId)?.family;
       // A run that is gone meanwhile cannot be judged.
       const why = family === undefined ? WITHHELD_UNSURE : family.why;
       if (why !== undefined) reasons.set(runId, why);
@@ -275,8 +380,8 @@ const make = Effect.gen(function* () {
     return grouped(rows, (row) => row.to);
   });
 
-  const readerOf = (readable: ReadonlySet<string>): RunReader => ({
-    withheld: (runIds) => withheld(runIds, readable).pipe(Effect.mapError(failed)),
+  const readerOf = (viewer: Viewer): RunReader => ({
+    withheld: (runIds) => withheld(runIds, viewer).pipe(Effect.mapError(failed)),
     storeWithheld: appsUsed.pipe(
       Effect.map((used) => (used ? WITHHELD_UNSURE : null)),
       Effect.mapError(failed),
@@ -286,22 +391,24 @@ const make = Effect.gen(function* () {
   return RunAppData.of({
     readerFor: Effect.fn("RunAppData.readerFor")(function* (threadId) {
       const own = threadId === null ? null : yield* threads.getThreadShell(threadId);
-      if (own === null) return readerOf(new Set());
+      if (own === null) return readerOf(NOBODY);
       const { askers, lost } = yield* threadChain(own).pipe(
         Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
         Effect.provideService(BotMail.BotMail, mail),
       );
       const bots = new Set<BotId>(askers);
       if (own.botId !== undefined) bots.add(own.botId);
-      if (lost) return readerOf(new Set());
+      if (lost) return readerOf({ ...NOBODY, threadId });
       if (bots.size === 0) return undefined;
       // What every one of them may use, as for a call.
       const rights = yield* Effect.forEach([...bots], (bot) => access.of(bot));
-      return readerOf(
-        new Set(
+      return readerOf({
+        readable: new Set(
           [...rights[0]!.keys()].filter((account) => rights.every((each) => each.has(account))),
         ),
-      );
+        threadId,
+        bot: bots.size === 1 ? own.botId : undefined,
+      });
     }, Effect.mapError(failed)),
   });
 });

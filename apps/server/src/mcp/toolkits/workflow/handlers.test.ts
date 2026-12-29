@@ -477,3 +477,33 @@ it.effect("a person reads everything, and a linked machine's caller is not taken
     expect(linked.asked).toEqual([null]);
   }),
 );
+
+it.effect("what a call gives a run is kept as its thread's, or as nobody's known", () =>
+  Effect.gen(function* () {
+    const given: Array<string | undefined> = [];
+    const note = (from: string | undefined) => Effect.sync(() => void given.push(from));
+    const workflows: Partial<Workflows.Workflows["Service"]> = {
+      start: (_name, _input, { from }) => Effect.as(note(from), { runId: "run-1" }),
+      signal: (_address, _value, { from }) => Effect.as(note(from), "delivered" as const),
+      withdraw: (_runId, _name, { from }) => Effect.as(note(from), "withdrawn" as const),
+      cancel: (_runId, _reason, at) => Effect.as(note(at?.from), true),
+      get: () => Effect.succeed({ run: privateRun("run-1"), steps: [], references: [] } as never),
+    };
+    const giving = changes.filter(({ action }) =>
+      ["start", "signal", "withdraw", "cancel"].includes(action),
+    );
+    const sources = (more: object, client: McpInvocationContext.McpClientCaller = fullAccess) =>
+      Effect.gen(function* () {
+        given.length = 0;
+        yield* Effect.forEach(giving, (input) => call({ ...input, ...more }));
+        return [...given];
+      }).pipe(Effect.provide(handlersWith(workflows, { client })));
+    const all = (source: string) => giving.map(() => source);
+    expect(yield* sources({ callerThreadId: "bot" })).toEqual(all("thread:bot"));
+    expect(yield* sources({})).toEqual(all("unknown"));
+    // The thread is one of the other machine.
+    expect(yield* sources({ callerThreadId: "bot" }, { ...fullAccess, linked: true })).toEqual(
+      all("unknown"),
+    );
+  }),
+);

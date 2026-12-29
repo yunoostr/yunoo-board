@@ -229,10 +229,20 @@ A bot's calls are held to its own rights and to those of every bot that asked it
 ([`threadChain.ts`](../../apps/server/src/bots/threadChain.ts)). A copy of a thread, a side chat and
 a delegated task keep those of the thread they come from. The same bots decide which workflow runs
 it reads ([`RunAppData.ts`](../../apps/server/src/composio/RunAppData.ts)): a run is withheld when a
-thread that fed one of its steps, or a step of a run it was invoked with, called an account one of
-them lacks. It is also withheld when that cannot be told: a step on another machine, a deleted
-thread, a run older than the kept trace of calls or, once bots have used an app here, one started by
-an outside call, and everything in the workflows' store. The bot then gets how the run went and a
+thread that fed it called an account one of them lacks. The threads that fed a run are those of its
+steps, those that started or signalled it, those that told these something, and the same for every
+run that invoked, started or signalled it.
+
+A run keeps who started it (`workflow_runs.started_by`) and where what it was given since comes from
+(`workflow_run_feeds`). A caller names its own thread, so a source can withhold a run and never opens
+one. A start or a signal that does not say counts as from nobody known: say `own` for what the
+server or its owner gives. What a bot itself gave a run does not withhold it from that bot.
+
+Once bots have used an app here, a run is also withheld when its sources cannot be told: a deleted
+thread, a run older than the kept trace of calls, one started by an outside call or by nobody known,
+one whose step read the workflows' store or the list of other runs. The store is withheld as a
+whole. A step on another machine withholds its run when bots have used an app here or `appsEnabled`
+is on; an app used on that machine alone is not known here. The bot then gets how the run went and a
 reason. A person, and a thread no bot is behind, read everything.
 
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
