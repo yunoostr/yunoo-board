@@ -1,11 +1,40 @@
-import { EnvironmentId, ThreadId, type WorktreeUsage } from "@yunoo/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  ThreadId,
+  type WorktreeUsage,
+} from "@yunoo/contracts";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
-import { WorktreeUsageSection } from "./WorktreeUsageSection";
+import { WorktreeUsageSection, WorktreeUsageSections } from "./WorktreeUsageSection";
+
+vi.mock(import("./SettingsScopeContext"), async (original) => ({
+  ...(await original()),
+  useSettingsScope: (() => ({
+    scope: { kind: "all" },
+    connectedEnvironments: ["old", "recent"].map((environmentId) => ({
+      environmentId,
+      label: environmentId,
+      serverConfig: {
+        settings: DEFAULT_SERVER_SETTINGS,
+        environment: { capabilities: environmentId === "old" ? {} : { worktreeUsage: true } },
+      },
+    })),
+  })) as never,
+}));
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  const usage = Atom.make(() => AsyncResult.success(USAGE));
+  return {
+    ...actual,
+    serverEnvironment: { ...actual.serverEnvironment, worktreeUsage: (() => usage) as never },
+  };
+});
 
 const GB = 1024 ** 3;
 const USAGE: WorktreeUsage = {
@@ -98,4 +127,10 @@ it("never gives a partial size as the whole", async () => {
   expect(screen.container.textContent).toContain("They take at least 38.0 GB.");
   await page.getByRole("button", { name: "Try again" }).click();
   expect(onMeasure).toHaveBeenCalledOnce();
+});
+
+it("shows disk space only for servers recent enough to measure it", async () => {
+  await using screen = await render(<WorktreeUsageSections />, { router: "/settings/worktrees" });
+  await expect.element(page.getByText("Disk space on recent")).toBeVisible();
+  expect(screen.container.textContent).not.toContain("Disk space on old");
 });

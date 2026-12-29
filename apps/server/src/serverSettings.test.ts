@@ -36,6 +36,7 @@ import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import { redactConfiguredUrl } from "@yunoo/shared/httpObservability";
+import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -371,6 +372,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           ],
         ),
       );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("tells clients that untracked files are kept, whatever the saved rule is called", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const projectId = ProjectId.make("shop");
+      const rules = {
+        ...resolveWorktreeCleanup(DEFAULT_SERVER_SETTINGS, null),
+        worktreeKeepWhen: "tracked-changes" as const,
+      };
+      const saved = yield* serverSettings.updateSettings({
+        storageCleanup: { worktreeKeepWhen: "tracked-changes" },
+        projectSettingsOverrides: { [projectId]: { worktreeCleanup: { mode: "custom", rules } } },
+      });
+      assert.equal(saved.storageCleanup.worktreeKeepWhen, "tracked-changes");
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
+        secretReferences: true,
+      });
+      for (const id of [null, projectId])
+        assert.equal(resolveWorktreeCleanup(client, id).worktreeKeepWhen, "uncommitted-changes");
+      assert.notInclude(JSON.stringify(client), "tracked-changes");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

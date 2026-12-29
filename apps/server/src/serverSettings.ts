@@ -19,6 +19,8 @@ import {
   ServerSettings,
   ServerSettingsError,
   type ServerSettingsPatch,
+  type WorktreeCleanup,
+  type WorktreeKeepWhen,
   type ManagedPolicySummary,
   globalIdleCompaction,
   isSecretReference,
@@ -177,11 +179,37 @@ export interface SettingsClient {
   readonly httpUsageLimitSources?: boolean;
 }
 
+/**
+ * This server keeps untracked files for "tracked-changes" too, so it says "uncommitted-changes". A
+ * client that still reads the old value talks to an older server, which deletes them.
+ */
+function withKeptFilesSaid(settings: ServerSettings): ServerSettings {
+  const said = <Rules extends { readonly worktreeKeepWhen: WorktreeKeepWhen }>(rules: Rules) =>
+    rules.worktreeKeepWhen === "tracked-changes"
+      ? { ...rules, worktreeKeepWhen: "uncommitted-changes" as const }
+      : rules;
+  const saidCleanup = (cleanup: WorktreeCleanup): WorktreeCleanup =>
+    cleanup?.mode === "custom" ? { ...cleanup, rules: said(cleanup.rules) } : cleanup;
+  return {
+    ...settings,
+    storageCleanup: said(settings.storageCleanup),
+    worktreeCleanup: saidCleanup(settings.worktreeCleanup),
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(settings.projectSettingsOverrides).map(([projectId, overrides]) => [
+        projectId,
+        overrides.worktreeCleanup === undefined
+          ? overrides
+          : { ...overrides, worktreeCleanup: saidCleanup(overrides.worktreeCleanup) },
+      ]),
+    ),
+  };
+}
+
 export function redactServerSettingsForClient(
   settings: ServerSettings,
   client: SettingsClient,
 ): ServerSettings {
-  const redacted = mapSettingsSecrets(settings, (secret) =>
+  const redacted = mapSettingsSecrets(withKeptFilesSaid(settings), (secret) =>
     secret.sensitive
       ? { value: "", redacted: secret.redacted || secret.value.length > 0 }
       : { value: secret.value, redacted: false },

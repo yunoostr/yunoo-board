@@ -22,6 +22,7 @@ import { serverEnvironment } from "../../../state/server";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useOpenThread } from "../../threads/thread-inspector-navigation";
 import type { SettingsTarget } from "../settings-environment-filter";
+import { useSettingsWriter } from "../useSettingsWriter";
 import { SettingsSection } from "./SettingsSection";
 
 const KEPT_REASONS = {
@@ -46,7 +47,7 @@ export function ConnectedWorktreeUsage(props: {
   const { environmentId, label, serverConfig } = props.target;
   const openThread = useOpenThread();
   const usage = useAtomValue(serverEnvironment.worktreeUsage({ environmentId, input: {} }));
-  const update = useAtomCommand(serverEnvironment.updateSettings, "worktree cleanup update");
+  const writeSettings = useSettingsWriter();
   const measure = useAtomCommand(serverEnvironment.measureWorktrees, "worktree measurement");
   const [isEnabling, setIsEnabling] = useState(false);
   if (!AsyncResult.isSuccess(usage)) return null;
@@ -63,9 +64,10 @@ export function ConnectedWorktreeUsage(props: {
       isEnabling={isEnabling}
       onEnableCleanup={() => {
         setIsEnabling(true);
-        void update({ environmentId, input: { patch: TURN_ON_WORKTREE_CLEANUP } }).finally(() =>
-          setIsEnabling(false),
-        );
+        void writeSettings(
+          [{ environment: props.target }],
+          [{ environmentId, patch: TURN_ON_WORKTREE_CLEANUP }],
+        ).finally(() => setIsEnabling(false));
       }}
       onMeasure={() => void measure({ environmentId, input: {} })}
       onOpenThread={(threadId) => openThread({ environmentId, threadId })}

@@ -12,6 +12,7 @@ import { part, plural, T, useGT } from "gt-react";
 import { memo, useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { reportSettingsSaves } from "../../hooks/useSettings";
 import { formatBytes } from "../../lib/formatBytes";
 import { useServerConfigs } from "../../state/entities";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -49,7 +50,10 @@ export const SidebarWorktreeCleanupOffer = memo(function SidebarWorktreeCleanupO
   );
   const usages = useAtomValue(worktreeUsagesAtom(environmentIdsKey(environmentIds)));
   const permissions = useAtomValue(updatePermissionsAtom(environmentIdsKey(environmentIds)));
-  const update = useAtomCommand(serverEnvironment.updateSettings, "worktree cleanup update");
+  const update = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "worktree cleanup update",
+    reportFailure: false,
+  });
   const [isSaving, setIsSaving] = useState(false);
   let deletesIgnoredFiles = false;
   const machines = environmentIds.flatMap((environmentId, index): ReadonlyArray<FullMachine> => {
@@ -76,9 +80,15 @@ export const SidebarWorktreeCleanupOffer = memo(function SidebarWorktreeCleanupO
   if (machines.length === 0) return null;
   const save = (patch: ServerSettingsPatch) => {
     setIsSaving(true);
+    // Each machine on its own: one that fails stays on the card and never holds back the others.
     void Promise.all(
-      machines.map(({ environmentId }) => update({ environmentId, input: { patch } })),
-    ).finally(() => setIsSaving(false));
+      machines.map(async ({ environmentId, label }) => ({
+        label,
+        result: await update({ environmentId, input: { patch } }),
+      })),
+    )
+      .then(reportSettingsSaves)
+      .finally(() => setIsSaving(false));
   };
   return (
     <WorktreeCleanupOffer

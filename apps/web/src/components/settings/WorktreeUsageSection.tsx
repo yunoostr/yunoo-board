@@ -20,6 +20,7 @@ import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { formatBytes } from "../../lib/formatBytes";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -89,7 +90,7 @@ function ConnectedWorktreeUsage({
   const navigate = useNavigate();
   const usage = useAtomValue(serverEnvironment.worktreeUsage({ environmentId, input: {} }));
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const update = useAtomCommand(serverEnvironment.updateSettings, "worktree cleanup update");
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const measure = useAtomCommand(serverEnvironment.measureWorktrees, "worktree measurement");
   const [isEnabling, setIsEnabling] = useState(false);
   // An error leaves the page as it was before this section existed.
@@ -109,9 +110,8 @@ function ConnectedWorktreeUsage({
       isCleanupOn={isWorktreeCleanupOn(config.settings)}
       onEnableCleanup={() => {
         setIsEnabling(true);
-        void update({ environmentId, input: { patch: TURN_ON_WORKTREE_CLEANUP } }).finally(() =>
-          setIsEnabling(false),
-        );
+        const settle = () => setIsEnabling(false);
+        updateSettings(TURN_ON_WORKTREE_CLEANUP, { onSaved: settle, onFailed: settle });
       }}
       onMeasure={() => void measure({ environmentId, input: {} })}
       onOpenThread={(threadId) =>

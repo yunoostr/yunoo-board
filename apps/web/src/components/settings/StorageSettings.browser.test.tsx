@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   update: vi.fn(),
   report: null as StorageCleanupReport | null,
+  oldServers: new Set<string>(),
 }));
 
 vi.mock(import("../../state/server"), async (original) => {
@@ -49,6 +50,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
             storageCleanup: true,
             storageCleanupRun: true,
             settledWorktreeCleanup: true,
+            worktreeUsage: !state.oldServers.has(environmentId),
           },
         },
       },
@@ -58,7 +60,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment: environments.length === 1 ? environments[0]! : null,
       environments,
       connectedEnvironments: environments,
-      targets: state.targets,
+      targets: state.targets.map((target) => ({ ...target, sources: {} })),
       target: null,
     };
   }) as never,
@@ -99,7 +101,7 @@ vi.mock(import("../ui/toast"), async (original) => {
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
 import { AppRouteModal } from "../AppRouteModal";
-import { StorageCleanupSections } from "./StorageSettings";
+import { StorageCleanupSections, WorktreeCleanupSection } from "./StorageSettings";
 
 function setup() {
   state.settings = {
@@ -121,6 +123,7 @@ function setup() {
     settings: state.settings,
   }));
   state.report = null;
+  state.oldServers.clear();
   state.run.mockReset();
   state.update.mockReset();
 }
@@ -225,4 +228,58 @@ it("saves a stepped first age only once it is committed", async () => {
   expect(state.update).not.toHaveBeenCalled();
   await userEvent.keyboard("{Enter}");
   expect(saves()).toEqual([{ browserArtifactsAfterDays: 10 }]);
+});
+
+const keepingUnsentWork = "Unsent work is kept.";
+const deletingUntracked = "Deletes untracked and ignored files, including .env.";
+const cleanupRules = async () => {
+  const screen = await render(
+    <RegistryProvider>
+      <WorktreeCleanupSection />
+    </RegistryProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Advanced" }));
+  return screen;
+};
+const keepWhen = (worktreeKeepWhen: "tracked-changes" | "uncommitted-changes") => ({
+  ...state.settings,
+  storageCleanup: { ...state.settings.storageCleanup, worktreeKeepWhen },
+});
+
+it("promises to keep unsent work and untracked files on a server that does", async () => {
+  setup();
+  await using screen = await cleanupRules();
+  expect(screen.container.textContent.split(keepingUnsentWork)).toHaveLength(3);
+  expect(screen.container.textContent).toContain("Keeps edits and untracked files.");
+  expect(screen.container.textContent).not.toContain("Edited tracked files");
+});
+
+it("never says an older server keeps what it deletes, and lets its rule be changed", async () => {
+  setup();
+  state.settings = keepWhen("tracked-changes");
+  state.targets = [{ environmentId: "env-a", settings: state.settings }];
+  state.oldServers.add("env-a");
+  await using screen = await cleanupRules();
+  const text = screen.container.textContent;
+  expect(text).not.toContain(keepingUnsentWork);
+  expect(text).toContain("Remove worktrees whose pull request is merged and whose commits");
+  expect(text).toContain(deletingUntracked);
+  const choice = screen.getByRole("combobox", { name: "Keep working copies with local changes" });
+  await expect.element(choice).toHaveTextContent("Edited tracked files");
+  await userEvent.click(choice);
+  await userEvent.click(page.getByRole("option", { name: "Uncommitted changes" }));
+  expect(saves()).toEqual([{ worktreeKeepWhen: "uncommitted-changes" }]);
+});
+
+it("says what the least careful of several machines does", async () => {
+  setup();
+  state.targets = [
+    { environmentId: "env-a", settings: state.settings },
+    { environmentId: "env-b", settings: keepWhen("tracked-changes") },
+  ];
+  state.oldServers.add("env-b");
+  await using screen = await cleanupRules();
+  expect(screen.container.textContent).not.toContain(keepingUnsentWork);
+  expect(screen.container.textContent).not.toContain("Keeps edits and untracked files.");
+  expect(screen.container.textContent).toContain(deletingUntracked);
 });

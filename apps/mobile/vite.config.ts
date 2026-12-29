@@ -23,6 +23,7 @@ const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/browser/PreviewStreamWebView.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
+  "src/features/settings/components/WorktreeUsageSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
   "src/features/keyboard/hardwareKeyboardCommands.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",

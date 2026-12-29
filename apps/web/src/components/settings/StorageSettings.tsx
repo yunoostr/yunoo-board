@@ -301,8 +301,8 @@ function RetentionControl({
 const KEEP_WHEN_LABELS = {
   "any-local-files": msg("Any local files"),
   "uncommitted-changes": msg("Uncommitted changes"),
-  // The server protects the same files for both.
-  "tracked-changes": msg("Uncommitted changes"),
+  // Only an older server still says this. It deletes untracked files.
+  "tracked-changes": msg("Edited tracked files"),
 } as const;
 
 function lastRunSummary(
@@ -653,6 +653,14 @@ export function WorktreeCleanupSection() {
     )
       ? gt`Mixed across selected machines`
       : undefined;
+  const keptFiles = [
+    settings.worktreeKeepWhen,
+    ...targets.map((entry) => resolveWorktreeCleanup(entry.settings, null).worktreeKeepWhen),
+  ];
+  // An older server deletes some unsent work, so nothing may promise more than what it keeps.
+  const keepsUnsentWork = connectedEnvironments.every(
+    (environment) => environment.serverConfig?.environment.capabilities.worktreeUsage === true,
+  );
   // A policy locks these through worktreeCleanup, which also reaches each project's own rules.
   const lockablePath = (key: keyof WorktreeCleanupRules) =>
     isProjectScope ? ["worktreeCleanup"] : ["worktreeCleanup", `storageCleanup.${key}`];
@@ -744,7 +752,11 @@ export function WorktreeCleanupSection() {
               title={gt`Delete working copies with their threads`}
               status={ruleStatus("worktreeOnDelete")}
               managedPaths={lockablePath("worktreeOnDelete")}
-              description={gt`Deletes a working copy when its thread is deleted, archived or not. Unsent work is kept.`}
+              description={
+                keepsUnsentWork
+                  ? gt`Deletes a working copy when its thread is deleted, archived or not. Unsent work is kept.`
+                  : gt`Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.`
+              }
               serverScoped={!isProjectScope}
               control={
                 <Switch
@@ -758,7 +770,11 @@ export function WorktreeCleanupSection() {
               title={gt`Delete merged working copies`}
               status={ruleStatus("worktreeOnMerge")}
               managedPaths={lockablePath("worktreeOnMerge")}
-              description={gt`Deletes working copies whose pull request is merged. Unsent work is kept.`}
+              description={
+                keepsUnsentWork
+                  ? gt`Deletes working copies whose pull request is merged. Unsent work is kept.`
+                  : gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`
+              }
               serverScoped={!isProjectScope}
               control={
                 <Switch
@@ -842,20 +858,17 @@ export function WorktreeCleanupSection() {
                   status={ruleStatus("worktreeKeepWhen")}
                   managedPaths={lockablePath("worktreeKeepWhen")}
                   description={
-                    settings.worktreeKeepWhen === "any-local-files"
-                      ? gt`Includes ignored files, except node_modules.`
-                      : gt`Keeps edits and untracked files. Deletes ignored files, including .env.`
+                    // Several machines: what the least careful one does.
+                    keptFiles.includes("tracked-changes")
+                      ? gt`Deletes untracked and ignored files, including .env.`
+                      : keptFiles.includes("uncommitted-changes")
+                        ? gt`Keeps edits and untracked files. Deletes ignored files, including .env.`
+                        : gt`Includes ignored files, except node_modules.`
                   }
                   serverScoped={!isProjectScope}
                   control={
                     <Select
-                      value={
-                        ruleStatus("worktreeKeepWhen")
-                          ? null
-                          : settings.worktreeKeepWhen === "any-local-files"
-                            ? "any-local-files"
-                            : "uncommitted-changes"
-                      }
+                      value={ruleStatus("worktreeKeepWhen") ? null : settings.worktreeKeepWhen}
                       onValueChange={(next) => {
                         if (next === "any-local-files" || next === "uncommitted-changes")
                           updateWorktree({ worktreeKeepWhen: next });
@@ -878,6 +891,11 @@ export function WorktreeCleanupSection() {
                         <SelectItem value="uncommitted-changes">
                           <T>Uncommitted changes</T>
                         </SelectItem>
+                        {settings.worktreeKeepWhen === "tracked-changes" && (
+                          <SelectItem value="tracked-changes">
+                            <T>Edited tracked files</T>
+                          </SelectItem>
+                        )}
                       </SelectPopup>
                     </Select>
                   }

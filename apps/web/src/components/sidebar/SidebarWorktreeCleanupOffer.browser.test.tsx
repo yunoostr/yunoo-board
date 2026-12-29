@@ -4,6 +4,7 @@ import {
   type ServerSettings,
   type WorktreeUsage,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -18,26 +19,37 @@ interface Machine {
   readonly usage: WorktreeUsage;
   readonly settings: ServerSettings;
   readonly canWrite: boolean;
+  /** Its server is older than the disk space measure. */
+  readonly isOld: boolean;
 }
 
 const state = vi.hoisted(() => ({
   machines: new Map<string, Machine>(),
   presentationsAtom: Symbol("presentationsAtom"),
   update: vi.fn(),
+  toast: vi.fn(),
 }));
-vi.mock("../../state/presentation", () => ({
+vi.mock(import("../ui/toast"), async (original) => {
+  const actual = await original();
+  return { ...actual, toastManager: { ...actual.toastManager, add: state.toast } };
+});
+vi.mock("../../state/presentation", async (original) => ({
+  ...(await original<typeof import("../../state/presentation")>()),
   environmentPresentations: { presentationsAtom: state.presentationsAtom },
 }));
 vi.mock("../../state/environmentAtomList", () => ({
   environmentIdsKey: (ids: ReadonlyArray<string>) => ids.join(),
-  environmentAtomList: (name: string) => () => name,
+  environmentAtomList: (name: string) => (ids: string) => `${name}:${ids}`,
 }));
 vi.mock("../../state/entities", () => ({
   useServerConfigs: () =>
     new Map(
-      [...state.machines].map(([id, { settings }]) => [
+      [...state.machines].map(([id, { settings, isOld }]) => [
         id,
-        { settings, environment: { label: id, capabilities: { worktreeUsage: true } } },
+        {
+          settings,
+          environment: { label: id, capabilities: isOld ? {} : { worktreeUsage: true } },
+        },
       ]),
     ),
 }));
@@ -47,14 +59,15 @@ vi.mock("@effect/atom-react", async (importOriginal) => {
   return {
     ...actual,
     useAtomValue: (atom: Parameters<typeof actual.useAtomValue>[0] | symbol | string) => {
-      const machines = [...state.machines.values()];
+      const [name, ids = ""] = typeof atom === "string" ? atom.split(":") : [];
+      const machines = ids.split(",").flatMap((id) => state.machines.get(id) ?? []);
       if (atom === state.presentationsAtom)
         return new Map(
           [...state.machines.keys()].map((id) => [id, { connection: { phase: "connected" } }]),
         );
-      if (atom === "web-worktree-usages")
+      if (name === "web-worktree-usages")
         return machines.map(({ usage }) => AsyncResult.success(usage));
-      if (atom === "web-worktree-cleanup-permissions")
+      if (name === "web-worktree-cleanup-permissions")
         return machines.map(({ canWrite }) => canWrite);
       return actual.useAtomValue(atom as Parameters<typeof actual.useAtomValue>[0]);
     },
@@ -65,9 +78,14 @@ const machine = (
   count: number,
   gigabytes: number,
   reclaimable: number,
-  { canWrite = true, ...settings }: Partial<ServerSettings> & { readonly canWrite?: boolean } = {},
+  {
+    canWrite = true,
+    isOld = false,
+    ...settings
+  }: Partial<ServerSettings> & { readonly canWrite?: boolean; readonly isOld?: boolean } = {},
 ): Machine => ({
   canWrite,
+  isOld,
   settings: { ...DEFAULT_SERVER_SETTINGS, ...settings },
   usage: {
     status: "ready",
@@ -83,7 +101,8 @@ const machine = (
 
 const show = (machines: Record<string, Machine>) => {
   state.machines = new Map(Object.entries(machines));
-  state.update.mockReset().mockResolvedValue(undefined);
+  state.update.mockReset().mockResolvedValue(AsyncResult.success(DEFAULT_SERVER_SETTINGS));
+  state.toast.mockReset();
   return render(<SidebarWorktreeCleanupOffer />);
 };
 
@@ -101,6 +120,33 @@ it("names each machine, adds up the space and turns cleanup on for all of them",
       input: { patch: { storageCleanup: { worktreeOnMerge: true } } },
     })),
   );
+});
+
+it.each([
+  ["studio", "laptop"],
+  ["laptop", "studio"],
+])("turns cleanup on for the others when %s does not answer, and says so", async (lost, other) => {
+  await using _screen = await show({ studio: machine(24, 38, 21), laptop: machine(11, 9, 4) });
+  state.update.mockImplementation(async ({ environmentId }: { readonly environmentId: string }) =>
+    environmentId === lost
+      ? AsyncResult.failure(Cause.fail(new Error(`${lost} is not connected.`)))
+      : AsyncResult.success(DEFAULT_SERVER_SETTINGS),
+  );
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect
+    .poll(() => state.toast.mock.calls)
+    .toEqual([
+      [
+        {
+          type: "error",
+          title: "Setting saved on some environments",
+          description: `Could not save on ${lost}: ${lost} is not connected.\nSaved on ${other}.`,
+        },
+      ],
+    ]);
+  expect(state.update).toHaveBeenCalledTimes(2);
+  // The button works again, for the machine that still needs it.
+  await expect.element(page.getByRole("button", { name: "Turn on" })).toBeEnabled();
 });
 
 it("leaves out a machine that is not full, and names the one that is", async () => {
@@ -127,6 +173,7 @@ it("says nothing when it cannot help", async () => {
     }),
     readOnly: machine(24, 38, 21, { canWrite: false }),
     nothingToFree: machine(24, 38, 0),
+    oldServer: machine(24, 38, 21, { isOld: true }),
   });
   expect(screen.container.querySelector("[data-worktree-cleanup-offer]")).toBeNull();
 });
