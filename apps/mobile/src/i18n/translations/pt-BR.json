@@ -4310,6 +4310,8 @@
   "921d084f1108785b": "Máquina",
   "c3190af064a382a4": "Parado pelo usuário",
   "0d152217ba893473": "Parado pelo provedor",
+  "f06ea865c020f48e": "O trabalho foi interrompido porque o servidor reiniciou.",
+  "dbb799c3a90dca4a": "O trabalho foi interrompido porque o servidor foi desligado.",
   "85d9772349b69d25": "Conectando",
   "24356fad345e8d70": "Contando objetos",
   "e737c118a8c08369": "Recebendo objetos",

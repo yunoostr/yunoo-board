@@ -99,6 +99,8 @@ export interface WorkLogEntry {
   readonly structuredPayload?: OrchestrationV2TurnItem;
   readonly sourceItemType?: OrchestrationV2TurnItem["type"];
   readonly projectedItem?: OrchestrationV2ProjectedTurnItem;
+  /** An error right under the message, with nothing from its run in between. */
+  readonly nothingAbove?: true;
 }
 
 export type PendingApproval = ThreadPendingApproval;

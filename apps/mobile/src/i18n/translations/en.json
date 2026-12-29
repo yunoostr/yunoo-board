@@ -4270,6 +4270,8 @@
   "921d084f1108785b": "Machine",
   "c3190af064a382a4": "Stopped by user",
   "0d152217ba893473": "Stopped by the provider",
+  "f06ea865c020f48e": "The work stopped because the server restarted.",
+  "dbb799c3a90dca4a": "The work stopped because the server shut down.",
   "85d9772349b69d25": "Connecting",
   "24356fad345e8d70": "Counting objects",
   "e737c118a8c08369": "Receiving objects",

@@ -21,6 +21,7 @@ import { resolveMediaSource } from "@yunoo/client-runtime/media-source";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { viewedImagePreviewPath } from "@yunoo/shared/mediaPreview";
 import { formatTokens } from "@yunoo/shared/usageFormat";
+import { serverNoticeLabel } from "../contractLabels.ts";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -84,7 +85,7 @@ export const systemNoticeText = (
 ) =>
   item.appCallChanged
     ? resolve(msg("Nothing was sent: what the card showed is no longer true."))
-    : item.message;
+    : serverNoticeLabel(item.message, resolve);
 
 export function contextCompactionLabel(item: CompactionLabelItem, resolve: M = mFallback): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));

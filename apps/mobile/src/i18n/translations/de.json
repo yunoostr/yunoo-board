@@ -4279,6 +4279,8 @@
   "921d084f1108785b": "Rechner",
   "c3190af064a382a4": "Vom Benutzer gestoppt",
   "0d152217ba893473": "Vom Anbieter gestoppt",
+  "f06ea865c020f48e": "Die Arbeit wurde gestoppt, weil der Server neu gestartet wurde.",
+  "dbb799c3a90dca4a": "Die Arbeit wurde gestoppt, weil der Server heruntergefahren wurde.",
   "85d9772349b69d25": "Verbindung wird hergestellt",
   "24356fad345e8d70": "Objekte werden gezählt",
   "e737c118a8c08369": "Objekte werden empfangen",

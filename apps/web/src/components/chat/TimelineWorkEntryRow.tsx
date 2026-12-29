@@ -477,6 +477,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       <TimelineErrorCard
         item={item}
         label={workEntry.label}
+        nothingAbove={workEntry.nothingAbove === true}
         local={workEntry.projectedItem?.visibility === "local"}
         expanded={expanded}
         onToggle={toggleExpanded}

@@ -93,6 +93,7 @@ function ContinueRunButton({
 export function TimelineErrorCard({
   item,
   label,
+  nothingAbove,
   local,
   expanded,
   onToggle,
@@ -100,6 +101,7 @@ export function TimelineErrorCard({
   item: Extract<OrchestrationV2TurnItem, { type: "error" }>;
   /** The error's one-line name, with the number of retries. */
   label: string;
+  nothingAbove: boolean;
   local: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -122,6 +124,7 @@ export function TimelineErrorCard({
     runFailure,
     resetTime ? gt`Usage limit reached. Retry after ${{ resetTime }}.` : gt`Usage limit reached.`,
     m,
+    nothingAbove,
   );
   return (
     <div

@@ -824,6 +824,12 @@ export const IDLE_COMPACTION_TEXT = "/compact";
 export const RUN_STOPPED_BY_USER_REASON = "Stopped by user";
 export const RUN_STOPPED_BY_PROVIDER_REASON = "Stopped by the provider";
 
+/** What a thread says where a restart or a shutdown cut its work. Clients show it translated. */
+export const SERVER_RESTARTED_NOTICE =
+  "Cancelled because the server restarted before the provider work completed.";
+export const SERVER_SHUT_DOWN_NOTICE =
+  "Cancelled because the server shut down before the provider work completed.";
+
 /**
  * Why a question refuses an answer, sent as the command's error message. Clients match these texts
  * to show them translated, so a new wording needs a new match.

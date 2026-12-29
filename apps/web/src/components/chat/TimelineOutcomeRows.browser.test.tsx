@@ -2,6 +2,7 @@ import type { LegendListRef } from "@legendapp/list/react";
 import {
   BotId,
   EnvironmentId,
+  MessageId,
   ProviderInstanceId,
   RUN_STOPPED_BY_USER_REASON,
   RunId,
@@ -233,6 +234,34 @@ it("offers no Retry once the agent had started, and says what to check", async (
   await expect.element(screen.getByText("The work stopped because of an error.")).toBeVisible();
   await expect.element(screen.getByText(/check them before you ask again/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry" }).elements()).toEqual([]);
+});
+
+it("speaks of the work above only when there is some", async () => {
+  const say = (id: string, role: "user" | "assistant"): Entry => ({
+    id,
+    kind: "message",
+    createdAt: NOW,
+    message: {
+      id: MessageId.make(id),
+      role,
+      text: `Text of ${id}`,
+      runId: RUN,
+      createdAt: NOW,
+      updatedAt: NOW,
+      streaming: false,
+    },
+  });
+  const failed = { runs: [run("failed", STARTED)] };
+  {
+    await using screen = await renderTimeline([say("ask", "user"), failure()], failed);
+    await expect.element(screen.getByText(/Some actions may already be done/)).toBeVisible();
+    expect(screen.getByText(/What is above is kept/).elements()).toEqual([]);
+  }
+  await using screen = await renderTimeline(
+    [say("ask", "user"), say("reply", "assistant"), failure()],
+    failed,
+  );
+  await expect.element(screen.getByText(/What is above is kept/)).toBeVisible();
 });
 
 it("doubts when a restart cut the first send", async () => {

@@ -658,3 +658,53 @@ describe("what the agent asked other bots", () => {
     expect(shape(arrange(entries, settled("run-1")))).toEqual(["ask", "said"]);
   });
 });
+
+describe("an error card", () => {
+  const error = work("error", 9, "run-1", {
+    tone: "error",
+    itemType: "error",
+    toolLifecycleStatus: "failed",
+    projectedItem: {
+      visibility: "local",
+      item: { id: "error", type: "error", status: "failed", runId: "run-1", parentItemId: null },
+    } as never,
+  });
+  const failed: Partial<MessagesTimelineRowsInput> = {
+    latestRun: {
+      runId: RunId.make("run-1"),
+      status: "failed",
+      startedAt: at(0),
+      completedAt: at(9),
+    },
+  };
+  const nothingAbove = (entries: TimelineEntry[]) =>
+    arrange(entries, failed).flatMap((row) =>
+      row.kind === "work" ? row.groupedEntries.map((entry) => entry.nothingAbove === true) : [],
+    );
+  const ask = message("ask", "user", 0, "run-1");
+
+  it("knows when it directly follows the message", () => {
+    expect(nothingAbove([ask, error])).toEqual([true]);
+    const earlier = [
+      message("old-ask", "user", 0, "run-0"),
+      message("old", "assistant", 0, "run-0"),
+    ];
+    expect(nothingAbove([...earlier, ask, error])).toEqual([true]);
+  });
+
+  it("counts a reply, a hidden step, a subagent and the work before a steer", () => {
+    const steer = message("steer", "user", 8, "run-1");
+    for (const done of [
+      message("reply", "assistant", 1, "run-1"),
+      work("step", 1, "run-1"),
+      subagent("helper", 1, "run-1", "completed"),
+    ]) {
+      expect(nothingAbove([ask, done, error]).at(-1)).toBe(false);
+      expect(nothingAbove([ask, done, steer, error]).at(-1)).toBe(false);
+    }
+  });
+
+  it("does not guess when the message is not loaded", () => {
+    expect(nothingAbove([error])).toEqual([false]);
+  });
+});

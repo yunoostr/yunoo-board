@@ -48,6 +48,7 @@ export function errorCardText(
   runFailure: TimelineRunFailure | undefined,
   usageLimitLabel: string,
   resolve: MessageResolver,
+  nothingAbove = false,
 ): ErrorCardText {
   const { failure } = item;
   if (failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE) {
@@ -77,7 +78,7 @@ export function errorCardText(
       note:
         runFailure === "unsent"
           ? resolve(msg("The agent did not receive the message."))
-          : runFailure === "after-start"
+          : runFailure === "after-start" && !nothingAbove
             ? resolve(msg("What is above is kept."))
             : runFailure === "maybe-sent"
               ? maybeSent
@@ -113,9 +114,11 @@ export function errorCardText(
   }
   if (runFailure === "after-start") {
     const caution = resolve(
-      msg(
-        "What is above is kept. Some actions may already be done: check them before you ask again.",
-      ),
+      nothingAbove
+        ? msg("Some actions may already be done: check them before you ask again.")
+        : msg(
+            "What is above is kept. Some actions may already be done: check them before you ask again.",
+          ),
     );
     return {
       title: resolve(msg("The work stopped because of an error.")),

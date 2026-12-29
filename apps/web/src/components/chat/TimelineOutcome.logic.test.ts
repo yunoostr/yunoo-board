@@ -53,6 +53,15 @@ describe("errorCardText", () => {
     expect(note).not.toContain("did not receive");
   });
 
+  it("does not speak of work above when the error directly follows the message", () => {
+    const alone = (item: ErrorItem) =>
+      errorCardText(item, "after-start", "Usage limit reached.", m, true).note;
+    expect(alone(error("Provider error"))).toBe(
+      "Some actions may already be done: check them before you ask again.",
+    );
+    expect(alone(error("Usage limit reached", { class: "usage_limit" }))).toBeNull();
+  });
+
   it("doubts, rather than promises, when a restart cut the first send", () => {
     for (const item of [
       error("Provider session failed to open"),

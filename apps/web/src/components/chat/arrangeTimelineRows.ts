@@ -7,6 +7,7 @@ import { workLogEntryIsToolLike, type TimelineEntry } from "../../session-logic"
 import {
   lastResponseBoundaryIndex,
   liveAnswerPreview,
+  timelineEntryRunId,
   timelineRowIsWorkLog,
   workEntryKeepsOwnRow,
   type LiveStatusActivity,
@@ -264,6 +265,30 @@ function arrangeBotRequests(
   return result;
 }
 
+/** Tells each error that directly follows its message, so its card does not speak of work above. */
+function markErrorsWithNothingAbove(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  entries: ReadonlyArray<TimelineEntry>,
+): MessagesTimelineRow[] {
+  return rows.map((row) => {
+    const [error] = row.kind === "work" && outcomeItemId(row) !== null ? row.groupedEntries : [];
+    if (row.kind !== "work" || error?.runId == null) return row;
+    const at = entries.findIndex((entry) => entry.kind === "work" && entry.entry.id === error.id);
+    const above = entries.slice(0, Math.max(0, at));
+    const last = above.at(-1);
+    return last?.kind === "message" &&
+      last.message.role === "user" &&
+      // A message sent during the work has that work above it.
+      !above.some(
+        (entry) =>
+          (entry.kind === "event" ? entry.projectedItem.item.runId : timelineEntryRunId(entry)) ===
+          error.runId,
+      )
+      ? { ...row, groupedEntries: [{ ...error, nothingAbove: true }] }
+      : row;
+  });
+}
+
 /** A reply's actions sit on a row of their own only while work follows it. */
 function mergeReplyFooters(rows: ReadonlyArray<MessagesTimelineRow>): MessagesTimelineRow[] {
   const merged: MessagesTimelineRow[] = [];
@@ -383,7 +408,10 @@ export function arrangeTimelineRows(
   input: ArrangeTimelineRowsInput,
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
-  const arranged = arrangeBotRequests(attachFoldsToReplies(rows), input);
+  const arranged = markErrorsWithNothingAbove(
+    arrangeBotRequests(attachFoldsToReplies(rows), input),
+    input.timelineEntries,
+  );
   if (input.isWorking) {
     const live = arrangeLiveTurn(arranged, input);
     joinWorkLog(live);
