@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { BOUILLE_STATES } from "./drawing.ts";
 import {
   type BouilleEnv,
   type BouilleNode,
@@ -301,6 +302,38 @@ describe("with a body that bends", () => {
     expect(calm.node.pose).toBeNull();
   });
 
+  it("runs nothing off-screen, in a hidden window or under reduced motion, whatever the mood", () => {
+    const stops: Record<string, (w: ReturnType<typeof setup>) => void> = {
+      "off-screen": ({ world, node }) => world.visibility.get(node.root)?.(false),
+      hidden: ({ world }) => {
+        world.hidden = true;
+        world.changes.forEach((l) => l());
+      },
+      reduced: ({ world }) => {
+        world.reduced = true;
+        world.changes.forEach((l) => l());
+      },
+    };
+    for (const [why, stop] of Object.entries(stops)) {
+      for (const size of [20, 36, 96]) {
+        for (const from of BOUILLE_STATES) {
+          for (const to of BOUILLE_STATES) {
+            const w = setup(size, from, BENDS);
+            w.advance(500);
+            stop(w);
+            w.advance(32);
+            const { frameCount, timerCount } = w.world;
+            w.engine.update(w.node, { size, state: to });
+            w.move(10, 10);
+            w.advance(10_000);
+            const ran = [w.world.frameCount - frameCount, w.world.timerCount - timerCount];
+            expect(ran, `${why} ${size} ${from} to ${to}`).toEqual([0, 0]);
+          }
+        }
+      }
+    }
+  });
+
   it("asks for no frame from sixty working or idle bodies of the sidebar at rest", () => {
     const w = makeWorld();
     const engine = createBouilleEngine(w.env, BENDS);
@@ -320,7 +353,7 @@ describe("with a body that bends", () => {
 describe("on a phone", () => {
   const PHONE: BouilleRules = {
     restBlink: { minSize: 64, minMs: 8000, spanMs: 8000 },
-    morph: true,
+    outline: true,
   };
 
   it("asks for no frame from thirty idle bouilles at rest", () => {
@@ -367,24 +400,5 @@ describe("on a phone", () => {
     expect(blinks(done.node, done.advance, 60_000)).toBe(0);
     const small = setup(48, "idle", PHONE);
     expect(blinks(small.node, small.advance, 60_000)).toBe(0);
-  });
-
-  it("springs the eyes to the new state, but not when the bouille first appears", () => {
-    const { advance, node, engine, world } = setup(80, "working", PHONE);
-    advance(100);
-    expect(node.pose!.shapeScaleY).toBe(0);
-    engine.update(node, { size: 80, state: "waiting" });
-    advance(100);
-    expect(node.pose!.shapeScaleY).not.toBe(0);
-    advance(3000);
-    expect(node.pose!.shapeScaleY).toBe(0);
-    expect(node.pose!.shapeLift).toBe(0);
-    world.reduced = true;
-    world.changes.forEach((l) => l());
-    engine.update(node, { size: 80, state: "working" });
-    world.reduced = false;
-    world.changes.forEach((l) => l());
-    advance(100);
-    expect(node.pose!.shapeScaleY).toBe(0);
   });
 });

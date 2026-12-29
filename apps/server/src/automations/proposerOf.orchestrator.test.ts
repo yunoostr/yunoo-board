@@ -1138,6 +1138,116 @@ it.effect.each<{
   }).pipe(Effect.provide(layerTest)),
 );
 
+const juno = BotId.make("juno");
+const plume = BotId.make("plume");
+type Made = "copy" | "copy of an earlier turn" | "copy of a copy" | "side chat" | "delegated task";
+/** Makes a thread out of `main`, whose turn `runId` is over, or under way for a delegated task. */
+const makeFrom = (made: Made, runId: RunId) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* TestClock.adjust("1 minute");
+    if (made === "delegated task") {
+      const run = (yield* runsOf(main)).find(({ id }) => id === runId)!;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        createdBy: "agent",
+        creationSource: "mcp",
+        commandId: CommandId.make("delegate"),
+        parentThreadId: main,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Work",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      const { subagents } = yield* orchestrator.getThreadProjection(main);
+      return subagents[0]!.childThreadId!;
+    }
+    const fork = Effect.fnUntraced(function* (
+      sourceThreadId: ThreadId,
+      targetThreadId: ThreadId,
+      from?: RunId,
+    ) {
+      const last = (yield* runsOf(sourceThreadId)).at(-1)!.id;
+      yield* orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make(`fork:${targetThreadId}`),
+        sourceThreadId,
+        targetThreadId,
+        sourcePoint: { type: "run", runId: from ?? last },
+        ...(made === "side chat" ? { sideChat: true } : {}),
+        createdBy: "user",
+        creationSource: "web",
+      });
+    });
+    const copy = ThreadId.make("thread:copy");
+    yield* fork(main, copy, made === "copy of an earlier turn" ? runId : undefined);
+    if (made !== "copy of a copy") return copy;
+    yield* say(copy, SCHEDULED);
+    yield* endTurn(copy);
+    const second = ThreadId.make("thread:second");
+    yield* fork(copy, second);
+    return second;
+  });
+it.effect.each<{
+  readonly made: Made;
+  /** How Juno, whom Plume asked, had Hugo work in `main`. */
+  readonly juno: "wrote" | "opened it";
+  /** Who wrote in `main` after her, before the thread was made of it. */
+  readonly next?: "person";
+  /** Who writes in the thread made of it. */
+  readonly writer: "person" | "schedule";
+  readonly askers: ReadonlyArray<BotId>;
+}>([
+  { made: "copy", juno: "wrote", writer: "schedule", askers: [juno, plume] },
+  { made: "copy", juno: "wrote", writer: "person", askers: [] },
+  { made: "copy", juno: "wrote", next: "person", writer: "schedule", askers: [] },
+  { made: "copy", juno: "opened it", writer: "person", askers: [juno, plume] },
+  {
+    made: "copy of an earlier turn",
+    juno: "wrote",
+    next: "person",
+    writer: "schedule",
+    askers: [juno, plume],
+  },
+  { made: "copy of a copy", juno: "wrote", writer: "schedule", askers: [juno, plume] },
+  { made: "side chat", juno: "wrote", writer: "schedule", askers: [juno, plume] },
+  { made: "side chat", juno: "wrote", writer: "person", askers: [] },
+  { made: "delegated task", juno: "wrote", writer: "schedule", askers: [juno, plume] },
+  { made: "delegated task", juno: "opened it", writer: "person", askers: [juno, plume] },
+])(
+  "the rights on apps of a $made, where a $writer writes, once Juno $juno: $askers",
+  ({ made, juno: how, next, writer, askers }) =>
+    Effect.gen(function* () {
+      const junos = ThreadId.make("thread:juno");
+      const plumes = ThreadId.make("thread:plume");
+      const asked = (threadId: ThreadId, by: ThreadId) =>
+        say(threadId, { createdBy: "agent", creationSource: "mcp", senderThreadId: by });
+      yield* open(plumes, undefined, { botId: plume });
+      yield* open(junos, plumes, { botId: juno });
+      yield* open(main, how === "opened it" ? junos : undefined);
+      if (how === "wrote") yield* asked(main, junos);
+      const { id: turn } = yield* liveRun(main);
+      if (made !== "delegated task") yield* endTurn(main);
+      if (next === "person") {
+        yield* say(main);
+        yield* endTurn(main);
+      }
+      const thread = yield* makeFrom(made, turn);
+      yield* say(thread, writer === "person" ? {} : SCHEDULED);
+      const chain = yield* chainOf(thread);
+      assert.isFalse(chain.lost);
+      const others = () => [...chain.askers].filter((id) => id !== hugo).toSorted();
+      assert.deepStrictEqual(others(), askers);
+
+      // What happens in `main` from then on is not in a copy.
+      if (made === "delegated task") return;
+      yield* next === "person" || writer === "person" ? asked(main, junos) : say(main);
+      assert.deepStrictEqual(yield* chainOf(thread), chain);
+    }).pipe(Effect.provide(layerTest)),
+);
+
 /** The server restarts and ends the turn under way, which nothing sends again. */
 const restart = Effect.gen(function* () {
   yield* TestClock.adjust("1 minute");

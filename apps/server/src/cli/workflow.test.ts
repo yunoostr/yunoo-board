@@ -164,3 +164,25 @@ it.effect("list pages with --limit and --before, and says on stderr when more ru
     assert.include(first.errors, "More runs follow: pass --before run-1 for the next page.");
   }),
 );
+
+it.effect("each command names the thread whose agent runs it, and says what is left out", () =>
+  Effect.gen(function* () {
+    const env = { YUNOO_THREAD_ID: "thread-1" };
+    const withheld = "It comes from an app.";
+    const callerThreadId = "thread-1";
+    const shown = yield* runCli(["show", "run-1"], serving("completed"), env);
+    assert.deepStrictEqual(shown.calls, [{ action: "read", runId: "run-1", callerThreadId }]);
+    for (const [args, content] of [
+      [["list"], { runs: [] }],
+      [["store", "list"], { entries: [] }],
+    ] as const) {
+      const { calls, errors } = yield* runCli(
+        args,
+        () => Effect.succeed({ structuredContent: { ...content, withheld } }),
+        env,
+      );
+      assert.deepInclude(calls[0], { callerThreadId });
+      assert.include(errors, withheld);
+    }
+  }),
+);

@@ -1,31 +1,37 @@
 import {
-  ACCESSORY_SHAPES,
   BADGE_CIRCLE,
   BADGE_COUNT,
   BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
   badgeCount,
-  BODY,
   type BouilleAccessory,
   type BouilleShape,
   type BouilleState,
-  CHEEK,
-  CHEEK_OPACITY,
-  CHEEKS,
-  CLOSED_EYE_STROKE,
-  closedEyePath,
-  desaturate,
-  EYE_OPEN,
-  EYE_SHAPES,
-  EYES,
   INK,
   shapeKey,
   SYMBOL_MIN_SIZE,
-  TEAR,
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
-import { type ComponentType, type ReactNode, useEffect, useId, useState } from "react";
+import {
+  drawFigure,
+  type Figure,
+  FIGURE_BROW_STROKE,
+  FIGURE_EYE,
+  FIGURE_GLEAM_STROKE,
+  FIGURE_SHUT_EYE_STROKE,
+  figureBadge,
+  restingBody,
+} from "@yunoo/client-runtime/bouille/figure";
+import type { BouilleForm } from "@yunoo/client-runtime/bouille/forms";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
@@ -50,15 +56,14 @@ import Svg, {
 } from "react-native-svg";
 
 import { useBadgePop } from "./badgePop";
-import { bouilleEngine, createNativeBouille } from "./bouilleEngine";
-
-type Matrix = [number, number, number, number, number, number];
+import { type BouilleBend, createNativeBouille, type Matrix } from "./bouilleEngine";
 
 // `matrix` is the native prop that every transform prop of a group ends up in; the typings omit it,
 // and a worklet cannot go through the JS side that derives it.
 const AnimatedG = Animated.createAnimatedComponent(
   G as ComponentType<GProps & { matrix?: Matrix }>,
 );
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 function Shapes(props: { shapes: ReadonlyArray<BouilleShape> }) {
   return props.shapes.map((shape) => {
@@ -95,8 +100,12 @@ function Badge(props: {
   const { state } = props;
   const pop = useBadgePop(props.identity, state);
   if (state === "idle") return null;
+  const { transform } = figureBadge(props.size);
   // Remounted per state, so its first frame is already the first frame of the pop.
-  return <BadgeMark key={state} state={state} size={props.size} count={props.count} pop={pop} />;
+  const mark = (
+    <BadgeMark key={state} state={state} size={props.size} count={props.count} pop={pop} />
+  );
+  return transform === undefined ? mark : <G transform={transform}>{mark}</G>;
 }
 
 function BadgeMark(props: {
@@ -115,7 +124,7 @@ function BadgeMark(props: {
     const p = progress.get();
     const scale = 0.4 + 0.6 * p;
     return {
-      matrix: around(BADGE_CIRCLE.cx, BADGE_CIRCLE.cy, scale, scale),
+      matrix: scaledAround(BADGE_CIRCLE.cx, BADGE_CIRCLE.cy, scale, scale),
       opacity: Math.min(1, p),
     };
   });
@@ -136,7 +145,7 @@ function BadgeMark(props: {
  * The face, cut around the badge so the background shows through. Kept outside the animated body
  * so the gap stays round the badge.
  */
-function CutFace(props: { state: BouilleState; children: ReactNode }) {
+function CutFace(props: { state: BouilleState; size: number; children: ReactNode }) {
   const id = `${useId()}-cut`;
   // The group stays across states so the face below it never remounts.
   const cut = props.state !== "idle";
@@ -145,7 +154,7 @@ function CutFace(props: { state: BouilleState; children: ReactNode }) {
       {cut ? (
         <Mask id={id} maskUnits="userSpaceOnUse" {...BADGE_CUTOUT.area}>
           <Rect {...BADGE_CUTOUT.area} fill="#fff" />
-          <Circle {...BADGE_CUTOUT.circle} fill="#000" />
+          <Circle {...figureBadge(props.size).cutout} fill="#000" />
         </Mask>
       ) : null}
       <G {...(cut ? { mask: `url(#${id})` } : {})}>{props.children}</G>
@@ -155,8 +164,8 @@ function CutFace(props: { state: BouilleState; children: ReactNode }) {
 
 /**
  * Room around the 100-unit box, in its units, for what moves past it: the hop and squish of the
- * face (the top of a hard hat, the badge's right edge) and the badge's pop. A root SVG clips what
- * leaves its view box, so the SVG reaches this far past the face's box without changing its layout.
+ * face (the top of a hat, the badge's right edge) and the badge's pop. A root SVG clips what leaves
+ * its view box, so the SVG reaches this far past the face's box without changing its layout.
  */
 const BLEED = 14;
 
@@ -188,17 +197,30 @@ function FaceCanvas(props: { size: number; photo?: boolean; children: ReactNode 
   );
 }
 
-/** A bot's photo in a circle, cut around its status badge (`children`). */
-function PhotoFace(props: { uri: string; state: BouilleState; size: number; children: ReactNode }) {
+type FaceProps = {
+  readonly state: BouilleState;
+  readonly size: number;
+  /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
+  readonly count?: number;
+  /**
+   * Who the face shows, such as a bot id: a recycled list row that starts showing another bot
+   * draws its mood as is, without a pop of the badge or a change of pose.
+   */
+  readonly identity?: string;
+};
+
+/** A bot's own photo in a circle, cut around the same status badge as a bouille. */
+export function BadgedPhoto(props: FaceProps & { readonly uri: string }) {
+  const { state, size } = props;
   const clip = `${useId()}-photo`;
   return (
-    <FaceCanvas size={props.size} photo>
+    <FaceCanvas size={size} photo>
       <Defs>
         <ClipPath id={clip}>
           <Circle cx={50} cy={50} r={50} />
         </ClipPath>
       </Defs>
-      <CutFace state={props.state}>
+      <CutFace state={state} size={size}>
         <SvgImage
           href={{ uri: props.uri }}
           width={100}
@@ -207,26 +229,18 @@ function PhotoFace(props: { uri: string; state: BouilleState; size: number; chil
           clipPath={`url(#${clip})`}
         />
       </CutFace>
-      {props.children}
+      <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
     </FaceCanvas>
   );
 }
 
-type BouilleProps = {
+type BouilleProps = FaceProps & {
   readonly color: string;
   readonly accessory: BouilleAccessory;
-  readonly state: BouilleState;
-  readonly size: number;
-  /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
-  readonly count?: number;
-  /**
-   * Who the face shows, such as a bot id: a recycled list row that starts showing another bot
-   * draws its badge as is instead of popping it.
-   */
-  readonly identity?: string;
-  /** Draws the picture without arming the engine: no breathing, blinking or hopping. */
+  /** Round when left out. */
+  readonly shape?: BouilleForm;
+  /** Draws the picture without arming the engine: no breathing, blinking or change of pose. */
   readonly still?: boolean;
-  readonly imageUri?: string;
   /**
    * Whether the bouille is on screen; true by default. A list must pass the visibility of its
    * rows (false once scrolled out of view), or every row it keeps mounted goes on animating.
@@ -236,146 +250,235 @@ type BouilleProps = {
   readonly tappable?: boolean;
 };
 
+type FigureProps = BouilleProps & { readonly form: BouilleForm; readonly figure: Figure };
+
 /**
- * A bot's face, drawn from the same shapes as the desktop, and animated by the same engine only
- * while it matters: a working or waiting bot breathes and blinks, a resting one is still. A bot
- * with a photo (`imageUri`) shows it in a circle with the same status badge.
+ * A bot's sculpted figure, drawn from the same shapes as the desktop and animated by the same
+ * engine only while it matters: a working or waiting bot breathes and blinks, a resting one is
+ * still.
  */
 export function Bouille(props: BouilleProps) {
-  return props.still || props.imageUri !== undefined ? (
-    <StillBouille {...props} />
+  const { shape: form = "round", color, accessory, state, size } = props;
+  const figure = drawFigure({ form, color, accessory, state, size });
+  return props.still ? (
+    <StillBouille {...props} form={form} figure={figure} />
   ) : (
-    <LiveBouille {...props} />
+    <LiveBouille {...props} form={form} figure={figure} />
   );
 }
 
-function StillBouille(props: BouilleProps) {
-  const { state, size } = props;
-  const shape = EYE_SHAPES[state];
-  const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
-  const closed = state === "done";
-  const badge = (
-    <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+const placeMatrix = (place: { x: number; y: number; scale: number; tilt: number }): Matrix => {
+  const angle = (place.tilt * Math.PI) / 180;
+  const cos = Math.cos(angle) * place.scale;
+  const sin = Math.sin(angle) * place.scale;
+  return [cos, sin, -sin, cos, place.x, place.y];
+};
+
+/** The dark line around an object: its silhouette, wider, in a shade of the bot. */
+function Rim(props: { color: string; width: number; shapes: ReadonlyArray<BouilleShape> }) {
+  const paint = {
+    fill: props.color,
+    stroke: props.color,
+    strokeWidth: props.width,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  } as const;
+  return (
+    <Shapes
+      shapes={props.shapes.map((shape): BouilleShape => {
+        switch (shape.tag) {
+          case "path":
+            return { tag: "path", props: { ...paint, ...shape.props } };
+          case "circle":
+            return { tag: "circle", props: { ...paint, ...shape.props } };
+          case "rect":
+            return { tag: "rect", props: { ...paint, ...shape.props } };
+          case "ellipse":
+            return { tag: "ellipse", props: { ...paint, ...shape.props } };
+        }
+      })}
+    />
   );
+}
 
-  if (props.imageUri !== undefined) {
-    // Drawn in the SVG, so the photo is cut around the badge like a bouille.
-    return (
-      <PhotoFace uri={props.imageUri} state={state} size={size}>
-        {badge}
-      </PhotoFace>
-    );
-  }
+/** The same few accessories fill every list: each drawing's elements are made once. */
+const accessoryElements = new WeakMap<Figure, { behind: ReactNode; front: ReactNode }>();
 
+const accessoryOf = (figure: Figure) => {
+  const known = accessoryElements.get(figure);
+  if (known) return known;
+  const drawing = figure.accessory;
+  const elements = {
+    behind: drawing ? <Shapes shapes={drawing.behind} /> : null,
+    front: drawing?.objects.map((object) => (
+      <G
+        key={object.transform ?? "plain"}
+        {...(object.place ? { transform: placeMatrix(object.place) } : {})}
+      >
+        {object.rim ? <Rim color={figure.rim} {...object.rim} /> : null}
+        <Shapes shapes={object.shapes} />
+      </G>
+    )),
+  };
+  accessoryElements.set(figure, elements);
+  return elements;
+};
+
+const edgeOf = (figure: Figure) =>
+  figure.edge === null ? {} : { stroke: figure.edge, strokeWidth: 2.6 };
+
+function Cheeks({ figure }: { figure: Figure }) {
+  return figure.cheeks.map((cheek) => <Ellipse key={cheek.cx} {...cheek} fill={figure.blush} />);
+}
+
+type FigureEye = Figure["eyes"][number];
+
+function OpenEye({ eye }: { eye: FigureEye }) {
+  const { x, y, scaleX, scaleY } = eye.place;
+  const { rx, ry, glint } = FIGURE_EYE;
+  // Placed without a group: a list draws two of these per bot.
+  return (
+    <>
+      <Ellipse cx={x} cy={y} rx={rx * scaleX} ry={ry * scaleY} fill={INK} />
+      <Ellipse
+        cx={x + glint.cx * scaleX}
+        cy={y + glint.cy * scaleY}
+        rx={glint.r * scaleX}
+        ry={glint.r * scaleY}
+        fill="#fff"
+      />
+    </>
+  );
+}
+
+function ShutEye({ eye }: { eye: FigureEye }) {
+  return <Path d={eye.shut} fill="none" {...FIGURE_SHUT_EYE_STROKE} />;
+}
+
+function Brows({ figure }: { figure: Figure }) {
+  return figure.brows === null ? null : (
+    <Path d={figure.brows} fill="none" {...FIGURE_BROW_STROKE} />
+  );
+}
+
+function Tear({ figure }: { figure: Figure }) {
+  return figure.tear === null ? null : <Path d={figure.tear} fill="#9fd8ff" />;
+}
+
+function StillBouille(props: FigureProps) {
+  const { state, size, form, figure } = props;
+  const body = restingBody(form, state);
+  const worn = accessoryOf(figure);
   return (
     <FaceCanvas size={size}>
-      <CutFace state={state}>
-        <Path d={BODY} fill={color} />
-        {EYES.map(({ side, x }) =>
-          closed ? (
-            <Path key={side} d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
+      <CutFace state={state} size={size}>
+        <Path d={body.shadow} fill={figure.shade} {...edgeOf(figure)} />
+        <Path d={body.light} fill={figure.color} />
+        {figure.gleam ? <Path d={body.gleam} fill="none" {...FIGURE_GLEAM_STROKE} /> : null}
+        {worn.behind}
+        <Cheeks figure={figure} />
+        {figure.eyes.map((eye) =>
+          state === "done" ? (
+            <ShutEye key={eye.side} eye={eye} />
           ) : (
-            <G key={side} transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}>
-              <Ellipse rx={EYE_OPEN.rx} ry={EYE_OPEN.ry} fill={INK} />
-              <Circle {...EYE_OPEN.glint} fill="#fff" />
-            </G>
+            <OpenEye key={eye.side} eye={eye} />
           ),
         )}
-        {CHEEKS.map((cheek) => (
-          <Ellipse key={cheek.cx} {...cheek} fill={CHEEK} opacity={CHEEK_OPACITY} />
-        ))}
-        <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-        {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
+        <Brows figure={figure} />
+        {worn.front}
+        <Tear figure={figure} />
       </CutFace>
-      {badge}
+      <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
     </FaceCanvas>
   );
 }
 
-type EyeShape = { scaleY: number; lift: number };
-
-/** A scale around (cx, cy), then a shift. */
-function around(cx: number, cy: number, sx: number, sy: number, dx = 0, dy = 0): Matrix {
+/** A scale around (cx, cy). */
+function scaledAround(cx: number, cy: number, sx: number, sy: number): Matrix {
   "worklet";
-  return [sx, 0, 0, sy, cx - sx * cx + dx, cy - sy * cy + dy];
+  return [sx, 0, 0, sy, cx - sx * cx, cy - sy * cy];
 }
 
-type Drawing = {
-  readonly pose: SharedValue<BouillePose>;
-  /** The state's own eye shape; the pose adds the transition to it. */
-  readonly shape: SharedValue<EyeShape>;
-};
+const STILL: Matrix = [1, 0, 0, 1, 0, 0];
+/** Where the body stands: it turns, squashes and stretches from there. */
+const FEET = { x: 50, y: 91 } as const;
 
-function LiveEye(props: Drawing & { side: "l" | "r"; x: number; closed: boolean }) {
-  const { pose, shape, side, x, closed } = props;
+function LiveEye(props: {
+  pose: SharedValue<BouillePose>;
+  eye: FigureEye;
+  closed: boolean;
+  tappable: boolean;
+}) {
+  const { pose, eye, closed, tappable } = props;
+  const { side } = eye;
+  const { x, y } = eye.place;
   // Blinks and winks squash the eye around its own centre, like the web's fill box.
-  const eye = useAnimatedProps(() => {
+  const blink = useAnimatedProps(() => {
     const p = pose.get();
-    const lift = closed ? 0 : shape.get().lift + p.shapeLift;
-    return {
-      matrix: around(x, 55 + lift, p.eyeScaleX, side === "l" ? p.eyeLScaleY : p.eyeRScaleY),
-    };
+    return { matrix: scaledAround(x, y, p.eyeScaleX, side === "l" ? p.eyeLScaleY : p.eyeRScaleY) };
   });
-  const open = useAnimatedProps(() => {
-    const p = pose.get();
-    const s = shape.get();
-    return {
-      matrix: [1, 0, 0, s.scaleY + p.shapeScaleY, x, 55 + s.lift + p.shapeLift] as Matrix,
-      opacity: p.joy ? 0 : 1,
-    };
-  });
-  const joy = useAnimatedProps(() => ({ opacity: pose.get().joy ? 1 : 0 }));
   return (
-    <AnimatedG animatedProps={eye}>
+    <AnimatedG animatedProps={blink}>
       {closed ? (
-        <Path d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
+        <ShutEye eye={eye} />
+      ) : tappable ? (
+        <JoyfulEye pose={pose} eye={eye} />
       ) : (
-        <>
-          <AnimatedG animatedProps={open}>
-            <Ellipse rx={EYE_OPEN.rx} ry={EYE_OPEN.ry} fill={INK} />
-            <Circle {...EYE_OPEN.glint} fill="#fff" />
-          </AnimatedG>
-          <AnimatedG animatedProps={joy}>
-            <Path d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
-          </AnimatedG>
-        </>
+        <OpenEye eye={eye} />
       )}
     </AnimatedG>
   );
 }
 
-function LiveCheek(props: { pose: SharedValue<BouillePose>; cheek: (typeof CHEEKS)[number] }) {
-  const { pose, cheek } = props;
-  const animatedProps = useAnimatedProps(() => {
-    const scale = pose.get().cheeksScale;
-    return { matrix: around(cheek.cx, cheek.cy, scale, scale) };
-  });
+/** An open eye that a tap turns into a happy arc. */
+function JoyfulEye({ pose, eye }: { pose: SharedValue<BouillePose>; eye: FigureEye }) {
+  const open = useAnimatedProps(() => ({ opacity: pose.get().joy ? 0 : 1 }));
+  const joy = useAnimatedProps(() => ({ opacity: pose.get().joy ? 1 : 0 }));
   return (
-    <AnimatedG animatedProps={animatedProps}>
-      <Ellipse {...cheek} fill={CHEEK} opacity={CHEEK_OPACITY} />
-    </AnimatedG>
+    <>
+      <AnimatedG animatedProps={open}>
+        <OpenEye eye={eye} />
+      </AnimatedG>
+      <AnimatedG animatedProps={joy}>
+        <ShutEye eye={eye} />
+      </AnimatedG>
+    </>
   );
 }
 
-function LiveBouille(props: BouilleProps) {
-  const { state, size, visible = true } = props;
-  const pose = useSharedValue<BouillePose>(REST_POSE);
-  const shape = useSharedValue<EyeShape>(EYE_SHAPES[state]);
-  const [native] = useState(() => createNativeBouille(pose, visible));
+function LiveGleam({ bend, rest }: { bend: SharedValue<BouilleBend | null>; rest: string }) {
+  const gleam = useAnimatedProps(() => ({ d: bend.get()?.gleam ?? rest }));
+  return <AnimatedPath animatedProps={gleam} fill="none" {...FIGURE_GLEAM_STROKE} />;
+}
 
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop and system settings are external systems
-  useEffect(() => bouilleEngine.track(native.node), [native]);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
-  useEffect(() => {
-    shape.set(EYE_SHAPES[state]);
-    bouilleEngine.update(native.node, { size, state });
-  }, [native, shape, size, state]);
+function LiveBouille(props: FigureProps) {
+  const { state, size, visible = true, tappable = false, identity = "", form, figure } = props;
+  const pose = useSharedValue<BouillePose>(REST_POSE);
+  const bend = useSharedValue<BouilleBend | null>(null);
+  const accessoryAnchor = figure.accessory?.anchor ?? "eyes";
+  const accessoryTurn = figure.accessory?.turn ?? 0;
+  const [native] = useState(() => createNativeBouille(pose, bend, visible));
+
+  // Before the paint: a new mood would otherwise show its final pose for one frame.
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, whose loop and system settings are external systems
+  useLayoutEffect(
+    () => native.show({ identity, form, accessoryAnchor, accessoryTurn }, { size, state }),
+    [native, identity, form, accessoryAnchor, accessoryTurn, size, state],
+  );
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- leaves the engine, an external system, with the drawing
+  useLayoutEffect(() => native.stop, [native]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the list's viewability is an external input of the engine
   useEffect(() => native.setVisible(visible), [native, visible]);
 
   const root = useAnimatedProps(() => {
     const p = pose.get();
-    return { matrix: around(50, 85, p.scaleX, p.scaleY, 0, p.lift) };
+    const angle = (p.tilt * Math.PI) / 180;
+    const a = Math.cos(angle) * p.scaleX;
+    const b = Math.sin(angle) * p.scaleX;
+    const c = -Math.sin(angle) * p.scaleY;
+    const d = Math.cos(angle) * p.scaleY;
+    const { x, y } = FEET;
+    return { matrix: [a, b, c, d, x - a * x - c * y, y - b * x - d * y + p.lift] as Matrix };
   });
   const body = useAnimatedProps(() => {
     const p = pose.get();
@@ -385,42 +488,52 @@ function LiveBouille(props: BouilleProps) {
     const p = pose.get();
     return { matrix: [1, 0, 0, 1, p.eyesX, p.eyesY] as Matrix };
   });
+  // At rest the drawing holds the pose of its mood, as the still one does.
+  const rest = restingBody(form, state);
+  const { shadow: restShadow, light: restLight } = rest;
+  const shadow = useAnimatedProps(() => ({ d: bend.get()?.shadow ?? restShadow }));
+  const light = useAnimatedProps(() => ({ d: bend.get()?.light ?? restLight }));
+  const face = useAnimatedProps(() => ({ matrix: bend.get()?.face ?? STILL }));
+  const accessory = useAnimatedProps(() => ({ matrix: bend.get()?.accessory ?? STILL }));
 
-  const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
-  const face = (
+  const worn = accessoryOf(figure);
+  const drawing = (
     <FaceCanvas size={size}>
       <AnimatedG animatedProps={root}>
-        <CutFace state={state}>
+        <CutFace state={state} size={size}>
           <AnimatedG animatedProps={body}>
-            <Path d={BODY} fill={color} />
-            <AnimatedG animatedProps={eyes}>
-              {EYES.map(({ side, x }) => (
-                <LiveEye
-                  key={side}
-                  pose={pose}
-                  shape={shape}
-                  side={side}
-                  x={x}
-                  closed={state === "done"}
-                />
-              ))}
+            <AnimatedPath animatedProps={shadow} fill={figure.shade} {...edgeOf(figure)} />
+            <AnimatedPath animatedProps={light} fill={figure.color} />
+            {figure.gleam ? <LiveGleam bend={bend} rest={rest.gleam} /> : null}
+            <AnimatedG animatedProps={face}>
+              {worn.behind}
+              <Cheeks figure={figure} />
+              <AnimatedG animatedProps={eyes}>
+                {figure.eyes.map((eye) => (
+                  <LiveEye
+                    key={eye.side}
+                    pose={pose}
+                    eye={eye}
+                    closed={state === "done"}
+                    tappable={tappable}
+                  />
+                ))}
+                <Brows figure={figure} />
+              </AnimatedG>
             </AnimatedG>
-            {CHEEKS.map((cheek) => (
-              <LiveCheek key={cheek.cx} pose={pose} cheek={cheek} />
-            ))}
-            <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-            {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
+            <AnimatedG animatedProps={accessory}>{worn.front}</AnimatedG>
+            <Tear figure={figure} />
           </AnimatedG>
         </CutFace>
-        <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+        <Badge identity={identity} state={state} size={size} count={props.count} />
       </AnimatedG>
     </FaceCanvas>
   );
-  return props.tappable ? (
+  return tappable ? (
     <Pressable accessible={false} onPress={native.press}>
-      {face}
+      {drawing}
     </Pressable>
   ) : (
-    face
+    drawing
   );
 }

@@ -3,9 +3,9 @@ import {
   BOUILLE_STATES,
   type BouilleState,
 } from "@yunoo/client-runtime/bouille/drawing";
-import { YUNOO_COLORS } from "@yunoo/contracts";
+import { BOT_COLORS, BOT_SHAPES } from "@yunoo/contracts";
 import { NativeAppBarExample } from "./NativeAppBarExample";
-import { Bouille } from "../../components/Bouille";
+import { BadgedPhoto, Bouille } from "../../components/Bouille";
 import { InboxDecisionCatalog } from "./InboxDecisionCatalog";
 import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
@@ -323,11 +323,23 @@ export function ComponentCatalogScreen() {
                 {BOUILLE_SIZES.map((size) => (
                   <Bouille
                     key={size}
-                    color={YUNOO_COLORS[0]}
+                    color={BOT_COLORS[0]}
                     accessory="headphones"
                     state={bouilleState}
                     size={size}
                     tappable={size === 96}
+                  />
+                ))}
+              </View>
+              <View className="flex-row flex-wrap items-end gap-6">
+                {BOT_SHAPES.map((shape, i) => (
+                  <Bouille
+                    key={shape}
+                    shape={shape}
+                    color={BOT_COLORS[i]!}
+                    accessory="cap"
+                    state={bouilleState}
+                    size={56}
                   />
                 ))}
               </View>
@@ -338,7 +350,7 @@ export function ComponentCatalogScreen() {
                 {BOUILLE_SIZES.map((size) => (
                   <Bouille
                     key={size}
-                    color={YUNOO_COLORS[3]}
+                    color={BOT_COLORS[3]}
                     accessory="magnifier"
                     state={bouilleState}
                     size={size}
@@ -348,13 +360,11 @@ export function ComponentCatalogScreen() {
               </View>
               <View className="flex-row items-end gap-6">
                 {BOUILLE_SIZES.map((size) => (
-                  <Bouille
+                  <BadgedPhoto
                     key={`photo-${size}`}
-                    color="#000000"
-                    accessory="glasses"
+                    uri={CATALOG_PHOTO}
                     state={bouilleState}
                     size={size}
-                    imageUri={CATALOG_PHOTO}
                   />
                 ))}
               </View>
@@ -363,7 +373,7 @@ export function ComponentCatalogScreen() {
               <View key={size} className="gap-3">
                 <AppText className="text-lg font-yunoo-semibold">{`${size} px`}</AppText>
                 <View className="flex-row flex-wrap items-end gap-3">
-                  {YUNOO_COLORS.map((color) => (
+                  {BOT_COLORS.map((color) => (
                     <Bouille
                       key={color}
                       color={color}
@@ -375,10 +385,23 @@ export function ComponentCatalogScreen() {
                   ))}
                 </View>
                 <View className="flex-row flex-wrap items-end gap-3">
+                  {BOT_SHAPES.map((shape) => (
+                    <Bouille
+                      key={shape}
+                      shape={shape}
+                      color={BOT_COLORS[0]}
+                      accessory="none"
+                      state="idle"
+                      size={size}
+                      still
+                    />
+                  ))}
+                </View>
+                <View className="flex-row flex-wrap items-end gap-3">
                   {BOUILLE_ACCESSORIES.map((accessory) => (
                     <Bouille
                       key={accessory}
-                      color={YUNOO_COLORS[0]}
+                      color={BOT_COLORS[0]}
                       accessory={accessory}
                       state="idle"
                       size={size}
@@ -390,7 +413,7 @@ export function ComponentCatalogScreen() {
                   {BOUILLE_STATES.map((state) => (
                     <Bouille
                       key={state}
-                      color={YUNOO_COLORS[0]}
+                      color={BOT_COLORS[0]}
                       accessory="headphones"
                       state={state}
                       size={size}
