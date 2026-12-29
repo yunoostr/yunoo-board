@@ -1,6 +1,7 @@
 import {
   DesignApplyInput,
   DesignApplyResult,
+  DesignBotsEvent,
   DesignError,
   DesignEvent,
   DesignSubscribeInput,
@@ -1001,6 +1002,7 @@ export const WS_METHODS = {
   yunooIssuesDecidePlan: "yunooIssues.decidePlan",
   designSubscribe: "design.subscribe",
   designApply: "design.apply",
+  designBots: "design.bots",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -3733,6 +3735,13 @@ const WsDesignApplyRpc = Rpc.make(WS_METHODS.designApply, {
   error: DesignRpcError,
 });
 
+const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
+  payload: Schema.Struct({}),
+  success: DesignBotsEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -3997,6 +4006,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesDecidePlanRpc,
   WsDesignSubscribeRpc,
   WsDesignApplyRpc,
+  WsDesignBotsRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

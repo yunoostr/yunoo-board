@@ -138,6 +138,7 @@ import * as ComposioConnection from "../src/composio/ComposioConnection.ts";
 import * as SkillGithub from "../src/bots/SkillGithub.ts";
 import * as SkillSync from "../src/bots/SkillSync.ts";
 import * as DesignFiles from "../src/design/DesignFiles.ts";
+import * as DesignGestures from "../src/design/DesignGestures.ts";
 import * as YunooIssues from "../src/issues/YunooIssues.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
@@ -1106,6 +1107,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
         Layer.mock(BotMail.BotMail)({}),
         Layer.mock(DesignFiles.DesignFiles)({}),
+        Layer.mock(DesignGestures.DesignGestures)({}),
         Layer.mock(YunooIssues.YunooIssues)({}),
         Layer.mock(IssueWork.IssueWork)({}),
         Layer.mock(BotMainThread.BotMainThread)({}),

@@ -92,5 +92,22 @@ project, and take no other target. While Design is off they are not listed, and 
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
 
-`DesignGestures` tells, in memory, which bot makes which gesture on which element. No client gets it
-yet: it is there for the cursor that will show a bot at work.
+## A bot's hand on the canvas
+
+[`DesignGestures`](../../apps/server/src/design/DesignGestures.ts) keeps, in memory, the last gesture
+of each thread whose bot is at work in a design. `design.bots` streams the whole list at each change.
+A tool never waits for it, and a slow client gets only the latest.
+
+- **A hand leaves with the work.** The end of the turn, a Stop, a question to the user and the
+  deletion of the thread each remove it. A background subagent has no turn to end, so its hand leaves
+  20 seconds after its last gesture. A client empties its list as soon as the connection is lost, and
+  a restarted server starts with none.
+- **The tip is the origin of the drawing**, in the layer of names and outlines. Its place is in page
+  units times `--design-zoom`: a zoom or a pan costs no script, and the hand keeps its size.
+- **Nothing is replayed.** A new gesture replaces what is left of the last one and starts from where
+  the hand is. The faster they come, the faster it goes, down to going straight to the last.
+- **React draws a hand once.** [`BotCursor`](../../apps/web/src/components/design/cursor/BotCursor.ts)
+  moves it, all hands on one frame loop that stops with the last movement. With reduced motion, each
+  gesture is a still drawing at its place.
+- **An element is measured on the drawn page**, so text and layout give the point they really have.
+  One that is not drawn falls back on its settings.

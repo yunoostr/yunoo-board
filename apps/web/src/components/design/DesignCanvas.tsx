@@ -14,6 +14,7 @@ import {
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
+import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
 import { DesignFrame } from "./DesignFrame";
 import { presetIcon } from "./designPresets";
@@ -347,6 +348,7 @@ export function DesignCanvas({
             </div>
           </>
         )}
+        <DesignCursors />
       </div>
     </div>
   );

@@ -231,6 +231,7 @@ export const make = Effect.gen(function* () {
       apps: true,
       composioKey: true,
       design: true,
+      designBots: true,
       appSignIn: true,
       sideChats: true,
       vcsBranchStatus: true,

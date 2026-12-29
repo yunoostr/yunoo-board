@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/empty";
 import { useEnvironmentScopeDenied } from "~/state/session";
 
+import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { useDesignFile } from "./useDesignFile";
@@ -109,7 +110,15 @@ function OpenDesign({
       />
     );
   }
-  return <DesignEditor {...props} design={design} readOnly={readOnly} />;
+  return (
+    <DesignBotsProvider
+      environmentId={props.environmentId}
+      fileKey={props.fileKey}
+      elements={design.elements}
+    >
+      <DesignEditor {...props} design={design} readOnly={readOnly} />
+    </DesignBotsProvider>
+  );
 }
 
 function DesignNotice({

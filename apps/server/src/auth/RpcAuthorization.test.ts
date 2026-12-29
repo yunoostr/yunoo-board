@@ -93,6 +93,7 @@ describe("RPC authorization scopes", () => {
 
   it("lets who may only read watch a design, not change it", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.designSubscribe)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.designBots)).toBe(AuthOrchestrationReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.designApply)).toBe(AuthOrchestrationOperateScope);
   });
 
