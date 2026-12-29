@@ -123,7 +123,7 @@ export function EditLookDialog(props: {
   return (
     // What is on screen while it is saved is what is saved, so it closes only once it is known.
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogPopup className="max-w-4xl">
+      <DialogPopup className="max-w-5xl">
         <DialogHeader>
           <DialogTitle>{gt`Edit ${{ name: bot.name }}'s look`}</DialogTitle>
           <DialogDescription>

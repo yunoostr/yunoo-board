@@ -3,6 +3,7 @@ import { type BotLook, botLookOf } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react";
 import { useRef, useState } from "react";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useAccessoryNames } from "./accessoryNames";
 import { readBotPhoto } from "./botPhoto";
 import { useColorNames, useShapeNames } from "./lookNames";
@@ -28,10 +29,11 @@ export function useFaceChoice(props: {
   // Goes up when another face is chosen or the page closes: a photo still being read is then dropped.
   const choice = useRef(0);
 
-  const dropReading = () => {
+  // One identity for good: the "New bot" page starts over when an effect that names it runs again.
+  const dropReading = useStableCallback(() => {
     choice.current += 1;
     setReading(false);
-  };
+  });
 
   /** A look replaces the photo. */
   const wear = (part: Partial<BotLook>) => {
