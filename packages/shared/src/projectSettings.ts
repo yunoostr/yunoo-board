@@ -201,10 +201,9 @@ function resolveProjectOverrides(
 }
 
 /**
- * The environment's servers with a project's entries applied by name: an
- * entry with a transport adds or replaces a server, one without only switches
- * the inherited server. A switch for a server the environment no longer has
- * is dropped.
+ * An entry with a transport adds or replaces a server; one without only switches the inherited
+ * one, and is dropped once that is gone. A replaced server keeps who may use the name: a project
+ * can't give a bot what the owner kept from it.
  */
 function mergeProjectMcpServers(
   environment: McpServers,
@@ -213,11 +212,15 @@ function mergeProjectMcpServers(
   if (project === undefined) return environment;
   const merged: Record<string, McpServerConfig> = { ...environment };
   for (const [name, entry] of Object.entries(project)) {
+    const inherited = Object.hasOwn(environment, name) ? environment[name] : undefined;
     if (entry.transport !== undefined) {
-      merged[name] = { enabled: entry.enabled, transport: entry.transport };
+      merged[name] = {
+        enabled: entry.enabled,
+        transport: entry.transport,
+        ...(inherited?.access === undefined ? {} : { access: inherited.access }),
+      };
       continue;
     }
-    const inherited = Object.hasOwn(environment, name) ? environment[name] : undefined;
     if (inherited !== undefined) merged[name] = { ...inherited, enabled: entry.enabled };
   }
   return merged as McpServers;

@@ -284,6 +284,35 @@ function mergeSettingsEntries<Value>(
   return Object.fromEntries(next);
 }
 
+/**
+ * Each server is replaced whole, but who gets it stays: only the owner's choice of bots changes
+ * that, and a client that doesn't know `access` or `label` leaves them out. A new server comes with
+ * the access it is added with.
+ */
+function mergeMcpServers(
+  current: ServerSettings["mcpServers"],
+  patch: NonNullable<ServerSettingsPatch["mcpServers"]>,
+): ServerSettings["mcpServers"] {
+  return mergeSettingsEntries(
+    current,
+    Object.fromEntries(
+      Object.entries(patch).map(([name, server]) => {
+        const saved = Object.hasOwn(current, name) ? current[name] : undefined;
+        if (server === null || saved === undefined) return [name, server];
+        const { access: _sent, ...sent } = server;
+        return [
+          name,
+          {
+            ...(saved.label === undefined ? {} : { label: saved.label }),
+            ...sent,
+            ...(saved.access === undefined ? {} : { access: saved.access }),
+          },
+        ];
+      }),
+    ),
+  );
+}
+
 // Secret persistence keys tokens by trimmed, lowercased host, so merge on the same key.
 const byHost = (tokens: unknown) =>
   Object.fromEntries(
@@ -680,7 +709,7 @@ export function applyServerSettingsPatch(
     // Each server is replaced whole: deepMerge would mix a stdio and an http
     // transport, or keep a variable the client removed.
     ...(mcpServersPatch !== undefined
-      ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
+      ? { mcpServers: mergeMcpServers(current.mcpServers, mcpServersPatch) }
       : {}),
     ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
     ...(patch.sourceControlWriterModelSelection !== undefined

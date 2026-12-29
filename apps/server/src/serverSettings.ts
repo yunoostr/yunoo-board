@@ -1,5 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  type McpServerAccess,
+  McpServerAccessError,
   type McpServerName,
   type McpServerProjectOverride,
   ModelSelection,
@@ -72,9 +74,12 @@ import {
 import {
   forgetMissingMcpServerSecrets,
   materializeMcpServerSecrets,
+  mcpServerHoldingHidden,
   mcpServerSecretNames,
   planMcpServerSecrets,
   redactMcpServerSecrets,
+  restoreShownMcpServer,
+  withRestoredMcpServers,
 } from "./mcpServerSecrets.ts";
 
 import {
@@ -351,11 +356,35 @@ function setProjectMcpServer(
       ...settings.projectSettingsOverrides,
       [projectId]: {
         ...entry,
-        mcpServers: server === null ? others : { ...others, [name]: server },
+        mcpServers:
+          server === null
+            ? others
+            : { ...others, [name]: restoreShownMcpServer(server, name, entry?.mcpServers) },
       },
     },
   };
 }
+
+const setMcpServerAccess = Effect.fnUntraced(function* (
+  settings: ServerSettings,
+  name: McpServerName,
+  seen: McpServerAccess | undefined,
+  access: McpServerAccess | undefined,
+): Effect.fn.Return<ServerSettings, McpServerAccessError> {
+  const server = Object.hasOwn(settings.mcpServers, name) ? settings.mcpServers[name] : undefined;
+  if (server === undefined) return yield* new McpServerAccessError({ reason: "server-gone" });
+  if (!Equal.equals(server.access, seen)) {
+    return yield* new McpServerAccessError({ reason: "changed" });
+  }
+  const { access: _replaced, ...rest } = server;
+  return {
+    ...settings,
+    mcpServers: {
+      ...settings.mcpServers,
+      [name]: access === undefined ? rest : { ...rest, access },
+    },
+  };
+});
 
 const secretProviderConfigGuards = new Map(
   secretProviderDefinitions.definitions.map((definition) => [
@@ -445,6 +474,16 @@ export class ServerSettingsService extends Context.Service<
       server: McpServerProjectOverride | null,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
+    /**
+     * Who gets an MCP server, undefined for everyone. Refused when the choice saved by then isn't
+     * the one `seen`.
+     */
+    readonly updateMcpServerAccess: (
+      name: McpServerName,
+      seen: McpServerAccess | undefined,
+      access: McpServerAccess | undefined,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError | McpServerAccessError>;
+
     readonly withSettingsSnapshot: <A, E, R>(
       use: (settings: ServerSettings) => Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | ServerSettingsError, R>;
@@ -481,9 +520,9 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
 
-  const updateTestSettings = (
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
-  ): Effect.Effect<ServerSettings, ServerSettingsError> =>
+  const updateTestSettings = <E = never>(
+    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError | E>,
+  ): Effect.Effect<ServerSettings, ServerSettingsError | E> =>
     writeSemaphore.withPermits(1)(
       Ref.get(currentSettingsRef).pipe(
         Effect.flatMap(update),
@@ -516,6 +555,10 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     updateProjectMcpServer: (projectId, name, server) =>
       updateTestSettings((currentSettings) =>
         Effect.succeed(setProjectMcpServer(currentSettings, projectId, name, server)),
+      ),
+    updateMcpServerAccess: (name, seen, access) =>
+      updateTestSettings((currentSettings) =>
+        setMcpServerAccess(currentSettings, name, seen, access),
       ),
     withSettingsSnapshot: (use) =>
       writeSemaphore.withPermits(1)(getSettings.pipe(Effect.flatMap(use))),
@@ -1580,13 +1623,13 @@ const make = Effect.gen(function* () {
     );
   };
 
-  const updateAndPersistSettings = (
+  const updateAndPersistSettings = <E = never>(
     sent: ServerSettingsPatch,
     update: (
       current: ServerSettings,
       patch: ServerSettingsPatch,
-    ) => Effect.Effect<ServerSettings, ServerSettingsError>,
-  ): Effect.Effect<ServerSettings, ServerSettingsError> =>
+    ) => Effect.Effect<ServerSettings, ServerSettingsError | E>,
+  ): Effect.Effect<ServerSettings, ServerSettingsError | E> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const { settings: current, parseFailure } = yield* reloadSettings;
@@ -1597,7 +1640,8 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
-        const patch = withEchoedCleanupRules(managed.applyLocks(current), sent);
+        const shown = managed.applyLocks(current);
+        const patch = withRestoredMcpServers(shown, withEchoedCleanupRules(shown, sent));
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withThreadGroups(
@@ -1609,6 +1653,14 @@ const make = Effect.gen(function* () {
             ),
           ),
         );
+        const holdingHidden = mcpServerHoldingHidden(current, updated);
+        if (holdingHidden !== undefined) {
+          return yield* new ServerSettingsError({
+            settingsPath,
+            operation: "write-hidden-value",
+            mcpServer: holdingHidden,
+          });
+        }
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
         if (vetted._tag === "Locked") {
@@ -1867,6 +1919,8 @@ const make = Effect.gen(function* () {
       updateAndPersistSettings({}, (current) =>
         Effect.succeed(setProjectMcpServer(current, projectId, name, server)),
       ),
+    updateMcpServerAccess: (name, seen, access) =>
+      updateAndPersistSettings({}, (current) => setMcpServerAccess(current, name, seen, access)),
     withSettingsSnapshot,
     get streamChanges() {
       return Stream.fromPubSub(changesPubSub);

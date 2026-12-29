@@ -5,6 +5,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
+  clientRpcRequiredScopes,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProviderDriverKind,
@@ -51,6 +52,16 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsAccounts)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsActions)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsSetAccess)).toBe(AuthSettingsWriteScope);
+  });
+
+  it("asks to change settings and to manage providers to give or try an MCP server", () => {
+    for (const method of [WS_METHODS.mcpServersSetAccess, WS_METHODS.mcpServersTry]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
+      expect(clientRpcRequiredScopes(method, undefined)).toEqual([
+        AuthSettingsWriteScope,
+        AuthProvidersManageScope,
+      ]);
+    }
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {

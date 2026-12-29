@@ -14,6 +14,8 @@ import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import { mcpServerHolder, setMcpServerAccess } from "./mcp/mcpServerAccess.ts";
+import * as McpServerTrial from "./mcp/McpServerTrial.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -1973,6 +1975,7 @@ export const layerWsRpc = (
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+      const mcpServerTrial = yield* McpServerTrial.McpServerTrial;
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
       const threadViewers = yield* ThreadViewers.ThreadViewers;
@@ -3895,6 +3898,12 @@ export const layerWsRpc = (
             Effect.andThen(peerLinkRequests.answer(input)),
           ),
         [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+        [WS_METHODS.mcpServersSetAccess]: (input) =>
+          setMcpServerAccess(input).pipe(
+            Effect.provideService(Bots.Bots, bots),
+            Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
+          ),
+        [WS_METHODS.mcpServersTry]: (input) => mcpServerTrial.run(input),
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =
             input.threadId === undefined
@@ -3935,9 +3944,15 @@ export const layerWsRpc = (
               { concurrency: "unbounded", discard: true },
             );
           }
+          const settings = yield* serverSettings.getSettings;
           const tools = listAgentTools({
-            settings: yield* serverSettings.getSettings,
+            settings,
             projectId,
+            // A new thread has no bot until one is picked, and no server is hidden from it before.
+            holder:
+              thread === undefined
+                ? { kind: "anyone" }
+                : yield* mcpServerHolder(settings, thread, Option.some(bots)),
             overrides: thread?.toolOverrides,
             providers: yield* providerRegistry.getProviders,
             cwd,

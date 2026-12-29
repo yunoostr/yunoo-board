@@ -3,10 +3,12 @@ import * as Schema from "effect/Schema";
 
 import {
   ForwardCompatibleArray,
+  IsoDateTime,
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
@@ -104,9 +106,30 @@ export type McpHttpTransport = typeof McpHttpTransport.Type;
 export const McpServerTransport = Schema.Union([McpStdioTransport, McpHttpTransport]);
 export type McpServerTransport = typeof McpServerTransport.Type;
 
+/**
+ * Who gets a server, once the owner has chosen. Only `mcpServers.setAccess` changes it: a settings
+ * patch keeps the saved one, so a client that doesn't know the field can't reopen a server.
+ */
+export const McpServerAccess = Schema.Struct({
+  /** `since` is the bot's creation date: a bot made again under the same id gets nothing. */
+  bots: Schema.Array(Schema.Struct({ id: BotId, since: IsoDateTime })),
+  /** Whether threads without a bot get it. */
+  withoutBot: Schema.Boolean,
+});
+export type McpServerAccess = typeof McpServerAccess.Type;
+
+const MCP_SERVER_LABEL_MAX_CHARS = 80;
+/** The name the owner gave a server, shown in place of its key. */
+export const McpServerLabel = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(MCP_SERVER_LABEL_MAX_CHARS),
+);
+
 export const McpServerConfig = Schema.Struct({
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   transport: McpServerTransport,
+  label: Schema.optionalKey(McpServerLabel),
+  /** Absent: every bot and every thread without a bot gets it, those still to come included. */
+  access: Schema.optionalKey(McpServerAccess),
 });
 export type McpServerConfig = typeof McpServerConfig.Type;
 
@@ -174,13 +197,6 @@ export function mcpServerVariableRecord(
   return record;
 }
 
-/** What a row shows for a server: its command line or URL, never a secret. */
-export function mcpServerTransportSummary(transport: McpServerTransport): string {
-  return transport.type === "stdio"
-    ? [transport.command, ...transport.args].join(" ")
-    : transport.url;
-}
-
 // ── Listing ──────────────────────────────────────────────────────────
 
 export const AgentToolsListInput = Schema.Struct({
@@ -193,13 +209,15 @@ export type AgentToolsListInput = typeof AgentToolsListInput.Type;
 
 export const AgentToolsMcpServer = Schema.Struct({
   name: McpServerName,
-  /** Its command line or URL, never a secret. */
+  /** The program it runs or its address, with what may hold a secret hidden. */
   summary: Schema.String,
   definedBy: Schema.Literals(["settings", "project"]),
   /** On before the thread's overrides apply. */
   settingsEnabled: Schema.Boolean,
   /** On for the thread's sessions. */
   enabled: Schema.Boolean,
+  /** The owner didn't give it to the thread's bot, or to threads without one: no switch turns it on. */
+  withheld: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentToolsMcpServer = typeof AgentToolsMcpServer.Type;
 
@@ -226,6 +244,77 @@ export class AgentToolsListError extends Schema.TaggedError<AgentToolsListError>
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
+
+// ── Who gets a server, and a try before saving it ────────────────────
+
+export const McpServerSetAccessInput = Schema.Struct({
+  server: McpServerName,
+  /** Null gives it to every bot and every thread, those still to come included. */
+  access: Schema.NullOr(
+    Schema.Struct({
+      /** `since` is the creation date of the bot the owner saw: one made again since is refused. */
+      bots: McpServerAccess.fields.bots,
+      withoutBot: Schema.Boolean,
+    }),
+  ),
+  /** What the owner was looking at; a choice made elsewhere since then is not overwritten. */
+  seen: Schema.NullOr(McpServerAccess),
+});
+export type McpServerSetAccessInput = typeof McpServerSetAccessInput.Type;
+
+export class McpServerAccessError extends Schema.TaggedError<McpServerAccessError>()(
+  "McpServerAccessError",
+  { reason: Schema.Literals(["server-gone", "changed", "bot-gone", "unavailable"]) },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "server-gone":
+        return "This server was removed.";
+      case "changed":
+        return "Who gets this server changed meanwhile. Look at it again, then choose.";
+      case "bot-gone":
+        return "A bot you chose was removed or made again meanwhile. Choose again.";
+      case "unavailable":
+        return "The bots could not be read. Nothing was changed.";
+    }
+  }
+}
+
+export const McpServerTryInput = Schema.Struct({
+  /** The saved server being edited: what the client was shown hidden is taken from it. */
+  server: Schema.optionalKey(McpServerName),
+  transport: McpServerTransport,
+});
+export type McpServerTryInput = typeof McpServerTryInput.Type;
+
+/**
+ * How a try ended. It names no address, command or message of the server's: any of them can hold a
+ * key.
+ */
+export const McpServerTryResult = Schema.Union([
+  Schema.Struct({ outcome: Schema.Literal("answered"), tools: Schema.Int }),
+  /** It answers and offers a sign-in, which comes once the server is added. */
+  Schema.Struct({ outcome: Schema.Literal("sign-in") }),
+  Schema.Struct({
+    outcome: Schema.Literal("failed"),
+    reason: Schema.Literals([
+      "key-missing",
+      "key-refused",
+      /** Something answers, but not an MCP server. */
+      "not-a-server",
+      "unreachable",
+      "timed-out",
+      "command-not-found",
+      "command-stopped",
+      "variable-missing",
+      /** The saved server changed meanwhile, or a hidden part was typed. */
+      "hidden-value",
+    ]),
+    /** For `variable-missing`: the environment's variables the server names and that aren't set. */
+    variables: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+]);
+export type McpServerTryResult = typeof McpServerTryResult.Type;
 
 // ── Servers agents configure themselves ─────────────────────────────
 

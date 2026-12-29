@@ -27,6 +27,10 @@ import {
   AgentToolsList,
   AgentToolsListError,
   AgentToolsListInput,
+  McpServerAccessError,
+  McpServerSetAccessInput,
+  McpServerTryInput,
+  McpServerTryResult,
 } from "./agentTools.ts";
 import {
   McpAppCallToolInput,
@@ -791,6 +795,8 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  mcpServersSetAccess: "mcpServers.setAccess",
+  mcpServersTry: "mcpServers.try",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpsertKeybinding: "server.upsertKeybinding",
@@ -1257,6 +1263,20 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+/** Gives an MCP server to the bots the owner chose, and to threads without one or not. */
+const WsMcpServersSetAccessRpc = Rpc.make(WS_METHODS.mcpServersSetAccess, {
+  payload: McpServerSetAccessInput,
+  success: Schema.Void,
+  error: Schema.Union([McpServerAccessError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Reaches an MCP server once, or runs its command, before it is saved. */
+const WsMcpServersTryRpc = Rpc.make(WS_METHODS.mcpServersTry, {
+  payload: McpServerTryInput,
+  success: McpServerTryResult,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -3728,6 +3748,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsMcpServersSetAccessRpc,
+  WsMcpServersTryRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,

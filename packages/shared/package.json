@@ -240,6 +240,10 @@
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"
     },
+    "./shownMcpServer": {
+      "types": "./src/shownMcpServer.ts",
+      "import": "./src/shownMcpServer.ts"
+    },
     "./agentTools": {
       "types": "./src/agentTools.ts",
       "import": "./src/agentTools.ts"
