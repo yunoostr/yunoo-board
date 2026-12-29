@@ -29,11 +29,9 @@ export type DesignAnswer =
 export type DesignSendOutcome = DesignAnswer | { readonly type: "lost" };
 
 /**
- * Sends one batch until the server says what became of it, for as long as it takes: only the server
- * says that a change is not in the file. It is the very same batch each time, so it is applied once
- * even when it had been received. When someone else changed the element
- * meanwhile, `isOnTop` puts this change over theirs. A deletion never goes on top, nor an undo: it
- * takes back one's own change, not what the person has not seen.
+ * Sends the very same batch until the server answers: it applies it once. Over someone else's change
+ * of the element, it goes on top if `isOnTop`; never a deletion or an undo, which only take back
+ * what the person has seen.
  */
 export async function sendDesignBatch(
   apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
@@ -90,7 +88,7 @@ const REFUSALS = {
  * What was seen when a deletion was asked for includes one's own changes that were still on their
  * way: those saved right after `seen`, with nobody else's in between.
  */
-export function seenWithOwn(seen: number, own: ReadonlySet<number>): number {
+function seenWithOwn(seen: number, own: ReadonlySet<number>): number {
   let revision = seen;
   while (own.has(revision + 1)) revision++;
   return revision;

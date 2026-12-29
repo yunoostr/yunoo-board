@@ -23,8 +23,16 @@ export function DesignColorPicker({
   ...change
 }: ColorChange & { readonly color: string | null; readonly disabled: boolean }) {
   const gt = useGT();
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Closed in the middle of a drag, nothing of it stays on the drawing.
+        if (!next) change.onPreview(null);
+      }}
+    >
       <PopoverTrigger
         disabled={disabled}
         render={
@@ -42,7 +50,7 @@ export function DesignColorPicker({
         )}
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="start" sideOffset={8} padding="none">
-        <ColorPanel color={color ?? "#d4d4d4"} {...change} />
+        <ColorPanel color={color ?? "#d4d4d4"} isClosing={!open} {...change} />
       </PopoverPopup>
     </Popover>
   );
@@ -50,10 +58,13 @@ export function DesignColorPicker({
 
 function ColorPanel({
   color,
+  isClosing,
   onPreview,
   onCommit,
 }: ColorChange & {
   readonly color: string;
+  /** Still there while it fades out, with a drag that may go on. */
+  readonly isClosing: boolean;
 }) {
   const gt = useGT();
   const [hsv, setHsv] = useState(() => hexToHsv(opaque(color)));
@@ -67,6 +78,7 @@ function ColorPanel({
   /** Chosen and not sent yet. */
   const latest = useRef<string | null>(null);
   const change = (next: HsvColor) => {
+    if (isClosing) return;
     setHsv(next);
     latest.current = hsvToHex(next.h, next.s, next.v) + color.slice(7);
     onPreview(latest.current);
@@ -74,16 +86,16 @@ function ColorPanel({
   const commit = () => {
     const last = latest.current;
     latest.current = null;
-    if (last !== null) onCommit(last);
+    if (last !== null && !isClosing) onCommit(last);
   };
   const giveUp = useEffectEvent(() => {
     if (latest.current !== null) onPreview(null);
   });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- closed in the middle of a drag, nothing is left of it on the drawing
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the only sign that the whole panel went away in the middle of a drag
   useEffect(() => () => giveUp(), []);
   const label = gt`Color`;
   return (
-    <div className="w-56" onKeyUp={commit} onBlur={commit}>
+    <div className="w-56" onKeyUp={commit}>
       <ColorSaturationValuePlane
         label={label}
         value={hsv}

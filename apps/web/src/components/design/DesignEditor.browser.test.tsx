@@ -397,4 +397,13 @@ it("shows a color under a drag and sends it once, when it ends", async () => {
   expect(sent.mock.calls).toEqual([
     [update("left", { fills: { base: { order: "a0", kind: "solid", color: "#ff0000" } } })],
   ]);
+
+  // Escape closes the colors and gives up the one that was being looked for.
+  point("pointerdown", width / 2);
+  await expect.poll(background).not.toBe(before);
+  await userEvent.keyboard("{Escape}");
+  point("pointermove", width / 3);
+  point("pointerup", width / 3);
+  await expect.poll(background).toBe(before);
+  expect(sent).toHaveBeenCalledOnce();
 });
