@@ -31,14 +31,14 @@ function scriptedHistory(snapshots: ReadonlyArray<CitedThreadSnapshot | null>) {
 }
 
 const notLoaded = {
-  message: null,
+  found: false,
   hasMoreHistory: true,
   deferredTurnFolds: 0,
 } satisfies CitedThreadSnapshot;
 
 describe("loadCitedHistory", () => {
   it("pages history toward a response outside the loaded window", async () => {
-    const history = scriptedHistory([notLoaded, notLoaded, { ...notLoaded, message: "assistant" }]);
+    const history = scriptedHistory([notLoaded, notLoaded, { ...notLoaded, found: true }]);
     await expect(history.run()).resolves.toEqual({ _tag: "found" });
     expect(history.loads).toBe(2);
   });
@@ -102,7 +102,7 @@ describe("loadCitedHistory", () => {
     const history = scriptedHistory([{ ...notLoaded, deferredTurnFolds: 3 }]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
-      title: "Could not load the cited response",
+      title: "Could not load the cited message",
     });
     expect(history.loads).toBe(20);
   });
@@ -111,7 +111,7 @@ describe("loadCitedHistory", () => {
     const history = scriptedHistory([notLoaded, { ...notLoaded, hasMoreHistory: false }]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
-      title: "The cited response is unavailable",
+      title: "The cited message is unavailable",
     });
   });
 });
@@ -164,14 +164,14 @@ describe("citedThreadSnapshot", () => {
         status: "live",
         thread: threadWithAnchor(true),
       }),
-    ).toEqual({ message: null, hasMoreHistory: true, deferredTurnFolds: 1 });
+    ).toEqual({ found: false, hasMoreHistory: true, deferredTurnFolds: 1 });
     expect(
       citedThreadSnapshot({
         ...unloaded,
         status: "live",
         thread: threadWithAnchor(false),
       }),
-    ).toEqual({ message: null, hasMoreHistory: false, deferredTurnFolds: 0 });
+    ).toEqual({ found: false, hasMoreHistory: false, deferredTurnFolds: 0 });
   });
 });
 
@@ -212,6 +212,16 @@ describe("resolveCitationPhase", () => {
 
   it("expands the turn that folds the cited response", () => {
     expect(phase({ entries: [entry] })).toEqual({ _tag: "expanding" });
+  });
+
+  it("leads to one of your own messages too", () => {
+    const own: TimelineEntry = { ...entry, message: { ...entry.message, role: "user" } };
+    expect(
+      phase({ entries: [own], rows: [{ ...row, message: own.message } as MessagesTimelineRow] }),
+    ).toEqual({
+      _tag: "ready",
+      rowId: "cited-row",
+    });
   });
 
   it("is ready once the cited response has a row, even before paging settles", () => {

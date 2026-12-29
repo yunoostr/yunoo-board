@@ -14,6 +14,8 @@ import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import { mcpServerHolder, setMcpServerAccess } from "./mcp/mcpServerAccess.ts";
+import * as McpServerTrial from "./mcp/McpServerTrial.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -143,6 +145,7 @@ import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
+import * as AppTroubles from "./composio/AppTroubles.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
@@ -1218,7 +1221,7 @@ const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 // RpcGroup.toLayer derives each handler's requirements by scanning every RPC in
 // the group, so its type cost grows with handlers × RPCs. Near 200 methods that
 // crosses TypeScript's instantiation limit and the layer's requirements degrade to
-// `any`, so the handlers are registered as two disjoint, smaller groups.
+// `any`, so the handlers are registered as three disjoint, smaller groups.
 type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
 const SPLIT_WS_RPC_PREFIXES = [
   "server",
@@ -1227,21 +1230,35 @@ const SPLIT_WS_RPC_PREFIXES = [
   "issueTrackers",
   "provider",
   "orchestration",
+] as const;
+const BOT_WS_RPC_PREFIXES = [
   "bots",
+  "automations",
   "workflows",
   "apps",
   "composio",
+  "mcpApps",
+  "mcpGateway",
+  "mcpServers",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
+type BotWsRpc = Extract<
+  ServerWsRpc,
+  { readonly _tag: `${(typeof BOT_WS_RPC_PREFIXES)[number]}.${string}` }
+>;
+type OtherWsRpc = Exclude<ServerWsRpc, SplitWsRpc | BotWsRpc>;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+const isBotWsRpc = (rpc: ServerWsRpc): rpc is BotWsRpc =>
+  BOT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is OtherWsRpc =>
+  !isSplitWsRpc(rpc) && !isBotWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const BotWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isBotWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: PairingGrantStore.BootstrapCredentialChange | SessionStore.SessionCredentialChange,
@@ -1976,6 +1993,7 @@ export const layerWsRpc = (
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+      const mcpServerTrial = yield* McpServerTrial.McpServerTrial;
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
       const threadViewers = yield* ThreadViewers.ThreadViewers;
@@ -2001,6 +2019,7 @@ export const layerWsRpc = (
       const atelierApps = yield* AtelierApps.AtelierApps;
       const appCalls = yield* AppCalls.AppCalls;
       const appSignIns = yield* AppSignIns.AppSignIns;
+      const appTroubles = yield* AppTroubles.AppTroubles;
       const composioConnection = yield* ComposioConnection.ComposioConnection;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
@@ -3345,6 +3364,8 @@ export const layerWsRpc = (
         [WS_METHODS.appsStatus]: () => appCalls.status,
         [WS_METHODS.appsCut]: () => appCalls.cut,
         [WS_METHODS.appsRestore]: () => appCalls.restore,
+        [WS_METHODS.appsTroubles]: () => appTroubles.all,
+        [WS_METHODS.appsDismissPause]: ({ at }) => appTroubles.dismissPause(at),
         [WS_METHODS.appsSignIns]: () => appSignIns.all,
         [WS_METHODS.appsSignIn]: (input) => appSignIns.start(input),
         [WS_METHODS.appsCancelSignIn]: ({ id }) => appSignIns.cancel(id),
@@ -3913,6 +3934,12 @@ export const layerWsRpc = (
             Effect.andThen(peerLinkRequests.answer(input)),
           ),
         [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+        [WS_METHODS.mcpServersSetAccess]: (input) =>
+          setMcpServerAccess(input).pipe(
+            Effect.provideService(Bots.Bots, bots),
+            Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
+          ),
+        [WS_METHODS.mcpServersTry]: (input) => mcpServerTrial.run(input),
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =
             input.threadId === undefined
@@ -3953,9 +3980,15 @@ export const layerWsRpc = (
               { concurrency: "unbounded", discard: true },
             );
           }
+          const settings = yield* serverSettings.getSettings;
           const tools = listAgentTools({
-            settings: yield* serverSettings.getSettings,
+            settings,
             projectId,
+            // A new thread has no bot until one is picked, and no server is hidden from it before.
+            holder:
+              thread === undefined
+                ? { kind: "anyone" }
+                : yield* mcpServerHolder(settings, thread, Option.some(bots)),
             overrides: thread?.toolOverrides,
             providers: yield* providerRegistry.getProviders,
             cwd,
@@ -5017,10 +5050,11 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
-      return Context.merge(
+      const botHandlers: Pick<typeof handlers, BotWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
+      return Context.mergeAll(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+        yield* BotWsRpcGroup.toHandlers(botHandlers),
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),

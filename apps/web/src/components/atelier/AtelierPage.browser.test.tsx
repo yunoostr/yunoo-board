@@ -1,5 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
 import {
+  type AppAccount,
   type AppAccounts,
   type AppsCatalog,
   AuthProvidersManageScope,
@@ -17,6 +18,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { AtelierPage, type AtelierSearch } from "./AtelierPage";
+import type { AtelierServer } from "./servers/useAtelierServers";
 
 const here = EnvironmentId.make("here");
 const lea = BotId.make("lea");
@@ -29,6 +31,11 @@ const state = vi.hoisted(() => ({
   managesKey: true,
   accounts: { accounts: [] } as unknown,
   catalog: { apps: [] } as unknown,
+  /** The servers added by hand. */
+  byHand: [] as Array<unknown>,
+  canAdd: true,
+  /** Since when every app is cut; null on a server that cannot cut them. */
+  cutAt: null as string | null,
   server: 0,
   /** What was asked of the server, in order. */
   asked: [] as Array<string>,
@@ -41,13 +48,35 @@ const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
   const atom = Atom.family((_server: number) =>
     Atom.make(() => {
       state.asked.push(name);
-      return AsyncResult.success(data());
+      const answer = data();
+      return answer === null ? AsyncResult.initial(true) : AsyncResult.success(answer);
     }),
   );
   return (() => atom(state.server)) as never;
 });
 
-const bot = { id: lea, name: "Lea", skills: [], picture: { kind: "face" } } as unknown as Bot;
+const since = "2026-12-04T09:00:00.000Z";
+const byHand = (
+  name: string,
+  { access, ...status }: Partial<AtelierServer["config"] & AtelierServer["status"]> = {},
+) =>
+  ({
+    name: name.toLowerCase().replace(" ", "-"),
+    label: name,
+    config: {
+      enabled: true,
+      transport: { type: "http", url: "https://mcp.example/•••", headers: [] },
+      ...(access === undefined ? {} : { access }),
+    },
+    status: { name, summary: "", signIn: "no-sign-in", ...status },
+  }) as unknown as AtelierServer;
+const bot = {
+  id: lea,
+  name: "Lea",
+  createdAt: since,
+  skills: [],
+  picture: { kind: "face" },
+} as unknown as Bot;
 const skill = {
   name: "write-release",
   description: "Writes the release notes",
@@ -60,8 +89,17 @@ vi.mock(import("./AtelierEnvironment"), async (original) => ({
   ...(await original()),
   useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
 }));
+vi.mock(import("./servers/useAtelierServers"), async (original) => ({
+  ...(await original()),
+  useAtelierServers: ((environmentId: EnvironmentId | null) => ({
+    servers: environmentId === null ? [] : state.byHand,
+    configs: {},
+    canAdd: environmentId !== null && state.canAdd,
+  })) as never,
+}));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
+  useEnvironmentSessionAnswered: () => true,
   useEnvironmentScope: (_, scope) =>
     state.isOwner && (scope !== AuthProvidersManageScope || state.managesKey),
 }));
@@ -95,7 +133,9 @@ vi.mock(import("~/state/entities"), async (original) => ({
       [
         here,
         {
-          environment: { capabilities: state.capable ? { apps: true } : {} },
+          environment: {
+            capabilities: state.capable ? { apps: true, appHistory: state.cutAt !== null } : {},
+          },
           settings: { appsEnabled: state.enabled },
         },
       ],
@@ -127,6 +167,8 @@ vi.mock(import("~/state/apps"), async () => ({
   appEnvironment: {
     catalog: await answers("catalog", () => state.catalog),
     accounts: await answers("accounts", () => state.accounts),
+    status: await answers("status", () => ({ cutAt: state.cutAt })),
+    restore: { label: "restore" },
   } as never,
 }));
 vi.mock(import("~/state/issueTrackers"), async () => ({
@@ -164,6 +206,9 @@ const open = (changes: Partial<typeof state>, at = "/atelier") => {
       managesKey: true,
       accounts: { accounts: [] } satisfies AppAccounts,
       catalog: { apps: [] } satisfies AppsCatalog,
+      byHand: [],
+      canAdd: true,
+      cutAt: null,
       server: state.server + 1,
       asked: [],
     },
@@ -240,6 +285,78 @@ it("shows what is connected and searches a catalog of thousands", async () => {
   await expect.element(screen.getByText("needs your own Aviary app")).toBeVisible();
   // Typing never asks the server again.
   expect(state.asked.filter((each) => each === "catalog")).toHaveLength(1);
+});
+
+const connected = (id: string, app: string): AppAccount => ({
+  id,
+  app,
+  status: "connected",
+  label: null,
+  connectedAt: "2026-12-04T09:00:00.000Z",
+  bots: [{ id: lea, access: "read" }],
+});
+
+it.each([
+  [
+    "its plan is used up",
+    { pausedAt: "2026-12-21T09:00:00.000Z" },
+    /plan has no calls left.*: Gmail and Slack\./,
+    { role: "link", name: "See my plan" },
+  ],
+  [
+    "its key is refused",
+    { problem: "rejected-key" },
+    /no longer accepts your key.*: Gmail and Slack\./,
+    { role: "button", name: "Put the key back" },
+  ],
+] as const)(
+  "says once which apps are paused when %s, narrow and wide",
+  async (_, why, text, way) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.viewport(width, height);
+      await using screen = await open({
+        accounts: {
+          accounts: [
+            connected("a1", "gmail"),
+            connected("a2", "slack"),
+            { ...connected("a3", "hubspot"), status: "expired" },
+          ],
+          ...why,
+        } satisfies AppAccounts,
+      });
+      await expect.element(screen.getByText(text)).toBeVisible();
+      await expect.element(screen.getByRole(way.role, { name: way.name })).toBeVisible();
+      expect(screen.getByText("Paused", { exact: true }).elements()).toHaveLength(2);
+      // Signing in again is still to do; Linear does not go through Composio.
+      await expect.element(screen.getByText("Connection expired")).toBeVisible();
+      await expect.element(screen.getByText("All bots")).toBeVisible();
+      await expect
+        .element(screen.getByText("Composio does not accept your key"))
+        .not.toBeInTheDocument();
+    }
+  },
+);
+
+it.each([
+  ["its plan is used up", { pausedAt: "2026-12-21T09:00:00.000Z" }, /plan has no calls left/],
+  ["its key is refused", { problem: "rejected-key" }, /no longer accepts your key/],
+] as const)("says that every app is cut, and the way back, when %s too", async (_, why, text) => {
+  await using screen = await open({
+    accounts: { accounts: [connected("a1", "gmail")], ...why } satisfies AppAccounts,
+    cutAt: "2026-12-21T09:00:00.000Z",
+  });
+  await expect.element(screen.getByText(text)).toBeVisible();
+  await expect.element(screen.getByText(/Composio have been cut since/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+});
+
+it("shows nothing that the person's apps would push down once they are read", async () => {
+  await using screen = await open({ accounts: null });
+  await expect.element(screen.getByText("Reading your apps…")).toBeVisible();
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
 });
 
 it("offers to connect Composio in one line, without asking for its catalog", async () => {
@@ -322,4 +439,93 @@ it("shows what to connect for one bot when no other app is connected", async () 
   await using screen = await open({}, "/atelier?bot=lea&tab=apps");
   await expect.element(screen.getByText("Popular apps")).toBeVisible();
   await expect.element(screen.getByText("The other apps")).not.toBeInTheDocument();
+});
+
+it("shows the servers added by hand among the apps, and says which one does not answer", async () => {
+  const forLea = { bots: [{ id: lea, since }], withoutBot: false };
+  const forNobody = { bots: [], withoutBot: false };
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base", { access: forLea }),
+        byHand("Old tracker", { signIn: "unreachable" }),
+        byHand("Spare parts", { access: forNobody }),
+      ],
+    },
+    "/atelier?tab=apps",
+  );
+  const row = (name: string) =>
+    screen.getByRole("button", { name, exact: true }).element().closest("li")?.textContent;
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+  expect(row("Customer base")).toContain("Added by hand");
+  await expect.element(screen.getByRole("img", { name: "Bots: Lea" })).toBeVisible();
+  expect(row("Old tracker")).toMatch(/Does not answer.*All bots/);
+  expect(row("Spare parts")).toContain("No bot");
+  const search = screen.getByRole("searchbox");
+  await userEvent.type(search, "cust");
+  await expect.element(screen.getByText("Old tracker")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+});
+
+it.each([
+  ["reconnect=true", ["Old tracker"]],
+  ["show=unused", ["Spare parts"]],
+  ["show=given", ["Customer base", "Old tracker"]],
+])("filters the servers added by hand with %s", async (filter, names) => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        byHand("Old tracker", { signIn: "signed-out" }),
+        byHand("Spare parts", { access: { bots: [], withoutBot: true } }),
+      ],
+    },
+    `/atelier?tab=apps&${filter}`,
+  );
+  await expect.element(screen.getByText(names[0]!)).toBeVisible();
+  const shown = ["Customer base", "Old tracker", "Spare parts"].filter(
+    (name) => screen.getByText(name).elements().length > 0,
+  );
+  expect(shown).toEqual(names);
+});
+
+it("splits the servers added by hand between those a bot has and the others", async () => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        // Lea was deleted and made again since: it is another bot.
+        byHand("Old tracker", {
+          access: { bots: [{ id: lea, since: "2025-01-01T00:00:00.000Z" }], withoutBot: true },
+        }),
+      ],
+    },
+    "/atelier?bot=lea&tab=apps",
+  );
+  const block = (title: string) =>
+    screen.getByRole("heading", { name: title }).element().closest("section")?.textContent;
+  await expect.element(screen.getByRole("heading", { name: "The other apps" })).toBeVisible();
+  expect(block("Their apps")).toContain("Customer base");
+  expect(block("The other apps")).toContain("Old tracker");
+});
+
+it("opens the form from the Add menu, for whoever may add a server", async () => {
+  await using screen = await open({});
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Connect an app" })).toBeVisible();
+  await userEvent.click(page.getByRole("menuitem", { name: "Add a server by hand" }));
+  await expect.element(page.getByRole("dialog", { name: "Add a server by hand" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["this device may not add one", { canAdd: false }, 1],
+  ["the Atelier has no apps", { enabled: false }, 0],
+])("does not offer to add a server when %s", async (_, changes, apps) => {
+  await using screen = await open(changes);
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Import a folder" })).toBeVisible();
+  expect(page.getByRole("menuitem", { name: "Connect an app" }).elements()).toHaveLength(apps);
+  expect(page.getByRole("menuitem", { name: "Add a server by hand" }).elements()).toHaveLength(0);
 });

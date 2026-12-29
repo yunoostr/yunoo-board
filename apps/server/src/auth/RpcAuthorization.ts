@@ -105,6 +105,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   // Other agents' configs can name private URLs and commands; only someone who manages agents sees them.
   [WS_METHODS.toolsAgentMcpServers]: AuthProvidersManageScope,
+  // `clientRpcRequiredScopes` asks for the providers permission too.
+  [WS_METHODS.mcpServersSetAccess]: AuthSettingsWriteScope,
+  [WS_METHODS.mcpServersTry]: AuthSettingsWriteScope,
   [WS_METHODS.peerLinksList]: AuthAccessReadScope,
   // Names only, so a client that reads threads can open a linked environment's.
   [WS_METHODS.peerLinksNames]: AuthOrchestrationReadScope,
@@ -159,6 +162,7 @@ export const RPC_REQUIRED_SCOPES = {
   // It holds the words bots looked for.
   [WS_METHODS.appsHistory]: AuthSettingsWriteScope,
   [WS_METHODS.appsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.appsTroubles]: AuthOrchestrationReadScope,
   [WS_METHODS.appsOwnApp]: AuthProvidersManageScope,
   // Holds the links that connect an account to this server.
   [WS_METHODS.appsSignIns]: AuthProvidersManageScope,

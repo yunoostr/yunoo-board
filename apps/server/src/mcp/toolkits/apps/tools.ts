@@ -54,6 +54,8 @@ const AppsToolsTool = Tool.make("apps_tools", {
         parameters: Schema.Json,
       }),
     ),
+    /** What does not work for now, and what to do about it. */
+    note: Schema.optionalKey(Schema.String),
   }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",

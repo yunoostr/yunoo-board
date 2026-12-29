@@ -8,7 +8,6 @@ import {
   type McpServerTransport,
   type McpServerName,
   type ServerSettings as ServerSettingsValue,
-  mcpServerTransportSummary,
   mcpServerVariableRecord,
   ProviderMcpSignInError,
   type ResolvedMcpServer,
@@ -20,6 +19,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -29,6 +29,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import * as Bots from "../bots/Bots.ts";
 import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpServerIcons from "../mcp/McpServerIcons.ts";
@@ -40,8 +41,10 @@ import { gatewayCandidate, gatewayStillAllows } from "../mcp/mcpGatewayPolicy.ts
 import { readLoginShellVariables } from "../os-jank.ts";
 import * as McpSignInNotices from "../mcp/McpSignInNotices.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { restoreShownMcpServer } from "../mcpServerSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { parseCredentialDestination } from "../mcp/mcpUpstreamDestination.ts";
+import { mcpServerHolder, type McpServerThread } from "../mcp/mcpServerAccess.ts";
 import { resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -135,6 +138,11 @@ const make = Effect.gen(function* () {
     );
   });
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const bots = yield* Bots.Bots;
+  const holderOf = (current: ServerSettingsValue, thread: McpServerThread | null) =>
+    thread === null
+      ? Effect.succeed({ kind: "unknown" } as const)
+      : mcpServerHolder(current, thread, Option.some(bots));
   const notices = yield* McpSignInNotices.McpSignInNotices;
   /** A sign-in turns the server's notice back on, so a later lapse in it is announced again. */
   const restoreNotice = (server: string) =>
@@ -195,14 +203,15 @@ const make = Effect.gen(function* () {
     ]).pipe(Effect.option);
     if (Option.isNone(read)) return undefined;
     const [current, thread] = read.value;
+    const holder = yield* holderOf(current, thread);
     // A route was recorded when the session was prepared; the server must still be configured the
     // same way now. One added since isn't routed yet: signed in, its session reopens with it.
     // Configured differently since, the route gives way to the server as it is now.
     const candidate =
-      routed !== undefined && gatewayStillAllows(current, thread, routed)
+      routed !== undefined && gatewayStillAllows(current, thread, holder, routed)
         ? routed
-        : gatewayCandidate(current, thread, input.server);
-    if (candidate === undefined || !gatewayStillAllows(current, thread, candidate)) {
+        : gatewayCandidate(current, thread, holder, input.server);
+    if (candidate === undefined || !gatewayStillAllows(current, thread, holder, candidate)) {
       return undefined;
     }
     const [server] = routed === candidate ? [candidate] : yield* expanded([candidate]);
@@ -375,7 +384,8 @@ const make = Effect.gen(function* () {
         settings.value.getSettings,
         projections.getThreadShell(input.threadId),
       ]);
-      return gatewayStillAllows(current, thread, routed);
+      const holder = yield* holderOf(current, thread);
+      return gatewayStillAllows(current, thread, holder, routed);
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),
   );
@@ -445,7 +455,7 @@ const make = Effect.gen(function* () {
     const current = yield* settings.value.getSettings;
     // Every configured server, switched off ones included, so a sign-in they hold can go.
     const switchedOn = new Set(
-      resolveAgentTools(current, null).servers.map((server) => server.name),
+      resolveAgentTools(current, null, { kind: "anyone" }).servers.map((server) => server.name),
     );
     const saved = Object.entries(current.mcpServers)
       .map(([name, config]) => ({ name, transport: config.transport }))
@@ -453,7 +463,7 @@ const make = Effect.gen(function* () {
     const servers = yield* expanded(saved);
     // Summaries come from the saved config: an expanded one can hold a variable's secret value.
     const summaries = new Map(
-      saved.map((server) => [server.name, mcpServerTransportSummary(server.transport)] as const),
+      saved.map((server) => [server.name, mcpServerSummary(server.transport)] as const),
     );
     return { enabled: current.mcpGatewayEnabled, servers, switchedOn, summaries };
   });
@@ -545,7 +555,9 @@ const make = Effect.gen(function* () {
                   // Too slow to answer reads the same as no answer.
                   Effect.map(Option.getOrElse(() => "unreachable" as const)),
                 );
-          const icon = yield* iconOf(server, holds);
+          // Its sign-in says nothing of whether it still answers.
+          const silent = holds && Option.isSome(oauth) && !(yield* oauth.value.answers(server));
+          const icon = yield* iconOf(server, holds && !silent);
           // The icon's token refresh can find the grant revoked and drop it.
           const stillHolds =
             holds && Option.isSome(oauth) ? yield* oauth.value.holdsToken(server) : holds;
@@ -554,6 +566,7 @@ const make = Effect.gen(function* () {
             summary: summaries.get(server.name) ?? "",
             ...(icon === undefined ? {} : { icon }),
             ...(unavailable === undefined ? {} : { unavailable }),
+            ...(silent ? { silent } : {}),
             signIn:
               signIn === "signedIn" && stillHolds
                 ? ("signed-in" as const)
@@ -778,7 +791,8 @@ const make = Effect.gen(function* () {
     ]).pipe(Effect.option);
     if (Option.isNone(read)) return;
     const [current, thread] = read.value;
-    const candidate = gatewayCandidate(current, thread, input.name);
+    const holder = yield* holderOf(current, thread);
+    const candidate = gatewayCandidate(current, thread, holder, input.name);
     if (candidate?.transport.type !== "http" || candidate.transport.url !== after.url) return;
     const [server] = yield* expanded([candidate]);
     if (
@@ -806,19 +820,24 @@ const make = Effect.gen(function* () {
     const previous = Object.hasOwn(current.mcpServers, input.name)
       ? current.mcpServers[input.name]
       : undefined;
-    yield* beforeServerSaved({ current, name: input.name, previous, next: input.config });
+    // An agent that read the server saw part of its address hidden, and sends that back unchanged.
+    const next =
+      input.config === null
+        ? null
+        : restoreShownMcpServer(input.config, input.name, current.mcpServers);
+    yield* beforeServerSaved({ current, name: input.name, previous, next });
     // Once the save commits, its cleanup must run: cancelled in between, an old address's grant
     // would outlive the server it belonged to.
     return yield* Effect.gen(function* () {
       const saved = yield* settings.value.updateSettings({
-        mcpServers: { [input.name]: input.config },
+        mcpServers: { [input.name]: next },
       });
       yield* serverSaved({
         current,
         threadId: input.threadId,
         name: input.name,
         previous,
-        next: input.config,
+        next,
       });
       return saved;
     }).pipe(Effect.uninterruptible);
