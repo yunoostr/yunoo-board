@@ -1,16 +1,4 @@
 {
-  "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
-  "f69af1154a023063": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting: it will be dropped and will never go."],
-        "other": [["count"], " starts are waiting: they will be dropped and will never go."]
-      }
-    ]
-  ],
-  "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "58340a699c9ec941": "Side chat",
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread on ", ["machine"]],
@@ -482,39 +470,6 @@
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
   ],
-  "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
-  "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
-  "5910e3d8b2c6c044": [
-    ["machine"],
-    " could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions."
-  ],
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " could not be reached for more than 7 days in all, and this step may still be running there."
-  ],
-  "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
-  "358b0e4fc863e253": [
-    "Look on ",
-    ["machine"],
-    " before you resume. Resuming then waits for ",
-    ["machine"],
-    " again."
-  ],
-  "ec3dfc92e5d64016": [
-    "The thread of this step is no longer on ",
-    ["machine"],
-    ", so it cannot go on there."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "The thread of this step on ",
-    ["machine"],
-    " has had another turn since the restart, so Yunoo added nothing to it."
-  ],
-  "1a69931315a84b87": [
-    "Look on ",
-    ["machine"],
-    " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
-  ],
   "62a330c41214d814": [
     "This step may still be running on ",
     ["machine"],
@@ -574,14 +529,13 @@
   "db288a3e41ae5691": "Meanwhile, new runs wait.",
   "519787a8f6955151": "Meanwhile, new starts are skipped.",
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
-  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
   "677848cdaca8362a": "Your answer was not taken: this run cannot go on, because the version of the automation it follows cannot run. If the Yunoo it runs on is not up to date, update it first: that may be enough. Otherwise, open the run to stop it.",
   "7de68f22c8dcc0b9": "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
   "567efb954f9823af": "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
-  "10256428c985af64": "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
+  "1560a58bf4798312": "This run is paused: your answer is kept, and the run goes on once it is resumed too.",
   "87920397c2e5ad86": "cut off",
   "bc846861972cf58a": "goes on once resumed",
-  "1560a58bf4798312": "This run is paused: your answer is kept, and the run goes on once it is resumed too.",
+  "10256428c985af64": "The version this run follows could not be loaded for a while, and the run was cut off. It does not go on by itself. If you resume it, it goes on from where it was, and a step that was cut off is done again from its beginning. You can also stop it.",
   "1d4e445866a39eca": ["Another answer to “", ["title"], "” was already taken, so yours was not."],
   "23eaf78cac5dfe48": [
     "The question “",
@@ -589,7 +543,6 @@
     "” is closed now, and your answer was not taken."
   ],
   "5981ef597085937e": "What stopped this run could not be read yet. Read it before you resume.",
-  "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
   "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
   "714fc58594f960e9": [["seconds"], "s"],
@@ -2773,7 +2726,6 @@
     ["host"],
     " to connect."
   ],
-  "c168c9fffdde7ad8": "The environment could not authorize the connection.",
   "061db4286660c980": "This device is offline",
   "74d8573a8543fd2f": [["host"], " runs an older Yunoo"],
   "1264a8595d7f54c0": "This device's clock is off",
@@ -2847,8 +2799,6 @@
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
-  "4e35f20768655e8d": "The environment session has expired.",
-  "3db2fe8775c0c11c": "The environment session was revoked.",
   "543230cd5c955ce8": [
     "This address now runs a different Yunoo install (",
     ["actual"],
@@ -2857,10 +2807,13 @@
     "). Remove this connection and add it again."
   ],
   "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
   "6a7eefcdebd51956": "The environment credential is invalid.",
   "0a923bdf389555ac": "The environment credential does not grant the required access.",
   "b554ce38015db36b": "The environment rejected the authentication request.",
   "db50d2b507e02eee": "The environment endpoint could not be found.",
+  "c168c9fffdde7ad8": "The environment could not authorize the connection.",
   "306dc7a7b3d1ea18": [["host"], " froze for ", ["seconds"], "s"],
   "3fefb8cc98706b0e": [
     "Its CPU is overloaded (load ",
@@ -2939,7 +2892,6 @@
   "f1b60a28c714227b": "This browser cannot decode the Android stream (WebCodecs unavailable).",
   "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
-  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
@@ -3014,91 +2966,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
-  "f09ecd9d47a3b76d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " automation is on: ", ["names"], "."],
-        "other": [["count"], " automations are on: ", ["names"], "."]
-      }
-    ]
-  ],
-  "c8c7050b6188103e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " unfinished run goes on where it stopped."],
-        "other": [["count"], " unfinished runs go on where they stopped."]
-      }
-    ]
-  ],
-  "c0f898acf983d423": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " run has stopped before the end: it goes on once you resume it, or at its next try."
-        ],
-        "other": [
-          ["count"],
-          " runs have stopped before the end: each goes on once you resume it, or at its next try."
-        ]
-      }
-    ]
-  ],
-  "d722e7bb313b50e1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start that was waiting its turn goes ahead."],
-        "other": [["count"], " starts that were waiting their turn go ahead."]
-      }
-    ]
-  ],
-  "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
-  "c5b67ae64402c3c5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " automation is on, scheduled tasks included. It starts nothing more until you turn it back on."
-        ],
-        "other": [
-          ["count"],
-          " automations are on, scheduled tasks included. They start nothing more until you turn them back on."
-        ]
-      }
-    ]
-  ],
-  "8a6efbee074f53c3": "No run is under way.",
-  "a4cd04485ad38923": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " run is under way: it goes to its end."],
-        "other": [["count"], " runs are under way: they go to their end."]
-      }
-    ]
-  ],
-  "d44d753cf15ff43e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start that waits its turn is dropped."],
-        "other": [["count"], " starts that wait their turn are dropped."]
-      }
-    ]
-  ],
-  "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Agent tools",
@@ -3404,95 +3271,9 @@
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
   "21827046383a713a": "Could not start",
   "b4d05a8f69b520c7": "Out of the queue",
-  "7fe5aba70155eded": "Done",
-  "96dbf65ec6b89f1e": "Queued",
-  "5dd2b6fc2ff87e3f": "It will not start by itself.",
-  "1bdda3557e6beae6": "It will not start by itself: it is archived.",
-  "b6413f018e34bc0b": "It will not start by itself: it is settled.",
-  "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
-  "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
-  "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
-  "503ca4f9310e3a9c": [
-    "It will not start by itself: the pull request of “",
-    ["title"],
-    "” was closed without being merged."
-  ],
-  "3252d3d6c1c37fea": ["It will not start by itself: “", ["title"], "” is out of the queue."],
-  "3c191e6656eed394": "It starts by itself as soon as a place is free.",
-  "b03b7f3c48fc1faa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["It waits for a place: ", ["name"], " already works on ", ["count"], " thread."],
-        "other": ["It waits for a place: ", ["name"], " already works on ", ["count"], " threads."]
-      }
-    ]
-  ],
-  "d9c283284cecdf6e": "It starts by itself.",
-  "998820b1e263786a": ["It starts by itself after these ", ["count"], " threads."],
-  "819c73af4bf26c6c": [
-    "It starts by itself once these ",
-    ["count"],
-    " threads are done: pull request merged or, without one, thread settled."
-  ],
-  "47b0970bc42e7973": ["It starts by itself after “", ["title"], "”."],
-  "b9eb994f8b8859d1": ["It starts by itself once you settle “", ["title"], "”."],
-  "9ac87c6afc757492": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["It starts by itself once the pull request of “", ["title"], "” is merged."],
-        "other": ["It starts by itself once the pull requests of “", ["title"], "” are merged."]
-      }
-    ]
-  ],
-  "e76a49b86c75799f": "Failed",
-  "1f42f237d92f5e2c": "Deleted",
-  "fc0d41e9fa5039e8": "Pull request closed",
-  "e7381988a698b3e9": "Your turn",
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
-  "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
   "bc5b3e98befaf0e5": ["Environment ", ["environmentId"], " is offline."],
   "a73d2c3ed489108b": ["Environment ", ["environmentId"], " is blocked."],
   "c1600e511e771dce": ["Environment ", ["environmentId"], " is not connected."],
-  "f9f3f5a213e56730": "Never",
-  "999562c318a5feab": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " day"],
-        "other": [["count"], " days"]
-      }
-    ]
-  ],
-  "027ca1f14774361b": "Delete settled threads automatically?",
-  "df44d887c79d3979": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Delete settled threads after ", ["count"], " day?"],
-        "other": ["Delete settled threads after ", ["count"], " days?"]
-      }
-    ]
-  ],
-  "c37b22fa5b87f680": "No thread will be deleted right away.",
-  "99a78372b10815c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " thread will be deleted right away."],
-        "other": [["count"], " threads will be deleted right away."]
-      }
-    ]
-  ],
-  "ad194a129a15a77d": "After that, each thread is deleted once it has been settled for that long. Deleted threads can't be recovered.",
-  "fc5ec44f21b286c8": "Delete automatically",
-  "2720cb865209d41a": "Could not count the threads this would delete. Try again.",
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "1f18ce565b54190e": [
     [
@@ -3551,16 +3332,6 @@
   "775c4a4f12684201": "Needs your input",
   "0a85b907cb9dc873": "Done",
   "7648cd8201317d85": "Failed",
-  "47dac3444d320d41": "Waiting for your answer",
-  "29e84417e605e8b7": "Working",
-  "9102cb28311fb590": "In review",
-  "f12df4b987296293": "Stopped",
-  "ee97df78d0ea255d": "Replied",
-  "b78caf7208c153bf": "Failed: usage limit reached",
-  "74314e937c421c09": "Not started",
-  "81637e5d81ca080e": "Connecting",
-  "290697130e4e1406": "Reconnecting",
-  "63017a5a1c6eb4e8": "Offline",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
   "c357fbf49a743a2a": ["Loading ", ["provider"], " hooks"],
@@ -6615,8 +6386,6 @@
   "62b66356b58cb841": "Open pull requests",
   "6e63446be265174c": "Open issues",
   "b965d3764623339a": "Open bots",
-  "19868a96e1b02400": "Open automations",
-  "3bfcca6adbe44e9f": "Open workflow files",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -7669,6 +7438,9 @@
   "b94750dcbef2bb4d": ["Unpin (", ["count"], ")"],
   "652b166e9c350086": "Pending Approval",
   "1fa6718f54a57470": "Awaiting Input",
+  "81637e5d81ca080e": "Connecting",
+  "290697130e4e1406": "Reconnecting",
+  "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
@@ -7691,6 +7463,7 @@
       }
     ]
   ],
+  "46a8363504dec33c": ["“", ["title"], "” is still working. It stays open."],
   "a2443e01cb5501bc": "Failed to un-settle thread",
   "99b72aeecee88e20": "Failed to wake thread",
   "aaaf9d1c347e7d96": "Failed to pin thread",
@@ -7827,12 +7600,26 @@
   "109d9b2e249f0b3b": "Some threads could not be updated",
   "69b4919df47f81df": "Check the connection and try again.",
   "e383e5fef833243b": "Rename group",
+  "06d824749013e56a": "New thread in group",
+  "11808094777900f8": "Reopen group",
+  "6e8a03b314b28718": "Settle group",
+  "215831c1ff3fa4da": "Only the group goes away. Its threads stay, and those at work go on.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["done"], " of ", ["count"], " thread done"],
+        "other": [["done"], " of ", ["count"], " threads done"]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " of ", ["count"]],
   "016a8894ec3445da": "Ungroup threads",
   "3f6d72fd4277b411": "Add to group",
   "1d712cbfb1c36bc6": "Group name",
   "ab72d114d0d156a9": "Save",
   "17a26127d9e6c769": "Create group",
-  "215831c1ff3fa4da": "Only the group goes away. Its threads stay, and those at work go on.",
   "91dd9851247de1ac": "this environment",
   "02158996aa76f7f1": "Searching…",
   "4fb8f22ba6bb3b31": "Search failed",
@@ -8407,9 +8194,6 @@
   "acddde18cffaf642": "Move to group",
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
-  "06d824749013e56a": "New thread in group",
-  "11808094777900f8": "Reopen group",
-  "6e8a03b314b28718": "Settle group",
   "99584b245039300c": "Switch bot",
   "f7cf45d496448443": "Once the work finishes",
   "f60b3ccfb68bb815": "No bot",
@@ -8691,12 +8475,12 @@
     ["environments"],
     "."
   ],
+  "8df2dbefb38f01e9": "Setting not saved",
   "98fbae839ccbf26f": ["Could not save on ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "The save failed. Try reconnecting and saving again.",
-  "80d6f348b2263cd0": "Setting saved on some environments",
-  "8df2dbefb38f01e9": "Setting not saved",
-  "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "917a4fde1c0f4874": "Update older servers to save this setting.",
+  "80d6f348b2263cd0": "Setting saved on some environments",
+  "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Open in side panel",
   "8d739f39efade9eb": ["Could not copy. Type ", ["command"], " instead."],
   "5d3ec9d6b326fe06": "Could not start triage",
@@ -8713,7 +8497,6 @@
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "bc7f37aa902e403d": "Cannot archive while the provider is active.",
   "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
-  "46a8363504dec33c": ["“", ["title"], "” is still working. It stays open."],
   "2fe165f267edbf80": "This environment's server does not support snoozing yet. Update the server to use Snooze.",
   "57496b93966ad0f7": "This thread is waiting on you. Respond to the pending request before snoozing it.",
   "c773f8ffc9995bd7": "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
@@ -9012,7 +8795,6 @@
   "77012cd2f125fca8": "What the Atelier shows",
   "549a59d72a25fcb7": "All",
   "62d108a1c0910cf0": "Apps",
-  "3625049ca3119da9": "Skills",
   "25197516bf749b63": "Create with a bot",
   "d7715e5da50c6184": "Write a skill by hand",
   "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
@@ -9026,9 +8808,9 @@
   "d5b1363fe2637879": "All bots",
   "0762498c370df2ee": "Their skills",
   "308799282d90848b": "The other skills",
+  "4f30e398c456ae43": "No computer is connected.",
   "e33cc030fe668516": "Reading the skills…",
   "60a6f1be00413083": "Their apps",
-  "4f30e398c456ae43": "No computer is connected.",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
   "8226de43090dfb4c": "No skill matches.",
   "dbd3ef8b36ad1390": "Results",
@@ -9648,27 +9430,11 @@
   "9ec4c157a2275d8e": [["kind"], ", may stay empty"],
   "1576ca9943828f5c": "Yes",
   "8d237c21512045de": "No",
-  "68e09080d6bb947a": "This bot was deleted",
-  "00bdc3753b28a62e": "Its machine is not linked",
-  "6f60cf2e408b7b07": [["machine"], " is not linked"],
-  "3b4b6126b94722e4": "The link to the machine of this bot has expired or was removed. This step fails until you link it again.",
-  "2ba4891d9023a196": [
-    "The link to ",
-    ["machine"],
-    " has expired or was removed. This step fails until you link it again."
-  ],
-  "3dbab5a4b894c88b": "Its machine is off",
-  "95cbe32b1799e0f1": [["machine"], " is off"],
-  "720f095c7420a9b2": "The machine of this bot is off. A run waits at this step until it is back.",
-  "20de9284ef05a364": [["machine"], " is off. A run waits at this step until it is back."],
-  "66bd5898a3ad733d": "On another machine",
-  "53158875ff4da837": ["On ", ["machine"]],
   "fdb07d6509f37d90": "Bot",
   "78da83a29696629a": "Deleted bot",
   "3a874a62e4aa1c94": "You have no bot on this computer yet.",
   "3888550b6f06a08c": "Create a bot",
   "d662023a222797a9": "Choose a bot",
-  "8392ba1f230c98b2": "A bot",
   "36eea8fec5fd5a92": "Its choices, separated by commas",
   "0b14eff3c0f0efd2": "New answer",
   "08a34c8dd2c5caf4": "What it answers",
@@ -9701,7 +9467,6 @@
   "153dca26049e2574": "Finished",
   "408db7273eae4ad2": ["Finished in ", ["duration"]],
   "188c4e93d9e671a7": [["name"], " is waiting for your answer"],
-  "610b14aff6b51a02": ["Waiting for ", ["machine"], ", which is off"],
   "a422cbed7dd3f33b": [["name"], " is at work"],
   "a1a71c00e5f3236f": [["name"], " could not finish"],
   "5bdf97bd1b332553": "It left no answer.",
@@ -9812,11 +9577,11 @@
   "54a91ff60df73f67": "Runs on",
   "9ef2272da426ccb8": [["machine"], ", which has to stay on"],
   "941dd83a524100d5": "Change the address",
+  "8392ba1f230c98b2": "A bot",
   "e6e96903e27efb31": "Two paths, by a rule",
   "d9f1c0bf64d2b1a0": "Wait",
   "76fe679c98d24810": "Ask for my approval",
   "44e6df1b3af2c2df": "Notify me in Yunoo",
-  "a3589cb1706f3f89": "Run a workflow",
   "4873ecc83de00c1e": "Add a step",
   "f1e45105a1c43c7c": "Search a step",
   "7595bc654b3737bb": "Show all the bots",
@@ -9880,6 +9645,7 @@
   "d8bf52041e4d5dde": ["maybe: ", ["line"]],
   "6c1317c06aa5ee85": ["If you say no to “", ["name"], "”:"],
   "60266775bb030e46": ["If you say no to “", ["name"], "”, after a no to ", ["names"], ":"],
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "dc7e7191d4d0f65e": "nothing more is written",
   "4a22f0d1ddcf24d9": "Do it for real?",
   "aa64c127765f0573": "It runs the automation as it is turned on. Nothing it does writes.",
@@ -9931,13 +9697,13 @@
   "9dda7f717294f8d2": ["Add a step after “", ["name"], "”"],
   "9dd9256953274e02": ["Add a step on the “Yes” path of “", ["name"], "”"],
   "83c3d51bd5425222": ["Add a step on the “No” path of “", ["name"], "”"],
-  "ebda38bf734e98b0": "Try",
-  "bf4630b0adb59ac6": ["Try on ", ["item"]],
-  "d46d7eee281b314f": [["name"], "'s draft"],
   "febd84e62be8d80e": "This draft was decided somewhere else meanwhile. What you changed here is not saved.",
   "ee7c5973a5af3a62": "Automation breadcrumb",
   "9265f66f94ed4c66": "Name of the automation",
   "944e2e8c1bcfe80d": ["Rename “", ["name"], "”"],
+  "ebda38bf734e98b0": "Try",
+  "bf4630b0adb59ac6": ["Try on ", ["item"]],
+  "d46d7eee281b314f": [["name"], "'s draft"],
   "2bf4139c9fadba38": [["name"], " changed this draft since you opened it."],
   "3310304df7775e18": "See how to install it",
   "54696ff0d5fe1b8e": "Connect",
@@ -9969,6 +9735,7 @@
   "f7318dcfd940913d": "This automation cannot start: the version that was running can no longer be read.",
   "d4fd3a61a1912093": "This automation cannot start. Publish it again to put it back to work.",
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
+  "2b2e413507cab41b": "The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.",
   "0ae0079e2f49c924": "This automation cannot start, even turned on, until you publish it again.",
   "eacca31652046dff": "This automation cannot start, even turned on, until you change its steps and publish it.",
   "0fc1fa70560ac6aa": "Otherwise, publish it again: the draft on screen takes its place, with any changes you have not published yet.",
@@ -10009,11 +9776,11 @@
   "9136d176885f47ad": "Try on it",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
-  "1634284963571239": "History",
-  "16919c4ea289b112": "Try",
   "e20c131d6ea42c01": "Your changes do not run yet",
   "3c23ca6d10f67270": "Apply the changes",
   "a3bf9c945c7318bb": "Automations",
+  "1634284963571239": "History",
+  "16919c4ea289b112": "Try",
   "f77d000c0710f066": "Turn on",
   "2543655df54b5176": "Active",
   "6e1cf7870eb5af9c": "Paused",
@@ -10037,13 +9804,21 @@
   "8e4fa05dd7fb18e3": "Turn it on and start them",
   "06e48a8df82c12a8": "See the run",
   "a45c6be041fc9a8d": "Nothing leads to these steps yet",
+  "b743e5dd20ee0dc0": "Finished",
+  "456b8387dd2ccfed": "Failed",
+  "9408a96bae574366": "The history could not be read.",
+  "5c3b903582b26a75": "The older ones could not be read.",
+  "8f7e0c7b509557d1": "Some of what happened here could not be read.",
   "6c9de16c15be7c81": "This automation was deleted.",
   "b1e8f96532981e3d": [
     "Of the starts that did not happen, only the latest ",
     ["count"],
     " are kept."
   ],
+  "297f415036fbc412": "History",
   "525d322b7d640dc7": "It has not started yet. Each time it does, it shows here with what it did.",
+  "72a60e13f5c8ce59": "Show older ones",
+  "5d6dcaba35aea90b": "Each time it started",
   "ba7fb33240cf5cd5": [
     "Yunoo opens the address with Tailscale, which ",
     ["machine"],
@@ -10227,7 +10002,6 @@
   "15c64ce6d25d6acc": "No issue or pull request suits what starts it yet.",
   "90f46dbf8782cfde": "Connect",
   "ab6c172bd6abeed7": "This device can look at automations, not change them.",
-  "8c27e836def9ab24": "No answer came. Look at where the run is before you try again.",
   "7b51f31cae89afa3": ["Stop this run here? ", ["lost"], " A stopped run cannot be resumed."],
   "c1baf750607109fa": "Stop here",
   "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
@@ -10236,24 +10010,13 @@
   "3dcec459d3ad20df": "This run cannot be resumed: the version of the automation it follows is not loaded.",
   "ca7135a674434d6e": "The run could not be resumed. Try again.",
   "a72ff024fbe3da9f": "The run could not be stopped. Try again.",
-  "201d23b39a70d0df": "Resume",
-  "622520d161141b28": [
-    "Stop this run now? Its bot may still be at work on ",
-    ["machine"],
-    ", which is off. A stopped run cannot be resumed."
-  ],
-  "b5429ebe8f76bb00": "Stop this run now? What it is doing now may be done all the same. A stopped run cannot be resumed.",
-  "5c9a6111b9bcfa95": "Stop this run now? A stopped run cannot be resumed.",
-  "d7d74ac6a9f96f6a": "Stop",
   "7d05f06c7dbd4e22": [
     "It has stopped again, and ",
     ["service"],
     " may have done this step already."
   ],
   "05ef70dd3479a139": "It has stopped again.",
-  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
   "c43e3cb5b159ed10": "It is at work, and what it is doing now may be done all the same.",
-  "93f18aba99da2d96": "Stop this run now? It went on while you were answering, so it was not stopped. A stopped run cannot be resumed.",
   "1918ec175eb12fba": [
     "Stop this run now? It went on while you were answering, so it was not stopped. ",
     ["now"],
@@ -10264,12 +10027,6 @@
   "5462c0f5d9ebe8ac": "ready to resume",
   "a109a66fc8f40ba0": "This run has stopped before the end.",
   "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
-  "458d08077674d2a1": [
-    "Waiting for ",
-    ["machine"],
-    ", which is off. The run goes on by itself once it is back."
-  ],
-  "9a726dafca1759f6": "Reply",
   "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop.",
   "423d85d939871060": ["Resumed at “", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Resumed at “", ["step"], "”. The steps before it were not done again."],
@@ -10311,6 +10068,7 @@
   "ba78347364095189": ["Marked as already done ", ["when"]],
   "98f9fc309e01a7b5": ["Done ", ["when"], ", after a correction"],
   "f3f829fca9b78db4": ["Done ", ["when"]],
+  "3bea54733b4283d6": "Open the workflow's run",
   "d01855eb7e6dd326": "What the run did here",
   "f636cd45757698e4": [["service"], " is reconnected"],
   "16001dc86b606203": "What happened",
@@ -10353,8 +10111,6 @@
   "cdc79f89cc7f2c36": "Technical details",
   "cb923db587a27ee4": "What started it",
   "2e30135cd716e0bc": "What it waits for",
-  "526e330657719b79": [["machine"], " is off. The run goes on by itself once it is back."],
-  "3bea54733b4283d6": "Open the workflow's run",
   "d1b8c5b15869f551": [
     "The workflow “",
     ["workflow"],
@@ -10431,6 +10187,21 @@
   "09fcb908c10cf55d": "Paris, New York, Tokyo…",
   "f2a9f9fb8133013b": "No time zone matches.",
   "4c26900b7e4b9819": "This is a scheduled task: change it in Settings, under Scheduled tasks.",
+  "0b2d5d327537bf58": "The run changed meanwhile, so it was not stopped. Stop it again if you still want to.",
+  "b5b7b65a9b57ffc6": "Open in Settings",
+  "2b028c697b0e7858": "Once",
+  "0e3eec04d94fb300": ["On its server's clock: ", ["zone"]],
+  "08f84137ff220fcd": "Date and time",
+  "a865be967af4148c": "Its address and what is checked there are changed in Settings.",
+  "420715a83c9956e8": [
+    "The main branch of ",
+    ["project"],
+    " could not be read, so nothing was changed. Try again, or make this change in Settings."
+  ],
+  "6fd7810eac5963f1": "It goes on in this thread. Choose another one in Settings.",
+  "c71404e40a85ea90": "Once applied, it leaves this thread and opens a new one.",
+  "161e5c93c3b8db97": "Its thread keeps its own model and permissions: change them in that thread.",
+  "b0287be6ec6a5c05": "Its bot and its workspace are changed in Settings.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Model",
   "3595619162f4901e": "When I start it",
@@ -10506,18 +10277,12 @@
   "ed6a3f34f69be54c": "Which pull request",
   "c044598c6b5fffc0": "The one that started it",
   "0570a6e53e0bf1c0": "The labels",
-  "b1edabd2bad7e45b": "What it gives the workflow",
-  "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
-  "b06dd434b24f196b": "Update Yunoo to change this step.",
-  "5ec039e41a963c25": "No workflow of this name runs on this server.",
-  "5124a6556f19b167": "The workflows could not be read.",
-  "fb7f4b31e9699a56": "No workflow written in code runs on this machine.",
   "acc5233c3676223a": "The workflow",
+  "b06dd434b24f196b": "Update Yunoo to change this step.",
   "8fd8e0571b3130e7": "Choose what starts it.",
   "7ed8e3ad5b3f5839": "Some of its settings are still empty.",
   "e5f7b7c60c653061": "What starts it brings no pull request: name one.",
   "2e9ddfc4108ef4c0": "What starts it brings no issue: name one.",
-  "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
   "dd321eec567ef63e": "An info it uses is no longer there.",
   "1025561d8e340652": "An info it uses comes from a step that does not always run before it.",
   "77ac740004f530dd": "This step leads back to itself.",
@@ -10529,6 +10294,7 @@
   "8be783b7ab0ac33c": "Nothing leads to this step.",
   "3ef0f2fbb154377e": "Both its paths need a step or nothing, not a plain link.",
   "d14860a637e874be": "This server does not know its time zone.",
+  "5ec039e41a963c25": "No workflow of this name runs on this server.",
   "3bd1922c54179a2c": "Starting a workflow needs terminal access to this server.",
   "84a72f27fe4473de": "A merge needs your approval before it, on every path.",
   "bb9b18f177d36ae2": "An answer is not finished: say what it answers, and give a choice two options or more.",
@@ -10546,7 +10312,7 @@
   "d1f2016813935ee7": "It can start once a minute at most.",
   "e65d38126fed2b8f": "This scheduled task cannot be turned on for now.",
   "5ea29d7e4ac2bbc2": "It needs a newer version of Yunoo.",
-  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
+  "ad5c83b638d8b5a2": "It cannot be turned on like this yet.",
   "29a3d216caff1f8d": [
     "What starts it never gives ",
     ["infos"],
@@ -10569,21 +10335,6 @@
   "d356535efd6915eb": ["Empty on this item: ", ["infos"]],
   "083fe4ba9f4a1fe1": "An info it uses comes from a step that is gone: it was left out.",
   "b20ecb0c50fbe86d": "Try the step",
-  "0b2d5d327537bf58": "The run changed meanwhile, so it was not stopped. Stop it again if you still want to.",
-  "b5b7b65a9b57ffc6": "Open in Settings",
-  "2b028c697b0e7858": "Once",
-  "0e3eec04d94fb300": ["On its server's clock: ", ["zone"]],
-  "08f84137ff220fcd": "Date and time",
-  "a865be967af4148c": "Its address and what is checked there are changed in Settings.",
-  "420715a83c9956e8": [
-    "The main branch of ",
-    ["project"],
-    " could not be read, so nothing was changed. Try again, or make this change in Settings."
-  ],
-  "6fd7810eac5963f1": "It goes on in this thread. Choose another one in Settings.",
-  "c71404e40a85ea90": "Once applied, it leaves this thread and opens a new one.",
-  "161e5c93c3b8db97": "Its thread keeps its own model and permissions: change them in that thread.",
-  "b0287be6ec6a5c05": "Its bot and its workspace are changed in Settings.",
   "14b670049af453a7": ["Automation prepared by ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " is working on it"],
   "979236529d974fd5": "New automation, not turned on",
@@ -10629,6 +10380,7 @@
   "779e636a691a3427": "See",
   "42c83fa0806f7253": "It stops there.",
   "7b20edcf86001346": [["service"], " is not connected"],
+  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Turn on “", ["name"], "”?"],
   "3890f6880b176409": "What it will do",
   "d1e37949be64f38d": "Close",
@@ -10643,10 +10395,6 @@
   "340643e3e43bec76": ["Start “", ["name"], "” again from the version you last applied?"],
   "aadab1f6c517e860": "Start again",
   "dd4894bf3cc10310": "Its steps, its settings and its history will be gone.",
-  "6c1f9e87864f3770": "Any run still going on stops now.",
-  "916cac37cfe13e64": "This cannot be undone.",
-  "ad312e97c0b7a734": ["Delete “", ["name"], "”?"],
-  "dda0b75fc5854fda": "Delete",
   "c4759485b1f82dd5": "Otherwise, you can delete it and make it again.",
   "15f71f15fe810eb3": "Otherwise, you can start again from the version you last applied, or delete it.",
   "8bef9763453a8200": "It could not be started again from that version. Try again.",
@@ -10692,16 +10440,6 @@
       "v": "v"
     }
   ],
-  "969e6adce536dcf0": "Your automations",
-  "88d9b9e04912b63e": "Other automations",
-  "695f89bf972df339": "Automations are stopped",
-  "da4d9847b02e65ed": ["Automations are stopped on ", ["machine"]],
-  "9f0a4ad5bc143426": [["organization"], " keeps them off."],
-  "191317aaedf9f77c": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
-  "664744e00491ba3a": "Reading what would go on…",
-  "895b89637c05da1b": "Those that are on start again, and unfinished runs go on.",
-  "b2d3c27dd55c4891": "This connection cannot restart them. Use a client that can change settings.",
-  "1323d8dd40a37291": "Restart",
   "77c0f975e83753fb": "Issues",
   "a3139da44f1a6959": "A prompt",
   "6eefc4a4a2fea182": "Code",
@@ -10714,6 +10452,7 @@
   ],
   "94d4578e40007d82": ["New, prepared by ", ["name"], " ", ["when"]],
   "96e17f5d6aad12bc": ["A change proposed by ", ["name"], " ", ["when"]],
+  "9a726dafca1759f6": "Reply",
   "6debdd7680d1bcce": ["Reply (", ["count"], ")"],
   "8bd1c56b4e098eec": ["Waits for your approval: ", ["question"]],
   "12dc7827a7b3600c": ["Waits for your approval, in a bot's words: ", ["question"]],
@@ -10763,11 +10502,12 @@
   "80bbda74ee500b82": "Machine",
   "baaf07d893736ec8": "Create",
   "88c3375158cba6e7": "Build it myself",
-  "eb5792e41b4d293c": "No machine is connected.",
   "5d4a490ab1dd7891": "Reading the automations…",
   "a52f1623085c446c": "Nothing runs yet",
   "ed8a7aa1fd5ebc9e": "Start from a template below, or build your own step by step.",
   "7de9b7fddf1d188a": "No automation matches.",
+  "969e6adce536dcf0": "Your automations",
+  "88d9b9e04912b63e": "Other automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
   "dcd6ea8492b51eed": ["The automations of ", ["machine"], " could not be paused"],
@@ -10800,68 +10540,6 @@
   "6685da33b1d3bb25": "Pause all",
   "9ef358d2c7fe5e72": "Those that were paused before stay paused. What came due in the meantime is not caught up.",
   "94a355dc1f572c1a": "Turn them back on",
-  "63b544ca065ab8d5": "Hide skipped",
-  "8ee0c7ef7b01eb58": ["Show ", ["count"], " skipped"],
-  "df319c2f329d9589": "The run",
-  "c39d3d15fe08b066": "This run no longer lists it.",
-  "584d37860ad122d0": "This workflow is not loaded now: nothing starts it.",
-  "fad9009ce729aae3": "The code cannot be shown",
-  "eb70fb86f07d8766": [["name"], " is not connected"],
-  "a8ad55c74697a4e9": "Its workflows show again when it reconnects.",
-  "97c2f81dfd3f97c7": "Workflows are off",
-  "ea3d111669057a3d": "Its file was deleted: its last version runs until its runs are over",
-  "a9e10f6a22b5ba0b": "Its file has a problem: its last change does not run",
-  "5132cda6482adae6": "What to show of this workflow",
-  "dac557517b79a01e": "Older runs may be missing here. Update Yunoo on the machine they ran on to see them all.",
-  "0cb2e6208a171cce": "Without a file",
-  "e982be78775838c8": "Nothing starts these workflows any more. Their history stays.",
-  "a769b1dc499b9331": "This connection cannot read the files of this machine.",
-  "f0a212aadfe1257b": "Loading the editor…",
-  "f27f33e9c8bbe2e8": "Update Yunoo on this machine to read its workflow files and allow them.",
-  "97b552fa11999ee8": "Workflow files",
-  "0e7dfb53fab50744": "Runs",
-  "f1a1d5bbe0c78854": "Code",
-  "e5d9c771846d7332": "written in code",
-  "ebe03b1a9b98ac2f": ["The workflows written in code on ", ["machine"], " could not be read."],
-  "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
-  "b9d2fe8ea796544f": "Allowed to run.",
-  "4a06319b1732caf2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " file, allowed to run."],
-        "other": [["count"], " files, allowed to run."]
-      }
-    ]
-  ],
-  "5a6059f27f9b3d7d": "This connection cannot allow workflow files. Use a client that can use the terminal.",
-  "e59de754be1a0f64": "The workflow files could not be read",
-  "519eb91af49f4b60": [["organization"], " keeps workflows off on ", ["name"], "."],
-  "8bb9e26cd9a19417": "Stopped until you allow them. Some of their runs may be unfinished.",
-  "b68e5c453ec7ffe5": "Stopped until you allow them.",
-  "691cc270a8f2a672": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Stopped until you allow them, with ", ["count"], " unfinished run."],
-        "other": ["Stopped until you allow them, with ", ["count"], " unfinished runs."]
-      }
-    ]
-  ],
-  "fa04db605a873228": "Workflow files",
-  "0b89b2328246abfe": "Reply",
-  "1ffe9581ff6c8f4f": "See the files",
-  "5b360fde63e58856": "Review files",
-  "b743e5dd20ee0dc0": "Finished",
-  "456b8387dd2ccfed": "Failed",
-  "9408a96bae574366": "The history could not be read.",
-  "5c3b903582b26a75": "The older ones could not be read.",
-  "8f7e0c7b509557d1": "Some of what happened here could not be read.",
-  "297f415036fbc412": "History",
-  "72a60e13f5c8ce59": "Show older ones",
-  "5d6dcaba35aea90b": "Each time it started",
   "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "bcc97e9d06af2733": [
@@ -10882,6 +10560,18 @@
       }
     ]
   ],
+  "ef6c2af031bc1d5c": "Its address will be deleted: calls to it will no longer start this task.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting: it will be dropped and will never go."],
+        "other": [["count"], " starts are waiting: they will be dropped and will never go."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],
@@ -10940,6 +10630,7 @@
   "9f97f8e6abb57837": "Its brief",
   "443c5a86ff52875b": "Its text",
   "d76edfe3e6e92218": "The title of the issue",
+  "b1edabd2bad7e45b": "What it gives the workflow",
   "3c7172ed87e080e2": "What it acts on",
   "a9472cb6e42df508": "Its project",
   "4ae2dbb33278f4a5": "Its bot",
@@ -11018,10 +10709,6 @@
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
   "55fdee55f7d2bcac": ["the bot may already be at work on ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
-  "74842e39e1c36553": [["machine"], " has been out of reach for days"],
-  "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
-  "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
   "87f29839b965cde7": ["the bot may still be at work on ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
@@ -11056,23 +10743,6 @@
     "The link to ",
     ["machine"],
     " was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there."
-  ],
-  "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
-  "0764d5b3a7f114a6": [
-    ["machine"],
-    " could not be reached for more than 7 days in all, and has not confirmed that the bot got its instructions."
-  ],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " could not be reached for more than 7 days in all. The bot may still be at work there."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " restarted and cut the bot off, and its thread is no longer there to go on in."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it."
   ],
   "21951c03b2eee137": [
     "The run was stopped, but the bot may still be at work on ",
@@ -11179,8 +10849,28 @@
     ]
   ],
   "06ef6e83ed262ce3": [["bot"], " worked"],
-  "6d7fffa28578a614": ["waiting for ", ["machine"], ", which is off"],
   "c4e29c2e9cb5becc": "a bot is at work",
+  "3dbab5a4b894c88b": "Its machine is off",
+  "95cbe32b1799e0f1": [["machine"], " is off"],
+  "720f095c7420a9b2": "The machine of this bot is off. A run waits at this step until it is back.",
+  "20de9284ef05a364": [["machine"], " is off. A run waits at this step until it is back."],
+  "66bd5898a3ad733d": "On another machine",
+  "53158875ff4da837": ["On ", ["machine"]],
+  "610b14aff6b51a02": ["Waiting for ", ["machine"], ", which is off"],
+  "622520d161141b28": [
+    "Stop this run now? Its bot may still be at work on ",
+    ["machine"],
+    ", which is off. A stopped run cannot be resumed."
+  ],
+  "5c9a6111b9bcfa95": "Stop this run now? A stopped run cannot be resumed.",
+  "b5429ebe8f76bb00": "Stop this run now? What it is doing now may be done all the same. A stopped run cannot be resumed.",
+  "458d08077674d2a1": [
+    "Waiting for ",
+    ["machine"],
+    ", which is off. The run goes on by itself once it is back."
+  ],
+  "526e330657719b79": [["machine"], " is off. The run goes on by itself once it is back."],
+  "6d7fffa28578a614": ["waiting for ", ["machine"], ", which is off"],
   "e5edc6e20534ba24": "waiting for its turn",
   "4ec6ceda1d2dd6f9": "stopped before the end",
   "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
@@ -11477,9 +11167,11 @@
   "c6dcee5a1c3c8661": ["By ", ["count"], " rules"],
   "40f2ad5cbc0eb10f": "By a rule",
   "45e52a58ff90d91d": ["By the answer of ", ["name"]],
+  "68e09080d6bb947a": "This bot was deleted",
   "3456a8c9209b6e0d": "Send a prompt",
   "2d23e3cbe98f810b": ["Wait ", ["duration"]],
   "983c2125170a52a9": "Then goes on",
+  "a3589cb1706f3f89": "Run a workflow",
   "9af4e11b37034e90": ["Runs the workflow ", ["workflow"]],
   "1aa02ff2993202dc": ["Move the issue to ", ["state"]],
   "486bcea93407d44a": "Set the issue's priority",
@@ -11626,13 +11318,10 @@
   "024c165c5a5e2b35": ["The try stopped at “", ["name"], "”. Nothing was written."],
   "8d0d65166709b71a": ["Tried on ", ["item"], ": nothing was written"],
   "a210f551f5854d43": "Tried: nothing was written",
-  "2b2e413507cab41b": "The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.",
   "c5980282a646a427": ["this morning at ", ["time"]],
   "fb2f1444dcfe5793": ["this afternoon at ", ["time"]],
   "7469ad6f8bd85920": ["this evening at ", ["time"]],
   "a9b96db6e04c65f1": ["on ", ["date"]],
-  "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "No recent run",
   "9e1628fd93520797": "[hidden]",
   "16685b24ede965ef": ["It is too long: ", ["count"], " characters at most."],
   "373d014ea900208d": "Which bot?",
@@ -12041,6 +11730,7 @@
   "71d8b593668d2106": "No matching languages.",
   "f7801b67d901b54d": "Files and folders",
   "a1959ad320a84f28": "Commands",
+  "3625049ca3119da9": "Skills",
   "8f8e68974908693e": "App",
   "1d6a28301430f480": "App Skill",
   "5dbdd54325665f31": "Repo",
@@ -12774,12 +12464,6 @@
   "3cbe2c0085e80233": "Start now",
   "2d11c43556c2108b": "Put back in the queue",
   "b195bb265ce51ca1": "Change",
-  "8b479a8cc85ec5d8": "Search threads",
-  "332189ae2033dfae": "This thread starts after",
-  "e2a3a4aa27b4d4d9": "With no thread chosen, it starts as soon as a place is free.",
-  "82199f16002511da": "It starts by itself once they are all done: pull request merged or, without one, thread settled.",
-  "9dd339243a3740ae": "There is no other thread to wait for.",
-  "29c3ff141164c916": "No thread matches.",
   "a5f0bcfda41e0b8c": "Resume reading",
   "945aec5c9eb93728": "Pause reading",
   "e8390228d598643b": "Read aloud",
@@ -14049,166 +13733,6 @@
   "b062b361b9407816": "Key refused",
   "0f157a9e19c86a01": "Key without the permissions it needs",
   "606ca9562c0e94fc": "Key unreadable",
-  "44e00ea6bb6adace": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " app"],
-        "other": [["count"], " apps"]
-      }
-    ]
-  ],
-  "91fbac7408bab7f2": "Connect Composio to let your bots use your apps.",
-  "a5418cc7b56fdd0d": [
-    ["environment"],
-    " could not read its key file, so your bots cannot use your apps. Enter the key again."
-  ],
-  "1bde046c8481f671": "Composio no longer accepts this key: your bots cannot use your apps until you change it.",
-  "dd242cf1e23711da": "Composio does not let this key read your apps. Change it for one with every permission.",
-  "b7a5b4174361ed7a": "Yunoo could not read your apps just now. It tries again every 30 seconds.",
-  "a37254d52dfdb71b": "Yunoo is asking Composio about your apps.",
-  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
-  "59969d85c33bf394": "No app is connected yet.",
-  "a6c371ad97cf5869": ["Key saved on ", ["environment"], " on ", ["date"], "."],
-  "07cd6a6a5744818e": [["count"], " other apps"],
-  "737dcb057e9bdc07": "Your bots' calls this month",
-  "2402c1bfe66c792c": "Could not be counted",
-  "5c0aefa204348c14": "Your bots will no longer use apps through Composio.",
-  "5fc5a8be4543f631": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["apps"], " leaves the Atelier and your bots' tools."],
-        "other": [["apps"], " leave the Atelier and your bots' tools."]
-      }
-    ]
-  ],
-  "0cb21a23b94d7676": "Links your apps to Yunoo: Gmail, Slack, Notion and many others.",
-  "11b54e2c9bdc1ab5": "Connect an environment to manage its Composio key.",
-  "05689d04e09876da": [
-    "Apps are turned off on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Turn them on in",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Labs"
-    },
-    "."
-  ],
-  "0d553ed502334a60": "Change the key",
-  "d356add77d113720": "Disconnect",
-  "b02fc2f6eb31e3b3": "Connect Composio",
-  "45fa4b024c20c3e3": "Open the Atelier",
-  "4c97bfea6ee5dd32": "When a bot uses an app, the request goes through Composio's servers, which keep a history of the calls.",
-  "275595605f910ad6": "What they keep",
-  "2421096a011ec2e8": [
-    "Counted by Yunoo. The limit depends on your Composio plan:",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "see the plans"
-    },
-    "."
-  ],
-  "c543e53f7fef2e1e": "Disconnect Composio?",
-  "b4bd6f26f8ec8ed0": "Your accounts stay at Composio: Yunoo does not delete them. With a key for the same account, each bot gets its rights back.",
-  "b792783fce6eeb0d": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " did not confirm. Check the state on this page before trying again."
-  ],
-  "dcf0f35b04ad3cab": "This key starts with ck_: it is a Composio Connect key. Take a project key, which starts with ak_. In Composio, open Settings, then your project's API Keys.",
-  "1decbcc7f343f267": "Composio does not recognize this key. Copy it again in full.",
-  "90703cc8c5adcf1f": "This key does not let Yunoo read your apps. In Composio, create one with every permission.",
-  "532f44ced0dde09a": "Composio is taking no more requests from this account for now. The key was not saved. Try again later.",
-  "78287aa1dc85a35a": "Composio could not check the key just now. It was not saved. Try again in a moment.",
-  "1f52622e1fe1cfa2": [
-    "Another program on ",
-    ["environment"],
-    " is holding the key file. The key was not saved. Try again in a moment."
-  ],
-  "1b1edf544e93cbdc": [
-    "Apps are turned off on ",
-    ["environment"],
-    ". Turn them on in Settings, under Labs."
-  ],
-  "0434e104eb96eb74": [
-    "The connection to ",
-    ["environment"],
-    " was cut before it answered. The key may be saved: Settings, then Composio, tells you."
-  ],
-  "dab088bd658b337e": [["environment"], " could not save the key. Try again in a moment."],
-  "77716ff0f99dc7b0": "Composio key",
-  "8541d93f8ab7c7fa": "The new key is saved",
-  "ee416b0c4d278551": "It was saved just before you stopped. To change it again, open Settings, then Composio.",
-  "c2de6095ad341024": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Your app is here",
-        "other": ["Your ", ["count"], " apps are here"]
-      }
-    ]
-  ],
-  "db7df43ee58159cd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "One account needs a new sign-in.",
-        "other": [["count"], " accounts need a new sign-in."]
-      }
-    ]
-  ],
-  "ef6e660efcf738c7": "Connect your apps with Composio",
-  "906771fc585fd056": "Composio links the apps you use. You connect each account once, then choose here what each bot may do with it.",
-  "21d103a467ef8eb6": "Open Composio",
-  "4224fabe44f12483": "I already have a key",
-  "5f6e2379f5bd959d": [
-    "When a bot uses an app, the request goes through Composio's servers.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "What they keep"
-    }
-  ],
-  "c9b77ffc7186c53a": "Paste your key",
-  "455a77ab1f521d53": "In Composio, open Settings, then your project's API Keys, and create a key.",
-  "8aba8292cc8d169a": "You stopped the check. Nothing has changed.",
-  "ab7bc7f495bf34d0": [
-    "It stays on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " and is never given to a bot."
-  ],
-  "dd00e63bf44b60a3": "Check",
-  "a0c5f54cc093aa81": "Open Composio again",
-  "2f5b0dd1448e31dd": "Checking",
-  "d267bba9c9162f63": "Yunoo is asking Composio about the apps this key opens.",
-  "eccbadd589bc08f7": "Some bots lose their apps",
-  "df60d309d2fb4432": "This key does not open every account your bots may use. With it, these bots no longer reach some of their apps:",
-  "f0f08dc6c281b256": "Nothing has changed yet. Their rights stay in Yunoo: a key that opens those accounts gives them back.",
-  "6169cf49de489c6d": "Use this key anyway",
-  "0f312eb7beea8a07": "See my apps",
-  "e2c1a36e91eabeea": "Composio is connected",
-  "36d84c72c7f9fd4b": "Now connect a first app, then choose which bots may use it.",
-  "f44118034771f02f": "The bots you had allowed can use them.",
-  "7565f78d897da9a7": "No bot has access to them yet.",
-  "e0091de2b974fb0e": "Connect a first app",
   "98d972592024c01a": "Could not open the link",
   "66c2203e8ec53f5e": "Could not add backend",
   "54012076139dd46f": "Failed to add backend.",
@@ -15065,7 +14589,6 @@
   "b49fd118a0456f5d": "See the run",
   "ab4993bda49324a2": "This message is put away: its runs went on or were stopped, or you put it away.",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
-  "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
   "5a82e9a79fe278f7": "This message is put away.",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
@@ -15079,14 +14602,6 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
-  "f88372f272018497": [
-    "The bot of the step “",
-    ["step"],
-    "” of the workflow “",
-    ["workflow"],
-    "” may still be at work on ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
   "07f42b7869e3f59d": [
     "The bot of the step “",
@@ -15094,7 +14609,6 @@
     "” may still be at work on ",
     ["machine"]
   ],
-  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
   "5590d52563aeea73": [
     "The workflow “",
     ["workflow"],
@@ -15155,7 +14669,6 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "72e7c6715f434c10": "See the automation",
   "7265cc88f80607f7": "Edit the automation",
-  "592bd9a142a6e2be": "The bot has stopped, close the step",
   "d27377e3d05dde53": "Put away",
   "2ec581c9a0c56c00": [["service"], " is disconnected"],
   "f7673f0a0b3c0848": [
@@ -15360,21 +14873,9 @@
     ]
   ],
   "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
-  "f70caa5a11e2ad22": [["label"], " is disconnected. This request opens once it reconnects."],
   "ac3d04e35a4eb28b": "Inbox breadcrumb",
   "8373cd2c1243842a": "Inbox tabs",
-  "705601744d5e9002": [
-    "Too many runs wait on ",
-    ["machine"],
-    " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
-  ],
-  "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
-  "edba0d3120f30cf5": "Checking that this still waits for you…",
-  "91afc5d888dfc3b6": [
-    "The workflow files are stopped on ",
-    ["label"],
-    ". You can answer once they are allowed again."
-  ],
+  "f70caa5a11e2ad22": [["label"], " is disconnected. This request opens once it reconnects."],
   "696831f0c3ad11c7": [["label"], " is disconnected. You can act on this once it reconnects."],
   "c4ebc24c7dd7c9e0": "You're all caught up",
   "679035db5ca7d333": "No decisions yet",
@@ -15454,9 +14955,9 @@
     "?"
   ],
   "e72fde0355deef79": "Send answer",
+  "d7d74ac6a9f96f6a": "Stop",
   "25f457f910ba96b7": "Recommended",
   "7d40793b2ec54d9a": "This question can no longer be answered here. Open the thread to continue.",
-  "62325f53a7a0fe6b": "The workflow waits for your answer to go on.",
   "bbb158c9f8808458": "The comment could not be posted",
   "c0a2d58ea50122a3": "The tracker refused it.",
   "687d9e0b04e5d23e": "Add a comment",
@@ -19220,6 +18721,91 @@
   "e29516e0de316fab": "Use Yunoo desktop for automatic return",
   "ee07cdc25d1562d0": "Update Codex",
   "c4e68ca143d1cb28": "Change account",
+  "d356add77d113720": "Disconnect",
+  "b02fc2f6eb31e3b3": "Connect Composio",
+  "45fa4b024c20c3e3": "Open the Atelier",
+  "4c97bfea6ee5dd32": "When a bot uses an app, the request goes through Composio's servers, which keep a history of the calls.",
+  "275595605f910ad6": "What they keep",
+  "2421096a011ec2e8": [
+    "Counted by Yunoo. The limit depends on your Composio plan:",
+    " ",
+    { "t": "a", "i": 1, "c": "see the plans" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Disconnect Composio?",
+  "b4bd6f26f8ec8ed0": "Your accounts stay at Composio: Yunoo does not delete them. With a key for the same account, each bot gets its rights back.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " did not confirm. Check the state on this page before trying again."
+  ],
+  "dcf0f35b04ad3cab": "This key starts with ck_: it is a Composio Connect key. Take a project key, which starts with ak_. In Composio, open Settings, then your project's API Keys.",
+  "1decbcc7f343f267": "Composio does not recognize this key. Copy it again in full.",
+  "90703cc8c5adcf1f": "This key does not let Yunoo read your apps. In Composio, create one with every permission.",
+  "532f44ced0dde09a": "Composio is taking no more requests from this account for now. The key was not saved. Try again later.",
+  "78287aa1dc85a35a": "Composio could not check the key just now. It was not saved. Try again in a moment.",
+  "1f52622e1fe1cfa2": [
+    "Another program on ",
+    ["environment"],
+    " is holding the key file. The key was not saved. Try again in a moment."
+  ],
+  "1b1edf544e93cbdc": [
+    "Apps are turned off on ",
+    ["environment"],
+    ". Turn them on in Settings, under Labs."
+  ],
+  "0434e104eb96eb74": [
+    "The connection to ",
+    ["environment"],
+    " was cut before it answered. The key may be saved: Settings, then Composio, tells you."
+  ],
+  "dab088bd658b337e": [["environment"], " could not save the key. Try again in a moment."],
+  "77716ff0f99dc7b0": "Composio key",
+  "8541d93f8ab7c7fa": "The new key is saved",
+  "ee416b0c4d278551": "It was saved just before you stopped. To change it again, open Settings, then Composio.",
+  "c2de6095ad341024": [
+    [
+      "count",
+      "plural",
+      { "one": "Your app is here", "other": ["Your ", ["count"], " apps are here"] }
+    ]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "One account needs a new sign-in.",
+        "other": [["count"], " accounts need a new sign-in."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Connect your apps with Composio",
+  "906771fc585fd056": "Composio links the apps you use. You connect each account once, then choose here what each bot may do with it.",
+  "21d103a467ef8eb6": "Open Composio",
+  "4224fabe44f12483": "I already have a key",
+  "5f6e2379f5bd959d": [
+    "When a bot uses an app, the request goes through Composio's servers.",
+    " ",
+    { "t": "a", "i": 1, "c": "What they keep" }
+  ],
+  "c9b77ffc7186c53a": "Paste your key",
+  "455a77ab1f521d53": "In Composio, open Settings, then your project's API Keys, and create a key.",
+  "8aba8292cc8d169a": "You stopped the check. Nothing has changed.",
+  "ab7bc7f495bf34d0": ["It stays on ", { "i": 1, "v": "v" }, " and is never given to a bot."],
+  "dd00e63bf44b60a3": "Check",
+  "a0c5f54cc093aa81": "Open Composio again",
+  "2f5b0dd1448e31dd": "Checking",
+  "d267bba9c9162f63": "Yunoo is asking Composio about the apps this key opens.",
+  "eccbadd589bc08f7": "Some bots lose their apps",
+  "df60d309d2fb4432": "This key does not open every account your bots may use. With it, these bots no longer reach some of their apps:",
+  "f0f08dc6c281b256": "Nothing has changed yet. Their rights stay in Yunoo: a key that opens those accounts gives them back.",
+  "6169cf49de489c6d": "Use this key anyway",
+  "e2c1a36e91eabeea": "Composio is connected",
+  "36d84c72c7f9fd4b": "Now connect a first app, then choose which bots may use it.",
+  "f44118034771f02f": "The bots you had allowed can use them.",
+  "7565f78d897da9a7": "No bot has access to them yet.",
+  "e0091de2b974fb0e": "Connect a first app",
+  "0f312eb7beea8a07": "See my apps",
   "ad6392ce4488c5dc": "Use existing CLI",
   "4de11659532e840c": "Failed",
   "1bd6cbce8aeaade3": "Not checked",
@@ -20286,6 +19872,93 @@
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "1c1929d5704758d3": "Linked environments",
+  "a8db80235fa5f820": "Reset skipped runs kept to default",
+  "b02798098387a77e": "Skipped runs kept",
+  "a95d2358f840b222": "Has work that was never sent. Push it or merge it to free this space.",
+  "190596eb2e2752b9": "Has changes that were never saved to the project.",
+  "a2408dd1eff639ca": "A Git operation was started there and never finished.",
+  "aade4762d1a27232": "An agent or a terminal is still using it. Yunoo will try again at the next cleanup.",
+  "c1dabe64c6c51136": "Yunoo could not check that its work was sent. It will try again at the next cleanup.",
+  "db5125e5c8edcbc1": "Disk space",
+  "ae863015a5bd03a1": ["Disk space on ", ["machine"]],
+  "e9d6500acbb57a26": "Working copies",
+  "57318d5bb461172c": "No working copies",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy"],
+        "other": [["count"], " working copies"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Cleanup is running. What it deletes will show here.",
+  "3b3c79a45306408c": "Yunoo could not measure the space they take.",
+  "2be7e1ae58dae214": "Threads that work apart from your project will show here.",
+  "c764e956d5d44286": [
+    "Measuring… ",
+    ["measured"],
+    " of ",
+    ["count"],
+    " done, ",
+    ["size"],
+    " so far."
+  ],
+  "87cc1811a3baa398": ["They take at least ", ["size"], ". Yunoo could not measure all of them."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It takes ", ["size"], "."],
+        "other": ["They take ", ["size"], "."]
+      }
+    ]
+  ],
+  "9db636c03bd2e7af": ["About ", ["size"], " can be freed"],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " working copy is no longer needed: its pull request is merged. Unsent work is never deleted."
+        ],
+        "other": [
+          ["count"],
+          " working copies are no longer needed: their pull requests are merged. Unsent work is never deleted."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Files Git ignores, such as .env, go too.",
+  "530776f7668b347a": "Last cleanup",
+  "bc07a55b026beb0d": "Nothing was deleted yet.",
+  "09c230a0597b7b4e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working copy deleted, ", ["size"], " freed, ", ["when"], "."],
+        "other": [["count"], " working copies deleted, ", ["size"], " freed, ", ["when"], "."]
+      }
+    ]
+  ],
+  "04d01774687ef70c": "Kept",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copy whose work is finished"],
+        "other": [["count"], " copies whose work is finished"]
+      }
+    ]
+  ],
+  "aacfb96624fdfe8a": "Turn on cleanup",
+  "bb45f1f3e73b1a88": "Mixed",
   "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
   "ab8c13ed56c1c28b": "Suggest next prompt",
   "95afbf76479b6ceb": "Agents reach HTTP MCP servers through Yunoo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
@@ -21556,6 +21229,10 @@
   "fc29cdce9f0c7403": "Could not load scheduled tasks",
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
+  "6c1f9e87864f3770": "Any run still going on stops now.",
+  "916cac37cfe13e64": "This cannot be undone.",
+  "ad312e97c0b7a734": ["Delete “", ["name"], "”?"],
+  "dda0b75fc5854fda": "Delete",
   "b0526919863fa87e": "Could not update scheduled task",
   "1c4e8f979f5fe1f0": "Listening",
   "ee29435a561b86a5": "Not scheduled",
@@ -21593,6 +21270,12 @@
   "245d7f75e82193d6": "Each run continues this conversation, in its workspace and with its current model.",
   "a75a0689bcb3fae9": "Each run starts a fresh session in this thread, without earlier runs' context.",
   "5c4e7c23312b0d86": "Destination thread",
+  "8b479a8cc85ec5d8": "Search threads",
+  "332189ae2033dfae": "This thread starts after",
+  "e2a3a4aa27b4d4d9": "With no thread chosen, it starts as soon as a place is free.",
+  "82199f16002511da": "It starts by itself once they are all done: pull request merged or, without one, thread settled.",
+  "9dd339243a3740ae": "There is no other thread to wait for.",
+  "29c3ff141164c916": "No thread matches.",
   "93b04434101c9bf1": "Search all threads...",
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
@@ -21824,11 +21507,22 @@
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
   "1782dacf498be3dc": "Repository conventions",
   "06365705636b0fb8": "Conventional Commits",
+  "f9f3f5a213e56730": "Never",
   "747a2a601e144c99": "Text generation model",
   "a0eb7688cfcce321": "Source control writer model",
   "efc2eb36edee473b": "Inherit",
   "2cceb4a0925c8b62": "On",
   "a11352ac52199199": "Off",
+  "999562c318a5feab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " day"],
+        "other": [["count"], " days"]
+      }
+    ]
+  ],
   "414e3f6e0e5b0df9": "Empty",
   "de3f2fa2c1500ee8": [
     [
@@ -21914,7 +21608,36 @@
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "b30df6c651944a20": "Auto-settle merged threads",
+  "027ca1f14774361b": "Delete settled threads automatically?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Delete settled threads after ", ["count"], " day?"],
+        "other": ["Delete settled threads after ", ["count"], " days?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "No thread will be deleted right away.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread will be deleted right away."],
+        "other": [["count"], " threads will be deleted right away."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "After that, each thread is deleted once it has been settled for that long. Deleted threads can't be recovered.",
+  "fc5ec44f21b286c8": "Delete automatically",
+  "2720cb865209d41a": "Could not count the threads this would delete. Try again.",
   "536cc3fdf4d76317": "Delete settled threads after",
+  "9a555f034f09785f": "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
+  "8d2eaeb622bbf1d6": "Reset delete settled threads to default",
+  "b7aab3ed65ec3a78": "Counting threads…",
+  "7491cc58f654e0eb": "remove closed done old threads automatically days cleanup permanent",
   "0b9bf3c26e587da8": "Resume after usage limits",
   "f969738f6417c716": "Snooze until limits reset",
   "d5110e041bd41b25": "Snooze options",
@@ -22041,7 +21764,6 @@
   "04f0afcb696860e0": "Reset proactive panels to default",
   "d0f59e3bd18a620a": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
   "c4187917b1a58a7f": "Reset compact idle threads to default",
-  "bb45f1f3e73b1a88": "Mixed",
   "e4ca6af30278cfd4": "New projects",
   "684552d8719c3a60": "Leave empty to use \"~/\" when the Add Project browser opens.",
   "45d2bd7dfbb9f73a": "Reset add project base directory to default",
@@ -22284,9 +22006,6 @@
   "9576ed9e37ba8a78": "Clear settings search",
   "df39fd80b3b9e7e7": "Settings search results",
   "be82bbfef472ab44": "No settings found",
-  "9a555f034f09785f": "Threads are deleted for good, even while your apps are closed. The delay counts while the machine is on. Threads that are pinned, still in use, or have an open pull request or unsent work are kept.",
-  "8d2eaeb622bbf1d6": "Reset delete settled threads to default",
-  "b7aab3ed65ec3a78": "Counting threads…",
   "6dc60d2bf74253b3": "Show all navigation entries",
   "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
   "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
@@ -22339,7 +22058,6 @@
   "6d49999f19231b80": "Reset",
   "5a0b65cefe9ba43f": "Layout · drag items to move them",
   "7a867ef413c4517b": "Spacer",
-  "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
   "53943fffe1a49f5a": "Drop an item here to hide it.",
   "a6fdb122dbfc803d": "space",
   "fa7abddc6635a0c7": "Preview",
@@ -23024,21 +22742,22 @@
   "7d8ffe2859155d11": "Custom",
   "9a404d6602d0d807": "Delete working copies with their threads",
   "9dc76de6b9a40b5a": "Deletes a working copy when its thread is deleted, archived or not. Unsent work is kept.",
-  "60782a898850159a": "Remove unused worktrees when active or archived threads are deleted.",
   "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
+  "60782a898850159a": "Remove unused worktrees when active or archived threads are deleted.",
   "1691b6a5e3ff102a": "Delete merged working copies",
   "5548f6d728f3dbf1": "Deletes working copies whose pull request is merged. Unsent work is kept.",
   "a13c935d29f2427f": "Remove worktrees whose pull request is merged and whose commits are included in the default branch.",
   "369e98777dd24719": "Delete inactive working copies",
   "4222b2b8a54a71de": "Deletes working copies whose thread has been inactive for this many days. Branches and thread history are kept.",
   "47e697845e64836a": "Delete settled working copies",
+  "152b32038c047f5d": "Delete worktrees with deleted threads",
   "9ecd713745bf4623": "Offline machines will not get this setting",
   "85612402a5d24ec6": "Deletes working copies this many days after their thread settles. Set 0 days to delete them at the next cleanup. Branches and thread history are kept.",
   "b96c992ecd2d08d1": "Delete unchanged working copies",
   "c024ff49817a9c10": "Deletes working copies that add nothing to the default branch.",
   "57b6da999c6ba69d": "Deletes untracked and ignored files, including .env.",
-  "1076a32182269155": "Keeps edits and untracked files. Deletes ignored files, including .env.",
   "3a8efe91af5691da": "Includes ignored files, except node_modules.",
+  "1076a32182269155": "Keeps edits and untracked files. Deletes ignored files, including .env.",
   "bd38244b6f41a761": "Keep working copies with local changes",
   "4c9d23857ae8ff93": "Artifacts and logs",
   "e065d797ff57c64b": "Delete old browser artifacts",
@@ -23711,93 +23430,6 @@
   "1119a2b45988a069": "On this Mac",
   "625f25278bc683ba": "Chosen environment (unavailable)",
   "e69e34d4f44d4136": "Built-in",
-  "077336247a1da112": "How many skipped runs each automation and each workflow written in code keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
-  "a8db80235fa5f820": "Reset skipped runs kept to default",
-  "b02798098387a77e": "Skipped runs kept",
-  "a95d2358f840b222": "Has work that was never sent. Push it or merge it to free this space.",
-  "190596eb2e2752b9": "Has changes that were never saved to the project.",
-  "a2408dd1eff639ca": "A Git operation was started there and never finished.",
-  "aade4762d1a27232": "An agent or a terminal is still using it. Yunoo will try again at the next cleanup.",
-  "c1dabe64c6c51136": "Yunoo could not check that its work was sent. It will try again at the next cleanup.",
-  "db5125e5c8edcbc1": "Disk space",
-  "ae863015a5bd03a1": ["Disk space on ", ["machine"]],
-  "e9d6500acbb57a26": "Working copies",
-  "57318d5bb461172c": "No working copies",
-  "cab781fab6aaf5f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " working copy"],
-        "other": [["count"], " working copies"]
-      }
-    ]
-  ],
-  "9542565e183e5f16": "Cleanup is running. What it deletes will show here.",
-  "3b3c79a45306408c": "Yunoo could not measure the space they take.",
-  "2be7e1ae58dae214": "Threads that work apart from your project will show here.",
-  "c764e956d5d44286": [
-    "Measuring… ",
-    ["measured"],
-    " of ",
-    ["count"],
-    " done, ",
-    ["size"],
-    " so far."
-  ],
-  "87cc1811a3baa398": ["They take at least ", ["size"], ". Yunoo could not measure all of them."],
-  "bf9e4331defd86f2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["It takes ", ["size"], "."],
-        "other": ["They take ", ["size"], "."]
-      }
-    ]
-  ],
-  "9db636c03bd2e7af": ["About ", ["size"], " can be freed"],
-  "2602e36655318959": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " working copy is no longer needed: its pull request is merged. Unsent work is never deleted."
-        ],
-        "other": [
-          ["count"],
-          " working copies are no longer needed: their pull requests are merged. Unsent work is never deleted."
-        ]
-      }
-    ]
-  ],
-  "d606b361f740ba74": "Files Git ignores, such as .env, go too.",
-  "530776f7668b347a": "Last cleanup",
-  "bc07a55b026beb0d": "Nothing was deleted yet.",
-  "09c230a0597b7b4e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " working copy deleted, ", ["size"], " freed, ", ["when"], "."],
-        "other": [["count"], " working copies deleted, ", ["size"], " freed, ", ["when"], "."]
-      }
-    ]
-  ],
-  "04d01774687ef70c": "Kept",
-  "36061f7e068e0159": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " copy whose work is finished"],
-        "other": [["count"], " copies whose work is finished"]
-      }
-    ]
-  ],
-  "aacfb96624fdfe8a": "Turn on cleanup",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
   "16c4d5f3c37666d0": "Reset new worktrees start from remote to default",
   "d013fecdabd3c75f": "Start new worktrees from remote by default",
@@ -23955,7 +23587,6 @@
   "803c1505dbda590c": "any local files uncommitted changes worktrees ignored env build output cleanup",
   "12c1de79bb31a6e0": "storage cleanup run now results report removed kept failed",
   "97338960aeefa5d8": "Worktree cleanup",
-  "152b32038c047f5d": "Delete worktrees with deleted threads",
   "28bd74dbcf420b82": "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days project inherit off custom",
   "f144f369ccedfeb3": "worktree location folder directory path drive external disk",
   "4bd0a9f2670abf4d": "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
@@ -24032,7 +23663,6 @@
   "3792d438dd71b999": "pull request merge closed automatically sidebar",
   "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
-  "7491cc58f654e0eb": "remove closed done old threads automatically days cleanup permanent",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
@@ -24047,7 +23677,6 @@
   "6aa85bf2d9d5f5e1": "enter return command ctrl multiline prompt new line composer",
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "638e14382e89a758": "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
-  "a21add40c58269fc": "automation workflow history retention delete old skipped runs webhook",
   "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
@@ -24194,20 +23823,8 @@
   "5d79960ab601b701": "Choose shortcut",
   "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
-  "33db9717f03232b4": "Unread",
   "0c87009eb7a34e58": ["Hide the threads under ", ["title"]],
   "896fb9661bf29a60": ["Show the threads under ", ["title"]],
-  "c3dde387a66c7a73": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["done"], " of ", ["count"], " thread done"],
-        "other": [["done"], " of ", ["count"], " threads done"]
-      }
-    ]
-  ],
-  "0a607bdf01d6361a": [["done"], " of ", ["count"]],
   "df477f3387ddf517": "Working",
   "c7ea26b0260c41e1": "Your turn",
   "f28b7cfb26d035da": "Error",
@@ -24246,6 +23863,8 @@
   "f7b3812de6dc74fe": ["No bot in ", ["project"], ". Right-click the list to add some."],
   "cc491b50d2ffddb6": ["Could not load the bots of ", ["label"], "."],
   "1c7ee0c623d0ef8c": [["label"], " is disconnected. These are its last known bots."],
+  "bf69a6235dc348f5": "The server is not answering yet.",
+  "003d9ce105b19e90": [["label"], " is not answering yet."],
   "c5e6226412162d60": "All bots",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
@@ -24278,18 +23897,14 @@
   "48fd5559566d388a": "Dismiss notice",
   "8331636ba4228be0": [["agent"], " (shared)"],
   "c153f5c952ec25fd": [["count"], " machines need attention"],
-  "708b1dde6171c5ee": [["count"], " machines cannot save"],
   "dbf65348c52b51c2": [["count"], " machines are low on memory"],
   "a7bebb258ce00a08": [["count"], " machines are almost out of disk space"],
   "363c45212a7c270b": [["count"], " machines are overloaded"],
-  "4a2d1efa2d073d73": "Yunoo cannot save",
-  "02a2c168c5ae3305": [["name"], " cannot save"],
   "a5f1381358ff85c4": "Low on memory",
   "17cd422cc04c96ad": [["name"], " is low on memory"],
   "ac73cf5a2fe2e009": [["name"], " is almost out of disk space"],
   "d931ea4a823c5243": "Machine overloaded",
   "20de429f218cecde": [["name"], " is overloaded"],
-  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
   "1cdb3a7992e017f5": [
@@ -24323,8 +23938,6 @@
   "ed6d7d499e49f776": ", working",
   "e2d530b6975f1016": "Dismiss provider update notice",
   "3cef7762c22f5fb1": "Dismiss until provider status changes",
-  "bf69a6235dc348f5": "The server is not answering yet.",
-  "003d9ce105b19e90": [["label"], " is not answering yet."],
   "0d3c18666db35887": ["Group actions for ", ["name"]],
   "fff4e0dabbb7668d": "New thread in group",
   "e63f39d2dec63ede": "Unpin group",
@@ -24362,8 +23975,8 @@
   ],
   "5b43574dce682f85": "Error occurred",
   "f923e3ed6cf7fd31": "Snooze thread",
-  "915c92ecde05b381": "Pending",
   "615d2fdc0a93bb24": "Woke",
+  "915c92ecde05b381": "Pending",
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
     [
@@ -24405,9 +24018,9 @@
   "5c3e33c17a1c7cf2": "Wake",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
-  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Dismiss Woke notification",
   "4fca00950ff1db87": "Regenerating title",
+  "6bf3499c98fc67f2": "Woke",
   "467c8192b9726ba6": "Un-settle thread",
   "9e8470dfcf1004d6": "Settle thread",
   "a50ebf873ed7e8af": [
@@ -24801,30 +24414,6 @@
   "31d67745f32ff01e": "7 days",
   "034099202926ab1d": "30 days",
   "c641e18bae73f231": "90 days",
-  "2589e8d816142b9d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " unfinished run of “",
-          ["workflow"],
-          "” still needs its version ",
-          ["version"],
-          ". Keep that version until the run is over, or stop the run first."
-        ],
-        "other": [
-          ["count"],
-          " unfinished runs of “",
-          ["workflow"],
-          "” still need its version ",
-          ["version"],
-          ". Keep that version until they are over, or stop them first."
-        ]
-      }
-    ]
-  ],
   "ce090394867122c2": "Leave without saving? Your changes to this file are lost.",
   "b2b0196ed100a298": "Unsaved changes",
   "e2c568e32501dd8e": "Saved and running",
@@ -24832,15 +24421,8 @@
   "9bede76932d0f612": "Saved, but it does not run yet.",
   "a452844ccad82afd": "Not saved. Nothing changed on the server.",
   "aa9de22e6979bf06": "Could not save",
+  "eb70fb86f07d8766": [["name"], " is not connected"],
   "a35e203303a6dbf6": "Could not read the workflow files",
-  "63116f18ff3fa547": ["Delete ", ["file"], "?"],
-  "4e3f2f48d6310701": [
-    "Delete ",
-    ["file"],
-    "? What it defines can no longer be started: ",
-    ["workflows"],
-    "."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " is not connected. What you write here stays, and saves once it is back."
@@ -24848,8 +24430,6 @@
   "b84ceb271c31d4d2": "Deleted, but what runs has not caught up yet.",
   "26fbf055c91139cc": "Not deleted. Nothing changed on the server.",
   "975bae8637348e11": "These files do not fit together. What ran before keeps running.",
-  "4e8b2faf8be11df7": "This file is no longer there",
-  "3ad2b4a2c8623202": [["file"], " was deleted from the workflows folder, or renamed."],
   "3a7cb50c01031bdc": "Defines no workflows",
   "40fb3e84f3a54aca": [
     "Line ",
@@ -24861,91 +24441,25 @@
   ],
   "d94eb9ab3201b641": "Delete",
   "84c900d1ae72adc6": "Save",
-  "e311d2649269caaf": "This file was deleted from the disk, or renamed. Its text is still here: save it to put it back.",
-  "d6aa329c9385cdfb": "Not saved: the file changed on disk in the meantime. What you wrote is still here. Saving again replaces that change.",
   "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
   "0b1e6f5608826387": "Load the file and drop my changes",
   "f47b4c06aeb77c1c": "Loading the workflow files…",
-  "ceb603346ee6086f": [
-    "Every file in",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "defines workflows. A change to one is picked up without a restart.",
-    " ",
-    {
-      "t": "a",
-      "i": 3,
-      "c": "Read the guide"
-    }
-  ],
   "0c165251a06f10f1": "New file",
   "8e97cf734b4463e7": "Create",
   "2ec0d5108fd6cebe": "No workflows yet. Make the first file here, or ask an agent to write one in that folder.",
   "5601350626e8cfe9": "Does not load",
-  "4b32b4b541f7fbb0": ["Let workflow files run on ", ["name"], "?"],
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " run that was not finished goes on."],
-        "other": [["count"], " runs that were not finished go on."]
-      }
-    ]
-  ],
-  "74e8832cc3fdb5a1": "This connection cannot allow workflow files. Use a client that can use the terminal.",
-  "253bfe21e6570b97": "These files are code. Once allowed, they can do anything you can on that computer: read and change files, use the network, start agents. Until then, none of them runs.",
-  "1356656a5931468f": "The files changed since you read them",
-  "e7210ef24fe3f63f": "Nothing was allowed. Here they are as they are now: read them again.",
-  "064c2ca5c5641c92": "Folder:",
-  "2d63fb4779c9bec9": "Link to:",
-  "3d104a68db55b4da": "This folder cannot be read",
-  "c1f2d492bfd39ea0": "It cannot be allowed until its files can be shown here.",
-  "43a11d8d2395d91f": "There is no workflow file yet.",
-  "f7ed9a0edd1c6810": "If you allow them",
-  "a040e78a2ed20bce": "Every file added to this folder or changed later runs too, without asking you again, even when an agent wrote it.",
-  "efd5bd4d73c47888": "A file can load other code from that computer, which is not shown here.",
-  "b83629296916bee7": "The schedules in these files start. One that came due while they were off may start right away.",
-  "e4bd04a6b04b38a4": "Runs that were not finished go on.",
-  "5329bcb8048ef2bf": "You can stop them at any time on this page.",
-  "62a5418abf797a2b": "Allow this folder",
-  "cef1325e8426fc2e": "Allow these files",
-  "fc85329d00b8a7af": "Read the folder again",
-  "59b61e6e807372cb": "This file cannot be read now. If you allow the folder, it runs once it can be.",
-  "c3c3b9b206d61cd9": "This file is longer than what is shown. Open it on that computer to read the rest.",
-  "6059fdf879fbf31e": "The workflows were not stopped",
-  "3f09830f031bb8ec": ["Stop workflows on ", ["name"]],
-  "ca84e82984e39c3b": ["Stop workflows on ", ["name"], "?"],
-  "332135eef2e0cf8e": "Stop…",
-  "34950cb28f0c648e": "Runs under way stop where they are, and an agent already at work finishes its turn. No schedule starts one, and a run that waits for your answer cannot take it. Nothing is deleted: once you allow the files again, runs go on, and a step cut short starts over.",
-  "95e5f5627f8b48e5": "This machine has an older Yunoo: update it to allow them again.",
-  "11a0509575e7f5dd": "Stop workflows",
+  "c39d3d15fe08b066": "This run no longer lists it.",
+  "7f9ba1635ae9dda1": "Workflow runs",
+  "63b544ca065ab8d5": "Hide skipped",
+  "8ee0c7ef7b01eb58": ["Show ", ["count"], " skipped"],
+  "60fbd9ca94b40a70": ["Reason for ", ["title"]],
+  "df319c2f329d9589": "The run",
   "e9fa2a9e07bc739a": "Open on its own page",
   "43940245d18474c4": "Open on the web",
   "5b2d286c615193ef": "Linked item",
+  "c98009be9a273b31": "Open run",
   "1513a15edb785f58": "Back to run",
   "a9daa49a2cea608e": "Back to question",
-  "cd3a5d96dda4cc72": "Could not answer the question",
-  "60fbd9ca94b40a70": ["Reason for ", ["title"]],
-  "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
-  "20abeaf3ebb5af61": "This connection can read the question, not answer it.",
-  "02dfe6c63fd0b8a1": "Add a reason",
-  "15cf3d003cde7ed7": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " needs a reason."
-  ],
-  "d4d1d03b08642098": "This question no longer waits for you.",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -24972,8 +24486,6 @@
   "c28f63d5f6bd956f": "Could not resume the run",
   "9f08e4bc38784043": ["Cancel ", ["title"], "? Its agents stop and the run cannot be resumed."],
   "74f297a7ce3240b7": "Could not cancel the run",
-  "63efce655ee576e9": "Could not close the step",
-  "9c4f119bf34184d8": "The work has stopped, close the step",
   "99703b94c6899d04": "Finished",
   "68bbd009a6d1b2d9": "Stopped",
   "e7306bac986e531e": "Skipped",
@@ -25016,6 +24528,8 @@
   "394a8e237a31f40e": "about to try again by itself",
   "00bca85ab38e38e2": "Why it paused",
   "8c4411e98c9b2ba2": ["Paused at ", ["step"]],
+  "cd3a5d96dda4cc72": "Could not answer the question",
+  "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
   "004c41aff9c97873": "Runs",
   "2996e0b92cb5a68f": [
     "Part of ",
@@ -25111,7 +24625,6 @@
       "v": "v"
     }
   ],
-  "c98009be9a273b31": "Open run",
   "1c8fbdd3d75ac3ae": [
     "Thread on ",
     {
@@ -25132,10 +24645,19 @@
     " ",
     "· the run waits for you"
   ],
+  "02dfe6c63fd0b8a1": "Add a reason",
   "19abd94828a3bdbc": "Ask the agent first",
-  "7f9ba1635ae9dda1": "Workflow runs",
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " needs a reason."
+  ],
   "16f1a3f1b6ae2035": "This thread is no longer there.",
   "4963c6955bddfb92": "Loading the thread…",
+  "97c2f81dfd3f97c7": "Workflows are off",
+  "f0a212aadfe1257b": "Loading the editor…",
   "1075dc3f4efb7632": "View name",
   "ed593c35fd2a753a": "Save as view",
   "efbf3dbe0d24d041": "The view keeps the filters and the display, and shows with the default views.",
@@ -25214,14 +24736,7 @@
   "6a259d67cee7f9a6": ["Access of ", ["name"], ": ", ["level"]],
   "99dc2bc33b72657d": "Accounts",
   "42dda6495686f82c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " action"],
-        "other": [["count"], " actions"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " action"], "other": [["count"], " actions"] }]
   ],
   "daeb41ba99685096": [
     [
@@ -25292,60 +24807,53 @@
   "5909f13f3ca851ea": "Its file cannot be read: no access until it is repaired",
   "1b1515bee7b9b9fd": "This account asks for a new sign-in: until then, no bot can use it.",
   "7f10f258730cb2e6": "This account was disconnected: no bot can use it.",
-  "d4a989229aeed8e3": "Reconnect",
-  "83a6cc7a3dd43785": "My bots, account by account",
-  "17fdb3bf013a45e2": "Nothing",
-  "782dabe4d7d2d4a6": "Reading what this app can do…",
-  "a9e281a17be0a51c": "What this app can do could not be read.",
-  "8943c41051e6c641": "With Read",
-  "9e5cb9451a2b585f": "With Read and write, in addition",
-  "5061277fe0bc30ae": "All your bots",
-  "8a86272ee819aefb": "Connect in the settings",
-  "d9bbae9c095891a3": "Check the connection",
-  "fc761c897452637a": "What your bots can do",
-  "62c129c37a743b9e": "Write",
-  "cab64f000d35c834": "With Read, your bots search and read, and change nothing. With Read and write, they also create, change, send and delete. A bot that is not in full access still asks you before each write.",
-  "012373527df0cce5": [
-    "Yunoo connects ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " itself: all your bots have it, and Yunoo’s own pages use the same connection."
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " apps"]
+      }
+    ]
   ],
-  "752419dfcabfdebf": "Connection",
-  "19136c85ca51bb7a": "Through Composio",
-  "4becd79164b1033f": "In Yunoo",
-  "e07f60e53b10008d": "Where the data goes",
-  "d79c6ae094b8088e": [
-    "Through Composio’s servers, then to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "91fbac7408bab7f2": "Connect Composio to let your bots use your apps.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " could not read its key file, so your bots cannot use your apps. Enter the key again."
+  ],
+  "1bde046c8481f671": "Composio no longer accepts this key: your bots cannot use your apps until you change it.",
+  "dd242cf1e23711da": "Composio does not let this key read your apps. Change it for one with every permission.",
+  "b7a5b4174361ed7a": "Yunoo could not read your apps just now. It tries again every 30 seconds.",
+  "a37254d52dfdb71b": "Yunoo is asking Composio about your apps.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "No app is connected yet.",
+  "a6c371ad97cf5869": ["Key saved on ", ["environment"], " on ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " other apps"],
+  "737dcb057e9bdc07": "Your bots' calls this month",
+  "2402c1bfe66c792c": "Could not be counted",
+  "5c0aefa204348c14": "Your bots will no longer use apps through Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " leaves the Atelier and your bots' tools."],
+        "other": [["apps"], " leave the Atelier and your bots' tools."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Links your apps to Yunoo: Gmail, Slack, Notion and many others.",
+  "11b54e2c9bdc1ab5": "Connect an environment to manage its Composio key.",
+  "05689d04e09876da": [
+    "Apps are turned off on ",
+    { "i": 1, "v": "v" },
+    ". Turn them on in",
+    " ",
+    { "t": "Link", "i": 2, "c": "Labs" },
     "."
   ],
-  "81f14911308c4717": [
-    "Straight to ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "3cac1112f7516434": "Connected on",
-  "988aa861f1b7241d": "More info",
-  "23b4f06604c29146": "Related apps",
-  "b1bc42ebd3cccb7e": "This computer does not show apps.",
-  "2f4b6c75c17eaf79": "Reading your apps…",
-  "ef86ca0fbfcce9d5": [
-    "No app is named ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " here."
-  ],
+  "0d553ed502334a60": "Change the key",
   "de7f446026fe37da": [
     [
       "count",
@@ -25380,6 +24888,34 @@
   "49cd85918328bcee": [["count"], " and more"],
   "0bef5cc13b500084": "Connect Composio",
   "3bff0a2cfb1c981a": "Change the key",
+  "d4a989229aeed8e3": "Reconnect",
+  "83a6cc7a3dd43785": "My bots, account by account",
+  "17fdb3bf013a45e2": "Nothing",
+  "782dabe4d7d2d4a6": "Reading what this app can do…",
+  "a9e281a17be0a51c": "What this app can do could not be read.",
+  "8943c41051e6c641": "With Read",
+  "9e5cb9451a2b585f": "With Read and write, in addition",
+  "5061277fe0bc30ae": "All your bots",
+  "8a86272ee819aefb": "Connect in the settings",
+  "d9bbae9c095891a3": "Check the connection",
+  "fc761c897452637a": "What your bots can do",
+  "62c129c37a743b9e": "Write",
+  "cab64f000d35c834": "With Read, your bots search and read, and change nothing. With Read and write, they also create, change, send and delete. A bot that is not in full access still asks you before each write.",
+  "012373527df0cce5": [
+    "Yunoo connects ",
+    { "i": 1, "v": "v" },
+    " itself: all your bots have it, and Yunoo’s own pages use the same connection."
+  ],
+  "752419dfcabfdebf": "Connection",
+  "19136c85ca51bb7a": "Through Composio",
+  "4becd79164b1033f": "In Yunoo",
+  "e07f60e53b10008d": "Where the data goes",
+  "d79c6ae094b8088e": ["Through Composio’s servers, then to ", { "i": 1, "v": "v" }, "."],
+  "81f14911308c4717": ["Straight to ", { "i": 1, "v": "v" }, "."],
+  "3cac1112f7516434": "Connected on",
+  "988aa861f1b7241d": "More info",
+  "23b4f06604c29146": "Related apps",
+  "b1bc42ebd3cccb7e": "This computer does not show apps.",
   "58a56cb3f0905132": "Show more",
   "cd8174d063da0b41": "Your apps",
   "1ffad035a097bd3c": [
@@ -25394,6 +24930,8 @@
   "467ea4af51911dc0": "Your Composio key lacks a permission",
   "0a3d5f66260de68b": "and all the others, with one key.",
   "ddf5806c85f90128": "Some of your apps may not show until this is fixed.",
+  "2f4b6c75c17eaf79": "Reading your apps…",
+  "ef86ca0fbfcce9d5": ["No app is named ", { "i": 1, "v": "v" }, " here."],
   "1eb7a1558fd1087c": "Composio’s limit is reached: this list may be out of date.",
   "324157100f7c34d8": "Composio does not answer: this list may be out of date.",
   "e38e344d3e6c2a50": "Messages and email",
@@ -25580,5 +25118,408 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
+  "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and has not confirmed that the agent got its instructions."
+  ],
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and this step may still be running there."
+  ],
+  "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
+  "358b0e4fc863e253": [
+    "Look on ",
+    ["machine"],
+    " before you resume. Resuming then waits for ",
+    ["machine"],
+    " again."
+  ],
+  "ec3dfc92e5d64016": [
+    "The thread of this step is no longer on ",
+    ["machine"],
+    ", so it cannot go on there."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "The thread of this step on ",
+    ["machine"],
+    " has had another turn since the restart, so Yunoo added nothing to it."
+  ],
+  "1a69931315a84b87": [
+    "Look on ",
+    ["machine"],
+    " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
+  ],
+  "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
+  "74842e39e1c36553": [["machine"], " has been out of reach for days"],
+  "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
+  "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
+  "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and has not confirmed that the bot got its instructions."
+  ],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " could not be reached for more than 7 days in all. The bot may still be at work there."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread is no longer there to go on in."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it."
+  ],
+  "f88372f272018497": [
+    "The bot of the step “",
+    ["step"],
+    "” of the workflow “",
+    ["workflow"],
+    "” may still be at work on ",
+    ["machine"]
+  ],
+  "3f09830f031bb8ec": ["Stop workflows on ", ["name"]],
+  "ca84e82984e39c3b": ["Stop workflows on ", ["name"], "?"],
+  "5b360fde63e58856": "Review files",
+  "332135eef2e0cf8e": "Stop…",
+  "34950cb28f0c648e": "Runs under way stop where they are, and an agent already at work finishes its turn. No schedule starts one, and a run that waits for your answer cannot take it. Nothing is deleted: once you allow the files again, runs go on, and a step cut short starts over.",
+  "11a0509575e7f5dd": "Stop workflows",
+  "e59de754be1a0f64": "The workflow files could not be read",
+  "519eb91af49f4b60": [["organization"], " keeps workflows off on ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Let workflow files run on ", ["name"], "?"],
+  "fa04db605a873228": "Workflow files",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run that was not finished goes on."],
+        "other": [["count"], " runs that were not finished go on."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "These files are code. Once allowed, they can do anything you can on that computer: read and change files, use the network, start agents. Until then, none of them runs.",
+  "1356656a5931468f": "The files changed since you read them",
+  "e7210ef24fe3f63f": "Nothing was allowed. Here they are as they are now: read them again.",
+  "064c2ca5c5641c92": "Folder:",
+  "2d63fb4779c9bec9": "Link to:",
+  "3d104a68db55b4da": "This folder cannot be read",
+  "c1f2d492bfd39ea0": "It cannot be allowed until its files can be shown here.",
+  "43a11d8d2395d91f": "There is no workflow file yet.",
+  "f7ed9a0edd1c6810": "If you allow them",
+  "a040e78a2ed20bce": "Every file added to this folder or changed later runs too, without asking you again, even when an agent wrote it.",
+  "efd5bd4d73c47888": "A file can load other code from that computer, which is not shown here.",
+  "b83629296916bee7": "The schedules in these files start. One that came due while they were off may start right away.",
+  "e4bd04a6b04b38a4": "Runs that were not finished go on.",
+  "74e8832cc3fdb5a1": "This connection cannot allow workflow files. Use a client that can use the terminal.",
+  "62a5418abf797a2b": "Allow this folder",
+  "cef1325e8426fc2e": "Allow these files",
+  "fc85329d00b8a7af": "Read the folder again",
+  "59b61e6e807372cb": "This file cannot be read now. If you allow the folder, it runs once it can be.",
+  "c3c3b9b206d61cd9": "This file is longer than what is shown. Open it on that computer to read the rest.",
+  "5124a6556f19b167": "The workflows could not be read.",
+  "584d37860ad122d0": "This workflow is not loaded now: nothing starts it.",
+  "fad9009ce729aae3": "The code cannot be shown",
+  "a8ad55c74697a4e9": "Its workflows show again when it reconnects.",
+  "a9e10f6a22b5ba0b": "Its file has a problem: its last change does not run",
+  "5132cda6482adae6": "What to show of this workflow",
+  "dac557517b79a01e": "Older runs may be missing here. Update Yunoo on the machine they ran on to see them all.",
+  "a769b1dc499b9331": "This connection cannot read the files of this machine.",
+  "97b552fa11999ee8": "Workflow files",
+  "0e7dfb53fab50744": "Runs",
+  "f1a1d5bbe0c78854": "Code",
+  "e5d9c771846d7332": "written in code",
+  "ebe03b1a9b98ac2f": ["The workflows written in code on ", ["machine"], " could not be read."],
+  "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "This connection cannot allow workflow files. Use a client that can use the terminal.",
+  "8bb9e26cd9a19417": "Stopped until you allow them. Some of their runs may be unfinished.",
+  "b68e5c453ec7ffe5": "Stopped until you allow them.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped until you allow them, with ", ["count"], " unfinished run."],
+        "other": ["Stopped until you allow them, with ", ["count"], " unfinished runs."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "See the files",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "No recent run",
+  "ea3d111669057a3d": "Its file was deleted: its last version runs until its runs are over",
+  "0b89b2328246abfe": "Reply",
+  "91afc5d888dfc3b6": [
+    "The workflow files are stopped on ",
+    ["label"],
+    ". You can answer once they are allowed again."
+  ],
+  "62325f53a7a0fe6b": "The workflow waits for your answer to go on.",
+  "63116f18ff3fa547": ["Delete ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Delete ",
+    ["file"],
+    "? What it defines can no longer be started: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "This file is no longer there",
+  "3ad2b4a2c8623202": [["file"], " was deleted from the workflows folder, or renamed."],
+  "20abeaf3ebb5af61": "This connection can read the question, not answer it.",
+  "d4d1d03b08642098": "This question no longer waits for you.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " unfinished run of “",
+          ["workflow"],
+          "” still needs its version ",
+          ["version"],
+          ". Keep that version until the run is over, or stop the run first."
+        ],
+        "other": [
+          ["count"],
+          " unfinished runs of “",
+          ["workflow"],
+          "” still need its version ",
+          ["version"],
+          ". Keep that version until they are over, or stop them first."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "Too many runs wait on ",
+    ["machine"],
+    " to list them all: the oldest questions of the workflows written in code may be missing here. They show as you answer the others."
+  ],
+  "edba0d3120f30cf5": "Checking that this still waits for you…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automation is on: ", ["names"], "."],
+        "other": [["count"], " automations are on: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unfinished run goes on where it stopped."],
+        "other": [["count"], " unfinished runs go on where they stopped."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that was waiting its turn goes ahead."],
+        "other": [["count"], " starts that were waiting their turn go ahead."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "None is on: restarting them starts nothing.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automation is on, scheduled tasks included. It starts nothing more until you turn it back on."
+        ],
+        "other": [
+          ["count"],
+          " automations are on, scheduled tasks included. They start nothing more until you turn them back on."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "No run is under way.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run is under way: it goes to its end."],
+        "other": [["count"], " runs are under way: they go to their end."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start that waits its turn is dropped."],
+        "other": [["count"], " starts that wait their turn are dropped."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Workflow files are not paused: they are stopped from their own page.",
+  "19868a96e1b02400": "Open automations",
+  "3bfcca6adbe44e9f": "Open workflow files",
+  "201d23b39a70d0df": "Resume",
+  "695f89bf972df339": "Automations are stopped",
+  "da4d9847b02e65ed": ["Automations are stopped on ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " keeps them off."],
+  "191317aaedf9f77c": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
+  "664744e00491ba3a": "Reading what would go on…",
+  "895b89637c05da1b": "Those that are on start again, and unfinished runs go on.",
+  "b2d3c27dd55c4891": "This connection cannot restart them. Use a client that can change settings.",
+  "1323d8dd40a37291": "Restart",
+  "eb5792e41b4d293c": "No machine is connected.",
+  "0cb2e6208a171cce": "Without a file",
+  "e982be78775838c8": "Nothing starts these workflows any more. Their history stays.",
+  "f27f33e9c8bbe2e8": "Update Yunoo on this machine to read its workflow files and allow them.",
+  "b9d2fe8ea796544f": "Allowed to run.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file, allowed to run."],
+        "other": [["count"], " files, allowed to run."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "What the workflows ask could not be read. You can answer once it is.",
+  "077336247a1da112": "How many skipped runs each automation and each workflow written in code keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
+  "a21add40c58269fc": "automation workflow history retention delete old skipped runs webhook",
+  "d6aa329c9385cdfb": "Not saved: the file changed on disk in the meantime. What you wrote is still here. Saving again replaces that change.",
+  "ceb603346ee6086f": [
+    "Every file in",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "defines workflows. A change to one is picked up without a restart.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Read the guide"
+    }
+  ],
+  "5329bcb8048ef2bf": "You can stop them at any time on this page.",
+  "6059fdf879fbf31e": "The workflows were not stopped",
+  "95e5f5627f8b48e5": "This machine has an older Yunoo: update it to allow them again.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " run has stopped before the end: it goes on once you resume it, or at its next try."
+        ],
+        "other": [
+          ["count"],
+          " runs have stopped before the end: each goes on once you resume it, or at its next try."
+        ]
+      }
+    ]
+  ],
+  "e311d2649269caaf": "This file was deleted from the disk, or renamed. Its text is still here: save it to put it back.",
+  "3db4dbfbb67b3ff2": "This step was closed already. This is where the run is now.",
+  "00bdc3753b28a62e": "Its machine is not linked",
+  "6f60cf2e408b7b07": [["machine"], " is not linked"],
+  "3b4b6126b94722e4": "The link to the machine of this bot has expired or was removed. This step fails until you link it again.",
+  "2ba4891d9023a196": [
+    "The link to ",
+    ["machine"],
+    " has expired or was removed. This step fails until you link it again."
+  ],
+  "8c27e836def9ab24": "No answer came. Look at where the run is before you try again.",
+  "defa206fa84fe475": ["Its bot may still be at work on ", ["machine"], ", which is off."],
+  "93f18aba99da2d96": "Stop this run now? It went on while you were answering, so it was not stopped. A stopped run cannot be resumed.",
+  "adcac8eb5d307925": "The step is closed: the bot has stopped, or you said it has.",
+  "592bd9a142a6e2be": "The bot has stopped, close the step",
+  "63efce655ee576e9": "Could not close the step",
+  "9c4f119bf34184d8": "The work has stopped, close the step",
+  "6fed4b9c37c93e09": ["A run waited for ", ["machine"], ", which was off."],
+  "87a6032405b3794d": "The bot of this step may be starting there right now, so the step was not closed. Try again in a minute.",
+  "0862364f2b7a1c60": "Leave it empty if the workflow needs nothing. Text written as JSON is given as such.",
+  "fb7f4b31e9699a56": "No workflow written in code runs on this machine.",
+  "708b1dde6171c5ee": [["count"], " machines cannot save"],
+  "02a2c168c5ae3305": [["name"], " cannot save"],
+  "4a2d1efa2d073d73": "Yunoo cannot save",
+  "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
+  "47dac3444d320d41": "Waiting for your answer",
+  "e76a49b86c75799f": "Failed",
+  "1f42f237d92f5e2c": "Deleted",
+  "fc0d41e9fa5039e8": "Pull request closed",
+  "e7381988a698b3e9": "Your turn",
+  "29e84417e605e8b7": "Working",
+  "96dbf65ec6b89f1e": "Queued",
+  "5dd2b6fc2ff87e3f": "It will not start by itself.",
+  "1bdda3557e6beae6": "It will not start by itself: it is archived.",
+  "b6413f018e34bc0b": "It will not start by itself: it is settled.",
+  "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
+  "cb80ed10c0faa80e": ["It will not start until “", ["title"], "” recovers from its failure."],
+  "c6ae124a277303a4": ["It will not start by itself: “", ["title"], "” was deleted."],
+  "503ca4f9310e3a9c": [
+    "It will not start by itself: the pull request of “",
+    ["title"],
+    "” was closed without being merged."
+  ],
+  "3252d3d6c1c37fea": ["It will not start by itself: “", ["title"], "” is out of the queue."],
+  "3c191e6656eed394": "It starts by itself as soon as a place is free.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It waits for a place: ", ["name"], " already works on ", ["count"], " thread."],
+        "other": ["It waits for a place: ", ["name"], " already works on ", ["count"], " threads."]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "It starts by itself.",
+  "47b0970bc42e7973": ["It starts by itself after “", ["title"], "”."],
+  "998820b1e263786a": ["It starts by itself after these ", ["count"], " threads."],
+  "819c73af4bf26c6c": [
+    "It starts by itself once these ",
+    ["count"],
+    " threads are done: pull request merged or, without one, thread settled."
+  ],
+  "b9eb994f8b8859d1": ["It starts by itself once you settle “", ["title"], "”."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["It starts by itself once the pull request of “", ["title"], "” is merged."],
+        "other": ["It starts by itself once the pull requests of “", ["title"], "” are merged."]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["These threads would wait for each other: ", ["threads"], "."],
+  "7fe5aba70155eded": "Done",
+  "9102cb28311fb590": "In review",
+  "f12df4b987296293": "Stopped",
+  "ee97df78d0ea255d": "Replied",
+  "b78caf7208c153bf": "Failed: usage limit reached",
+  "74314e937c421c09": "Not started",
+  "5e0ee7808bdc1b74": "A thread's state is the dot before its title. A thread back from a snooze, or with a change still to sync, says so in place of its time. With the time hidden, that stays at the end of the top line.",
+  "33db9717f03232b4": "Unread",
+  "8e5fdb898b32945c": "With protection, a bot works only in its own copy of a project. This thread is open in one of your folders, so the bot didn't start. To continue, start a new thread with this bot in the project and choose a new worktree: it works in its copy, and your uncommitted changes stay in your folder."
 }

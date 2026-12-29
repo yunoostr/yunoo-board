@@ -1,16 +1,4 @@
 {
-  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
-  "f69af1154a023063": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
-        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
-      }
-    ]
-  ],
-  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "58340a699c9ec941": "Sidochatt",
   "ee478f4526b4ca8f": "Tråd",
   "e059497cb4d3306a": ["Tråd på ", ["machine"]],
@@ -511,39 +499,6 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
-  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
-  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
-  "5910e3d8b2c6c044": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att agenten fick sina instruktioner."
-  ],
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
-  ],
-  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
-  "358b0e4fc863e253": [
-    "Titta på ",
-    ["machine"],
-    " innan du återupptar. Sedan väntar körningen på ",
-    ["machine"],
-    " igen."
-  ],
-  "ec3dfc92e5d64016": [
-    "Stegets tråd finns inte längre på ",
-    ["machine"],
-    ", så det kan inte fortsätta där."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Stegets tråd på ",
-    ["machine"],
-    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
-  ],
-  "1a69931315a84b87": [
-    "Titta på ",
-    ["machine"],
-    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
-  ],
   "62a330c41214d814": [
     "Det här steget kanske fortfarande körs på ",
     ["machine"],
@@ -609,14 +564,13 @@
   "db288a3e41ae5691": "Under tiden väntar nya körningar.",
   "519787a8f6955151": "Under tiden hoppas nya starter över.",
   "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
-  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut.",
   "677848cdaca8362a": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av automatiseringen som den följer inte kan köras. Om det Yunoo som den körs på inte är uppdaterat, uppdatera det först: det kan räcka. Öppna annars körningen för att stoppa den.",
   "7de68f22c8dcc0b9": "Ditt svar togs inte emot: versionen som den här körningen följer är inte inläst än. Svara igen om en stund.",
   "567efb954f9823af": "Ditt svar togs inte emot: den här körningen kan inte fortsätta, eftersom den version av arbetsflödet som den följer inte är inläst. Dess fil kan vara trasig eller borta, eller så är arbetsflödesfilerna avstängda. Frågan är fortfarande öppen: svara när arbetsflödet är tillbaka, eller stoppa körningen.",
-  "10256428c985af64": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv. Om du återupptar den fortsätter den där den var, och ett steg som avbröts görs om från början. Du kan också stoppa den.",
+  "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
   "87920397c2e5ad86": "avbrutet",
   "bc846861972cf58a": "fortsätter när körningen återupptas",
-  "1560a58bf4798312": "Den här körningen är pausad: ditt svar sparas, och körningen fortsätter när den också återupptas.",
+  "10256428c985af64": "Versionen som den här körningen följer gick inte att läsa in under en tid, och körningen avbröts. Den fortsätter inte av sig själv. Om du återupptar den fortsätter den där den var, och ett steg som avbröts görs om från början. Du kan också stoppa den.",
   "1d4e445866a39eca": [
     "Ett annat svar på ”",
     ["title"],
@@ -624,7 +578,6 @@
   ],
   "23eaf78cac5dfe48": ["Frågan ”", ["title"], "” är nu stängd och ditt svar togs inte emot."],
   "5981ef597085937e": "Det gick inte att läsa vad som stoppade körningen än. Läs det innan du återupptar.",
-  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
   "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
   "425b7fcd586082d5": "Körningen hade redan gått vidare, så den stoppades inte. Så här är läget nu.",
   "714fc58594f960e9": [["seconds"], " s"],
@@ -2820,7 +2773,6 @@
     ["host"],
     " för att ansluta."
   ],
-  "c168c9fffdde7ad8": "Miljön kunde inte auktorisera anslutningen.",
   "061db4286660c980": "Den här enheten är offline",
   "74d8573a8543fd2f": [["host"], " kör en äldre Yunoo"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
@@ -2898,8 +2850,6 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "4e35f20768655e8d": "Miljösessionen har gått ut.",
-  "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
   "543230cd5c955ce8": [
     "Den här adressen kör nu en annan Yunoo-installation (",
     ["actual"],
@@ -2908,10 +2858,13 @@
     "). Ta bort anslutningen och lägg till den igen."
   ],
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
+  "4e35f20768655e8d": "Miljösessionen har gått ut.",
+  "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
   "6a7eefcdebd51956": "Miljöns autentiseringsuppgift är ogiltig.",
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
   "b554ce38015db36b": "Miljön avvisade autentiseringsbegäran.",
   "db50d2b507e02eee": "Miljöns slutpunkt hittades inte.",
+  "c168c9fffdde7ad8": "Miljön kunde inte auktorisera anslutningen.",
   "306dc7a7b3d1ea18": [["host"], " frös i ", ["seconds"], " s"],
   "3fefb8cc98706b0e": [
     "Processorn är överbelastad (belastning ",
@@ -2994,7 +2947,6 @@
   "f1b60a28c714227b": "Den här webbläsaren kan inte avkoda Android-strömmen (WebCodecs är inte tillgängligt).",
   "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
-  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp.",
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
@@ -3062,91 +3014,6 @@
     ]
   ],
   "5906e2d9c2a37c35": ["”", ["name"], "” överskrider gränsen på ", ["size"], " för bilagor."],
-  "f09ecd9d47a3b76d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " automatisering är på: ", ["names"], "."],
-        "other": [["count"], " automatiseringar är på: ", ["names"], "."]
-      }
-    ]
-  ],
-  "c8c7050b6188103e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " oavslutad körning fortsätter där den stannade."],
-        "other": [["count"], " oavslutade körningar fortsätter där de stannade."]
-      }
-    ]
-  ],
-  "c0f898acf983d423": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
-        ],
-        "other": [
-          ["count"],
-          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
-        ]
-      }
-    ]
-  ],
-  "d722e7bb313b50e1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start som väntade på sin tur blir av."],
-        "other": [["count"], " starter som väntade på sin tur blir av."]
-      }
-    ]
-  ],
-  "7d8de0e6389c117d": "Ingen är på: att starta om dem sätter inte igång något.",
-  "c5b67ae64402c3c5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " automatisering är på, schemalagda uppgifter inräknade. Den startar inget mer förrän du slår på den igen."
-        ],
-        "other": [
-          ["count"],
-          " automatiseringar är på, schemalagda uppgifter inräknade. De startar inget mer förrän du slår på dem igen."
-        ]
-      }
-    ]
-  ],
-  "8a6efbee074f53c3": "Ingen körning pågår.",
-  "a4cd04485ad38923": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " körning pågår: den går till slutet."],
-        "other": [["count"], " körningar pågår: de går till slutet."]
-      }
-    ]
-  ],
-  "d44d753cf15ff43e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start som väntar på sin tur tas bort."],
-        "other": [["count"], " starter som väntar på sin tur tas bort."]
-      }
-    ]
-  ],
-  "01e0d41be6d964b8": "Arbetsflödesfiler pausas inte: de stoppas från sin egen sida.",
   "2cab5cc58b8bf952": "Versionerna av enhetsverktygen har inte kontrollerats.",
   "faf9a54c3da0cfa0": "Enhetshubb",
   "dd60f32ec278b01d": "Agentverktyg",
@@ -3456,109 +3323,9 @@
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",
   "21827046383a713a": "Kunde inte starta",
   "b4d05a8f69b520c7": "Inte längre i kön",
-  "7fe5aba70155eded": "Klar",
-  "96dbf65ec6b89f1e": "I kö",
-  "5dd2b6fc2ff87e3f": "Den startar inte av sig själv.",
-  "1bdda3557e6beae6": "Den startar inte av sig själv: den är arkiverad.",
-  "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
-  "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
-  "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
-  "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
-  "503ca4f9310e3a9c": [
-    "Den startar inte av sig själv: pull requesten för ”",
-    ["title"],
-    "” stängdes utan att slås ihop."
-  ],
-  "3252d3d6c1c37fea": ["Den startar inte av sig själv: ”", ["title"], "” är inte längre i kön."],
-  "3c191e6656eed394": "Den startar av sig själv så snart en plats är ledig.",
-  "b03b7f3c48fc1faa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Den väntar på en plats: ", ["name"], " arbetar redan med ", ["count"], " tråd."],
-        "other": [
-          "Den väntar på en plats: ",
-          ["name"],
-          " arbetar redan med ",
-          ["count"],
-          " trådar."
-        ]
-      }
-    ]
-  ],
-  "d9c283284cecdf6e": "Den startar av sig själv.",
-  "998820b1e263786a": ["Den startar av sig själv efter de här ", ["count"], " trådarna."],
-  "819c73af4bf26c6c": [
-    "Den startar av sig själv när de här ",
-    ["count"],
-    " trådarna är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar."
-  ],
-  "47b0970bc42e7973": ["Den startar av sig själv efter ”", ["title"], "”."],
-  "b9eb994f8b8859d1": ["Den startar av sig själv när du markerar ”", ["title"], "” som klar."],
-  "9ac87c6afc757492": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Den startar av sig själv när pull requesten för ”",
-          ["title"],
-          "” har slagits ihop."
-        ],
-        "other": [
-          "Den startar av sig själv när alla pull requests för ”",
-          ["title"],
-          "” har slagits ihop."
-        ]
-      }
-    ]
-  ],
-  "e76a49b86c75799f": "Misslyckades",
-  "1f42f237d92f5e2c": "Borttagen",
-  "fc0d41e9fa5039e8": "Pull request stängd",
-  "e7381988a698b3e9": "Din tur",
-  "3947010c65ccb2c6": ["”", ["name"], "”"],
-  "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
   "bc5b3e98befaf0e5": ["Miljön ", ["environmentId"], " är offline."],
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
-  "f9f3f5a213e56730": "Aldrig",
-  "999562c318a5feab": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dag"],
-        "other": [["count"], " dagar"]
-      }
-    ]
-  ],
-  "027ca1f14774361b": "Ta bort klara trådar automatiskt?",
-  "df44d887c79d3979": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ta bort klara trådar efter ", ["count"], " dag?"],
-        "other": ["Ta bort klara trådar efter ", ["count"], " dagar?"]
-      }
-    ]
-  ],
-  "c37b22fa5b87f680": "Ingen tråd tas bort direkt.",
-  "99a78372b10815c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tråd tas bort direkt."],
-        "other": [["count"], " trådar tas bort direkt."]
-      }
-    ]
-  ],
-  "ad194a129a15a77d": "Därefter tas varje tråd bort när den har varit klar så länge. Borttagna trådar kan inte återställas.",
-  "fc5ec44f21b286c8": "Ta bort automatiskt",
-  "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -3617,16 +3384,6 @@
   "775c4a4f12684201": "Behöver din input",
   "0a85b907cb9dc873": "Klar",
   "7648cd8201317d85": "Misslyckades",
-  "47dac3444d320d41": "Väntar på ditt svar",
-  "29e84417e605e8b7": "Arbetar",
-  "9102cb28311fb590": "Granskas",
-  "f12df4b987296293": "Stoppad",
-  "ee97df78d0ea255d": "Har svarat",
-  "b78caf7208c153bf": "Misslyckades: användningsgränsen har nåtts",
-  "74314e937c421c09": "Inte påbörjad",
-  "81637e5d81ca080e": "Ansluter",
-  "290697130e4e1406": "Återansluter",
-  "63017a5a1c6eb4e8": "Offline",
   "914c456caa0095e0": ["Läser in plugins för ", ["provider"]],
   "51922e4821d3a5fd": ["Startar MCP-servrar för ", ["provider"]],
   "c357fbf49a743a2a": ["Läser in hooks för ", ["provider"]],
@@ -6698,8 +6455,6 @@
   "62b66356b58cb841": "Öppna pull requests",
   "6e63446be265174c": "Öppna ärenden",
   "b965d3764623339a": "Öppna botar",
-  "19868a96e1b02400": "Öppna automatiseringar",
-  "3bfcca6adbe44e9f": "Öppna arbetsflödesfiler",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
@@ -7756,6 +7511,9 @@
   "b94750dcbef2bb4d": ["Lossa (", ["count"], ")"],
   "652b166e9c350086": "Väntar på godkännande",
   "1fa6718f54a57470": "Väntar på input",
+  "81637e5d81ca080e": "Ansluter",
+  "290697130e4e1406": "Återansluter",
+  "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Planen är klar",
   "1afc6188772d29dd": "Kunde inte snooza tråden",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
@@ -7778,6 +7536,7 @@
       }
     ]
   ],
+  "46a8363504dec33c": ["”", ["title"], "” arbetar fortfarande. Den förblir öppen."],
   "a2443e01cb5501bc": "Det gick inte att markera tråden som ej klar",
   "99b72aeecee88e20": "Det gick inte att väcka tråden",
   "aaaf9d1c347e7d96": "Det gick inte att fästa tråden",
@@ -7914,12 +7673,26 @@
   "109d9b2e249f0b3b": "Vissa trådar kunde inte uppdateras",
   "69b4919df47f81df": "Kontrollera anslutningen och försök igen.",
   "e383e5fef833243b": "Byt namn på grupp",
+  "06d824749013e56a": "Ny tråd i gruppen",
+  "11808094777900f8": "Öppna gruppen igen",
+  "6e8a03b314b28718": "Avsluta grupp",
+  "215831c1ff3fa4da": "Bara gruppen försvinner. Trådarna finns kvar, och de som arbetar fortsätter.",
+  "c3dde387a66c7a73": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Klara trådar: ", ["done"], " av ", ["count"]],
+        "other": ["Klara trådar: ", ["done"], " av ", ["count"]]
+      }
+    ]
+  ],
+  "0a607bdf01d6361a": [["done"], " av ", ["count"]],
   "016a8894ec3445da": "Dela upp gruppen",
   "3f6d72fd4277b411": "Lägg till i grupp",
   "1d712cbfb1c36bc6": "Gruppnamn",
   "ab72d114d0d156a9": "Spara",
   "17a26127d9e6c769": "Skapa grupp",
-  "215831c1ff3fa4da": "Bara gruppen försvinner. Trådarna finns kvar, och de som arbetar fortsätter.",
   "91dd9851247de1ac": "den här miljön",
   "02158996aa76f7f1": "Söker…",
   "4fb8f22ba6bb3b31": "Sökningen misslyckades",
@@ -8497,9 +8270,6 @@
   "acddde18cffaf642": "Flytta till grupp",
   "f5abe37d221769d7": "Ny grupp…",
   "78b96e6088c4cb45": "Ta bort från grupp",
-  "06d824749013e56a": "Ny tråd i gruppen",
-  "11808094777900f8": "Öppna gruppen igen",
-  "6e8a03b314b28718": "Avsluta grupp",
   "99584b245039300c": "Switch bot",
   "f7cf45d496448443": "Once the work finishes",
   "f60b3ccfb68bb815": "Ingen bot",
@@ -8784,12 +8554,12 @@
     ["environments"],
     "."
   ],
+  "8df2dbefb38f01e9": "Inställningen sparades inte",
   "98fbae839ccbf26f": ["Kunde inte spara på ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Det gick inte att spara. Försök att återansluta och spara igen.",
-  "80d6f348b2263cd0": "Inställningen sparades i vissa miljöer",
-  "8df2dbefb38f01e9": "Inställningen sparades inte",
-  "e75521c17d51ef09": ["Sparat på ", ["environments"], "."],
   "917a4fde1c0f4874": "Uppdatera äldre servrar för att spara den här inställningen.",
+  "80d6f348b2263cd0": "Inställningen sparades i vissa miljöer",
+  "e75521c17d51ef09": ["Sparat på ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Öppna i sidopanelen",
   "8d739f39efade9eb": ["Kunde inte kopiera. Skriv ", ["command"], " i stället."],
   "5d3ec9d6b326fe06": "Kunde inte starta felsökningen",
@@ -8806,7 +8576,6 @@
   "26510fdbb3f18bcb": "Den här tråden har inte lästs in än.",
   "bc7f37aa902e403d": "Kan inte arkivera medan leverantören är aktiv.",
   "00fd39155f15d018": "Den här miljöns server stöder inte markering som klar än. Uppdatera servern för att använda Markera som klar.",
-  "46a8363504dec33c": ["”", ["title"], "” arbetar fortfarande. Den förblir öppen."],
   "2fe165f267edbf80": "Den här miljöns server stöder inte snooze än. Uppdatera servern för att använda Snooza.",
   "57496b93966ad0f7": "Den här tråden väntar på dig. Svara på den väntande begäran innan du snoozar den.",
   "c773f8ffc9995bd7": "Den här miljöns server stöder inte att stänga av automatisk markering som klar per tråd än. Uppdatera servern för att använda det.",
@@ -9105,7 +8874,6 @@
   "77012cd2f125fca8": "Vad Ateljén visar",
   "549a59d72a25fcb7": "Alla",
   "62d108a1c0910cf0": "Appar",
-  "3625049ca3119da9": "Färdigheter",
   "25197516bf749b63": "Skapa med en bot",
   "d7715e5da50c6184": "Skriv en skill för hand",
   "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
@@ -9119,9 +8887,9 @@
   "d5b1363fe2637879": "Alla botar",
   "0762498c370df2ee": "Dess skills",
   "308799282d90848b": "De andra skillsen",
+  "4f30e398c456ae43": "Ingen dator är ansluten.",
   "e33cc030fe668516": "Läser skills…",
   "60a6f1be00413083": "Dess appar",
-  "4f30e398c456ae43": "Ingen dator är ansluten.",
   "e22e8a1dda9750b8": "Inga skills på den här datorn än.",
   "8226de43090dfb4c": "Ingen skill matchar.",
   "dbd3ef8b36ad1390": "Resultat",
@@ -9735,30 +9503,11 @@
   "9ec4c157a2275d8e": [["kind"], ", får lämnas tomt"],
   "1576ca9943828f5c": "Ja",
   "8d237c21512045de": "Nej",
-  "68e09080d6bb947a": "Den här boten har tagits bort",
-  "00bdc3753b28a62e": "Dess dator är inte länkad",
-  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
-  "3b4b6126b94722e4": "Länken till den här botens dator har gått ut eller tagits bort. Det här steget misslyckas tills du länkar den igen.",
-  "2ba4891d9023a196": [
-    "Länken till ",
-    ["machine"],
-    " har gått ut eller tagits bort. Det här steget misslyckas tills du länkar datorn igen."
-  ],
-  "3dbab5a4b894c88b": "Dess dator är avstängd",
-  "95cbe32b1799e0f1": [["machine"], " är avstängd"],
-  "720f095c7420a9b2": "Den här botens dator är avstängd. En körning väntar vid det här steget tills den är tillbaka.",
-  "20de9284ef05a364": [
-    ["machine"],
-    " är avstängd. En körning väntar vid det här steget tills den är tillbaka."
-  ],
-  "66bd5898a3ad733d": "På en annan dator",
-  "53158875ff4da837": ["På ", ["machine"]],
   "fdb07d6509f37d90": "Bot",
   "78da83a29696629a": "Borttagen bot",
   "3a874a62e4aa1c94": "Du har ingen bot på den här datorn än.",
   "3888550b6f06a08c": "Skapa en bot",
   "d662023a222797a9": "Välj en bot",
-  "8392ba1f230c98b2": "En bot",
   "36eea8fec5fd5a92": "Alternativen, åtskilda med kommatecken",
   "0b14eff3c0f0efd2": "Nytt svar",
   "08a34c8dd2c5caf4": "Vad den svarar på",
@@ -9791,7 +9540,6 @@
   "153dca26049e2574": "Klart",
   "408db7273eae4ad2": ["Klart på ", ["duration"]],
   "188c4e93d9e671a7": [["name"], " väntar på ditt svar"],
-  "610b14aff6b51a02": ["Väntar på ", ["machine"], ", som är avstängd"],
   "a422cbed7dd3f33b": [["name"], " arbetar"],
   "a1a71c00e5f3236f": [["name"], " kunde inte bli klar"],
   "5bdf97bd1b332553": "Den lämnade inget svar.",
@@ -9906,11 +9654,11 @@
   "54a91ff60df73f67": "Körs på",
   "9ef2272da426ccb8": [["machine"], ", som måste vara på"],
   "941dd83a524100d5": "Byt adress",
+  "8392ba1f230c98b2": "En bot",
   "e6e96903e27efb31": "Två vägar, enligt en regel",
   "d9f1c0bf64d2b1a0": "Vänta",
   "76fe679c98d24810": "Be om mitt godkännande",
   "44e6df1b3af2c2df": "Meddela mig i Yunoo",
-  "a3589cb1706f3f89": "Starta ett workflow",
   "4873ecc83de00c1e": "Lägg till ett steg",
   "f1e45105a1c43c7c": "Sök ett steg",
   "7595bc654b3737bb": "Visa alla botar",
@@ -9980,6 +9728,7 @@
     ["names"],
     ":"
   ],
+  "3947010c65ccb2c6": ["”", ["name"], "”"],
   "dc7e7191d4d0f65e": "inget mer skrivs",
   "4a22f0d1ddcf24d9": "Göra det på riktigt?",
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
@@ -10031,13 +9780,13 @@
   "9dda7f717294f8d2": ["Lägg till ett steg efter ”", ["name"], "”"],
   "9dd9256953274e02": ["Lägg till ett steg på ”Ja”-vägen för ”", ["name"], "”"],
   "83c3d51bd5425222": ["Lägg till ett steg på ”Nej”-vägen för ”", ["name"], "”"],
-  "ebda38bf734e98b0": "Testa",
-  "bf4630b0adb59ac6": ["Test med ", ["item"]],
-  "d46d7eee281b314f": ["Utkast från ", ["name"]],
   "febd84e62be8d80e": "Det här utkastet avgjordes någon annanstans under tiden. Det du har ändrat här är inte sparat.",
   "ee7c5973a5af3a62": "Automatiseringens brödsmulor",
   "9265f66f94ed4c66": "Automatiseringens namn",
   "944e2e8c1bcfe80d": ["Byt namn på ”", ["name"], "”"],
+  "ebda38bf734e98b0": "Testa",
+  "bf4630b0adb59ac6": ["Test med ", ["item"]],
+  "d46d7eee281b314f": ["Utkast från ", ["name"]],
   "2bf4139c9fadba38": [["name"], " har ändrat det här utkastet sedan du öppnade det."],
   "3310304df7775e18": "Se hur du installerar det",
   "54696ff0d5fe1b8e": "Anslut",
@@ -10069,6 +9818,7 @@
   "f7318dcfd940913d": "Den här automatiseringen kan inte starta: versionen som kördes går inte längre att läsa.",
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
+  "2b2e413507cab41b": "Versionen som kördes går inte längre att läsa. Utkastet på skärmen tar dess plats: det kan innehålla ändringar som du inte har publicerat än.",
   "0ae0079e2f49c924": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du publicerar den igen.",
   "eacca31652046dff": "Den här automatiseringen kan inte starta, inte ens påslagen, förrän du ändrar stegen och publicerar den.",
   "0fc1fa70560ac6aa": "Publicera den annars igen: utkastet på skärmen tar dess plats, med de ändringar som du inte har publicerat än.",
@@ -10113,11 +9863,11 @@
   "9136d176885f47ad": "Testa på det",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
-  "1634284963571239": "Historik",
-  "16919c4ea289b112": "Testa",
   "e20c131d6ea42c01": "Dina ändringar körs inte än",
   "3c23ca6d10f67270": "Tillämpa ändringarna",
   "a3bf9c945c7318bb": "Automatiseringar",
+  "1634284963571239": "Historik",
+  "16919c4ea289b112": "Testa",
   "f77d000c0710f066": "Aktivera",
   "2543655df54b5176": "Aktiv",
   "6e1cf7870eb5af9c": "Pausad",
@@ -10141,9 +9891,17 @@
   "8e4fa05dd7fb18e3": "Aktivera och starta dem",
   "06e48a8df82c12a8": "Visa körningen",
   "a45c6be041fc9a8d": "Inget leder till de här stegen än",
+  "b743e5dd20ee0dc0": "Klar",
+  "456b8387dd2ccfed": "Misslyckades",
+  "9408a96bae574366": "Historiken kunde inte läsas.",
+  "5c3b903582b26a75": "De äldre kunde inte läsas.",
+  "8f7e0c7b509557d1": "En del av det som hände här kunde inte läsas.",
   "6c9de16c15be7c81": "Den här automatiseringen har tagits bort.",
   "b1e8f96532981e3d": ["Av starterna som inte blev av sparas bara de senaste ", ["count"], "."],
+  "297f415036fbc412": "Historik",
   "525d322b7d640dc7": "Den har inte startat än. Varje gång den gör det visas det här, med vad den gjorde.",
+  "72a60e13f5c8ce59": "Visa äldre",
+  "5d6dcaba35aea90b": "Varje gång den startade",
   "ba7fb33240cf5cd5": [
     "Yunoo öppnar adressen med Tailscale, som ",
     ["machine"],
@@ -10330,7 +10088,6 @@
   "15c64ce6d25d6acc": "Inget ärende och ingen pull request passar det som startar den än.",
   "90f46dbf8782cfde": "Anslut",
   "ab6c172bd6abeed7": "Den här enheten kan titta på automatiseringar, inte ändra dem.",
-  "8c27e836def9ab24": "Inget svar kom. Titta var körningen är innan du försöker igen.",
   "7b51f31cae89afa3": [
     "Stoppa körningen här? ",
     ["lost"],
@@ -10343,28 +10100,13 @@
   "3dcec459d3ad20df": "Den här körningen kan inte återupptas: versionen av automatiseringen som den följer är inte inläst.",
   "ca7135a674434d6e": "Körningen kunde inte återupptas. Försök igen.",
   "a72ff024fbe3da9f": "Körningen kunde inte stoppas. Försök igen.",
-  "201d23b39a70d0df": "Återuppta",
-  "622520d161141b28": [
-    "Stoppa den här körningen nu? Dess bot kanske fortfarande arbetar på ",
-    ["machine"],
-    ", som är avstängd. En stoppad körning kan inte återupptas."
-  ],
-  "b5429ebe8f76bb00": "Stoppa den här körningen nu? Det den gör nu kan bli gjort ändå. En stoppad körning kan inte återupptas.",
-  "5c9a6111b9bcfa95": "Stoppa den här körningen nu? En stoppad körning kan inte återupptas.",
-  "d7d74ac6a9f96f6a": "Stoppa",
   "7d05f06c7dbd4e22": [
     "Den har stannat igen, och ",
     ["service"],
     " kan redan ha gjort det här steget."
   ],
   "05ef70dd3479a139": "Den har stannat igen.",
-  "defa206fa84fe475": [
-    "Dess bot kanske fortfarande arbetar på ",
-    ["machine"],
-    ", som är avstängd."
-  ],
   "c43e3cb5b159ed10": "Den arbetar, och det den gör nu kan bli gjort ändå.",
-  "93f18aba99da2d96": "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. En stoppad körning kan inte återupptas.",
   "1918ec175eb12fba": [
     "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. ",
     ["now"],
@@ -10375,12 +10117,6 @@
   "5462c0f5d9ebe8ac": "redo att återuppta",
   "a109a66fc8f40ba0": "Den här körningen har stannat före slutet.",
   "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
-  "458d08077674d2a1": [
-    "Väntar på ",
-    ["machine"],
-    ", som är avstängd. Körningen fortsätter av sig själv när den är tillbaka."
-  ],
-  "9a726dafca1759f6": "Svara",
   "92c6a06c0a215c51": "Körningen var redan avslutad: det fanns inget kvar att stoppa.",
   "423d85d939871060": ["Återupptagen vid ”", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Återupptagen vid ”", ["step"], "”. Stegen före gjordes inte om."],
@@ -10422,6 +10158,7 @@
   "ba78347364095189": ["Markerat som redan gjort ", ["when"]],
   "98f9fc309e01a7b5": ["Klart ", ["when"], ", efter en rättning"],
   "f3f829fca9b78db4": ["Klart ", ["when"]],
+  "3bea54733b4283d6": "Öppna arbetsflödets körning",
   "d01855eb7e6dd326": "Vad körningen gjorde här",
   "f636cd45757698e4": [["service"], " är ansluten igen"],
   "16001dc86b606203": "Vad som hände",
@@ -10460,11 +10197,6 @@
   "cdc79f89cc7f2c36": "Tekniska detaljer",
   "cb923db587a27ee4": "Vad som startade den",
   "2e30135cd716e0bc": "Vad det väntar på",
-  "526e330657719b79": [
-    ["machine"],
-    " är avstängd. Körningen fortsätter av sig själv när den är tillbaka."
-  ],
-  "3bea54733b4283d6": "Öppna arbetsflödets körning",
   "d1b8c5b15869f551": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -10544,6 +10276,21 @@
   "09fcb908c10cf55d": "Stockholm, New York, Tokyo…",
   "f2a9f9fb8133013b": "Ingen tidszon matchar.",
   "4c26900b7e4b9819": "Det här är en schemalagd uppgift: ändra den i Inställningar, under Schemalagda uppgifter.",
+  "0b2d5d327537bf58": "Körningen ändrades under tiden, så den stoppades inte. Stoppa den igen om du fortfarande vill.",
+  "b5b7b65a9b57ffc6": "Öppna i Inställningar",
+  "2b028c697b0e7858": "En gång",
+  "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
+  "08f84137ff220fcd": "Datum och tid",
+  "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
+  "420715a83c9956e8": [
+    "Huvudgrenen för ",
+    ["project"],
+    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
+  ],
+  "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
+  "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
+  "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",
+  "b0287be6ec6a5c05": "Bot och arbetsyta ändras i Inställningar.",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
   "3595619162f4901e": "När jag startar den",
@@ -10619,18 +10366,12 @@
   "ed6a3f34f69be54c": "Vilken pull request",
   "c044598c6b5fffc0": "Den som startade den",
   "0570a6e53e0bf1c0": "Etiketterna",
-  "b1edabd2bad7e45b": "Det den ger arbetsflödet",
-  "0862364f2b7a1c60": "Lämna det tomt om arbetsflödet inte behöver något. Text skriven som JSON skickas som JSON.",
-  "b06dd434b24f196b": "Uppdatera Yunoo för att ändra det här steget.",
-  "5ec039e41a963c25": "Inget arbetsflöde med det här namnet körs på den här servern.",
-  "5124a6556f19b167": "Arbetsflödena kunde inte läsas.",
-  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn.",
   "acc5233c3676223a": "Workflowen",
+  "b06dd434b24f196b": "Uppdatera Yunoo för att ändra det här steget.",
   "8fd8e0571b3130e7": "Välj vad som startar den.",
   "7ed8e3ad5b3f5839": "Några av inställningarna är fortfarande tomma.",
   "e5f7b7c60c653061": "Det som startar den ger ingen pull request: ange en.",
   "2e9ddfc4108ef4c0": "Det som startar den ger inget ärende: ange ett.",
-  "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
   "dd321eec567ef63e": "En uppgift som används finns inte längre.",
   "1025561d8e340652": "En uppgift den använder kommer från ett steg som inte alltid körs före.",
   "77ac740004f530dd": "Det här steget leder tillbaka till sig självt.",
@@ -10642,6 +10383,7 @@
   "8be783b7ab0ac33c": "Inget leder till det här steget.",
   "3ef0f2fbb154377e": "Båda dess vägar behöver ett steg eller inget, inte en enkel länk.",
   "d14860a637e874be": "Den här servern känner inte till dess tidszon.",
+  "5ec039e41a963c25": "Inget arbetsflöde med det här namnet körs på den här servern.",
   "3bd1922c54179a2c": "För att starta ett arbetsflöde krävs terminalåtkomst till den här servern.",
   "84a72f27fe4473de": "En sammanslagning kräver ditt godkännande före den, på varje väg.",
   "bb9b18f177d36ae2": "Ett svar är inte färdigt: skriv vad det svarar på och ge ett val minst två alternativ.",
@@ -10659,7 +10401,7 @@
   "d1f2016813935ee7": "Den kan starta högst en gång i minuten.",
   "e65d38126fed2b8f": "Den här schemalagda uppgiften kan inte slås på just nu.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
-  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
+  "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
   "29a3d216caff1f8d": [
     "Det som startar den ger aldrig ",
     ["infos"],
@@ -10682,21 +10424,6 @@
   "d356535efd6915eb": ["Tomt för det här objektet: ", ["infos"]],
   "083fe4ba9f4a1fe1": "En uppgift den använder kommer från ett steg som är borta: den utelämnades.",
   "b20ecb0c50fbe86d": "Testa steget",
-  "0b2d5d327537bf58": "Körningen ändrades under tiden, så den stoppades inte. Stoppa den igen om du fortfarande vill.",
-  "b5b7b65a9b57ffc6": "Öppna i Inställningar",
-  "2b028c697b0e7858": "En gång",
-  "0e3eec04d94fb300": ["Enligt serverns klocka: ", ["zone"]],
-  "08f84137ff220fcd": "Datum och tid",
-  "a865be967af4148c": "Adressen och vad som kontrolleras där ändras i Inställningar.",
-  "420715a83c9956e8": [
-    "Huvudgrenen för ",
-    ["project"],
-    " kunde inte läsas, så inget ändrades. Försök igen eller gör ändringen i Inställningar."
-  ],
-  "6fd7810eac5963f1": "Den fortsätter i den här tråden. Välj en annan i Inställningar.",
-  "c71404e40a85ea90": "När ändringarna har tillämpats lämnar den tråden och öppnar en ny.",
-  "161e5c93c3b8db97": "Tråden behåller sin egen modell och sina behörigheter: ändra dem i tråden.",
-  "b0287be6ec6a5c05": "Bot och arbetsyta ändras i Inställningar.",
   "14b670049af453a7": ["Automatisering förberedd av ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " arbetar med den"],
   "979236529d974fd5": "Ny automatisering, inte aktiverad",
@@ -10746,6 +10473,7 @@
   "779e636a691a3427": "Visa",
   "42c83fa0806f7253": "Där slutar den.",
   "7b20edcf86001346": [["service"], " är inte ansluten"],
+  "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Aktivera ”", ["name"], "”?"],
   "3890f6880b176409": "Vad den kommer att göra",
   "d1e37949be64f38d": "Stäng",
@@ -10760,10 +10488,6 @@
   "340643e3e43bec76": ["Börja om ”", ["name"], "” från versionen du senast tillämpade?"],
   "aadab1f6c517e860": "Börja om",
   "dd4894bf3cc10310": "Dess steg, inställningar och historik försvinner.",
-  "6c1f9e87864f3770": "Alla körningar som fortfarande pågår stoppas nu.",
-  "916cac37cfe13e64": "Det går inte att ångra.",
-  "ad312e97c0b7a734": ["Ta bort ”", ["name"], "”?"],
-  "dda0b75fc5854fda": "Ta bort",
   "c4759485b1f82dd5": "Annars kan du ta bort den och skapa den på nytt.",
   "15f71f15fe810eb3": "Annars kan du börja om från versionen du senast tillämpade, eller ta bort den.",
   "8bef9763453a8200": "Det gick inte att börja om från den versionen. Försök igen.",
@@ -10809,16 +10533,6 @@
       "v": "v"
     }
   ],
-  "969e6adce536dcf0": "Dina automatiseringar",
-  "88d9b9e04912b63e": "Andra automatiseringar",
-  "695f89bf972df339": "Automatiseringarna är stoppade",
-  "da4d9847b02e65ed": ["Automatiseringarna är stoppade på ", ["machine"]],
-  "9f0a4ad5bc143426": [["organization"], " håller dem avstängda."],
-  "191317aaedf9f77c": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
-  "664744e00491ba3a": "Läser vad som skulle fortsätta…",
-  "895b89637c05da1b": "De som är på startar igen, och oavslutade körningar fortsätter.",
-  "b2d3c27dd55c4891": "Den här anslutningen kan inte starta om dem. Använd en klient som får ändra inställningar.",
-  "1323d8dd40a37291": "Starta om",
   "77c0f975e83753fb": "Ärenden",
   "a3139da44f1a6959": "En prompt",
   "6eefc4a4a2fea182": "Kod",
@@ -10831,6 +10545,7 @@
   ],
   "94d4578e40007d82": ["Ny, förberedd av ", ["name"], " ", ["when"]],
   "96e17f5d6aad12bc": ["Ändring föreslagen av ", ["name"], " ", ["when"]],
+  "9a726dafca1759f6": "Svara",
   "6debdd7680d1bcce": ["Svara (", ["count"], ")"],
   "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
   "12dc7827a7b3600c": ["Väntar på ditt godkännande, med en bots ord: ", ["question"]],
@@ -10883,11 +10598,12 @@
   "80bbda74ee500b82": "Dator",
   "baaf07d893736ec8": "Skapa",
   "88c3375158cba6e7": "Bygg själv",
-  "eb5792e41b4d293c": "Ingen dator är ansluten.",
   "5d4a490ab1dd7891": "Läser automatiseringarna…",
   "a52f1623085c446c": "Inget körs än",
   "ed8a7aa1fd5ebc9e": "Börja från en mall nedan, eller bygg din egen steg för steg.",
   "7de9b7fddf1d188a": "Ingen automatisering matchar.",
+  "969e6adce536dcf0": "Dina automatiseringar",
+  "88d9b9e04912b63e": "Andra automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "d26ab2b34291d5e5": "Att granska",
   "dcd6ea8492b51eed": ["Automatiseringarna på ", ["machine"], " kunde inte pausas"],
@@ -10924,68 +10640,6 @@
   "6685da33b1d3bb25": "Pausa alla",
   "9ef358d2c7fe5e72": "De som redan var pausade förblir pausade. Det som skulle ha körts under tiden tas inte igen.",
   "94a355dc1f572c1a": "Slå på dem igen",
-  "63b544ca065ab8d5": "Dölj överhoppade",
-  "8ee0c7ef7b01eb58": ["Visa överhoppade (", ["count"], ")"],
-  "df319c2f329d9589": "Körningen",
-  "c39d3d15fe08b066": "Körningen listar det inte längre.",
-  "584d37860ad122d0": "Arbetsflödet är inte inläst nu: ingenting startar det.",
-  "fad9009ce729aae3": "Koden kan inte visas",
-  "eb70fb86f07d8766": [["name"], " är inte ansluten"],
-  "a8ad55c74697a4e9": "Arbetsflödena visas igen när den återansluter.",
-  "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
-  "ea3d111669057a3d": "Filen har tagits bort: den senaste versionen körs tills dess körningar är klara",
-  "a9e10f6a22b5ba0b": "Filen har ett problem: den senaste ändringen körs inte",
-  "5132cda6482adae6": "Vad som visas av arbetsflödet",
-  "dac557517b79a01e": "Äldre körningar kan saknas här. Uppdatera Yunoo på datorn där de kördes för att se alla.",
-  "0cb2e6208a171cce": "Utan fil",
-  "e982be78775838c8": "Inget startar de här arbetsflödena längre. Deras historik finns kvar.",
-  "a769b1dc499b9331": "Den här anslutningen kan inte läsa filerna på den här datorn.",
-  "f0a212aadfe1257b": "Läser in redigeraren…",
-  "f27f33e9c8bbe2e8": "Uppdatera Yunoo på den här datorn för att läsa dess arbetsflödesfiler och tillåta dem.",
-  "97b552fa11999ee8": "Arbetsflödesfiler",
-  "0e7dfb53fab50744": "Körningar",
-  "f1a1d5bbe0c78854": "Kod",
-  "e5d9c771846d7332": "skrivet i kod",
-  "ebe03b1a9b98ac2f": ["Arbetsflödena skrivna i kod på ", ["machine"], " kunde inte läsas."],
-  "7fe0f23700686df6": ["Något är fel med arbetsflödesfilerna på ", ["machine"], "."],
-  "b9d2fe8ea796544f": "Får köras.",
-  "4a06319b1732caf2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil, får köras."],
-        "other": [["count"], " filer, får köras."]
-      }
-    ]
-  ],
-  "5a6059f27f9b3d7d": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
-  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
-  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
-  "8bb9e26cd9a19417": "Stoppade tills du tillåter dem. Vissa av deras körningar kan vara oavslutade.",
-  "b68e5c453ec7ffe5": "Stoppade tills du tillåter dem.",
-  "691cc270a8f2a672": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutad körning."],
-        "other": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutade körningar."]
-      }
-    ]
-  ],
-  "fa04db605a873228": "Arbetsflödesfiler",
-  "0b89b2328246abfe": "Svara",
-  "1ffe9581ff6c8f4f": "Visa filerna",
-  "5b360fde63e58856": "Granska filer",
-  "b743e5dd20ee0dc0": "Klar",
-  "456b8387dd2ccfed": "Misslyckades",
-  "9408a96bae574366": "Historiken kunde inte läsas.",
-  "5c3b903582b26a75": "De äldre kunde inte läsas.",
-  "8f7e0c7b509557d1": "En del av det som hände här kunde inte läsas.",
-  "297f415036fbc412": "Historik",
-  "72a60e13f5c8ce59": "Visa äldre",
-  "5d6dcaba35aea90b": "Varje gång den startade",
   "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
   "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "bcc97e9d06af2733": [
@@ -10998,6 +10652,18 @@
       }
     ]
   ],
+  "ef6c2af031bc1d5c": "Dess adress tas bort: anrop till den startar inte längre den här uppgiften.",
+  "f69af1154a023063": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar: den tas bort och blir aldrig av."],
+        "other": [["count"], " starter väntar: de tas bort och blir aldrig av."]
+      }
+    ]
+  ],
+  "7462418729bde5ae": "Det som kommit in men inte lästs än startar ingenting.",
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],
@@ -11059,6 +10725,7 @@
   "9f97f8e6abb57837": "Instruktion",
   "443c5a86ff52875b": "Text",
   "d76edfe3e6e92218": "Ärendets titel",
+  "b1edabd2bad7e45b": "Det den ger arbetsflödet",
   "3c7172ed87e080e2": "Det den arbetar med",
   "a9472cb6e42df508": "Projekt",
   "4ae2dbb33278f4a5": "Bot",
@@ -11137,10 +10804,6 @@
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
-  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
-  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
-  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
-  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
   "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
@@ -11175,23 +10838,6 @@
     "Länken till ",
     ["machine"],
     " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
-  ],
-  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
-  "0764d5b3a7f114a6": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att boten fick sina instruktioner."
-  ],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
   ],
   "21951c03b2eee137": [
     "Körningen stoppades, men boten kanske fortfarande arbetar på ",
@@ -11298,8 +10944,34 @@
     ]
   ],
   "06ef6e83ed262ce3": [["bot"], " har arbetat"],
-  "6d7fffa28578a614": ["väntar på ", ["machine"], ", som är avstängd"],
   "c4e29c2e9cb5becc": "en bot arbetar",
+  "3dbab5a4b894c88b": "Dess dator är avstängd",
+  "95cbe32b1799e0f1": [["machine"], " är avstängd"],
+  "720f095c7420a9b2": "Den här botens dator är avstängd. En körning väntar vid det här steget tills den är tillbaka.",
+  "20de9284ef05a364": [
+    ["machine"],
+    " är avstängd. En körning väntar vid det här steget tills den är tillbaka."
+  ],
+  "66bd5898a3ad733d": "På en annan dator",
+  "53158875ff4da837": ["På ", ["machine"]],
+  "610b14aff6b51a02": ["Väntar på ", ["machine"], ", som är avstängd"],
+  "622520d161141b28": [
+    "Stoppa den här körningen nu? Dess bot kanske fortfarande arbetar på ",
+    ["machine"],
+    ", som är avstängd. En stoppad körning kan inte återupptas."
+  ],
+  "5c9a6111b9bcfa95": "Stoppa den här körningen nu? En stoppad körning kan inte återupptas.",
+  "b5429ebe8f76bb00": "Stoppa den här körningen nu? Det den gör nu kan bli gjort ändå. En stoppad körning kan inte återupptas.",
+  "458d08077674d2a1": [
+    "Väntar på ",
+    ["machine"],
+    ", som är avstängd. Körningen fortsätter av sig själv när den är tillbaka."
+  ],
+  "526e330657719b79": [
+    ["machine"],
+    " är avstängd. Körningen fortsätter av sig själv när den är tillbaka."
+  ],
+  "6d7fffa28578a614": ["väntar på ", ["machine"], ", som är avstängd"],
   "e5edc6e20534ba24": "väntar på sin tur",
   "4ec6ceda1d2dd6f9": "stoppades före slutet",
   "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
@@ -11592,9 +11264,11 @@
   "c6dcee5a1c3c8661": ["Enligt ", ["count"], " regler"],
   "40f2ad5cbc0eb10f": "Enligt en regel",
   "45e52a58ff90d91d": ["Efter svaret från ", ["name"]],
+  "68e09080d6bb947a": "Den här boten har tagits bort",
   "3456a8c9209b6e0d": "Skicka en prompt",
   "2d23e3cbe98f810b": ["Vänta ", ["duration"]],
   "983c2125170a52a9": "Fortsätter sedan",
+  "a3589cb1706f3f89": "Starta ett workflow",
   "9af4e11b37034e90": ["Kör arbetsflödet ", ["workflow"]],
   "1aa02ff2993202dc": ["Flytta ärendet till ", ["state"]],
   "486bcea93407d44a": "Ange ärendets prioritet",
@@ -11741,13 +11415,10 @@
   "024c165c5a5e2b35": ["Testet stannade vid ”", ["name"], "”. Inget skrevs."],
   "8d0d65166709b71a": ["Testad på ", ["item"], ": inget skrevs"],
   "a210f551f5854d43": "Testad: inget skrevs",
-  "2b2e413507cab41b": "Versionen som kördes går inte längre att läsa. Utkastet på skärmen tar dess plats: det kan innehålla ändringar som du inte har publicerat än.",
   "c5980282a646a427": ["i morse kl. ", ["time"]],
   "fb2f1444dcfe5793": ["i eftermiddag kl. ", ["time"]],
   "7469ad6f8bd85920": ["i kväll kl. ", ["time"]],
   "a9b96db6e04c65f1": ["den ", ["date"]],
-  "72198615c8a65a82": [["when"], ": ", ["result"]],
-  "f755144cc2db7f95": "Ingen körning nyligen",
   "9e1628fd93520797": "[dolt]",
   "16685b24ede965ef": ["Det är för långt: högst ", ["count"], " tecken."],
   "373d014ea900208d": "Vilken bot?",
@@ -12161,6 +11832,7 @@
   "71d8b593668d2106": "Inga matchande språk.",
   "f7801b67d901b54d": "Filer och mappar",
   "a1959ad320a84f28": "Kommandon",
+  "3625049ca3119da9": "Färdigheter",
   "8f8e68974908693e": "Appen",
   "1d6a28301430f480": "Appfärdighet",
   "5dbdd54325665f31": "Repo",
@@ -12917,12 +12589,6 @@
   "3cbe2c0085e80233": "Starta nu",
   "2d11c43556c2108b": "Lägg tillbaka i kön",
   "b195bb265ce51ca1": "Ändra",
-  "8b479a8cc85ec5d8": "Sök trådar",
-  "332189ae2033dfae": "Den här tråden startar efter",
-  "e2a3a4aa27b4d4d9": "Om ingen tråd är vald startar den så snart en plats är ledig.",
-  "82199f16002511da": "Den startar av sig själv när alla är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar.",
-  "9dd339243a3740ae": "Det finns ingen annan tråd att vänta på.",
-  "29c3ff141164c916": "Ingen tråd matchar.",
   "a5f0bcfda41e0b8c": "Fortsätt läsa upp",
   "945aec5c9eb93728": "Pausa uppläsningen",
   "e8390228d598643b": "Läs upp",
@@ -14208,166 +13874,6 @@
   "b062b361b9407816": "Nyckeln nekades",
   "0f157a9e19c86a01": "Nyckel utan de behörigheter som krävs",
   "606ca9562c0e94fc": "Nyckeln går inte att läsa",
-  "44e00ea6bb6adace": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " app"],
-        "other": [["count"], " appar"]
-      }
-    ]
-  ],
-  "91fbac7408bab7f2": "Anslut Composio så att dina bottar kan använda dina appar.",
-  "a5418cc7b56fdd0d": [
-    ["environment"],
-    " kunde inte läsa sin nyckelfil, så dina bottar kan inte använda dina appar. Ange nyckeln igen."
-  ],
-  "1bde046c8481f671": "Composio godtar inte längre den här nyckeln: dina bottar kan inte använda dina appar förrän du byter den.",
-  "dd242cf1e23711da": "Composio låter inte den här nyckeln läsa dina appar. Byt till en med alla behörigheter.",
-  "b7a5b4174361ed7a": "Yunoo kunde inte läsa dina appar just nu. Ett nytt försök görs var 30:e sekund.",
-  "a37254d52dfdb71b": "Yunoo frågar Composio om dina appar.",
-  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
-  "59969d85c33bf394": "Ingen app är ansluten än.",
-  "a6c371ad97cf5869": ["Nyckeln sparades på ", ["environment"], " den ", ["date"], "."],
-  "07cd6a6a5744818e": [["count"], " andra appar"],
-  "737dcb057e9bdc07": "Dina bottars anrop den här månaden",
-  "2402c1bfe66c792c": "Kunde inte räknas",
-  "5c0aefa204348c14": "Dina bottar kommer inte längre att använda appar via Composio.",
-  "5fc5a8be4543f631": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."],
-        "other": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."]
-      }
-    ]
-  ],
-  "0cb21a23b94d7676": "Länkar dina appar till Yunoo: Gmail, Slack, Notion och många andra.",
-  "11b54e2c9bdc1ab5": "Anslut en miljö för att hantera dess Composio-nyckel.",
-  "05689d04e09876da": [
-    "Appar är avstängda på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Slå på dem i",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Labs"
-    },
-    "."
-  ],
-  "0d553ed502334a60": "Byt nyckel",
-  "d356add77d113720": "Koppla från",
-  "b02fc2f6eb31e3b3": "Anslut Composio",
-  "45fa4b024c20c3e3": "Öppna Ateljén",
-  "4c97bfea6ee5dd32": "När en bot använder en app går begäran via Composios servrar, som sparar en historik över anropen.",
-  "275595605f910ad6": "Vad de sparar",
-  "2421096a011ec2e8": [
-    "Räknat av Yunoo. Gränsen beror på ditt Composio-abonnemang:",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "se abonnemangen"
-    },
-    "."
-  ],
-  "c543e53f7fef2e1e": "Koppla från Composio?",
-  "b4bd6f26f8ec8ed0": "Dina konton finns kvar hos Composio: Yunoo raderar dem inte. Med en nyckel till samma konto får varje bot tillbaka sina rättigheter.",
-  "b792783fce6eeb0d": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " bekräftade inte. Kontrollera statusen på den här sidan innan du försöker igen."
-  ],
-  "dcf0f35b04ad3cab": "Den här nyckeln börjar med ck_: det är en Composio Connect-nyckel. Ta en projektnyckel, som börjar med ak_. Öppna Settings i Composio och sedan API Keys i ditt projekt.",
-  "1decbcc7f343f267": "Composio känner inte igen den här nyckeln. Kopiera den igen i sin helhet.",
-  "90703cc8c5adcf1f": "Med den här nyckeln kan Yunoo inte läsa dina appar. Skapa en i Composio med alla behörigheter.",
-  "532f44ced0dde09a": "Composio tar inte emot fler förfrågningar från det här kontot just nu. Nyckeln sparades inte. Försök igen senare.",
-  "78287aa1dc85a35a": "Composio kunde inte kontrollera nyckeln just nu. Den sparades inte. Försök igen om en stund.",
-  "1f52622e1fe1cfa2": [
-    "Ett annat program på ",
-    ["environment"],
-    " håller nyckelfilen upptagen. Nyckeln sparades inte. Försök igen om en stund."
-  ],
-  "1b1edf544e93cbdc": [
-    "Appar är avstängda på ",
-    ["environment"],
-    ". Slå på dem i Inställningar, under Labs."
-  ],
-  "0434e104eb96eb74": [
-    "Anslutningen till ",
-    ["environment"],
-    " bröts innan den svarade. Nyckeln kan ha sparats: sidan Composio i Inställningar visar det."
-  ],
-  "dab088bd658b337e": [["environment"], " kunde inte spara nyckeln. Försök igen om en stund."],
-  "77716ff0f99dc7b0": "Composio-nyckel",
-  "8541d93f8ab7c7fa": "Den nya nyckeln är sparad",
-  "ee416b0c4d278551": "Den sparades precis innan du avbröt. Om du vill byta den igen öppnar du sidan Composio i Inställningar.",
-  "c2de6095ad341024": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Din app är här",
-        "other": ["Dina ", ["count"], " appar är här"]
-      }
-    ]
-  ],
-  "db7df43ee58159cd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Ett konto behöver en ny inloggning.",
-        "other": [["count"], " konton behöver en ny inloggning."]
-      }
-    ]
-  ],
-  "ef6e660efcf738c7": "Anslut dina appar med Composio",
-  "906771fc585fd056": "Composio länkar apparna du använder. Du ansluter varje konto en gång och väljer sedan här vad varje bot får göra med det.",
-  "21d103a467ef8eb6": "Öppna Composio",
-  "4224fabe44f12483": "Jag har redan en nyckel",
-  "5f6e2379f5bd959d": [
-    "När en bot använder en app går begäran via Composios servrar.",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Vad de sparar"
-    }
-  ],
-  "c9b77ffc7186c53a": "Klistra in din nyckel",
-  "455a77ab1f521d53": "Öppna Settings i Composio, sedan API Keys i ditt projekt, och skapa en nyckel.",
-  "8aba8292cc8d169a": "Du avbröt kontrollen. Ingenting har ändrats.",
-  "ab7bc7f495bf34d0": [
-    "Den stannar på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " och ges aldrig till en bot."
-  ],
-  "dd00e63bf44b60a3": "Kontrollera",
-  "a0c5f54cc093aa81": "Öppna Composio igen",
-  "2f5b0dd1448e31dd": "Kontroll",
-  "d267bba9c9162f63": "Yunoo frågar Composio vilka appar nyckeln öppnar.",
-  "eccbadd589bc08f7": "Några bottar förlorar sina appar",
-  "df60d309d2fb4432": "Den här nyckeln öppnar inte alla konton som dina bottar får använda. Med den når de här bottarna inte längre vissa av sina appar:",
-  "f0f08dc6c281b256": "Inget har ändrats än. Deras rättigheter finns kvar i Yunoo: en nyckel som öppnar de kontona ger dem tillbaka.",
-  "6169cf49de489c6d": "Använd nyckeln ändå",
-  "0f312eb7beea8a07": "Visa mina appar",
-  "e2c1a36e91eabeea": "Composio är anslutet",
-  "36d84c72c7f9fd4b": "Anslut nu en första app och välj sedan vilka bottar som får använda den.",
-  "f44118034771f02f": "Bottarna du hade godkänt kan använda dem.",
-  "7565f78d897da9a7": "Ingen bot har tillgång till dem än.",
-  "e0091de2b974fb0e": "Anslut en första app",
   "98d972592024c01a": "Kunde inte öppna länken",
   "66c2203e8ec53f5e": "Kunde inte lägga till backend",
   "54012076139dd46f": "Det gick inte att lägga till backend.",
@@ -15232,7 +14738,6 @@
   "b49fd118a0456f5d": "Visa körningen",
   "ab4993bda49324a2": "Meddelandet är undanlagt: körningarna fortsatte eller stoppades, eller så lade du undan det.",
   "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
-  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
   "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
   "a831858152688f2d": "Du lade undan det här meddelandet.",
   "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
@@ -15246,14 +14751,6 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
-  "f88372f272018497": [
-    "Boten i steget ”",
-    ["step"],
-    "” i arbetsflödet ”",
-    ["workflow"],
-    "” kanske fortfarande arbetar på ",
-    ["machine"]
-  ],
   "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
   "07f42b7869e3f59d": [
     "Boten i steget ”",
@@ -15261,7 +14758,6 @@
     "” kanske fortfarande arbetar på ",
     ["machine"]
   ],
-  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
   "5590d52563aeea73": [
     "Arbetsflödet ”",
     ["workflow"],
@@ -15318,7 +14814,6 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "72e7c6715f434c10": "Visa automatiseringen",
   "7265cc88f80607f7": "Redigera automatiseringen",
-  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
   "d27377e3d05dde53": "Lägg undan",
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
   "f7673f0a0b3c0848": [
@@ -15523,21 +15018,9 @@
     ]
   ],
   "f4fd693ca1e25062": [["label"], " är frånkopplad. Dess objekt är dolda tills den ansluter igen."],
-  "f70caa5a11e2ad22": [["label"], " är frånkopplad. Den här begäran öppnas när den ansluter igen."],
   "ac3d04e35a4eb28b": "Sökväg för inkorgen",
   "8373cd2c1243842a": "Flikar i inkorgen",
-  "705601744d5e9002": [
-    "För många körningar väntar på ",
-    ["machine"],
-    " för att alla ska kunna visas: de äldsta frågorna från arbetsflöden skrivna i kod kan saknas här. De visas när du svarar på de andra."
-  ],
-  "407444342de3e1d0": "Det gick inte att läsa vad arbetsflödena frågar. Du kan svara så snart det går.",
-  "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…",
-  "91afc5d888dfc3b6": [
-    "Arbetsflödesfilerna är stoppade på ",
-    ["label"],
-    ". Du kan svara när de har tillåtits igen."
-  ],
+  "f70caa5a11e2ad22": [["label"], " är frånkopplad. Den här begäran öppnas när den ansluter igen."],
   "696831f0c3ad11c7": [
     ["label"],
     " är frånkopplad. Du kan agera på detta när den är ansluten igen."
@@ -15620,9 +15103,9 @@
     "?"
   ],
   "e72fde0355deef79": "Skicka svar",
+  "d7d74ac6a9f96f6a": "Stoppa",
   "25f457f910ba96b7": "Rekommenderad",
   "7d40793b2ec54d9a": "Den här frågan kan inte längre besvaras här. Öppna tråden för att fortsätta.",
-  "62325f53a7a0fe6b": "Arbetsflödet väntar på ditt svar för att fortsätta.",
   "bbb158c9f8808458": "Kommentaren kunde inte publiceras",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "687d9e0b04e5d23e": "Lägg till en kommentar",
@@ -19363,6 +18846,87 @@
   "e29516e0de316fab": "Använd Yunoo-skrivbordsappen för automatisk återgång",
   "ee07cdc25d1562d0": "Uppdatera Codex",
   "c4e68ca143d1cb28": "Byt konto",
+  "d356add77d113720": "Koppla från",
+  "b02fc2f6eb31e3b3": "Anslut Composio",
+  "45fa4b024c20c3e3": "Öppna Ateljén",
+  "4c97bfea6ee5dd32": "När en bot använder en app går begäran via Composios servrar, som sparar en historik över anropen.",
+  "275595605f910ad6": "Vad de sparar",
+  "2421096a011ec2e8": [
+    "Räknat av Yunoo. Gränsen beror på ditt Composio-abonnemang:",
+    " ",
+    { "t": "a", "i": 1, "c": "se abonnemangen" },
+    "."
+  ],
+  "c543e53f7fef2e1e": "Koppla från Composio?",
+  "b4bd6f26f8ec8ed0": "Dina konton finns kvar hos Composio: Yunoo raderar dem inte. Med en nyckel till samma konto får varje bot tillbaka sina rättigheter.",
+  "b792783fce6eeb0d": [
+    { "i": 1, "v": "v" },
+    " bekräftade inte. Kontrollera statusen på den här sidan innan du försöker igen."
+  ],
+  "dcf0f35b04ad3cab": "Den här nyckeln börjar med ck_: det är en Composio Connect-nyckel. Ta en projektnyckel, som börjar med ak_. Öppna Settings i Composio och sedan API Keys i ditt projekt.",
+  "1decbcc7f343f267": "Composio känner inte igen den här nyckeln. Kopiera den igen i sin helhet.",
+  "90703cc8c5adcf1f": "Med den här nyckeln kan Yunoo inte läsa dina appar. Skapa en i Composio med alla behörigheter.",
+  "532f44ced0dde09a": "Composio tar inte emot fler förfrågningar från det här kontot just nu. Nyckeln sparades inte. Försök igen senare.",
+  "78287aa1dc85a35a": "Composio kunde inte kontrollera nyckeln just nu. Den sparades inte. Försök igen om en stund.",
+  "1f52622e1fe1cfa2": [
+    "Ett annat program på ",
+    ["environment"],
+    " håller nyckelfilen upptagen. Nyckeln sparades inte. Försök igen om en stund."
+  ],
+  "1b1edf544e93cbdc": [
+    "Appar är avstängda på ",
+    ["environment"],
+    ". Slå på dem i Inställningar, under Labs."
+  ],
+  "0434e104eb96eb74": [
+    "Anslutningen till ",
+    ["environment"],
+    " bröts innan den svarade. Nyckeln kan ha sparats: sidan Composio i Inställningar visar det."
+  ],
+  "dab088bd658b337e": [["environment"], " kunde inte spara nyckeln. Försök igen om en stund."],
+  "77716ff0f99dc7b0": "Composio-nyckel",
+  "8541d93f8ab7c7fa": "Den nya nyckeln är sparad",
+  "ee416b0c4d278551": "Den sparades precis innan du avbröt. Om du vill byta den igen öppnar du sidan Composio i Inställningar.",
+  "c2de6095ad341024": [
+    ["count", "plural", { "one": "Din app är här", "other": ["Dina ", ["count"], " appar är här"] }]
+  ],
+  "db7df43ee58159cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ett konto behöver en ny inloggning.",
+        "other": [["count"], " konton behöver en ny inloggning."]
+      }
+    ]
+  ],
+  "ef6e660efcf738c7": "Anslut dina appar med Composio",
+  "906771fc585fd056": "Composio länkar apparna du använder. Du ansluter varje konto en gång och väljer sedan här vad varje bot får göra med det.",
+  "21d103a467ef8eb6": "Öppna Composio",
+  "4224fabe44f12483": "Jag har redan en nyckel",
+  "5f6e2379f5bd959d": [
+    "När en bot använder en app går begäran via Composios servrar.",
+    " ",
+    { "t": "a", "i": 1, "c": "Vad de sparar" }
+  ],
+  "c9b77ffc7186c53a": "Klistra in din nyckel",
+  "455a77ab1f521d53": "Öppna Settings i Composio, sedan API Keys i ditt projekt, och skapa en nyckel.",
+  "8aba8292cc8d169a": "Du avbröt kontrollen. Ingenting har ändrats.",
+  "ab7bc7f495bf34d0": ["Den stannar på ", { "i": 1, "v": "v" }, " och ges aldrig till en bot."],
+  "dd00e63bf44b60a3": "Kontrollera",
+  "a0c5f54cc093aa81": "Öppna Composio igen",
+  "2f5b0dd1448e31dd": "Kontroll",
+  "d267bba9c9162f63": "Yunoo frågar Composio vilka appar nyckeln öppnar.",
+  "eccbadd589bc08f7": "Några bottar förlorar sina appar",
+  "df60d309d2fb4432": "Den här nyckeln öppnar inte alla konton som dina bottar får använda. Med den når de här bottarna inte längre vissa av sina appar:",
+  "f0f08dc6c281b256": "Inget har ändrats än. Deras rättigheter finns kvar i Yunoo: en nyckel som öppnar de kontona ger dem tillbaka.",
+  "6169cf49de489c6d": "Använd nyckeln ändå",
+  "e2c1a36e91eabeea": "Composio är anslutet",
+  "36d84c72c7f9fd4b": "Anslut nu en första app och välj sedan vilka bottar som får använda den.",
+  "f44118034771f02f": "Bottarna du hade godkänt kan använda dem.",
+  "7565f78d897da9a7": "Ingen bot har tillgång till dem än.",
+  "e0091de2b974fb0e": "Anslut en första app",
+  "0f312eb7beea8a07": "Visa mina appar",
   "ad6392ce4488c5dc": "Använd befintligt CLI",
   "4de11659532e840c": "Misslyckades",
   "1bd6cbce8aeaade3": "Inte kontrollerad",
@@ -20429,6 +19993,93 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
+  "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
+  "b02798098387a77e": "Sparade överhoppade körningar",
+  "a95d2358f840b222": "Innehåller arbete som aldrig skickats. Pusha eller merga det för att frigöra utrymmet.",
+  "190596eb2e2752b9": "Innehåller ändringar som aldrig sparats i projektet.",
+  "a2408dd1eff639ca": "En Git-åtgärd påbörjades där men slutfördes aldrig.",
+  "aade4762d1a27232": "En agent eller terminal använder den fortfarande. Yunoo försöker igen vid nästa rensning.",
+  "c1dabe64c6c51136": "Yunoo kunde inte kontrollera att arbetet skickats. Det försöker igen vid nästa rensning.",
+  "db5125e5c8edcbc1": "Diskutrymme",
+  "ae863015a5bd03a1": ["Diskutrymme på ", ["machine"]],
+  "e9d6500acbb57a26": "Arbetskopior",
+  "57318d5bb461172c": "Inga arbetskopior",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia"],
+        "other": [["count"], " arbetskopior"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Rensning pågår. Det som tas bort visas här.",
+  "3b3c79a45306408c": "Yunoo kunde inte mäta utrymmet de tar.",
+  "2be7e1ae58dae214": "Trådar som arbetar separat från ditt projekt visas här.",
+  "c764e956d5d44286": [
+    "Mäter… ",
+    ["measured"],
+    " av ",
+    ["count"],
+    " klara, ",
+    ["size"],
+    " hittills."
+  ],
+  "87cc1811a3baa398": ["De tar minst ", ["size"], ". Yunoo kunde inte mäta alla."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Den tar ", ["size"], "."],
+        "other": ["De tar ", ["size"], "."]
+      }
+    ]
+  ],
+  "9db636c03bd2e7af": ["Cirka ", ["size"], " kan frigöras"],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " arbetskopia behövs inte längre: dess pull request är mergad. Arbete som inte skickats tas aldrig bort."
+        ],
+        "other": [
+          ["count"],
+          " arbetskopior behövs inte längre: deras pull requests är mergade. Arbete som inte skickats tas aldrig bort."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Filer som Git ignorerar, som .env, försvinner också.",
+  "530776f7668b347a": "Senaste rensning",
+  "bc07a55b026beb0d": "Inget har tagits bort än.",
+  "09c230a0597b7b4e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia borttagen, ", ["size"], " frigjort, ", ["when"], "."],
+        "other": [["count"], " arbetskopior borttagna, ", ["size"], " frigjort, ", ["when"], "."]
+      }
+    ]
+  ],
+  "04d01774687ef70c": "Behållna",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia vars arbete är klart"],
+        "other": [["count"], " kopior vars arbete är klart"]
+      }
+    ]
+  ],
+  "aacfb96624fdfe8a": "Slå på rensning",
+  "bb45f1f3e73b1a88": "Blandat",
   "1fdf38562bbcf86e": "Visa ett förutsagt nästa meddelande i det tomma inmatningsfältet efter en omgång med Claude eller Codex. Tab använder det. Varje förslag är en extra cachad begäran i ditt abonnemang. Kräver Codex 0.165+. Claude-trådar uppdateras vid omstart.",
   "ab8c13ed56c1c28b": "Föreslå nästa prompt",
   "95afbf76479b6ceb": "Agenter når HTTP MCP-servrar via Yunoo, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
@@ -21700,6 +21351,10 @@
   "fc29cdce9f0c7403": "Kunde inte läsa in schemalagda uppgifter",
   "cb7082b43eca91e3": "Läser in schemalagda uppgifter…",
   "5c31830a0107114a": ["Ta bort ”", ["title"], "”?"],
+  "6c1f9e87864f3770": "Alla körningar som fortfarande pågår stoppas nu.",
+  "916cac37cfe13e64": "Det går inte att ångra.",
+  "ad312e97c0b7a734": ["Ta bort ”", ["name"], "”?"],
+  "dda0b75fc5854fda": "Ta bort",
   "b0526919863fa87e": "Kunde inte uppdatera den schemalagda uppgiften",
   "1c4e8f979f5fe1f0": "Lyssnar",
   "ee29435a561b86a5": "Inte schemalagd",
@@ -21737,6 +21392,12 @@
   "245d7f75e82193d6": "Varje körning fortsätter den här konversationen, i dess arbetsyta och med dess aktuella modell.",
   "a75a0689bcb3fae9": "Varje körning startar en ny session i den här tråden, utan kontext från tidigare körningar.",
   "5c4e7c23312b0d86": "Måltråd",
+  "8b479a8cc85ec5d8": "Sök trådar",
+  "332189ae2033dfae": "Den här tråden startar efter",
+  "e2a3a4aa27b4d4d9": "Om ingen tråd är vald startar den så snart en plats är ledig.",
+  "82199f16002511da": "Den startar av sig själv när alla är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar.",
+  "9dd339243a3740ae": "Det finns ingen annan tråd att vänta på.",
+  "29c3ff141164c916": "Ingen tråd matchar.",
   "93b04434101c9bf1": "Sök bland alla trådar...",
   "541e21fa1e96b792": "Den schemalagda uppgiften är ofullständig",
   "e27927a14d0cbb8a": "Lägg till en titel, prompt, ett projekt och en modell.",
@@ -21984,11 +21645,22 @@
   "26fa470bd81ee396": "De här behörigheterna gäller den här klientens aktuella anslutning.",
   "1782dacf498be3dc": "Repokonventioner",
   "06365705636b0fb8": "Conventional Commits",
+  "f9f3f5a213e56730": "Aldrig",
   "747a2a601e144c99": "Modell för textgenerering",
   "a0eb7688cfcce321": "Modell för versionshanteringstexter",
   "efc2eb36edee473b": "Ärv",
   "2cceb4a0925c8b62": "På",
   "a11352ac52199199": "Av",
+  "999562c318a5feab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dag"],
+        "other": [["count"], " dagar"]
+      }
+    ]
+  ],
   "414e3f6e0e5b0df9": "Tom",
   "de3f2fa2c1500ee8": [
     [
@@ -22074,7 +21746,36 @@
   "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",
   "388f38e8ab00ab3f": "Behåll trådar med en PR",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
+  "027ca1f14774361b": "Ta bort klara trådar automatiskt?",
+  "df44d887c79d3979": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ta bort klara trådar efter ", ["count"], " dag?"],
+        "other": ["Ta bort klara trådar efter ", ["count"], " dagar?"]
+      }
+    ]
+  ],
+  "c37b22fa5b87f680": "Ingen tråd tas bort direkt.",
+  "99a78372b10815c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd tas bort direkt."],
+        "other": [["count"], " trådar tas bort direkt."]
+      }
+    ]
+  ],
+  "ad194a129a15a77d": "Därefter tas varje tråd bort när den har varit klar så länge. Borttagna trådar kan inte återställas.",
+  "fc5ec44f21b286c8": "Ta bort automatiskt",
+  "2720cb865209d41a": "Det gick inte att räkna trådarna som skulle tas bort. Försök igen.",
   "536cc3fdf4d76317": "Ta bort klara trådar efter",
+  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
+  "8d2eaeb622bbf1d6": "Återställ borttagning av klara trådar till standard",
+  "b7aab3ed65ec3a78": "Räknar trådar…",
+  "7491cc58f654e0eb": "ta bort stängda klara gamla trådar automatiskt dagar rensning permanent",
   "0b9bf3c26e587da8": "Återuppta efter användningsgränser",
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "d5110e041bd41b25": "Snooze-alternativ",
@@ -22201,7 +21902,6 @@
   "04f0afcb696860e0": "Återställ proaktiva paneler till standard",
   "d0f59e3bd18a620a": "När en inaktiv Claude-tråd på över 200 000 token ska komprimeras: när du kommer tillbaka, precis innan dess promptcache går ut, eller aldrig. Varje Claude-leverantör kan åsidosätta detta.",
   "c4187917b1a58a7f": "Återställ komprimering av inaktiva trådar till standard",
-  "bb45f1f3e73b1a88": "Blandat",
   "e4ca6af30278cfd4": "Nya projekt",
   "684552d8719c3a60": "Lämna tomt för att använda ”~/” när bläddraren Lägg till projekt öppnas.",
   "45d2bd7dfbb9f73a": "Återställ baskatalog för nya projekt till standard",
@@ -22444,9 +22144,6 @@
   "9576ed9e37ba8a78": "Rensa sökningen i inställningar",
   "df39fd80b3b9e7e7": "Sökresultat i inställningar",
   "be82bbfef472ab44": "Inga inställningar hittades",
-  "9a555f034f09785f": "Trådar tas bort för gott, även när dina appar är stängda. Tiden räknas när datorn är på. Trådar som är fästa, fortfarande används eller har en öppen pull request eller arbete som inte skickats behålls.",
-  "8d2eaeb622bbf1d6": "Återställ borttagning av klara trådar till standard",
-  "b7aab3ed65ec3a78": "Räknar trådar…",
   "6dc60d2bf74253b3": "Visa alla navigeringsposter",
   "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
   "e164e8883d084536": "Välj länkarna i sidofältet. Inställningar visas alltid. Sparas på den här enheten.",
@@ -22499,7 +22196,6 @@
   "6d49999f19231b80": "Återställ",
   "5a0b65cefe9ba43f": "Layout · dra objekt för att flytta dem",
   "7a867ef413c4517b": "Mellanrum",
-  "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
   "53943fffe1a49f5a": "Släpp ett objekt här för att dölja det.",
   "a6fdb122dbfc803d": "mellanrum",
   "fa7abddc6635a0c7": "Förhandsvisning",
@@ -23191,21 +22887,22 @@
   "7d8ffe2859155d11": "Anpassat",
   "9a404d6602d0d807": "Ta bort arbetskopior med sina trådar",
   "9dc76de6b9a40b5a": "Tar bort en arbetskopia när dess tråd tas bort, arkiverad eller inte. Arbete som inte skickats behålls.",
-  "60782a898850159a": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort.",
   "b56e53355a6f79d5": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort. Worktrees med lokala ändringar behålls.",
+  "60782a898850159a": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort.",
   "1691b6a5e3ff102a": "Ta bort mergade arbetskopior",
   "5548f6d728f3dbf1": "Tar bort arbetskopior vars pull request är mergad. Arbete som inte skickats behålls.",
   "a13c935d29f2427f": "Ta bort worktrees vars pull request är mergad och vars commits ingår i standardgrenen.",
   "369e98777dd24719": "Ta bort inaktiva arbetskopior",
   "4222b2b8a54a71de": "Tar bort arbetskopior vars tråd varit inaktiv så här många dagar. Grenar och trådhistorik behålls.",
   "47e697845e64836a": "Ta bort arbetskopior för klara trådar",
+  "152b32038c047f5d": "Ta bort worktrees med borttagna trådar",
   "9ecd713745bf4623": "Datorer som är offline får inte den här inställningen",
   "85612402a5d24ec6": "Tar bort arbetskopior så här många dagar efter att deras tråd markerats som klar. Ange 0 dagar för att ta bort dem vid nästa rensning. Grenar och trådhistorik behålls.",
   "b96c992ecd2d08d1": "Ta bort oförändrade arbetskopior",
   "c024ff49817a9c10": "Tar bort arbetskopior som inte tillför något till standardgrenen.",
   "57b6da999c6ba69d": "Tar bort ospårade och ignorerade filer, inklusive .env.",
-  "1076a32182269155": "Behåller redigeringar och ospårade filer. Tar bort ignorerade filer, inklusive .env.",
   "3a8efe91af5691da": "Inkluderar ignorerade filer, utom node_modules.",
+  "1076a32182269155": "Behåller redigeringar och ospårade filer. Tar bort ignorerade filer, inklusive .env.",
   "bd38244b6f41a761": "Behåll arbetskopior med lokala ändringar",
   "4c9d23857ae8ff93": "Artefakter och loggar",
   "e065d797ff57c64b": "Ta bort gamla webbläsarartefakter",
@@ -23899,93 +23596,6 @@
   "1119a2b45988a069": "På den här Macen",
   "625f25278bc683ba": "Vald miljö (inte tillgänglig)",
   "e69e34d4f44d4136": "Inbyggd",
-  "077336247a1da112": "Hur många överhoppade körningar varje automatisering och varje arbetsflöde skrivet i kod behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
-  "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
-  "b02798098387a77e": "Sparade överhoppade körningar",
-  "a95d2358f840b222": "Innehåller arbete som aldrig skickats. Pusha eller merga det för att frigöra utrymmet.",
-  "190596eb2e2752b9": "Innehåller ändringar som aldrig sparats i projektet.",
-  "a2408dd1eff639ca": "En Git-åtgärd påbörjades där men slutfördes aldrig.",
-  "aade4762d1a27232": "En agent eller terminal använder den fortfarande. Yunoo försöker igen vid nästa rensning.",
-  "c1dabe64c6c51136": "Yunoo kunde inte kontrollera att arbetet skickats. Det försöker igen vid nästa rensning.",
-  "db5125e5c8edcbc1": "Diskutrymme",
-  "ae863015a5bd03a1": ["Diskutrymme på ", ["machine"]],
-  "e9d6500acbb57a26": "Arbetskopior",
-  "57318d5bb461172c": "Inga arbetskopior",
-  "cab781fab6aaf5f4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arbetskopia"],
-        "other": [["count"], " arbetskopior"]
-      }
-    ]
-  ],
-  "9542565e183e5f16": "Rensning pågår. Det som tas bort visas här.",
-  "3b3c79a45306408c": "Yunoo kunde inte mäta utrymmet de tar.",
-  "2be7e1ae58dae214": "Trådar som arbetar separat från ditt projekt visas här.",
-  "c764e956d5d44286": [
-    "Mäter… ",
-    ["measured"],
-    " av ",
-    ["count"],
-    " klara, ",
-    ["size"],
-    " hittills."
-  ],
-  "87cc1811a3baa398": ["De tar minst ", ["size"], ". Yunoo kunde inte mäta alla."],
-  "bf9e4331defd86f2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Den tar ", ["size"], "."],
-        "other": ["De tar ", ["size"], "."]
-      }
-    ]
-  ],
-  "9db636c03bd2e7af": ["Cirka ", ["size"], " kan frigöras"],
-  "2602e36655318959": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " arbetskopia behövs inte längre: dess pull request är mergad. Arbete som inte skickats tas aldrig bort."
-        ],
-        "other": [
-          ["count"],
-          " arbetskopior behövs inte längre: deras pull requests är mergade. Arbete som inte skickats tas aldrig bort."
-        ]
-      }
-    ]
-  ],
-  "d606b361f740ba74": "Filer som Git ignorerar, som .env, försvinner också.",
-  "530776f7668b347a": "Senaste rensning",
-  "bc07a55b026beb0d": "Inget har tagits bort än.",
-  "09c230a0597b7b4e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arbetskopia borttagen, ", ["size"], " frigjort, ", ["when"], "."],
-        "other": [["count"], " arbetskopior borttagna, ", ["size"], " frigjort, ", ["when"], "."]
-      }
-    ]
-  ],
-  "04d01774687ef70c": "Behållna",
-  "36061f7e068e0159": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kopia vars arbete är klart"],
-        "other": [["count"], " kopior vars arbete är klart"]
-      }
-    ]
-  ],
-  "aacfb96624fdfe8a": "Slå på rensning",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
   "16c4d5f3c37666d0": "Återställ nya worktrees startar från fjärr till standard",
   "d013fecdabd3c75f": "Starta nya worktrees från fjärrgrenen som standard",
@@ -24149,7 +23759,6 @@
   "803c1505dbda590c": "alla lokala filer ocommittade ändringar worktrees ignorerade env byggresultat rensning",
   "12c1de79bb31a6e0": "lagring rensning kör nu resultat rapport borttagna behållna misslyckade storage cleanup",
   "97338960aeefa5d8": "Rensning av worktrees",
-  "152b32038c047f5d": "Ta bort worktrees med borttagna trådar",
   "28bd74dbcf420b82": "disk lagring automatisk ta bort borttagna arkiverade trådar gamla inaktiva mergade klara oförändrade worktrees kvarhållning dagar projekt ärv av anpassad",
   "f144f369ccedfeb3": "worktree plats mapp katalog sökväg enhet extern disk",
   "4bd0a9f2670abf4d": "disk lagring ta bort gamla webbläsarartefakter skärmbilder inspelningar roterade loggar rensning kvarhållning",
@@ -24226,7 +23835,6 @@
   "3792d438dd71b999": "pull request merge stängd automatiskt sidofält",
   "6481013eafb34fdb": "pull request inaktivitet markera som klar automatiskt merge stäng sidofält",
   "f1c5283ef348ebb4": "tråd tidsgräns aktivitet sidofält",
-  "7491cc58f654e0eb": "ta bort stängda klara gamla trådar automatiskt dagar rensning permanent",
   "06fc34ffaa476b64": "avisering ljud varning slutförd indata godkännande skrivbord",
   "e53926e46882fb86": "avisering toast popup slutförd indata godkännande fel",
   "5ac8ffe5a0115823": "språk lokal översättning svenska swedish english engelska deutsch tyska español spanska français franska português portugisiska brasil brasiliansk kinesiska 中文 japanska 日本語 koreanska 한국어 ryska русский sprache idioma langue 语言 言語 언어 язык",
@@ -24241,7 +23849,6 @@
   "6aa85bf2d9d5f5e1": "enter retur command ctrl flera rader prompt ny rad inmatningsfält",
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "638e14382e89a758": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick",
-  "a21add40c58269fc": "automatisering arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook automation workflow history retention skipped runs",
   "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
@@ -24394,20 +24001,8 @@
   "5d79960ab601b701": "Välj kortkommando",
   "30926fb78ab7cdc4": ["Väntar på ", ["names"]],
   "4e7c2a355bae7758": ["Underagent till ", ["title"]],
-  "33db9717f03232b4": "Oläst",
   "0c87009eb7a34e58": ["Dölj trådarna under ", ["title"]],
   "896fb9661bf29a60": ["Visa trådarna under ", ["title"]],
-  "c3dde387a66c7a73": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Klara trådar: ", ["done"], " av ", ["count"]],
-        "other": ["Klara trådar: ", ["done"], " av ", ["count"]]
-      }
-    ]
-  ],
-  "0a607bdf01d6361a": [["done"], " av ", ["count"]],
   "df477f3387ddf517": "Arbetar",
   "c7ea26b0260c41e1": "Din tur",
   "f28b7cfb26d035da": "Fel",
@@ -24446,6 +24041,8 @@
   "f7b3812de6dc74fe": ["Inga bots i ", ["project"], ". Högerklicka på listan för att lägga till."],
   "cc491b50d2ffddb6": ["Det gick inte att läsa in botarna från ", ["label"], "."],
   "1c7ee0c623d0ef8c": [["label"], " är frånkopplad. Det här är dess senast kända botar."],
+  "bf69a6235dc348f5": "Servern svarar inte ännu.",
+  "003d9ce105b19e90": [["label"], " svarar inte ännu."],
   "c5e6226412162d60": "Alla bots",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
@@ -24478,18 +24075,14 @@
   "48fd5559566d388a": "Avfärda meddelandet",
   "8331636ba4228be0": [["agent"], " (delad)"],
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
-  "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
   "a7bebb258ce00a08": [["count"], " datorer har nästan slut på diskutrymme"],
   "363c45212a7c270b": [["count"], " datorer är överbelastade"],
-  "4a2d1efa2d073d73": "Yunoo kan inte spara",
-  "02a2c168c5ae3305": [["name"], " kan inte spara"],
   "a5f1381358ff85c4": "Ont om minne",
   "17cd422cc04c96ad": [["name"], " har ont om minne"],
   "ac73cf5a2fe2e009": [["name"], " har nästan slut på diskutrymme"],
   "d931ea4a823c5243": "Datorn är överbelastad",
   "20de429f218cecde": [["name"], " är överbelastad"],
-  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva.",
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
   "1cdb3a7992e017f5": [
@@ -24523,8 +24116,6 @@
   "ed6d7d499e49f776": ", arbetar",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
-  "bf69a6235dc348f5": "Servern svarar inte ännu.",
-  "003d9ce105b19e90": [["label"], " svarar inte ännu."],
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
   "e63f39d2dec63ede": "Lossa grupp",
@@ -24562,8 +24153,8 @@
   ],
   "5b43574dce682f85": "Ett fel uppstod",
   "f923e3ed6cf7fd31": "Snooza tråd",
-  "915c92ecde05b381": "Väntar",
   "615d2fdc0a93bb24": "Väckt",
+  "915c92ecde05b381": "Väntar",
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
     [
@@ -24605,9 +24196,9 @@
   "5c3e33c17a1c7cf2": "Väck",
   "f8fec76a8dea38d4": "Ej skickat utkast",
   "b0b811c800c8af57": "Lossa tråd",
-  "6bf3499c98fc67f2": "Väckt",
   "4851fe12e61ec84b": "Stäng aviseringen Väckt",
   "4fca00950ff1db87": "Genererar om titeln",
+  "6bf3499c98fc67f2": "Väckt",
   "467c8192b9726ba6": "Markera tråden som ej klar",
   "9e8470dfcf1004d6": "Markera tråden som klar",
   "a50ebf873ed7e8af": [
@@ -25005,30 +24596,6 @@
   "31d67745f32ff01e": "7 dagar",
   "034099202926ab1d": "30 dagar",
   "c641e18bae73f231": "90 dagar",
-  "2589e8d816142b9d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["count"],
-          " oavslutad körning av ”",
-          ["workflow"],
-          "” behöver fortfarande version ",
-          ["version"],
-          ". Behåll den versionen tills körningen är klar, eller stoppa den först."
-        ],
-        "other": [
-          ["count"],
-          " oavslutade körningar av ”",
-          ["workflow"],
-          "” behöver fortfarande version ",
-          ["version"],
-          ". Behåll den versionen tills de är klara, eller stoppa dem först."
-        ]
-      }
-    ]
-  ],
   "ce090394867122c2": "Lämna utan att spara? Dina ändringar i filen går förlorade.",
   "b2b0196ed100a298": "Osparade ändringar",
   "e2c568e32501dd8e": "Sparad och körs",
@@ -25036,15 +24603,8 @@
   "9bede76932d0f612": "Sparad, men den körs inte än.",
   "a452844ccad82afd": "Inte sparad. Inget ändrades på servern.",
   "aa9de22e6979bf06": "Kunde inte spara",
+  "eb70fb86f07d8766": [["name"], " är inte ansluten"],
   "a35e203303a6dbf6": "Kunde inte läsa arbetsflödesfilerna",
-  "63116f18ff3fa547": ["Ta bort ", ["file"], "?"],
-  "4e3f2f48d6310701": [
-    "Ta bort ",
-    ["file"],
-    "? Det som den definierar kan inte längre startas: ",
-    ["workflows"],
-    "."
-  ],
   "a2ffa16af33852b3": [
     ["name"],
     " är inte ansluten. Det du skriver här finns kvar och kan sparas när den är tillbaka."
@@ -25052,8 +24612,6 @@
   "b84ceb271c31d4d2": "Borttagen, men det som körs har inte hunnit ikapp än.",
   "26fbf055c91139cc": "Inte borttagen. Inget ändrades på servern.",
   "975bae8637348e11": "De här filerna passar inte ihop. Det som kördes förut körs vidare.",
-  "4e8b2faf8be11df7": "Den här filen finns inte längre",
-  "3ad2b4a2c8623202": [["file"], " har tagits bort från arbetsflödesmappen eller bytt namn."],
   "3a7cb50c01031bdc": "Definierar inga arbetsflöden",
   "40fb3e84f3a54aca": [
     "Rad ",
@@ -25065,91 +24623,25 @@
   ],
   "d94eb9ab3201b641": "Ta bort",
   "84c900d1ae72adc6": "Spara",
-  "e311d2649269caaf": "Den här filen togs bort från disken eller bytte namn. Texten finns kvar här: spara den för att lägga tillbaka filen.",
-  "d6aa329c9385cdfb": "Inte sparat: filen ändrades på disken under tiden. Det du skrev finns kvar här. Om du sparar igen ersätts den ändringen.",
   "5912d817be03247a": "Filen ändrades på disken medan du redigerade. Om du sparar ersätts den ändringen.",
   "0b1e6f5608826387": "Läs in filen och släng mina ändringar",
   "f47b4c06aeb77c1c": "Läser in arbetsflödesfilerna…",
-  "ceb603346ee6086f": [
-    "Varje fil i",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "definierar arbetsflöden. En ändring i någon av dem plockas upp utan omstart.",
-    " ",
-    {
-      "t": "a",
-      "i": 3,
-      "c": "Läs guiden"
-    }
-  ],
   "0c165251a06f10f1": "Ny fil",
   "8e97cf734b4463e7": "Skapa",
   "2ec0d5108fd6cebe": "Inga arbetsflöden än. Skapa den första filen här, eller be en agent skriva en i den mappen.",
   "5601350626e8cfe9": "Går inte att läsa in",
-  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
-  "2add366cb6187dbb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " oavslutad körning fortsätter."],
-        "other": [["count"], " oavslutade körningar fortsätter."]
-      }
-    ]
-  ],
-  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
-  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
-  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
-  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
-  "064c2ca5c5641c92": "Mapp:",
-  "2d63fb4779c9bec9": "Länk till:",
-  "3d104a68db55b4da": "Den här mappen kan inte läsas",
-  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
-  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
-  "f7ed9a0edd1c6810": "Om du tillåter dem",
-  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
-  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
-  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
-  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
-  "5329bcb8048ef2bf": "Du kan stoppa dem när som helst på den här sidan.",
-  "62a5418abf797a2b": "Tillåt den här mappen",
-  "cef1325e8426fc2e": "Tillåt de här filerna",
-  "fc85329d00b8a7af": "Läs mappen igen",
-  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
-  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten.",
-  "6059fdf879fbf31e": "Arbetsflödena stoppades inte",
-  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
-  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
-  "332135eef2e0cf8e": "Stoppa…",
-  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
-  "95e5f5627f8b48e5": "Den här datorn har en äldre Yunoo: uppdatera den för att tillåta dem igen.",
-  "11a0509575e7f5dd": "Stoppa arbetsflöden",
+  "c39d3d15fe08b066": "Körningen listar det inte längre.",
+  "7f9ba1635ae9dda1": "Arbetsflödeskörningar",
+  "63b544ca065ab8d5": "Dölj överhoppade",
+  "8ee0c7ef7b01eb58": ["Visa överhoppade (", ["count"], ")"],
+  "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
+  "df319c2f329d9589": "Körningen",
   "e9fa2a9e07bc739a": "Öppna på en egen sida",
   "43940245d18474c4": "Öppna på webben",
   "5b2d286c615193ef": "Länkat objekt",
+  "c98009be9a273b31": "Öppna körning",
   "1513a15edb785f58": "Tillbaka till körningen",
   "a9daa49a2cea608e": "Tillbaka till frågan",
-  "cd3a5d96dda4cc72": "Kunde inte svara på frågan",
-  "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
-  "b309ef79a47395cb": "Varför, i en mening. Det följer med vilket svar du än väljer.",
-  "20abeaf3ebb5af61": "Den här anslutningen kan läsa frågan men inte svara på den.",
-  "02dfe6c63fd0b8a1": "Lägg till ett skäl",
-  "15cf3d003cde7ed7": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kräver en anledning."
-  ],
-  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig.",
   "a7cada74ffde72c4": [
     [
       "count",
@@ -25180,8 +24672,6 @@
     "? Dess agenter stoppas och körningen kan inte återupptas."
   ],
   "74f297a7ce3240b7": "Kunde inte avbryta körningen",
-  "63efce655ee576e9": "Kunde inte stänga steget",
-  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
   "99703b94c6899d04": "Klar",
   "68bbd009a6d1b2d9": "Stoppad",
   "e7306bac986e531e": "Överhoppad",
@@ -25224,6 +24714,8 @@
   "394a8e237a31f40e": "försöker strax igen själv",
   "00bca85ab38e38e2": "Varför den pausades",
   "8c4411e98c9b2ba2": ["Pausad vid ", ["step"]],
+  "cd3a5d96dda4cc72": "Kunde inte svara på frågan",
+  "b309ef79a47395cb": "Varför, i en mening. Det följer med vilket svar du än väljer.",
   "004c41aff9c97873": "Körningar",
   "2996e0b92cb5a68f": [
     "Del av ",
@@ -25319,7 +24811,6 @@
       "v": "v"
     }
   ],
-  "c98009be9a273b31": "Öppna körning",
   "1c8fbdd3d75ac3ae": [
     "Tråd på ",
     {
@@ -25340,10 +24831,19 @@
     " ",
     "· körningen väntar på dig"
   ],
+  "02dfe6c63fd0b8a1": "Lägg till ett skäl",
   "19abd94828a3bdbc": "Fråga agenten först",
-  "7f9ba1635ae9dda1": "Arbetsflödeskörningar",
+  "15cf3d003cde7ed7": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kräver en anledning."
+  ],
   "16f1a3f1b6ae2035": "Den här tråden finns inte längre.",
   "4963c6955bddfb92": "Läser in tråden…",
+  "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
+  "f0a212aadfe1257b": "Läser in redigeraren…",
   "1075dc3f4efb7632": "Vyns namn",
   "ed593c35fd2a753a": "Spara som vy",
   "efbf3dbe0d24d041": "Vyn behåller filtren och visningen och visas tillsammans med standardvyerna.",
@@ -25422,23 +24922,13 @@
   "6a259d67cee7f9a6": ["Åtkomst för ", ["name"], ": ", ["level"]],
   "99dc2bc33b72657d": "Konton",
   "42dda6495686f82c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " åtgärd"],
-        "other": [["count"], " åtgärder"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " åtgärd"], "other": [["count"], " åtgärder"] }]
   ],
   "daeb41ba99685096": [
     [
       "count",
       "plural",
-      {
-        "one": ["och ", ["count"], " åtgärd till"],
-        "other": ["och ", ["count"], " åtgärder till"]
-      }
+      { "one": ["och ", ["count"], " åtgärd till"], "other": ["och ", ["count"], " åtgärder till"] }
     ]
   ],
   "d708b3612f544f86": "Öppna bilagor",
@@ -25500,60 +24990,53 @@
   "5909f13f3ca851ea": "Dess fil går inte att läsa: ingen åtkomst förrän den är lagad",
   "1b1515bee7b9b9fd": "Kontot kräver en ny inloggning: till dess kan ingen bot använda det.",
   "7f10f258730cb2e6": "Kontot har kopplats från: ingen bot kan använda det.",
-  "d4a989229aeed8e3": "Återanslut",
-  "83a6cc7a3dd43785": "Mina bottar, konto för konto",
-  "17fdb3bf013a45e2": "Ingenting",
-  "782dabe4d7d2d4a6": "Läser vad appen kan göra…",
-  "a9e281a17be0a51c": "Det gick inte att läsa vad appen kan göra.",
-  "8943c41051e6c641": "Med Läsa",
-  "9e5cb9451a2b585f": "Med Läsa och skriva, dessutom",
-  "5061277fe0bc30ae": "Alla dina bottar",
-  "8a86272ee819aefb": "Anslut i inställningarna",
-  "d9bbae9c095891a3": "Kontrollera anslutningen",
-  "fc761c897452637a": "Vad dina bottar kan göra",
-  "62c129c37a743b9e": "Skriva",
-  "cab64f000d35c834": "Med Läsa söker och läser dina bottar, utan att ändra något. Med Läsa och skriva kan de också skapa, ändra, skicka och ta bort. En bot som inte har full åtkomst frågar dig fortfarande före varje skrivning.",
-  "012373527df0cce5": [
-    "Yunoo ansluter ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " självt: alla dina bottar har tillgång, och Yunoos egna sidor använder samma anslutning."
+  "44e00ea6bb6adace": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " app"],
+        "other": [["count"], " appar"]
+      }
+    ]
   ],
-  "752419dfcabfdebf": "Anslutning",
-  "19136c85ca51bb7a": "Via Composio",
-  "4becd79164b1033f": "I Yunoo",
-  "e07f60e53b10008d": "Vart data skickas",
-  "d79c6ae094b8088e": [
-    "Via Composios servrar, sedan till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+  "91fbac7408bab7f2": "Anslut Composio så att dina bottar kan använda dina appar.",
+  "a5418cc7b56fdd0d": [
+    ["environment"],
+    " kunde inte läsa sin nyckelfil, så dina bottar kan inte använda dina appar. Ange nyckeln igen."
+  ],
+  "1bde046c8481f671": "Composio godtar inte längre den här nyckeln: dina bottar kan inte använda dina appar förrän du byter den.",
+  "dd242cf1e23711da": "Composio låter inte den här nyckeln läsa dina appar. Byt till en med alla behörigheter.",
+  "b7a5b4174361ed7a": "Yunoo kunde inte läsa dina appar just nu. Ett nytt försök görs var 30:e sekund.",
+  "a37254d52dfdb71b": "Yunoo frågar Composio om dina appar.",
+  "2d37c37b7629bbc7": [["apps"], ", ", ["accounts"], "."],
+  "59969d85c33bf394": "Ingen app är ansluten än.",
+  "a6c371ad97cf5869": ["Nyckeln sparades på ", ["environment"], " den ", ["date"], "."],
+  "07cd6a6a5744818e": [["count"], " andra appar"],
+  "737dcb057e9bdc07": "Dina bottars anrop den här månaden",
+  "2402c1bfe66c792c": "Kunde inte räknas",
+  "5c0aefa204348c14": "Dina bottar kommer inte längre att använda appar via Composio.",
+  "5fc5a8be4543f631": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."],
+        "other": [["apps"], " försvinner från Ateljén och från dina bottars verktyg."]
+      }
+    ]
+  ],
+  "0cb21a23b94d7676": "Länkar dina appar till Yunoo: Gmail, Slack, Notion och många andra.",
+  "11b54e2c9bdc1ab5": "Anslut en miljö för att hantera dess Composio-nyckel.",
+  "05689d04e09876da": [
+    "Appar är avstängda på ",
+    { "i": 1, "v": "v" },
+    ". Slå på dem i",
+    " ",
+    { "t": "Link", "i": 2, "c": "Labs" },
     "."
   ],
-  "81f14911308c4717": [
-    "Direkt till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "3cac1112f7516434": "Ansluten den",
-  "988aa861f1b7241d": "Mer info",
-  "23b4f06604c29146": "Liknande appar",
-  "b1bc42ebd3cccb7e": "Den här datorn visar inte appar.",
-  "2f4b6c75c17eaf79": "Läser dina appar…",
-  "ef86ca0fbfcce9d5": [
-    "Ingen app heter ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " här."
-  ],
+  "0d553ed502334a60": "Byt nyckel",
   "de7f446026fe37da": [
     [
       "count",
@@ -25588,6 +25071,34 @@
   "49cd85918328bcee": [["count"], " och fler"],
   "0bef5cc13b500084": "Anslut Composio",
   "3bff0a2cfb1c981a": "Byt nyckel",
+  "d4a989229aeed8e3": "Återanslut",
+  "83a6cc7a3dd43785": "Mina bottar, konto för konto",
+  "17fdb3bf013a45e2": "Ingenting",
+  "782dabe4d7d2d4a6": "Läser vad appen kan göra…",
+  "a9e281a17be0a51c": "Det gick inte att läsa vad appen kan göra.",
+  "8943c41051e6c641": "Med Läsa",
+  "9e5cb9451a2b585f": "Med Läsa och skriva, dessutom",
+  "5061277fe0bc30ae": "Alla dina bottar",
+  "8a86272ee819aefb": "Anslut i inställningarna",
+  "d9bbae9c095891a3": "Kontrollera anslutningen",
+  "fc761c897452637a": "Vad dina bottar kan göra",
+  "62c129c37a743b9e": "Skriva",
+  "cab64f000d35c834": "Med Läsa söker och läser dina bottar, utan att ändra något. Med Läsa och skriva kan de också skapa, ändra, skicka och ta bort. En bot som inte har full åtkomst frågar dig fortfarande före varje skrivning.",
+  "012373527df0cce5": [
+    "Yunoo ansluter ",
+    { "i": 1, "v": "v" },
+    " självt: alla dina bottar har tillgång, och Yunoos egna sidor använder samma anslutning."
+  ],
+  "752419dfcabfdebf": "Anslutning",
+  "19136c85ca51bb7a": "Via Composio",
+  "4becd79164b1033f": "I Yunoo",
+  "e07f60e53b10008d": "Vart data skickas",
+  "d79c6ae094b8088e": ["Via Composios servrar, sedan till ", { "i": 1, "v": "v" }, "."],
+  "81f14911308c4717": ["Direkt till ", { "i": 1, "v": "v" }, "."],
+  "3cac1112f7516434": "Ansluten den",
+  "988aa861f1b7241d": "Mer info",
+  "23b4f06604c29146": "Liknande appar",
+  "b1bc42ebd3cccb7e": "Den här datorn visar inte appar.",
   "58a56cb3f0905132": "Visa fler",
   "cd8174d063da0b41": "Dina appar",
   "1ffad035a097bd3c": [
@@ -25602,6 +25113,8 @@
   "467ea4af51911dc0": "Din Composio-nyckel saknar en behörighet",
   "0a3d5f66260de68b": "och alla andra, med en enda nyckel.",
   "ddf5806c85f90128": "Vissa av dina appar kanske inte visas förrän detta är åtgärdat.",
+  "2f4b6c75c17eaf79": "Läser dina appar…",
+  "ef86ca0fbfcce9d5": ["Ingen app heter ", { "i": 1, "v": "v" }, " här."],
   "1eb7a1558fd1087c": "Composios gräns är nådd: listan kan vara inaktuell.",
   "324157100f7c34d8": "Composio svarar inte: listan kan vara inaktuell.",
   "e38e344d3e6c2a50": "Meddelanden och e-post",
@@ -25788,5 +25301,426 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
+  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "5910e3d8b2c6c044": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att agenten fick sina instruktioner."
+  ],
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
+  ],
+  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "358b0e4fc863e253": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar. Sedan väntar körningen på ",
+    ["machine"],
+    " igen."
+  ],
+  "ec3dfc92e5d64016": [
+    "Stegets tråd finns inte längre på ",
+    ["machine"],
+    ", så det kan inte fortsätta där."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Stegets tråd på ",
+    ["machine"],
+    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
+  ],
+  "1a69931315a84b87": [
+    "Titta på ",
+    ["machine"],
+    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
+  ],
+  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
+  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
+  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
+  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
+  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "0764d5b3a7f114a6": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt och har inte bekräftat att boten fick sina instruktioner."
+  ],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
+  ],
+  "f88372f272018497": [
+    "Boten i steget ”",
+    ["step"],
+    "” i arbetsflödet ”",
+    ["workflow"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
+  "3f09830f031bb8ec": ["Stoppa arbetsflöden på ", ["name"]],
+  "ca84e82984e39c3b": ["Stoppa arbetsflöden på ", ["name"], "?"],
+  "5b360fde63e58856": "Granska filer",
+  "332135eef2e0cf8e": "Stoppa…",
+  "34950cb28f0c648e": "Pågående körningar stannar där de är, och en agent som redan arbetar avslutar sin tur. Inget schema startar någon, och en körning som väntar på ditt svar kan inte ta emot det. Inget raderas: när du tillåter filerna igen fortsätter körningarna, och ett avbrutet steg börjar om.",
+  "11a0509575e7f5dd": "Stoppa arbetsflöden",
+  "e59de754be1a0f64": "Arbetsflödesfilerna kunde inte läsas",
+  "519eb91af49f4b60": [["organization"], " håller arbetsflöden avstängda på ", ["name"], "."],
+  "4b32b4b541f7fbb0": ["Låta arbetsflödesfiler köras på ", ["name"], "?"],
+  "fa04db605a873228": "Arbetsflödesfiler",
+  "2add366cb6187dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter."],
+        "other": [["count"], " oavslutade körningar fortsätter."]
+      }
+    ]
+  ],
+  "253bfe21e6570b97": "De här filerna är kod. När de är tillåtna kan de göra allt du kan på den datorn: läsa och ändra filer, använda nätverket, starta agenter. Tills dess körs ingen av dem.",
+  "1356656a5931468f": "Filerna har ändrats sedan du läste dem",
+  "e7210ef24fe3f63f": "Inget tilläts. Här är de som de ser ut nu: läs dem igen.",
+  "064c2ca5c5641c92": "Mapp:",
+  "2d63fb4779c9bec9": "Länk till:",
+  "3d104a68db55b4da": "Den här mappen kan inte läsas",
+  "c1f2d492bfd39ea0": "Den kan inte tillåtas förrän dess filer kan visas här.",
+  "43a11d8d2395d91f": "Det finns ingen arbetsflödesfil än.",
+  "f7ed9a0edd1c6810": "Om du tillåter dem",
+  "a040e78a2ed20bce": "Varje fil som läggs till i mappen eller ändras senare körs också, utan att du tillfrågas igen, även när en agent skrev den.",
+  "efd5bd4d73c47888": "En fil kan läsa in annan kod från den datorn, som inte visas här.",
+  "b83629296916bee7": "Schemana i filerna startar. Ett vars tid passerade medan de var avstängda kan starta direkt.",
+  "e4bd04a6b04b38a4": "Oavslutade körningar fortsätter.",
+  "74e8832cc3fdb5a1": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "62a5418abf797a2b": "Tillåt den här mappen",
+  "cef1325e8426fc2e": "Tillåt de här filerna",
+  "fc85329d00b8a7af": "Läs mappen igen",
+  "59b61e6e807372cb": "Den här filen kan inte läsas nu. Om du tillåter mappen körs den så fort den kan läsas.",
+  "c3c3b9b206d61cd9": "Filen är längre än det som visas. Öppna den på den datorn för att läsa resten.",
+  "5124a6556f19b167": "Arbetsflödena kunde inte läsas.",
+  "584d37860ad122d0": "Arbetsflödet är inte inläst nu: ingenting startar det.",
+  "fad9009ce729aae3": "Koden kan inte visas",
+  "a8ad55c74697a4e9": "Arbetsflödena visas igen när den återansluter.",
+  "a9e10f6a22b5ba0b": "Filen har ett problem: den senaste ändringen körs inte",
+  "5132cda6482adae6": "Vad som visas av arbetsflödet",
+  "dac557517b79a01e": "Äldre körningar kan saknas här. Uppdatera Yunoo på datorn där de kördes för att se alla.",
+  "a769b1dc499b9331": "Den här anslutningen kan inte läsa filerna på den här datorn.",
+  "97b552fa11999ee8": "Arbetsflödesfiler",
+  "0e7dfb53fab50744": "Körningar",
+  "f1a1d5bbe0c78854": "Kod",
+  "e5d9c771846d7332": "skrivet i kod",
+  "ebe03b1a9b98ac2f": ["Arbetsflödena skrivna i kod på ", ["machine"], " kunde inte läsas."],
+  "7fe0f23700686df6": ["Något är fel med arbetsflödesfilerna på ", ["machine"], "."],
+  "5a6059f27f9b3d7d": "Den här anslutningen kan inte tillåta arbetsflödesfiler. Använd en klient som får använda terminalen.",
+  "8bb9e26cd9a19417": "Stoppade tills du tillåter dem. Vissa av deras körningar kan vara oavslutade.",
+  "b68e5c453ec7ffe5": "Stoppade tills du tillåter dem.",
+  "691cc270a8f2a672": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutad körning."],
+        "other": ["Stoppade tills du tillåter dem, med ", ["count"], " oavslutade körningar."]
+      }
+    ]
+  ],
+  "1ffe9581ff6c8f4f": "Visa filerna",
+  "72198615c8a65a82": [["when"], ": ", ["result"]],
+  "f755144cc2db7f95": "Ingen körning nyligen",
+  "ea3d111669057a3d": "Filen har tagits bort: den senaste versionen körs tills dess körningar är klara",
+  "0b89b2328246abfe": "Svara",
+  "91afc5d888dfc3b6": [
+    "Arbetsflödesfilerna är stoppade på ",
+    ["label"],
+    ". Du kan svara när de har tillåtits igen."
+  ],
+  "62325f53a7a0fe6b": "Arbetsflödet väntar på ditt svar för att fortsätta.",
+  "63116f18ff3fa547": ["Ta bort ", ["file"], "?"],
+  "4e3f2f48d6310701": [
+    "Ta bort ",
+    ["file"],
+    "? Det som den definierar kan inte längre startas: ",
+    ["workflows"],
+    "."
+  ],
+  "4e8b2faf8be11df7": "Den här filen finns inte längre",
+  "3ad2b4a2c8623202": [["file"], " har tagits bort från arbetsflödesmappen eller bytt namn."],
+  "20abeaf3ebb5af61": "Den här anslutningen kan läsa frågan men inte svara på den.",
+  "d4d1d03b08642098": "Den här frågan väntar inte längre på dig.",
+  "2589e8d816142b9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " oavslutad körning av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills körningen är klar, eller stoppa den först."
+        ],
+        "other": [
+          ["count"],
+          " oavslutade körningar av ”",
+          ["workflow"],
+          "” behöver fortfarande version ",
+          ["version"],
+          ". Behåll den versionen tills de är klara, eller stoppa dem först."
+        ]
+      }
+    ]
+  ],
+  "705601744d5e9002": [
+    "För många körningar väntar på ",
+    ["machine"],
+    " för att alla ska kunna visas: de äldsta frågorna från arbetsflöden skrivna i kod kan saknas här. De visas när du svarar på de andra."
+  ],
+  "edba0d3120f30cf5": "Kontrollerar att detta fortfarande väntar på dig…",
+  "f09ecd9d47a3b76d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " automatisering är på: ", ["names"], "."],
+        "other": [["count"], " automatiseringar är på: ", ["names"], "."]
+      }
+    ]
+  ],
+  "c8c7050b6188103e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oavslutad körning fortsätter där den stannade."],
+        "other": [["count"], " oavslutade körningar fortsätter där de stannade."]
+      }
+    ]
+  ],
+  "d722e7bb313b50e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start som väntade på sin tur blir av."],
+        "other": [["count"], " starter som väntade på sin tur blir av."]
+      }
+    ]
+  ],
+  "7d8de0e6389c117d": "Ingen är på: att starta om dem sätter inte igång något.",
+  "c5b67ae64402c3c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " automatisering är på, schemalagda uppgifter inräknade. Den startar inget mer förrän du slår på den igen."
+        ],
+        "other": [
+          ["count"],
+          " automatiseringar är på, schemalagda uppgifter inräknade. De startar inget mer förrän du slår på dem igen."
+        ]
+      }
+    ]
+  ],
+  "8a6efbee074f53c3": "Ingen körning pågår.",
+  "a4cd04485ad38923": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning pågår: den går till slutet."],
+        "other": [["count"], " körningar pågår: de går till slutet."]
+      }
+    ]
+  ],
+  "d44d753cf15ff43e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start som väntar på sin tur tas bort."],
+        "other": [["count"], " starter som väntar på sin tur tas bort."]
+      }
+    ]
+  ],
+  "01e0d41be6d964b8": "Arbetsflödesfiler pausas inte: de stoppas från sin egen sida.",
+  "19868a96e1b02400": "Öppna automatiseringar",
+  "3bfcca6adbe44e9f": "Öppna arbetsflödesfiler",
+  "201d23b39a70d0df": "Återuppta",
+  "695f89bf972df339": "Automatiseringarna är stoppade",
+  "da4d9847b02e65ed": ["Automatiseringarna är stoppade på ", ["machine"]],
+  "9f0a4ad5bc143426": [["organization"], " håller dem avstängda."],
+  "191317aaedf9f77c": "Inget startar förrän du startar om dem. Det som skulle ha körts under tiden tas inte igen.",
+  "664744e00491ba3a": "Läser vad som skulle fortsätta…",
+  "895b89637c05da1b": "De som är på startar igen, och oavslutade körningar fortsätter.",
+  "b2d3c27dd55c4891": "Den här anslutningen kan inte starta om dem. Använd en klient som får ändra inställningar.",
+  "1323d8dd40a37291": "Starta om",
+  "eb5792e41b4d293c": "Ingen dator är ansluten.",
+  "0cb2e6208a171cce": "Utan fil",
+  "e982be78775838c8": "Inget startar de här arbetsflödena längre. Deras historik finns kvar.",
+  "f27f33e9c8bbe2e8": "Uppdatera Yunoo på den här datorn för att läsa dess arbetsflödesfiler och tillåta dem.",
+  "b9d2fe8ea796544f": "Får köras.",
+  "4a06319b1732caf2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil, får köras."],
+        "other": [["count"], " filer, får köras."]
+      }
+    ]
+  ],
+  "407444342de3e1d0": "Det gick inte att läsa vad arbetsflödena frågar. Du kan svara så snart det går.",
+  "077336247a1da112": "Hur många överhoppade körningar varje automatisering och varje arbetsflöde skrivet i kod behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
+  "a21add40c58269fc": "automatisering arbetsflöde historik lagring ta bort gamla överhoppade körningar webhook automation workflow history retention skipped runs",
+  "d6aa329c9385cdfb": "Inte sparat: filen ändrades på disken under tiden. Det du skrev finns kvar här. Om du sparar igen ersätts den ändringen.",
+  "ceb603346ee6086f": [
+    "Varje fil i",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "definierar arbetsflöden. En ändring i någon av dem plockas upp utan omstart.",
+    " ",
+    {
+      "t": "a",
+      "i": 3,
+      "c": "Läs guiden"
+    }
+  ],
+  "5329bcb8048ef2bf": "Du kan stoppa dem när som helst på den här sidan.",
+  "6059fdf879fbf31e": "Arbetsflödena stoppades inte",
+  "95e5f5627f8b48e5": "Den här datorn har en äldre Yunoo: uppdatera den för att tillåta dem igen.",
+  "c0f898acf983d423": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " körning stannade före slutet: den fortsätter när du återupptar den, eller vid nästa försök."
+        ],
+        "other": [
+          ["count"],
+          " körningar stannade före slutet: var och en fortsätter när du återupptar den, eller vid nästa försök."
+        ]
+      }
+    ]
+  ],
+  "e311d2649269caaf": "Den här filen togs bort från disken eller bytte namn. Texten finns kvar här: spara den för att lägga tillbaka filen.",
+  "3db4dbfbb67b3ff2": "Det här steget var redan stängt. Så här är läget för körningen nu.",
+  "00bdc3753b28a62e": "Dess dator är inte länkad",
+  "6f60cf2e408b7b07": [["machine"], " är inte länkad"],
+  "3b4b6126b94722e4": "Länken till den här botens dator har gått ut eller tagits bort. Det här steget misslyckas tills du länkar den igen.",
+  "2ba4891d9023a196": [
+    "Länken till ",
+    ["machine"],
+    " har gått ut eller tagits bort. Det här steget misslyckas tills du länkar datorn igen."
+  ],
+  "8c27e836def9ab24": "Inget svar kom. Titta var körningen är innan du försöker igen.",
+  "defa206fa84fe475": [
+    "Dess bot kanske fortfarande arbetar på ",
+    ["machine"],
+    ", som är avstängd."
+  ],
+  "93f18aba99da2d96": "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. En stoppad körning kan inte återupptas.",
+  "adcac8eb5d307925": "Steget är stängt: boten har stoppats, eller så sa du att den har det.",
+  "592bd9a142a6e2be": "Boten har stoppats, stäng steget",
+  "63efce655ee576e9": "Kunde inte stänga steget",
+  "9c4f119bf34184d8": "Arbetet har stoppats, stäng steget",
+  "6fed4b9c37c93e09": ["En körning väntade på ", ["machine"], ", som var avstängd."],
+  "87a6032405b3794d": "Botten för det här steget kanske startar där just nu, så steget stängdes inte. Försök igen om en minut.",
+  "0862364f2b7a1c60": "Lämna det tomt om arbetsflödet inte behöver något. Text skriven som JSON skickas som JSON.",
+  "fb7f4b31e9699a56": "Inget arbetsflöde skrivet i kod körs på den här datorn.",
+  "708b1dde6171c5ee": [["count"], " datorer kan inte spara"],
+  "02a2c168c5ae3305": [["name"], " kan inte spara"],
+  "4a2d1efa2d073d73": "Yunoo kan inte spara",
+  "b2e6af4d65881c73": "Yunoo kan inte spara något nytt, så körningarna väntar. Frigör diskutrymme på datorn. Om det finns tillräckligt, kontrollera att Yunoo kan skriva till sin datamapp. Sedan fortsätter körningarna av sig själva.",
+  "47dac3444d320d41": "Väntar på ditt svar",
+  "e76a49b86c75799f": "Misslyckades",
+  "1f42f237d92f5e2c": "Borttagen",
+  "fc0d41e9fa5039e8": "Pull request stängd",
+  "e7381988a698b3e9": "Din tur",
+  "29e84417e605e8b7": "Arbetar",
+  "96dbf65ec6b89f1e": "I kö",
+  "5dd2b6fc2ff87e3f": "Den startar inte av sig själv.",
+  "1bdda3557e6beae6": "Den startar inte av sig själv: den är arkiverad.",
+  "b6413f018e34bc0b": "Den startar inte av sig själv: den är markerad som klar.",
+  "8801581702bc8a3f": ["”", ["title"], "” väntar på ditt svar."],
+  "cb80ed10c0faa80e": ["Den startar inte så länge ”", ["title"], "” är misslyckad."],
+  "c6ae124a277303a4": ["Den startar inte av sig själv: ”", ["title"], "” har tagits bort."],
+  "503ca4f9310e3a9c": [
+    "Den startar inte av sig själv: pull requesten för ”",
+    ["title"],
+    "” stängdes utan att slås ihop."
+  ],
+  "3252d3d6c1c37fea": ["Den startar inte av sig själv: ”", ["title"], "” är inte längre i kön."],
+  "3c191e6656eed394": "Den startar av sig själv så snart en plats är ledig.",
+  "b03b7f3c48fc1faa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Den väntar på en plats: ", ["name"], " arbetar redan med ", ["count"], " tråd."],
+        "other": [
+          "Den väntar på en plats: ",
+          ["name"],
+          " arbetar redan med ",
+          ["count"],
+          " trådar."
+        ]
+      }
+    ]
+  ],
+  "d9c283284cecdf6e": "Den startar av sig själv.",
+  "47b0970bc42e7973": ["Den startar av sig själv efter ”", ["title"], "”."],
+  "998820b1e263786a": ["Den startar av sig själv efter de här ", ["count"], " trådarna."],
+  "819c73af4bf26c6c": [
+    "Den startar av sig själv när de här ",
+    ["count"],
+    " trådarna är klara: pull requesten har slagits ihop eller, om det inte finns någon, tråden är markerad som klar."
+  ],
+  "b9eb994f8b8859d1": ["Den startar av sig själv när du markerar ”", ["title"], "” som klar."],
+  "9ac87c6afc757492": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Den startar av sig själv när pull requesten för ”",
+          ["title"],
+          "” har slagits ihop."
+        ],
+        "other": [
+          "Den startar av sig själv när alla pull requests för ”",
+          ["title"],
+          "” har slagits ihop."
+        ]
+      }
+    ]
+  ],
+  "bb5a6fb7fa79fbdd": ["De här trådarna skulle vänta på varandra: ", ["threads"], "."],
+  "7fe5aba70155eded": "Klar",
+  "9102cb28311fb590": "Granskas",
+  "f12df4b987296293": "Stoppad",
+  "ee97df78d0ea255d": "Har svarat",
+  "b78caf7208c153bf": "Misslyckades: användningsgränsen har nåtts",
+  "74314e937c421c09": "Inte påbörjad",
+  "5e0ee7808bdc1b74": "En tråds tillstånd är pricken före titeln. En tråd som är tillbaka från en snooze, eller har en ändring kvar att synka, visar det i stället för tiden. Om tiden är dold visas det i slutet av översta raden.",
+  "33db9717f03232b4": "Oläst",
+  "8e5fdb898b32945c": "Med skydd arbetar en bot bara i sin egen kopia av ett projekt. Den här tråden är öppen i en av dina mappar, så boten startade inte. För att fortsätta startar du en ny tråd med boten i projektet och väljer en ny worktree: den arbetar i sin kopia, och dina ändringar som inte är committade stannar i din mapp."
 }
