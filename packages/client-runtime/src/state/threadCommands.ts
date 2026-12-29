@@ -33,6 +33,7 @@ import {
   type UpdateThreadMetadataInput,
   archiveThread,
   cancelQueuedRun,
+  setMessageReaction,
   createThread,
   deleteThread,
   editQueuedRun,
@@ -541,6 +542,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     promoteQueuedRun: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:promote-queued-run",
       execute: promoteQueuedRun,
+      scheduler,
+      concurrency,
+    }),
+    setMessageReaction: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-message-reaction",
+      execute: setMessageReaction,
       scheduler,
       concurrency,
     }),
