@@ -1,0 +1,61 @@
+import type { BotYunooPicture } from "@yunoo/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { botLookOf, keepBotLook } from "./botLook.ts";
+
+const lila = {
+  kind: "yunoo",
+  color: "#8b5cf6",
+  accessory: "glasses",
+  look: { shape: "drop", color: "#c9b5f8", accessory: "none" },
+} satisfies BotYunooPicture;
+
+describe("botLookOf", () => {
+  it("reads the real look, and a bot without one as round", () => {
+    expect(botLookOf(lila)).toEqual({ shape: "drop", color: "#c9b5f8", accessory: "none" });
+    expect(botLookOf({ kind: "yunoo", color: "#e5534b", accessory: "beret" })).toEqual({
+      shape: "round",
+      color: "#e5534b",
+      accessory: "beret",
+    });
+  });
+
+  it("falls back on what every version knows for a value it does not know", () => {
+    expect(botLookOf({ ...lila, look: { shape: "star", color: 3, accessory: "crown" } })).toEqual({
+      shape: "round",
+      color: "#8b5cf6",
+      accessory: "glasses",
+    });
+  });
+});
+
+describe("keepBotLook", () => {
+  const { look: _look, ...fromOldApp } = lila;
+
+  it("keeps the look when an older app sends back what it was shown", () => {
+    expect(keepBotLook(lila, fromOldApp)).toEqual(lila);
+  });
+
+  it("takes only what the person changed in an older app", () => {
+    expect(keepBotLook(lila, { ...fromOldApp, accessory: "beret" })).toEqual({
+      ...lila,
+      accessory: "beret",
+      look: { shape: "drop", color: "#c9b5f8" },
+    });
+    expect(keepBotLook(lila, { ...fromOldApp, color: "#e5534b" })).toEqual({
+      ...lila,
+      color: "#e5534b",
+      look: { shape: "drop", accessory: "none" },
+    });
+  });
+
+  it("takes a choice that says it is one, even when it is the nearest value", () => {
+    const next = keepBotLook(lila, { ...fromOldApp, look: { accessory: "glasses" } });
+    expect(botLookOf(next)).toEqual({ shape: "drop", color: "#c9b5f8", accessory: "glasses" });
+  });
+
+  it("keeps a value of a newer version through a change", () => {
+    const newer = { ...lila, look: { shape: "star", pattern: "dots" } } satisfies BotYunooPicture;
+    expect(keepBotLook(newer, { ...fromOldApp, color: "#e5534b" }).look).toEqual(newer.look);
+  });
+});
