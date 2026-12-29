@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - apps/server/src/protect/**
+      - apps/server/src/cli/confirm.ts
       - apps/server/src/cli/protect.ts
       - apps/server/src/cli/protectLogin.ts
       - apps/server/src/provider/ClaudeAuth.ts
@@ -24,6 +25,7 @@ on:
   pull_request:
     paths:
       - apps/server/src/protect/**
+      - apps/server/src/cli/confirm.ts
       - apps/server/src/cli/protect.ts
       - apps/server/src/cli/protectLogin.ts
       - apps/server/src/provider/ClaudeAuth.ts
