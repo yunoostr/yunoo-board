@@ -8,6 +8,7 @@ import {
   AutomationGraphError,
   AutomationGraphTooLargeError,
   type AutomationHistoryResult,
+  type AutomationHistoryRun,
   AutomationId,
   AutomationLink,
   AutomationName,
@@ -44,6 +45,7 @@ import type * as SqlError from "effect/sql/SqlError";
 
 import * as Bots from "../bots/Bots.ts";
 import { unattended, type Unattended } from "../bots/threadChain.ts";
+import * as RunAppData from "../composio/RunAppData.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -539,12 +541,45 @@ const withheldIn = (mask: KnownSecrets.Mask, error: ProposalError): ProposalErro
   }
 };
 
+/** How a run went, without what it was about, received or wrote. */
+const withoutData = (run: AutomationHistoryRun, why: string): AutomationHistoryRun => ({
+  kind: "run",
+  runId: run.runId,
+  version: run.version,
+  status: run.status,
+  startedAt: run.startedAt,
+  endedAt: run.endedAt,
+  ...(run.pausedBeforeStart === undefined ? {} : { pausedBeforeStart: run.pausedBeforeStart }),
+  resumesAt: run.resumesAt,
+  did: run.did.map(({ step, type, action, count }) => ({
+    step,
+    type,
+    ...(action === undefined ? {} : { action }),
+    count,
+  })),
+  ...(run.at === undefined ? {} : { at: run.at }),
+  ...(run.atType === undefined ? {} : { atType: run.atType }),
+  ...(run.failed === undefined
+    ? {}
+    : {
+        failed: {
+          step: run.failed.step,
+          tries: run.failed.tries,
+          ...(run.failed.failure === undefined
+            ? {}
+            : { failure: { code: run.failed.failure.code } }),
+        },
+      }),
+  detail: why,
+});
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const automations = yield* Automations.Automations;
   const runs = yield* AutomationRuns.AutomationRuns;
   const pages = yield* AutomationHistory.AutomationHistory;
+  const runData = yield* RunAppData.RunAppData;
   const bots = yield* Bots.Bots;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -895,14 +930,28 @@ const make = Effect.gen(function* () {
       return tried;
     }),
 
-    history: Effect.fn("AutomationProposals.history")(function* (_by, id, before) {
+    history: Effect.fn("AutomationProposals.history")(function* (by, id, before) {
+      const unread = (cause: RunAppData.RunAppDataError) =>
+        new AutomationStorageError({ operation: "read", cause });
+      const reader = yield* runData.readerFor(by.threadId).pipe(Effect.mapError(unread));
       const page = yield* pages.page({ id, ...(before === undefined ? {} : { before }) });
+      const withheld =
+        reader === undefined
+          ? new Map<string, string>()
+          : yield* reader
+              .withheld(
+                page.entries.flatMap((entry) => (entry.kind === "run" ? [entry.runId] : [])),
+              )
+              .pipe(Effect.mapError(unread));
       // What a step was going to write comes from the item and the run: a bot is told why it
       // failed, not that.
       return {
         ...page,
         entries: page.entries.map((entry) => {
-          if (entry.kind !== "run" || entry.failed?.failure === undefined) return entry;
+          if (entry.kind !== "run") return entry;
+          const why = withheld.get(entry.runId);
+          if (why !== undefined) return withoutData(entry, why);
+          if (entry.failed?.failure === undefined) return entry;
           const { writes: _writes, ...failure } = entry.failed.failure;
           return { ...entry, failed: { ...entry.failed, failure } };
         }),

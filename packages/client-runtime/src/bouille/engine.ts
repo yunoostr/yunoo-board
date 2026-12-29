@@ -1,4 +1,4 @@
-import { BOUILLE_STATES, type BouilleState, EYE_SHAPES } from "./drawing.ts";
+import { BOUILLE_STATES, type BouilleState } from "./drawing.ts";
 
 /**
  * One animation loop for every bouille on a screen, shared by the web and the mobile apps.
@@ -25,9 +25,6 @@ export type BouillePose = {
   lift: number;
   scaleX: number;
   scaleY: number;
-  /** Eye shape mid-transition, to add to the state's `EYE_SHAPES` entry. Zero at rest. */
-  shapeScaleY: number;
-  shapeLift: number;
   /** The state the drawing is in. */
   state: BouilleState;
   /**
@@ -52,8 +49,6 @@ export const REST_POSE: BouillePose = {
   lift: 0,
   scaleX: 1,
   scaleY: 1,
-  shapeScaleY: 0,
-  shapeLift: 0,
   state: "idle",
   outline: null,
   tilt: 0,
@@ -83,8 +78,6 @@ export type BouilleRules = {
    * Without it, an idle bouille blinks at the usual pace and an error one never does.
    */
   restBlink?: { minSize: number; minMs: number; spanMs: number };
-  /** Springs the eyes from one state's shape to the next; the web draws the new one at once. */
-  morph?: boolean;
   /**
    * Bends the body from one state's pose to the next, sways a large working one, and marks a task
    * that ends: a hop when it is done, a shake when it failed.
@@ -208,9 +201,6 @@ type Instance = {
   clicks: Array<number>;
   /** Centre of the root, measured once per frame that needs it. */
   centre: { x: number; y: number } | null;
-  /** Offsets of the eye shape from the state's own, sprung back to zero. */
-  shapeScaleY: Spring;
-  shapeLift: Spring;
   /** The share of each state's pose in the body, in the order of `BOUILLE_STATES`. */
   outline: ReadonlyArray<Spring>;
   shakeStart: number;
@@ -266,8 +256,6 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
     inst.node.clear(inst.state);
     inst.joyShown = false;
     inst.painted = null;
-    inst.shapeScaleY = { x: 0, v: 0 };
-    inst.shapeLift = { x: 0, v: 0 };
     inst.outline = atPose(inst.state);
   };
 
@@ -330,8 +318,6 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
     !settled(inst.gazeY, inst.targetY) ||
     !settled(inst.hoverAmount, inst.hover ? 1 : 0) ||
     !settled(inst.breath, breathing(inst) ? 1 : 0) ||
-    !settled(inst.shapeScaleY, 0) ||
-    !settled(inst.shapeLift, 0) ||
     inst.outline.some((spring, i) => !settled(spring, outlineTarget(inst, i))) ||
     playing(inst.shakeStart, now, SHAKE_MS) !== null ||
     playing(inst.blinkStart, now, BLINK_MS) !== null ||
@@ -373,8 +359,6 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
       lift: squish.lift + hop,
       scaleX: squish.sx * grow,
       scaleY: squish.sy * grow * breathe,
-      shapeScaleY: inst.shapeScaleY.x,
-      shapeLift: inst.shapeLift.x,
       state: inst.state,
       outline: outlineOf(inst, now),
       tilt: shakeP === null ? 0 : SHAKE_DEGREES * Math.sin(6 * Math.PI * shakeP) * (1 - shakeP),
@@ -428,8 +412,6 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
       stepSpring(inst.gazeY, inst.targetY, seconds);
       stepSpring(inst.hoverAmount, inst.hover ? 1 : 0, seconds);
       stepSpring(inst.breath, breathing(inst) ? 1 : 0, seconds);
-      stepSpring(inst.shapeScaleY, 0, seconds);
-      stepSpring(inst.shapeLift, 0, seconds);
       inst.outline.forEach((spring, i) => {
         const target = outlineTarget(inst, i);
         if (!settled(spring, target)) stepSpring(spring, target, seconds);
@@ -518,8 +500,6 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
         joyShown: false,
         clicks: [],
         centre: null,
-        shapeScaleY: { x: 0, v: 0 },
-        shapeLift: { x: 0, v: 0 },
         outline: atPose("idle"),
         shakeStart: -1,
         placed: false,
@@ -560,18 +540,12 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
       if (options.state === "waiting" && inst.state !== "waiting") {
         inst.hopAt = env.now() + WAIT_HOP_EVERY_MS;
       }
-      const from = inst.state;
-      const changed = from !== options.state;
+      const changed = inst.state !== options.state;
       const plays = changed && inst.placed && inst.visible && running();
       inst.placed = true;
       inst.size = options.size;
       inst.sleeps = options.sleeps ?? false;
       inst.state = options.state;
-      if (plays && rules.morph) {
-        const to = EYE_SHAPES[options.state];
-        inst.shapeScaleY.x += EYE_SHAPES[from].scaleY - to.scaleY;
-        inst.shapeLift.x += EYE_SHAPES[from].lift - to.lift;
-      }
       // A small body changes at once: the bend would not be seen.
       const bends = plays && rules.outline === true && inst.size > SMALL_SIZE;
       if (bends) {
@@ -582,7 +556,7 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
         inst.outline = atPose(options.state);
       }
       // The new state is drawn with this render: start the transition from the old one at once.
-      if (bends || (plays && rules.morph)) paint(inst, env.now());
+      if (bends) paint(inst, env.now());
       pointerDirty = true;
       wake();
     },

@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   StackActions,
   type StaticScreenProps,
+  useIsFocused,
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
@@ -66,6 +67,8 @@ export type BotPageParams = {
 };
 
 const FACE_SIZE = 96;
+/** How far the page scrolls before its face is gone, hop included. */
+const FACE_SCROLLED_AWAY = FACE_SIZE + 24;
 
 type ThreadRoute = ReactNavigation.RootParamList["Thread"];
 
@@ -94,7 +97,11 @@ function HeaderAction(props: {
   );
 }
 
-function Header(props: { readonly entry: DirectoryBot; readonly onNewTask: (() => void) | null }) {
+function Header(props: {
+  readonly entry: DirectoryBot;
+  readonly faceVisible: boolean;
+  readonly onNewTask: (() => void) | null;
+}) {
   const gt = useGT();
   const navigation = useNavigation();
   const { entry } = props;
@@ -110,6 +117,7 @@ function Header(props: { readonly entry: DirectoryBot; readonly onNewTask: (() =
           mood={entry.mood}
           size={FACE_SIZE}
           still={stale}
+          visible={props.faceVisible}
           tappable={!stale}
         />
       </View>
@@ -157,6 +165,8 @@ function useBotPageTasks(entry: DirectoryBot) {
 /** The face, the actions and the bot's tasks as chats. */
 function BotPageContent(props: {
   readonly entry: DirectoryBot;
+  /** False once the face is scrolled away or another screen covers the page: it stops moving. */
+  readonly faceVisible: boolean;
   readonly onNewTask: (() => void) | null;
   readonly list: ReturnType<typeof useBotPageTasks>;
   readonly groupActions: ThreadGroupActions | null;
@@ -167,7 +177,7 @@ function BotPageContent(props: {
   const name = entry.bot.name;
   return (
     <View className={cn(entry.offline && "opacity-55")}>
-      <Header entry={entry} onNewTask={props.onNewTask} />
+      <Header entry={entry} faceVisible={props.faceVisible} onNewTask={props.onNewTask} />
       <Text accessibilityRole="header" className="px-5 pb-1 text-base text-foreground-muted">
         {gt`Tasks`}
       </Text>
@@ -212,7 +222,12 @@ function BotPageScroll(props: {
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const openThread = (params: ThreadRoute) =>
     navigation.dispatch(StackActions.push("Thread", params));
-  const rows = useWithoutBotRows({ onOpenThread: openThread, onScroll: () => {} });
+  const focused = useIsFocused();
+  const [faceInView, setFaceInView] = useState(true);
+  const rows = useWithoutBotRows({
+    onOpenThread: openThread,
+    onScroll: (event) => setFaceInView(event.nativeEvent.contentOffset.y < FACE_SCROLLED_AWAY),
+  });
   const threadSelection = useWithoutBotSelection({
     selection,
     onSelectionChange: setSelection,
@@ -227,6 +242,7 @@ function BotPageScroll(props: {
       <ScreenScrollView {...props.scroll}>
         <BotPageContent
           entry={props.entry}
+          faceVisible={focused}
           onNewTask={props.onNewTask}
           list={list}
           groupActions={null}
@@ -260,6 +276,7 @@ function BotPageScroll(props: {
               >
                 <BotPageContent
                   entry={props.entry}
+                  faceVisible={focused && faceInView}
                   onNewTask={props.onNewTask}
                   list={list}
                   groupActions={groupActions}
