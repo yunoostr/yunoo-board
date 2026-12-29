@@ -8,7 +8,6 @@ import {
   type YunooAccessory,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -37,6 +36,8 @@ const ACCESSORIES = ["headphones", "glasses", "hardhat", "beret"] as const;
 export function NewBotPage(props: {
   role: string;
   color: (typeof YUNOO_COLORS)[number];
+  /** The accessory of the template the page opens on; without one, it is drawn at random. */
+  accessory?: YunooAccessory | undefined;
   template?: "team-lead" | undefined;
   /** The environment the page opens on, when the caller knows it. */
   environmentId?: EnvironmentId | null;
@@ -49,13 +50,16 @@ export function NewBotPage(props: {
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
   const template = props.template === undefined ? null : TEAM_LEAD_TEMPLATE;
+  // Drawn once, when the page opens, so the preview shows the accessory the bot is created with.
+  const [drawn] = useState(() => ACCESSORIES[Math.floor(Math.random() * ACCESSORIES.length)]!);
+  const accessory = props.accessory ?? template?.accessory ?? drawn;
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
   const draft: BotDraft = stored ?? {
     name: template?.name ?? "",
     role: props.role,
     color: props.color,
-    accessory: template?.accessory ?? null,
+    accessory,
     environmentId: props.environmentId ?? null,
   };
   const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
@@ -73,14 +77,12 @@ export function NewBotPage(props: {
       name: props.template === undefined ? "" : TEAM_LEAD_TEMPLATE.name,
       role: props.role,
       color: props.color,
-      accessory: props.template === undefined ? null : TEAM_LEAD_TEMPLATE.accessory,
+      accessory,
       environmentId: props.environmentId ?? null,
     });
     return () => setDraft(null);
-  }, [props.role, props.color, props.template, props.environmentId, setDraft]);
+  }, [props.role, props.color, accessory, props.template, props.environmentId, setDraft]);
 
-  const suggested = matchAccessory(draft.role);
-  const accessory: YunooAccessory = draft.accessory ?? suggested ?? "glasses";
   const name = draft.name.trim();
   const disabled = environmentId === null;
   const names = {
@@ -99,7 +101,7 @@ export function NewBotPage(props: {
       input: {
         name: name === "" ? gt`New bot` : name,
         role: draft.role.trim(),
-        picture: { kind: "yunoo", color: draft.color, accessory },
+        picture: { kind: "yunoo", color: draft.color, accessory: draft.accessory },
         ...(template === null ? {} : { instructions: template.instructions }),
       },
     });
@@ -199,13 +201,6 @@ export function NewBotPage(props: {
                     disabled={disabled}
                     onChange={(event) => setDraft({ ...draft, role: event.target.value })}
                   />
-                  <p className="min-h-4 text-xs text-muted-foreground" data-testid="new-bot-hint">
-                    {draft.role.trim() === ""
-                      ? null
-                      : suggested === undefined
-                        ? gt`No accessory suggested: pick one.`
-                        : gt`${{ accessory: names[suggested] }} suggested from the role.`}
-                  </p>
                 </div>
                 {showEnvironment ? (
                   <div className="flex flex-col gap-1.5">
@@ -294,9 +289,9 @@ export function NewBotPage(props: {
                         key={value}
                         type="button"
                         role="radio"
-                        aria-checked={accessory === value}
+                        aria-checked={draft.accessory === value}
                         size="xs"
-                        variant={accessory === value ? "default" : "outline"}
+                        variant={draft.accessory === value ? "default" : "outline"}
                         disabled={disabled}
                         onClick={() => setDraft({ ...draft, accessory: value })}
                       >
@@ -328,7 +323,7 @@ export function NewBotPage(props: {
                 </div>
               </form>
               <div className="flex flex-col items-center gap-1 rounded-2xl border bg-card px-6 py-10">
-                <Bouille color={draft.color} accessory={accessory} state="idle" size={150} />
+                <Bouille color={draft.color} accessory={draft.accessory} state="idle" size={150} />
                 <span className="mt-3 max-w-full truncate text-lg font-semibold">
                   {name === "" ? gt`New bot` : name}
                 </span>

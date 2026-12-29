@@ -254,9 +254,24 @@ describe("ProviderContinuationService", () => {
     });
   });
 
-  it.effect(
-    "a project-disabled instance refuses a delegated-completion wake exactly once, disposes it, and never retries",
-    () => {
+  it.effect.each([
+    {
+      name: "a project-disabled instance",
+      refusal: new ThreadManagementService.ThreadManagementProviderInstanceDisabledError({
+        projectId: ProjectId.make("project-provider-continuation-disabled"),
+        instanceId: ProviderInstanceId.make("instance-provider-continuation-disabled"),
+      }),
+    },
+    {
+      name: "a protected thread that lost its bot",
+      refusal: new Orchestrator.OrchestratorBotResultKeptBackError({
+        commandId: CommandId.make("command-provider-continuation-kept-back"),
+        threadId,
+      }),
+    },
+  ])(
+    "$name refuses a delegated-completion wake exactly once, disposes it, and never retries",
+    ({ refusal }) => {
       return Effect.gen(function* () {
         const attempts = yield* Ref.make(0);
         const cleared = yield* Ref.make(false);
@@ -266,16 +281,7 @@ describe("ProviderContinuationService", () => {
           dispatch: (command) => {
             if ((command as { type: string }).type === "message.dispatch") {
               return Ref.update(attempts, (count) => count + 1).pipe(
-                Effect.andThen(
-                  Effect.fail(
-                    new ThreadManagementService.ThreadManagementProviderInstanceDisabledError({
-                      projectId: ProjectId.make("project-provider-continuation-disabled"),
-                      instanceId: ProviderInstanceId.make(
-                        "instance-provider-continuation-disabled",
-                      ),
-                    }) as never,
-                  ),
-                ),
+                Effect.andThen(Effect.fail(refusal)),
               );
             }
             return Queue.offer(disposed, command).pipe(Effect.as({} as never));

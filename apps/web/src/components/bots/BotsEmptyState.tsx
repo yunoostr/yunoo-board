@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import type { ComponentProps, ReactElement } from "react";
 
-import { YUNOO_COLORS } from "@yunoo/contracts";
+import type { YUNOO_COLORS, YunooAccessory } from "@yunoo/contracts";
 import { useCanCreateBot } from "~/state/bots";
 import { Button } from "../ui/button";
 import { Bouille } from "./Bouille";
@@ -33,11 +33,13 @@ export function FreeSpot(props: { size: number; className?: string }) {
 function CreateBotButton({
   role,
   color,
+  accessory,
   template,
   ...props
 }: {
   role?: string;
   color?: (typeof YUNOO_COLORS)[number];
+  accessory?: YunooAccessory;
   template?: "team-lead" | undefined;
 } & Omit<ComponentProps<typeof Button>, "render" | "disabled">): ReactElement {
   const canCreate = useCanCreateBot();
@@ -50,9 +52,9 @@ function CreateBotButton({
           <Link
             to="/bots/new"
             search={
-              role === undefined || color === undefined
+              role === undefined || color === undefined || accessory === undefined
                 ? {}
-                : { role, color, ...(template === undefined ? {} : { template }) }
+                : { role, color, accessory, ...(template === undefined ? {} : { template }) }
             }
           />
         ) : undefined
@@ -123,6 +125,7 @@ export function BotsEmptyState() {
             <CreateBotButton
               role={template.role}
               color={template.color}
+              accessory={template.accessory}
               template={"template" in template ? template.template : undefined}
               variant="outline"
               size="multiline"

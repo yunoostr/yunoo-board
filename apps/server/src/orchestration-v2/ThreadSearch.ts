@@ -2,6 +2,7 @@ import {
   IsoDateTime,
   MessageId,
   OrchestrationThreadSearchSource,
+  type OrchestrationV2AppThread,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ThreadOpens,
   ThreadLinkedPullRequest,
@@ -510,10 +511,14 @@ export class ThreadSearch extends Context.Service<
     ) => Effect.Effect<OrchestrationSearchThreadsResult, ThreadSearchError>;
     /**
      * Title, branch, pull request, and project matches ranked as the command
-     * palette ranks them, then message matches for the remaining threads.
+     * palette ranks them, then message matches for the remaining threads. `visible` leaves out
+     * the threads the caller may not see, before anything is ranked or counted.
      */
     readonly searchThreads: (
-      input: OrchestrationSearchThreadsInput & { readonly projectId?: ProjectId | undefined },
+      input: OrchestrationSearchThreadsInput & {
+        readonly projectId?: ProjectId | undefined;
+        readonly visible?: ((thread: OrchestrationV2AppThread) => boolean) | undefined;
+      },
     ) => Effect.Effect<{ readonly matches: ReadonlyArray<ThreadSearchHit> }, ThreadSearchError>;
     /**
      * The settled threads before `before` that clients omitting older settled threads should
@@ -846,7 +851,9 @@ export const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     // Agents call this rarely, and a project has hundreds of threads, not
     // millions, so ranking every active thread in memory stays cheap.
-    const candidates = yield* read(titleCandidates({ projectId: input.projectId ?? null }));
+    const found = yield* read(titleCandidates({ projectId: input.projectId ?? null }));
+    const { visible } = input;
+    const candidates = visible === undefined ? found : found.filter((row) => visible(row.thread));
     const titleById = new Map(candidates.map((row) => [row.thread.id, row.thread.title] as const));
     const titleRanked = yield* rankTitles({
       candidates,
@@ -888,11 +895,12 @@ export const make = Effect.gen(function* () {
     // The message slots are for threads the titles miss: a weaker title match
     // found again by its messages would push out a better one.
     const shown = new Set(titleRanked.map(({ item }) => item.thread.id));
+    const hidden = found.filter((row) => !titleById.has(row.thread.id)).map((row) => row.thread.id);
     const { matches } = yield* searchMessages({
       query: input.query,
       limit: 50,
       projectIds: input.projectId === undefined ? null : [input.projectId],
-      excludedThreadIds: shown,
+      excludedThreadIds: new Set([...shown, ...hidden]),
       picks: false,
     });
     const messageHits = matches

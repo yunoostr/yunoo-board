@@ -257,15 +257,38 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   owner on the same machine is refused, and so is an activation for another owner while the
   files kept from the first owner's bots are still there. An administrator can do it for the account Yunoo runs
   under (`--user`); the owner's own files are then read and written as the owner, never as
-  root. It changes nothing unless the bots' account can reach Claude Code and Codex,
-  interpreters included. The scripts it runs
+  root. It first names the bots that won't start under protection
+  ([`botReadiness.ts`](../../apps/server/src/protect/botReadiness.ts)): on an agent other than
+  Claude Code and Codex, or on a provider set with a key or an address of the owner's, which bots
+  never get. It also names the provider settings the others go without, never their content. The
+  scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
+  bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
+  downloads both from their publishers before it changes anything, checks their size (Claude Code)
+  and SHA-256 against what the publisher announces over HTTPS, and starts each once as the bots'
+  account before protection goes on: a failure on the way leaves the machine as it was. The signature of Claude Code's
+  release list is not checked. They live in `/var/lib/yunoo-bots.agents/<agent>/<version>`, the
+  owner's to write and the bots' group's to run; the `current` link names the one bots start, and
+  the launch follows it to the version itself. While protection is on, the server
+  ([`BotAgents.ts`](../../apps/server/src/protect/BotAgents.ts)) looks once a day for a newer
+  release that Yunoo supports, tries it as the bots, then moves the link. An update that fails
+  leaves the bots on what they have. The earlier version goes a day later, once no bot runs it.
+  With update checks off in the settings, only a version Yunoo no longer supports is replaced.
+  What depends on the system (its name at the publishers, running as the bots' account) is in
+  [`system.ts`](../../apps/server/src/protect/system.ts), its scripts in `scripts.ts`.
 - **Launching** ([`BotAccount.ts`](../../apps/server/src/protect/BotAccount.ts)): before a bot's
   provider session opens, the server checks that sudo lets it act as the bots' account, and
   fails the task with its reason otherwise; a bot's thread never falls back to the owner's
   account, in either adapter. The agent starts in a session of its own, without a terminal, and
   with an empty environment plus the variables Yunoo set for it and locale and terminal ones.
+  Of its provider's settings it takes the models named there and when Yunoo compacts an idle
+  conversation (`idleCompaction`, which Yunoo acts on itself and reads live), and nothing else
+  ([`botsProvider.ts`](../../apps/server/src/protect/botsProvider.ts)): each adapter opens
+  protected bots' sessions (`openBotsSession`) from its defaults plus that written list, so a
+  setting added later stays out until it is added there. When a protected bot reaches a usage
+  limit, the owner's hub isn't asked when it ends.
   No value travels on a command line or through sudo, which writes down both: the values come on
   descriptor 5, and inline `--settings` and `--mcp-config` become files only the bots' account
   reads, deleted with the run; a stop also deletes those any run left without a process.
@@ -276,8 +299,25 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
 - **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
   calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in
-  this environment, and can't have Yunoo run git where bots write, use the browser or devices, or
-  change settings. A test fails when a tool has no rule.
+  this environment, and can't handle worktrees or pull requests from Yunoo, use the browser or
+  devices, or change settings. A test fails when a tool has no rule. Thread lists and searches leave
+  the other threads out before anything is ranked or counted (`protectedCaller`).
+- **Threads a protected bot opens** (`yunoo_thread_launch`, `create_threads`, `delegate_task` in a
+  worktree, `send_to_bot`, scheduled tasks): `ThreadLaunchService.botsWorkspace` says where each
+  works, always a new worktree of the bots' copy, from the owner's local branch, or from a branch or
+  commit of that copy: a child or a bot written to goes on from its parent's commit. It refuses
+  rather than guess: a remote branch, an existing worktree, a project that isn't one Git repository
+  (so a main chat, which has none, names a project). `protectedPlacement` adds that a bot opens
+  threads only in its own projects. A scheduled task asks again where it works each time it runs.
+  What counts then is who wrote its prompt, not who made the task or which bot it has now
+  (`automation_bot_prompts`, one row per prompt a bot wrote, set with the save): a bot's words leave
+  only for a bot's thread, in a project the bot that wrote them still has, or the task is paused and
+  says why. Only the owner's own rewriting makes a prompt theirs. The same goes for what else leaves
+  later: a call that waited, a failed start tried again, an answer between bots and the resume after
+  a usage limit never go on as the owner in a thread that lost its bot. A task that opens a new thread runs with the bot's own
+  rights and no word of who asked, so a thread working for another bot, or with fewer tools than its
+  bot, schedules only in itself. A model names a protected bot's branch only from what
+  the owner typed, as that model runs under the owner's account.
 - **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
   `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
   work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`, keyed by the
@@ -294,7 +334,8 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   the owner no longer has going first. The copy tracks `origin`, so a bot's push counts as
   pushed. Never sent: untracked files, the stash, a submodule's contents (the copy keeps its
   pointer), Git LFS files (their pointers come, not the files). A partial clone is refused with
-  what to fetch. A task's worktree starts from the owner's branch. The bots never write in the
+  what to fetch. A task's worktree starts from the owner's branch, or from a commit the
+  bots made there. The bots never write in the
   owner's `.git`, and git's refusal to act in another account's repository stays.
   Updates of one copy go one at a time, under a lock in Yunoo that the bots can't hold. A send
   gets 15 minutes; past that it ends on both sides (the bots' processes are stopped by the run
@@ -363,9 +404,12 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   server's protection is off, the log and `yunoo protect status` say so.
 - **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
   GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
-  remove), then removes the rule, the account and its group. It also works for an owner whose
+  remove), then removes the rule, the bots' agents, the account and its group. The sign-ins to
+  Claude Code and Codex wait in `/var/lib/yunoo-bots.signins`, which root alone reads, as the
+  account's id may serve another one later; they come back at the next activation for the same
+  owner, unless the bots signed in again since. GitHub's is deleted. It also works for an owner whose
   account is gone. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
-  activation; `yunoo protect --off --delete` erases them.
+  activation; `yunoo protect --off --delete` erases them, the kept sign-ins too.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real

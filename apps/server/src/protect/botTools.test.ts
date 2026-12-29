@@ -1,7 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 
-import { botToolRefusal, isBotThreadNow } from "./botTools.ts";
+import * as BotAccount from "./BotAccount.ts";
+import { botToolRefusal, isBotThreadNow, protectedCaller } from "./botTools.ts";
 
 // "bot-thread" is a bot's thread with no session or one under the bots' account; any other is
 // the owner's, or a bot's thread whose live session still runs as the owner.
@@ -31,8 +33,6 @@ it.effect("keeps a protected bot off the owner's threads, and says why", () =>
       "Protection is on: yunoo_thread_send is refused, as it would change a thread that runs as the owner.",
     );
     assert.include(yield* refusal("yunoo_thread_read", { threadId: "owner-thread" }), "the owner");
-    assert.include(yield* refusal("yunoo_thread_list", {}), "bots' threads only");
-    assert.include(yield* refusal("yunoo_thread_search", { query: "x" }), "bots' threads only");
     assert.include(yield* refusal("yunoo_workflow_stop", {}), "workflows");
   }),
 );
@@ -76,23 +76,53 @@ it.effect("refuses another environment at any depth, read as the tool's schema r
   }),
 );
 
-it.effect("refuses what would have Yunoo run git where bots write", () =>
+it.effect("lets a protected bot find, open, delegate and schedule threads", () =>
+  Effect.gen(function* () {
+    for (const [tool, args] of [
+      ["yunoo_thread_list", {}],
+      ["yunoo_thread_search", { query: "x" }],
+      ["yunoo_thread_launch", { title: "x" }],
+      ["create_threads", { threads: [{ prompt: "x", after: ["first"] }] }],
+      ["delegate_task", { task: "x", isolation: "worktree" }],
+      ["schedule_task", { prompt: "x" }],
+      ["run_scheduled_task_now", { taskId: "task-1" }],
+    ] as const)
+      assert.isUndefined(yield* refusal(tool, args), tool);
+  }),
+);
+
+it.effect("keeps worktrees and pull requests closed, and says why", () =>
   Effect.gen(function* () {
     for (const tool of [
-      "create_threads",
-      "yunoo_thread_launch",
       "yunoo_worktree_status",
+      "yunoo_worktree_list",
       "yunoo_worktree_handoff",
       "pull_request_create",
-      "schedule_task",
-    ]) {
-      assert.include(yield* refusal(tool, {}), "shared work folders", tool);
-    }
-    assert.include(
-      yield* refusal("delegate_task", { task: "x", isolation: "worktree" }),
-      "shared work folders",
-    );
+      "pull_request_read",
+    ])
+      assert.include(yield* refusal(tool, {}), "worktrees and pull requests", tool);
   }),
+);
+
+it.effect("shows a protected caller the threads it may name, and limits nobody else", () =>
+  Effect.gen(function* () {
+    const maySee = yield* protectedCaller("caller");
+    assert.isTrue(maySee?.({ id: "a", botId: "arthur" }));
+    assert.isTrue(maySee?.({ id: "b", originBot: { botId: "arthur" } }));
+    assert.isFalse(maySee?.({ id: "c" }));
+    assert.isFalse(maySee?.({ id: "opened-before", botId: "arthur" }));
+    assert.isUndefined(yield* protectedCaller("someone-else"));
+    assert.isUndefined(yield* protectedCaller(undefined));
+  }).pipe(
+    Effect.provide(
+      Layer.mock(BotAccount.BotAccount)({
+        bound: (id) => id === "caller",
+        runsAsOwner: (id) => id === "opened-before",
+        launch: () => undefined,
+        release: () => {},
+      }),
+    ),
+  ),
 );
 
 it.effect("refuses what would run or write as the owner", () =>

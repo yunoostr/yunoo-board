@@ -15,6 +15,19 @@ export const BOTS_CHATS = `${BOTS_HOME}/chats`;
  * owner's to write, their group's to read. `<server>/bots-dir` names that server's bots folder.
  */
 export const BOTS_GIVEN = `${BOTS_HOME}.given`;
+/**
+ * The agents bots run, theirs apart from the owner's: `<agent>/<version>/…`, and the version they
+ * start now as the link `<agent>/current`. The owner's to write, their group's to read and run.
+ */
+export const BOTS_AGENTS = `${BOTS_HOME}.agents`;
+/** Each agent's program in its version's folder. */
+export const AGENT_PROGRAMS = { claude: "claude", codex: "bin/codex" } as const;
+export type BotsAgent = keyof typeof AGENT_PROGRAMS;
+/** What a protected bot's agent starts from: the launch script goes on from the version itself. */
+export const agentProgram = (agent: BotsAgent) =>
+  `${BOTS_AGENTS}/${agent}/current/${AGENT_PROGRAMS[agent]}`;
+/** Where root alone keeps the bots' sign-ins while protection is off. */
+const BOTS_SIGN_INS = `${BOTS_HOME}.signins`;
 export const inBotsHome = (folder: string) =>
   folder === BOTS_HOME || folder.startsWith(`${BOTS_HOME}/`);
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
@@ -43,7 +56,10 @@ run="$1"
 mode="$2"
 PATH="$3"
 names="$4"
-shift 4
+# The version itself, not the link to it: an update while the agent runs changes nothing for it.
+agent=$(realpath -e -- "$5") || { echo "The bots' agent $5 is missing: run yunoo protect again." >&2; exit 1; }
+shift 5
+set -- "$agent" "$@"
 yunoo_cwd=""
 if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
@@ -205,7 +221,7 @@ exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANG
 
 /**
  * As the bots' account: a worktree of the bots' copy `$1` at `$2`, both under BOTS_WORK, on a new
- * branch `$3` from the owner's branch `$4` as last brought in.
+ * branch `$3` from `$4`: a commit's full hash, or the owner's branch as last brought in.
  */
 export const BOT_WORKTREE_SCRIPT = `umask 077
 copy="$1"
@@ -213,7 +229,16 @@ path="$2"
 case "$copy$path" in *..*) exit 2 ;; esac
 case "$copy" in "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
 case "$path" in "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
-exec git -C "$copy" worktree add --quiet -b "$3" "$path" "refs/remotes/owner/$4"
+start="refs/remotes/owner/$4"
+case "$4" in *[!0-9a-f]*) ;; *) [ "\${#4}" -ge 40 ] && start="$4" ;; esac
+exec git -C "$copy" worktree add --quiet -b "$3" "$path" "$start"
+`;
+
+/** As the bots' account: the commit `$2` names in `$1`, a copy or worktree under BOTS_WORK; nothing when it has none. */
+export const BOT_COMMIT_SCRIPT = `case "$1" in *..*) exit 2 ;; "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
+[ -d "$1" ] || exit 0
+git -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null
+exit 0
 `;
 
 const quoted = (script: string) => `'${script.replaceAll("'", `'\\''`)}'`;
@@ -393,16 +418,40 @@ find . -type f -exec sh -c '
 ' yunoo-back {} + || exit 1
 if [ -d "$chat/from-protection-$stamp" ]; then printf 'apart=%s\\n' "$chat/from-protection-$stamp"; fi`;
 
+/**
+ * As the owner: takes the agent `$2`, version `$3`, out of the folder `$4` (`<agent>/<version>` in
+ * it) into the agents' folder `$1`, and makes it the one bots start. What the folder held under
+ * that version goes to `$4`, for the caller to delete with it.
+ */
+export const AGENT_INSTALL_SCRIPT = `umask 022
+to="$1/$2"
+from="$4/$2"
+mkdir -p "$to" || exit 1
+if [ -e "$to/$3" ]; then mv -- "$to/$3" "$from/replaced" || exit 1; fi
+mv -- "$from/$3" "$to/$3" && ln -s "$3" "$from/current" && mv -Tf -- "$from/current" "$to/current"
+`;
+
+/**
+ * As the bots' account: starts the program `$1` once, which prints its version. It gets nothing of
+ * the owner's, and a minute.
+ */
+export const AGENT_TRY_SCRIPT = `cd / && exec env -i HOME=/nonexistent PATH=/usr/bin:/bin timeout 60 "$1" --version`;
+
+/** As the bots' account: the programs in BOTS_AGENTS its processes run, one path per line. */
+export const AGENTS_USED_SCRIPT = `for dir in /proc/[0-9]*; do
+  readlink "$dir/exe" 2>/dev/null
+done | grep "^${BOTS_AGENTS}/" | sort -u
+exit 0
+`;
+
 const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
 /** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
 const HOME_OWNER = `${BOTS_HOME}.owner`;
 /** Sign-ins the bots' account may hold, removed when protection goes off. */
-const SIGN_INS = [
-  ".claude/.credentials.json",
-  ".codex/auth.json",
-  ".config/gh/hosts.yml",
-  ".git-credentials",
-];
+const SIGN_INS = [".config/gh/hosts.yml", ".git-credentials"];
+/** Those root keeps meanwhile, for the next time. `.claude.json` may hold a Console key. */
+const KEPT_SIGN_INS = [".claude/.credentials.json", ".claude.json", ".codex/auth.json"];
+const SIGN_IN_MAX_BYTES = 32 * 1024 * 1024;
 
 /**
  * `count_copy <copy>` prints `unpushed=<name>\t<commits>\t<loose>\t<changed>\t<stashes>` for
@@ -511,27 +560,33 @@ exit 0
 `;
 
 /**
- * As root: `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files. A failure undoes
- * only this run's steps. The owner's files change only as the owner, in a bot's chat folder.
+ * As root: `$1` on or off, `$2` the owner. For off, `$3` is `delete` to erase the bots' files; for
+ * on, a folder of agents to install (`<agent>/<version>`), or nothing. A failure undoes only this
+ * run's steps. The owner's files change only as the owner, in a bot's chat folder.
  */
 // Prints `systemd=yes|no`; on off, `kept=<sign-in not removed>`, `stays=<entries|all>\t<folder>` for
-// what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does, and
-// `unreturned=<chat>`, and then nothing is erased.
+// what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does,
+// `lost=<sign-in removed but not kept>`, and `unreturned=<chat>`, and then nothing is erased. On
+// prints `unrestored=<sign-in that could not be put back>`.
 export const ROOT_SCRIPT = `set -u
 action="$1"
 owner="$2"
 erase="\${3-}"
+staged="\${3-}"
 account=${BOTS_ACCOUNT}
 group=${BOTS_GROUP}
 home=${BOTS_HOME}
 homeowner=${HOME_OWNER}
 given=${BOTS_GIVEN}
+agents=${BOTS_AGENTS}
+signins=${BOTS_SIGN_INS}
 rule=${SUDO_RULE}
 done=""
 kept=""
 tmp=""
 sent=""
-trap 'rm -f "$tmp" "$kept" "$sent"' EXIT
+fresh=""
+trap 'rm -f "$tmp" "$kept" "$sent"; [ -z "$fresh" ] || as_owner rm -rf -- "$fresh"' EXIT
 undo() {
   for step in $done; do
     case "$step" in
@@ -541,6 +596,7 @@ undo() {
       user) userdel "$account" 2>/dev/null ;;
       home) rm -rf "$home" ;;
       given) rm -rf "$given" ;;
+      agents) rm -rf "$agents" ;;
       group) groupdel "$group" 2>/dev/null ;;
     esac
   done
@@ -667,7 +723,18 @@ if [ "$action" = off ]; then
       sleep 0.1
     done
     # As the account, so a link it made can't point a deletion elsewhere.
-    for file in ${SIGN_INS.join(" ")}; do
+    # The agents' go where root alone reads: the account's id may serve another one later.
+    install -d -m 0700 -o root -g root "$signins"
+    for file in ${KEPT_SIGN_INS.join(" ")}; do
+      runuser -u "$account" -- test -f "$home/$file" 2>/dev/null || continue
+      name=$(printf '%s' "$file" | tr / _)
+      (umask 077 && runuser -u "$account" -- head -c ${SIGN_IN_MAX_BYTES + 1} -- "$home/$file" >"$signins/$name.new") 2>/dev/null &&
+        [ "$(stat -c %s "$signins/$name.new")" -le ${SIGN_IN_MAX_BYTES} ] &&
+        mv -f "$signins/$name.new" "$signins/$name" && continue
+      rm -f "$signins/$name.new"
+      echo "lost=$home/$file"
+    done
+    for file in ${[...KEPT_SIGN_INS, ...SIGN_INS].join(" ")}; do
       runuser -u "$account" -- rm -f -- "$home/$file" 2>/dev/null
       runuser -u "$account" -- test -e "$home/$file" 2>/dev/null && echo "kept=$home/$file"
     done
@@ -679,6 +746,7 @@ if [ "$action" = off ]; then
     userdel "$account" || fail "Could not remove the account $account."
   fi
   rm -f "$rule"
+  rm -rf "$agents"
   unreturned=""
   if [ -d "$home/chats" ]; then
     if find_bots && sent=$(mktemp); then
@@ -699,7 +767,7 @@ if [ "$action" = off ]; then
   if getent group "$group" >/dev/null 2>&1; then groupdel "$group" 2>/dev/null; fi
   # An owner whose account is gone has nowhere to bring a chat back to.
   if [ "$erase" = delete ] && { [ -z "$unreturned" ] || ! id -u "$owner" >/dev/null 2>&1; }; then
-    rm -rf "$home" "$homeowner"
+    rm -rf "$home" "$homeowner" "$signins"
   fi
   exit 0
 fi
@@ -728,7 +796,7 @@ if ! id -u "$account" >/dev/null 2>&1; then
   chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
 fi
 # A home made now starts a new note, whatever an older one said.
-case " $done " in *" home "*) rm -f "$homeowner" ;; esac
+case " $done " in *" home "*) rm -rf "$homeowner" "$signins" ;; esac
 if [ ! -e "$homeowner" ]; then
   printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
   done="marker $done"
@@ -740,6 +808,36 @@ fi
 if [ -d "$given" ] && [ "$(stat -c %U "$given")" != "$owner" ]; then rm -rf "$given"; fi
 if [ ! -d "$given" ]; then done="given $done"; fi
 install -d -m 0750 -o "$owner" -g "$group" "$given" || fail "Could not make $given."
+# The agents bots run: copied as the owner, whose they are, then started once as the bots.
+if [ -d "$agents" ] && [ "$(stat -c %U "$agents")" != "$owner" ]; then rm -rf "$agents"; fi
+if [ ! -d "$agents" ]; then done="agents $done"; fi
+install -d -m 0750 -o "$owner" -g "$group" "$agents" || fail "Could not make $agents."
+uid=$(id -u "$account") && gid=$(getent group "$group" | cut -d: -f3) || fail "Could not read the account $account."
+try() {
+  said=$(as_bots sh -c ${quoted(AGENT_TRY_SCRIPT)} yunoo-try "$2" 2>&1) && return 0
+  said=$(printf '%s' "$said" | tail -n 1 | tr -d '\\000-\\037\\177' | cut -c 1-300)
+  fail "$1 doesn't start on this machine as $account, so protection did not change: \${said:-no answer}"
+}
+if [ -n "$staged" ]; then
+  fresh=$(as_owner mktemp -d "$agents/.new.XXXXXX") &&
+    as_owner sh -c 'umask 022; cp -R -- "$1"/. "$2" && chmod -R u+rwX,go+rX,go-w "$2"' yunoo-agents "$staged" "$fresh" ||
+    fail "Could not copy the bots' agents to $agents. Check the space left there."
+fi
+for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
+  case "$agent" in
+${Object.entries(AGENT_PROGRAMS)
+  .map(([agent, program]) => `    ${agent}) program=${program} ;;`)
+  .join("\n")}
+  esac
+  found=""
+  for dir in "$fresh/$agent"/*; do
+    if [ -n "$fresh" ] && [ -d "$dir" ]; then
+      try "$agent" "$dir/$program"
+      found=1
+    fi
+  done
+  [ -n "$found" ] || try "$agent" "$agents/$agent/current/$program"
+done
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.
   if [ -e "$rule" ]; then
@@ -751,6 +849,16 @@ if [ "$same" = no ]; then
   install -m 0440 -o root -g root "$tmp" "$rule" || fail "Could not install the sudo rule."
   done="rule $done"
 fi
+# Each agent tried above is the one bots start from now on. Before the account gets a systemd
+# manager, whose processes would keep a failure here from removing it.
+for agent in ${Object.keys(AGENT_PROGRAMS).join(" ")}; do
+  for dir in "$fresh/$agent"/*; do
+    if [ -n "$fresh" ] && [ -d "$dir" ]; then
+      as_owner sh -c ${quoted(AGENT_INSTALL_SCRIPT)} yunoo-agents "$agents" "$agent" "\${dir##*/}" "$fresh" ||
+        fail "Could not install the bots' $agent in $agents."
+    fi
+  done
+done
 systemd=no
 if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   if [ ! -e "/var/lib/systemd/linger/$account" ]; then
@@ -761,6 +869,16 @@ if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
   systemctl start "user@$(id -u "$account").service" 2>/dev/null
   systemd=yes
 fi
+# The sign-ins kept from an earlier activation, but one made since stays.
+for file in ${KEPT_SIGN_INS.join(" ")}; do
+  name=$(printf '%s' "$file" | tr / _)
+  [ -f "$signins/$name" ] || continue
+  if as_bots sh -c '[ -e "$1" ] || { umask 077; mkdir -p "\${1%/*}" && cat >"$1.yunoo-new" && mv -f "$1.yunoo-new" "$1"; }' yunoo-signin "$home/$file" <"$signins/$name"; then
+    rm -f "$signins/$name"
+  else
+    echo "unrestored=$home/$file"
+  fi
+done
 [ -z "$kept" ] || rm -f "$kept"
 echo "systemd=$systemd"
 `;

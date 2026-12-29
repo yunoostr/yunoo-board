@@ -11720,8 +11720,6 @@
   ],
   "86b415033575912d": "Impossible de créer.",
   "712210c2da0cba5e": "Votre premier bot",
-  "23669790293880e3": "Aucun accessoire suggéré : choisissez-en un.",
-  "22c9f1fb0b452ee7": [["accessory"], " suggéré d’après le rôle."],
   "a611745974723093": ["Vous ne pouvez pas créer de bots sur ", ["environment"], "."],
   "ce46b6108c889e99": ["Son dossier, ses tâches et son courrier vivent sur ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -18551,8 +18549,6 @@
   "247268b9a94fcd32": "Téléverser une image",
   "744276ad953bc878": "Personnage",
   "4ee715e23769da8b": "Changer le rôle conserve ce personnage.",
-  "114f752343c9b127": [["_gt_1"], " (suggéré)"],
-  "e7c5095532619ab5": "Suggéré",
   "293ec09a36549ea3": "Modèle et effort du chat principal du bot et de ses nouvelles tâches.",
   "147afff1a6eba96e": "Claude, Codex et OhMyPi ne sont pas configurés.",
   "385b8dd75c6d4c5d": "Ce que le bot peut faire sans demander.",

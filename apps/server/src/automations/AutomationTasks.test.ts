@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { AutomationId, BotNotFoundError, ProjectId, ThreadId } from "@yunoo/contracts";
+import { AutomationId, BotId, BotNotFoundError, ProjectId, ThreadId } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -11,6 +11,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
@@ -36,7 +37,11 @@ interface Sent {
   readonly departed: Set<ThreadId>;
 }
 
-const withTasks = <A, E, R>(use: (sent: Sent) => Effect.Effect<A, E, R>, step: PromptChange = {}) =>
+const withTasks = <A, E, R>(
+  use: (sent: Sent) => Effect.Effect<A, E, R>,
+  step: PromptChange = {},
+  isProtected = false,
+) =>
   Effect.suspend(() => {
     const sent: Sent = { launches: [], sends: [], deleted: new Set(), departed: new Set() };
     const layer = AutomationTasks.layer.pipe(
@@ -67,6 +72,13 @@ const withTasks = <A, E, R>(use: (sent: Sent) => Effect.Effect<A, E, R>, step: P
                 sent.sends.push(input);
                 return Effect.succeed({} as never);
               }),
+          }),
+          Layer.mock(BotAccount.BotAccount)({
+            bound: () => false,
+            runsAsOwner: () => false,
+            release: () => {},
+            launch: () => undefined,
+            isOn: Effect.succeed(isProtected),
           }),
           Layer.mock(Bots.Bots)({
             get: (bot) => Effect.fail(new BotNotFoundError({ id: bot })),
@@ -220,6 +232,30 @@ it.effect("a task whose bot is gone is paused, and its owner is told why", () =>
         assert.lengthOf((yield* paused).told, 1);
       }),
     { bot: "hugo" },
+  ),
+);
+
+it.effect("a prompt filled in with a call goes with the bot that wrote it", () =>
+  withTasks(
+    ({ sends }) =>
+      Effect.gen(function* () {
+        yield* madeOfTask(id, { threadId: kept, nextRunAt: NEXT });
+        const tasks = yield* AutomationTasks.AutomationTasks;
+        const { reason } = yield* tasks
+          .send({
+            automationId: id,
+            runId: "run-1",
+            step: TASK_PROMPT,
+            threadId: kept,
+            filledIn: { prompt: "Look at #1", promptBy: BotId.make("hugo") },
+          })
+          .pipe(Effect.flip);
+        assert.include(reason, "it would now run as you");
+        assert.lengthOf(sends, 0);
+        assert.deepStrictEqual(yield* paused, { enabled: 0, next: null, told: [reason] });
+      }),
+    {},
+    true,
   ),
 );
 

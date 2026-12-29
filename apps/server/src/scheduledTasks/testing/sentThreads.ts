@@ -44,6 +44,7 @@ export const layerThreads = (atSend: AtSend) =>
             Effect.succeed({ name: "Hugo", effort: null, permissions: "full-access" } as never),
         }),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          botsWorkspace: () => Effect.succeedNone,
           isNonGitProject: () => Effect.succeed(false),
           launch: (input) => {
             const threadId = ThreadId.make(`thread-of:${input.commandId}`);

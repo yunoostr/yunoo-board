@@ -12,33 +12,75 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 # Every account must reach the command and node, as the owner and the bots do on a server.
 rm -rf /opt/yunoo-trial && cp -a "$src" /opt/yunoo-trial && chmod -R a+rX /opt/yunoo-trial
 [ "$node" -ef /usr/local/bin/node ] || install -m 0755 "$node" /usr/local/bin/node
-# A stand-in for Claude Code: says which account it runs as, where, and the variables it got,
-# then changes a file as an agent would, and reads each file it is given, which it must not change.
-printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nfor file do cat "$file"; echo changed >>"$file" && echo "wrote $file"; done 2>&1\nexit 0\n' >/usr/local/bin/claude && chmod 755 /usr/local/bin/claude
 for account in trialowner trialgone; do id "$account" >/dev/null 2>&1 || useradd -m -s /bin/sh "$account"; done
+agents=/var/lib/yunoo-bots.agents
+# Stand-ins for the bots' agents of $1, in place before protection goes on so nothing is
+# downloaded: newer than any release, so nothing replaces them. Claude Code's says which account
+# it runs as, where, and the variables it got, then changes a file as an agent would, and reads
+# each file it is given, which it must not change.
+stand_ins() {
+  mkdir -p $agents/claude/99.0.0 $agents/codex/99.0.0/bin
+  printf '#!/bin/sh\nexit 0\n' >$agents/codex/99.0.0/bin/codex
+  printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nfor file do cat "$file"; echo changed >>"$file" && echo "wrote $file"; done 2>&1\nexit 0\n' >$agents/claude/99.0.0/claude
+  ln -sfn 99.0.0 $agents/claude/current && ln -sfn 99.0.0 $agents/codex/current
+  chmod 755 $agents/claude/99.0.0/claude $agents/codex/99.0.0/bin/codex && chown -hR "$1:$1" $agents/claude $agents/codex
+  [ "$(stat -c %U $agents)" = "$1" ] || chown "$1:$1" $agents
+}
 chmod 750 /home/trialowner
 cd /opt/yunoo-trial
 yunoo() { /usr/local/bin/node apps/server/src/bin.ts protect "$@" 2>&1; }
+# On for the owner, with the stand-ins.
+on() { stand_ins trialowner && yunoo --user trialowner; }
 as_owner() {
   setpriv --reuid trialowner --regid trialowner --init-groups env HOME=/home/trialowner \
     PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/node apps/server/src/bin.ts protect "$@" 2>&1
 }
+as_shell() { setpriv --reuid trialowner --regid trialowner --init-groups env HOME=/home/trialowner PATH=/usr/local/bin:/usr/bin:/bin sh -c "$1"; }
 state=/home/trialowner/.yunoo/userdata/protect.json
 
 out=$(as_owner --delete)
 check "--delete alone is refused" "printf '%s' \"\$out\" | grep -q 'goes with --off'"
 out=$(yunoo)
 check "an administrator must name the account" "printf '%s' \"\$out\" | grep -q 'name the account Yunoo runs under'"
+# No network: nothing changed, and nothing is left behind.
+out=$(unshare -n /usr/local/bin/node apps/server/src/bin.ts protect --user trialowner 2>&1)
+check "without a network, it says so and changes nothing" "printf '%s' \"\$out\" | grep -q 'Nothing changed: try again later' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ] && [ -z \"\$(ls -d /var/lib/yunoo-bots* /etc/sudoers.d/yunoo-protect /var/tmp/yunoo-agents-* 2>/dev/null)\" ]"
+# Bots protection stops: one on another agent, one whose provider holds a key, saved as a secret.
+# And one that starts without its provider's launch arguments, but with its idle compaction.
+as_shell "mkdir -p /home/trialowner/.yunoo/userdata/bot-settings"
+bot_on() {
+  as_shell "mkdir -p /home/trialowner/.yunoo/bots/$1 && echo '{\"name\":\"$1\"}' >/home/trialowner/.yunoo/bots/$1/bot.json && echo '{\"model\":{\"instanceId\":\"$2\",\"model\":\"m\"}}' >/home/trialowner/.yunoo/userdata/bot-settings/$1.json"
+}
+bot_on on-claude claudeAgent
+bot_on on-omp omp
+bot_on on-key work
+bot_on on-args args
+as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"\",\"sensitive\":true,\"valueRedacted\":true}]},\"args\":{\"driver\":\"claudeAgent\",\"config\":{\"launchArgs\":\"--settings FAKE-KEY-1\",\"idleCompaction\":\"off\"}}}}' >/home/trialowner/.yunoo/userdata/settings.json"
+# The agents themselves, from their publishers.
 out=$(yunoo --user trialowner)
 check "an administrator turns it on for the owner" "printf '%s' \"\$out\" | grep -q 'Protection is on' && id yunoo-bots >/dev/null 2>&1"
+check "it first names the bots that won't start, and why, without the key" "printf '%s' \"\$out\" | sed '/^Downloading/,\$d' | grep -q -- '- on-omp: it runs on omp' && printf '%s' \"\$out\" | grep -q -- '- on-key: .*ANTHROPIC_API_KEY' && ! printf '%s' \"\$out\" | grep -q 'on-claude\|FAKE-KEY'"
+check "and the one that goes without its launch arguments, without showing them" "printf '%s' \"\$out\" | sed '/^Downloading/,\$d' | grep -qx -- '- on-args: launch arguments' && ! printf '%s' \"\$out\" | grep -q -- '- on-args: it'"
+check "it leaves no download behind" "[ -z \"\$(ls -d /var/tmp/yunoo-agents-* 2>/dev/null)\" ]"
+as_bots() { runuser -u yunoo-bots -- env -i HOME=/var/lib/yunoo-bots PATH=/usr/bin:/bin "$@"; }
+check "the bots have a Claude Code of their own, signed in nowhere" "as_bots $agents/claude/current/claude auth status --json | grep -q '\"loggedIn\": *false'"
+check "and a Codex of their own, signed in nowhere" "as_bots $agents/codex/current/bin/codex login status 2>&1 | grep -qi 'not logged in'"
 check "the owner's state file is the owner's" "[ \"\$(stat -c %U $state)\" = trialowner ]"
 out=$(as_owner status)
 check "status says the owner can start bots" "printf '%s' \"\$out\" | grep -q 'This account can start them'"
+check "and which agents they run" "printf '%s' \"\$out\" | grep -qE 'agents: Claude Code [0-9.]+, Codex [0-9.]+\\.$'"
+# The stand-ins, for all that follows. First an old Claude Code, which the server then updates.
+stand_ins trialowner
+as_shell "mkdir $agents/claude/0.0.1 && cp $agents/claude/99.0.0/claude $agents/claude/0.0.1/ && ln -sfn 0.0.1 $agents/claude/current"
 # The bots' copy of a repository of the owner's, as a task brings it, given one send $1 ms.
 repo=/home/trialowner/repo
-as_shell() { setpriv --reuid trialowner --regid trialowner --init-groups env HOME=/home/trialowner PATH=/usr/local/bin:/usr/bin:/bin sh -c "$1"; }
 server() { as_shell "/usr/local/bin/node apps/server/scripts/protect-trial-server.ts $1 /home/trialowner/.yunoo $2" 2>&1; }
 copy() { server copy "$repo $1"; }
+out=$(server agents '')
+check "the server brings the bots a newer Claude Code by itself" "[ \"\$(readlink $agents/claude/current)\" != 0.0.1 ] && as_bots $agents/claude/current/claude --version | grep -q 'Claude Code'"
+stand_ins trialowner
+out=$(unshare -n /usr/local/bin/node apps/server/src/bin.ts protect --user trialowner 2>&1)
+check "without a network, on again goes on with the agents already there" "printf '%s' \"\$out\" | grep -q 'Bots keep Claude Code 99.0.0' && printf '%s' \"\$out\" | grep -q 'Protection is on'"
 as_shell "git init -q -b main $repo && git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one"
 out=$(copy 60000)
 check "a task's send brings the owner's branches to the bots' copy" "printf '%s' \"\$out\" | grep -q '^ok /var/lib/yunoo-bots/work/'"
@@ -128,13 +170,13 @@ as_shell "echo 'green notebook' >$bot/memory/n2.md && rm $bot/memory/n.md"
 out=$(server chat gojo)
 check "its next turn has the memory as it is now, and no note taken away" "printf '%s' \"\$out\" | grep -qx 'green notebook' && ! printf '%s' \"\$out\" | grep -qx 'blue notebook'"
 runuser -u yunoo-bots -- sh -c "echo bots-own >$chat/own.txt"
-yunoo --user trialowner >/dev/null
+on >/dev/null
 out=$(server chat gojo)
 check "turning protection on again while it is on leaves the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt"
 # An off cut short at the password, then on again: the same activation goes on.
 out=$(as_owner --off)
 check "an off without the password changes nothing for the bots' files" "printf '%s' \"\$out\" | grep -q 'needs your password' && [ ! -e $state ] && id yunoo-bots >/dev/null 2>&1"
-yunoo --user trialowner >/dev/null
+on >/dev/null
 out=$(server chat gojo)
 check "and on again after it keeps the chat's folder as it is" "printf '%s' \"\$out\" | grep -q '^ok ' && runuser -u yunoo-bots -- grep -qx bots-own $chat/own.txt && [ -z \"\$(runuser -u yunoo-bots -- sh -c 'ls -d $chat.aside-* 2>/dev/null')\" ]"
 # A skill's trial: in the bots' copy, reading the draft; nothing changes in the owner's folder.
@@ -146,6 +188,19 @@ tree2=$(printf '%s' "$out" | sed -n 's/^ok //p')
 check "a skill's trial reads its draft and works in the bots' copy" "printf '%s' \"\$out\" | grep -qx 'draft skill' && runuser -u yunoo-bots -- test -e \$tree2/agent.txt"
 check "and the owner's folder has not changed" "[ \"\$(sums)\" = \"$before\" ] && [ ! -e $repo2/agent.txt ]"
 runuser -u yunoo-bots -- sh -c "git -C ${tree2%-tasks/*}.git worktree remove --force $tree2 && git -C ${tree2%-tasks/*}.git branch -q -D trial-task"
+# Bots that hand work on, with Yunoo's own launches, mail and scheduled tasks: each thread opens in a
+# folder of the bots', under their account, from the commit it goes on from.
+team() { as_shell "/usr/local/bin/node apps/server/scripts/protect-trial-team.ts $1 /home/trialowner/.yunoo $repo2" 2>&1; }
+line() { printf '%s\n' "$out" | grep "^$1 "; }
+of_bots() { tree3=$(line "$1" | cut -d' ' -f2); case "$tree3" in /var/lib/yunoo-bots/work/*-tasks/*) [ "$(stat -c %U "$tree3")" = yunoo-bots ] ;; *) false ;; esac; }
+before=$(sums)
+out=$(team team)
+check "a thread a protected bot opens works in the bots' copy, as the bots" "of_bots gojo && line gojo | grep -q ' one auto-accept-edits as-bots$'"
+check "its mail opens the other bot's thread there, from the commit it was sent from" "of_bots megumi && line megumi | grep -q ' from-gojo auto-accept-edits as-bots$'"
+out=$(team fire)
+check "a task it schedules runs there too, no freer than the bot" "of_bots saved-now && line saved-now | grep -q ' one auto-accept-edits as-bots$'"
+check "and the owner's folder has not changed by any of it" "[ \"\$(sums)\" = \"$before\" ] && ! as_shell \"git -C $repo2 log --all --format=%s\" | grep -qx from-gojo"
+runuser -u yunoo-bots -- sh -c "rm -rf /var/lib/yunoo-bots/work/trial-team-*"
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -153,29 +208,36 @@ check "status lists the copies set aside, with their size" "printf '%s' \"\$out\
 runuser -u yunoo-bots -- rm -rf "${work%.git}-aside-2026-12-24T00-00-00-000Z.git" /tmp/bot-work
 runuser -u yunoo-bots -- sh -c "git -C $work worktree remove --force $tree && git -C $work branch -q -D t1"
 out=$(yunoo --off --user trialowner)
-check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && [ ! -e $agents ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 check "what it wrote in its chat is back in the owner's folder" "grep -qx agent-work $bot/chat/agent.txt && grep -qx before $bot/chat/before.txt && [ \"\$(stat -c %U $bot/chat/agent.txt)\" = trialowner ]"
 check "and its memory is still there" "grep -qx 'green notebook' $bot/memory/n2.md && [ ! -e /var/lib/yunoo-bots.given ]"
 out=$(as_owner status)
 check "status then says it is off" "printf '%s' \"\$out\" | grep -q 'Protection is off'"
+# The task saved under protection, run once it is off, then on again: always the account of the day.
+out=$(team fire)
+check "with protection off, a task saved under it runs in the owner's own worktree, as the owner" "line saved-before | grep -q ' /home/trialowner/.*as-owner$' && [ ! -e /var/lib/yunoo-bots/work/trial-team-* ]"
+on >/dev/null
+out=$(team fire)
+check "with protection on again, it runs in the bots' copy, as the bots" "of_bots saved-before && line saved-before | grep -q 'as-bots$'"
+runuser -u yunoo-bots -- sh -c "rm -rf /var/lib/yunoo-bots/work/trial-team-*"
 # A chat that can't come back, then on again, a turn, and off with delete: its work is not lost.
-yunoo --user trialowner >/dev/null
+on >/dev/null
 server chat gojo >/dev/null
 runuser -u yunoo-bots -- sh -c "echo unsaved >$chat/late.md"
 as_shell "mv $bot/chat $bot/away && ln -s $bot/away $bot/chat"
 out=$(yunoo --off --delete --yes --user trialowner)
 check "off with delete says which chat can't come back, and erases nothing" "printf '%s' \"\$out\" | grep -qx -- '- $chat' && grep -qx unsaved $chat/late.md"
 as_shell "rm $bot/chat && mv $bot/away $bot/chat"
-yunoo --user trialowner >/dev/null
+on >/dev/null
 server chat gojo >/dev/null
 out=$(yunoo --off --delete --yes --user trialowner)
 check "and brings its work back once it can, before it erases" "printf '%s' \"\$out\" | grep -q 'are gone' && grep -qx unsaved $bot/chat/late.md && [ ! -e /var/lib/yunoo-bots ]"
-yunoo --user trialowner >/dev/null
+on >/dev/null
 out=$(yunoo --off --delete --user trialowner)
 check "off with delete erases the bots' files" "printf '%s' \"\$out\" | grep -q 'are gone' && [ ! -e /var/lib/yunoo-bots ]"
-yunoo --user trialgone >/dev/null && userdel -r trialgone 2>/dev/null
+stand_ins trialgone && yunoo --user trialgone >/dev/null && userdel -r trialgone 2>/dev/null
 out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 37 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 37 checks passed"; exit 1; fi
+if [ "$passed" -eq 52 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 52 checks passed"; exit 1; fi

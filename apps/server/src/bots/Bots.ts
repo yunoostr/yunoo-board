@@ -57,11 +57,12 @@ import {
   type OrchestrationV2AppThread,
   type ThreadId,
   DEFAULT_RUNTIME_MODE,
+  YUNOO_ACCESSORIES,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
-import { suggestAccessory } from "@yunoo/shared/botAccessory";
+import { keepBotLook } from "@yunoo/shared/botLook";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -72,6 +73,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
+import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -2372,7 +2374,7 @@ const make = Effect.gen(function* () {
           picture: input.picture ?? {
             kind: "yunoo",
             color: "#38a8f5",
-            accessory: suggestAccessory(input.role ?? ""),
+            accessory: yield* Random.choice(YUNOO_ACCESSORIES),
           },
           projects: input.projects ?? [],
           model: input.model ?? null,
@@ -2516,7 +2518,10 @@ const make = Effect.gen(function* () {
         const dir = botDir(input.id);
         let picture: BotPicture;
         if (image === undefined) {
-          picture = input.picture.kind === "yunoo" ? input.picture : current.picture;
+          picture =
+            input.picture.kind === "yunoo"
+              ? keepBotLook(current.picture, input.picture)
+              : current.picture;
         } else {
           const target = path.join(dir, image.file);
           yield* fs.writeFile(`${target}.tmp`, image.bytes);

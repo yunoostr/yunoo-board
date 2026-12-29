@@ -8,6 +8,7 @@ import {
   AutomationId,
   automationProblems,
   type AutomationStep,
+  type BotId,
   takesTaskCalls,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
@@ -275,6 +276,11 @@ export const droppedByPublishing = (count: number) =>
         ? "A start that waited was dropped: it no longer matches what starts the automation."
         : `${count} starts that waited were dropped: they no longer match what starts the automation.`,
   }) as const;
+
+/** The agent that writes a task's prompt: `botId` is null for one that works for no bot. */
+export interface AgentWriter {
+  readonly botId: BotId | null;
+}
 
 /** What a write did, for those who follow automations. */
 interface Written {
@@ -578,13 +584,27 @@ export const makeTaskStore = (input: {
     return { task: next, isPublished };
   });
 
+  /** The bot that wrote `prompt` for a task of `id`; null when a person did. */
+  const writerOf = (id: AutomationId, prompt: string) =>
+    sql<{ readonly botId: BotId }>`
+      SELECT bot_id AS "botId" FROM automation_bot_prompts
+      WHERE automation_id = ${id} AND prompt = ${prompt}
+    `.pipe(Effect.map(([row]) => row?.botId ?? null));
+  const noteWriter = (id: AutomationId, prompt: string, botId: string) => sql`
+    INSERT INTO automation_bot_prompts (automation_id, prompt, bot_id)
+    VALUES (${id}, ${prompt}, ${botId})
+    ON CONFLICT (automation_id, prompt) DO UPDATE SET bot_id = excluded.bot_id
+  `;
+
   /**
    * What a task becomes, from what it is now, in one transaction: undefined leaves it as it is.
-   * A task that is not there yet is made.
+   * A task that is not there yet is made. `agent` is who writes, when that is not the owner: a
+   * prompt it changes is noted as its bot's, and one that was a bot's stays so under any agent.
    */
   const change = <E>(
     taskId: string,
     next: (task: StoredTask | undefined) => Effect.Effect<ScheduledTaskRow | undefined, E>,
+    agent?: AgentWriter,
   ) =>
     sql
       .withTransaction(
@@ -592,8 +612,16 @@ export const makeTaskStore = (input: {
           const task = yield* get(taskId);
           const row = yield* next(task);
           if (row === undefined) return { task, written: null };
-          if (task === undefined) return { task: yield* add(row), written: { isPublished: true } };
-          const { isPublished, task: changed } = yield* put(task, row);
+          const writer =
+            agent === undefined || task?.row.prompt === row.prompt
+              ? null
+              : (agent.botId ??
+                (task === undefined ? null : yield* writerOf(task.automationId, task.row.prompt)));
+          const { isPublished, task: changed } =
+            task === undefined
+              ? { isPublished: true, task: yield* add(row) }
+              : yield* put(task, row);
+          if (writer !== null) yield* noteWriter(changed.automationId, row.prompt, writer);
           return { task: changed, written: { isPublished } };
         }),
       )
@@ -669,6 +697,12 @@ export const makeTaskStore = (input: {
       ).map((key) => [key, row[key]]),
     );
 
+  /** Adds a task an earlier Yunoo saved without who wrote its prompt: a bot's counts as the bot's. */
+  const addUnsigned = Effect.fnUntraced(function* (row: ScheduledTaskRow) {
+    const { automationId } = yield* add(row);
+    if (row.bot_id !== null) yield* noteWriter(automationId, row.prompt, row.bot_id);
+  });
+
   /**
    * Once at each start, before anything runs. A task no automation holds yet is brought over; of
    * one that is held, what an earlier Yunoo changed in the copy is taken, and the rest stays.
@@ -683,7 +717,7 @@ export const makeTaskStore = (input: {
       FROM automation_tasks WHERE task_id = ${taskId}
     `;
     if (held === undefined) {
-      if (row !== undefined) yield* add(row);
+      if (row !== undefined) yield* addUnsigned(row);
       return;
     }
     const mirrored = Option.flatMap(Option.fromNullishOr(held.mirrored), readMirrored);
@@ -692,7 +726,7 @@ export const makeTaskStore = (input: {
     if (row === undefined) return yield* drop(held.id);
     if (row.created_at !== mirrored.value["created_at"]) {
       yield* drop(held.id);
-      yield* add(row);
+      yield* addUnsigned(row);
       return;
     }
     const [ours] = yield* load(sql`t.task_id = ${taskId}`);
@@ -711,6 +745,10 @@ export const makeTaskStore = (input: {
         ? { next_run_at: nextRunAt(readable.value, now) }
         : {}),
     });
+    const bot = merged.bot_id ?? task.row.bot_id;
+    if (changed.prompt !== undefined && bot !== null) {
+      yield* noteWriter(held.id, merged.prompt, bot);
+    }
     if (changed.last_run_at === undefined && changed.last_run_status === undefined) return;
     yield* sql`
       UPDATE automation_tasks SET taken_at = ${DateTime.formatIso(DateTime.toUtc(now))}
@@ -772,6 +810,7 @@ export const makeTaskStore = (input: {
       ([row]) => row?.next ?? null,
     ),
     get: (taskId: string) => get(taskId),
+    writerOf,
     change,
     noteMissed,
     dropCall,

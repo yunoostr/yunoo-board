@@ -11772,8 +11772,6 @@
   ],
   "86b415033575912d": "Erstellen fehlgeschlagen.",
   "712210c2da0cba5e": "Dein erster Bot",
-  "23669790293880e3": "Kein Accessoire vorgeschlagen: Wähle eines aus.",
-  "22c9f1fb0b452ee7": [["accessory"], " anhand der Rolle vorgeschlagen."],
   "a611745974723093": ["Du kannst auf ", ["environment"], " keine Bots erstellen."],
   "ce46b6108c889e99": [
     "Sein Ordner, seine Aufgaben und seine Post liegen auf ",
@@ -18572,8 +18570,6 @@
   "247268b9a94fcd32": "Bild hochladen",
   "744276ad953bc878": "Figur",
   "4ee715e23769da8b": "Beim Ändern der Rolle bleibt diese Figur erhalten.",
-  "114f752343c9b127": [["_gt_1"], " (vorgeschlagen)"],
-  "e7c5095532619ab5": "Vorgeschlagen",
   "293ec09a36549ea3": "Modell und Aufwand für den Hauptchat des Bots und seine neuen Aufgaben.",
   "147afff1a6eba96e": "Claude, Codex und OhMyPi sind nicht eingerichtet.",
   "385b8dd75c6d4c5d": "Wie viel der Bot ohne Nachfrage tun darf.",
