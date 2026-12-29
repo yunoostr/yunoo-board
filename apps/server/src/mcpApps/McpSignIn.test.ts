@@ -13,6 +13,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as Bots from "../bots/Bots.ts";
 import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSignInNotices from "../mcp/McpSignInNotices.ts";
@@ -53,6 +54,7 @@ const harness = (options: {
     reconnected: [] as Array<string>,
   };
   const layer = McpSignIn.layer.pipe(
+    Layer.provide(Layer.mock(Bots.Bots)({})),
     Layer.provide(Layer.mock(McpSignInNotices.McpSignInNotices)({})),
     Layer.provide(
       Layer.mock(McpGateway.McpGateway)({
@@ -246,6 +248,8 @@ const toolsHarness = (
   enabled: boolean,
   options: {
     readonly signOutFails?: boolean;
+    /** Nothing answers at any address. */
+    readonly silent?: boolean;
     readonly extraServers?: Readonly<Record<string, McpServerConfig>>;
     readonly projectSettingsOverrides?: NonNullable<
       Parameters<typeof ServerSettings.ServerSettingsService.layerTest>[0]
@@ -259,6 +263,7 @@ const toolsHarness = (
   const signedIn = new Set<string>(["old\n"]);
   const calls = { serverChanged: [] as Array<string>, notices: [] as Array<string> };
   const layer = McpSignIn.layer.pipe(
+    Layer.provide(Layer.mock(Bots.Bots)({})),
     Layer.provide(
       Layer.mock(McpSignInNotices.McpSignInNotices)({
         announce: (_thread, server, requested) =>
@@ -283,6 +288,7 @@ const toolsHarness = (
                 : ("signedOut" as const),
           ),
         holdsToken: (server) => Effect.succeed(signedIn.has(grantOf(server))),
+        answers: () => Effect.succeed(options.silent !== true),
         start: () => Effect.succeed({ authorizationUrl: "https://logs.example/authorize" }),
         complete: (server) => Effect.sync(() => void signedIn.add(grantOf(server))),
         signOut: (server) =>
@@ -427,6 +433,17 @@ it.effect("signs a server in and out from Settings, and only while yunoo can ser
   }),
 );
 
+it.effect("tells a signed-in server that no longer answers, and keeps its sign-in", () =>
+  Effect.gen(function* () {
+    const service = yield* toolsHarness(true, { silent: true }).signIn;
+    const logs = { server: McpServerName.make("logs") };
+    yield* service.gatewaySignInComplete({ ...logs, callbackUrl });
+    const listed = (yield* service.gatewayServers).servers.find((s) => s.name === "logs");
+    assert.strictEqual(listed?.signIn, "signed-in");
+    assert.isTrue(listed?.silent);
+  }),
+);
+
 it.effect("signs a switched-off server out, and says when signing out fails", () =>
   Effect.gen(function* () {
     const service = yield* toolsHarness(true).signIn;
@@ -474,7 +491,7 @@ it.effect("asks an agent's thread to sign in to a server it adds, and forgets on
   }),
 );
 
-it.effect("lists a server's saved address, never one its variables expanded", () =>
+it.effect("lists the machine a server is on, never a key its address holds or names", () =>
   Effect.gen(function* () {
     const service = yield* toolsHarness(true, {
       extraServers: {
@@ -492,7 +509,7 @@ it.effect("lists a server's saved address, never one its variables expanded", ()
       Effect.provideService(HostProcess.Environment, { YUNOO_TEST_MCP_KEY: "key-secret" }),
     );
     const keyed = listed.servers.find((server) => server.name === "keyed");
-    assert.strictEqual(keyed?.summary, "https://keyed.example/mcp?key=${YUNOO_TEST_MCP_KEY}");
+    assert.strictEqual(keyed?.summary, "https://keyed.example/•••");
     assert.notInclude(JSON.stringify(listed), "key-secret");
   }),
 );

@@ -1245,6 +1245,15 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.mcpGatewaySignOut,
       onSuccess: ({ environmentId }, registry) => bumpMcpGateway(registry, environmentId),
     }),
+    setMcpServerAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:mcp-server-set-access",
+      tag: WS_METHODS.mcpServersSetAccess,
+    }),
+    /** Interrupting it stops what the environment started for the try. */
+    tryMcpServer: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:mcp-server-try",
+      tag: WS_METHODS.mcpServersTry,
+    }),
     providerAuthState: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:provider:auth-state",
       tag: WS_METHODS.providerAuthSubscribe,

@@ -1,6 +1,7 @@
 /**
  * Sensitive MCP server variables live in the secret store, never in settings.json or on
- * the wire, as `{value: "", valueRedacted: true}`; sending that back keeps the secret.
+ * the wire, as `{value: "", valueRedacted: true}`; sending that back keeps the secret. Clients see
+ * every other value that way too, and addresses and commands with what may hold a key hidden.
  * Servers sit in the environment's `mcpServers` and each project's entry; helpers walk both.
  */
 import type {
@@ -10,7 +11,10 @@ import type {
   McpServerVariable,
   ProjectSettingsOverrides,
   ServerSettings,
+  ServerSettingsPatch,
 } from "@yunoo/contracts";
+import { holdsHidden, restoreShownTransport, shownTransport } from "@yunoo/shared/shownMcpServer";
+import * as Equal from "effect/Equal";
 
 /** Where a server lives: the environment, or one project's overrides. */
 type McpServerOwner = { readonly kind: "environment" } | { readonly kind: "project"; id: string };
@@ -178,19 +182,131 @@ function mapVariables(
   return { ...settings, mcpServers, projectSettingsOverrides };
 }
 
-/** What a client sees: sensitive values blanked, with a flag that one is stored. */
-export function redactMcpServerSecrets(settings: ServerSettings): ServerSettings {
-  return mapVariables(settings, ({ variable }) => {
-    if (!variable.sensitive) {
-      const { valueRedacted: _omit, ...rest } = variable;
-      return rest;
-    }
-    return {
-      ...variable,
-      value: "",
-      ...(variable.value.length > 0 || variable.valueRedacted ? { valueRedacted: true } : {}),
-    };
-  });
+/** `settings` with `map` applied to every server, the environment's and each project's. */
+function mapEntries(
+  settings: ServerSettings,
+  map: <Entry extends ServerEntry>(entry: Entry) => Entry,
+): ServerSettings {
+  return {
+    ...settings,
+    mcpServers: Object.fromEntries(
+      Object.entries(settings.mcpServers).map(([server, entry]) => [server, map(entry)]),
+    ),
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(settings.projectSettingsOverrides).map(([id, overrides]) => [
+        id,
+        overrides.mcpServers === undefined
+          ? overrides
+          : {
+              ...overrides,
+              mcpServers: Object.fromEntries(
+                Object.entries(overrides.mcpServers).map(([server, entry]) => [server, map(entry)]),
+              ),
+            },
+      ]),
+    ),
+  };
+}
+
+/** What a client sees: no value, and of an address or a command only what can't hold a secret. */
+export const redactMcpServerSecrets = (settings: ServerSettings): ServerSettings =>
+  mapEntries(settings, (entry) =>
+    entry.transport === undefined
+      ? entry
+      : { ...entry, transport: shownTransport(entry.transport) },
+  );
+
+const own = <Value>(record: Readonly<Record<string, Value>> | undefined, key: string) =>
+  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+
+/** `entry`, sent for `server` among `saved`, with what the client was shown put back. */
+export function restoreShownMcpServer<Entry extends ServerEntry>(
+  entry: Entry,
+  server: string,
+  saved: Readonly<Record<string, ServerEntry>> | undefined,
+): Entry {
+  return entry.transport === undefined
+    ? entry
+    : {
+        ...entry,
+        transport: restoreShownTransport(entry.transport, own(saved, server)?.transport, {
+          serverSaved: (name) => own(saved, name)?.transport,
+        }),
+      };
+}
+
+/**
+ * Clients send a server whole to change one thing in it, and a project's whole entry to change one
+ * setting. What they were shown hidden comes back that way, and keeps what is saved.
+ */
+export function withRestoredMcpServers(
+  saved: ServerSettings,
+  patch: ServerSettingsPatch,
+): ServerSettingsPatch {
+  const { mcpServers, projectSettingsOverrides } = patch;
+  return {
+    ...patch,
+    ...(mcpServers === undefined
+      ? {}
+      : {
+          mcpServers: Object.fromEntries(
+            Object.entries(mcpServers).map(([server, entry]) => [
+              server,
+              entry === null ? null : restoreShownMcpServer(entry, server, saved.mcpServers),
+            ]),
+          ),
+        }),
+    ...(projectSettingsOverrides === undefined
+      ? {}
+      : {
+          projectSettingsOverrides: Object.fromEntries(
+            Object.entries(projectSettingsOverrides).map(([id, sent]) => [
+              id,
+              sent?.mcpServers === undefined
+                ? sent
+                : {
+                    ...sent,
+                    mcpServers: Object.fromEntries(
+                      Object.entries(sent.mcpServers).map(([server, entry]) => [
+                        server,
+                        restoreShownMcpServer(
+                          entry,
+                          server,
+                          own(saved.projectSettingsOverrides, id)?.mcpServers,
+                        ),
+                      ]),
+                    ),
+                  },
+            ]),
+          ),
+        }),
+  };
+}
+
+/** The first server of `next` whose address or command holds a hidden part nothing was saved for. */
+export function mcpServerHoldingHidden(
+  current: ServerSettings,
+  next: ServerSettings,
+): string | undefined {
+  const holding = (
+    entries: Readonly<Record<string, ServerEntry>> | undefined,
+    saved: Readonly<Record<string, ServerEntry>> | undefined,
+  ) =>
+    Object.entries(entries ?? {}).find(
+      ([server, entry]) =>
+        entry.transport !== undefined &&
+        holdsHidden(entry.transport) &&
+        // One written so by hand in the file doesn't stop another change.
+        !Equal.equals(entry.transport, own(saved, server)?.transport),
+    )?.[0];
+  return (
+    holding(next.mcpServers, current.mcpServers) ??
+    Object.entries(next.projectSettingsOverrides)
+      .map(([id, overrides]) =>
+        holding(overrides.mcpServers, own(current.projectSettingsOverrides, id)?.mcpServers),
+      )
+      .find((server) => server !== undefined)
+  );
 }
 
 export type McpSecretChange =

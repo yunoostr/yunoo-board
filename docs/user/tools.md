@@ -46,10 +46,14 @@ ask an agent to set its keys again. Yunoo reads a value you write as written: a 
 file reaches the server as written. Header values and OAuth client secrets show hidden in the app,
 and the next settings save moves them to the secret store.
 
+An address, a command, its arguments and its variables can hold a key too, so the app and your
+agents see `•••` in place of the parts that might. Leave it to keep what is saved, or write the
+whole again.
+
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
 a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
-them yourself. In Settings → Tools, edit the server and fill in **OAuth client**, or give that
-client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
+them yourself. In Settings → Tools, edit the server and fill in **More options → Client
+registration → Manual**, or give that client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
 agent like any other key:
 
 ```json
@@ -79,6 +83,38 @@ them. An ACP agent that doesn't support URL servers gets only the command ones, 
 Yunoo signed in to through the MCP gateway. OpenCode 1.x gets
 them only when Yunoo starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
+
+### In the Atelier
+
+With **Settings → Labs → Apps in the Atelier** on, the servers of **Settings → Tools** also show in the Atelier,
+under **Your apps**, and one that no longer answers says so there. They are the same servers: a
+change in one place shows in the other. **Add → Add a server by hand** adds one from there. No bot
+has it until you choose some on its page, while one added from the settings goes to everyone,
+unless you had chosen bots for that name.
+
+### Try a server before you save it
+
+**Try** in the form connects to the address, or runs the command on the environment, and says how
+many tools answered. The try stops after 45 seconds, or as soon as you close the window, and the
+command with it. A command only runs when you ask, and only for someone who may change these
+settings. You can still add a server that didn't answer.
+
+### Choose who gets a server
+
+A server goes to all your bots and all your threads, those you create later included, until you
+choose. **Choose the bots** in the server's menu in Settings → Tools keeps it for the bots you
+check, and for threads without a bot if you check that too. A bot you leave out doesn't see the
+server and can't call it, whatever a project or a thread turns on. An agent already at work keeps
+its tools until it has answered, except that calls through the MCP gateway stop at once. A bot you
+left out can still ask a bot that has the server.
+
+The choice belongs to the server's name. Remove the server, and it still holds for a project's own
+server of that name; add it again from the settings, or let an agent do it, and the same bots get
+it. Adding it from the Atelier starts over with nobody.
+
+In the file the choice is `access`, next to the server's command or URL. Change it in the app: a bot
+deleted and made again under the same name has to be given the server again. Choices left by removed
+servers are in `keptMcpServerAccess`.
 
 ## Skills
 
