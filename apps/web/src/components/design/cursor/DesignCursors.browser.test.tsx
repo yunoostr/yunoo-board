@@ -6,6 +6,7 @@ import "~/index.css";
 import { render } from "../../../../test/render";
 import { designCamera } from "../designCameras";
 import { DesignCanvas } from "../DesignCanvas";
+import { designTree } from "../designTree";
 import { type DesignBot, DesignBotsContext } from "./DesignBots";
 import type { Hand } from "./hands";
 
@@ -45,13 +46,19 @@ const canvas = (bots: ReadonlyArray<DesignBot>) => (
       <DesignCanvas
         ref={createRef()}
         camera={designCamera("cursors")}
-        frames={frames}
-        selected={null}
+        elements={elements}
+        tree={designTree(elements, page.id, 0)}
+        revision={1}
+        selectedId={null}
         tool="select"
+        canEdit
         size={size}
         onResize={() => {}}
         onSelect={() => {}}
-        onDraw={() => {}}
+        onChange={() => {}}
+        onDrawn={() => {}}
+        onWrite={() => {}}
+        frameName="Frame 1"
         renderSize={(text) => text}
       />
     </div>
@@ -62,7 +69,7 @@ const cursor = () => document.querySelector<HTMLElement>("[data-design-cursor]")
 /** From the hand's tip to the middle of the frame, in pixels. */
 const distanceTo = (id: string) => {
   const tip = cursor()!.getBoundingClientRect();
-  const frame = document.querySelector(`[data-design-frame="${id}"]`)!.getBoundingClientRect();
+  const frame = document.querySelector(`[data-design-element="${id}"]`)!.getBoundingClientRect();
   return Math.hypot(tip.x - frame.x - frame.width / 2, tip.y - frame.y - frame.height / 2);
 };
 const shownHands = () =>

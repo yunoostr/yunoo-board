@@ -1,0 +1,75 @@
+import type { DesignProps } from "@yunoo/contracts";
+import { useGT } from "gt-react";
+import { useEffect, useRef, useState } from "react";
+
+import type { DesignPlace } from "./designGeometry";
+import { textOf, textStyle } from "./designText";
+import { useUnsentText } from "./useUnsentText";
+
+/**
+ * Typing right where the text is drawn, on the layer of the page. An invisible copy of what is typed
+ * gives the field its size, as the drawing will have it.
+ */
+export function DesignTextEditor({
+  props,
+  place,
+  onDone,
+}: {
+  readonly props: DesignProps;
+  readonly place: DesignPlace;
+  /** Called once, with what is typed by then. */
+  readonly onDone: (text: string, how: "key" | "left") => void;
+}) {
+  const gt = useGT();
+  const typing = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(() => textOf(props));
+  const isEscaped = useRef(false);
+  const { field } = useUnsentText((last) => onDone(last, "left"));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- takes the keys as soon as it is there, without scrolling the canvas as autoFocus would
+  useEffect(() => {
+    typing.current?.focus({ preventScroll: true });
+    typing.current?.select();
+  }, []);
+  const style = textStyle(props);
+  const isGrowing = props.grow === "width";
+  return (
+    <div
+      data-design-control
+      className="absolute grid origin-top-left"
+      style={{
+        left: place.middle.x - place.width / 2,
+        top: place.middle.y - place.height / 2,
+        minWidth: isGrowing ? 2 : undefined,
+        width: isGrowing ? undefined : place.width,
+        ...(place.angle !== 0 && {
+          transform: `rotate(${place.angle}deg)`,
+          transformOrigin: `${place.width / 2}px ${place.height / 2}px`,
+        }),
+      }}
+    >
+      <div aria-hidden className="invisible" style={style}>
+        {/* A last empty line takes its room too. */}
+        {`${text}\u200b`}
+      </div>
+      <textarea
+        ref={typing}
+        aria-label={gt`Text`}
+        value={text}
+        maxLength={100_000}
+        spellCheck={false}
+        onChange={(event) => setText(event.target.value)}
+        {...field}
+        onBlur={(event) => onDone(event.target.value, isEscaped.current ? "key" : "left")}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          isEscaped.current = true;
+          event.currentTarget.blur();
+        }}
+        className="absolute inset-0 size-full resize-none select-text overflow-hidden bg-transparent p-0 outline-none"
+        style={style}
+      />
+    </div>
+  );
+}

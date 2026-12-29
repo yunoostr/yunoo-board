@@ -19,7 +19,7 @@ export function useUnsentText(send: (text: string) => void) {
     forget,
     /** To spread on the field, whose own `blur` sends what it holds. */
     field: {
-      onInput: (event: SyntheticEvent<HTMLInputElement>) => {
+      onInput: (event: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         unsent.current = event.currentTarget.value;
       },
       onBlurCapture: forget,

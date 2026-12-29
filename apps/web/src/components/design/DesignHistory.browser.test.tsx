@@ -170,8 +170,8 @@ const banner = () => page.getByRole("status").filter({ hasText: "Version from" }
 const textOf = (role: string, name?: string) =>
   page.getByRole(role, name === undefined ? {} : { name }).element().textContent;
 const frames = () =>
-  [...document.querySelectorAll<HTMLElement>("[data-design-frame]")].map(
-    ({ dataset }) => dataset.designFrame,
+  [...document.querySelectorAll<HTMLElement>("[data-design-element]")].map(
+    ({ dataset }) => dataset.designElement,
   );
 const lookAtRequest = async () => {
   await button("History").click();
@@ -292,7 +292,7 @@ describe("the history of a design", () => {
   it("keeps its presses from the canvas and leaves it room in a narrow panel", async () => {
     await using _ = await open(380);
     const camera = (): DOMRect =>
-      document.querySelector("[data-design-frame]")!.getBoundingClientRect();
+      document.querySelector("[data-design-element]")!.getBoundingClientRect();
     await lookAtRequest();
     const before = camera().toJSON();
     await banner().click();
