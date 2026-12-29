@@ -20134,6 +20134,108 @@
   "1c1929d5704758d3": "Environnements associés",
   "a8db80235fa5f820": "Rétablir la valeur par défaut des exécutions ignorées conservées",
   "b02798098387a77e": "Exécutions ignorées conservées",
+  "a95d2358f840b222": "Contient du travail non envoyé. Envoyez-le ou fusionnez-le pour libérer la place.",
+  "190596eb2e2752b9": "Contient des modifications jamais enregistrées dans le projet.",
+  "a2408dd1eff639ca": "Une opération Git y a été commencée, mais pas terminée.",
+  "aade4762d1a27232": "Un agent ou un terminal l’utilise encore. Yunoo réessaiera au prochain nettoyage.",
+  "c1dabe64c6c51136": "Yunoo n’a pas pu vérifier que son travail a été envoyé. Il réessaiera au prochain nettoyage.",
+  "db5125e5c8edcbc1": "Espace disque",
+  "ae863015a5bd03a1": ["Espace disque sur ", ["machine"]],
+  "e9d6500acbb57a26": "Copies de travail",
+  "57318d5bb461172c": "Aucune copie de travail",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail"],
+        "other": [["count"], " copies de travail"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "Nettoyage en cours. Ce qu’il supprime s’affichera ici.",
+  "3b3c79a45306408c": "Yunoo n’a pas pu mesurer la place qu’elles prennent.",
+  "2be7e1ae58dae214": "Les fils qui travaillent à part de votre projet apparaîtront ici.",
+  "c764e956d5d44286": [
+    "Mesure en cours… ",
+    ["measured"],
+    " sur ",
+    ["count"],
+    ", ",
+    ["size"],
+    " pour l’instant."
+  ],
+  "87cc1811a3baa398": [
+    "Elles prennent au moins ",
+    ["size"],
+    ". Yunoo n’a pas pu toutes les mesurer."
+  ],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Elle prend ", ["size"], "."],
+        "other": ["Elles prennent ", ["size"], "."]
+      }
+    ]
+  ],
+  "9db636c03bd2e7af": ["Environ ", ["size"], " à récupérer"],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copie de travail ne sert plus : sa pull request est fusionnée. Le travail non envoyé n’est jamais supprimé."
+        ],
+        "other": [
+          ["count"],
+          " copies de travail ne servent plus : leurs pull requests sont fusionnées. Le travail non envoyé n’est jamais supprimé."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Les fichiers ignorés par Git, comme .env, partent aussi.",
+  "530776f7668b347a": "Dernier nettoyage",
+  "bc07a55b026beb0d": "Rien n’a encore été supprimé.",
+  "09c230a0597b7b4e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copie de travail supprimée, ",
+          ["size"],
+          " récupérés, ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          ["count"],
+          " copies de travail supprimées, ",
+          ["size"],
+          " récupérés, ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "04d01774687ef70c": "Gardées",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie dont le travail est fini"],
+        "other": [["count"], " copies dont le travail est fini"]
+      }
+    ]
+  ],
+  "aacfb96624fdfe8a": "Activer le nettoyage",
   "bb45f1f3e73b1a88": "Mixte",
   "1fdf38562bbcf86e": "Affiche un prochain message suggéré dans la zone de saisie vide après un tour Claude ou Codex. Tab l’utilise. Chaque suggestion est une requête en cache supplémentaire sur votre forfait. Nécessite Codex 0.165+. Les fils Claude se mettent à jour au redémarrage.",
   "ab8c13ed56c1c28b": "Suggérer le prochain prompt",
@@ -22932,27 +23034,31 @@
   "4b2f52e1b5de48cb": "Mettez à jour les environnements sélectionnés pour utiliser le nettoyage du stockage, ou choisissez une machine qui le prend en charge.",
   "322ac4ef68a717f0": "Varie selon les machines sélectionnées",
   "5fbcb53641bf6fa4": "Mettez à jour les machines sélectionnées pour configurer le nettoyage des worktrees du projet.",
-  "ad35914203cbbcf8": "Nettoyage automatique des worktrees",
-  "a086e2c3cf2cb8b4": "Conserve les worktrees de ce projet jusqu’à ce que vous les supprimiez manuellement.",
+  "37942967966d87ea": "Nettoyage automatique des copies de travail",
+  "a1bcb4daed97c273": "Garde les copies de travail de ce projet jusqu’à ce que vous les supprimiez vous-même.",
   "aefb897336d83a00": "Utilise ces règles pour ce projet.",
-  "4b79ca149209a529": "Utilise les paramètres de nettoyage des worktrees de chaque machine.",
+  "6eaccfd06c596ecf": "Utilise les réglages de nettoyage de chaque machine.",
   "30744965b7824336": "Désactivé",
   "7d8ffe2859155d11": "Personnalisé",
-  "152b32038c047f5d": "Supprimer les worktrees des fils supprimés",
+  "9a404d6602d0d807": "Supprimer les copies de travail avec leurs fils",
+  "9dc76de6b9a40b5a": "Supprime une copie de travail quand son fil est supprimé, archivé ou non. Le travail non envoyé est gardé.",
   "b56e53355a6f79d5": "Supprime les worktrees inutilisés quand des fils actifs ou archivés sont supprimés. Les worktrees avec des modifications locales sont conservés.",
-  "cc60f718e80871cf": "Supprimer les worktrees fusionnés",
+  "60782a898850159a": "Supprime les worktrees inutilisés quand des fils actifs ou archivés sont supprimés.",
+  "1691b6a5e3ff102a": "Supprimer les copies de travail fusionnées",
+  "5548f6d728f3dbf1": "Supprime les copies de travail dont la pull request est fusionnée. Le travail non envoyé est gardé.",
   "a13c935d29f2427f": "Supprime les worktrees dont la pull request est fusionnée et dont les commits sont inclus dans la branche par défaut.",
-  "bea353d916b41c16": "Supprimer les worktrees inactifs",
-  "637c45d691822ab4": "Supprime les worktrees dont les fils sont inactifs depuis ce nombre de jours. Les branches et l’historique des fils sont conservés.",
-  "7050cd507ede0fab": "Supprimer les worktrees clos",
+  "369e98777dd24719": "Supprimer les copies de travail inactives",
+  "4222b2b8a54a71de": "Supprime les copies de travail dont le fil est inactif depuis ce nombre de jours. Les branches et l’historique des fils sont conservés.",
+  "47e697845e64836a": "Supprimer les copies de travail des fils clos",
+  "152b32038c047f5d": "Supprimer les worktrees des fils supprimés",
   "9ecd713745bf4623": "Les machines hors ligne ne recevront pas ce paramètre",
-  "3d0e295b86d9e213": "Supprime les worktrees ce nombre de jours après la clôture de leur fil. Réglez sur 0 jour pour les supprimer au prochain nettoyage. Les branches et l’historique des fils sont conservés.",
-  "4b1741f3c194a123": "Supprimer les worktrees inchangés",
-  "c05ccb338ab7c6a5": "Supprime les worktrees sans commits au-delà de la branche par défaut.",
-  "3a8efe91af5691da": "Inclut les fichiers ignorés, sauf node_modules.",
+  "85612402a5d24ec6": "Supprime les copies de travail ce nombre de jours après la clôture de leur fil. Réglez sur 0 jour pour les supprimer au prochain nettoyage. Les branches et l’historique des fils sont conservés.",
+  "b96c992ecd2d08d1": "Supprimer les copies de travail inchangées",
+  "c024ff49817a9c10": "Supprime les copies de travail qui n’ajoutent rien à la branche par défaut.",
   "57b6da999c6ba69d": "Supprime les fichiers non suivis et ignorés, y compris .env.",
+  "3a8efe91af5691da": "Inclut les fichiers ignorés, sauf node_modules.",
   "1076a32182269155": "Conserve les modifications et les fichiers non suivis. Supprime les fichiers ignorés, y compris .env.",
-  "574584b1cd0a6a88": "Conserver les worktrees avec des modifications locales",
+  "bd38244b6f41a761": "Garder les copies de travail avec des modifications locales",
   "4c9d23857ae8ff93": "Artefacts et journaux",
   "e065d797ff57c64b": "Supprimer les anciens artefacts du navigateur",
   "bd4222786f070821": "Supprime les captures du navigateur enregistrées après ce nombre de jours. Les liens vers les anciennes captures ne s’ouvriront plus.",
@@ -23833,7 +23939,7 @@
   "b35682794f0edef1": "Connexions",
   "b9ffed6cd6a28aed": ["Comptes et jeton ", ["label"]],
   "867dca6444e71536": ["Identifiants ", ["label"]],
-  "02c2801b9dccd002": "tous fichiers locaux modifications non commitées fichiers suivis modifiés ignorés env sortie de build nettoyage",
+  "803c1505dbda590c": "tous les fichiers locaux modifications non validées worktrees ignorés env sortie de build nettoyage",
   "12c1de79bb31a6e0": "stockage nettoyage exécuter maintenant résultats rapport supprimés conservés échecs",
   "97338960aeefa5d8": "Nettoyage des worktrees",
   "28bd74dbcf420b82": "disque stockage automatique supprimer supprimés fils archivés anciens inactifs fusionnés clos inchangés worktrees conservation jours projet hériter désactivé personnalisé",
@@ -24324,6 +24430,43 @@
       }
     ]
   ],
+  "2dbaf86c6c94820b": ["Environ ", ["size"], " à récupérer sur ", ["machine"]],
+  "adb2a8ac52a92150": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copie de travail, ",
+          ["size"],
+          ". Environ ",
+          ["reclaimable"],
+          " à récupérer."
+        ],
+        "other": [
+          ["count"],
+          " copies de travail, ",
+          ["size"],
+          ". Environ ",
+          ["reclaimable"],
+          " à récupérer."
+        ]
+      }
+    ]
+  ],
+  "ce3324bff265dbf7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail prend ", ["size"], "."],
+        "other": [["count"], " copies de travail prennent ", ["size"], "."]
+      }
+    ]
+  ],
+  "205640ae97bd7d16": "Le nettoyage supprime celles dont la pull request est fusionnée, jamais le travail non envoyé.",
+  "11abf926b7c35e41": "Plus tard",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "7370efcc114209eb": ["Saturation de ", ["label"]],

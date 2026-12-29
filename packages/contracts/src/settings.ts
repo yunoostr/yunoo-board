@@ -19,6 +19,7 @@ import {
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
+  IsoDateTime,
   OmittedWhenNull,
   ProjectId,
   ThreadId,
@@ -1413,6 +1414,58 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+/** Why cleanup keeps a worktree, as a code so clients can say it in the user's language. */
+export const WorktreeKeptReason = Schema.Literals([
+  "unsent-work",
+  "unsaved-changes",
+  "unfinished-operation",
+  "in-use",
+  "unchecked",
+]);
+export type WorktreeKeptReason = typeof WorktreeKeptReason.Type;
+export const WorktreeLastCleanup = Schema.Struct({
+  finishedAt: Schema.String,
+  removed: Schema.Number,
+  bytesFreed: Schema.Number,
+});
+export type WorktreeLastCleanup = typeof WorktreeLastCleanup.Type;
+export const WorktreeUsage = Schema.Struct({
+  status: Schema.Literals(["measuring", "ready", "failed"]),
+  /** A cleanup is running, so the other figures are about to change. */
+  cleaning: Schema.Boolean,
+  count: Schema.Number,
+  /** How many of them `bytes` covers so far. */
+  measuredCount: Schema.Number,
+  bytes: Schema.Number,
+  /**
+   * What turning on cleanup of merged pull requests would remove, from a pass that deletes
+   * nothing. Null until one ran: only above the offer's threshold, and once a day.
+   */
+  reclaimable: Schema.NullOr(Schema.Struct({ count: Schema.Number, bytes: Schema.Number })),
+  /** Finished worktrees the last cleanup left. One still being worked on is only in `count`. */
+  kept: Schema.Array(
+    Schema.Struct({
+      /** Null once the thread was deleted. */
+      threadId: Schema.NullOr(ThreadId),
+      threadTitle: Schema.String,
+      projectTitle: Schema.String,
+      reason: WorktreeKeptReason,
+      bytes: Schema.NullOr(Schema.Number),
+    }),
+  ),
+  /** The last cleanup that removed something. */
+  lastCleanup: Schema.NullOr(WorktreeLastCleanup),
+});
+export type WorktreeUsage = typeof WorktreeUsage.Type;
+
+/** From this many worktrees or this much space on, clients offer to turn cleanup on. */
+const WORKTREE_CLEANUP_OFFER_COUNT = 10;
+const WORKTREE_CLEANUP_OFFER_BYTES = 20 * 1024 ** 3;
+export const WORKTREE_CLEANUP_OFFER_SNOOZE_DAYS = 7;
+
+export const worktreesFillDisk = (usage: Pick<WorktreeUsage, "count" | "bytes">) =>
+  usage.count >= WORKTREE_CLEANUP_OFFER_COUNT || usage.bytes >= WORKTREE_CLEANUP_OFFER_BYTES;
+
 export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
@@ -1461,6 +1514,10 @@ export const ServerSettings = Schema.Struct({
   worktreeCleanup: WorktreeCleanup.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   storageCleanup: StorageCleanupSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(StorageCleanupSettings)({}))),
+  ),
+  /** "Later" on the offer to turn cleanup on, for every device of this server. */
+  worktreeCleanupOfferSnoozedUntil: Schema.NullOr(IsoDateTime).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
 
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
@@ -2214,6 +2271,7 @@ export const ServerSettingsPatch = Schema.Struct({
       logsAfterDays: Schema.optionalKey(StorageRetentionDays),
     }),
   ),
+  worktreeCleanupOfferSnoozedUntil: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),

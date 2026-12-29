@@ -14716,6 +14716,104 @@
   "0c6a492b49c4667c": ["Gestionar ", ["provider"]],
   "bd8c6798c25a4b73": ["Proveedores de control de versiones · ", ["environment"]],
   "c73b6841a79e2e6d": ["Ofrecer ", ["provider"], " al añadir o publicar un proyecto"],
+  "a95d2358f840b222": "Contiene trabajo que nunca se envió. Súbelo o fusiónalo para liberar el espacio.",
+  "190596eb2e2752b9": "Contiene cambios que nunca se guardaron en el proyecto.",
+  "a2408dd1eff639ca": "Allí se empezó una operación de Git que no se terminó.",
+  "aade4762d1a27232": "Un agente o una terminal todavía la usa. Yunoo volverá a intentarlo en la próxima limpieza.",
+  "c1dabe64c6c51136": "Yunoo no pudo comprobar que su trabajo se envió. Volverá a intentarlo en la próxima limpieza.",
+  "db5125e5c8edcbc1": "Espacio en disco",
+  "ae863015a5bd03a1": ["Espacio en disco en ", ["machine"]],
+  "2602e36655318959": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copia de trabajo ya no hace falta: su pull request está fusionada. El trabajo no enviado nunca se elimina."
+        ],
+        "other": [
+          ["count"],
+          " copias de trabajo ya no hacen falta: sus pull requests están fusionadas. El trabajo no enviado nunca se elimina."
+        ]
+      }
+    ]
+  ],
+  "d606b361f740ba74": "Los archivos que Git ignora, como .env, también se eliminan.",
+  "e9d6500acbb57a26": "Copias de trabajo",
+  "57318d5bb461172c": "No hay copias de trabajo",
+  "cab781fab6aaf5f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia de trabajo"],
+        "other": [["count"], " copias de trabajo"]
+      }
+    ]
+  ],
+  "9542565e183e5f16": "La limpieza está en curso. Lo que elimine aparecerá aquí.",
+  "3b3c79a45306408c": "Yunoo no pudo medir el espacio que ocupan.",
+  "2be7e1ae58dae214": "Aquí aparecerán los hilos que trabajan aparte de tu proyecto.",
+  "c764e956d5d44286": [
+    "Midiendo… ",
+    ["measured"],
+    " de ",
+    ["count"],
+    ", ",
+    ["size"],
+    " por ahora."
+  ],
+  "87cc1811a3baa398": ["Ocupan al menos ", ["size"], ". Yunoo no pudo medirlas todas."],
+  "bf9e4331defd86f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ocupa ", ["size"], "."],
+        "other": ["Ocupan ", ["size"], "."]
+      }
+    ]
+  ],
+  "530776f7668b347a": "Última limpieza",
+  "bc07a55b026beb0d": "Aún no se ha eliminado nada.",
+  "220c9d4949fa504d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " copia de trabajo eliminada, ",
+          ["size"],
+          " liberados, hace ",
+          ["when"],
+          "."
+        ],
+        "other": [
+          ["count"],
+          " copias de trabajo eliminadas, ",
+          ["size"],
+          " liberados, hace ",
+          ["when"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "b804f3b8d8888276": "Activar la limpieza",
+  "9db636c03bd2e7af": ["Se pueden liberar unos ", ["size"]],
+  "04d01774687ef70c": "Conservadas",
+  "36061f7e068e0159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copia con el trabajo terminado"],
+        "other": [["count"], " copias con el trabajo terminado"]
+      }
+    ]
+  ],
   "7b43c9e41d7bb5eb": "Nombre de la nueva rama",
   "795d309da3ee9571": "Rama base del worktree",
   "f85f86d550f7586e": "Nombre de la rama del worktree",

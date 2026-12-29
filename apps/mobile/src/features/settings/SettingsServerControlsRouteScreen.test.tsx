@@ -44,6 +44,11 @@ vi.mock("../../state/preferences", () => ({
   mobilePreferencesAtom: {},
   saveMobilePreferences: {},
 }));
+vi.mock("./components/WorktreeUsageSection", () => ({
+  ConnectedWorktreeUsage: (props: { target: { label: string } }) => (
+    <p>Disk space of {props.target.label}</p>
+  ),
+}));
 vi.mock("./components/AutoSettleDaysField", () => ({ AutoSettleDaysField: () => null }));
 vi.mock("./components/IssueTrackerSection", () => ({ IssueTrackerSection: () => null }));
 vi.mock("./components/SourceControlProvidersSection", () => ({
@@ -159,7 +164,11 @@ function environment(environmentId: string, label: string) {
         sidebarAutoSettleOnMerge: false,
       },
       environment: {
-        capabilities: { projectSettingsOverrides: true, threadAutoSettlement: true },
+        capabilities: {
+          projectSettingsOverrides: true,
+          threadAutoSettlement: true,
+          worktreeUsage: true,
+        },
       },
     },
   };
@@ -203,6 +212,15 @@ describe("SettingsServerControlsRouteScreen", () => {
         patch: { branchNamingMode: "custom", branchNameInstructions: "Use issue IDs." },
       },
     });
+  });
+
+  it("shows disk space only for servers recent enough to measure it", () => {
+    const old = environment("old", "Old");
+    old.serverConfig.environment.capabilities.worktreeUsage = false;
+    mocks.targets = [environment("local", "Local"), old];
+    act(() => root.render(<SettingsWorktreesRouteScreen />));
+    expect(container.textContent).toContain("Disk space of Local");
+    expect(container.textContent).not.toContain("Disk space of Old");
   });
 
   it("disables auto-settle when a selected environment cannot save settings", () => {

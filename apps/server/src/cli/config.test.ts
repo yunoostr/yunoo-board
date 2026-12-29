@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -31,7 +32,7 @@ import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
-import { deriveServerPaths } from "../config.ts";
+import { deriveServerPaths, isNewServer } from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";
@@ -353,6 +354,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         devUrl: new URL("http://127.0.0.1:4173"),
         noBrowser: true,
         startupPresentation: "browser",
+        newServer: true,
         desktopBootstrapToken: "desktop-token",
         autoBootstrapProjectFromCwd: true,
         logWebSocketEvents: true,
@@ -417,6 +419,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         devUrl: undefined,
         noBrowser: true,
         startupPresentation: "headless",
+        newServer: true,
         desktopBootstrapToken: undefined,
         autoBootstrapProjectFromCwd: false,
         logWebSocketEvents: false,
@@ -636,6 +639,46 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         host: undefined,
         privateNetworkOnly: undefined,
       });
+    }),
+  );
+
+  it.effect.each(["statev2.sqlite", "settings.json", "environment-id", null])(
+    "is new only with nothing saved: %s",
+    (file) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { join } = yield* Path.Path;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-new-server-" });
+        const paths = yield* deriveExplicitServerPaths(baseDir, undefined);
+        yield* fs.makeDirectory(paths.stateDir, { recursive: true });
+        const saved = [paths.dbPath, paths.settingsPath, paths.environmentIdPath];
+        if (file !== null) {
+          const target = saved.find((path) => path === join(paths.stateDir, file));
+          expect(target).toBeDefined();
+          yield* fs.writeFileString(target!, "");
+        }
+        expect(yield* isNewServer(paths)).toBe(file === null);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("is not new when it cannot tell", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const paths = yield* deriveExplicitServerPaths("/tmp/yunoo-unreadable-server", undefined);
+      const exists: typeof fs.exists = (path) =>
+        Effect.fail(
+          PlatformError.systemError({
+            _tag: "PermissionDenied",
+            module: "FileSystem",
+            method: "exists",
+            pathOrDescriptor: path,
+          }),
+        );
+      expect(
+        yield* isNewServer(paths).pipe(
+          Effect.provideService(FileSystem.FileSystem, { ...fs, exists }),
+        ),
+      ).toBe(false);
     }),
   );
 });

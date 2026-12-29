@@ -276,13 +276,11 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
-    title: msg("Keep worktrees with local changes"),
+    title: msg("Keep working copies with local changes"),
     to: "/settings/worktrees",
     scope: "project-defaults",
     searchTerms: [
-      msg(
-        "any local files uncommitted changes edited tracked files ignored env build output cleanup",
-      ),
+      msg("any local files uncommitted changes worktrees ignored env build output cleanup"),
     ],
   },
   {
