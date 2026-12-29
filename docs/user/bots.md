@@ -140,6 +140,27 @@ After that:
 
 Deleting a bot moves its folder to `.trash/` in the same place, so nothing is erased, then removes its settings file. A folder whose `bot.json` can't be read is listed as broken and the other bots still load.
 
+## Protect your apps
+
+On Linux, bots can run as a separate user, `yunoo-bots`. Even in Full access, they then can't read your files, the keys of your apps or Yunoo's secrets. Installing Yunoo on a server offers it, and you can turn it on later:
+
+| Command                | What it does                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `yunoo protect`        | Turn it on. It asks for your `sudo` password, and downloads Claude Code and Codex for the bots.                     |
+| `yunoo protect login`  | Log the bots in, with `claude` or `codex` after it. They don't use your own sign-in.                                |
+| `yunoo protect status` | Say whether it is on, which agents the bots have and whether they are logged in.                                    |
+| `yunoo protect --off`  | Run bots as you again. Add `--delete` to also erase the files they had there; it asks first when work isn't pushed. |
+
+You can run each of them again at any time. If your account can't use `sudo`, as the `yunoo` user of a server has none, run `yunoo protect --user <account>` as root, with the full path of that account's `yunoo`.
+
+With protection on:
+
+- Bots run on Claude Code and Codex only. `yunoo protect` first names the bots that won't start.
+- Bots work in their own copy of your project, and answer in their main chat as before.
+- Updating Yunoo doesn't change your choice.
+
+macOS and Windows don't have it yet.
+
 ## Automations
 
 An automation wakes a bot up without you. It is a [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) that belongs to a bot: when it fires, Yunoo starts a task for that bot with the automation's prompt, using the bot's instructions, memory, skills, model and effort.

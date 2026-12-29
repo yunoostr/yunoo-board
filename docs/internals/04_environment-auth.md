@@ -238,7 +238,7 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The command that turns it on and off is hidden until the screens ship.
+`yunoo protect` turns it on and off, and [`install.sh`](../../scripts/install.sh) offers it.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -254,6 +254,14 @@ The command that turns it on and off is hidden until the screens ship.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **At install**, `install.sh` offers it once, at a first install only: an update finds the data or
+  the command of an earlier one and says nothing. It asks when someone can answer (output on a
+  terminal, `/dev/tty` open, the script in the foreground), and otherwise names the command to run
+  later. The script is served from `main`, ahead of the releases it installs, so it offers
+  protection only when the help of the `yunoo` it installed says `Offered at install.`. As root on a
+  new server, the `yunoo` account it makes has no sudo: root then runs `yunoo protect --user yunoo`
+  itself, only for an account and a home made just now, before anything else runs there. For an
+  older account it never does. A failure or a refusal leaves Yunoo installed, and the script goes on.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
   bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
   downloads both from their publishers before it changes anything, checks their size (Claude Code)
@@ -422,4 +430,4 @@ The command that turns it on and off is hidden until the screens ship.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow, which also runs the real
-`yunoo protect` command on the throwaway runner.
+`yunoo protect` command, then `install.sh`, on the throwaway runner.

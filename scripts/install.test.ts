@@ -239,14 +239,26 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
   });
 });
 
+const PROTECT_QUESTION = "Protect your apps? [Y/n]";
+/** What the help of `yunoo protect` says in a release this script can offer it with. */
+const OFFERED_HELP = "Offered at install.";
 const SETUP_QUESTION =
   "Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n]";
 
-/** Runs install.sh over an unpacked fake yunoo that records its arguments and the first line it reads. */
+/**
+ * Runs install.sh over an unpacked fake yunoo that records its arguments and the first line it reads.
+ * `protectHelp` is what its `protect --help` prints; `protect` exits with `protectCode`.
+ */
 async function installThenAsk(input: {
   readonly terminal: boolean;
   readonly typed?: string;
   readonly env?: NodeJS.ProcessEnv;
+  readonly protectHelp?: string;
+  readonly protectCode?: number;
+  /** What an earlier install left in the yunoo home. */
+  readonly earlier?: "userdata" | "runtime/launchers";
+  /** The shell line that runs the installer in the terminal. */
+  readonly line?: string;
 }) {
   const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-setup-"));
   try {
@@ -257,9 +269,19 @@ async function installThenAsk(input: {
     await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
     await NodeFSP.writeFile(
       NodePath.join(target, "yunoo"),
-      `#!/bin/sh\nread -r line\nprintf '%s %s\\n' "$*" "$line" > '${record}'\nexit 7\n`,
+      `#!/bin/sh
+if [ "$*" = "protect --help" ]; then echo '${input.protectHelp ?? "SUBCOMMANDS login"}'; exit 0; fi
+read -r line
+printf '%s %s\\n' "$*" "$line" >> '${record}'
+[ "$1" = protect ] && exit ${input.protectCode ?? 0}
+exit 7
+`,
       { mode: 0o755 },
     );
+    if (input.earlier === "userdata") await NodeFSP.mkdir(NodePath.join(home, "userdata"));
+    if (input.earlier === "runtime/launchers") {
+      await NodeFSP.writeFile(NodePath.join(home, "runtime/launchers"), "/elsewhere/yunoo\n");
+    }
     const installer = NodePath.resolve(import.meta.dirname, "install.sh");
     const env = {
       ...process.env,
@@ -269,12 +291,15 @@ async function installThenAsk(input: {
       YUNOO_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
       YUNOO_RELEASE_BASE_URL: "http://127.0.0.1:9",
       YUNOO_NO_SETUP: "",
+      NO_COLOR: "1",
       INSTALLER: installer,
       ...input.env,
     };
     // script gives the installer a pseudo-terminal; setsid (detached) leaves it without one.
     const child = input.terminal
-      ? NodeChildProcess.spawn("script", ["-qec", 'sh "$INSTALLER"', "/dev/null"], { env })
+      ? NodeChildProcess.spawn("script", ["-qec", input.line ?? 'sh "$INSTALLER"', "/dev/null"], {
+          env,
+        })
       : NodeChildProcess.spawn("sh", [installer], { env, detached: true, stdio: "pipe" });
     let output = "";
     child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
@@ -351,6 +376,114 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   },
 );
 
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+  "install.sh protection question",
+  () => {
+    const LATER = "Run yunoo protect to protect them.";
+
+    it("asks before the setup question, also through a pipe, and runs yunoo protect on Enter", async () => {
+      const result = await installThenAsk({
+        terminal: true,
+        typed: "\nsecret\nn\n",
+        protectHelp: OFFERED_HELP,
+        line: 'cat "$INSTALLER" | sh',
+      });
+      expect(result.output).toContain("Your bots will run as a separate user, yunoo-bots.");
+      expect(result.output.indexOf(PROTECT_QUESTION)).toBeLessThan(
+        result.output.indexOf(SETUP_QUESTION),
+      );
+      expect(result.ran).toBe("protect secret\n");
+      expect(result.output).not.toContain("Protection did not go through");
+      expect(result.code).toBe(0);
+    });
+
+    it("changes nothing on n and goes on with the install", async () => {
+      const result = await installThenAsk({
+        terminal: true,
+        typed: "n\n\nhello\n",
+        protectHelp: OFFERED_HELP,
+      });
+      expect(result.output).toContain("Skipped. Bots in full access can still use all your apps.");
+      expect(result.output).toContain("Run yunoo protect to protect them later.");
+      expect(result.ran).toBe("up hello\n");
+    });
+
+    it("says Yunoo works without it when protection fails, and goes on", async () => {
+      const result = await installThenAsk({
+        terminal: true,
+        typed: "y\nx\n\nhello\n",
+        protectHelp: OFFERED_HELP,
+        protectCode: 1,
+      });
+      expect(result.output).toContain(
+        "Protection did not go through. Yunoo is installed and works without it.",
+      );
+      expect(result.ran).toBe("protect x\nup hello\n");
+    });
+
+    it.each([
+      ["without a terminal", { terminal: false }],
+      ["with YUNOO_NO_SETUP=1", { terminal: true, env: { YUNOO_NO_SETUP: "1" } }],
+      ["with its output redirected", { terminal: true, line: 'sh "$INSTALLER" 2>&1 | cat' }],
+      [
+        "with its errors redirected",
+        { terminal: true, line: 'sh "$INSTALLER" 2>"$INSTALLER_LOG"' },
+      ],
+      ["from the background", { terminal: true, line: 'timeout 60 sh "$INSTALLER"; exit $?' }],
+    ])("asks nothing %s, turns nothing on and says how to later", async (_, input) => {
+      const logs = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-log-"));
+      try {
+        const log = NodePath.join(logs, "log");
+        const result = await installThenAsk({
+          ...input,
+          protectHelp: OFFERED_HELP,
+          env: { ...input.env, INSTALLER_LOG: log },
+        });
+        const output = result.output + (await NodeFSP.readFile(log, "utf8").catch(() => ""));
+        expect(output).not.toContain("[Y/n]");
+        expect(output).toContain(LATER);
+        expect(result.ran).toBeUndefined();
+        expect(result.code).toBe(0);
+      } finally {
+        await NodeFSP.rm(logs, { recursive: true, force: true });
+      }
+    });
+
+    it.each(["userdata", "runtime/launchers"] as const)(
+      "says nothing of it over an install that left %s",
+      async (earlier) => {
+        const result = await installThenAsk({
+          terminal: true,
+          typed: "n\n",
+          protectHelp: OFFERED_HELP,
+          earlier,
+        });
+        expect(result.output).toContain(SETUP_QUESTION);
+        expect(result.output).not.toContain(PROTECT_QUESTION);
+        expect(result.output).not.toContain("yunoo protect");
+        expect(result.ran).toBeUndefined();
+      },
+    );
+
+    it("says nothing of it with a release that has yunoo protect but doesn't offer it", async () => {
+      const result = await installThenAsk({ terminal: true, typed: "n\n" });
+      expect(result.output).toContain(SETUP_QUESTION);
+      expect(result.output).not.toContain("Protect your apps?");
+      expect(result.output).not.toContain("yunoo protect");
+      expect(result.ran).toBeUndefined();
+    });
+
+    it("looks for the words the command's help has", async () => {
+      const source = (file: string) =>
+        NodeFSP.readFile(NodePath.resolve(import.meta.dirname, file), "utf8");
+      expect(await source("install.sh")).toContain(`*'${OFFERED_HELP}'*`);
+      expect(await source("../apps/server/src/cli/protect.ts")).toContain(
+        `OFFERED_AT_INSTALL = "${OFFERED_HELP}"`,
+      );
+    });
+  },
+);
+
 const ROOT_QUESTION = "Create a user named yunoo and install Yunoo there? [Y/n]";
 
 /**
@@ -358,7 +491,11 @@ const ROOT_QUESTION = "Create a user named yunoo and install Yunoo there? [Y/n]"
  * With `without`, that command is missing and PATH holds nothing else but sh and uname.
  */
 async function installAsRoot(
-  input: Parameters<typeof installThenAsk>[0] & { readonly without?: string },
+  input: Parameters<typeof installThenAsk>[0] & {
+    readonly without?: string;
+    /** A home an earlier yunoo account left. */
+    readonly homeLeft?: boolean;
+  },
 ) {
   const tools = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-root-"));
   try {
@@ -369,12 +506,21 @@ async function installAsRoot(
       `${recorder}[ "$1" = -u ] && echo 0 || exit 1\n`,
       { mode: 0o755 },
     );
-    for (const command of ["useradd", "loginctl", "tailscale"]) {
+    for (const command of ["loginctl", "tailscale"]) {
       await NodeFSP.writeFile(NodePath.join(tools, command), recorder, { mode: 0o755 });
     }
+    // `useradd -D` names the folder new homes go to: here one with no yunoo in it, or with one.
+    await NodeFSP.mkdir(NodePath.join(tools, "homes", input.homeLeft ? "yunoo" : ""), {
+      recursive: true,
+    });
+    await NodeFSP.writeFile(
+      NodePath.join(tools, "useradd"),
+      `#!/bin/sh\n[ "$1" = -D ] && echo 'HOME=${tools}/homes' && exit\n${recorder}`,
+      { mode: 0o755 },
+    );
     await NodeFSP.writeFile(
       NodePath.join(tools, "runuser"),
-      `${recorder}printf 'url %s\\n' "$YUNOO_INSTALL_SCRIPT_URL" >> '${calls}'\n`,
+      `${recorder}printf 'url %s asks %s\\n' "$YUNOO_INSTALL_SCRIPT_URL" "$YUNOO_ROOT_ASKS" >> '${calls}'\n`,
       { mode: 0o755 },
     );
     if (input.without !== undefined) {
@@ -441,13 +587,28 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as 
       "useradd --create-home --shell /bin/bash yunoo",
       "loginctl enable-linger yunoo",
       "tailscale set --operator=yunoo",
-      'runuser -l yunoo -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP -c curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL" | sh',
-      "url http://127.0.0.1:9/install.sh",
+      'runuser -l yunoo -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP,YUNOO_ROOT_ASKS -c curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL" | sh',
+      "url http://127.0.0.1:9/install.sh asks 1",
+      // Whether this release offers protection is asked as yunoo, never as root.
+      expect.stringMatching(/^runuser -u yunoo -- \S+\/\.local\/bin\/yunoo protect --help$/),
+      "url http://127.0.0.1:9/install.sh asks 1",
     ]);
     // Root has no key to copy here, so yunoo cannot be reached over SSH yet.
     expect(result.output).toContain("The yunoo user has no SSH key");
     expect(result.output).toContain("run passwd yunoo");
     expect(result.output).not.toContain("Next time, connect as yunoo");
+    expect(result.code).toBe(0);
+  });
+
+  it("leaves every question to the yunoo user when an earlier one left a home", async () => {
+    const result = await installAsRoot({
+      terminal: false,
+      homeLeft: true,
+      env: { YUNOO_CREATE_USER: "1", YUNOO_INSTALL_SCRIPT_URL: "http://127.0.0.1:9/install.sh" },
+    });
+    expect(result.calls.filter((call) => call.startsWith("url "))).toEqual([
+      "url http://127.0.0.1:9/install.sh asks ",
+    ]);
     expect(result.code).toBe(0);
   });
 
@@ -502,6 +663,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
         expect(await NodeFSP.readFile(shim, "utf8")).toContain(
           NodePath.join(upgrade.target, "yunoo.exe"),
         );
+
+        // Said at a first install only.
+        const linuxOnly = "works on Linux only for now";
+        expect(upgrade.output).not.toContain(linuxOnly);
+        const first = await installOver({
+          script: "install.ps1",
+          home: NodePath.join(root, "new"),
+          binDir: NodePath.join(root, "newbin"),
+        });
+        expect(first.output).toContain(linuxOnly);
 
         const again = await installOver({ script: "install.ps1", home, binDir });
         expect(again.code, again.output).toBe(0);

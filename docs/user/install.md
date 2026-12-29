@@ -20,7 +20,7 @@ curl -fsSL https://code.yunoo.dev/install.sh | sh
 irm https://code.yunoo.dev/install.ps1 | iex
 ```
 
-The scripts install the latest published release. To set up a server from scratch, follow [Install Yunoo on a VPS](./vps.md). On Linux, when a terminal is attached, `install.sh` ends by asking whether to set up Yunoo on this server now; answer yes to run `yunoo up`. Set `YUNOO_NO_SETUP=1` to skip the question. You can also unpack an archive from a release yourself.
+The scripts install the latest published release. To set up a server from scratch, follow [Install Yunoo on a VPS](./vps.md). On Linux, a first install asks whether to [protect your apps](./bots.md#protect-your-apps), and every install in a terminal ends by asking whether to set up Yunoo on this server now; answer yes to run `yunoo up`. Set `YUNOO_NO_SETUP=1` to skip both questions; a script without a terminal is never asked. Installing again over an existing Yunoo keeps protection as it was. You can also unpack an archive from a release yourself.
 
 | Task                          | Command                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------- |

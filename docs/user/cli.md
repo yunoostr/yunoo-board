@@ -19,6 +19,7 @@ See [Install Yunoo](./install.md#command-line) for installation.
 
 | Command           | Description                                                                                                                                         |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo protect`   | On Linux, run bots under an account of their own (`status`, `login <agent>`, `--off`). See [Protect your apps](./bots.md#protect-your-apps).        |
 | `yunoo service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
 | `yunoo install`   | Install this version as the `yunoo` command.                                                                                                        |
 | `yunoo update`    | Move to the latest release, or to `<version>`, and restart the background service. See [Updating Yunoo](./updating.md).                             |

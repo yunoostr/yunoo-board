@@ -32,7 +32,15 @@ Create a user named yunoo and install Yunoo there? [Y/n]
 
 Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, turns on lingering so Yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs Yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
 
-The rest happens in the `yunoo` session. It asks:
+Once Yunoo is installed, it asks whether to protect your apps:
+
+```
+Protect your apps? [Y/n]
+```
+
+Answer `Y` to run your bots as a separate user, so they can't read the keys of your apps, even in full access. It downloads Claude Code and Codex for them, which you then log in once. See [Protect your apps](./bots.md#protect-your-apps). If it doesn't go through, Yunoo stays installed and works without it.
+
+Then it asks:
 
 ```
 Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n]
@@ -40,7 +48,7 @@ Set up Yunoo on this server now? It installs the background service and pairs yo
 
 Answer `Y` to go straight to step 2. If you answer `n`, connect as `yunoo` and run `yunoo up` when you are ready.
 
-When that session ends, the script prints how to connect next time:
+At the end, the script prints how to connect next time:
 
 ```
 Next time, connect as yunoo: ssh yunoo@<this server>
