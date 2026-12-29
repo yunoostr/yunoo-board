@@ -43,7 +43,7 @@ The model list is read without loading extensions, so a model that only an exten
 - **Rollback**: Reverting to an earlier message with **Revert files too** ([composer](./composer.md)) puts the files back. OhMyPi can't rewind its own conversation, so the next turn starts a fresh session with the kept history.
 - **Steering**: A message sent during a turn is queued and read at OhMyPi's next tool batch or model call. If the turn ended meanwhile, it is sent as a normal message.
 - **Compaction**: `/compact` works, and OhMyPi's automatic compaction shows in the thread.
-- **Text generation**: Pick an OhMyPi model under **Settings → Threads → Text generation model** to write titles, commit messages, and PR descriptions. Each run is a short-lived `omp acp` with always-ask approvals and low thinking, and its session file is deleted after.
+- **Text generation**: Pick an OhMyPi model under **Settings → Threads → Text generation model** to write titles, commit messages, and PR descriptions. Each run is a short-lived `omp acp` with always-ask approvals and low thinking, and its session file is deleted after. Until you pick a model, OhMyPi writes these texts only when Codex can't, and only with a light model it lists ([which ones](./text-generation.md)).
 - **Multiple instances**: Add extra OhMyPi instances for separate accounts or API keys.
 
 ## Bots

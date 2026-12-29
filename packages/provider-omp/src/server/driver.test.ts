@@ -25,6 +25,7 @@ import {
   type ProviderAdapterV2TurnInput,
 } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ProviderEventLoggers from "@yunoo/provider-core/server/ProviderEventLoggers";
+import { fallbackTextGenerationModelSelection } from "@yunoo/shared/serverSettings";
 import { writeFakeCli } from "@yunoo/provider-testing/fakeCli";
 import * as TestProviderHost from "@yunoo/provider-testing/TestProviderHost";
 import * as DateTime from "effect/DateTime";
@@ -117,6 +118,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
 const LogEntry = Schema.fromJsonString(
   Schema.Struct({
+    promptedOn: Schema.optional(Schema.String),
     argv: Schema.optional(Schema.Array(Schema.String)),
     cwd: Schema.optional(Schema.String),
     set: Schema.optional(Schema.Tuple([Schema.String, Schema.String])),
@@ -136,16 +138,43 @@ const readLog = (logPath: string) =>
     .map((line) => decodeLogEntry(line));
 
 /** Answers any prompt with a thread title, and logs the launch and what `session/new` carries. */
-const fakeOmpTitleAcp = (logPath: string, reply: string) => `
+const fakeOmpTitleAcp = (
+  logPath: string,
+  reply: string,
+  models: {
+    /** What `omp models --json` prints, whatever the user's `enabledModels` setting. */
+    readonly listed: ReadonlyArray<string>;
+    /** What a session offers, which follows `enabledModels`; it starts on the first one. */
+    readonly offered: ReadonlyArray<string>;
+    readonly refusesModelChange?: boolean;
+  } = {
+    listed: [],
+    offered: ["openrouter/openai/gpt-5.5", "openrouter/anthropic/claude-haiku-5.5"],
+  },
+) => `
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 const log = (entry) => appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(entry) + "\\n");
+if (process.argv.includes("--version")) {
+  process.stdout.write("19.7.0");
+  process.exit(0);
+}
+if (process.argv[2] === "models") {
+  process.stdout.write(JSON.stringify({ models: ${JSON.stringify(
+    models.listed.map((slug) => {
+      const [provider, ...id] = slug.split("/");
+      return { provider, id: id.join("/") };
+    }),
+  )} }));
+  process.exit(0);
+}
 log({ argv: process.argv.slice(2), cwd: process.cwd() });
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
 const choices = (values) => values.map((value) => ({ value, name: value }));
-let model = "openrouter/openai/gpt-5.5";
+const offered = ${JSON.stringify(models.offered)};
+let model = offered[0];
 const configOptions = () => [
-  { id: "model", name: "Model", category: "model", type: "select", currentValue: model, options: choices(["openrouter/openai/gpt-5.5", "openrouter/anthropic/claude-haiku-5.5"]) },
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: model, options: choices(offered) },
 ];
 createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, method, params } = JSON.parse(line);
@@ -157,9 +186,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     send({ id, result: { sessionId: "omp-title", configOptions: configOptions() } });
   } else if (method === "session/set_config_option") {
     log({ set: [params.configId, params.value] });
+    if (${models.refusesModelChange === true}) {
+      send({ id, error: { code: -32603, message: "Unknown ACP model: " + params.value } });
+      return;
+    }
     if (params.configId === "model") model = params.value;
     send({ id, result: { configOptions: configOptions() } });
   } else if (method === "session/prompt") {
+    log({ promptedOn: model });
     ${reply}
   } else {
     send({ id, result: {} });
@@ -614,6 +648,67 @@ describe("OmpDriver", () => {
             [["model", "openrouter/anthropic/claude-haiku-5.5"]],
           );
         }),
+    );
+
+    it.effect.each([
+      { name: "its sessions do not offer", offered: ["anthropic/claude-opus-5-6"] },
+      {
+        name: "it refuses to switch to",
+        offered: ["anthropic/claude-opus-5-6", "anthropic/claude-haiku-5-5"],
+        refusesModelChange: true,
+      },
+    ])("sends nothing to omp when $name the light model it lists", ({ name: _, ...session }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "omp-light-model-" });
+        const logPath = `${directory}/omp.log`;
+        const instanceId = ProviderInstanceId.make("omp");
+        const instance = yield* OmpDriver.create({
+          instanceId,
+          displayName: "OhMyPi",
+          accentColor: undefined,
+          enabled: true,
+          environment: [],
+          config: decodeSettings({
+            enabled: true,
+            binaryPath: writeFakeCli({
+              directory,
+              name: "omp",
+              source: fakeOmpTitleAcp(
+                logPath,
+                `send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: '{"title":"Written by a large model"}' } } } });
+    send({ id, result: { stopReason: "end_turn" } });`,
+                {
+                  listed: ["anthropic/claude-opus-5-6", "anthropic/claude-haiku-5-5"],
+                  ...session,
+                },
+              ),
+            }),
+          }),
+        });
+        const { models } = yield* instance.snapshot.refresh;
+        const modelSelection = fallbackTextGenerationModelSelection({}, (id) => id === instanceId, {
+          modelsOf: () => models.map((model) => model.slug),
+        });
+        assert.deepEqual(modelSelection, { instanceId, model: "anthropic/claude-haiku-5-5" });
+
+        const generated = yield* instance.textGeneration
+          .generateThreadTitle({
+            cwd: directory,
+            message: "the login page redirects me twice",
+            modelSelection: modelSelection!,
+          })
+          .pipe(Effect.result);
+        assert.deepEqual(
+          readLog(logPath).filter((entry) => entry.promptedOn !== undefined),
+          [],
+        );
+        assert.equal(generated._tag, "Failure");
+        if (generated._tag === "Failure") {
+          assert.equal(generated.failure.modelNotOffered, true);
+          assert.include(generated.failure.detail, "anthropic/claude-haiku-5-5");
+        }
+      }),
     );
 
     it.effect("fails with the usual error when omp stops during a generation", () =>

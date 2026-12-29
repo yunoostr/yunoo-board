@@ -1917,6 +1917,10 @@ it.effect("leaves a queued thread's first run to prepare when the server closes 
       });
       yield* prepare(1);
       yield* Deferred.await(setupStarted);
+      assert.equal(
+        beforeRestart.generateBranchName.mock.calls[0]?.[0]?.threadInstanceId,
+        modelSelection.instanceId,
+      );
     }).pipe(Effect.provide(beforeRestart.layer));
 
     const afterRestart = makeHarness({ databaseLayer });
@@ -3207,6 +3211,45 @@ it.effect("starts the agent on the temporary branch when branch naming hangs", (
         notice?.type === "system_notice" ? notice.message : "",
         `stays ${projection.thread.branch}. Text generation failed in generateBranchName: Timed out after 20 seconds.`,
       );
+    }).pipe(Effect.provide(harness.layer));
+  }),
+);
+
+it.effect("keeps the temporary branch without a notice when no provider can name it", () =>
+  Effect.gen(function* () {
+    const harness = makeHarness({
+      generateBranchName: () =>
+        Effect.fail(
+          new TextGenerationError({
+            operation: "generateBranchName",
+            detail: "No installed provider can write this text on its own.",
+            noProviderReady: true,
+          }),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const launched = yield* launches.launch(
+        launchInput({
+          command: "launch:no-writer",
+          thread: "thread:no-writer",
+          message: "Start",
+          workspace: { type: "worktree", baseRef: "main" },
+        }),
+      );
+      yield* tracker.stream(launched.threadId).pipe(
+        Stream.filter((snapshot) => snapshot?.phase === "done"),
+        Stream.runHead,
+      );
+      assert.equal(harness.renameBranch.mock.calls.length, 0);
+      assert.equal(
+        harness.generateBranchName.mock.calls[0]?.[0]?.threadInstanceId,
+        modelSelection.instanceId,
+      );
+      const projection = yield* threads.getThreadProjection(launched.threadId);
+      assert.isUndefined(projection.turnItems.find((item) => item.type === "system_notice"));
     }).pipe(Effect.provide(harness.layer));
   }),
 );

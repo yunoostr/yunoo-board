@@ -3,6 +3,7 @@ import type {
   ChatAttachment,
   ModelSelection,
   ProjectId,
+  ProviderInstanceId,
   PullRequestReviewGuide,
   TextGenerationError,
 } from "@yunoo/contracts";
@@ -55,6 +56,8 @@ export interface BranchNameGenerationInput {
   message: string;
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
+  /** The thread's own provider, preferred when the default one cannot write the text. */
+  threadInstanceId?: ProviderInstanceId | undefined;
   projectId?: ProjectId | null | undefined;
   /** How long to wait for the model's answer once the provider is ready, not for it to start. */
   responseTimeout?: `${number} ${Duration.Unit}` | undefined;
@@ -74,6 +77,8 @@ export interface ThreadTitleGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   instructions?: string | undefined;
   modelSelection: ModelSelection;
+  /** The thread's own provider, preferred when the default one cannot write the text. */
+  threadInstanceId?: ProviderInstanceId | undefined;
   projectId?: ProjectId | null | undefined;
 }
 

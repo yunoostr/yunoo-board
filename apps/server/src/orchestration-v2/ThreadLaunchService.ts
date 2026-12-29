@@ -29,6 +29,7 @@ import {
   ThreadId,
   messageOrigin,
   type OrchestrationV2MessageOrigin,
+  TextGenerationError,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -144,7 +145,12 @@ export interface ThreadLaunchInput {
 
 type PreparationInput = Pick<
   ThreadLaunchInput,
-  "commandId" | "projectId" | "workspaceStrategy" | "initialMessage" | "linkOrigin"
+  | "commandId"
+  | "projectId"
+  | "modelSelection"
+  | "workspaceStrategy"
+  | "initialMessage"
+  | "linkOrigin"
 > & {
   readonly reusedWorktree?: { readonly baseRef: string };
   /** Set when an agent asked for this run, with the thread it asked from if it has one. */
@@ -315,6 +321,13 @@ export class ThreadLaunchService extends Context.Service<
 >()("yunoo/orchestration-v2/ThreadLaunchService") {}
 
 const isThreadLaunchError = Schema.is(ThreadLaunchError);
+const isTextGenerationError = Schema.is(TextGenerationError);
+
+/** Every thread would repeat it, and the user picked nothing they could correct. */
+function isNoProviderReady(cause: Cause.Cause<unknown>): boolean {
+  const error = Cause.squash(cause);
+  return isTextGenerationError(error) && error.noProviderReady === true;
+}
 
 function failureDetail(error: unknown): string {
   if (isThreadLaunchError(error)) {
@@ -798,6 +811,7 @@ const make = Effect.gen(function* () {
               attachments: message.attachments,
               ...(message.context ? { context: message.context } : {}),
               modelSelection,
+              threadInstanceId: input.modelSelection.instanceId,
               projectId: input.projectId,
               responseTimeout: BRANCH_NAME_TIMEOUT,
             })
@@ -1218,7 +1232,7 @@ const make = Effect.gen(function* () {
               cause,
             }).pipe(
               Effect.andThen(
-                runId === null || Cause.hasInterruptsOnly(cause)
+                runId === null || Cause.hasInterruptsOnly(cause) || isNoProviderReady(cause)
                   ? Effect.void
                   : recordBranchRenameFailure(threadId, runId, oldBranch, cause),
               ),
@@ -2017,6 +2031,7 @@ const make = Effect.gen(function* () {
       {
         commandId: input.commandId,
         projectId: thread.projectId,
+        modelSelection: run.modelSelection,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         ...askedByAgent(thread, message),
