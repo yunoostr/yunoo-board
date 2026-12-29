@@ -9,6 +9,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import { HttpServer, HttpServerRequest } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -258,13 +259,15 @@ describe("a proof is for an address the server knows as its own", () => {
 
 /**
  * A machine that links as `real` does, but gives its own session on `to` for a token and passes
- * what comes for a key on to it.
+ * what comes for a key on to it. With `calls`, tool calls too, so its link works.
  */
 const servePassingOn = Effect.fnUntraced(function* (
   real: ServedPeer,
   to: { readonly port: number; readonly token: string },
+  calls: boolean,
 ) {
   const answers: Array<number> = [];
+  const authorizations: Array<string | undefined> = [];
   const realPort = Number(new URL(real.url).port);
   const server = yield* Effect.acquireRelease(
     Effect.promise(
@@ -276,25 +279,30 @@ const servePassingOn = Effect.fnUntraced(function* (
             received.on("end", () => {
               const path = received.url ?? "/";
               const forKey = path === PEER_LINK_IDENTITY_ROUTE;
+              authorizations.push(received.headers.authorization);
               const { "content-length": _, ...headers } = received.headers;
               const body = Buffer.concat(parts);
               void request(
-                forKey ? to.port : realPort,
+                forKey || (calls && path === "/mcp") ? to.port : realPort,
                 received.method ?? "GET",
                 path,
                 { ...headers, "accept-encoding": "identity", "content-length": body.length },
                 body,
-              ).then((answer) => {
-                if (forKey) answers.push(answer.status);
-                const text =
-                  path === "/oauth/mcp/token"
-                    ? JSON.stringify({ ...JSON.parse(answer.body), access_token: to.token })
-                    : answer.body;
-                response.writeHead(answer.status, {
-                  "content-type": answer.headers["content-type"] ?? "application/json",
-                });
-                response.end(text);
-              });
+              ).then(
+                (answer) => {
+                  if (forKey) answers.push(answer.status);
+                  const text =
+                    path === "/oauth/mcp/token"
+                      ? JSON.stringify({ ...JSON.parse(answer.body), access_token: to.token })
+                      : answer.body;
+                  response.writeHead(answer.status, {
+                    "content-type": answer.headers["content-type"] ?? "application/json",
+                  });
+                  response.end(text);
+                },
+                // Closing a refused link can still be on its way when the test ends.
+                () => response.destroy(),
+              );
             });
           });
           made.listen(0, "127.0.0.1", () => resolve(made));
@@ -308,7 +316,7 @@ const servePassingOn = Effect.fnUntraced(function* (
   );
   const address = server.address();
   if (address === null || typeof address === "string") return yield* Effect.die("no TCP address");
-  return { url: `http://${OTHER}:${address.port}`, answers };
+  return { url: `http://${OTHER}:${address.port}`, answers, authorizations };
 });
 
 /** Every Tailscale name in these tests is served on this machine. */
@@ -350,6 +358,8 @@ describe("a machine that passes a proof on gains nothing by it", () => {
         const links = Context.get(context, PeerLinks.PeerLinks);
         yield* link(links, served.peer, `http://${BOX}:${served.port}`);
         const [own] = yield* served.peer.linkedSessions;
+        const held = yield* Ref.get(served.peer.bearers);
+        expect(held).not.toEqual([]);
         const proven = yield* served.peer.requesters.of(own!.sessionId);
         // Its real link proves its key, or the rest would show nothing.
         expect(proven.provenSessions).toEqual([own!.sessionId]);
@@ -359,13 +369,47 @@ describe("a machine that passes a proof on gains nothing by it", () => {
 
         const session = yield* linkSession(served.peer);
         const real = yield* apart(servePeer(announced, Layer.empty));
-        const passing = yield* servePassingOn(real, { port: served.port, token: session.token });
+        const to = { port: served.port, token: session.token };
+        const passing = yield* servePassingOn(real, to, true);
         yield* link(links, real, passing.url, picked ? announced.environmentId : undefined);
 
         expect(passing.answers).toEqual([401]);
         const after = yield* served.peer.requesters.of(session.sessionId);
         expect(after.provenSessions).toEqual([]);
         expect(after.requesterId).not.toBe(proven.requesterId);
+        // Nor does it ever get the token of the link before it.
+        expect(passing.authorizations.filter((sent) => held.includes(sent ?? ""))).toEqual([]);
+      }),
+    ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
+  );
+
+  it.effect("when it takes no calls, the link there stays and it is sent no proof", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const served = yield* serveBox;
+        const context = yield* Layer.build(
+          layerLinkingEnvironment(descriptorOf("environment-laptop", "Laptop")),
+        );
+        const links = Context.get(context, PeerLinks.PeerLinks);
+        yield* link(links, served.peer, `http://${BOX}:${served.port}`);
+        const [own] = yield* served.peer.linkedSessions;
+        const held = yield* Ref.get(served.peer.bearers);
+        const before = yield* links.resolve(box.environmentId);
+
+        const session = yield* linkSession(served.peer);
+        const real = yield* apart(servePeer(box, Layer.empty));
+        const to = { port: served.port, token: session.token };
+        const passing = yield* servePassingOn(real, to, false);
+        const refused = yield* link(links, real, passing.url, box.environmentId).pipe(Effect.flip);
+        expect(refused).toMatchObject({ _tag: "PeerLinkError", reason: "unreachable" });
+
+        const kept = yield* links.resolve(box.environmentId);
+        expect([kept.url, kept.token]).toEqual([before.url, before.token]);
+        const live = (yield* served.peer.linkedSessions).map((each) => each.sessionId);
+        expect(live).toContain(own!.sessionId);
+        expect(passing.answers).toEqual([]);
+        expect((yield* served.peer.requesters.of(session.sessionId)).provenSessions).toEqual([]);
+        expect(passing.authorizations.filter((sent) => held.includes(sent ?? ""))).toEqual([]);
       }),
     ).pipe(Effect.provide([NodeHttpServer.layerTest, layerNames])),
   );
