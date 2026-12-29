@@ -119,9 +119,19 @@ const answers = () =>
 /** A click counts once what it is on has stood there for a moment: this lets that moment pass. */
 let ahead = 0;
 const now = performance.now.bind(performance);
-vi.spyOn(performance, "now").mockImplementation(() => now() + ahead);
+let held: number | null = null;
+vi.spyOn(performance, "now").mockImplementation(() => (held ?? now()) + ahead);
 const settle = () => {
   ahead += 1_000;
+};
+/** Keeps that moment from passing by itself, however slow the machine is. */
+const holdClock = () => {
+  held = now();
+  return {
+    [Symbol.dispose]: () => {
+      held = null;
+    },
+  };
 };
 const top = (text: string) =>
   Math.round(page.getByText(text).element().getBoundingClientRect().top);
@@ -185,9 +195,12 @@ it("does not take a click meant for the question that just left for the next one
   expect(names()).toEqual(["Marin", "Félix", "Nour"]);
   settle();
 
-  team.botAsks("marin", "r2", null);
-  await expect.element(panel().getByText("Should the paper count")).not.toBeInTheDocument();
-  (button("Yes").element() as HTMLElement).click();
+  {
+    using _held = holdClock();
+    team.botAsks("marin", "r2", null);
+    await expect.element(panel().getByText("Should the paper count")).not.toBeInTheDocument();
+    (button("Yes").element() as HTMLElement).click();
+  }
   settle();
   expect(answers()).toEqual([]);
   await button("Yes").click();
@@ -291,11 +304,14 @@ it("takes a double click on a written answer for that question only", async () =
   const field = panel().getByRole("textbox", { name: "Your answer for Marin" });
   await field.fill("Open day");
   settle();
-  await button("Next question").click();
   const yes = button("Yes");
-  await expect.element(yes).toBeVisible();
-  await yes.click();
-  expect(answers()).toEqual([]);
+  {
+    using _held = holdClock();
+    await button("Next question").click();
+    await expect.element(yes).toBeVisible();
+    await yes.click();
+    expect(answers()).toEqual([]);
+  }
   settle();
   await yes.click();
   await vi.waitFor(() =>
@@ -329,7 +345,10 @@ it("says a bot stopped responding, without opening the panel, and relaunches it 
   // The rows keep their place: nobody is blocked.
   expect(names()).toEqual(["Félix", "Nour", "Marin"]);
   settle();
-  await button("Relaunch").dblClick();
+  {
+    using _held = holdClock();
+    await button("Relaunch").dblClick();
+  }
   await expect.element(page.getByText("Relaunching Félix")).toBeVisible();
   expect(silent.asked).toEqual([{ action: "relaunch", messageId: "ask-felix", silentSince }]);
   team.silent("felix", null);
