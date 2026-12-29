@@ -61,18 +61,11 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
   const profiles = new Map(
     (options?.profiles ?? []).map((profile) => [profile.connectionId, profile]),
   );
-  const credentials = new Map(options?.credentials ?? []);
 
   const profileStore = ConnectionProfileStore.ConnectionProfileStore.of({
     get: (connectionId) => Effect.succeed(Option.fromNullishOr(profiles.get(connectionId))),
     put: (profile) => Effect.sync(() => void profiles.set(profile.connectionId, profile)),
     remove: (connectionId) => Effect.sync(() => void profiles.delete(connectionId)),
-  });
-  const credentialStore = ConnectionCredentialStore.ConnectionCredentialStore.of({
-    get: (connectionId) => Effect.succeed(Option.fromNullishOr(credentials.get(connectionId))),
-    put: (connectionId, credential) =>
-      Effect.sync(() => void credentials.set(connectionId, credential)),
-    remove: (connectionId) => Effect.sync(() => void credentials.delete(connectionId)),
   });
   const remote = RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization.of({
     authorizeBearer:
@@ -127,7 +120,7 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
       ConnectionProfileStore.ConnectionProfileStore,
       options?.profileStore ?? profileStore,
     ),
-    Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, credentialStore),
+    ConnectionCredentialStore.layerMemory(options?.credentials),
     Layer.succeed(
       ClientCapabilities.PrimaryEnvironmentAuth,
       ClientCapabilities.PrimaryEnvironmentAuth.of({

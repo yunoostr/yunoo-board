@@ -23,6 +23,7 @@ import {
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import {
   credentialMissingError,
+  endedSessionError,
   environmentMismatchError,
   mapRemoteEnvironmentError,
   profileMissingError,
@@ -150,13 +151,25 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         }),
       ),
     );
-    const authorized = yield* remote.authorizeBearer({
-      expectedEnvironmentId: target.environmentId,
-      httpBaseUrl: profile.httpBaseUrl,
-      wsBaseUrl: profile.wsBaseUrl,
-      bearerToken: credential.token,
-      connectionMethod: "direct",
-    });
+    if (credential.ended !== undefined) return yield* endedSessionError(credential.ended);
+    const authorized = yield* remote
+      .authorizeBearer({
+        expectedEnvironmentId: target.environmentId,
+        httpBaseUrl: profile.httpBaseUrl,
+        wsBaseUrl: profile.wsBaseUrl,
+        bearerToken: credential.token,
+        connectionMethod: "direct",
+      })
+      .pipe(
+        Effect.catch((error) =>
+          ConnectionCredentialStore.recordRefusal(
+            credentials,
+            credentialConnectionId(target.connectionId),
+            credential.token,
+            error,
+          ).pipe(Effect.flatMap(Effect.fail)),
+        ),
+      );
     return {
       ...authorized,
       target,
@@ -193,13 +206,30 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
     }
     // Each pairing adds a session on the host, so connects reuse the saved token.
     const saved = Option.getOrUndefined(yield* credentials.get(target.connectionId));
-    const savedToken = saved !== undefined && isBearerCredential(saved) ? saved.token : undefined;
-    const prepared = yield* ssh.prepare({
-      connectionId: target.connectionId,
-      expectedEnvironmentId: target.environmentId,
-      target: profile.target,
-      ...(savedToken === undefined ? {} : { bearerToken: savedToken }),
-    });
+    const savedToken =
+      saved !== undefined && isBearerCredential(saved) && saved.ended === undefined
+        ? saved.token
+        : undefined;
+    const prepared = yield* ssh
+      .prepare({
+        connectionId: target.connectionId,
+        expectedEnvironmentId: target.environmentId,
+        target: profile.target,
+        ...(savedToken === undefined ? {} : { bearerToken: savedToken }),
+      })
+      .pipe(
+        // The gateway pairs again by itself, so an ended session gets here only once that failed.
+        Effect.catch((error) =>
+          savedToken === undefined
+            ? Effect.fail(error)
+            : ConnectionCredentialStore.recordRefusal(
+                credentials,
+                target.connectionId,
+                savedToken,
+                error,
+              ).pipe(Effect.flatMap(Effect.fail)),
+        ),
+      );
     if (prepared.bearerToken !== savedToken) {
       yield* credentials.put(
         target.connectionId,

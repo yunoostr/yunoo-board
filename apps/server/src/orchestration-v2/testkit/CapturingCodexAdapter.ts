@@ -11,6 +11,7 @@ import {
   type ThreadId,
   TurnItemId,
 } from "@yunoo/contracts";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
@@ -29,6 +30,8 @@ export interface CapturedTurn {
 
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
+/** In the id of a native session opened to replace another. */
+const REPLACED = ":replaced:";
 
 const unimplemented = (detail: string) =>
   Effect.fail(new ProviderAdapter.ProviderAdapterProtocolError({ driver, detail }));
@@ -47,6 +50,10 @@ export const makeCapturingCodexAdapter = (
      * The turn fails with what this returns.
      */
     readonly holdTurn?: Effect.Effect<void | OrchestrationV2ProviderFailure>;
+    /** Runs once the provider has the prompt, before it reports the turn. */
+    readonly beforeTurnReported?: Effect.Effect<void>;
+    /** Every native session but one opened to replace it is gone when its turn starts. */
+    readonly loseNativeSessions?: boolean;
   },
 ) =>
   ({
@@ -166,7 +173,12 @@ export const makeCapturingCodexAdapter = (
           ensureThread: (threadInput) =>
             Effect.gen(function* () {
               const createdAt = yield* DateTime.now;
-              const nativeThreadId = `${driver}:${threadInput.threadId}`;
+              // Never the id of the session it replaces, not even one a killed server opened.
+              const replaced =
+                threadInput.forceNewNativeThread === true
+                  ? `${REPLACED}${(yield* Ref.get(capturedTurns)).length}`
+                  : "";
+              const nativeThreadId = `${driver}:${threadInput.threadId}${replaced}`;
               return {
                 id: ProviderThreadId.make(`provider-thread:${nativeThreadId}`),
                 driver,
@@ -192,6 +204,18 @@ export const makeCapturingCodexAdapter = (
           resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
           startTurn: (turnInput) =>
             Effect.gen(function* () {
+              if (
+                options.loseNativeSessions === true &&
+                turnInput.providerThread.nativeThreadRef?.nativeId?.includes(REPLACED) !== true
+              ) {
+                return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
+                  driver,
+                  threadId: turnInput.threadId,
+                  providerThreadId: turnInput.providerThread.id,
+                  runId: turnInput.runId,
+                  cause: new EffectAcpErrors.AcpInputStreamEndedError(),
+                });
+              }
               yield* Ref.update(capturedTurns, (turns) => [
                 ...turns,
                 {
@@ -200,6 +224,7 @@ export const makeCapturingCodexAdapter = (
                   text: turnInput.message.text,
                 },
               ]);
+              yield* options.beforeTurnReported ?? Effect.void;
               if (options.holdTurn !== undefined) {
                 // Ends the turn later, as a live provider does; startTurn returns now.
                 // Until then the turn is running, so Stop and steering can target it.

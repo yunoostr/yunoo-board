@@ -119,7 +119,7 @@ it("builds when no build carries the marker, or only failed ones", () => {
 
 it("loads the app config with the testflight profile's env before building", () => {
   const { lines } = runBuild([]);
-  expect(lines).toContain("config APP_VARIANT=preview YUNOO_IOS_SIGNED_BUILD=1");
+  expect(lines).toContain("config APP_VARIANT=production YUNOO_IOS_SIGNED_BUILD=1");
 });
 
 // eas-cli hides expo's error behind "expo config --json exited with non-zero code: 1".

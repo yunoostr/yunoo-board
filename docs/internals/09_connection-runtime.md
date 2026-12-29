@@ -24,6 +24,27 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.
+- The web app has no sign-out button: its own server stops accepting the browser's session. The
+  next page load finds out, and so does an open tab
+  ([signOutDetection.ts](../../apps/web/src/state/signOutDetection.ts)): a refused connection only
+  makes it ask the auth gate again. [signOutCleanup.ts](../../apps/web/src/state/signOutCleanup.ts) then
+  clears that environment's caches in every open tab, and `yunoo:signed-out` in localStorage keeps
+  all tabs from saving more until the browser is paired again. Settings and unsent drafts stay.
+  Only the tab that heard it from the server writes the marker; the others read it before they
+  erase, so a tab that is late does nothing once the browser is paired again.
+  Anything new that keeps the account's data in the browser must check that marker before it writes.
+- A paired machine can end this device's access too. Only its own typed refusal counts
+  (`session_revoked` or `session_expired`, read by `endedSessionCause`), never an outage, a proxy's
+  401 or a missing permission. Whoever sent the token marks that saved credential as `ended`, and
+  only if it is still the saved one, so a refusal that is older than a new pairing ends nothing.
+  Once every credential of the machine is marked, the registry stops writes
+  ([endedAccess.ts](../../packages/client-runtime/src/connection/endedAccess.ts)), clears the
+  caches, then drops the token; a cleanup cut short finishes at the next start. A tab judges by the
+  addresses it knows: one that has not seen an address added in another tab keeps clearing that
+  machine's cached copies until it is reloaded, and they download again. The machine stays
+  listed with the reason, and settings, drafts and unsent work stay. SSH machines pair again by
+  themselves first. Anything new that caches a machine's data outside `EnvironmentCacheStore` must
+  check `isEnvironmentAccessEnded` before it writes.
 
 ## HTTP authorization vs. socket lifetime
 

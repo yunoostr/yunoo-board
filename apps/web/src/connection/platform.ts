@@ -13,6 +13,7 @@ import {
   type ConnectionAttemptError,
   ConnectionTransientError,
   Connectivity,
+  endedSessionCause,
   mapRemoteEnvironmentError,
   type PlatformConnectionRegistration,
   PrimaryConnectionRegistration,
@@ -20,7 +21,10 @@ import {
   sshTargetKey,
   Wakeups,
 } from "@yunoo/client-runtime/connection";
-import { bootstrapRemoteBearerSession } from "@yunoo/client-runtime/authorization";
+import {
+  bootstrapRemoteBearerSession,
+  issueRemoteWebSocketTicket,
+} from "@yunoo/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@yunoo/client-runtime/environment";
 import { EnvironmentRpcRequestObserver } from "@yunoo/client-runtime/rpc";
 import { clearIssueCommentDraftsEnvironment } from "@yunoo/client-runtime/state/issues";
@@ -42,7 +46,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, type HttpClient } from "effect/http";
 
 import { APP_VERSION } from "../branding";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
@@ -344,6 +348,9 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
     },
   ) {
     const bearerToken = input.bearerToken;
+    let explainRefusal: (
+      error: ConnectionAttemptError,
+    ) => Effect.Effect<never, ConnectionAttemptError, HttpClient.HttpClient> = Effect.fail;
     if (bearerToken !== undefined) {
       const bootstrap = yield* Effect.tryPromise({
         try: () => bridge.ensureSshEnvironment(input.target, { issuePairingToken: false }),
@@ -374,12 +381,27 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
       ) {
         return { bootstrap, bearerToken };
       }
+      if (!session.authenticated) {
+        // The session state gives no reason, and it matters only if pairing again fails for good.
+        explainRefusal = (error) =>
+          error._tag === "ConnectionBlockedError"
+            ? issueRemoteWebSocketTicket({ httpBaseUrl: bootstrap.httpBaseUrl, bearerToken }).pipe(
+                Effect.matchEffect({
+                  onSuccess: () => Effect.fail(error),
+                  onFailure: (refusal) => {
+                    const mapped = mapRemoteEnvironmentError(refusal);
+                    return Effect.fail(endedSessionCause(mapped) === null ? error : mapped);
+                  },
+                }),
+              )
+            : Effect.fail(error);
+      }
     }
     const provisioned = yield* provisionDesktopSshEnvironment(
       bridge,
       input.target,
       input.expectedEnvironmentId,
-    );
+    ).pipe(Effect.catch(explainRefusal));
     return { bootstrap: provisioned.bootstrap, bearerToken: provisioned.bearerToken };
   },
 );
@@ -422,7 +444,9 @@ const layerCapabilities = Layer.effectContext(
             detail: m(msg("SSH environments are only available in the desktop app.")),
           });
         }
-        return yield* prepareDesktopSshEnvironment(bridge, input);
+        return yield* prepareDesktopSshEnvironment(bridge, input).pipe(
+          Effect.provide(FetchHttpClient.layer),
+        );
       }),
       disconnect: Effect.fn("web.connectionPlatform.ssh.disconnect")(function* (target) {
         const bridge = window.desktopBridge;

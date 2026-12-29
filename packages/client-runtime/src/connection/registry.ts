@@ -17,6 +17,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import {
+  BearerConnectionCredential,
   type ConnectionCatalogEntry,
   type ConnectionCredential,
   type ConnectionProfile,
@@ -29,6 +30,7 @@ import {
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import * as ConnectionProfileStore from "./profileStore.ts";
 import * as Connectivity from "./connectivity.ts";
+import { setEnvironmentAccessEnded } from "./endedAccess.ts";
 import type {
   ConnectionAttemptError,
   ConnectionTarget,
@@ -293,6 +295,34 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
       { concurrency: "unbounded" },
     ),
   );
+  /** The saved credentials when the server ended the session of each one, else null. */
+  const endedCredentials = Effect.fn("EnvironmentRegistry.endedCredentials")(function* (
+    entry: ConnectionCatalogEntry,
+  ) {
+    const connectionIds = new Set(
+      connectionRoutes(entry).flatMap(({ target }) =>
+        target._tag === "PrimaryConnectionTarget"
+          ? []
+          : [credentialConnectionId(target.connectionId)],
+      ),
+    );
+    const ended: Array<readonly [string, ConnectionCredential]> = [];
+    for (const connectionId of connectionIds) {
+      const saved = yield* credentials.get(connectionId).pipe(Effect.orElseSucceed(Option.none));
+      // A missing credential gives no access, so it does not count either way.
+      if (Option.isNone(saved)) continue;
+      if (saved.value.ended === undefined) return null;
+      ended.push([connectionId, saved.value]);
+    }
+    return ended.length === 0 ? null : ended;
+  });
+  // Before anything can read their caches.
+  const endedAtStart = yield* Effect.filter(
+    initialEntries,
+    ([, entry]) => Effect.map(endedCredentials(entry), (ended) => ended !== null),
+    { concurrency: "unbounded" },
+  ).pipe(Effect.map((ended) => ended.map(([environmentId]) => environmentId)));
+  for (const environmentId of endedAtStart) setEnvironmentAccessEnded(environmentId, true);
   const entries =
     yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(initialEntries);
   const networkStatus = yield* SubscriptionRef.make(yield* connectivity.status);
@@ -415,17 +445,63 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
             return next;
           });
           yield* SubscriptionRef.changes(supervisor.state).pipe(
-            Stream.runForEach((state) =>
-              state.phase === "blocked" && state.lastFailure?.reason === "unsupported"
-                ? setCompatibility(environmentId, state.lastFailure)
-                : Effect.void,
-            ),
+            Stream.runForEach((state) => {
+              if (state.phase === "connected") {
+                return Effect.sync(() => setEnvironmentAccessEnded(environmentId, false));
+              }
+              if (state.phase !== "blocked") return Effect.void;
+              // Whatever the failure shown: it can be another address's, and hide the ended access.
+              const forget = endAccess(environmentId);
+              return state.lastFailure?.reason === "unsupported"
+                ? Effect.andThen(forget, setCompatibility(environmentId, state.lastFailure))
+                : forget;
+            }),
             Effect.forkIn(scope),
           );
           return supervisor;
         }),
       ),
   );
+
+  /**
+   * Forgets what this device keeps of a machine whose server ended its access; the machine, its
+   * settings, drafts and unsent work stay. Writes stop first and the token goes last, so a cleanup
+   * cut short starts again. A credential from a new pairing means the refusal is an old one.
+   */
+  const endAccess = Effect.fn("EnvironmentRegistry.endAccess")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        // The platform renews the credentials of its own environments.
+        if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return;
+        const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        const ended = entry === undefined ? null : yield* endedCredentials(entry);
+        if (ended === null) return;
+        setEnvironmentAccessEnded(environmentId, true);
+        // Even with the tokens gone: another tab, or an access removed since, can have saved more.
+        yield* cache.clear(environmentId);
+        yield* Effect.forEach(
+          ended.filter(([, credential]) => credential.token !== ""),
+          ([connectionId, credential]) =>
+            credentials.replace(
+              connectionId,
+              credential,
+              new BearerConnectionCredential({ ...credential, token: "" }),
+            ),
+          { discard: true },
+        );
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not forget an environment whose access ended.", {
+            environmentId,
+            error,
+          }),
+        ),
+      ),
+    );
+  });
 
   const acquireSupervisor = Effect.fn("EnvironmentRegistry.acquireSupervisor", {
     attributes: routineSpan,
@@ -503,6 +579,10 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
     if (yield* Ref.getAndSet(started, true)) {
       return;
     }
+    // Finishes a cleanup that the last run did not, even with no network.
+    yield* Effect.forEach(endedAtStart, endAccess, { discard: true }).pipe(
+      Effect.forkIn(registryScope),
+    );
     yield* Effect.forEach(
       persistedRoutesByEnvironment.keys(),
       (environmentId) =>
@@ -634,6 +714,9 @@ export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
         yield* Ref.update(persistedEnvironmentIds, (current) =>
           new Set(current).add(environmentId),
         );
+        if (registration.credential.ended === undefined) {
+          setEnvironmentAccessEnded(environmentId, false);
+        }
         yield* installEntryLocked(entry);
         return true;
       }),

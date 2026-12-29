@@ -39,6 +39,7 @@ import {
   awaitingProviderThreadId,
   cancelledRosterTaskWork,
   cancelledTurnItemWork,
+  isResentAfterRestart,
   mergeRestartCancelledBackgroundWork,
   latestStartedRun,
   neverStarted,
@@ -447,18 +448,12 @@ export const make = Effect.gen(function* () {
       const retryableRuns = unstartedRuns.filter((run) =>
         retryableMessageIds.has(run.userMessageId),
       );
-      // Nobody reviews a delegated, agent-sent or scheduled prompt, so it is sent again instead.
-      // The setting is about work a restart cut; a queued thread's first prompt never began.
+      // The setting is about going on with work; a queued thread's only prompt is never dropped.
       const unattendedRuns = unstartedRuns.filter(
         (run) =>
           (continueAfterRestart || run.queueStart !== undefined) &&
           queuedMessages.some(
-            (message) =>
-              message.id === run.userMessageId &&
-              !retryableMessageIds.has(message.id) &&
-              message.notification === undefined &&
-              message.delegatedCompletion === undefined &&
-              (message.scheduledTaskId !== undefined || message.creationSource === "mcp"),
+            (message) => message.id === run.userMessageId && isResentAfterRestart(message),
           ),
       );
       const resentRuns: Array<OrchestrationV2ThreadProjection["runs"][number]> = [];

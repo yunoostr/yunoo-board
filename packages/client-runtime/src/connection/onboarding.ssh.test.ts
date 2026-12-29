@@ -66,7 +66,7 @@ describe("SSH route onboarding", () => {
         Layer.mock(ConnectionProfileStore.ConnectionProfileStore)({
           get: () => Effect.succeedSome(profile),
         }),
-        Layer.mock(ConnectionCredentialStore.ConnectionCredentialStore)({}),
+        ConnectionCredentialStore.layerMemory(),
         Layer.mock(ClientCapabilities.SshEnvironmentGateway)({
           provision: () =>
             Effect.succeed({

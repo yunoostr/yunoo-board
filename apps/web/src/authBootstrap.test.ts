@@ -374,10 +374,34 @@ describe("resolveInitialServerAuthGateState", () => {
       auth: LOOPBACK_AUTH,
       errorMessage: "Invalid pairing token. Check the token and try again.",
     });
+    // The rejected token took nothing away; the session that ended since did.
     await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
       status: "requires-auth",
       auth: LOOPBACK_AUTH,
+      signedOut: true,
     });
     expect(testApi.calls.browserSession).toEqual([{ credential: "rejected-token" }]);
+  });
+
+  it("lets the account's data be kept again once the browser is paired", async () => {
+    await installAuthApi({
+      session: sequence(unauthenticatedSession(LOOPBACK_AUTH), authenticatedSession(LOOPBACK_AUTH)),
+      browserSession: () => Effect.succeed(browserSession(["orchestration:read"])),
+    });
+    const stored = new Map([["yunoo:signed-out", "server"]]);
+    Object.assign(installTestBrowser("http://localhost/"), {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        removeItem: (key: string) => stored.delete(key),
+      },
+    });
+    const { resolveInitialServerAuthGateState, submitServerAuthCredential } =
+      await import("./environments/primary");
+    const { readSignedOutEnvironmentId } = await import("./signedOut");
+
+    await expect(resolveInitialServerAuthGateState()).resolves.toMatchObject({ signedOut: true });
+    expect(readSignedOutEnvironmentId()).toBe("server");
+    await submitServerAuthCredential("pairing-token");
+    expect(readSignedOutEnvironmentId()).toBeNull();
   });
 });
